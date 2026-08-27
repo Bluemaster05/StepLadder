@@ -1,0 +1,34 @@
+import {
+  Entity,
+  Enum,
+  ManyToOne,
+  Opt,
+  PrimaryKey,
+  Property,
+  Unique,
+} from '@mikro-orm/core';
+import { CourseMembershipRole } from '../enums/course-membership-role.enum';
+import { Course } from './course.entity';
+import { User } from '../../users/entities/user.entity';
+
+@Entity()
+@Unique({ properties: ['course', 'user'] })
+export class CourseMembership {
+  @PrimaryKey()
+  id!: number;
+
+  @ManyToOne(() => Course)
+  course!: Course;
+
+  @ManyToOne(() => User)
+  user!: User;
+
+  @Enum(() => CourseMembershipRole)
+  role: CourseMembershipRole = CourseMembershipRole.STUDENT;
+
+  @Property({ onCreate: () => new Date() })
+  createdAt: Date & Opt = new Date();
+
+  @Property({ onUpdate: () => new Date() })
+  updatedAt: Date & Opt = new Date();
+}

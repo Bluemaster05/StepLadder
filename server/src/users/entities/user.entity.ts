@@ -1,0 +1,33 @@
+import { Cascade, Collection, Entity, Enum, OneToMany, Opt, PrimaryKey, Property } from "@mikro-orm/core";
+import { CourseMembership } from "../../courses/entities/course-membership.entity";
+import { Submission } from "../../submissions/entities/submission.entity";
+import { Role } from "../enums/role.enum";
+import { Solution } from "../../submissions/entities/solution.entity";
+
+@Entity()
+export class User {
+    @PrimaryKey()
+    id!: number;
+
+    @Property({ length: 255 })
+    email!: string;
+
+    @Property({ length: 255, hidden: true })
+    hashedPassword!: string;
+
+    @Enum(() => Role)
+    role: Role & Opt = Role.STUDENT;
+    
+    @Property({ onCreate: () => new Date() })
+    createdAt: Date & Opt = new Date();
+
+    @Property({ onUpdate: () => new Date() })
+    updatedAt: Date & Opt = new Date();
+
+    @OneToMany(() => CourseMembership, membership => membership.user)
+    courseMemberships = new Collection<CourseMembership>(this);
+
+    @OneToMany(() => Solution, solution => solution.user, { cascade: [Cascade.ALL], orphanRemoval: true })
+    solutions = new Collection<Solution>(this);
+
+}

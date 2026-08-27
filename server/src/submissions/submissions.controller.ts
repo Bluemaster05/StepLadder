@@ -1,0 +1,80 @@
+import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe, UseInterceptors, UploadedFile, MaxFileSizeValidator } from '@nestjs/common';
+import { SubmissionsService } from './submissions.service';
+import { CreateSubmissionDto } from './dto/create-submission.dto';
+import { UpdateSubmissionDto } from './dto/update-submission.dto';
+import { CourseRoles } from '../auth/course-roles.decorator';
+import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
+import { CurrentUser } from '../common/decorators/currentUser.decorator';
+import { type JwtPayload } from '../common/types/JwtPayload.interface';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { type Express } from 'express';
+import { StudentUploadPipe } from './pipes/student-upload.pipe';
+import { memoryStorage } from 'multer';
+import { ApiBody, ApiConsumes, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { SubmissionResponseDto } from './dto/submission-response.dto';
+
+@Controller('submissions')
+export class SubmissionsController {
+  constructor(private readonly submissionsService: SubmissionsService) { }
+
+  @Post()
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  @CourseRoles(CourseMembershipRole.STUDENT)
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Create a new submission' })
+  @ApiBody({ description: 'The data for creating a new submission. The file field should be a zip file containing the submitted files.', type: CreateSubmissionDto })
+  @ApiResponse({ status: 201, description: 'The submission has been successfully created.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad Request. Invalid data provided for creating a submission.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to create a submission.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only students can create submissions.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 404, description: 'Not Found. The specified step does not exist.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 409, description: 'Conflict. A submission already exists for the step and user.', type: SubmissionResponseDto })
+  create(
+    @CurrentUser() user: JwtPayload,
+    @Body() createSubmissionDto: CreateSubmissionDto,
+    @UploadedFile(new StudentUploadPipe()) file?: Express.Multer.File,
+  ) {
+    return this.submissionsService.create(createSubmissionDto, user, file);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Find all submissions for the current user' })
+  @ApiResponse({ status: 200, description: 'Returns all submissions for the current user.', type: [SubmissionResponseDto] })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to view submissions.', type: SubmissionResponseDto })
+  findAll(@CurrentUser() user: JwtPayload) {
+    return this.submissionsService.findAll(user);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Find a specific submission by ID' })
+  @ApiResponse({ status: 200, description: 'Returns the requested submission.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to view a submission.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 404, description: 'Not Found. The specified submission does not exist.', type: SubmissionResponseDto })
+  findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
+    return this.submissionsService.findOne(id, user);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Used to grade a submission' })
+  @ApiBody({ description: 'The data for grading a submission', type: UpdateSubmissionDto })
+  @ApiResponse({ status: 200, description: 'The submission has been successfully updated.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to update a submission.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only teachers and teaching assistants can grade submissions.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 404, description: 'Not Found. The specified submission does not exist.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 409, description: 'Conflict. The submission cannot be updated because it has already been graded.', type: SubmissionResponseDto })
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  update(@Param('id', ParseIntPipe) id: number, @Body() updateSubmissionDto: UpdateSubmissionDto, @CurrentUser() user: JwtPayload) {
+    return this.submissionsService.update(id, updateSubmissionDto, user);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a specific submission by ID' })
+  @ApiResponse({ status: 200, description: 'The submission has been successfully deleted.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to delete a submission.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only teachers and teaching assistants can delete submissions.', type: SubmissionResponseDto })
+  @ApiResponse({ status: 404, description: 'Not Found. The specified submission does not exist.', type: SubmissionResponseDto })
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
+    return this.submissionsService.remove(id, user);
+  }
+}

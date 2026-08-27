@@ -1,0 +1,55 @@
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { ConfigModule } from '@nestjs/config';
+import { MikroOrmModule } from '@mikro-orm/nestjs';
+import { UsersModule } from './users/users.module';
+import { CoursesModule } from './courses/courses.module';
+import { AssignmentsModule } from './assignments/assignments.module';
+import { StepsModule } from './steps/steps.module';
+import { SubmissionTypeModule } from './submission-type/submission-type.module';
+import { GradingTypeModule } from './grading-type/grading-type.module';
+import { SubmissionsModule } from './submissions/submissions.module';
+import { AuthModule } from './auth/auth.module';
+import mikroOrmConfig from './mikro-orm.config';
+import { doubleCsrfProtection } from './csrf.config';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { RolesGuard } from './auth/roles.guard';
+import { CourseAccessService } from './auth/course-access.service';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    MikroOrmModule.forRoot(mikroOrmConfig),
+    UsersModule,
+    CoursesModule,
+    AssignmentsModule,
+    StepsModule,
+    SubmissionTypeModule,
+    GradingTypeModule,
+    SubmissionsModule,
+    AuthModule,
+  ],
+  controllers: [AppController],
+  providers: [
+    AppService,
+    CourseAccessService,
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    }
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(doubleCsrfProtection)
+      .exclude('auth/login', 'auth/register', 'auth/csrf-token')
+      .forRoutes('*');
+  }
+}

@@ -1,0 +1,129 @@
+import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe } from '@nestjs/common';
+import { CoursesService } from './courses.service';
+import { CreateCourseDto } from './dto/create-course.dto';
+import { UpdateCourseDto } from './dto/update-course.dto';
+import { Roles } from '../auth/roles.decorator';
+import { Role } from '../users/enums/role.enum';
+import { CreateCourseMemberDto } from './dto/create-course-member.dto';
+import { UpdateCourseMemberDto } from './dto/update-course-member.dto';
+import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { CourseResponseDto } from './dto/course-response.dto';
+import { CurrentUser } from '../common/decorators/currentUser.decorator';
+import { type JwtPayload } from '../common/types/JwtPayload.interface';
+import { MembershipResponseDto } from './dto/membership-response.dto';
+import { ErrorResponseDto } from '../common/dto/error-response.dto';
+
+@Controller('courses')
+export class CoursesController {
+  constructor(private readonly coursesService: CoursesService) {}
+
+  @Post()
+  @Roles(Role.TEACHER)
+  @ApiOperation({ summary: 'Create a new course' })
+  @ApiBody({ description: 'The data for creating a new course', type: CreateCourseDto })
+  @ApiResponse({ status: 201, description: 'The course has been successfully created.', type: CourseResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad Request. Invalid data provided for creating a course.', type: ErrorResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to create a course.', type: ErrorResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only teachers can create courses.', type: ErrorResponseDto })
+  async create(@Body() createCourseDto: CreateCourseDto) {
+    return await this.coursesService.create(createCourseDto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all courses' })
+  @ApiResponse({ status: 200, description: 'List of all courses', type: [CourseResponseDto] })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to view courses.', type: ErrorResponseDto })
+  async findAll(@CurrentUser() user: JwtPayload) {
+    return await this.coursesService.findAll(user);
+  }
+
+  @Roles(Role.TEACHER)
+  @Get(':id/member')
+  @ApiOperation({ summary: 'Get all members of a course' })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiResponse({ status: 200, description: 'List of all members in the course', type: [MembershipResponseDto] })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to view course members.', type: ErrorResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only teachers can view course members.', type: ErrorResponseDto })
+  async findAllMembers(@Param('id', ParseIntPipe) id: number) {
+    return await this.coursesService.findAllMembers(id);
+  }
+
+  @Post(':id/member')
+  @Roles(Role.TEACHER)
+  @ApiOperation({ summary: 'Add a member to a course' })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiBody({ description: 'The data for adding a member to the course', type: CreateCourseMemberDto })
+  @ApiResponse({ status: 201, description: 'The member has been successfully added to the course.', type: MembershipResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to add a member to the course.', type: ErrorResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only teachers can add members to the course.', type: ErrorResponseDto })
+  @ApiResponse({ status: 404, description: 'Not Found. The specified course does not exist.', type: ErrorResponseDto })
+  @ApiResponse({ status: 409, description: 'Conflict. The user is already a member of the course.', type: ErrorResponseDto })
+  async addMember(@Param('id', ParseIntPipe) id: number, @Body() createCourseMember: CreateCourseMemberDto, @CurrentUser() user: JwtPayload) {
+    return await this.coursesService.addMember(id, createCourseMember, user);
+  }
+
+  @Patch('member/:memberId')
+  @Roles(Role.TEACHER)
+  @ApiOperation({ summary: 'Update a member in a course' })
+  @ApiParam({ name: 'memberId', description: 'The ID of the course membership', type: Number })
+  @ApiBody({ description: 'The data for updating a member in the course', type: UpdateCourseMemberDto })
+  @ApiResponse({ status: 200, description: 'The member has been successfully updated in the course.', type: MembershipResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to update a member in the course.', type: ErrorResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only teachers can update members in the course.', type: ErrorResponseDto })
+  @ApiResponse({ status: 404, description: 'Not Found. The specified member does not exist.', type: ErrorResponseDto })
+  @ApiResponse({ status: 409, description: 'Conflict. The specified member is already in the course.', type: ErrorResponseDto })
+  async updateMember(@Param('memberId', ParseIntPipe) memberId: number, @Body() updateCourseMember: UpdateCourseMemberDto) {
+    return await this.coursesService.updateMember(memberId, updateCourseMember.role);
+  }
+
+  @Roles(Role.TEACHER)
+  @Get('member/:membershipId')
+  @ApiOperation({ summary: 'Get a member of a course by membership ID' })
+  @ApiParam({ name: 'membershipId', description: 'The ID of the course membership', type: Number })
+  @ApiResponse({ status: 200, description: 'The member of the course', type: MembershipResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to view a course member.', type: ErrorResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only teachers can view course members.', type: ErrorResponseDto })
+  @ApiResponse({ status: 404, description: 'Not Found. The specified member does not exist.', type: ErrorResponseDto })
+  async findOneMember(@Param('membershipId', ParseIntPipe) membershipId: number) {
+    return await this.coursesService.findOneMember(membershipId);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get a course by ID' })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiResponse({ status: 200, description: 'The requested course', type: CourseResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to view a course.', type: ErrorResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only teachers can view courses.', type: ErrorResponseDto })
+  @ApiResponse({ status: 404, description: 'Not Found. The specified course does not exist.', type: ErrorResponseDto })
+  async findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
+    return await this.coursesService.findOne(id, user);
+  }
+
+  @Patch(':id')
+  @Roles(Role.TEACHER)
+  @ApiOperation({ summary: 'Update a course by ID' })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiBody({ description: 'The data for updating the course', type: UpdateCourseDto })
+  @ApiResponse({ status: 200, description: 'The course has been successfully updated.', type: CourseResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad Request. Invalid data provided for updating the course.', type: ErrorResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to update a course.', type: ErrorResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only teachers can update courses.', type: ErrorResponseDto })
+  @ApiResponse({ status: 404, description: 'Not Found. The specified course does not exist.', type: ErrorResponseDto })
+  async update(@Param('id', ParseIntPipe) id: number, @Body() updateCourseDto: UpdateCourseDto, @CurrentUser() user: JwtPayload) {
+    return await this.coursesService.update(id, updateCourseDto, user);
+  }
+
+  @Delete(':id')
+  @Roles(Role.TEACHER)
+  @ApiOperation({ summary: 'Delete a course by ID' })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiResponse({ status: 200, description: 'The course has been successfully deleted.', type: CourseResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized. Authentication is required to delete a course.', type: ErrorResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only teachers can delete courses.', type: ErrorResponseDto })
+  @ApiResponse({ status: 404, description: 'Not Found. The specified course does not exist.', type: ErrorResponseDto })
+  @ApiResponse({ status: 409, description: 'Conflict. The course cannot be deleted because it has enrolled members.', type: ErrorResponseDto })
+  async remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
+    return await this.coursesService.remove(id, user);
+  }
+
+}

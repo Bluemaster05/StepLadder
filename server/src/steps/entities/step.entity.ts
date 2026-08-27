@@ -1,0 +1,45 @@
+import { Collection, Entity, ManyToOne, OneToMany, PrimaryKey, Property } from "@mikro-orm/core";
+import { Assignment } from "../../assignments/entities/assignment.entity";
+import { GradingType } from "../../grading-type/entities/grading-type.entity";
+import { Submission } from "../../submissions/entities/submission.entity";
+import { SubmissionType } from "../../submission-type/entities/submission-type.entity";
+import { Solution } from "../../submissions/entities/solution.entity";
+
+@Entity()
+export class Step {
+    @PrimaryKey()
+    id!: number;
+
+    @Property({ type: 'text', nullable: true })
+    step_html?: string;
+    
+    @Property()
+    points!: number;
+
+    @Property()
+    max_attempts!: number;
+
+    @Property()
+    order!: number;
+
+    @Property({ nullable: true })
+    gradingFileName?: string;
+
+    @Property({ onCreate: () => new Date() })
+    createdAt?: Date = new Date();
+
+    @Property({ onUpdate: () => new Date() })
+    updatedAt?: Date = new Date();
+
+    @ManyToOne(() => SubmissionType)
+    submissionType!: SubmissionType;
+
+    @ManyToOne(() => GradingType)
+    gradingType!: GradingType;
+
+    @ManyToOne(() => Assignment)
+    assignment!: Assignment;
+
+    @OneToMany(() => Solution, solution => solution.step)
+    solutions = new Collection<Solution>(this);
+}

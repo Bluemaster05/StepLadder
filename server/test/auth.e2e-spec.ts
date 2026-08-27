@@ -1,0 +1,206 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { AppModule } from '../src/app.module';
+import cookieParser from 'cookie-parser';
+import { MikroORM } from '@mikro-orm/core';
+import { GradingWorker } from '../src/submissions/grading-worker.service';
+
+describe('AuthController (e2e)', () => {
+  let app: INestApplication<App>;
+  let orm: MikroORM;
+  const password = 'e2ePassword123';
+
+  const buildEmail = () => `student.e2e.${Date.now()}.${Math.floor(Math.random() * 100000)}@test.local`;
+
+  const asCookieArray = (value: unknown): string[] => {
+    if (Array.isArray(value)) {
+      return value as string[];
+    }
+    return [];
+  };
+
+  const getCsrfToken = async (agent: ReturnType<typeof request.agent>) => {
+    const csrfRes = await agent.get('/api/auth/csrf-token').expect(200);
+    expect(csrfRes.body.token).toEqual(expect.any(String));
+    return csrfRes.body.token as string;
+  };
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(GradingWorker)
+      .useValue({
+        onModuleInit: () => { },
+        onModuleDestroy: () => { },
+        applyGrade: jest.fn()
+      })
+      .compile();
+
+    app = moduleFixture.createNestApplication();
+    app.use(cookieParser());
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    app.setGlobalPrefix('api');
+    await app.init();
+
+    orm = app.get(MikroORM);
+    await orm.schema.refreshDatabase();
+  });
+
+  afterAll(async () => {
+    await orm.close(true);
+    await app.close();
+  });
+
+  it('registers a student in the test database (POST /api/auth/register)', () => {
+    const email = buildEmail();
+
+    return request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({ email, password })
+      .expect(201)
+      .expect((res) => {
+        expect(res.body).toEqual(
+          expect.objectContaining({
+            email,
+            role: 'STUDENT',
+          }),
+        );
+        expect(res.body.id).toEqual(expect.any(Number));
+      });
+  });
+
+  it('rejects invalid register payloads (POST /api/auth/register)', () => {
+    return request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({ email: 'not-an-email', password: '123' })
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.message).toEqual(
+          expect.arrayContaining([
+            expect.stringContaining('email must be an email'),
+            expect.stringContaining('password must be longer than or equal to 6 characters'),
+          ]),
+        );
+      });
+  });
+
+  it('rejects duplicate email registration (POST /api/auth/register)', async () => {
+    const email = buildEmail();
+
+    await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({ email, password })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({ email, password })
+      .expect(409);
+  });
+
+  it('logs in with valid credentials and sets access_token cookie (POST /api/auth/login)', () => {
+    const email = buildEmail();
+
+    return request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({ email, password })
+      .expect(201)
+      .then(() =>
+        request(app.getHttpServer())
+          .post('/api/auth/login')
+          .send({ email, password })
+          .expect(201)
+          .expect((res) => {
+            expect(res.body).toEqual({ message: 'Login successful' });
+            const setCookieHeader = asCookieArray(res.headers['set-cookie']);
+            expect(setCookieHeader.length).toBeGreaterThan(0);
+            expect(setCookieHeader[0]).toContain('access_token=');
+          }),
+      );
+  });
+
+  it('rejects login with invalid credentials (POST /api/auth/login)', async () => {
+    const email = buildEmail();
+
+    await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({ email, password })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email, password: 'wrong-password' })
+      .expect(401);
+  });
+
+  it('returns profile for authenticated user (GET /api/auth/profile)', async () => {
+    const email = buildEmail();
+    const agent = request.agent(app.getHttpServer());
+
+    await agent.post('/api/auth/register').send({ email, password }).expect(201);
+    await agent.post('/api/auth/login').send({ email, password }).expect(201);
+    const csrfToken = await getCsrfToken(agent);
+
+    await agent
+      .get('/api/auth/profile')
+      .set('x-csrf-token', csrfToken)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toEqual(
+          expect.objectContaining({
+            email,
+            role: 'STUDENT',
+          }),
+        );
+      });
+  });
+
+  it('rejects profile when not authenticated (GET /api/auth/profile)', async () => {
+    const agent = request.agent(app.getHttpServer());
+    const csrfToken = await getCsrfToken(agent);
+
+    await agent
+      .get('/api/auth/profile')
+      .set('x-csrf-token', csrfToken)
+      .expect(401);
+  });
+
+  it('logs out authenticated user and clears cookie (POST /api/auth/logout)', async () => {
+    const email = buildEmail();
+    const agent = request.agent(app.getHttpServer());
+
+    await agent.post('/api/auth/register').send({ email, password }).expect(201);
+    await agent.post('/api/auth/login').send({ email, password }).expect(201);
+    const csrfToken = await getCsrfToken(agent);
+
+    await agent
+      .post('/api/auth/logout')
+      .set('x-csrf-token', csrfToken)
+      .expect(201)
+      .expect((res) => {
+        expect(res.body).toEqual({ message: 'Logged out' });
+        const setCookieHeader = asCookieArray(res.headers['set-cookie']);
+        expect(setCookieHeader.length).toBeGreaterThan(0);
+        expect(setCookieHeader.some((cookie) => cookie.includes('access_token=;'))).toBe(true);
+      });
+  });
+
+  it('rejects logout when not authenticated (POST /api/auth/logout)', async () => {
+    const agent = request.agent(app.getHttpServer());
+    const csrfToken = await getCsrfToken(agent);
+
+    await agent
+      .post('/api/auth/logout')
+      .set('x-csrf-token', csrfToken)
+      .expect(401);
+  });
+});
