@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 // Proxy middleware for handling requests before they reach the route handlers
 // Opt out system: We will protect all routes by default, and only allow access to those who explicitly opt out
 export default function proxy(request: NextRequest) {
-  const unprotectedRoutes = ['/', '/login'];
+  const unprotectedRoutes = ['/', '/login', '/not-found'];
 
   if (unprotectedRoutes.includes(request.nextUrl.pathname)) {
     return NextResponse.next();
@@ -12,8 +12,18 @@ export default function proxy(request: NextRequest) {
 
   request.cookies.get('')
   
-  // Catch all Case redirect to 404
-  return NextResponse.redirect(new URL('/404', request.url));
+  // Catch-all: redirect based on auth state
+  const token = request.cookies.get('access_token')?.value;
+  if (token) {
+    // Signed in — only dashboard is accessible
+    if (request.nextUrl.pathname.startsWith('/dashboard')) {
+      return NextResponse.next();
+    }
+    return NextResponse.redirect(new URL('/not-found', request.url));
+  }
+
+  // Signed out — redirect to login
+  return NextResponse.redirect(new URL('/login', request.url));
 }
 
 export const config = {

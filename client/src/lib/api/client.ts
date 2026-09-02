@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch';
 import type { paths } from './schema';
 
+// Must share a site with the client origin (localhost:3000) so SameSite cookies are sent
 const baseUrl = 'http://localhost:4000';
 
 export const client = createClient<paths>({
@@ -10,7 +11,7 @@ export const client = createClient<paths>({
 });
 
 async function getCsrfToken(): Promise<string> {
-  const response = await fetch(`${baseUrl}/csrf-token`, {
+  const response = await fetch(`${baseUrl}/api/auth/csrf-token`, {
     credentials: 'include'
   });
   const data: { token?: unknown } = await response.json();

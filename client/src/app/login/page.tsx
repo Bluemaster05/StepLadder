@@ -38,7 +38,7 @@ export default function LoginPage() {
 
           {error && <p className={styles.error}>{error}</p>}
 
-          <div className={styles.field}>
+          <div className={`${styles.field}`}>
             <label htmlFor="email">Email</label>
             <input
               id="email"
@@ -48,6 +48,7 @@ export default function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
               disabled={loading}
+              className="keeper-ignore"
             />
           </div>
 
@@ -61,6 +62,7 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
               disabled={loading}
+              className="keeper-ignore"
             />
           </div>
 

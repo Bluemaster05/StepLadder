@@ -3,17 +3,9 @@ import type { components } from './schema';
 
 type UserResponse = components['schemas']['UserResponseDto'];
 
-export async function getCsrfToken(): Promise<string> {
-  const { data, error } = await client.GET('/api/auth/csrf-token');
-  if (error || !data) throw new Error('Failed to get CSRF token');
-  return data.token;
-}
-
 export async function login(email: string, password: string): Promise<void> {
-  const token = await getCsrfToken();
   const { error } = await client.POST('/api/auth/login', {
     body: { email, password },
-    headers: { 'X-CSRF-Token': token },
   });
   if (error) throw new Error('Login failed');
 }

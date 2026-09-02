@@ -81,7 +81,12 @@ export class GradingWorker implements OnModuleInit, OnModuleDestroy {
                     }
                 },
                 {
-                    connection: { host: 'localhost', port: 6379 },
+                    connection: {
+                        host: 'localhost',
+                        port: process.env.REDIS_PORT ? parseInt(process.env.REDIS_PORT) : 6379,
+                        maxRetriesPerRequest: null,
+                        retryStrategy: (times: number) => Math.min(times * 50, 2000),
+                    },
                     concurrency: 1,
                 },
             );
