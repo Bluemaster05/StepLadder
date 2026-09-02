@@ -1,6 +1,6 @@
-import { client } from './client';
-import type { components } from './schema';
-
+import { client } from './client-settings/client';
+import type { components } from './client-settings/schema';
+import type { ApiResponse } from './types/ApiResponse.type';
 type UserResponse = components['schemas']['UserResponseDto'];
 
 export async function login(email: string, password: string): Promise<void> {
