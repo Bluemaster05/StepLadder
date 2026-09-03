@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "openapi:generate": "openapi-typescript http://localhost:4000/api-json -o src/lib/api/schema.d.ts"
+    "openapi:generate": "openapi-typescript http://localhost:4000/api-json -o src/lib/api/client-settings/schema.d.ts"
   },
   "dependencies": {
     "next": "16.3.3",

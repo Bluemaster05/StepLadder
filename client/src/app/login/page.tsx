@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { login } from "@/lib/api/auth";
+import { login } from "@/lib/api/auth.api";
 import Header from "../components/header/header";
 import styles from "./login.module.css";
 

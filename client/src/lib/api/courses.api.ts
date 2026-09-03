@@ -1,0 +1,203 @@
+import { client } from './client-settings/client';
+import type { components } from './client-settings/schema';
+import type { ApiResponse } from './types/ApiResponse.type';
+
+type CourseResponseDto = components['schemas']['CourseResponseDto'];
+type CreateCourseDto = components['schemas']['CreateCourseDto'];
+type UpdateCourseDto = components['schemas']['UpdateCourseDto'];
+type MembershipResponseDto = components['schemas']['MembershipResponseDto'];
+type CreateCourseMemberDto = components['schemas']['CreateCourseMemberDto'];
+type UpdateCourseMemberDto = components['schemas']['UpdateCourseMemberDto'];
+
+type CourseListResponse = CourseResponseDto[];
+type MembershipListResponse = MembershipResponseDto[];
+
+export async function createCourse(data: CreateCourseDto): Promise<ApiResponse<CourseResponseDto>> {
+  const { data: res, error } = await client.POST('/api/courses', {
+    body: data,
+  });
+  if (error || !res) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to create course',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data: res,
+    error: null,
+  };
+}
+
+export async function getCourses(): Promise<ApiResponse<CourseListResponse>> {
+  const { data, error } = await client.GET('/api/courses');
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to fetch courses',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}
+
+export async function getCourseMembers(courseId: number): Promise<ApiResponse<MembershipListResponse>> {
+  const { data, error } = await client.GET('/api/courses/{id}/member', {
+    params: { path: { id: courseId } },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to fetch course members',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}
+
+export async function addMemberToCourse(courseId: number, data: CreateCourseMemberDto): Promise<ApiResponse<MembershipResponseDto>> {
+  const { data: res, error } = await client.POST('/api/courses/{id}/member', {
+    params: { path: { id: courseId } },
+    body: data,
+  });
+  if (error || !res) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to add member to course',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data: res,
+    error: null,
+  };
+}
+
+export async function updateMember(membershipId: number, data: UpdateCourseMemberDto): Promise<ApiResponse<MembershipResponseDto>> {
+  const { data: res, error } = await client.PATCH('/api/courses/member/{memberId}', {
+    params: { path: { memberId: membershipId } },
+    body: data,
+  });
+  if (error || !res) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to update member',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data: res,
+    error: null,
+  };
+}
+
+export async function getMember(membershipId: number): Promise<ApiResponse<MembershipResponseDto | null>> {
+  const { data, error } = await client.GET('/api/courses/member/{membershipId}', {
+    params: { path: { membershipId } },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to fetch member',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}
+
+export async function getCourseById(id: number): Promise<ApiResponse<CourseResponseDto | null>> {
+  const { data, error } = await client.GET('/api/courses/{id}', {
+    params: { path: { id } },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to fetch course',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}
+
+export async function updateCourse(id: number, data: UpdateCourseDto): Promise<ApiResponse<CourseResponseDto>> {
+  const { data: res, error } = await client.PATCH('/api/courses/{id}', {
+    params: { path: { id } },
+    body: data,
+  });
+  if (error || !res) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to update course',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data: res,
+    error: null,
+  };
+}
+
+export async function deleteCourse(id: number): Promise<ApiResponse<void>> {
+  const { error } = await client.DELETE('/api/courses/{id}', {
+    params: { path: { id } },
+  });
+  if (error) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error.error ?? 'Failed to delete course',
+        code: error.statusCode.toString(),
+      },
+    };
+  }
+  return {
+    success: true,
+    data: void 0,
+    error: null,
+  };
+}

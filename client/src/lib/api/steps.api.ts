@@ -1,0 +1,141 @@
+import { client } from './client-settings/client';
+import type { components } from './client-settings/schema';
+import type { ApiResponse } from './types/ApiResponse.type';
+
+type StepResponseDto = components['schemas']['StepResponseDto'];
+type CreateStepDto = components['schemas']['CreateStepDto'];
+type UpdateStepDto = components['schemas']['UpdateStepDto'];
+
+type StepListResponse = StepResponseDto[];
+
+export async function createStep(data: CreateStepDto, file?: File): Promise<ApiResponse<StepResponseDto>> {
+  const formData = new FormData();
+
+  Object.entries(data).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      formData.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
+    }
+  });
+
+  if (file) {
+    formData.append('file', file);
+  }
+
+  const { data: res, error } = await client.POST('/api/steps', {
+    body: formData as any,
+    query: {},
+  });
+  if (error || !res) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to create step',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data: res,
+    error: null,
+  };
+}
+
+export async function getSteps(assignmentId?: number): Promise<ApiResponse<StepListResponse>> {
+  const { data, error } = await client.GET('/api/steps', {
+    params: { query: assignmentId ? { assignmentId } : {} },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to fetch steps',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}
+
+export async function getStepById(id: number): Promise<ApiResponse<StepResponseDto | null>> {
+  const { data, error } = await client.GET('/api/steps/{id}', {
+    params: { path: { id } },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to fetch step',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}
+
+export async function updateStep(id: number, data: UpdateStepDto, file?: File): Promise<ApiResponse<StepResponseDto>> {
+  const formData = new FormData();
+
+  Object.entries(data).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      formData.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
+    }
+  });
+
+  if (file) {
+    formData.append('file', file);
+  }
+
+  const { data: res, error } = await client.PATCH('/api/steps/{id}', {
+    params: { path: { id } },
+    body: formData as any,
+    query: {},
+  });
+  if (error || !res) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to update step',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data: res,
+    error: null,
+  };
+}
+
+export async function deleteStep(id: number): Promise<ApiResponse<void>> {
+  const { error } = await client.DELETE('/api/steps/{id}', {
+    params: { path: { id } },
+  });
+  if (error) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error.error ?? 'Failed to delete step',
+        code: error.statusCode.toString(),
+      },
+    };
+  }
+  return {
+    success: true,
+    data: void 0,
+    error: null,
+  };
+}

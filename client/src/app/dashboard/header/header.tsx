@@ -1,6 +1,6 @@
 "use client";
 
-import { logout } from "@/lib/api/auth";
+import { logout } from "@/lib/api/auth.api";
 import styles from "./header.module.css";
 
 export default function DashboardHeader() {
