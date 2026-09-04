@@ -24,6 +24,12 @@ export class UserSeeder extends Seeder {
             hashedPassword: await argon2d.hash('password'),
         })
 
-        em.persist([context.teacher, context.student, context.ta]);
+        context.platformAdmin = em.create(User, {
+            email: 'platformadmin@example.com',
+            role: Role.PLATFORM_ADMIN,
+            hashedPassword: await argon2d.hash('password'),
+        })
+
+        em.persist([context.teacher, context.student, context.ta, context.platformAdmin]);
     }
 }

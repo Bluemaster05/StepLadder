@@ -83,6 +83,10 @@ export class CoursesService {
     const course = await this.findOne(courseId, user);
     const User = await this.UsersService.findOne(createCourseMember.userId);
 
+    if (User.role === Role.PLATFORM_ADMIN) {
+      throw new ConflictException('Platform admins cannot be assigned to course memberships');
+    }
+
     const existingMembership = await this.em.findOne(CourseMembership, { course: { id: courseId }, user: { id: createCourseMember.userId } });
     if (existingMembership) {
       throw new ConflictException(`User with id ${createCourseMember.userId} is already a member of course with id ${courseId}`);

@@ -32,16 +32,18 @@ export class SubmissionsService {
     const step = await this.stepsService.findOne(createSubmissionDto.step_id, userPayload);
     let solution = await this.solutionService.findByStepIdAndUserId(step.id, user.id);
 
-    if (!solution && step.max_attempts <= 0) {
-      throw new ConflictException(
-        `Solution for step id ${step.id} and user id ${user.id} has reached the maximum number of attempts`,
-      );
-    }
+    if (userPayload.role !== Role.PLATFORM_ADMIN) {
+      if (!solution && step.max_attempts <= 0) {
+        throw new ConflictException(
+          `Solution for step id ${step.id} and user id ${user.id} has reached the maximum number of attempts`,
+        );
+      }
 
-    if (solution && solution.attempts >= step.max_attempts) {
-      throw new ConflictException(
-        `Solution for step id ${step.id} and user id ${user.id} has reached the maximum number of attempts`,
-      );
+      if (solution && solution.attempts >= step.max_attempts) {
+        throw new ConflictException(
+          `Solution for step id ${step.id} and user id ${user.id} has reached the maximum number of attempts`,
+        );
+      }
     }
 
     if (step.gradingType.type === GradingTypeEnum.NONE) {

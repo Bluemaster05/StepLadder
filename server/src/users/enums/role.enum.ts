@@ -1,4 +1,5 @@
 export enum Role {
     STUDENT = 'STUDENT',
     TEACHER = 'TEACHER',
+    PLATFORM_ADMIN = 'PLATFORM_ADMIN',
 }
