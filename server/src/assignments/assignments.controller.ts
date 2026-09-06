@@ -33,7 +33,7 @@ import { StudentAssignmentProgressResponseDto } from './dto/student-assignment-p
 
 @Controller('assignments')
 export class AssignmentsController {
-  constructor(private readonly assignmentsService: AssignmentsService) {}
+  constructor(private readonly assignmentsService: AssignmentsService) { }
 
   @Post()
   @ApiOperation({ summary: 'Create a new assignment' })
@@ -155,15 +155,6 @@ export class AssignmentsController {
   })
   @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
   getStudentBreakdown(
-    @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: JwtPayload,
-  ) {
-    return this.assignmentsService.getStudentBreakdown(id, user);
-  }
-
-  @Get(':id/student-breakdown')
-  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
-  getStudentBreakdownAlias(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ) {
