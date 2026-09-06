@@ -39,11 +39,6 @@ export class RolesGuard implements CanActivate {
     }
 
     if (requiredCourseRoles) {
-      if (user.role === Role.TEACHER) {
-        return true;
-      }
-
-      const req = context.switchToHttp().getRequest();
       const method = req.method;
       const path = req.path || req.baseUrl;
 
@@ -57,6 +52,19 @@ export class RolesGuard implements CanActivate {
       if (!courseId) {
         throw new ForbiddenException(
           'Unable to determine course context for this request',
+        );
+      }
+
+      if (user.role === Role.TEACHER) {
+        const isOwner = await this.courseAccessService.userOwnsCourse(
+          user.id,
+          courseId,
+        );
+        if (isOwner) {
+          return true;
+        }
+        throw new ForbiddenException(
+          'You do not have permission to access this resource',
         );
       }
 

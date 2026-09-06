@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Request } from 'express';
+import { Course } from '../courses/entities/course.entity';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { Assignment } from '../assignments/entities/assignment.entity';
@@ -31,7 +32,8 @@ export class CourseAccessService {
       return directCourseId;
     }
 
-    const baseUrl = req.baseUrl ?? req.path ?? req.url ?? '';
+    const baseUrl =
+      req.originalUrl || req.path || req.url || req.baseUrl || '';
     const id = this.toNumber(params.id);
 
     if (baseUrl.includes('/courses') && id) {
@@ -135,6 +137,14 @@ export class CourseAccessService {
     });
 
     return !!membership;
+  }
+
+  async userOwnsCourse(userId: number, courseId: number): Promise<boolean> {
+    const course = await this.em.findOne(Course, {
+      id: courseId,
+      teacher: { id: userId },
+    });
+    return !!course;
   }
 
   private toNumber(value: unknown): number | null {

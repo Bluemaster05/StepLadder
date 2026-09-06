@@ -94,20 +94,12 @@ export class StepsService {
   }
 
   async findAll(user: JwtPayload, assignmentId: number) {
-    if (user.role === Role.TEACHER) {
-      return await this.em.find(
-        Step,
-        { assignment: { id: assignmentId } },
-        { orderBy: { order: 'ASC' } },
-      );
-    }
-
-    // Check if this assignment uses SEQUENTIAL mode
     const assignment = await this.assignmentsService.findOne(
       assignmentId,
       user,
     );
-    if (!assignment) {
+
+    if (user.role === Role.TEACHER) {
       return await this.em.find(
         Step,
         { assignment: { id: assignmentId } },
@@ -153,7 +145,12 @@ export class StepsService {
   async findOne(id: number, user: JwtPayload) {
     let step: Step | null = null;
     if (user.role === Role.TEACHER) {
-      step = await this.em.findOne(Step, { id });
+      const qb = this.em
+        .createQueryBuilder(Step, 's')
+        .join('s.assignment', 'a')
+        .join('a.course', 'c')
+        .where({ 's.id': id, 'c.teacher': user.id });
+      step = await qb.getSingleResult();
     } else {
       const qb = this.em
         .createQueryBuilder(Step, 's')

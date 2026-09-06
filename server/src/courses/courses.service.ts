@@ -5,14 +5,18 @@ import {
 } from '@nestjs/common';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { CreateCourseDto } from './dto/create-course.dto';
+import { CourseResponseDto } from './dto/course-response.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
 import { Course } from './entities/course.entity';
 import { CreateCourseMemberDto } from './dto/create-course-member.dto';
 import { UsersService } from '../users/users.service';
 import { CourseMembership } from './entities/course-membership.entity';
 import { CourseMembershipRole } from './enums/course-membership-role.enum';
+import { CourseRole } from './enums/course-role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { Role } from '../users/enums/role.enum';
+import { User } from '../users/entities/user.entity';
+
 @Injectable()
 export class CoursesService {
   constructor(
@@ -20,53 +24,113 @@ export class CoursesService {
     private readonly UsersService: UsersService,
   ) {}
 
-  async create(createCourseDto: CreateCourseDto) {
-    const course = this.em.create(Course, createCourseDto);
-    this.em.persist(course);
-    await this.em.flush();
-    return course;
+  private toDto(course: Course, role?: CourseRole): CourseResponseDto {
+    const teacherId =
+      (course.teacher as any)?.id ??
+      (typeof course.teacher === 'number' ? course.teacher : 0);
+
+    return {
+      id: course.id,
+      title: course.title,
+      sequence_number: course.sequence_number,
+      semester: course.semester,
+      year: course.year,
+      createdAt: course.createdAt!,
+      updatedAt: course.updatedAt!,
+      teacher_id: teacherId,
+      role,
+    };
   }
 
-  async findAll(user: JwtPayload) {
+  async findCourseEntity(
+    id: number,
+    user: JwtPayload,
+  ): Promise<{ course: Course; role?: CourseRole }> {
     if (user.role === Role.TEACHER) {
-      return await this.em.findAll(Course);
-    }
-    const qb = this.em
-      .createQueryBuilder(Course, 'c')
-      .join('c.memberships', 'cm', { user: user.id });
-    return qb.getResult();
-  }
-
-  // Not needed anymore Kept here in case needed later
-  // async findByCourseAndUser(courseId: number, userId: number) {
-  //   const membership = await this.em.findOne(CourseMembership, { course: { id: courseId }, user: { id: userId } });
-  //   if (!membership) {
-  //     throw new NotFoundException(`Membership for user with id ${userId} in course with id ${courseId} not found`);
-  //   }
-  //   return membership;
-  // }
-
-  async findOne(id: number, user: JwtPayload) {
-    let course: Course | null = null;
-    if (user.role === Role.TEACHER) {
-      course = await this.em.findOne(Course, { id });
+      const course = await this.em.findOne(
+        Course,
+        { id, teacher: { id: user.id } },
+        { populate: ['teacher'] },
+      );
       if (!course) {
         throw new NotFoundException(`Course with id ${id} not found`);
       }
-      return course;
+      return { course, role: CourseRole.TEACHER };
     }
-    const qb = this.em
-      .createQueryBuilder(Course, 'c')
-      .join('c.memberships', 'cm', { user: user.id })
-      .where({ id });
-    course = await qb.getSingleResult();
-    if (!course) {
+
+    if (user.role === Role.PLATFORM_ADMIN) {
       throw new NotFoundException(`Course with id ${id} not found`);
     }
-    return course;
+
+    const membership = await this.em.findOne(
+      CourseMembership,
+      { course: { id }, user: { id: user.id } },
+      { populate: ['course', 'course.teacher'] },
+    );
+
+    if (!membership) {
+      throw new NotFoundException(`Course with id ${id} not found`);
+    }
+
+    const role =
+      membership.role === CourseMembershipRole.TEACHING_ASSISTANT
+        ? CourseRole.TEACHING_ASSISTANT
+        : CourseRole.STUDENT;
+
+    return { course: membership.course, role };
   }
 
-  async findAllMembers(id: number) {
+  async create(
+    createCourseDto: CreateCourseDto,
+    user: JwtPayload,
+  ): Promise<CourseResponseDto> {
+    const teacher = this.em.getReference(User, user.id);
+    const course = this.em.create(Course, {
+      ...createCourseDto,
+      teacher,
+    });
+    this.em.persist(course);
+    await this.em.flush();
+    return this.toDto(course, CourseRole.TEACHER);
+  }
+
+  async findAll(user: JwtPayload): Promise<CourseResponseDto[]> {
+    if (user.role === Role.TEACHER) {
+      const courses = await this.em.find(
+        Course,
+        { teacher: { id: user.id } },
+        { populate: ['teacher'] },
+      );
+      return courses.map((course) => this.toDto(course, CourseRole.TEACHER));
+    }
+
+    if (user.role === Role.PLATFORM_ADMIN) {
+      return [];
+    }
+
+    const memberships = await this.em.find(
+      CourseMembership,
+      { user: { id: user.id } },
+      { populate: ['course', 'course.teacher'] },
+    );
+
+    return memberships.map((m) => {
+      const role =
+        m.role === CourseMembershipRole.TEACHING_ASSISTANT
+          ? CourseRole.TEACHING_ASSISTANT
+          : CourseRole.STUDENT;
+      return this.toDto(m.course, role);
+    });
+  }
+
+  async findOne(id: number, user: JwtPayload): Promise<CourseResponseDto> {
+    const { course, role } = await this.findCourseEntity(id, user);
+    return this.toDto(course, role);
+  }
+
+  async findAllMembers(id: number, user: JwtPayload) {
+    await this.findCourseEntity(id, user);
+
     const course = await this.em.findOne(
       Course,
       { id },
@@ -78,15 +142,16 @@ export class CoursesService {
     return course.memberships.getItems();
   }
 
-  async findOneMember(membershipId: number) {
+  async findOneMember(membershipId: number, user: JwtPayload) {
     const membership = await this.em.findOne(
       CourseMembership,
       { id: membershipId },
-      { populate: ['user'] },
+      { populate: ['user', 'course'] },
     );
     if (!membership) {
       throw new NotFoundException(`Membership not found`);
     }
+    await this.findCourseEntity(membership.course.id, user);
     return membership;
   }
 
@@ -95,10 +160,10 @@ export class CoursesService {
     createCourseMember: CreateCourseMemberDto,
     user: JwtPayload,
   ) {
-    const course = await this.findOne(courseId, user);
-    const User = await this.UsersService.findOne(createCourseMember.userId);
+    const { course } = await this.findCourseEntity(courseId, user);
+    const UserEntity = await this.UsersService.findOne(createCourseMember.userId);
 
-    if (User.role === Role.PLATFORM_ADMIN) {
+    if (UserEntity.role === Role.PLATFORM_ADMIN) {
       throw new ConflictException(
         'Platform admins cannot be assigned to course memberships',
       );
@@ -116,33 +181,41 @@ export class CoursesService {
 
     const membership = this.em.create(CourseMembership, {
       course,
-      user: User,
+      user: UserEntity,
       role: createCourseMember.role,
     });
     await this.em.persist(membership).flush();
     return membership;
   }
 
-  async updateMember(membershipId: number, role: CourseMembershipRole) {
-    const membership = await this.findOneMember(membershipId);
+  async updateMember(
+    membershipId: number,
+    role: CourseMembershipRole,
+    user: JwtPayload,
+  ) {
+    const membership = await this.findOneMember(membershipId, user);
     wrap(membership).assign({ role });
     await this.em.flush();
     return membership;
   }
 
-  async update(id: number, updateCourseDto: UpdateCourseDto, user: JwtPayload) {
-    const course = await this.findOne(id, user);
+  async update(
+    id: number,
+    updateCourseDto: UpdateCourseDto,
+    user: JwtPayload,
+  ): Promise<CourseResponseDto> {
+    const { course, role } = await this.findCourseEntity(id, user);
     wrap(course).assign(updateCourseDto);
     await this.em.flush();
-    return course;
+    return this.toDto(course, role);
   }
 
-  async remove(id: number, user: JwtPayload) {
-    const course = await this.findOne(id, user);
+  async remove(id: number, user: JwtPayload): Promise<CourseResponseDto> {
+    const { course, role } = await this.findCourseEntity(id, user);
     try {
       this.em.remove(course);
       await this.em.flush();
-      return course;
+      return this.toDto(course, role);
     } catch {
       throw new ConflictException(
         `Course with id ${id} cannot be removed due to existing references`,

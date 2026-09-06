@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
+import { CreateTeacherDto } from './dto/create-teacher.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { User } from './entities/user.entity';
@@ -33,6 +34,14 @@ export class UsersService {
     this.em.persist(user);
     await this.em.flush();
     return user;
+  }
+
+  async createTeacher(createTeacherDto: CreateTeacherDto) {
+    return await this.create(
+      createTeacherDto.email,
+      createTeacherDto.password,
+      Role.TEACHER,
+    );
   }
 
   async findAll() {

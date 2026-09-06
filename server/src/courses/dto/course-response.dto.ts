@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Semester } from '../enums/semester.enum';
+import { CourseRole } from '../enums/course-role.enum';
 
 export class CourseResponseDto {
   @ApiProperty({
@@ -24,7 +25,7 @@ export class CourseResponseDto {
     description: 'The semester in which the course is offered',
     enum: Semester,
   })
-  semester?: Semester.Fall;
+  semester?: Semester;
 
   @ApiPropertyOptional({
     description: 'The year in which the course is offered',
@@ -42,4 +43,10 @@ export class CourseResponseDto {
     example: '2023-01-01T00:00:00.000Z',
   })
   updatedAt!: Date;
+
+  @ApiProperty({ description: 'The ID of the teacher who owns the course', example: 1 })
+  teacher_id!: number;
+
+  @ApiPropertyOptional({ description: "The current user's role in the course", enum: CourseRole, example: CourseRole.STUDENT })
+  role?: CourseRole;
 }

@@ -107,7 +107,17 @@ export class SubmissionsService {
 
   async findAll(user: JwtPayload, solutionId?: number) {
     if (user.role === Role.TEACHER) {
-      return await this.em.find(Submission, solutionId ? { solution: { id: solutionId } } : {});
+      const qb = this.em
+        .createQueryBuilder(Submission, 's')
+        .join('s.solution', 'sol')
+        .join('sol.step', 'st')
+        .join('st.assignment', 'a')
+        .join('a.course', 'c')
+        .where({ 'c.teacher': user.id });
+      if (solutionId) {
+        qb.andWhere({ 'sol.id': solutionId });
+      }
+      return await this.em.populate(await qb.getResult(), ['solution']);
     }
     const qb = this.em
       .createQueryBuilder(Submission, 's')
@@ -132,7 +142,14 @@ export class SubmissionsService {
   async findOne(id: number, user: JwtPayload) {
     let submission: Submission | null = null;
     if (user.role === Role.TEACHER) {
-      submission = await this.em.findOne(Submission, { id });
+      const qb = this.em
+        .createQueryBuilder(Submission, 's')
+        .join('s.solution', 'sol')
+        .join('sol.step', 'st')
+        .join('st.assignment', 'a')
+        .join('a.course', 'c')
+        .where({ 's.id': id, 'c.teacher': user.id });
+      submission = await qb.getSingleResult();
     } else {
       const qb = this.em
         .createQueryBuilder(Submission, 's')

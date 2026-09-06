@@ -53,8 +53,11 @@ export class CoursesController {
     description: 'Forbidden. Only teachers can create courses.',
     type: ErrorResponseDto,
   })
-  async create(@Body() createCourseDto: CreateCourseDto) {
-    return await this.coursesService.create(createCourseDto);
+  async create(
+    @Body() createCourseDto: CreateCourseDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return await this.coursesService.create(createCourseDto, user);
   }
 
   @Get()
@@ -93,8 +96,11 @@ export class CoursesController {
     description: 'Forbidden. Only teachers can view course members.',
     type: ErrorResponseDto,
   })
-  async findAllMembers(@Param('id', ParseIntPipe) id: number) {
-    return await this.coursesService.findAllMembers(id);
+  async findAllMembers(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return await this.coursesService.findAllMembers(id, user);
   }
 
   @Post(':id/member')
@@ -180,10 +186,12 @@ export class CoursesController {
   async updateMember(
     @Param('memberId', ParseIntPipe) memberId: number,
     @Body() updateCourseMember: UpdateCourseMemberDto,
+    @CurrentUser() user: JwtPayload,
   ) {
     return await this.coursesService.updateMember(
       memberId,
       updateCourseMember.role,
+      user,
     );
   }
 
@@ -218,8 +226,9 @@ export class CoursesController {
   })
   async findOneMember(
     @Param('membershipId', ParseIntPipe) membershipId: number,
+    @CurrentUser() user: JwtPayload,
   ) {
-    return await this.coursesService.findOneMember(membershipId);
+    return await this.coursesService.findOneMember(membershipId, user);
   }
 
   @Get(':id')

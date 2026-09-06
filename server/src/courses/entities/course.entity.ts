@@ -2,16 +2,21 @@ import {
   Collection,
   Entity,
   Enum,
+  ManyToOne,
   OneToMany,
   PrimaryKey,
   Property,
+  OptionalProps,
 } from '@mikro-orm/core';
 import { Assignment } from '../../assignments/entities/assignment.entity';
 import { CourseMembership } from './course-membership.entity';
 import { Semester } from '../enums/semester.enum';
+import { User } from '../../users/entities/user.entity';
 
 @Entity()
 export class Course {
+  [OptionalProps]?: 'createdAt' | 'updatedAt';
+
   @PrimaryKey()
   id!: number;
 
@@ -38,4 +43,7 @@ export class Course {
 
   @OneToMany(() => CourseMembership, (membership) => membership.course)
   memberships = new Collection<CourseMembership>(this);
+
+  @ManyToOne(() => User)
+  teacher!: User;
 }

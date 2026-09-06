@@ -91,6 +91,7 @@ describe('StepsController (e2e)', () => {
       sequence_number: 1,
       semester: Semester.Fall,
       year: 2024,
+      teacher,
     });
 
     // Create grading type for steps

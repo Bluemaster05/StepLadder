@@ -1,0 +1,5 @@
+export enum CourseRole {
+  STUDENT = 'STUDENT',
+  TEACHING_ASSISTANT = 'TEACHING_ASSISTANT',
+  TEACHER = 'TEACHER',
+}

@@ -7,6 +7,7 @@ import { CreateAssignmentDto } from './dto/create-assignment.dto';
 import { UpdateAssignmentDto } from './dto/update-assignment.dto';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { Assignment } from './entities/assignment.entity';
+import { Course } from '../courses/entities/course.entity';
 import { CoursesService } from '../courses/courses.service';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { Role } from '../users/enums/role.enum';
@@ -21,10 +22,11 @@ export class AssignmentsService {
   ) {}
 
   async create(createAssignmentDto: CreateAssignmentDto, user: JwtPayload) {
-    const course = await this.coursesService.findOne(
+    const courseDto = await this.coursesService.findOne(
       createAssignmentDto.course_id,
       user,
     );
+    const course = this.em.getReference(Course, courseDto.id);
     const assignment = this.em.create(Assignment, {
       title: createAssignmentDto.title,
       due_date: createAssignmentDto.due_date,
@@ -40,12 +42,18 @@ export class AssignmentsService {
   }
 
   async findAll(currentUser: JwtPayload, courseId?: number) {
+    if (currentUser.role === Role.PLATFORM_ADMIN) {
+      return [];
+    }
+
     const qb = this.em
       .createQueryBuilder(Assignment, 'a')
       .joinAndSelect('a.course', 'c')
       .leftJoin('c.memberships', 'cm', { user: currentUser.id });
 
-    if (currentUser.role !== Role.TEACHER) {
+    if (currentUser.role === Role.TEACHER) {
+      qb.where({ 'c.teacher': currentUser.id });
+    } else {
       qb.where({
         $and: [
           { 'cm.id': { $ne: null } },
@@ -67,13 +75,19 @@ export class AssignmentsService {
   }
 
   async findOne(id: number, currentUser: JwtPayload) {
+    if (currentUser.role === Role.PLATFORM_ADMIN) {
+      throw new NotFoundException(`Assignment with id ${id} not found`);
+    }
+
     const qb = this.em
       .createQueryBuilder(Assignment, 'a')
       .joinAndSelect('a.course', 'c')
       .leftJoin('c.memberships', 'cm', { user: currentUser.id })
       .where({ 'a.id': id });
 
-    if (currentUser.role !== Role.TEACHER) {
+    if (currentUser.role === Role.TEACHER) {
+      qb.andWhere({ 'c.teacher': currentUser.id });
+    } else {
       qb.andWhere({
         $and: [
           { 'cm.id': { $ne: null } },
