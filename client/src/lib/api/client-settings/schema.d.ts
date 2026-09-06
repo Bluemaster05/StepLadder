@@ -707,6 +707,12 @@ export interface components {
             visableToStudents: boolean;
             /** @description The course associated with the assignment */
             course: components["schemas"]["CourseResponseDto"];
+            /**
+             * @description How steps are presented to students
+             * @example FREE
+             * @enum {string}
+             */
+            stepProgressionMode?: "FREE" | "SEQUENTIAL";
         };
         UpdateAssignmentDto: {
             /**

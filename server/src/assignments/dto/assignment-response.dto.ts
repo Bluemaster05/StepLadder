@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CourseResponseDto } from '../../courses/dto/course-response.dto';
+import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
 
 export class AssignmentResponseDto {
   @ApiProperty({
@@ -32,9 +33,8 @@ export class AssignmentResponseDto {
     example: true,
   })
   visableToStudents!: boolean;
-  @ApiProperty({
-    description: 'The course associated with the assignment',
-    type: CourseResponseDto,
-  })
+  @ApiProperty({ description: 'The course associated with the assignment', type: CourseResponseDto })
   course!: CourseResponseDto;
+  @ApiPropertyOptional({ description: 'How steps are presented to students', enum: StepProgressionModeEnum, example: 'FREE' })
+  stepProgressionMode?: StepProgressionModeEnum;
 }
