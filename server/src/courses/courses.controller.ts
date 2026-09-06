@@ -13,6 +13,8 @@ import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
+import { CourseRoles } from '../auth/course-roles.decorator';
+import { CourseMembershipRole } from './enums/course-membership-role.enum';
 import { CreateCourseMemberDto } from './dto/create-course-member.dto';
 import { UpdateCourseMemberDto } from './dto/update-course-member.dto';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
@@ -76,7 +78,7 @@ export class CoursesController {
     return await this.coursesService.findAll(user);
   }
 
-  @Roles(Role.TEACHER)
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
   @Get(':id/member')
   @ApiOperation({ summary: 'Get all members of a course' })
   @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
@@ -93,7 +95,7 @@ export class CoursesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Forbidden. Only teachers can view course members.',
+    description: 'Forbidden. Only teachers and teaching assistants of this course can view course members.',
     type: ErrorResponseDto,
   })
   async findAllMembers(
