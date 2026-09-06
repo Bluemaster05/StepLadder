@@ -5,6 +5,7 @@ import { use } from "react";
 import { getCourseById, type CourseResponseDto } from "@/lib/api/courses.api";
 import { getAssignments, type AssignmentResponseDto } from "@/lib/api/assignments.api";
 import DashboardHeader from "@/app/dashboard/header/header";
+import RoleBadge from "@/app/components/RoleBadge/RoleBadge";
 import styles from "./page.module.css";
 
 export default function StudentCourseDetailPage({
@@ -77,6 +78,7 @@ export default function StudentCourseDetailPage({
             {course.sequence_number && (
               <span className={styles.courseCode}>CS {course.sequence_number}</span>
             )}
+            <RoleBadge role={course.role} />
             {(course.semester || course.year) && (
               <span className={styles.termBadge}>
                 {[course.semester, course.year].filter(Boolean).join(" ")}

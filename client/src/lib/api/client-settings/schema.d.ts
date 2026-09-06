@@ -20,6 +20,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/teacher": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a new teacher */
+        post: operations["UsersController_createTeacher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -463,6 +480,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CreateTeacherDto: {
+            /**
+             * @description The email address of the new teacher
+             * @example teacher@example.com
+             */
+            email: string;
+            /**
+             * @description The password of the new teacher (minimum 6 characters)
+             * @example password123
+             */
+            password: string;
+        };
         UserResponseDto: {
             /**
              * @description The unique identifier of the user
@@ -558,16 +587,6 @@ export interface components {
              */
             year?: number;
             /**
-             * @description The ID of the teacher who owns the course
-             * @example 1
-             */
-            teacher_id: number;
-            /**
-             * @description The role of the current user in this course
-             * @enum {string}
-             */
-            role?: "student" | "teaching_assistant" | "teacher";
-            /**
              * Format: date-time
              * @description The date and time when the course was created
              * @example 2023-01-01T00:00:00.000Z
@@ -579,6 +598,17 @@ export interface components {
              * @example 2023-01-01T00:00:00.000Z
              */
             updatedAt: string;
+            /**
+             * @description The ID of the teacher who owns the course
+             * @example 1
+             */
+            teacher_id: number;
+            /**
+             * @description The current user's role in the course
+             * @example STUDENT
+             * @enum {string}
+             */
+            role?: "STUDENT" | "TEACHING_ASSISTANT" | "TEACHER";
         };
         MembershipResponseDto: {
             /**
@@ -1141,6 +1171,66 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    UsersController_createTeacher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTeacherDto"];
+            };
+        };
+        responses: {
+            /** @description Teacher created successfully */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. Invalid input data. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can create teachers. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. User with this email already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
             };
         };
     };

@@ -60,6 +60,13 @@
   color: var(--muted);
 }
 
+.badgeGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .termBadge {
   font-size: 11px;
   font-weight: 600;

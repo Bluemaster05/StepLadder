@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getCourses, type CourseResponseDto } from "@/lib/api/courses.api";
 import DashboardHeader from "@/app/dashboard/header/header";
+import RoleBadge from "@/app/components/RoleBadge/RoleBadge";
 import styles from "./page.module.css";
 
 export default function StudentCoursesPage() {
@@ -57,11 +58,14 @@ export default function StudentCoursesPage() {
                 <span className={styles.courseCode}>
                   {course.sequence_number ? `CS ${course.sequence_number}` : "Course"}
                 </span>
-                {(course.semester || course.year) && (
-                  <span className={styles.termBadge}>
-                    {[course.semester, course.year].filter(Boolean).join(" ")}
-                  </span>
-                )}
+                <div className={styles.badgeGroup}>
+                  <RoleBadge role={course.role} />
+                  {(course.semester || course.year) && (
+                    <span className={styles.termBadge}>
+                      {[course.semester, course.year].filter(Boolean).join(" ")}
+                    </span>
+                  )}
+                </div>
               </div>
               <h2 className={styles.courseTitle}>{course.title}</h2>
               <div className={styles.cardFooter}>
