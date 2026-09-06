@@ -5,10 +5,27 @@ import type { ApiResponse } from './types/ApiResponse.type';
 type AssignmentResponseDto = components['schemas']['AssignmentResponseDto'];
 type CreateAssignmentDto = components['schemas']['CreateAssignmentDto'];
 type UpdateAssignmentDto = components['schemas']['UpdateAssignmentDto'];
+type AssignmentStudentBreakdownDto = components['schemas']['AssignmentStudentBreakdownDto'];
+type StudentAssignmentProgressResponseDto = components['schemas']['StudentAssignmentProgressResponseDto'];
+type StudentStepDetailDto = components['schemas']['StudentStepDetailDto'];
+type StudentStepSubmissionDto = components['schemas']['StudentStepSubmissionDto'];
+type StudentSummaryDto = components['schemas']['StudentSummaryDto'];
 
 type AssignmentListResponse = AssignmentResponseDto[];
+type AssignmentStudentBreakdownListResponse = AssignmentStudentBreakdownDto[];
 
-export type { AssignmentResponseDto, CreateAssignmentDto, UpdateAssignmentDto, AssignmentListResponse };
+export type {
+  AssignmentResponseDto,
+  CreateAssignmentDto,
+  UpdateAssignmentDto,
+  AssignmentListResponse,
+  AssignmentStudentBreakdownDto,
+  StudentAssignmentProgressResponseDto,
+  StudentStepDetailDto,
+  StudentStepSubmissionDto,
+  StudentSummaryDto,
+  AssignmentStudentBreakdownListResponse,
+};
 
 export async function createAssignment(data: CreateAssignmentDto): Promise<ApiResponse<AssignmentResponseDto>> {
   const { data: res, error } = await client.POST('/api/assignments', {
@@ -112,6 +129,56 @@ export async function deleteAssignment(id: number): Promise<ApiResponse<void>> {
   return {
     success: true,
     data: void 0,
+    error: null,
+  };
+}
+
+export async function getAssignmentStudentBreakdown(
+  id: number,
+): Promise<ApiResponse<AssignmentStudentBreakdownListResponse>> {
+  const { data, error } = await client.GET('/api/assignments/{id}/students', {
+    params: { path: { id } },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to fetch assignment student breakdown',
+        code: error?.statusCode?.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}
+
+export async function getStudentAssignmentSteps(
+  assignmentId: number,
+  studentId: number,
+): Promise<ApiResponse<StudentAssignmentProgressResponseDto>> {
+  const { data, error } = await client.GET(
+    '/api/assignments/{id}/students/{studentId}/steps',
+    {
+      params: { path: { id: assignmentId, studentId } },
+    },
+  );
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to fetch student assignment steps',
+        code: error?.statusCode?.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
     error: null,
   };
 }

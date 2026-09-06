@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -13,6 +14,16 @@ import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
+import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
+import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
+import { Step } from '../steps/entities/step.entity';
+import { CourseMembership } from '../courses/entities/course-membership.entity';
+import { Solution } from '../submissions/entities/solution.entity';
+import { AssignmentStudentBreakdownDto } from './dto/assignment-student-breakdown.dto';
+import {
+  StudentAssignmentProgressResponseDto,
+  StudentStepDetailDto,
+} from './dto/student-assignment-progress.dto';
 
 @Injectable()
 export class AssignmentsService {
@@ -139,5 +150,291 @@ export class AssignmentsService {
         `Assignment with id ${id} cannot be removed due to existing references`,
       );
     }
+  }
+
+  private async findAssignmentWithCourse(
+    id: number,
+    currentUser: JwtPayload,
+  ): Promise<Assignment> {
+    if (currentUser.role === Role.PLATFORM_ADMIN) {
+      throw new NotFoundException(`Assignment with id ${id} not found`);
+    }
+
+    const assignment = await this.em.findOne(
+      Assignment,
+      { id },
+      { populate: ['course', 'course.teacher'] },
+    );
+
+    if (!assignment) {
+      throw new NotFoundException(`Assignment with id ${id} not found`);
+    }
+
+    if (currentUser.role === Role.TEACHER) {
+      if (assignment.course.teacher.id !== currentUser.id) {
+        throw new ForbiddenException(
+          'You do not have permission to view this assignment',
+        );
+      }
+    } else {
+      const membership = await this.em.findOne(CourseMembership, {
+        course: { id: assignment.course.id },
+        user: { id: currentUser.id },
+        role: CourseMembershipRole.TEACHING_ASSISTANT,
+      });
+      if (!membership) {
+        throw new ForbiddenException(
+          'You do not have permission to view this assignment',
+        );
+      }
+    }
+
+    return assignment;
+  }
+
+  async getStudentBreakdown(
+    id: number,
+    currentUser: JwtPayload,
+  ): Promise<AssignmentStudentBreakdownDto[]> {
+    const assignment = await this.findAssignmentWithCourse(id, currentUser);
+
+    const steps = await this.em.find(
+      Step,
+      { assignment: { id } },
+      { orderBy: { order: 'ASC' }, populate: ['gradingType', 'submissionType'] },
+    );
+
+    const studentMemberships = await this.em.find(
+      CourseMembership,
+      {
+        course: { id: assignment.course.id },
+        role: CourseMembershipRole.STUDENT,
+      },
+      { populate: ['user'], orderBy: { user: { email: 'ASC' } } },
+    );
+
+    const stepIds = steps.map((s) => s.id);
+    const studentIds = studentMemberships.map((m) => m.user.id);
+    const solutions =
+      stepIds.length > 0 && studentIds.length > 0
+        ? await this.em.find(
+            Solution,
+            {
+              step: { $in: stepIds },
+              user: { $in: studentIds },
+            },
+            { populate: ['step', 'user', 'submissions'] },
+          )
+        : [];
+
+    return studentMemberships.map((m) => {
+      const studentSolutions = solutions.filter(
+        (sol) => sol.user.id === m.user.id,
+      );
+      const solutionMap = new Map(
+        studentSolutions.map((sol) => [sol.step.id, sol]),
+      );
+
+      let completedSteps = 0;
+      let firstIncompleteStep: Step | null = null;
+      let hasStepAwaitingCheckoff = false;
+      let awaitingCheckoffStepId: number | null = null;
+
+      for (const step of steps) {
+        const solution = solutionMap.get(step.id);
+        const isComplete = solution?.isComplete ?? false;
+
+        if (isComplete) {
+          completedSteps++;
+        } else if (!firstIncompleteStep) {
+          firstIncompleteStep = step;
+        }
+
+        const isCheckoffStep =
+          step.completionCriterion ===
+            StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
+          step.gradingType?.type === GradingTypeEnum.CHECKOFF;
+
+        if (isCheckoffStep && !isComplete && solution) {
+          const hasUngraded = solution.submissions
+            .getItems()
+            .some((sub) => sub.grade === null || sub.grade === undefined);
+          if (hasUngraded && !hasStepAwaitingCheckoff) {
+            hasStepAwaitingCheckoff = true;
+            awaitingCheckoffStepId = step.id;
+          }
+        }
+      }
+
+      const totalSteps = steps.length;
+      const isComplete = totalSteps > 0 && completedSteps === totalSteps;
+      const progressPercent =
+        totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
+
+      return {
+        student: {
+          id: m.user.id,
+          email: m.user.email,
+          role: m.role,
+        },
+        completedSteps,
+        totalSteps,
+        progressPercent,
+        isComplete,
+        currentStepOrder: isComplete
+          ? null
+          : (firstIncompleteStep?.order ?? null),
+        currentStepId: isComplete ? null : (firstIncompleteStep?.id ?? null),
+        hasStepAwaitingCheckoff,
+        awaitingCheckoffStepId,
+      };
+    });
+  }
+
+  async getStudentSteps(
+    id: number,
+    studentId: number,
+    currentUser: JwtPayload,
+  ): Promise<StudentAssignmentProgressResponseDto> {
+    const assignment = await this.findAssignmentWithCourse(id, currentUser);
+
+    const studentMembership = await this.em.findOne(
+      CourseMembership,
+      {
+        course: { id: assignment.course.id },
+        user: { id: studentId },
+      },
+      { populate: ['user'] },
+    );
+
+    if (!studentMembership) {
+      throw new NotFoundException(
+        `Student with id ${studentId} is not enrolled in this course`,
+      );
+    }
+
+    const steps = await this.em.find(
+      Step,
+      { assignment: { id } },
+      { orderBy: { order: 'ASC' }, populate: ['gradingType', 'submissionType'] },
+    );
+
+    const stepIds = steps.map((s) => s.id);
+    const solutions =
+      stepIds.length > 0
+        ? await this.em.find(
+            Solution,
+            {
+              step: { $in: stepIds },
+              user: { id: studentId },
+            },
+            { populate: ['step', 'submissions'] },
+          )
+        : [];
+    const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
+
+    let completedSteps = 0;
+    let currentStepIndex = -1;
+
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
+      const sol = solutionMap.get(step.id);
+      const isComplete = sol?.isComplete ?? false;
+
+      if (isComplete) {
+        completedSteps++;
+      } else if (currentStepIndex === -1) {
+        currentStepIndex = i;
+      }
+    }
+
+    const totalSteps = steps.length;
+    const allComplete = totalSteps > 0 && completedSteps === totalSteps;
+    const progressPercent =
+      totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
+
+    const stepDetails: StudentStepDetailDto[] = steps.map((step, index) => {
+      const solution = solutionMap.get(step.id);
+      const isComplete = solution?.isComplete ?? false;
+
+      const isUnlocked =
+        assignment.stepProgressionMode === StepProgressionModeEnum.FREE ||
+        index === 0 ||
+        steps
+          .slice(0, index)
+          .every((prev) => solutionMap.get(prev.id)?.isComplete);
+
+      const isCurrent = !allComplete && currentStepIndex === index;
+
+      const submissions = solution ? solution.submissions.getItems() : [];
+      submissions.sort(
+        (a, b) =>
+          (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+      );
+
+      const isCheckoffStep =
+        step.completionCriterion ===
+          StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
+        step.gradingType?.type === GradingTypeEnum.CHECKOFF;
+
+      const hasAwaitingCheckoff =
+        isCheckoffStep &&
+        !isComplete &&
+        submissions.some(
+          (sub) => sub.grade === null || sub.grade === undefined,
+        );
+
+      return {
+        id: step.id,
+        order: step.order,
+        points: step.points,
+        max_attempts: step.max_attempts,
+        step_html: step.step_html,
+        completionCriterion: step.completionCriterion,
+        unlockedAttempts: step.unlockedAttempts,
+        gradingType: {
+          id: step.gradingType.id,
+          type: step.gradingType.type,
+        },
+        submissionType: {
+          id: step.submissionType.id,
+          type: step.submissionType.type,
+        },
+        isComplete,
+        isCurrent,
+        isUnlocked,
+        attempts: solution?.attempts ?? submissions.length,
+        hasAwaitingCheckoff,
+        submissions: submissions.map((sub) => ({
+          id: sub.id,
+          content: sub.content,
+          grade: sub.grade,
+          feedback_html: sub.feedback_html,
+          createdAt: sub.createdAt!,
+          updatedAt: sub.updatedAt!,
+        })),
+      };
+    });
+
+    const activeStep =
+      !allComplete && currentStepIndex >= 0 ? steps[currentStepIndex] : null;
+
+    return {
+      student: {
+        id: studentMembership.user.id,
+        email: studentMembership.user.email,
+        role: studentMembership.role,
+      },
+      assignmentId: assignment.id,
+      assignmentTitle: assignment.title,
+      stepProgressionMode: assignment.stepProgressionMode,
+      totalSteps,
+      completedSteps,
+      progressPercent,
+      isComplete: allComplete,
+      currentStepId: activeStep?.id ?? null,
+      currentStepOrder: activeStep?.order ?? null,
+      steps: stepDetails,
+    };
   }
 }

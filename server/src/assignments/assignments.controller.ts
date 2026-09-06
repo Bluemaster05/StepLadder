@@ -28,6 +28,8 @@ import { AssignmentResponseDto } from './dto/assignment-response.dto';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
+import { AssignmentStudentBreakdownDto } from './dto/assignment-student-breakdown.dto';
+import { StudentAssignmentProgressResponseDto } from './dto/student-assignment-progress.dto';
 
 @Controller('assignments')
 export class AssignmentsController {
@@ -117,6 +119,111 @@ export class AssignmentsController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.assignmentsService.findOne(id, user);
+  }
+
+  @Get(':id/students')
+  @ApiOperation({
+    summary:
+      'Get progress breakdown for all students in the course for this assignment',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'The ID of the assignment',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Breakdown per student for this assignment',
+    type: [AssignmentStudentBreakdownDto],
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized. Authentication is required.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Forbidden. Only teachers and teaching assistants of this course can view student progress.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Not Found. The assignment with the specified ID does not exist.',
+    type: ErrorResponseDto,
+  })
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  getStudentBreakdown(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.assignmentsService.getStudentBreakdown(id, user);
+  }
+
+  @Get(':id/student-breakdown')
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  getStudentBreakdownAlias(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.assignmentsService.getStudentBreakdown(id, user);
+  }
+
+  @Get(':id/students/:studentId/steps')
+  @ApiOperation({
+    summary:
+      'Get all steps and progress information for a specific student on this assignment',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'The ID of the assignment',
+    type: Number,
+  })
+  @ApiParam({
+    name: 'studentId',
+    description: 'The ID of the student',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Detailed steps and progress for the student',
+    type: StudentAssignmentProgressResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized. Authentication is required.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Forbidden. Only teachers and teaching assistants of this course can view student steps.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Not Found. The assignment or student does not exist.',
+    type: ErrorResponseDto,
+  })
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  getStudentSteps(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('studentId', ParseIntPipe) studentId: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.assignmentsService.getStudentSteps(id, studentId, user);
+  }
+
+  @Get(':id/students/:studentId')
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  getStudentStepsAlias(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('studentId', ParseIntPipe) studentId: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.assignmentsService.getStudentSteps(id, studentId, user);
   }
 
   @Patch(':id')

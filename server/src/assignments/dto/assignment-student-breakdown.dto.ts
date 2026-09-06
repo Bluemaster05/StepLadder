@@ -1,0 +1,61 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CourseMembershipRole } from '../../courses/enums/course-membership-role.enum';
+
+export class StudentSummaryDto {
+  @ApiProperty({ description: 'The unique identifier of the student', example: 2 })
+  id!: number;
+
+  @ApiProperty({ description: 'The email address of the student', example: 'student@example.com' })
+  email!: string;
+
+  @ApiPropertyOptional({
+    description: 'The role of the student in the course',
+    enum: CourseMembershipRole,
+    example: CourseMembershipRole.STUDENT,
+  })
+  role?: CourseMembershipRole;
+}
+
+export class AssignmentStudentBreakdownDto {
+  @ApiProperty({ description: 'Student details', type: StudentSummaryDto })
+  student!: StudentSummaryDto;
+
+  @ApiProperty({ description: 'Number of steps completed by the student', example: 2 })
+  completedSteps!: number;
+
+  @ApiProperty({ description: 'Total number of steps in the assignment', example: 5 })
+  totalSteps!: number;
+
+  @ApiProperty({ description: 'Completion percentage (0 - 100)', example: 40 })
+  progressPercent!: number;
+
+  @ApiProperty({ description: 'Whether all steps in the assignment are completed', example: false })
+  isComplete!: boolean;
+
+  @ApiPropertyOptional({
+    description: 'The order number of the step the student is currently on',
+    example: 3,
+    nullable: true,
+  })
+  currentStepOrder?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'The ID of the step the student is currently on',
+    example: 12,
+    nullable: true,
+  })
+  currentStepId?: number | null;
+
+  @ApiProperty({
+    description: 'Whether the student has a step awaiting manual checkoff',
+    example: true,
+  })
+  hasStepAwaitingCheckoff!: boolean;
+
+  @ApiPropertyOptional({
+    description: 'The ID of the step awaiting checkoff, if any',
+    example: 12,
+    nullable: true,
+  })
+  awaitingCheckoffStepId?: number | null;
+}
