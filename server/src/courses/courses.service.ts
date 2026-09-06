@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
@@ -13,11 +17,11 @@ import { Role } from '../users/enums/role.enum';
 export class CoursesService {
   constructor(
     private readonly em: EntityManager,
-    private readonly UsersService: UsersService
+    private readonly UsersService: UsersService,
   ) {}
 
   async create(createCourseDto: CreateCourseDto) {
-    const course = this.em.create(Course, createCourseDto as any);
+    const course = this.em.create(Course, createCourseDto);
     this.em.persist(course);
     await this.em.flush();
     return course;
@@ -55,7 +59,7 @@ export class CoursesService {
       .createQueryBuilder(Course, 'c')
       .join('c.memberships', 'cm', { user: user.id })
       .where({ id });
-    course = await qb.getSingleResult();    
+    course = await qb.getSingleResult();
     if (!course) {
       throw new NotFoundException(`Course with id ${id} not found`);
     }
@@ -63,33 +67,51 @@ export class CoursesService {
   }
 
   async findAllMembers(id: number) {
-    const course = await this.em.findOne(Course, { id }, { populate: ['memberships', 'memberships.user'] });
+    const course = await this.em.findOne(
+      Course,
+      { id },
+      { populate: ['memberships', 'memberships.user'] },
+    );
     if (!course) {
       throw new NotFoundException(`Course with id ${id} not found`);
     }
     return course.memberships.getItems();
   }
 
-  async findOneMember( membershipId: number) {
-    const membership = await this.em.findOne(CourseMembership, { id: membershipId }, { populate: ['user'] });
+  async findOneMember(membershipId: number) {
+    const membership = await this.em.findOne(
+      CourseMembership,
+      { id: membershipId },
+      { populate: ['user'] },
+    );
     if (!membership) {
       throw new NotFoundException(`Membership not found`);
     }
     return membership;
   }
 
-
-  async addMember(courseId: number, createCourseMember: CreateCourseMemberDto, user: JwtPayload) {
+  async addMember(
+    courseId: number,
+    createCourseMember: CreateCourseMemberDto,
+    user: JwtPayload,
+  ) {
     const course = await this.findOne(courseId, user);
     const User = await this.UsersService.findOne(createCourseMember.userId);
 
     if (User.role === Role.PLATFORM_ADMIN) {
-      throw new ConflictException('Platform admins cannot be assigned to course memberships');
+      throw new ConflictException(
+        'Platform admins cannot be assigned to course memberships',
+      );
     }
 
-    const existingMembership = await this.em.findOne(CourseMembership, { course: { id: courseId }, user: { id: createCourseMember.userId } });
+    const existingMembership = await this.em.findOne(CourseMembership, {
+      course: { id: courseId },
+      user: { id: createCourseMember.userId },
+    });
     if (existingMembership) {
-      throw new ConflictException(`User with id ${createCourseMember.userId} is already a member of course with id ${courseId}`);
+      throw new ConflictException(
+        `User with id ${createCourseMember.userId} is already a member of course with id ${courseId}`,
+      );
     }
 
     const membership = this.em.create(CourseMembership, {
@@ -101,7 +123,7 @@ export class CoursesService {
     return membership;
   }
 
-  async updateMember( membershipId: number, role: CourseMembershipRole) {
+  async updateMember(membershipId: number, role: CourseMembershipRole) {
     const membership = await this.findOneMember(membershipId);
     wrap(membership).assign({ role });
     await this.em.flush();
@@ -122,7 +144,9 @@ export class CoursesService {
       await this.em.flush();
       return course;
     } catch {
-      throw new ConflictException(`Course with id ${id} cannot be removed due to existing references`);
+      throw new ConflictException(
+        `Course with id ${id} cannot be removed due to existing references`,
+      );
     }
   }
 }

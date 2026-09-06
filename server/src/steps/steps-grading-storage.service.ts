@@ -5,50 +5,52 @@ import dirExists from '../common/functions/dirExists';
 
 @Injectable()
 export class StepsGradingStorageService {
-    private readonly basePath = path.resolve(__dirname, '../../gradingfiles');
+  private readonly basePath = path.resolve(__dirname, '../../gradingfiles');
 
-    async createBasePathIfNotExists() {
-        if (!(await dirExists(this.basePath))) {
-            try {
-                await fs.mkdir(this.basePath, { recursive: true });
-            } catch (err) {
-                console.error(`Error creating base path for grading files: ${err}`);
-            }
-        }
+  async createBasePathIfNotExists() {
+    if (!(await dirExists(this.basePath))) {
+      try {
+        await fs.mkdir(this.basePath, { recursive: true });
+      } catch (err) {
+        console.error(`Error creating base path for grading files: ${err}`);
+      }
+    }
+  }
+
+  async saveFile(file: Express.Multer.File, stepId: number): Promise<string> {
+    await this.createBasePathIfNotExists();
+    const filePath = path.join(this.basePath, `${stepId}_${Date.now()}.zip`);
+    if (await this.fileExists(stepId)) {
+      await this.deleteFile(stepId);
+    }
+    await fs.writeFile(filePath, file.buffer);
+    const fileName = path.basename(filePath);
+    return fileName;
+  }
+
+  async getPath(stepId: number): Promise<string> {
+    await this.createBasePathIfNotExists();
+    const files = await fs.readdir(this.basePath);
+    const file = files.find(
+      (f) => f.startsWith(`${stepId}_`) && f.endsWith('.zip'),
+    );
+
+    if (!file) {
+      throw new NotFoundException(`Grading file for step ${stepId} not found`);
     }
 
-    async saveFile(file: Express.Multer.File, stepId: number): Promise<string> {
-        await this.createBasePathIfNotExists();
-        const filePath = path.join(this.basePath, `${stepId}_${Date.now()}.zip`);
-        if (await this.fileExists(stepId)) {
-            await this.deleteFile(stepId);
-        }
-        await fs.writeFile(filePath, file.buffer);
-        const fileName = path.basename(filePath);
-        return fileName;
-    }
+    return path.join(this.basePath, file);
+  }
 
-    async getPath(stepId: number): Promise<string> {
-        await this.createBasePathIfNotExists();
-        const files = await fs.readdir(this.basePath);
-        const file = files.find((f) => f.startsWith(`${stepId}_`) && f.endsWith('.zip'));
+  async fileExists(stepId: number): Promise<boolean> {
+    await this.createBasePathIfNotExists();
+    const files = await fs.readdir(this.basePath);
+    return files.some((f) => f.startsWith(`${stepId}_`) && f.endsWith('.zip'));
+  }
 
-        if (!file) {
-            throw new NotFoundException(`Grading file for step ${stepId} not found`);
-        }
-
-        return path.join(this.basePath, file);
-    }
-
-    async fileExists(stepId: number): Promise<boolean> {
-        await this.createBasePathIfNotExists();
-        const files = await fs.readdir(this.basePath);
-        return files.some((f) => f.startsWith(`${stepId}_`) && f.endsWith('.zip'));
-    }
-
-    async deleteFile(stepId: number): Promise<void> {
-        await this.createBasePathIfNotExists();
-        const filePath = await this.getPath(stepId);
-        await fs.unlink(filePath);
-    }
+  async deleteFile(stepId: number): Promise<void> {
+    await this.createBasePathIfNotExists();
+    const filePath = await this.getPath(stepId);
+    await fs.unlink(filePath);
+  }
 }

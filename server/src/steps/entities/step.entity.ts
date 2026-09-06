@@ -1,45 +1,60 @@
-import { Collection, Entity, ManyToOne, OneToMany, PrimaryKey, Property } from "@mikro-orm/core";
-import { Assignment } from "../../assignments/entities/assignment.entity";
-import { GradingType } from "../../grading-type/entities/grading-type.entity";
-import { Submission } from "../../submissions/entities/submission.entity";
-import { SubmissionType } from "../../submission-type/entities/submission-type.entity";
-import { Solution } from "../../submissions/entities/solution.entity";
+import {
+  Collection,
+  Entity,
+  Enum,
+  ManyToOne,
+  OneToMany,
+  PrimaryKey,
+  Property,
+} from '@mikro-orm/core';
+import { Assignment } from '../../assignments/entities/assignment.entity';
+import { GradingType } from '../../grading-type/entities/grading-type.entity';
+import { SubmissionType } from '../../submission-type/entities/submission-type.entity';
+import { Solution } from '../../submissions/entities/solution.entity';
+import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
 
 @Entity()
 export class Step {
-    @PrimaryKey()
-    id!: number;
+  @PrimaryKey()
+  id!: number;
 
-    @Property({ type: 'text', nullable: true })
-    step_html?: string;
-    
-    @Property()
-    points!: number;
+  @Property({ type: 'text', nullable: true })
+  step_html?: string;
 
-    @Property()
-    max_attempts!: number;
+  @Property()
+  points!: number;
 
-    @Property()
-    order!: number;
+  @Property()
+  max_attempts!: number;
 
-    @Property({ nullable: true })
-    gradingFileName?: string;
+  @Property()
+  order!: number;
 
-    @Property({ onCreate: () => new Date() })
-    createdAt?: Date = new Date();
+  @Property({ nullable: true })
+  gradingFileName?: string;
 
-    @Property({ onUpdate: () => new Date() })
-    updatedAt?: Date = new Date();
+  @Enum(() => StepCompletionCriterionEnum)
+  completionCriterion: StepCompletionCriterionEnum =
+    StepCompletionCriterionEnum.MANUAL_CHECKOFF;
 
-    @ManyToOne(() => SubmissionType)
-    submissionType!: SubmissionType;
+  @Property({ type: 'int', nullable: true })
+  unlockedAttempts?: number;
 
-    @ManyToOne(() => GradingType)
-    gradingType!: GradingType;
+  @Property({ onCreate: () => new Date() })
+  createdAt?: Date = new Date();
 
-    @ManyToOne(() => Assignment)
-    assignment!: Assignment;
+  @Property({ onUpdate: () => new Date() })
+  updatedAt?: Date = new Date();
 
-    @OneToMany(() => Solution, solution => solution.step)
-    solutions = new Collection<Solution>(this);
+  @ManyToOne(() => SubmissionType)
+  submissionType!: SubmissionType;
+
+  @ManyToOne(() => GradingType)
+  gradingType!: GradingType;
+
+  @ManyToOne(() => Assignment)
+  assignment!: Assignment;
+
+  @OneToMany(() => Solution, (solution) => solution.step)
+  solutions = new Collection<Solution>(this);
 }

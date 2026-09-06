@@ -8,6 +8,8 @@ type UpdateAssignmentDto = components['schemas']['UpdateAssignmentDto'];
 
 type AssignmentListResponse = AssignmentResponseDto[];
 
+export type { AssignmentResponseDto, CreateAssignmentDto, UpdateAssignmentDto, AssignmentListResponse };
+
 export async function createAssignment(data: CreateAssignmentDto): Promise<ApiResponse<AssignmentResponseDto>> {
   const { data: res, error } = await client.POST('/api/assignments', {
     body: data,

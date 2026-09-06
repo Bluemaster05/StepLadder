@@ -9,5 +9,5 @@ export default defineConfig({
   password: process.env.DB_PASSWORD,
   entities: ['./dist/**/*.entity.js'],
   entitiesTs: ['./src/**/*.entity.ts'],
-  debug: process.env.NODE_ENV !== 'test'
+  debug: process.env.NODE_ENV !== 'test',
 });

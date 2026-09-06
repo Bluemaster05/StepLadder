@@ -179,7 +179,6 @@
 //         }
 //       }
 
-         
 //     });
 //   } catch (error) {
 //     console.error('Database population failed:', error);

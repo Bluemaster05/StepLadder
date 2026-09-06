@@ -1,5 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { EntityManager, QueryOrder, wrap } from '@mikro-orm/postgresql';
 import { CreateStepDto } from './dto/create-step.dto';
 import { UpdateStepDto } from './dto/update-step.dto';
 import { Step } from './entities/step.entity';
@@ -8,11 +12,17 @@ import { SubmissionTypeService } from '../submission-type/submission-type.servic
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { StepsGradingStorageService } from './steps-grading-storage.service';
 import { AssignmentsService } from '../assignments/assignments.service';
+import { Assignment } from '../assignments/entities/assignment.entity';
+import { Solution } from '../submissions/entities/solution.entity';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
-import { populate } from 'dotenv';
-
+import {
+  StepProgressInfoDto,
+  StepProgressEntryDto,
+} from './dto/step-progression-response.dto';
+import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
+import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 @Injectable()
 export class StepsService {
   constructor(
@@ -21,22 +31,38 @@ export class StepsService {
     private readonly submissionTypesService: SubmissionTypeService,
     private readonly assignmentsService: AssignmentsService,
     private readonly stepsGradingStorageService: StepsGradingStorageService,
-  ) { }
+  ) {}
 
-  async create(createStepDto: CreateStepDto, user: JwtPayload, file?: Express.Multer.File,) {
-    const gradingType = await this.gradingTypesService.findOne(createStepDto.grading_type_id);
-    const submissionType = await this.submissionTypesService.findOne(createStepDto.submission_type_id);
-    const assignment = await this.assignmentsService.findOne(createStepDto.assignment_id, user);
+  async create(
+    createStepDto: CreateStepDto,
+    user: JwtPayload,
+    file?: Express.Multer.File,
+  ) {
+    const gradingType = await this.gradingTypesService.findOne(
+      createStepDto.grading_type_id,
+    );
+    const submissionType = await this.submissionTypesService.findOne(
+      createStepDto.submission_type_id,
+    );
+    const assignment = await this.assignmentsService.findOne(
+      createStepDto.assignment_id,
+      user,
+    );
 
     if (gradingType.type === GradingTypeEnum.AUTOGRADE && !file) {
-      throw new ConflictException(`Autograde steps require an autograde file to be uploaded`);
+      throw new ConflictException(
+        `Autograde steps require an autograde file to be uploaded`,
+      );
     }
 
     if (gradingType.type !== GradingTypeEnum.AUTOGRADE && file) {
-      throw new ConflictException(`Only autograde steps can have an autograde file uploaded`);
+      throw new ConflictException(
+        `Only autograde steps can have an autograde file uploaded`,
+      );
     }
 
-
+    // Note for the future. Make sure that the order of steps is correctly managed within the assignment
+    // Additional note. Make sure that unlocked attempts is only set for steps that have a completion criterion requiring it
     const step = this.em.create(Step, {
       step_html: createStepDto.step_html,
       points: createStepDto.points,
@@ -45,12 +71,19 @@ export class StepsService {
       assignment,
       order: createStepDto.order,
       max_attempts: createStepDto.max_attempts,
-    },);
+      completionCriterion:
+        createStepDto.completion_criterion ??
+        StepCompletionCriterionEnum.MANUAL_CHECKOFF,
+      unlockedAttempts: createStepDto.unlocked_attempts ?? null,
+    });
     this.em.persist(step);
     await this.em.flush();
 
     if (file) {
-      const fileName = await this.stepsGradingStorageService.saveFile(file, step.id);
+      const fileName = await this.stepsGradingStorageService.saveFile(
+        file,
+        step.id,
+      );
       wrap(step).assign({
         gradingFileName: fileName,
       });
@@ -60,27 +93,61 @@ export class StepsService {
     return await this.findOne(step.id, user);
   }
 
-  async findAll(user: JwtPayload, assignmentId?: number) {
-    if (user.role === Role.TEACHER){
-      return await this.em.find(Step, assignmentId ? { assignment: { id: assignmentId } } : {});
+  async findAll(user: JwtPayload, assignmentId: number) {
+    if (user.role === Role.TEACHER) {
+      return await this.em.find(
+        Step,
+        { assignment: { id: assignmentId } },
+        { orderBy: { order: 'ASC' } },
+      );
     }
+
+    // Check if this assignment uses SEQUENTIAL mode
+    const assignment = await this.assignmentsService.findOne(
+      assignmentId,
+      user,
+    );
+    if (!assignment) {
+      return await this.em.find(
+        Step,
+        { assignment: { id: assignmentId } },
+        { orderBy: { order: 'ASC' } },
+      );
+    }
+
+    if (assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL) {
+      const activeStep = await this.getActiveStepForUser(
+        user,
+        assignmentId,
+        assignment,
+      );
+      if (activeStep) {
+        return [
+          await this.em.populate(activeStep, ['gradingType', 'submissionType']),
+        ];
+      }
+      return [];
+    }
+
+    // FREE mode: return all steps accessible to the user
     const qb = this.em
       .createQueryBuilder(Step, 's')
       .join('s.assignment', 'a')
       .join('a.course', 'c')
       .join('c.memberships', 'cm', { user: user.id })
-      .where({
+      .where({ 'a.id': assignmentId })
+      .andWhere({
         $or: [
           { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
           { 'a.visableToStudents': true },
         ],
-      });
+      })
+      .orderBy({ order: QueryOrder.ASC });
 
-    if (assignmentId) {
-      qb.andWhere({ 'a.id': assignmentId });
-    }
-
-    return await this.em.populate(await qb.getResult(), ['gradingType', 'submissionType']);
+    return await this.em.populate(await qb.getResult(), [
+      'gradingType',
+      'submissionType',
+    ]);
   }
 
   async findOne(id: number, user: JwtPayload) {
@@ -102,50 +169,236 @@ export class StepsService {
         });
       step = await qb.getSingleResult();
     }
-    
+
     if (!step) {
       throw new NotFoundException(`Step with id ${id} not found`);
     }
     return await this.em.populate(step, ['gradingType', 'submissionType']);
   }
 
-  async update(id: number, updateStepDto: UpdateStepDto, user: JwtPayload, file?: Express.Multer.File) {
+  async update(
+    id: number,
+    updateStepDto: UpdateStepDto,
+    user: JwtPayload,
+    file?: Express.Multer.File,
+  ) {
     const step = await this.findOne(id, user);
 
     if (updateStepDto.grading_type_id) {
-        const gradingType = await this.gradingTypesService.findOne(updateStepDto.grading_type_id);
-        if (gradingType.type === GradingTypeEnum.AUTOGRADE && !file && !step.gradingFileName) {
-            throw new ConflictException(`Autograde steps require an autograde file`);
-        }
-        if (gradingType.type !== GradingTypeEnum.AUTOGRADE && file) {
-            throw new ConflictException(`Only autograde steps can have an autograde file`);
-        }
+      const gradingType = await this.gradingTypesService.findOne(
+        updateStepDto.grading_type_id,
+      );
+      if (
+        gradingType.type === GradingTypeEnum.AUTOGRADE &&
+        !file &&
+        !step.gradingFileName
+      ) {
+        throw new ConflictException(
+          `Autograde steps require an autograde file`,
+        );
+      }
+      if (gradingType.type !== GradingTypeEnum.AUTOGRADE && file) {
+        throw new ConflictException(
+          `Only autograde steps can have an autograde file`,
+        );
+      }
     }
 
     if (updateStepDto.grading_type_id) {
-        const gradingType = await this.gradingTypesService.findOne(updateStepDto.grading_type_id);
-        wrap(step).assign({ gradingType });
+      const gradingType = await this.gradingTypesService.findOne(
+        updateStepDto.grading_type_id,
+      );
+      wrap(step).assign({ gradingType });
     }
     if (updateStepDto.submission_type_id) {
-        const submissionType = await this.submissionTypesService.findOne(updateStepDto.submission_type_id);
-        wrap(step).assign({ submissionType });
+      const submissionType = await this.submissionTypesService.findOne(
+        updateStepDto.submission_type_id,
+      );
+      wrap(step).assign({ submissionType });
     }
     if (updateStepDto.assignment_id) {
-        const assignment = await this.assignmentsService.findOne(updateStepDto.assignment_id, user);
-        wrap(step).assign({ assignment });
+      const assignment = await this.assignmentsService.findOne(
+        updateStepDto.assignment_id,
+        user,
+      );
+      wrap(step).assign({ assignment });
     }
 
-    const { grading_type_id, submission_type_id, assignment_id, ...scalarFields } = updateStepDto;
-    wrap(step).assign(scalarFields);
+    const {
+      grading_type_id: _grading_type_id,
+      submission_type_id: _submission_type_id,
+      assignment_id: _assignment_id,
+      completion_criterion,
+      unlocked_attempts,
+      ...scalarFields
+    } = updateStepDto;
+    wrap(step).assign({
+      ...scalarFields,
+      ...(completion_criterion !== undefined && {
+        completionCriterion: completion_criterion,
+      }),
+      ...(unlocked_attempts !== undefined && {
+        unlockedAttempts: unlocked_attempts,
+      }),
+    });
 
     if (file) {
-        const fileName = await this.stepsGradingStorageService.saveFile(file, step.id);
-        wrap(step).assign({ gradingFileName: fileName });
+      const fileName = await this.stepsGradingStorageService.saveFile(
+        file,
+        step.id,
+      );
+      wrap(step).assign({ gradingFileName: fileName });
     }
 
     await this.em.flush();
     return await this.findOne(step.id, user);
-}
+  }
+
+  /**
+   * Get the active step for a student in a SEQUENTIAL assignment.
+   * Returns the first incomplete step, or null if all steps are complete.
+   */
+  async getActiveStepForUser(
+    user: JwtPayload,
+    assignmentId: number,
+    _assignment?: Assignment,
+  ): Promise<Step | null> {
+    // Only consider steps belonging to the given assignment
+    const steps = await this.em.find(
+      Step,
+      { assignment: { id: assignmentId } },
+      { orderBy: { order: 'ASC' } },
+    );
+    if (steps.length === 0) return null;
+
+    const stepIds = steps.map((s) => s.id);
+    const solutions = await this.em.find(
+      Solution,
+      {
+        step: { $in: stepIds },
+        user: { id: user.id },
+      },
+      { populate: ['step'] },
+    );
+
+    const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
+
+    for (const step of steps) {
+      // Check if this step is complete for the user
+      const solution = solutionMap.get(step.id);
+      const isComplete = solution?.isComplete ?? false;
+      if (!isComplete) {
+        return step;
+      }
+    }
+
+    return null; // All steps complete
+  }
+
+  /**
+   * Get step progression info for a student in a SEQUENTIAL assignment.
+   */
+  async getStepProgress(
+    user: JwtPayload,
+    assignmentId: number,
+  ): Promise<StepProgressInfoDto> {
+    // Get the assignment
+    const assignment = await this.assignmentsService.findOne(
+      assignmentId,
+      user,
+    );
+    if (!assignment) {
+      throw new NotFoundException(
+        `Assignment with id ${assignmentId} not found`,
+      );
+    }
+
+    // Get all steps for this assignment
+    const steps = await this.em.find(
+      Step,
+      { assignment: { id: assignmentId } },
+      { orderBy: { order: 'ASC' } },
+    );
+
+    const stepIds = steps.map((s) => s.id);
+    const solutions = await this.em.find(
+      Solution,
+      {
+        step: { $in: stepIds },
+        user: { id: user.id },
+      },
+      { populate: ['step'] },
+    );
+    const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
+
+    const progressEntries: StepProgressEntryDto[] = [];
+    let currentStepIndex = -1;
+    let allComplete = true;
+
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
+      const solution = solutionMap.get(step.id);
+
+      const isComplete = solution?.isComplete ?? false;
+
+      // A step is unlocked if:
+      // - Assignment is FREE mode, or
+      // - It's the first step, or
+      // - All previous steps are complete
+      const isUnlocked =
+        assignment.stepProgressionMode === StepProgressionModeEnum.FREE ||
+        i === 0 ||
+        (i > 0 && (progressEntries[i - 1]?.isComplete ?? false));
+
+      if (!isComplete) {
+        allComplete = false;
+      }
+
+      if (!isComplete && isUnlocked && currentStepIndex === -1) {
+        currentStepIndex = i;
+      }
+
+      progressEntries.push({
+        stepId: step.id,
+        order: step.order,
+        isComplete,
+        isUnlocked,
+      });
+    }
+
+    // If no incomplete unlocked step found and not all complete, set current to first incomplete
+    if (currentStepIndex === -1 && !allComplete) {
+      for (let i = 0; i < progressEntries.length; i++) {
+        if (!progressEntries[i].isComplete) {
+          currentStepIndex = i;
+          break;
+        }
+      }
+    }
+
+    // Handle case where all steps are complete
+    if (allComplete) {
+      currentStepIndex = steps.length - 1;
+    }
+
+    const nextStepId =
+      currentStepIndex >= 0 && currentStepIndex < steps.length - 1
+        ? (steps[currentStepIndex + 1]?.id ?? null)
+        : null;
+
+    const completedCount = progressEntries.filter((e) => e.isComplete).length;
+    const progressPercent =
+      steps.length > 0 ? Math.round((completedCount / steps.length) * 100) : 0;
+
+    return {
+      totalSteps: steps.length,
+      currentStepIndex: currentStepIndex >= 0 ? currentStepIndex : 0,
+      isComplete: allComplete,
+      progressPercent,
+      nextStepId,
+      steps: progressEntries,
+    };
+  }
 
   async remove(id: number, user: JwtPayload) {
     const step = await this.findOne(id, user);
@@ -154,7 +407,9 @@ export class StepsService {
       await this.em.flush();
       return step;
     } catch {
-      throw new ConflictException(`Step with id ${id} cannot be removed due to existing references`);
+      throw new ConflictException(
+        `Step with id ${id} cannot be removed due to existing references`,
+      );
     }
   }
 }

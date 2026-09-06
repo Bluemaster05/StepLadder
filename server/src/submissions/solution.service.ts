@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Solution } from './entities/solution.entity';
 import { Step } from '../steps/entities/step.entity';
@@ -12,13 +16,16 @@ export class SolutionService {
     const existingSolution = await this.findByStepIdAndUserId(step.id, user.id);
 
     if (existingSolution) {
-      throw new ConflictException(`Solution for step id ${step.id} and user id ${user.id} already exists`);
+      throw new ConflictException(
+        `Solution for step id ${step.id} and user id ${user.id} already exists`,
+      );
     }
 
     const solution = this.em.create(Solution, {
       step,
       user,
       attempts: 0,
+      isComplete: false,
     });
 
     this.em.persist(solution);
@@ -38,7 +45,9 @@ export class SolutionService {
     const solution = await this.findByStepIdAndUserId(stepId, userId);
 
     if (!solution) {
-      throw new NotFoundException(`Solution for step id ${stepId} and user id ${userId} not found`);
+      throw new NotFoundException(
+        `Solution for step id ${stepId} and user id ${userId} not found`,
+      );
     }
 
     return solution;

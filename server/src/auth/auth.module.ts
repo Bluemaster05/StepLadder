@@ -15,12 +15,11 @@ import { JwtStrategy } from './Jwt.strategy';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         secret: config.get<string>('JWT_SECRET'),
-        signOptions: { expiresIn: config.get("JWT_EXPIRATION", '30m') }
-      })
-    })
+        signOptions: { expiresIn: config.get('JWT_EXPIRATION', '30m') },
+      }),
+    }),
   ],
   providers: [AuthService, JwtStrategy],
   controllers: [AuthController],
-
 })
-export class AuthModule { }
+export class AuthModule {}

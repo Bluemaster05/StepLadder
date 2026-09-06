@@ -8,15 +8,17 @@ import { SolutionService } from './solution.service';
 import { CoursesModule } from '../courses/courses.module';
 import { GradingWorker } from './grading-worker.service';
 import { GradingQueueService } from './grading-queue.service';
+import { AssignmentsModule } from '../assignments/assignments.module';
 
 @Module({
-  imports: [UsersModule, StepsModule, CoursesModule],
+  imports: [UsersModule, StepsModule, CoursesModule, AssignmentsModule],
   controllers: [SubmissionsController],
-  providers: [SubmissionsService,
+  providers: [
+    SubmissionsService,
     SubmissionStorageService,
     SolutionService,
     GradingWorker,
-    GradingQueueService
+    GradingQueueService,
   ],
   exports: [SubmissionsService],
 })

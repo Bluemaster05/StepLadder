@@ -9,7 +9,7 @@ export async function prepareWorkspace(
   type: SubmissionTypeEnum,
   content: string,
   instructorCodeName: string,
-  totalPoints: number
+  totalPoints: number,
 ) {
   const tempDir = os.tmpdir();
   const jobDir = path.join(tempDir, `submission-${submissionId}`);
@@ -52,14 +52,18 @@ export async function prepareWorkspace(
     await flattenSingleFolderNesting(studentDir);
   }
 
-  const gradingFilePath = path.join(__dirname, '../../gradingfiles', instructorCodeName);
+  const gradingFilePath = path.join(
+    __dirname,
+    '../../gradingfiles',
+    instructorCodeName,
+  );
   console.log('Reading grading file from:', gradingFilePath);
   await createReadStream(gradingFilePath)
     .pipe(unzipper.Extract({ path: teachersDir })) // PLEASE COME BACK AND PROTECT FROM ZIP SLIP
     .promise();
 
   await flattenSingleFolderNesting(teachersDir);
-  
+
   // List extracted files for debugging
   const teacherFiles = await fs.readdir(teachersDir);
   console.log('Extracted teacher files:', teacherFiles);
@@ -71,7 +75,7 @@ export async function prepareWorkspace(
 
   await fs.writeFile(
     path.join(teachersDir, 'assignment.json'),
-    JSON.stringify(assignmentMetadata, null, 2)
+    JSON.stringify(assignmentMetadata, null, 2),
   );
 
   return jobDir;

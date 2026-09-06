@@ -1,9 +1,9 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty } from '@nestjs/swagger';
 
 export class LoginResponseDto {
-    @ApiProperty({
-        description: 'A message indicating the result of the login attempt',
-        example: 'Login successful',
-    })
-    message!: string;
+  @ApiProperty({
+    description: 'A message indicating the result of the login attempt',
+    example: 'Login successful',
+  })
+  message!: string;
 }

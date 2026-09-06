@@ -235,6 +235,23 @@ export interface paths {
         patch: operations["StepsController_update"];
         trace?: never;
     };
+    "/api/steps/progress/{assignmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get step progression info for a student in an assignment */
+        get: operations["StepsController_getProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grading-type": {
         parameters: {
             query?: never;
@@ -338,6 +355,23 @@ export interface paths {
         head?: never;
         /** Used to grade a submission */
         patch: operations["SubmissionsController_update"];
+        trace?: never;
+    };
+    "/api/submissions/checkoff/{submissionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or un-approve a submission for MANUAL_CHECKOFF steps */
+        post: operations["SubmissionsController_checkoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/auth/register": {
@@ -444,7 +478,7 @@ export interface components {
              * @description The role of the user
              * @enum {string}
              */
-            role: "STUDENT" | "TEACHER";
+            role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
             /**
              * Format: date-time
              * @description The date and time when the user was created
@@ -630,6 +664,12 @@ export interface components {
              * @example true
              */
             visableToStudents: boolean;
+            /**
+             * @description How steps are presented to students
+             * @example FREE
+             * @enum {string}
+             */
+            step_progression_mode?: "FREE" | "SEQUENTIAL";
         };
         AssignmentResponseDto: {
             /**
@@ -690,6 +730,12 @@ export interface components {
              * @example true
              */
             visableToStudents?: boolean;
+            /**
+             * @description How steps are presented to students
+             * @example FREE
+             * @enum {string}
+             */
+            step_progression_mode?: "FREE" | "SEQUENTIAL";
         };
         CreateStepDto: {
             /**
@@ -720,8 +766,19 @@ export interface components {
             /**
              * @description The name of the grading file
              * @example grading.zip
+             * @enum {string}
              */
-            submission_type_id?: number;
+            completion_criterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
+            /**
+             * @description Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)
+             * @example 3
+             */
+            unlocked_attempts?: number;
+            /**
+             * @description The ID of the submission type for the step
+             * @example 1
+             */
+            submission_type_id: number;
             /**
              * @description The ID of the grading type for the step
              * @example 1
@@ -802,6 +859,17 @@ export interface components {
              * @example 1
              */
             assignment: number;
+            /**
+             * @description How step completion is determined
+             * @example MANUAL_CHECKOFF
+             * @enum {string}
+             */
+            completionCriterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
+            /**
+             * @description Number of attempts required before unlocking next step
+             * @example 3
+             */
+            unlockedAttempts?: number;
         };
         UpdateStepDto: {
             /**
@@ -832,6 +900,17 @@ export interface components {
             /**
              * @description The name of the grading file
              * @example grading.zip
+             * @enum {string}
+             */
+            completion_criterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
+            /**
+             * @description Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)
+             * @example 3
+             */
+            unlocked_attempts?: number;
+            /**
+             * @description The ID of the submission type for the step
+             * @example 1
              */
             submission_type_id?: number;
             /**
@@ -849,6 +928,30 @@ export interface components {
              * @description The file for the step, if applicable. This should be a zip file containing any necessary grading files.
              */
             file?: string;
+        };
+        StepProgressEntryDto: {
+            /** @description Step ID */
+            stepId: number;
+            /** @description Step order */
+            order: number;
+            /** @description Whether this step is complete for the current user */
+            isComplete: boolean;
+            /** @description Whether this step is currently unlocked for the student */
+            isUnlocked: boolean;
+        };
+        StepProgressInfoDto: {
+            /** @description Total number of steps in the assignment */
+            totalSteps: number;
+            /** @description Current active step index (0-based). The step the student should work on next. */
+            currentStepIndex: number;
+            /** @description Whether the student has completed all steps */
+            isComplete: boolean;
+            /** @description Percentage of steps completed (0-100) */
+            progressPercent: number;
+            /** @description Next step ID after the current step, or null if on last step */
+            nextStepId?: Record<string, never> | null;
+            /** @description Per-step completion status */
+            steps: components["schemas"]["StepProgressEntryDto"][];
         };
         CreateSubmissionDto: {
             /**
@@ -941,6 +1044,18 @@ export interface components {
              * @example <p>Good work!</p>
              */
             feedback_html: string;
+        };
+        CheckoffStepDto: {
+            /**
+             * @description Whether to approve (true) or un-approve (false) the step
+             * @example true
+             */
+            approve: boolean;
+            /**
+             * @description Optional feedback to include with the approval
+             * @example Good work, you can move on.
+             */
+            feedback_html?: string;
         };
         RegisterDto: {
             /**
@@ -1915,9 +2030,9 @@ export interface operations {
     };
     StepsController_findAll: {
         parameters: {
-            query?: {
+            query: {
                 /** @description The ID of the assignment to filter steps by */
-                assignmentId?: number;
+                assignmentId: number;
             };
             header?: never;
             path?: never;
@@ -2151,6 +2266,56 @@ export interface operations {
                 };
             };
             /** @description Not Found. The specified step does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StepsController_getProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the assignment */
+                assignmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Step progression information. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepProgressInfoDto"];
+                };
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. User does not have access to this assignment. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified assignment does not exist. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2541,6 +2706,61 @@ export interface operations {
             };
             /** @description Conflict. The submission cannot be updated because it has already been graded. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SubmissionsController_checkoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the submission to approve */
+                submissionId: number;
+            };
+            cookie?: never;
+        };
+        /** @description Whether to approve or un-approve the step */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoffStepDto"];
+            };
+        };
+        responses: {
+            /** @description The submission has been approved or un-approved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionResponseDto"];
+                };
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers and teaching assistants can approve submissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified submission does not exist. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -27,9 +27,9 @@ describe('AppController (e2e)', () => {
     })
       .overrideProvider(GradingWorker)
       .useValue({
-        onModuleInit: () => { },
-        onModuleDestroy: () => { },
-        applyGrade: jest.fn()
+        onModuleInit: () => {},
+        onModuleDestroy: () => {},
+        applyGrade: jest.fn(),
       })
       .compile();
 
@@ -54,11 +54,7 @@ describe('AppController (e2e)', () => {
       .post('/api/auth/register')
       .send({ email, password })
       .expect(201);
-    await agent
-      .post('/api/auth/login')
-      .send({ email, password })
-      .expect(201);
-
+    await agent.post('/api/auth/login').send({ email, password }).expect(201);
   });
 
   afterAll(async () => {
@@ -67,8 +63,6 @@ describe('AppController (e2e)', () => {
   });
 
   it('/api GET should return 200', async () => {
-    await agent
-      .post('/api')
-      .expect(404)
-  })
+    await agent.post('/api').expect(404);
+  });
 });

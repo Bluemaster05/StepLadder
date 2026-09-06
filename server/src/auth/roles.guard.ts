@@ -1,64 +1,77 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from "@nestjs/common";
-import { Reflector } from "@nestjs/core";
-import { Role } from "../users/enums/role.enum";
-import { COURSE_ROLES_KEY } from "./course-roles.decorator";
-import { CourseMembershipRole } from "../courses/enums/course-membership-role.enum";
-import { CourseAccessService } from "./course-access.service";
-import { ROLES_KEY } from "./roles.decorator";
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { Role } from '../users/enums/role.enum';
+import { COURSE_ROLES_KEY } from './course-roles.decorator';
+import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
+import { CourseAccessService } from './course-access.service';
+import { ROLES_KEY } from './roles.decorator';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
-    constructor(
-        private readonly reflector: Reflector,
-        private readonly courseAccessService: CourseAccessService,
-    ) {}
-    
-    async canActivate(context: ExecutionContext): Promise<boolean> {
-        const requiredRoles = this.reflector.getAllAndOverride<Role[]>(
-            ROLES_KEY,
-            [context.getHandler(), context.getClass()],
-        );
-        const requiredCourseRoles = this.reflector.getAllAndOverride<CourseMembershipRole[]>(
-            COURSE_ROLES_KEY,
-            [context.getHandler(), context.getClass()],
-        );
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly courseAccessService: CourseAccessService,
+  ) {}
 
-        if (!requiredRoles && !requiredCourseRoles) {
-            return true;
-        }
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const requiredRoles = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    const requiredCourseRoles = this.reflector.getAllAndOverride<
+      CourseMembershipRole[]
+    >(COURSE_ROLES_KEY, [context.getHandler(), context.getClass()]);
 
-        const req = context.switchToHttp().getRequest();
-        const { user } = req;
-
-        if (requiredRoles?.includes(user.role)) {
-            return true;
-        }
-
-        if (requiredCourseRoles) {
-            if (user.role === Role.TEACHER) {
-                return true;
-            }
-
-            const req = context.switchToHttp().getRequest();
-            const method = req.method;
-            const path = req.path || req.baseUrl;
-
-            // For POST to /submissions, allow it through - let DTO validation handle missing fields
-            if (method === 'POST' && path?.includes('/submissions')) {
-                return true;
-            }
-
-            const courseId = await this.courseAccessService.resolveCourseIdFromRequest(req);
-            if (!courseId) {
-                throw new ForbiddenException('Unable to determine course context for this request');
-            }
-
-            const hasCourseRole = await this.courseAccessService.userHasRoleForCourse(user.id, courseId, requiredCourseRoles);
-            if (hasCourseRole) {
-                return true;
-            }
-        }
-
-        throw new ForbiddenException("You do not have permission to access this resource");
+    if (!requiredRoles && !requiredCourseRoles) {
+      return true;
     }
+
+    const req = context.switchToHttp().getRequest();
+    const { user } = req;
+
+    if (requiredRoles?.includes(user.role)) {
+      return true;
+    }
+
+    if (requiredCourseRoles) {
+      if (user.role === Role.TEACHER) {
+        return true;
+      }
+
+      const req = context.switchToHttp().getRequest();
+      const method = req.method;
+      const path = req.path || req.baseUrl;
+
+      // For POST to /submissions, allow it through - let DTO validation handle missing fields
+      if (method === 'POST' && path?.includes('/submissions')) {
+        return true;
+      }
+
+      const courseId =
+        await this.courseAccessService.resolveCourseIdFromRequest(req);
+      if (!courseId) {
+        throw new ForbiddenException(
+          'Unable to determine course context for this request',
+        );
+      }
+
+      const hasCourseRole = await this.courseAccessService.userHasRoleForCourse(
+        user.id,
+        courseId,
+        requiredCourseRoles,
+      );
+      if (hasCourseRole) {
+        return true;
+      }
+    }
+
+    throw new ForbiddenException(
+      'You do not have permission to access this resource',
+    );
+  }
 }

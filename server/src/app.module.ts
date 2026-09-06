@@ -42,7 +42,7 @@ import { CourseAccessService } from './auth/course-access.service';
     {
       provide: APP_GUARD,
       useClass: RolesGuard,
-    }
+    },
   ],
 })
 export class AppModule implements NestModule {

@@ -1,40 +1,40 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { CourseResponseDto } from "../../courses/dto/course-response.dto";
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CourseResponseDto } from '../../courses/dto/course-response.dto';
 
 export class AssignmentResponseDto {
-    @ApiProperty({
-        description: 'The unique identifier for the assignment',
-        example: 1
-    })
-    id!: number;
-    @ApiProperty({
-        description: 'The title of the assignment',
-        example: 'Assignment 1'
-    })
-    title!: string;
-    @ApiPropertyOptional({
-        description: 'The date the assignment is due',
-        example: '2023-01-01T00:00:00.000Z',
-    })
-    due_date?: Date;
-    @ApiProperty({
-        description: 'The date and time when the assignment was created',
-        example: '2023-01-01T00:00:00.000Z'
-    })
-    createdAt!: Date;
-    @ApiProperty({
-        description: 'The date and time when the assignment was last updated',
-        example: '2023-01-01T00:00:00.000Z'
-    })
-    updatedAt!: Date;
-    @ApiProperty({
-        description: 'Whether the assignment is visible to students',
-        example: true
-    })
-    visableToStudents!: boolean;
-    @ApiProperty({
-        description: 'The course associated with the assignment',
-        type: CourseResponseDto
-    })
-    course!: CourseResponseDto;
+  @ApiProperty({
+    description: 'The unique identifier for the assignment',
+    example: 1,
+  })
+  id!: number;
+  @ApiProperty({
+    description: 'The title of the assignment',
+    example: 'Assignment 1',
+  })
+  title!: string;
+  @ApiPropertyOptional({
+    description: 'The date the assignment is due',
+    example: '2023-01-01T00:00:00.000Z',
+  })
+  due_date?: Date;
+  @ApiProperty({
+    description: 'The date and time when the assignment was created',
+    example: '2023-01-01T00:00:00.000Z',
+  })
+  createdAt!: Date;
+  @ApiProperty({
+    description: 'The date and time when the assignment was last updated',
+    example: '2023-01-01T00:00:00.000Z',
+  })
+  updatedAt!: Date;
+  @ApiProperty({
+    description: 'Whether the assignment is visible to students',
+    example: true,
+  })
+  visableToStudents!: boolean;
+  @ApiProperty({
+    description: 'The course associated with the assignment',
+    type: CourseResponseDto,
+  })
+  course!: CourseResponseDto;
 }

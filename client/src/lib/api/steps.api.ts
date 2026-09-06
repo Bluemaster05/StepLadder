@@ -5,8 +5,12 @@ import type { ApiResponse } from './types/ApiResponse.type';
 type StepResponseDto = components['schemas']['StepResponseDto'];
 type CreateStepDto = components['schemas']['CreateStepDto'];
 type UpdateStepDto = components['schemas']['UpdateStepDto'];
+type StepProgressInfoDto = components['schemas']['StepProgressInfoDto'];
+type StepProgressEntryDto = components['schemas']['StepProgressEntryDto'];
 
 type StepListResponse = StepResponseDto[];
+
+export type { StepResponseDto, CreateStepDto, UpdateStepDto, StepProgressInfoDto, StepProgressEntryDto, StepListResponse };
 
 export async function createStep(data: CreateStepDto, file?: File): Promise<ApiResponse<StepResponseDto>> {
   const formData = new FormData();
@@ -42,9 +46,9 @@ export async function createStep(data: CreateStepDto, file?: File): Promise<ApiR
   };
 }
 
-export async function getSteps(assignmentId?: number): Promise<ApiResponse<StepListResponse>> {
+export async function getSteps(assignmentId: number): Promise<ApiResponse<StepListResponse>> {
   const { data, error } = await client.GET('/api/steps', {
-    params: { query: assignmentId ? { assignmentId } : {} },
+    params: { query: { assignmentId } },
   });
   if (error || !data) {
     return {
@@ -52,6 +56,27 @@ export async function getSteps(assignmentId?: number): Promise<ApiResponse<StepL
       data: null,
       error: {
         message: error?.error ?? 'Failed to fetch steps',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}
+
+export async function getStepProgress(assignmentId: number): Promise<ApiResponse<StepProgressInfoDto>> {
+  const { data, error } = await client.GET('/api/steps/progress/{assignmentId}', {
+    params: { path: { assignmentId } },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to fetch step progress',
         code: error?.statusCode.toString() ?? '0',
       },
     };

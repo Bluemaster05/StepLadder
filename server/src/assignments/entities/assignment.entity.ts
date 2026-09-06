@@ -1,30 +1,42 @@
-import { Collection, Entity, ManyToOne, OneToMany, PrimaryKey, Property } from "@mikro-orm/core";
-import { Course } from "../../courses/entities/course.entity";
-import { Step } from "../../steps/entities/step.entity";
+import {
+  Collection,
+  Entity,
+  Enum,
+  ManyToOne,
+  OneToMany,
+  PrimaryKey,
+  Property,
+} from '@mikro-orm/core';
+import { Course } from '../../courses/entities/course.entity';
+import { Step } from '../../steps/entities/step.entity';
+import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
 
 @Entity()
 export class Assignment {
-    @PrimaryKey()
-    id!: number;
+  @PrimaryKey()
+  id!: number;
 
-    @Property({ length: 50 })
-    title!: string;
+  @Property({ length: 50 })
+  title!: string;
 
-    @Property({ nullable: true })
-    due_date?: Date;
+  @Property({ nullable: true })
+  due_date?: Date;
 
-    @Property({ onCreate: () => new Date() })
-    createdAt?: Date = new Date();
+  @Property({ onCreate: () => new Date() })
+  createdAt?: Date = new Date();
 
-    @Property({ onUpdate: () => new Date() })
-    updatedAt?: Date = new Date();
+  @Property({ onUpdate: () => new Date() })
+  updatedAt?: Date = new Date();
 
-    @Property()
-    visableToStudents: boolean = false;
+  @Property()
+  visableToStudents: boolean = false;
 
-    @ManyToOne(() => Course)
-    course!: Course;
+  @Enum(() => StepProgressionModeEnum)
+  stepProgressionMode: StepProgressionModeEnum = StepProgressionModeEnum.FREE;
 
-    @OneToMany(() => Step, step => step.assignment)
-    steps = new Collection<Step>(this);
+  @ManyToOne(() => Course)
+  course!: Course;
+
+  @OneToMany(() => Step, (step) => step.assignment)
+  steps = new Collection<Step>(this);
 }

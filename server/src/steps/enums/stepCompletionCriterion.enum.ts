@@ -1,0 +1,5 @@
+export enum StepCompletionCriterionEnum {
+  MANUAL_CHECKOFF = 'MANUAL_CHECKOFF',
+  FULL_POINTS = 'FULL_POINTS',
+  ATTEMPT_THRESHOLD = 'ATTEMPT_THRESHOLD',
+}

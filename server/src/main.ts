@@ -13,41 +13,41 @@ async function bootstrap() {
   app.enableCors({
     origin: ['http://localhost:3000'],
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    credentials: true
+    credentials: true,
   });
 
-  app.useGlobalPipes(new ValidationPipe({
-    whitelist: true,
-    forbidNonWhitelisted: true,
-    transform: true
-  }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
 
   app.setGlobalPrefix('api');
 
   const config = new DocumentBuilder()
-  .setTitle('LabSite Backend API')
-  .setDescription(
-    "Backend for Dakota's Lab and Homework Platform",
-  )
-  .setVersion('1.0')
-  .addCookieAuth(
-    'access_token',
-    { type: 'apiKey', in: 'cookie', name: 'access_token' },
-    'access_token',
-  )
-  .addApiKey(
-    {
-      type: 'apiKey',
-      name: 'X-API-Key',
-      in: 'header',
-    },
-    'api-key',
-  )
-  .build();
+    .setTitle('LabSite Backend API')
+    .setDescription("Backend for Dakota's Lab and Homework Platform")
+    .setVersion('1.0')
+    .addCookieAuth(
+      'access_token',
+      { type: 'apiKey', in: 'cookie', name: 'access_token' },
+      'access_token',
+    )
+    .addApiKey(
+      {
+        type: 'apiKey',
+        name: 'X-API-Key',
+        in: 'header',
+      },
+      'api-key',
+    )
+    .build();
   const document = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, document, {
     jsonDocumentUrl:
-      process.env.NODE_ENV === 'develop' ? '/api-json' : undefined
+      process.env.NODE_ENV === 'develop' ? '/api-json' : undefined,
   });
 
   await app.listen(process.env.PORT ?? 4000);

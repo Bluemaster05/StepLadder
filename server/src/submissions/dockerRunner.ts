@@ -7,10 +7,9 @@ const docker = isWindows
   ? new Docker()
   : new Docker({ socketPath: '/var/run/docker.sock' });
 
-
 export async function runContainer(jobDir: string) {
   const imageName = 'node:20-bullseye';
-  
+
   // Pull the image if it doesn't exist
   try {
     await docker.pull(imageName);
@@ -62,15 +61,15 @@ export async function runContainer(jobDir: string) {
 
   const TIMEOUT = 200000; // 200 seconds You can change this dakota if you need more timeout
 
-const result = await Promise.race([
-  container.wait(),
-  new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('Timeout')), TIMEOUT)
-  ),
-]).catch(async (err) => {
-  await container.kill().catch(() => {});
-  throw err;
-});
+  const result = await Promise.race([
+    container.wait(),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Timeout')), TIMEOUT),
+    ),
+  ]).catch(async (err) => {
+    await container.kill().catch(() => {});
+    throw err;
+  });
 
   if (result.StatusCode !== 0) {
     console.error('Container output:', output);

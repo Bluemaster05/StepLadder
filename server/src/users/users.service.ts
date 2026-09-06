@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
@@ -14,12 +18,12 @@ export class UsersService {
 
   async create(email: string, password: string, role: Role) {
     const hashedPassword = await argon2.hash(password);
-    
+
     const existingUser = await this.em.findOne(User, { email });
     if (existingUser) {
       throw new ConflictException(`User with email ${email} already exists`);
     }
-    
+
     const user = this.em.create(User, {
       email,
       role,
@@ -61,7 +65,9 @@ export class UsersService {
       await this.em.flush();
       return user;
     } catch (error) {
-      throw new ConflictException(`User with id ${id} cannot be removed due to existing references`);
+      throw new ConflictException(
+        `User with id ${id} cannot be removed due to existing references`,
+      );
     }
   }
 }

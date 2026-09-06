@@ -7,6 +7,6 @@ import { UsersModule } from '../users/users.module';
   controllers: [CoursesController],
   providers: [CoursesService],
   exports: [CoursesService],
-  imports: [UsersModule]
+  imports: [UsersModule],
 })
 export class CoursesModule {}

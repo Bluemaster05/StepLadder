@@ -12,7 +12,8 @@ describe('AuthController (e2e)', () => {
   let orm: MikroORM;
   const password = 'e2ePassword123';
 
-  const buildEmail = () => `student.e2e.${Date.now()}.${Math.floor(Math.random() * 100000)}@test.local`;
+  const buildEmail = () =>
+    `student.e2e.${Date.now()}.${Math.floor(Math.random() * 100000)}@test.local`;
 
   const asCookieArray = (value: unknown): string[] => {
     if (Array.isArray(value)) {
@@ -33,9 +34,9 @@ describe('AuthController (e2e)', () => {
     })
       .overrideProvider(GradingWorker)
       .useValue({
-        onModuleInit: () => { },
-        onModuleDestroy: () => { },
-        applyGrade: jest.fn()
+        onModuleInit: () => {},
+        onModuleDestroy: () => {},
+        applyGrade: jest.fn(),
       })
       .compile();
 
@@ -87,7 +88,9 @@ describe('AuthController (e2e)', () => {
         expect(res.body.message).toEqual(
           expect.arrayContaining([
             expect.stringContaining('email must be an email'),
-            expect.stringContaining('password must be longer than or equal to 6 characters'),
+            expect.stringContaining(
+              'password must be longer than or equal to 6 characters',
+            ),
           ]),
         );
       });
@@ -146,7 +149,10 @@ describe('AuthController (e2e)', () => {
     const email = buildEmail();
     const agent = request.agent(app.getHttpServer());
 
-    await agent.post('/api/auth/register').send({ email, password }).expect(201);
+    await agent
+      .post('/api/auth/register')
+      .send({ email, password })
+      .expect(201);
     await agent.post('/api/auth/login').send({ email, password }).expect(201);
     const csrfToken = await getCsrfToken(agent);
 
@@ -178,7 +184,10 @@ describe('AuthController (e2e)', () => {
     const email = buildEmail();
     const agent = request.agent(app.getHttpServer());
 
-    await agent.post('/api/auth/register').send({ email, password }).expect(201);
+    await agent
+      .post('/api/auth/register')
+      .send({ email, password })
+      .expect(201);
     await agent.post('/api/auth/login').send({ email, password }).expect(201);
     const csrfToken = await getCsrfToken(agent);
 
@@ -190,7 +199,9 @@ describe('AuthController (e2e)', () => {
         expect(res.body).toEqual({ message: 'Logged out' });
         const setCookieHeader = asCookieArray(res.headers['set-cookie']);
         expect(setCookieHeader.length).toBeGreaterThan(0);
-        expect(setCookieHeader.some((cookie) => cookie.includes('access_token=;'))).toBe(true);
+        expect(
+          setCookieHeader.some((cookie) => cookie.includes('access_token=;')),
+        ).toBe(true);
       });
   });
 

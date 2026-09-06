@@ -5,8 +5,17 @@ import type { ApiResponse } from './types/ApiResponse.type';
 type SubmissionResponseDto = components['schemas']['SubmissionResponseDto'];
 type CreateSubmissionDto = components['schemas']['CreateSubmissionDto'];
 type UpdateSubmissionDto = components['schemas']['UpdateSubmissionDto'];
+type CheckoffStepDto = components['schemas']['CheckoffStepDto'];
 
 type SubmissionListResponse = SubmissionResponseDto[];
+
+export type {
+  SubmissionResponseDto,
+  CreateSubmissionDto,
+  UpdateSubmissionDto,
+  CheckoffStepDto,
+  SubmissionListResponse,
+};
 
 export async function createSubmission(data: CreateSubmissionDto, file?: File): Promise<ApiResponse<SubmissionResponseDto>> {
   const formData = new FormData();
@@ -94,6 +103,28 @@ export async function updateSubmission(id: number, data: UpdateSubmissionDto): P
       error: {
         message: error.error ?? 'Failed to update submission',
         code: error.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data: res,
+    error: null,
+  };
+}
+
+export async function checkoffSubmission(submissionId: number, data: CheckoffStepDto): Promise<ApiResponse<SubmissionResponseDto>> {
+  const { data: res, error } = await client.POST('/api/submissions/checkoff/{submissionId}', {
+    params: { path: { submissionId } },
+    body: data,
+  });
+  if (error || !res) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to check off submission',
+        code: error?.statusCode.toString() ?? '0',
       },
     };
   }
