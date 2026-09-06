@@ -558,6 +558,16 @@ export interface components {
              */
             year?: number;
             /**
+             * @description The ID of the teacher who owns the course
+             * @example 1
+             */
+            teacher_id: number;
+            /**
+             * @description The role of the current user in this course
+             * @enum {string}
+             */
+            role?: "student" | "teaching_assistant" | "teacher";
+            /**
              * Format: date-time
              * @description The date and time when the course was created
              * @example 2023-01-01T00:00:00.000Z

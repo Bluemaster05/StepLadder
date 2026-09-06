@@ -12,15 +12,18 @@ export class CourseSeeder extends Seeder {
       semester: Semester.Fall,
       year: 2023,
       sequence_number: 465,
+      teacher: context.teacher,
     });
     context.emptyCourse = em.create(Course, {
       title: 'Empty Course',
       semester: Semester.Fall,
       year: 2023,
       sequence_number: 466,
+      teacher: context.teacher,
     });
     context.minimalCourse = em.create(Course, {
       title: 'Minimal Course',
+      teacher: context.teacher,
     });
     em.persist(context.webServicesCourse);
     em.persist(context.emptyCourse);

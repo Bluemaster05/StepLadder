@@ -20,11 +20,19 @@ describe('CoursesController (e2e)', () => {
   let studentId: number;
   let teacherAgent: ReturnType<typeof request.agent>;
   let teacherId: number;
+  let teacher2Agent: ReturnType<typeof request.agent>;
+  let teacher2Id: number;
+  let adminAgent: ReturnType<typeof request.agent>;
+  let adminId: number;
   let courseId: number;
   const email = `student.e2e.${Date.now()}@test.local`;
   const password = 'e2ePassword123';
   const teacherEmail = `teacher.e2e.${Date.now()}@test.local`;
   const teacherPassword = 'e2ePassword123';
+  const teacher2Email = `teacher2.e2e.${Date.now()}@test.local`;
+  const teacher2Password = 'e2ePassword123';
+  const adminEmail = `admin.e2e.${Date.now()}@test.local`;
+  const adminPassword = 'e2ePassword123';
 
   const asCookieArray = (value: unknown): string[] => {
     if (Array.isArray(value)) {
@@ -68,16 +76,32 @@ describe('CoursesController (e2e)', () => {
 
     const em = orm.em.fork();
 
-    // Manually add teacher
+    // Manually add teacher 1
     const teacher = em.create(User, {
       email: teacherEmail,
       hashedPassword: await argon2.hash(teacherPassword),
       role: Role.TEACHER,
     });
 
-    em.persist(teacher);
+    // Manually add teacher 2
+    const teacher2 = em.create(User, {
+      email: teacher2Email,
+      hashedPassword: await argon2.hash(teacher2Password),
+      role: Role.TEACHER,
+    });
+
+    // Manually add platform admin
+    const admin = em.create(User, {
+      email: adminEmail,
+      hashedPassword: await argon2.hash(adminPassword),
+      role: Role.PLATFORM_ADMIN,
+    });
+
+    em.persist([teacher, teacher2, admin]);
     await em.flush();
     teacherId = teacher.id;
+    teacher2Id = teacher2.id;
+    adminId = admin.id;
 
     // Register and login a student
     agent = request.agent(app.getHttpServer());
@@ -89,11 +113,25 @@ describe('CoursesController (e2e)', () => {
 
     await agent.post('/api/auth/login').send({ email, password }).expect(201);
 
-    // Login as teacher
+    // Login as teacher 1
     teacherAgent = request.agent(app.getHttpServer());
     await teacherAgent
       .post('/api/auth/login')
       .send({ email: teacherEmail, password: teacherPassword })
+      .expect(201);
+
+    // Login as teacher 2
+    teacher2Agent = request.agent(app.getHttpServer());
+    await teacher2Agent
+      .post('/api/auth/login')
+      .send({ email: teacher2Email, password: teacher2Password })
+      .expect(201);
+
+    // Login as platform admin
+    adminAgent = request.agent(app.getHttpServer());
+    await adminAgent
+      .post('/api/auth/login')
+      .send({ email: adminEmail, password: adminPassword })
       .expect(201);
   });
 
@@ -117,6 +155,7 @@ describe('CoursesController (e2e)', () => {
 
     expect(res.body).toHaveProperty('id');
     expect(res.body.title).toBe('Test Course');
+    expect(res.body.teacher_id).toBe(teacherId);
     courseId = res.body.id;
   });
 
@@ -259,5 +298,130 @@ describe('CoursesController (e2e)', () => {
       .expect(200);
     expect(patchRes.body.id).toBe(memberId);
     expect(patchRes.body.role).toBe(CourseMembershipRole.TEACHING_ASSISTANT);
+  });
+
+  describe('Multi-Teacher Isolation & Platform Admin Constraints', () => {
+    let course2Id: number;
+
+    it('should allow teacher 2 to create their own course (POST /api/courses)', async () => {
+      const csrfToken = await getCsrfToken(teacher2Agent);
+      const res = await teacher2Agent
+        .post('/api/courses')
+        .set('X-CSRF-Token', csrfToken)
+        .send({
+          title: 'Teacher 2 Course',
+          sequence_number: 101,
+          semester: Semester.Fall,
+          year: 2024,
+        })
+        .expect(201);
+
+      expect(res.body.id).toBeDefined();
+      expect(res.body.teacher_id).toBe(teacher2Id);
+      course2Id = res.body.id;
+    });
+
+    it('teacher 1 should only see their own courses and NOT teacher 2 courses (GET /api/courses)', async () => {
+      const res = await teacherAgent.get('/api/courses').expect(200);
+      expect(res.body.some((c: any) => c.id === courseId)).toBe(true);
+      expect(res.body.some((c: any) => c.id === course2Id)).toBe(false);
+    });
+
+    it('teacher 2 should only see their own courses and NOT teacher 1 courses (GET /api/courses)', async () => {
+      const res = await teacher2Agent.get('/api/courses').expect(200);
+      expect(res.body.some((c: any) => c.id === course2Id)).toBe(true);
+      expect(res.body.some((c: any) => c.id === courseId)).toBe(false);
+    });
+
+    it('teacher 1 cannot access teacher 2 course details (GET /api/courses/:id)', async () => {
+      await teacherAgent.get(`/api/courses/${course2Id}`).expect(404);
+    });
+
+    it('teacher 1 cannot update teacher 2 course (PATCH /api/courses/:id returns 404)', async () => {
+      const csrfToken = await getCsrfToken(teacherAgent);
+      await teacherAgent
+        .patch(`/api/courses/${course2Id}`)
+        .set('X-CSRF-Token', csrfToken)
+        .send({ title: 'Hacked Title' })
+        .expect(404);
+    });
+
+    it('teacher 1 cannot delete teacher 2 course (DELETE /api/courses/:id returns 404)', async () => {
+      const csrfToken = await getCsrfToken(teacherAgent);
+      await teacherAgent
+        .delete(`/api/courses/${course2Id}`)
+        .set('X-CSRF-Token', csrfToken)
+        .expect(404);
+    });
+
+    it('teacher 2 cannot add members to teacher 1 course (POST /api/courses/:id/member returns 404)', async () => {
+      const csrfToken = await getCsrfToken(teacher2Agent);
+      await teacher2Agent
+        .post(`/api/courses/${courseId}/member`)
+        .set('X-CSRF-Token', csrfToken)
+        .send({ userId: studentId, role: CourseMembershipRole.STUDENT })
+        .expect(404);
+    });
+
+    it('platform admin cannot view courses (GET /api/courses returns empty)', async () => {
+      const res = await adminAgent.get('/api/courses').expect(200);
+      expect(res.body).toEqual([]);
+    });
+
+    it('platform admin cannot get course by id (GET /api/courses/:id returns 404)', async () => {
+      await adminAgent.get(`/api/courses/${courseId}`).expect(404);
+    });
+
+    it('platform admin cannot create courses (POST /api/courses returns 403)', async () => {
+      const csrfToken = await getCsrfToken(adminAgent);
+      await adminAgent
+        .post('/api/courses')
+        .set('X-CSRF-Token', csrfToken)
+        .send({
+          title: 'Admin Course Attempt',
+          semester: Semester.Fall,
+          year: 2024,
+        })
+        .expect(403);
+    });
+
+    it('platform admin can create a teacher (POST /api/users/teacher)', async () => {
+      const csrfToken = await getCsrfToken(adminAgent);
+      const newTeacherEmail = `created.teacher.${Date.now()}@test.local`;
+      const res = await adminAgent
+        .post('/api/users/teacher')
+        .set('X-CSRF-Token', csrfToken)
+        .send({
+          email: newTeacherEmail,
+          password: 'secureTeacherPass123',
+        })
+        .expect(201);
+
+      expect(res.body.email).toBe(newTeacherEmail);
+      expect(res.body.role).toBe(Role.TEACHER);
+      expect(res.body).not.toHaveProperty('hashedPassword');
+    });
+
+    it('non-admin cannot create a teacher (POST /api/users/teacher returns 403)', async () => {
+      const teacherCsrf = await getCsrfToken(teacherAgent);
+      await teacherAgent
+        .post('/api/users/teacher')
+        .set('X-CSRF-Token', teacherCsrf)
+        .send({
+          email: `unauthorized.${Date.now()}@test.local`,
+          password: 'secureTeacherPass123',
+        })
+        .expect(403);
+
+      const studentCsrf = await getCsrfToken(agent);
+      await agent
+        .post('/api/users/teacher')
+        .set('X-CSRF-Token', studentCsrf)
+        .send({
+          email: `unauthorized.student.${Date.now()}@test.local`,
+          password: 'secureTeacherPass123',
+        })
+        .expect(403);
+    });
   });
 });

@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
+import { CreateTeacherDto } from './dto/create-teacher.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { UserResponseDto } from './dto/user-response.dto';
@@ -20,6 +21,18 @@ import { ErrorResponseDto } from '../common/dto/error-response.dto';
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
+
+  @Post('teacher')
+  @Roles(Role.PLATFORM_ADMIN)
+  @ApiOperation({ summary: 'Create a new teacher' })
+  @ApiResponse({ status: 201, description: 'Teacher created successfully', type: UserResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad Request. Invalid input data.', type: ErrorResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized.', type: ErrorResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden. Only platform admins can create teachers.', type: ErrorResponseDto })
+  @ApiResponse({ status: 409, description: 'Conflict. User with this email already exists.', type: ErrorResponseDto })
+  async createTeacher(@Body() createTeacherDto: CreateTeacherDto) {
+    return await this.usersService.createTeacher(createTeacherDto);
+  }
 
   @Get()
   @Roles(Role.TEACHER)

@@ -83,6 +83,7 @@ describe('SubmissionsController (e2e)', () => {
       sequence_number: 1,
       semester: Semester.Fall,
       year: 2024,
+      teacher,
     });
 
     const autogradeType = em.create(GradingType, {
