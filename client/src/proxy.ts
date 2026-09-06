@@ -4,13 +4,30 @@ import type { NextRequest } from 'next/server';
 // Proxy middleware for handling requests before they reach the route handlers
 // Opt out system: We will protect all routes by default, and only allow access to those who explicitly opt out
 export default function proxy(request: NextRequest) {
-  const unprotectedRoutes = ['/', '/login', '/not-found'];
+  const unprotectedRoutes = [
+    '/',
+    '/login',
+    '/not-found',
+    '/student/assignments',
+    '/student/courses',
+  ];
 
-  if (unprotectedRoutes.includes(request.nextUrl.pathname)) {
+  const unprotectedPrefixes = [
+    '/student/assignments/',
+    '/student/courses/',
+    '/ta/assignment/',
+  ];
+
+  const { pathname } = request.nextUrl;
+
+  if (
+    unprotectedRoutes.includes(pathname) ||
+    unprotectedPrefixes.some((prefix) => pathname.startsWith(prefix))
+  ) {
     return NextResponse.next();
   }
 
-  request.cookies.get('')
+  request.cookies.get('');
   
   // Catch-all: redirect based on auth state
   const token = request.cookies.get('access_token')?.value;

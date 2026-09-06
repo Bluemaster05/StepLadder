@@ -12,6 +12,17 @@ type UpdateCourseMemberDto = components['schemas']['UpdateCourseMemberDto'];
 type CourseListResponse = CourseResponseDto[];
 type MembershipListResponse = MembershipResponseDto[];
 
+export type {
+  CourseResponseDto,
+  CreateCourseDto,
+  UpdateCourseDto,
+  MembershipResponseDto,
+  CreateCourseMemberDto,
+  UpdateCourseMemberDto,
+  CourseListResponse,
+  MembershipListResponse,
+};
+
 export async function createCourse(data: CreateCourseDto): Promise<ApiResponse<CourseResponseDto>> {
   const { data: res, error } = await client.POST('/api/courses', {
     body: data,
