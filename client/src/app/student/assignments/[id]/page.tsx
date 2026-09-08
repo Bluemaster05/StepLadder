@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { use } from "react";
 import { getAssignmentById } from "@/lib/api/assignments.api";
 import { getSteps, getStepProgress, type StepResponseDto, type StepProgressInfoDto } from "@/lib/api/steps.api";
-import DashboardHeader from "@/app/dashboard/header/header";
 import styles from "./page.module.css";
 import type { components } from "@/lib/api/client-settings/schema";
 
@@ -55,22 +54,16 @@ export default function StudentAssignmentDetailPage({ params }: { params: Promis
 
   if (loading) {
     return (
-      <div>
-        <DashboardHeader />
-        <main className={styles.container}>
-          <p className={styles.muted}>Loading…</p>
-        </main>
+      <div className={styles.container}>
+        <p className={styles.muted}>Loading…</p>
       </div>
     );
   }
 
   if (error || !assignment) {
     return (
-      <div>
-        <DashboardHeader />
-        <main className={styles.container}>
-          <p className={styles.error}>{error || "Assignment not found"}</p>
-        </main>
+      <div className={styles.container}>
+        <p className={styles.error}>{error || "Assignment not found"}</p>
       </div>
     );
   }
@@ -78,11 +71,9 @@ export default function StudentAssignmentDetailPage({ params }: { params: Promis
   const isSequential = assignment.stepProgressionMode === "SEQUENTIAL";
 
   return (
-    <div>
-      <DashboardHeader />
-      <main className={styles.container}>
-        {/* Back link */}
-        <a href="/student/assignments" className={styles.back}>← All Assignments</a>
+    <div className={styles.container}>
+      {/* Back link */}
+      <a href="/student/assignments" className={styles.back}>← All Assignments</a>
 
         {/* Assignment header */}
         <div className={styles.assignmentHeader}>
@@ -157,7 +148,6 @@ export default function StudentAssignmentDetailPage({ params }: { params: Promis
               );
             })}
         </ol>
-      </main>
     </div>
   );
 }

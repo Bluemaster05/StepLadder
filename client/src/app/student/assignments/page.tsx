@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { getAssignments, type AssignmentResponseDto } from "@/lib/api/assignments.api";
-import DashboardHeader from "@/app/dashboard/header/header";
 import styles from "./page.module.css";
 
 export default function StudentAssignmentsPage() {
@@ -25,20 +24,15 @@ export default function StudentAssignmentsPage() {
 
   if (loading) {
     return (
-      <div>
-        <DashboardHeader />
-        <main className={styles.container}>
-          <p className={styles.muted}>Loading assignments…</p>
-        </main>
+      <div className={styles.container}>
+        <p className={styles.muted}>Loading assignments…</p>
       </div>
     );
   }
 
   return (
-    <div>
-      <DashboardHeader />
-      <main className={styles.container}>
-        <h1 className={styles.title}>My Assignments</h1>
+    <div className={styles.container}>
+      <h1 className={styles.title}>My Assignments</h1>
         {error && <p className={styles.error}>{error}</p>}
         {assignments.length === 0 && !error && (
           <p className={styles.muted}>No assignments yet.</p>
@@ -60,7 +54,6 @@ export default function StudentAssignmentsPage() {
             </li>
           ))}
         </ul>
-      </main>
-    </div>
+      </div>
   );
 }

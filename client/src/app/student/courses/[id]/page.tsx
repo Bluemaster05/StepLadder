@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { use } from "react";
 import { getCourseById, type CourseResponseDto } from "@/lib/api/courses.api";
 import { getAssignments, type AssignmentResponseDto } from "@/lib/api/assignments.api";
-import DashboardHeader from "@/app/dashboard/header/header";
 import RoleBadge from "@/app/components/RoleBadge/RoleBadge";
 import styles from "./page.module.css";
 
@@ -45,32 +44,24 @@ export default function StudentCourseDetailPage({
 
   if (loading) {
     return (
-      <div>
-        <DashboardHeader />
-        <main className={styles.container}>
-          <p className={styles.muted}>Loading course…</p>
-        </main>
+      <div className={styles.container}>
+        <p className={styles.muted}>Loading course…</p>
       </div>
     );
   }
 
   if (error || !course) {
     return (
-      <div>
-        <DashboardHeader />
-        <main className={styles.container}>
-          <a href="/student/courses" className={styles.back}>← All Courses</a>
-          <p className={styles.error}>{error || "Course not found"}</p>
-        </main>
+      <div className={styles.container}>
+        <a href="/student/courses" className={styles.back}>← All Courses</a>
+        <p className={styles.error}>{error || "Course not found"}</p>
       </div>
     );
   }
 
   return (
-    <div>
-      <DashboardHeader />
-      <main className={styles.container}>
-        <a href="/student/courses" className={styles.back}>← All Courses</a>
+    <div className={styles.container}>
+      <a href="/student/courses" className={styles.back}>← All Courses</a>
 
         {/* Course Header */}
         <div className={styles.courseHeader}>
@@ -127,7 +118,6 @@ export default function StudentCourseDetailPage({
             </ul>
           )}
         </section>
-      </main>
     </div>
   );
 }

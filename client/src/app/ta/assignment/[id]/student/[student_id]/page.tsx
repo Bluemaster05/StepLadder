@@ -5,7 +5,6 @@ import { use } from "react";
 import { getAssignmentById } from "@/lib/api/assignments.api";
 import { getSteps, type StepResponseDto } from "@/lib/api/steps.api";
 import { getSubmissions, checkoffSubmission, type SubmissionResponseDto } from "@/lib/api/submissions.api";
-import DashboardHeader from "@/app/dashboard/header/header";
 import styles from "./page.module.css";
 import type { components } from "@/lib/api/client-settings/schema";
 
@@ -93,33 +92,25 @@ export default function TaStudentProgressPage({
 
   if (loading) {
     return (
-      <div>
-        <DashboardHeader />
-        <main className={styles.container}>
-          <p className={styles.muted}>Loading…</p>
-        </main>
+      <div className={styles.container}>
+        <p className={styles.muted}>Loading…</p>
       </div>
     );
   }
 
   if (error || !assignment) {
     return (
-      <div>
-        <DashboardHeader />
-        <main className={styles.container}>
-          <p className={styles.error}>{error || "Assignment not found"}</p>
-        </main>
+      <div className={styles.container}>
+        <p className={styles.error}>{error || "Assignment not found"}</p>
       </div>
     );
   }
 
   return (
-    <div>
-      <DashboardHeader />
-      <main className={styles.container}>
-        <a href={`/ta/assignment/${assignmentId}`} className={styles.back}>
-          ← Back to Assignment
-        </a>
+    <div className={styles.container}>
+      <a href={`/ta/assignment/${assignmentId}`} className={styles.back}>
+        ← Back to Assignment
+      </a>
 
         {/* Header */}
         <div className={styles.pageHeader}>
@@ -261,7 +252,6 @@ export default function TaStudentProgressPage({
               );
             })}
         </div>
-      </main>
     </div>
   );
 }

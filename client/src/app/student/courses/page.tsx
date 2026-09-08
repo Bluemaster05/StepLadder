@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { getCourses, type CourseResponseDto } from "@/lib/api/courses.api";
-import DashboardHeader from "@/app/dashboard/header/header";
 import RoleBadge from "@/app/components/RoleBadge/RoleBadge";
 import styles from "./page.module.css";
 
@@ -26,19 +25,14 @@ export default function StudentCoursesPage() {
 
   if (loading) {
     return (
-      <div>
-        <DashboardHeader />
-        <main className={styles.container}>
-          <p className={styles.muted}>Loading courses…</p>
-        </main>
+      <div className={styles.container}>
+        <p className={styles.muted}>Loading courses…</p>
       </div>
     );
   }
 
   return (
-    <div>
-      <DashboardHeader />
-      <main className={styles.container}>
+    <div className={styles.container}>
         <div className={styles.headerRow}>
           <div>
             <h1 className={styles.title}>My Courses</h1>
@@ -74,8 +68,7 @@ export default function StudentCoursesPage() {
             </a>
           ))}
         </div>
-      </main>
-    </div>
+      </div>
   );
 }
 

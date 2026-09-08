@@ -1,0 +1,21 @@
+import AppLayout from "@/app/components/AppLayout/AppLayout";
+import { NavLinkItem } from "@/app/components/SideNav/SideNav";
+
+const studentLinks: NavLinkItem[] = [
+  { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
+  { label: "My Courses", href: "/student/courses", icon: "courses" },
+  { label: "My Assignments", href: "/student/assignments", icon: "assignments" },
+];
+
+export default function StudentLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <AppLayout sectionTitle="Student" links={studentLinks}>
+      {children}
+    </AppLayout>
+  );
+}
+
