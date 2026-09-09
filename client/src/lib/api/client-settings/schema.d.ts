@@ -215,6 +215,56 @@ export interface paths {
         patch: operations["AssignmentsController_update"];
         trace?: never;
     };
+    "/api/assignments/{id}/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get progress breakdown for all students in the course for this assignment */
+        get: operations["AssignmentsController_getStudentBreakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/students/{studentId}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get all steps and progress information for a specific student on this assignment */
+        get: operations["AssignmentsController_getStudentSteps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/students/{studentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AssignmentsController_getStudentStepsAlias"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/steps": {
         parameters: {
             query?: never;
@@ -754,6 +804,237 @@ export interface components {
              */
             stepProgressionMode?: "FREE" | "SEQUENTIAL";
         };
+        StudentSummaryDto: {
+            /**
+             * @description The unique identifier of the student
+             * @example 2
+             */
+            id: number;
+            /**
+             * @description The email address of the student
+             * @example student@example.com
+             */
+            email: string;
+            /**
+             * @description The role of the student in the course
+             * @example STUDENT
+             * @enum {string}
+             */
+            role?: "STUDENT" | "TEACHING_ASSISTANT";
+        };
+        AssignmentStudentBreakdownDto: {
+            /** @description Student details */
+            student: components["schemas"]["StudentSummaryDto"];
+            /**
+             * @description Number of steps completed by the student
+             * @example 2
+             */
+            completedSteps: number;
+            /**
+             * @description Total number of steps in the assignment
+             * @example 5
+             */
+            totalSteps: number;
+            /**
+             * @description Completion percentage (0 - 100)
+             * @example 40
+             */
+            progressPercent: number;
+            /**
+             * @description Whether all steps in the assignment are completed
+             * @example false
+             */
+            isComplete: boolean;
+            /**
+             * @description The order number of the step the student is currently on
+             * @example 3
+             */
+            currentStepOrder?: Record<string, never> | null;
+            /**
+             * @description The ID of the step the student is currently on
+             * @example 12
+             */
+            currentStepId?: Record<string, never> | null;
+            /**
+             * @description Whether the student has a step awaiting manual checkoff
+             * @example true
+             */
+            hasStepAwaitingCheckoff: boolean;
+            /**
+             * @description The ID of the step awaiting checkoff, if any
+             * @example 12
+             */
+            awaitingCheckoffStepId?: Record<string, never> | null;
+        };
+        GradingTypeResponseDto: {
+            /**
+             * @description The unique identifier of the grading type
+             * @example 1
+             */
+            id: number;
+            /**
+             * @description The name of the grading type
+             * @enum {string}
+             */
+            type: "CHECKOFF" | "AUTOGRADE" | "NONE";
+        };
+        SubmissionTypeResponseDto: {
+            /**
+             * @description The unique identifier of the submission type
+             * @example 1
+             */
+            id: number;
+            /**
+             * @description The name of the submission type
+             * @enum {string}
+             */
+            type: "TEXT" | "FILE" | "NONE";
+        };
+        StudentStepSubmissionDto: {
+            /**
+             * @description The unique identifier of the submission
+             * @example 1
+             */
+            id: number;
+            /**
+             * @description The content or file path of the submission
+             * @example 1_2_17777939.zip
+             */
+            content?: string;
+            /**
+             * @description The grade for the submission
+             * @example 10
+             */
+            grade?: Record<string, never> | null;
+            /**
+             * @description HTML feedback for the submission
+             * @example <p>Good job!</p>
+             */
+            feedback_html?: string;
+            /**
+             * Format: date-time
+             * @description When the submission was created
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the submission was updated
+             */
+            updatedAt: string;
+        };
+        StudentStepDetailDto: {
+            /**
+             * @description Step ID
+             * @example 1
+             */
+            id: number;
+            /**
+             * @description Step order in assignment
+             * @example 1
+             */
+            order: number;
+            /**
+             * @description Points for this step
+             * @example 10
+             */
+            points: number;
+            /**
+             * @description Max attempts allowed
+             * @example 5
+             */
+            max_attempts: number;
+            /** @description HTML content or instructions for the step */
+            step_html?: string;
+            /**
+             * @description Completion criterion
+             * @enum {string}
+             */
+            completionCriterion: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
+            /** @description Number of attempts required to unlock if criterion is ATTEMPT_THRESHOLD */
+            unlockedAttempts?: number;
+            /** @description Grading type of the step */
+            gradingType: components["schemas"]["GradingTypeResponseDto"];
+            /** @description Submission type of the step */
+            submissionType: components["schemas"]["SubmissionTypeResponseDto"];
+            /**
+             * @description Whether the student has completed this step
+             * @example true
+             */
+            isComplete: boolean;
+            /**
+             * @description Whether this is the step the student is currently on
+             * @example false
+             */
+            isCurrent: boolean;
+            /**
+             * @description Whether this step is unlocked for the student
+             * @example true
+             */
+            isUnlocked: boolean;
+            /**
+             * @description Number of attempts the student has made
+             * @example 1
+             */
+            attempts: number;
+            /**
+             * @description Whether this step has a submission awaiting checkoff
+             * @example false
+             */
+            hasAwaitingCheckoff: boolean;
+            /** @description Submissions made by the student for this step */
+            submissions: components["schemas"]["StudentStepSubmissionDto"][];
+        };
+        StudentAssignmentProgressResponseDto: {
+            /** @description Student details */
+            student: components["schemas"]["StudentSummaryDto"];
+            /**
+             * @description Assignment ID
+             * @example 1
+             */
+            assignmentId: number;
+            /**
+             * @description Assignment title
+             * @example Assignment 1
+             */
+            assignmentTitle: string;
+            /**
+             * @description Step progression mode
+             * @enum {string}
+             */
+            stepProgressionMode: "FREE" | "SEQUENTIAL";
+            /**
+             * @description Total number of steps in assignment
+             * @example 5
+             */
+            totalSteps: number;
+            /**
+             * @description Number of completed steps
+             * @example 2
+             */
+            completedSteps: number;
+            /**
+             * @description Progress percentage (0 - 100)
+             * @example 40
+             */
+            progressPercent: number;
+            /**
+             * @description Whether the assignment is complete for the student
+             * @example false
+             */
+            isComplete: boolean;
+            /**
+             * @description The ID of the step the student is currently on
+             * @example 3
+             */
+            currentStepId?: Record<string, never> | null;
+            /**
+             * @description The order of the step the student is currently on
+             * @example 2
+             */
+            currentStepOrder?: Record<string, never> | null;
+            /** @description All steps for the assignment with student progress and submissions */
+            steps: components["schemas"]["StudentStepDetailDto"][];
+        };
         UpdateAssignmentDto: {
             /**
              * @description The title of the assignment
@@ -840,30 +1121,6 @@ export interface components {
              * @description The file for the step, if applicable. This should be a zip file containing any necessary grading files.
              */
             file?: string;
-        };
-        SubmissionTypeResponseDto: {
-            /**
-             * @description The unique identifier of the submission type
-             * @example 1
-             */
-            id: number;
-            /**
-             * @description The name of the submission type
-             * @enum {string}
-             */
-            type: "TEXT" | "FILE" | "NONE";
-        };
-        GradingTypeResponseDto: {
-            /**
-             * @description The unique identifier of the grading type
-             * @example 1
-             */
-            id: number;
-            /**
-             * @description The name of the grading type
-             * @enum {string}
-             */
-            type: "CHECKOFF" | "AUTOGRADE" | "NONE";
         };
         StepResponseDto: {
             /**
@@ -1533,7 +1790,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Forbidden. Only teachers can view course members. */
+            /** @description Forbidden. Only teachers and teaching assistants of this course can view course members. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2131,6 +2388,128 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
+            };
+        };
+    };
+    AssignmentsController_getStudentBreakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the assignment */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Breakdown per student for this assignment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentStudentBreakdownDto"][];
+                };
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers and teaching assistants of this course can view student progress. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The assignment with the specified ID does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AssignmentsController_getStudentSteps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the assignment */
+                id: number;
+                /** @description The ID of the student */
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detailed steps and progress for the student */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentAssignmentProgressResponseDto"];
+                };
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers and teaching assistants of this course can view student steps. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The assignment or student does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AssignmentsController_getStudentStepsAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -129,7 +130,16 @@ export class CoursesService {
   }
 
   async findAllMembers(id: number, user: JwtPayload) {
-    await this.findCourseEntity(id, user);
+    const { role } = await this.findCourseEntity(id, user);
+
+    if (
+      role !== CourseRole.TEACHER &&
+      role !== CourseRole.TEACHING_ASSISTANT
+    ) {
+      throw new ForbiddenException(
+        'You do not have permission to view members of this course',
+      );
+    }
 
     const course = await this.em.findOne(
       Course,
