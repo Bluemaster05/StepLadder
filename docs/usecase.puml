@@ -1,0 +1,101 @@
+@startuml usecase
+left to right direction
+
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
+
+skinparam actor {
+    BackgroundColor #E1F5FE
+    BorderColor #0288D1
+    FontColor #0D47A1
+    FontStyle bold
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #37474F
+    ArrowColor #455A64
+}
+
+skinparam rectangle {
+    BackgroundColor #F8F9FA
+    BorderColor #B0BEC5
+}
+
+' ==========================================
+' ACTORS
+' ==========================================
+actor "Student" as student
+actor "Teacher" as teacher
+actor "Teaching Assistant (TA)" as ta
+actor "Platform Admin" as admin
+
+' ==========================================
+' SYSTEM BOUNDARY
+' ==========================================
+rectangle "Learning & Course Management Platform" {
+
+    package "Course & Membership Management" {
+        usecase "Access Courses" as UC_AccessCourses
+        usecase "Access TA Courses" as UC_AccessTACourses
+        usecase "Manage Courses" as UC_ManageCourses
+        usecase "Manage Course Membership" as UC_ManageMembership
+        usecase "Invite Students" as UC_InviteStudents
+    }
+
+    package "Assignments & Submissions" {
+        usecase "Create Assignments & Steps" as UC_CreateAssignments
+        usecase "Access Assignments" as UC_AccessAssignments
+        usecase "Submit Step Submissions" as UC_SubmitSteps
+    }
+
+    package "Grading & Analytics" {
+        usecase "View Student Submissions" as UC_ViewSubmissions
+        usecase "Check-off Student Steps" as UC_CheckOffSteps
+        usecase "View Grade & Progress Analytics" as UC_ViewAnalytics
+    }
+
+    package "Platform Administration" {
+        usecase "View Platform Statistics" as UC_PlatformStats
+        usecase "Invite Teachers" as UC_InviteTeachers
+    }
+
+    ' ==========================================
+    ' USE CASE RELATIONSHIPS (<<include>> / <<extend>>)
+    ' ==========================================
+    UC_AccessAssignments ..> UC_AccessCourses : <<include>>
+    UC_SubmitSteps ..> UC_AccessAssignments : <<include>>
+    UC_AccessTACourses ..> UC_AccessCourses : <<include>>
+    UC_CheckOffSteps ..> UC_ViewSubmissions : <<include>>
+    UC_ManageMembership ..> UC_ManageCourses : <<include>>
+    UC_InviteStudents ..> UC_ManageMembership : <<extend>>
+}
+
+' ==========================================
+' ACTOR ASSOCIATIONS
+' ==========================================
+
+' Student
+student -- UC_AccessCourses
+student -- UC_AccessAssignments
+student -- UC_SubmitSteps
+
+' Teacher
+teacher -- UC_ManageCourses
+teacher -- UC_InviteStudents
+teacher -- UC_ManageMembership
+teacher -- UC_CreateAssignments
+teacher -- UC_CheckOffSteps
+teacher -- UC_ViewAnalytics
+
+' Teaching Assistant (TA)
+ta -- UC_AccessTACourses
+ta -- UC_ViewSubmissions
+ta -- UC_CheckOffSteps
+
+' Platform Admin
+admin -- UC_PlatformStats
+admin -- UC_InviteTeachers
+
+@enduml
