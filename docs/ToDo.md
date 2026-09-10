@@ -71,4 +71,6 @@
 
 - Plan how to redesign Teacher Code AutoGrading so that student code can be ran but also be safe so students can't change their grade or affect the enviorment. (This might be safe already but needs to be gone over) ❌
 
-## N/A
+## Docs
+
+- Make a doc for tracking the different routes we want and what they'll do, Access on the for auth, etc... - ❌
