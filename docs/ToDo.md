@@ -66,6 +66,7 @@
 ### Background Tasks / Services
 
 - Cleanup Submission Files After Classes are finished or removed. ❌
+- sanitize HTML inputs from professors with DOM Purify. ❌
 
 ### Submissions Pipeline
 
