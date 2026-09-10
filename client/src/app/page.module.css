@@ -1,5 +1,5 @@
 .page {
-  --background: #fafafa;
+  /* --background: #fafafa;
   --foreground: #fff;
 
   --text-primary: #000;
@@ -7,14 +7,14 @@
 
   --button-primary-hover: #383838;
   --button-secondary-hover: #f2f2f2;
-  --button-secondary-border: #ebebeb;
+  --button-secondary-border: #ebebeb; */
 
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-geist-sans);
+  /* font-family: var(--font-google-sans); */
   background-color: var(--background);
 }
 

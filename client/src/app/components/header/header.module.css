@@ -27,6 +27,11 @@
   opacity: 0.7;
 }
 
+.nav {
+  display: flex;
+  gap: 12px;
+}
+
 .nav a {
   font-size: 14px;
   font-weight: 500;
@@ -37,4 +42,15 @@
 
 .nav a:hover {
   background: var(--hover);
+}
+
+.accent {
+  border: 1px solid var(--border);
+  background: var(--container);
+  border-radius: 12px;
+  transition: border-color 0.25s ease;
+}
+
+.accent:hover {
+  border-color: var(--foreground);
 }
