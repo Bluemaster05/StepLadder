@@ -1,0 +1,59 @@
+.toggleWrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background-color: #ffffff;
+  color: #181d22;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  cursor: pointer;
+  width: fit-content;
+  transition: opacity 0.15s ease;
+}
+
+[data-theme='light'] .toggleWrapper {
+  background-color: #ffffff;
+  color: #272c31;
+  border-color: #bebab5;
+}
+
+.toggleWrapper:hover {
+  opacity: 0.9;
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.switchTrack {
+  width: 28px;
+  height: 16px;
+  background-color: #9ca3af;
+  border-radius: 9999px;
+  position: relative;
+  transition: background-color 0.2s ease;
+}
+
+.switchTrack.dark {
+  background-color: #4b5563;
+}
+
+.switchThumb {
+  width: 12px;
+  height: 12px;
+  background-color: #ffffff;
+  border-radius: 50%;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  transition: transform 0.2s ease;
+}
+
+.switchTrack.dark .switchThumb {
+  transform: translateX(12px);
+}
+
+.togglePlaceholder {
+  height: 32px;
+}
