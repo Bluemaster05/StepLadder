@@ -84,14 +84,14 @@ export async function register(email: string, password: string): Promise<ApiResp
 }
 
 export async function refreshToken(): Promise<ApiResponse<void>> {
-  const { error } = await (client.POST as any)('/api/auth/refresh', {});
+  const { error } = await client.POST('/api/auth/refresh');
   if (error) {
     return {
       success: false,
       data: null,
       error: {
-        message: (error as any)?.error ?? 'Token refresh failed',
-        code: (error as any)?.statusCode?.toString() ?? '0',
+        message: error.error ?? 'Token refresh failed',
+        code: error.statusCode.toString(),
       },
     };
   }
