@@ -6,7 +6,6 @@ import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { JwtStrategy } from './Jwt.strategy';
-import { RefreshTokensService } from './refresh-tokens.service';
 
 @Module({
   imports: [
@@ -20,8 +19,7 @@ import { RefreshTokensService } from './refresh-tokens.service';
       }),
     }),
   ],
-  providers: [AuthService, JwtStrategy, RefreshTokensService],
+  providers: [AuthService, JwtStrategy],
   controllers: [AuthController],
-  exports: [AuthService, RefreshTokensService],
 })
 export class AuthModule {}
