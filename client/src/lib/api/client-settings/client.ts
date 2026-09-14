@@ -7,30 +7,86 @@ const baseUrl = 'http://localhost:4000';
 export const client = createClient<paths>({
   baseUrl: baseUrl,
   credentials: 'include',
-  fetch: customFetch
+  fetch: customFetch,
 });
 
 async function getCsrfToken(): Promise<string> {
-  const response = await fetch(`${baseUrl}/api/auth/csrf-token`, {
-    credentials: 'include'
-  });
-  const data: { token?: unknown } = await response.json();
-  const token = data.token;
-  if (typeof token !== 'string') {
+  try {
+    const response = await fetch(`${baseUrl}/api/auth/csrf-token`, {
+      credentials: 'include',
+    });
+    const data: { token?: unknown } = await response.json();
+    const token = data.token;
+    if (typeof token !== 'string') {
+      return '';
+    }
+    return token;
+  } catch {
     return '';
   }
-  return token;
+}
+
+async function prepareRequest(req: Request): Promise<Request> {
+  const method = req.method.toUpperCase();
+  if (['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    return req;
+  }
+  const csrfToken = await getCsrfToken();
+  const headers = new Headers(req.headers);
+  if (csrfToken && !headers.has('X-CSRF-Token')) {
+    headers.set('X-CSRF-Token', csrfToken);
+  }
+  return new Request(req, { headers });
+}
+
+let refreshPromise: Promise<boolean> | null = null;
+
+async function requestRefresh(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const res = await fetch(`${baseUrl}/api/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        return res.ok;
+      } catch {
+        return false;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
 }
 
 async function customFetch(input: Request): Promise<Response> {
-  const method = input.method.toUpperCase();
-  if (['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    return fetch(input);
+  const url = input.url || '';
+  const isAuthEndpoint =
+    url.includes('/api/auth/login') ||
+    url.includes('/api/auth/refresh') ||
+    url.includes('/api/auth/csrf-token');
+
+  // Clone request before initial execution so it can be retried if 401 occurs
+  let retryClone: Request | null = null;
+  if (!isAuthEndpoint) {
+    try {
+      retryClone = input.clone();
+    } catch {
+      // ignore if stream was already locked/consumed
+    }
   }
-  const csrfToken = await getCsrfToken();
-  const headers = new Headers(input.headers);
-  if (csrfToken) {
-    headers.set('X-CSRF-Token', csrfToken);
+
+  const initialReq = await prepareRequest(input);
+  const response = await fetch(initialReq);
+
+  if (response.status === 401 && !isAuthEndpoint && retryClone) {
+    const refreshed = await requestRefresh();
+    if (refreshed) {
+      const retryReq = await prepareRequest(retryClone);
+      return fetch(retryReq);
+    }
   }
-  return fetch(new Request(input, { headers }));
+
+  return response;
 }
