@@ -1,7 +1,6 @@
-import { Body, Controller, Get, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
-import { RefreshTokensService } from './refresh-tokens.service';
 import { type Request, type Response } from 'express';
 import {
   ApiBody,
@@ -19,7 +18,6 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
 import { LogoutResponseDto } from './dto/logout-response.dto';
-import { RefreshResponseDto } from './dto/refresh-response.dto';
 import { CSRFTokenResponseDto } from './dto/csrf-token-response.dto';
 import { generateCsrfToken } from '../csrf.config';
 import { Role } from '../users/enums/role.enum';
@@ -29,7 +27,6 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly usersService: UsersService,
-    private readonly refreshTokensService: RefreshTokensService,
   ) {}
 
   @Public()
@@ -92,7 +89,6 @@ export class AuthController {
       loginDto.password,
     );
     const token = await this.authService.login(user);
-    const refreshToken = await this.authService.createRefreshToken(user);
 
     res.cookie('access_token', token, {
       httpOnly: true,
@@ -101,75 +97,7 @@ export class AuthController {
       maxAge: 30 * 60 * 1000,
       path: '/',
     });
-    res.cookie('refresh_token', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: this.refreshTokensService.getRefreshTokenTtlMs(),
-      path: '/',
-    });
     return { message: 'Login successful' };
-  }
-
-  @Public()
-  @Post('refresh')
-  @ApiCookieAuth('refresh_token')
-  @ApiOperation({ summary: 'Refresh access token using refresh token cookie' })
-  @ApiResponse({
-    status: 200,
-    description: 'A message indicating the result of the refresh attempt.',
-    type: RefreshResponseDto,
-  })
-  @ApiResponse({
-    status: 401,
-    description:
-      'Unauthorized. The refresh token is invalid, expired, or missing.',
-    type: ErrorResponseDto,
-  })
-  async refresh(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const rawRefreshToken = req.cookies?.['refresh_token'];
-    if (!rawRefreshToken) {
-      throw new UnauthorizedException('No refresh token provided');
-    }
-
-    try {
-      const { accessToken, refreshToken: newRefreshToken } =
-        await this.authService.refresh(rawRefreshToken);
-
-      res.cookie('access_token', accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 30 * 60 * 1000,
-        path: '/',
-      });
-      res.cookie('refresh_token', newRefreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: this.refreshTokensService.getRefreshTokenTtlMs(),
-        path: '/',
-      });
-
-      return { message: 'Token refreshed' };
-    } catch (error) {
-      res.clearCookie('access_token', {
-        path: '/',
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-      });
-      res.clearCookie('refresh_token', {
-        path: '/',
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-      });
-      throw error;
-    }
   }
 
   @Post('logout')
@@ -185,22 +113,8 @@ export class AuthController {
     description: 'Unauthorized',
     type: ErrorResponseDto,
   })
-  async logout(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const refreshToken = req.cookies?.['refresh_token'];
-    if (refreshToken) {
-      await this.authService.revokeRefreshToken(refreshToken);
-    }
-
+  logout(@Res({ passthrough: true }) res: Response) {
     res.clearCookie('access_token', {
-      path: '/',
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-    });
-    res.clearCookie('refresh_token', {
       path: '/',
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
