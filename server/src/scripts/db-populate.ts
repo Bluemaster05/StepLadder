@@ -172,7 +172,7 @@
 //         const existing = await em.findOne(Submission, {
 //           user: seedSubmission.user_id,
 //           step: seedSubmission.step_id,
-//         } as any);
+//         });
 
 //         if (!existing) {
 //           await submissionsService.create(seedSubmission);

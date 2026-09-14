@@ -12,6 +12,7 @@ import { CourseMembership } from '../../courses/entities/course-membership.entit
 import { Submission } from '../../submissions/entities/submission.entity';
 import { Role } from '../enums/role.enum';
 import { Solution } from '../../submissions/entities/solution.entity';
+import { RefreshToken } from '../../auth/entities/refresh-token.entity';
 
 @Entity()
 export class User {
@@ -41,4 +42,10 @@ export class User {
     orphanRemoval: true,
   })
   solutions = new Collection<Solution>(this);
+
+  @OneToMany(() => RefreshToken, (token) => token.user, {
+    cascade: [Cascade.ALL],
+    orphanRemoval: true,
+  })
+  refreshTokens = new Collection<RefreshToken>(this);
 }

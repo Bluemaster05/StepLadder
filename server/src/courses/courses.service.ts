@@ -26,9 +26,20 @@ export class CoursesService {
   ) {}
 
   private toDto(course: Course, role?: CourseRole): CourseResponseDto {
-    const teacherId =
-      (course.teacher as any)?.id ??
-      (typeof course.teacher === 'number' ? course.teacher : 0);
+    const teacher: unknown = course.teacher;
+    let teacherId = 0;
+    if (typeof teacher === 'number') {
+      teacherId = teacher;
+    } else if (
+      typeof teacher === 'object' &&
+      teacher !== null &&
+      'id' in teacher
+    ) {
+      const id = (teacher as { id: unknown }).id;
+      if (typeof id === 'number') {
+        teacherId = id;
+      }
+    }
 
     return {
       id: course.id,
