@@ -52,7 +52,7 @@
 - Forgot Password ❌
 - Change Password ❌
 - Change Email ❌
-- Refresh Token Login for repeated Signin 🔄 - LG
+- Refresh Token Login for repeated Signin ✅ - LG
 
 
 ## Server
@@ -61,7 +61,7 @@
 
 #### Authentication
 
-- Refresh Token Login for repeated Signin 🔄 - LG
+- Refresh Token Login for repeated Signin ✅ - LG
 
 ### Background Tasks / Services
 
