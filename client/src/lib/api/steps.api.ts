@@ -26,7 +26,7 @@ export async function createStep(data: CreateStepDto, file?: File): Promise<ApiR
   }
 
   const { data: res, error } = await client.POST('/api/steps', {
-    body: formData as unknown as CreateStepDto,
+    body: formData as any,
     query: {},
   });
   if (error || !res) {
@@ -124,7 +124,7 @@ export async function updateStep(id: number, data: UpdateStepDto, file?: File): 
 
   const { data: res, error } = await client.PATCH('/api/steps/{id}', {
     params: { path: { id } },
-    body: formData as unknown as UpdateStepDto,
+    body: formData as any,
     query: {},
   });
   if (error || !res) {

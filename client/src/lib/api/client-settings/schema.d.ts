@@ -475,23 +475,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Refresh access token using refresh token cookie */
-        post: operations["AuthController_refresh"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/auth/logout": {
         parameters: {
             query?: never;
@@ -1405,13 +1388,6 @@ export interface components {
             /**
              * @description A message indicating the result of the login attempt
              * @example Login successful
-             */
-            message: string;
-        };
-        RefreshResponseDto: {
-            /**
-             * @description A message indicating the result of the refresh attempt
-             * @example Token refreshed
              */
             message: string;
         };
@@ -3355,35 +3331,6 @@ export interface operations {
                 };
             };
             /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-        };
-    };
-    AuthController_refresh: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A message indicating the result of the refresh attempt. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RefreshResponseDto"];
-                };
-            };
-            /** @description Unauthorized. The refresh token is invalid, expired, or missing. */
             401: {
                 headers: {
                     [name: string]: unknown;

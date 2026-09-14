@@ -49,7 +49,7 @@ export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(doubleCsrfProtection)
-      .exclude('auth/login', 'auth/register', 'auth/csrf-token', 'auth/refresh')
+      .exclude('auth/login', 'auth/register', 'auth/csrf-token')
       .forRoutes('*');
   }
 }

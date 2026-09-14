@@ -110,7 +110,7 @@ describe('AuthController (e2e)', () => {
       .expect(409);
   });
 
-  it('logs in with valid credentials and sets access_token and refresh_token cookies (POST /api/auth/login)', () => {
+  it('logs in with valid credentials and sets access_token cookie (POST /api/auth/login)', () => {
     const email = buildEmail();
 
     return request(app.getHttpServer())
@@ -125,13 +125,8 @@ describe('AuthController (e2e)', () => {
           .expect((res) => {
             expect(res.body).toEqual({ message: 'Login successful' });
             const setCookieHeader = asCookieArray(res.headers['set-cookie']);
-            expect(setCookieHeader.length).toBeGreaterThan(1);
-            expect(
-              setCookieHeader.some((cookie) => cookie.includes('access_token=')),
-            ).toBe(true);
-            expect(
-              setCookieHeader.some((cookie) => cookie.includes('refresh_token=')),
-            ).toBe(true);
+            expect(setCookieHeader.length).toBeGreaterThan(0);
+            expect(setCookieHeader[0]).toContain('access_token=');
           }),
       );
   });
@@ -147,66 +142,6 @@ describe('AuthController (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/auth/login')
       .send({ email, password: 'wrong-password' })
-      .expect(401);
-  });
-
-  it('refreshes token successfully with valid refresh token (POST /api/auth/refresh)', async () => {
-    const email = buildEmail();
-    const agent = request.agent(app.getHttpServer());
-
-    await agent
-      .post('/api/auth/register')
-      .send({ email, password })
-      .expect(201);
-    await agent.post('/api/auth/login').send({ email, password }).expect(201);
-
-    const refreshRes = await agent
-      .post('/api/auth/refresh')
-      .expect(201);
-
-    expect(refreshRes.body).toEqual({ message: 'Token refreshed' });
-    const setCookieHeader = asCookieArray(refreshRes.headers['set-cookie']);
-    expect(
-      setCookieHeader.some((cookie) => cookie.includes('access_token=')),
-    ).toBe(true);
-    expect(
-      setCookieHeader.some((cookie) => cookie.includes('refresh_token=')),
-    ).toBe(true);
-  });
-
-  it('rejects refresh when no refresh token cookie is provided (POST /api/auth/refresh)', async () => {
-    await request(app.getHttpServer())
-      .post('/api/auth/refresh')
-      .expect(401);
-  });
-
-  it('rejects refresh when using an already rotated refresh token (POST /api/auth/refresh)', async () => {
-    const email = buildEmail();
-    const loginRes = await request(app.getHttpServer())
-      .post('/api/auth/register')
-      .send({ email, password })
-      .expect(201)
-      .then(() =>
-        request(app.getHttpServer())
-          .post('/api/auth/login')
-          .send({ email, password })
-          .expect(201),
-      );
-
-    const cookies = asCookieArray(loginRes.headers['set-cookie']);
-    const refreshTokenCookie = cookies.find((c) => c.startsWith('refresh_token='));
-    expect(refreshTokenCookie).toBeDefined();
-
-    // First refresh using the original cookie should succeed
-    await request(app.getHttpServer())
-      .post('/api/auth/refresh')
-      .set('Cookie', [refreshTokenCookie!])
-      .expect(201);
-
-    // Second refresh using the same OLD refresh token cookie should fail (token rotation)
-    await request(app.getHttpServer())
-      .post('/api/auth/refresh')
-      .set('Cookie', [refreshTokenCookie!])
       .expect(401);
   });
 
@@ -245,7 +180,7 @@ describe('AuthController (e2e)', () => {
       .expect(401);
   });
 
-  it('logs out authenticated user and clears cookies (POST /api/auth/logout)', async () => {
+  it('logs out authenticated user and clears cookie (POST /api/auth/logout)', async () => {
     const email = buildEmail();
     const agent = request.agent(app.getHttpServer());
 
@@ -263,12 +198,9 @@ describe('AuthController (e2e)', () => {
       .expect((res) => {
         expect(res.body).toEqual({ message: 'Logged out' });
         const setCookieHeader = asCookieArray(res.headers['set-cookie']);
-        expect(setCookieHeader.length).toBeGreaterThan(1);
+        expect(setCookieHeader.length).toBeGreaterThan(0);
         expect(
           setCookieHeader.some((cookie) => cookie.includes('access_token=;')),
-        ).toBe(true);
-        expect(
-          setCookieHeader.some((cookie) => cookie.includes('refresh_token=;')),
         ).toBe(true);
       });
   });
