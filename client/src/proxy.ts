@@ -10,13 +10,15 @@ export default function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  request.cookies.get('')
-  
   // Catch-all: redirect based on auth state
   const token = request.cookies.get('access_token')?.value;
   if (token) {
-    // Signed in — only dashboard is accessible
-    if (request.nextUrl.pathname.startsWith('/dashboard')) {
+    // Signed in — allow dashboard, courses, and assignments routes
+    if (
+      request.nextUrl.pathname.startsWith('/dashboard') ||
+      request.nextUrl.pathname.startsWith('/courses') ||
+      request.nextUrl.pathname.startsWith('/assignments')
+    ) {
       return NextResponse.next();
     }
     return NextResponse.redirect(new URL('/not-found', request.url));

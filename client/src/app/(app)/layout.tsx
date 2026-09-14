@@ -16,11 +16,7 @@ export default function AppLayout({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [coursesExpanded, setCoursesExpanded] = useState(false);
-  const [userCourses, setUserCourses] = useState<{ id: number; title: string }[]>([
-    { id: 1, title: "Web Services" },
-    { id: 2, title: "Operating Systems" },
-    { id: 3, title: "Algorithms" },
-  ]);
+  const [userCourses, setUserCourses] = useState<{ id: number; title: string }[]>([]);
   const [user, setUser] = useState<{
     name: string;
     role: string;
@@ -58,7 +54,7 @@ export default function AppLayout({
             }))
           );
         }
-      } catch {}
+      } catch { }
     }
     loadUserAndCourses();
   }, []);
@@ -66,12 +62,17 @@ export default function AppLayout({
   async function handleLogout() {
     try {
       await logout();
-    } catch {}
+    } catch { }
     window.location.href = "/login";
   }
 
-  // Breadcrumb segments
+  // Breadcrumb segments & active course detection
   const isDashboard = pathname.startsWith("/dashboard");
+  const courseMatch = pathname.match(/^\/courses\/(\d+)/);
+  const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
+  const currentCourse = activeCourseId
+    ? userCourses.find((c) => c.id === activeCourseId)
+    : null;
 
   return (
     <div className={styles.shellWrapper}>
@@ -108,6 +109,21 @@ export default function AppLayout({
           <nav aria-label="breadcrumb" className={styles.breadcrumb}>
             {isDashboard ? (
               <span className={styles.breadcrumbCurrent}>Dashboard</span>
+            ) : activeCourseId !== null ? (
+              <>
+                <Link href="/dashboard" className={styles.breadcrumbLink}>
+                  Dashboard
+                </Link>
+                <span className={styles.breadcrumbSeparator}> &gt; </span>
+                <Link
+                  href={`/courses/${activeCourseId}`}
+                  className={styles.breadcrumbLink}
+                >
+                  {currentCourse?.title ?? "Course"}
+                </Link>
+                <span className={styles.breadcrumbSeparator}> &gt; </span>
+                <span className={styles.breadcrumbCurrent}>Assignments</span>
+              </>
             ) : (
               <>
                 <Link href="/dashboard" className={styles.breadcrumbLink}>
@@ -140,40 +156,39 @@ export default function AppLayout({
           <Link
             href="/dashboard"
             onClick={() => setMobileOpen(false)}
-            className={`${styles.navItem} ${
-              isDashboard ? styles.navItemActive : ""
-            }`}
+            className={`${styles.navItem} ${isDashboard ? styles.navItemActive : ""
+              }`}
           >
             Dashboard
           </Link>
-          <div
-            className={
-              coursesExpanded
-                ? styles.coursesExpandedGroup
-                : styles.coursesGroup
-            }
-          >
+          <div className={styles.coursesGroup}>
             <button
               type="button"
               onClick={() => setCoursesExpanded(!coursesExpanded)}
-              className={`${styles.navItem} ${styles.navItemButton} ${
-                pathname.startsWith("/courses") ? styles.navItemActive : ""
-              }`}
+              className={`${styles.navItem} ${styles.navItemButton}`}
             >
               Courses
             </button>
             {coursesExpanded && (
               <div className={styles.coursesSubList}>
-                {userCourses.map((course) => (
-                  <Link
-                    key={course.id}
-                    href={`/courses/${course.id}`}
-                    onClick={() => setMobileOpen(false)}
-                    className={styles.courseSubItem}
-                  >
-                    {course.title}
-                  </Link>
-                ))}
+                {userCourses.length === 0 ? (
+                  <div className={styles.noCoursesItem}>No courses yet</div>
+                ) : (
+                  userCourses.map((course) => {
+                    const isActive = course.id === activeCourseId;
+                    return (
+                      <Link
+                        key={course.id}
+                        href={`/courses/${course.id}`}
+                        onClick={() => setMobileOpen(false)}
+                        className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""
+                          }`}
+                      >
+                        {course.title}
+                      </Link>
+                    );
+                  })
+                )}
               </div>
             )}
           </div>

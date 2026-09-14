@@ -32,36 +32,10 @@ interface RecentSubmission {
   statusLabel: string;
 }
 
-const DEFAULT_COURSES: CourseItem[] = [
-  {
-    id: 1,
-    title: "Web Services",
-    sequence: "Sequence 465",
-    role: "student",
-  },
-  {
-    id: 2,
-    title: "Operating Systems",
-    sequence: "Sequence 380",
-    role: "student",
-  },
-  {
-    id: 3,
-    title: "Algorithms",
-    sequence: "Sequence 310",
-    role: "student",
-  },
-];
-
 export default function DashboardPage() {
   const [userName, setUserName] = useState<string>("Student");
-  const [courses, setCourses] = useState<CourseItem[]>(DEFAULT_COURSES);
-  const [inProgress, setInProgress] = useState<InProgressAssignment>({
-    id: 1,
-    name: "Assignment 1",
-    currentStep: "Step 2",
-    progressPercent: 78,
-  });
+  const [courses, setCourses] = useState<CourseItem[]>([]);
+  const [inProgress, setInProgress] = useState<InProgressAssignment | null>(null);
   const [recentSubmission, setRecentSubmission] = useState<RecentSubmission>({
     id: 1,
     assignmentId: 1,
@@ -111,49 +85,10 @@ export default function DashboardPage() {
           });
           setCourses(loadedCourses);
         } else {
-          // Fallback matching the visual seeder cards from screenshot
-          setCourses([
-            {
-              id: 1,
-              title: "Web Services",
-              sequence: "Sequence 465",
-              role: "student",
-            },
-            {
-              id: 2,
-              title: "Empty Course",
-              sequence: "Sequence 466",
-              role: "student",
-            },
-            {
-              id: 3,
-              title: "Minimal Course",
-              sequence: "Sequence 467",
-              role: "student",
-            },
-          ]);
+          setCourses([]);
         }
       } catch {
-        setCourses([
-          {
-            id: 1,
-            title: "Web Services",
-            sequence: "Sequence 465",
-            role: "student",
-          },
-          {
-            id: 2,
-            title: "Empty Course",
-            sequence: "Sequence 466",
-            role: "student",
-          },
-          {
-            id: 3,
-            title: "Minimal Course",
-            sequence: "Sequence 467",
-            role: "student",
-          },
-        ]);
+        setCourses([]);
       }
 
       // 3. Load In-Progress Assignments
@@ -165,13 +100,18 @@ export default function DashboardPage() {
           assignmentsRes.data.length > 0
         ) {
           const firstAssignment = assignmentsRes.data[0];
-          setInProgress((prev) => ({
-            ...prev,
+          setInProgress({
             id: firstAssignment.id,
             name: firstAssignment.title,
-          }));
+            currentStep: "Step 1",
+            progressPercent: 0,
+          });
+        } else {
+          setInProgress(null);
         }
-      } catch {}
+      } catch {
+        setInProgress(null);
+      }
 
       // 4. Load Recent Submissions
       try {
@@ -237,23 +177,27 @@ export default function DashboardPage() {
         <section className={styles.sectionColumn} aria-label="Courses section">
           <h2 className={styles.sectionHeading}>Courses</h2>
           <div className={styles.coursesList}>
-            {courses.map((course) => (
-              <Link
-                key={course.id}
-                href={`/courses/${course.id}`}
-                className={styles.courseCard}
-              >
-                <span className={styles.courseTitle}>{course.title}</span>
-                <span className={styles.courseSequence}>{course.sequence}</span>
-                <div className={styles.roleIndicator}>
-                  <span
-                    className={`${styles.roleDot} ${getRoleDotClass(course.role)}`}
-                    aria-hidden="true"
-                  />
-                  <span className={styles.roleText}>{course.role}</span>
-                </div>
-              </Link>
-            ))}
+            {courses.length === 0 ? (
+              <div className={styles.emptyCourses}>No courses yet</div>
+            ) : (
+              courses.map((course) => (
+                <Link
+                  key={course.id}
+                  href={`/courses/${course.id}`}
+                  className={styles.courseCard}
+                >
+                  <span className={styles.courseTitle}>{course.title}</span>
+                  <span className={styles.courseSequence}>{course.sequence}</span>
+                  <div className={styles.roleIndicator}>
+                    <span
+                      className={`${styles.roleDot} ${getRoleDotClass(course.role)}`}
+                      aria-hidden="true"
+                    />
+                    <span className={styles.roleText}>{course.role}</span>
+                  </div>
+                </Link>
+              ))
+            )}
           </div>
         </section>
 
@@ -265,32 +209,36 @@ export default function DashboardPage() {
             aria-label="Continue working section"
           >
             <h2 className={styles.panelHeading}>Continue working</h2>
-            <Link
-              href={`/assignments/${inProgress.id}`}
-              className={styles.assignmentCard}
-            >
-              <span className={styles.assignmentTitle}>{inProgress.name}</span>
-              <span className={styles.stepSubtitle}>
-                Current Step: {inProgress.currentStep}
-              </span>
-              <div className={styles.progressRow}>
-                <div
-                  className={styles.progressBarTrack}
-                  role="progressbar"
-                  aria-valuenow={inProgress.progressPercent}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    className={styles.progressBarFill}
-                    style={{ width: `${inProgress.progressPercent}%` }}
-                  />
-                </div>
-                <span className={styles.progressLabel}>
-                  {inProgress.progressPercent}% complete
+            {inProgress ? (
+              <Link
+                href={`/assignments/${inProgress.id}`}
+                className={styles.assignmentCard}
+              >
+                <span className={styles.assignmentTitle}>{inProgress.name}</span>
+                <span className={styles.stepSubtitle}>
+                  Current Step: {inProgress.currentStep}
                 </span>
-              </div>
-            </Link>
+                <div className={styles.progressRow}>
+                  <div
+                    className={styles.progressBarTrack}
+                    role="progressbar"
+                    aria-valuenow={inProgress.progressPercent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <div
+                      className={styles.progressBarFill}
+                      style={{ width: `${inProgress.progressPercent}%` }}
+                    />
+                  </div>
+                  <span className={styles.progressLabel}>
+                    {inProgress.progressPercent}% complete
+                  </span>
+                </div>
+              </Link>
+            ) : (
+              <div className={styles.emptyCard}>No assignments yet</div>
+            )}
           </section>
 
           {/* Panel 2: Recent submissions */}

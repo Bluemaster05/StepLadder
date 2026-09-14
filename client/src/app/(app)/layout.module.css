@@ -126,7 +126,6 @@
 .coursesExpandedGroup {
   display: flex;
   flex-direction: column;
-  background-color: var(--color-sidebar-hover);
 }
 
 .navItemButton {
@@ -148,14 +147,34 @@
   height: 48px;
   padding: 0 24px;
   font-size: 15px;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--color-text);
+  background-color: var(--color-sidebar-bg);
   text-decoration: none;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .courseSubItem:hover {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: var(--color-sidebar-hover);
+}
+
+.courseSubItemActive {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.courseSubItemActive:hover {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.noCoursesItem {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 24px;
+  font-size: 14px;
+  color: var(--color-subtext);
 }
 
 /* Sidebar Footer */
