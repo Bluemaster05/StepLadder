@@ -75,3 +75,7 @@
 ## Docs
 
 - Make a doc for tracking the different routes we want and what they'll do, Access on the for auth, etc... - ❌
+
+## Global
+
+- Clean up code smells. (Generated as anys and as unknowns) - 🔄 - on temp hold
