@@ -3,7 +3,9 @@ import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 
 type SubmissionResponseDto = components['schemas']['SubmissionResponseDto'];
-type CreateSubmissionDto = components['schemas']['CreateSubmissionDto'];
+type CreateSubmissionDto = Omit<components['schemas']['CreateSubmissionDto'], 'file'> & {
+  file?: string;
+};
 type UpdateSubmissionDto = components['schemas']['UpdateSubmissionDto'];
 type CheckoffStepDto = components['schemas']['CheckoffStepDto'];
 

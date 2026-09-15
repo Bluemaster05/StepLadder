@@ -46,7 +46,7 @@ These are hard rules, not suggestions — the agent should not invent colors, fo
   --color-subtext: #A2A2A2;
   --color-accent: #AB89F1;
   --color-surface: #272C31;        /* card / container background */
-  --color-sidebar-bg: #181D22;     /* same as page bg */
+  --color-sidebar-bg: #272C31;     /* same as page bg */
   --color-sidebar-hover: #21262A;
   --color-header-line: #F8F4F4;
   --color-hover-border: #F8F4F4;

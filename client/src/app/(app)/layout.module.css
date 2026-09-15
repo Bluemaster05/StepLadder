@@ -134,6 +134,25 @@
   text-align: left;
   cursor: pointer;
   font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 20px;
+}
+
+.coursesArrow {
+  color: var(--color-subtext);
+  transition: transform 0.2s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.navItemButton:hover .coursesArrow {
+  color: var(--color-text);
+}
+
+.coursesArrowExpanded {
+  transform: rotate(90deg);
+  color: var(--color-text);
 }
 
 .coursesSubList {
@@ -144,9 +163,9 @@
 .courseSubItem {
   display: flex;
   align-items: center;
-  height: 48px;
-  padding: 0 24px;
-  font-size: 15px;
+  height: 44px;
+  padding: 0 24px 0 42px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--color-text);
   background-color: var(--color-sidebar-bg);
@@ -171,9 +190,9 @@
 .noCoursesItem {
   display: flex;
   align-items: center;
-  height: 48px;
-  padding: 0 24px;
-  font-size: 14px;
+  height: 44px;
+  padding: 0 24px 0 42px;
+  font-size: 13px;
   color: var(--color-subtext);
 }
 

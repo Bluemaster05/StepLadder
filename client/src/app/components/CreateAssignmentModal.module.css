@@ -1,0 +1,583 @@
+/* ========================================================= */
+/* Create Assignment Pop-up Modal Styles                     */
+/* Strict adherence to DESIGNSPEC.md (CSS variables, 0 radius)*/
+/* ========================================================= */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow-y: auto;
+}
+
+.modalContainer {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  width: 100%;
+  max-width: 860px;
+  max-height: 90vh;
+  overflow-y: auto;
+  position: relative;
+  padding: 44px 48px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Close button (top right) */
+.closeButton {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+  border-radius: 0;
+}
+
+.closeButton:hover {
+  color: var(--color-text);
+}
+
+/* Title row with horizontal underline */
+.titleRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 20px;
+  padding-right: 32px;
+}
+
+.titleInputWrapper {
+  display: inline-flex;
+  align-items: baseline;
+  flex-shrink: 0;
+}
+
+.titleInput {
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 400;
+  color: var(--color-text);
+  padding: 0;
+  margin: 0;
+  min-width: 260px;
+  letter-spacing: -0.5px;
+}
+
+.titleInput::placeholder {
+  color: var(--color-subtext);
+  opacity: 0.7;
+}
+
+.requiredStar {
+  color: var(--color-role-teacher);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 400;
+  margin-left: 6px;
+  user-select: none;
+}
+
+.titleLine {
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-header-line);
+  margin-left: 16px;
+}
+
+/* Description textarea */
+.descriptionBox {
+  width: 100%;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: 'Google Sans Code', var(--font-mono), 'Roboto Mono', monospace;
+  font-size: 14px;
+  padding: 14px 16px;
+  min-height: 84px;
+  resize: vertical;
+  margin-bottom: 24px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.descriptionBox:focus {
+  border-color: var(--color-accent);
+}
+
+.descriptionBox::placeholder {
+  color: var(--color-subtext);
+}
+
+/* Due Date section */
+.dueDateSection {
+  margin-bottom: 36px;
+}
+
+.sectionLabel {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text);
+  margin-bottom: 10px;
+  display: block;
+}
+
+.dueDateControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tealButton {
+  background-color: var(--color-role-teacher);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.15s ease;
+}
+
+.tealButton:hover {
+  opacity: 0.9;
+}
+
+.hiddenDateInput {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+
+.dateDisplay {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Google Sans Code', var(--font-mono), 'Roboto Mono', monospace;
+  font-size: 13px;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  padding: 6px 12px;
+  border: 1px solid var(--color-hover-border);
+}
+
+.clearDateButton {
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.clearDateButton:hover {
+  color: var(--color-text);
+}
+
+/* Step container */
+.stepsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  margin-bottom: 24px;
+}
+
+.stepCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.stepHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.stepTitle {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 26px;
+  font-weight: 500;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+.removeStepButton {
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+  transition: color 0.15s ease;
+}
+
+.removeStepButton:hover {
+  color: #E1779A;
+}
+
+/* Optional title input */
+.optionalTitleInput {
+  width: 320px;
+  max-width: 100%;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: 'Google Sans Code', var(--font-mono), 'Roboto Mono', monospace;
+  font-size: 14px;
+  padding: 10px 14px;
+  margin-bottom: 20px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.optionalTitleInput:focus {
+  border-color: var(--color-accent);
+}
+
+.optionalTitleInput::placeholder {
+  color: var(--color-subtext);
+}
+
+/* Question type */
+.questionTypeSection {
+  margin-bottom: 20px;
+}
+
+.dropdownSelect {
+  background-color: var(--color-role-teacher);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: 0;
+  font-family: 'Google Sans Code', var(--font-mono), 'Roboto Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  cursor: pointer;
+  outline: none;
+  appearance: auto;
+}
+
+/* Radio buttons for directions format */
+.directionsRadioGroup {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.radioLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--color-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.radioInput {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-hover-border);
+  border-radius: 50%;
+  margin: 0;
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+  background-color: transparent;
+  transition: border-color 0.15s ease;
+}
+
+.radioInput::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  transform: scale(0);
+  transition: transform 0.12s ease-in-out;
+  background-color: var(--color-role-teacher);
+}
+
+.radioInput:checked {
+  border-color: var(--color-role-teacher);
+}
+
+.radioInput:checked::before {
+  transform: scale(1);
+}
+
+/* File upload container */
+.fileUploadWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+
+.fileSubtext {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  color: var(--color-subtext);
+  margin-top: 6px;
+}
+
+.fileChosenDisplay {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  padding: 6px 12px;
+  border: 1px solid var(--color-hover-border);
+}
+
+/* Written directions textarea */
+.writtenDirectionsBox {
+  width: 100%;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: 'Google Sans Code', var(--font-mono), 'Roboto Mono', monospace;
+  font-size: 14px;
+  padding: 12px 14px;
+  min-height: 90px;
+  resize: vertical;
+  margin-bottom: 20px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.writtenDirectionsBox:focus {
+  border-color: var(--color-accent);
+}
+
+.writtenDirectionsBox::placeholder {
+  color: var(--color-subtext);
+}
+
+/* Step Settings: points & attempts */
+.stepSettingsRow {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.settingItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+.settingStar {
+  color: var(--color-role-teacher);
+}
+
+.numberInput {
+  width: 72px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: 'Google Sans Code', var(--font-mono), 'Roboto Mono', monospace;
+  font-size: 13px;
+  padding: 6px 8px;
+  outline: none;
+}
+
+.numberInput:focus {
+  border-color: var(--color-accent);
+}
+
+/* Add Step link */
+.addStepLink {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text);
+  text-decoration: underline;
+  cursor: pointer;
+  margin-top: 8px;
+  margin-bottom: 32px;
+  transition: color 0.15s ease;
+}
+
+.addStepLink:hover {
+  color: var(--color-role-teacher);
+}
+
+/* Extra options (visableToStudents, step progression mode) */
+.optionsSection {
+  padding-top: 20px;
+  border-top: 1px solid var(--color-hover-border);
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.checkboxLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkboxInput {
+  accent-color: var(--color-role-teacher);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+/* Error message banner */
+.errorMessage {
+  background-color: rgba(225, 119, 154, 0.15);
+  border-left: 3px solid #E1779A;
+  color: #F8F4F4;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  padding: 10px 14px;
+  margin-bottom: 20px;
+}
+
+/* Modal Actions (Cancel & Create) */
+.modalActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.cancelButton {
+  background: transparent;
+  color: var(--color-subtext);
+  border: 1px solid var(--color-subtext);
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  padding: 9px 20px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cancelButton:hover {
+  color: var(--color-text);
+  border-color: var(--color-text);
+}
+
+.createButton {
+  background-color: var(--color-role-teacher);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 24px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.createButton:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+[data-theme='light'] .createButton:hover:not(:disabled) {
+  background-color: #D9E4E2;
+}
+
+.createButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .modalContainer {
+    padding: 28px 20px;
+  }
+
+  .titleInput {
+    font-size: 24px;
+    min-width: 180px;
+  }
+
+  .requiredStar {
+    font-size: 24px;
+  }
+
+  .titleLine {
+    margin-left: 10px;
+  }
+
+  .stepTitle {
+    font-size: 22px;
+  }
+
+  .optionalTitleInput {
+    width: 100%;
+  }
+
+  .directionsRadioGroup {
+    gap: 16px;
+  }
+}

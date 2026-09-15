@@ -1,4 +1,4 @@
-import { Poppins, Momo_Signature } from "next/font/google";
+import { Poppins, Momo_Signature, Roboto_Mono } from "next/font/google";
 
 export const poppins = Poppins({
   subsets: ["latin"],
@@ -12,4 +12,11 @@ export const momoSignature = Momo_Signature({
   weight: ["400"],
   variable: "--font-logo",
   fallback: ["Roboto", "sans-serif"],
+});
+
+export const robotoMono = Roboto_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-mono",
+  fallback: ["monospace"],
 });

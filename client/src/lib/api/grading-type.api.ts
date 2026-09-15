@@ -2,8 +2,8 @@ import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 
-type GradingTypeResponseDto = components['schemas']['GradingTypeResponseDto'];
-type GradingTypeListResponse = GradingTypeResponseDto[];
+export type GradingTypeResponseDto = components['schemas']['GradingTypeResponseDto'];
+export type GradingTypeListResponse = GradingTypeResponseDto[];
 
 export async function getGradingTypes(): Promise<ApiResponse<GradingTypeListResponse>> {
   const { data, error } = await client.GET('/api/grading-type');

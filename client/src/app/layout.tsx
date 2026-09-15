@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { poppins, momoSignature } from "./fonts";
+import { poppins, momoSignature, robotoMono } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="dark"
-      className={`${poppins.variable} ${momoSignature.variable}`}
+      className={`${poppins.variable} ${momoSignature.variable} ${robotoMono.variable}`}
       suppressHydrationWarning
     >
       <head>

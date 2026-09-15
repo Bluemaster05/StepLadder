@@ -1,3 +1,7 @@
+:root {
+  --font-code: 'Google Sans Code', var(--font-mono), 'Roboto Mono', monospace;
+}
+
 :root,
 [data-theme='light'] {
   --color-bg: #F8F6F4;

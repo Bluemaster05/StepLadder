@@ -2,8 +2,8 @@ import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 
-type SubmissionTypeResponseDto = components['schemas']['SubmissionTypeResponseDto'];
-type SubmissionTypeListResponse = SubmissionTypeResponseDto[];
+export type SubmissionTypeResponseDto = components['schemas']['SubmissionTypeResponseDto'];
+export type SubmissionTypeListResponse = SubmissionTypeResponseDto[];
 
 export async function getSubmissionTypes(): Promise<ApiResponse<SubmissionTypeListResponse>> {
   const { data, error } = await client.GET('/api/submission-type');

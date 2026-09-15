@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import { getProfile, logout } from "@/lib/api/auth.api";
 import { getCourses } from "@/lib/api/courses.api";
+import { getAssignmentById } from "@/lib/api/assignments.api";
 import styles from "./layout.module.css";
 
 export default function AppLayout({
@@ -17,6 +18,12 @@ export default function AppLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [coursesExpanded, setCoursesExpanded] = useState(false);
   const [userCourses, setUserCourses] = useState<{ id: number; title: string }[]>([]);
+  const [currentAssignmentInfo, setCurrentAssignmentInfo] = useState<{
+    id: number;
+    title: string;
+    courseId: number;
+    courseTitle: string;
+  } | null>(null);
   const [user, setUser] = useState<{
     name: string;
     role: string;
@@ -66,13 +73,51 @@ export default function AppLayout({
     window.location.href = "/login";
   }
 
-  // Breadcrumb segments & active course detection
+  // Breadcrumb segments & active course/assignment detection
   const isDashboard = pathname.startsWith("/dashboard");
   const courseMatch = pathname.match(/^\/courses\/(\d+)/);
   const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
-  const currentCourse = activeCourseId
-    ? userCourses.find((c) => c.id === activeCourseId)
+
+  const assignmentMatch = pathname.match(/^\/assignments\/(\d+)/);
+  const activeAssignmentId = assignmentMatch ? Number(assignmentMatch[1]) : null;
+
+  useEffect(() => {
+    if (!activeAssignmentId) {
+      setCurrentAssignmentInfo(null);
+      return;
+    }
+    let isCancelled = false;
+    async function loadAssignment() {
+      try {
+        const res = await getAssignmentById(activeAssignmentId!);
+        if (!isCancelled && res.success && res.data) {
+          setCurrentAssignmentInfo({
+            id: res.data.id,
+            title: res.data.title,
+            courseId: res.data.course?.id ?? (res.data as any).courseId ?? 0,
+            courseTitle: res.data.course?.title ?? "Course",
+          });
+        }
+      } catch {
+        // Fallback
+      }
+    }
+    loadAssignment();
+    return () => {
+      isCancelled = true;
+    };
+  }, [activeAssignmentId]);
+
+  const effectiveCourseId = activeCourseId ?? currentAssignmentInfo?.courseId ?? null;
+  const currentCourse = effectiveCourseId
+    ? userCourses.find((c) => c.id === effectiveCourseId)
     : null;
+
+  useEffect(() => {
+    if (effectiveCourseId) {
+      setCoursesExpanded(true);
+    }
+  }, [effectiveCourseId]);
 
   return (
     <div className={styles.shellWrapper}>
@@ -109,20 +154,49 @@ export default function AppLayout({
           <nav aria-label="breadcrumb" className={styles.breadcrumb}>
             {isDashboard ? (
               <span className={styles.breadcrumbCurrent}>Dashboard</span>
+            ) : activeAssignmentId !== null ? (
+              <>
+                <Link href="/dashboard" className={styles.breadcrumbLink}>
+                  Dashboard
+                </Link>
+                <span className={styles.breadcrumbSeparator}> &gt; </span>
+                {currentAssignmentInfo?.courseId ? (
+                  <Link
+                    href={`/courses/${currentAssignmentInfo.courseId}`}
+                    className={styles.breadcrumbLink}
+                  >
+                    {currentAssignmentInfo.courseTitle}
+                  </Link>
+                ) : (
+                  <span className={styles.breadcrumbLink}>Course</span>
+                )}
+                <span className={styles.breadcrumbSeparator}> &gt; </span>
+                <span className={styles.breadcrumbCurrent}>
+                  {currentAssignmentInfo?.title ?? "Assignment"}
+                </span>
+              </>
             ) : activeCourseId !== null ? (
               <>
                 <Link href="/dashboard" className={styles.breadcrumbLink}>
                   Dashboard
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
-                <Link
-                  href={`/courses/${activeCourseId}`}
-                  className={styles.breadcrumbLink}
-                >
-                  {currentCourse?.title ?? "Course"}
-                </Link>
-                <span className={styles.breadcrumbSeparator}> &gt; </span>
-                <span className={styles.breadcrumbCurrent}>Assignments</span>
+                {user.role === "teacher" ? (
+                  <span className={styles.breadcrumbCurrent}>
+                    {currentCourse?.title ?? "Course"}
+                  </span>
+                ) : (
+                  <>
+                    <Link
+                      href={`/courses/${activeCourseId}`}
+                      className={styles.breadcrumbLink}
+                    >
+                      {currentCourse?.title ?? "Course"}
+                    </Link>
+                    <span className={styles.breadcrumbSeparator}> &gt; </span>
+                    <span className={styles.breadcrumbCurrent}>Assignments</span>
+                  </>
+                )}
               </>
             ) : (
               <>
@@ -166,8 +240,25 @@ export default function AppLayout({
               type="button"
               onClick={() => setCoursesExpanded(!coursesExpanded)}
               className={`${styles.navItem} ${styles.navItemButton}`}
+              aria-expanded={coursesExpanded}
             >
-              Courses
+              <span>Courses</span>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={`${styles.coursesArrow} ${
+                  coursesExpanded ? styles.coursesArrowExpanded : ""
+                }`}
+                aria-hidden="true"
+              >
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
             </button>
             {coursesExpanded && (
               <div className={styles.coursesSubList}>
@@ -175,7 +266,7 @@ export default function AppLayout({
                   <div className={styles.noCoursesItem}>No courses yet</div>
                 ) : (
                   userCourses.map((course) => {
-                    const isActive = course.id === activeCourseId;
+                    const isActive = course.id === effectiveCourseId;
                     return (
                       <Link
                         key={course.id}
