@@ -34,6 +34,7 @@ export class AssignmentStudentBreakdownDto {
 
   @ApiPropertyOptional({
     description: 'The order number of the step the student is currently on',
+    type: Number,
     example: 3,
     nullable: true,
   })
@@ -41,6 +42,7 @@ export class AssignmentStudentBreakdownDto {
 
   @ApiPropertyOptional({
     description: 'The ID of the step the student is currently on',
+    type: Number,
     example: 12,
     nullable: true,
   })

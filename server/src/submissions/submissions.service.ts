@@ -212,12 +212,19 @@ export class SubmissionsService {
     const submission = await this.findOne(submissionId, user);
     const solution = submission.solution;
 
-    // Check the step's completion criterion
-    const populatedSolution = await this.em.populate(solution, ['step']);
+    // Check the step's grading type or completion criterion
+    const populatedSolution = await this.em.populate(solution, ['step.gradingType']);
     const stepEntity = populatedSolution.step;
 
-    if (stepEntity.completionCriterion !== StepCompletionCriterionEnum.MANUAL_CHECKOFF) {
-      throw new ConflictException(`This submission is not using MANUAL_CHECKOFF completion criterion`);
+    const isCheckoffStep =
+      stepEntity.completionCriterion ===
+        StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
+      stepEntity.gradingType?.type === GradingTypeEnum.CHECKOFF;
+
+    if (!isCheckoffStep) {
+      throw new ConflictException(
+        `This submission is not for a step with check-off grading type or MANUAL_CHECKOFF completion criterion`,
+      );
     }
 
     // Approve: set grade to full points and add feedback

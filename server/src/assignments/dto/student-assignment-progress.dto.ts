@@ -12,7 +12,7 @@ export class StudentStepSubmissionDto {
   @ApiPropertyOptional({ description: 'The content or file path of the submission', example: '1_2_17777939.zip' })
   content?: string;
 
-  @ApiPropertyOptional({ description: 'The grade for the submission', example: 10, nullable: true })
+  @ApiPropertyOptional({ description: 'The grade for the submission', type: Number, example: 10, nullable: true })
   grade?: number | null;
 
   @ApiPropertyOptional({ description: 'HTML feedback for the submission', example: '<p>Good job!</p>' })
@@ -97,10 +97,10 @@ export class StudentAssignmentProgressResponseDto {
   @ApiProperty({ description: 'Whether the assignment is complete for the student', example: false })
   isComplete!: boolean;
 
-  @ApiPropertyOptional({ description: 'The ID of the step the student is currently on', nullable: true, example: 3 })
+  @ApiPropertyOptional({ description: 'The ID of the step the student is currently on', type: Number, nullable: true, example: 3 })
   currentStepId?: number | null;
 
-  @ApiPropertyOptional({ description: 'The order of the step the student is currently on', nullable: true, example: 2 })
+  @ApiPropertyOptional({ description: 'The order of the step the student is currently on', type: Number, nullable: true, example: 2 })
   currentStepOrder?: number | null;
 
   @ApiProperty({ description: 'All steps for the assignment with student progress and submissions', type: [StudentStepDetailDto] })
