@@ -16,8 +16,12 @@ export default function proxy(request: NextRequest) {
   const isAuthenticated = !!(accessToken || refreshToken);
 
   if (isAuthenticated) {
-    // Signed in — only dashboard is accessible
-    if (request.nextUrl.pathname.startsWith('/dashboard')) {
+    // Signed in — allow dashboard, courses, and assignments routes
+    if (
+      request.nextUrl.pathname.startsWith('/dashboard') ||
+      request.nextUrl.pathname.startsWith('/courses') ||
+      request.nextUrl.pathname.startsWith('/assignments')
+    ) {
       return NextResponse.next();
     }
     return NextResponse.redirect(new URL('/not-found', request.url));

@@ -1,0 +1,626 @@
+/* ========================================================= */
+/* Assignment Details Page Styles                            */
+/* Strict adherence to DESIGNSPEC.md (CSS variables, 0 radius)*/
+/* ========================================================= */
+
+.assignmentContainer {
+  margin-left: 50px;
+  margin-right: max(125px, 15vw);
+  padding-top: 40px;
+  padding-bottom: 80px;
+}
+
+/* Title row with horizontal underline */
+.titleWrapper {
+  margin-bottom: 36px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.title {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: clamp(32px, 3.2vw, 46px);
+  font-weight: 400;
+  color: var(--color-text);
+  line-height: 1.1;
+  white-space: nowrap;
+  letter-spacing: -0.5px;
+}
+
+.titleLine {
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-header-line);
+  margin-left: 20px;
+}
+
+.titleMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.description {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--color-subtext);
+  max-width: 50%;
+  line-height: 1.4;
+}
+
+.titleMetaRight {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.teacherControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editModeBtn {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.editModeBtn:hover {
+  border-color: var(--color-subtext);
+}
+
+.editModeBtnActive {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border-color: var(--color-accent);
+}
+
+.stepsCountText {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext);
+  white-space: nowrap;
+}
+
+/* Steps Section */
+.stepsSectionTitle {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--color-text);
+  margin-bottom: 20px;
+}
+
+.stepsList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Individual Step Card */
+.stepCard {
+  background-color: var(--color-surface);
+  border: 1px solid transparent;
+  border-radius: 0;
+  transition: border-color 0.15s ease;
+  overflow: hidden;
+}
+
+.stepCard:hover:not(.stepCardLocked) {
+  border-color: var(--color-hover-border);
+}
+
+.stepCardLocked {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* Step Header (clickable to expand/collapse) */
+.stepHeader {
+  width: 100%;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.stepHeaderToggle {
+  flex: 1;
+  background: none;
+  border: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  border-radius: 0;
+}
+
+.stepHeaderToggle:disabled {
+  cursor: not-allowed;
+}
+
+.stepStatusBtn {
+  background: none;
+  border: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.stepStatusBtn:disabled {
+  cursor: not-allowed;
+}
+
+.stepHeaderLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stepOrderTitle {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.stepOptionalTitle {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--color-subtext);
+}
+
+.stepHeaderRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.stepEditBtn {
+  background-color: transparent;
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.stepEditBtn:hover {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+
+.stepEditBtnActive {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border-color: var(--color-accent);
+}
+
+.stepStatusGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.statusDotComplete {
+  background-color: var(--color-accent);
+}
+
+.statusDotInProgress {
+  background-color: var(--color-accent);
+}
+
+.statusDotLocked {
+  background-color: var(--color-subtext);
+}
+
+.statusText {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+/* Expanded Step Body */
+.stepBody {
+  padding: 0 24px 28px 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Inline Step Editor */
+.stepEditForm {
+  padding: 0 24px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background-color: var(--color-surface);
+}
+
+.editFormGrid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 16px;
+}
+
+.editFieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editLabel {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-subtext);
+}
+
+.editInput {
+  background-color: #2B2F35;
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: 'Google Sans Code', var(--font-mono), 'Roboto Mono', monospace;
+  font-size: 14px;
+  padding: 8px 12px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.editInput:focus {
+  border-color: var(--color-accent);
+}
+
+.editDirectionsGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editDirectionsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.directionsFormatHint {
+  font-size: 11px;
+  color: var(--color-subtext);
+}
+
+.editTextarea {
+  background-color: #2B2F35;
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: 'Google Sans Code', var(--font-mono), 'Roboto Mono', monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 12px;
+  min-height: 180px;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.editTextarea:focus {
+  border-color: var(--color-accent);
+}
+
+.editActionsRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.saveStepBtn {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 22px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.15s ease;
+}
+
+.saveStepBtn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.saveStepBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cancelStepBtn {
+  background-color: transparent;
+  color: var(--color-subtext);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.cancelStepBtn:hover {
+  color: var(--color-text);
+  border-color: var(--color-subtext);
+}
+
+.editErrorText {
+  color: #E1779A;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+/* Instructions container */
+.instructionsContainer {
+  background-color: #ECE9E5;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 0;
+  min-height: 220px;
+  padding: 24px;
+  color: #272C31;
+  font-family: var(--font-body), 'Poppins', Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 24px;
+  overflow-x: auto;
+}
+
+.instructionsContainer :global(p),
+.instructionsContainer :global(div),
+.instructionsContainer :global(span),
+.instructionsContainer :global(li),
+.instructionsContainer :global(h1),
+.instructionsContainer :global(h2),
+.instructionsContainer :global(h3),
+.instructionsContainer :global(h4),
+.instructionsContainer :global(h5),
+.instructionsContainer :global(h6),
+.instructionsContainer :global(blockquote) {
+  font-family: var(--font-body), 'Poppins', Roboto, sans-serif;
+  color: #272C31;
+}
+
+.instructionsPlaceholder {
+  color: #656A70;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 180px;
+}
+
+/* Upload code box */
+.uploadCodeWrapper {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 20px;
+}
+
+.uploadCodeBox {
+  background-color: #ECE9E5;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 0;
+  width: 320px;
+  max-width: 100%;
+  min-height: 140px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.uploadButton {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 20px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.15s ease;
+}
+
+.uploadButton:hover {
+  opacity: 0.9;
+}
+
+.fileInput {
+  display: none;
+}
+
+.noFileText {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: #656A70;
+}
+
+.fileChosen {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: #272C31;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #FFFFFF;
+  padding: 4px 10px;
+  border: 1px solid #BEBAB5;
+}
+
+.fileName {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clearFileBtn {
+  background: none;
+  border: none;
+  color: #656A70;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+}
+
+.clearFileBtn:hover {
+  color: #272C31;
+}
+
+/* Submission bottom section */
+.submissionSection {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.submissionsLeftText {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.submitSolutionButton {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 24px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.submitSolutionButton:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.submitSolutionButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.submissionFeedback {
+  margin-top: 10px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: 0;
+}
+
+.feedbackSuccess {
+  background-color: rgba(138, 230, 210, 0.15);
+  border-left: 3px solid var(--color-accent);
+  color: var(--color-text);
+}
+
+.feedbackError {
+  background-color: rgba(225, 119, 154, 0.15);
+  border-left: 3px solid #E1779A;
+  color: var(--color-text);
+}
+
+/* Empty or loading states */
+.emptyState {
+  background-color: var(--color-surface);
+  padding: 40px;
+  text-align: center;
+  color: var(--color-subtext);
+  font-size: 14px;
+}
+
+@media (max-width: 768px) {
+  .assignmentContainer {
+    margin-left: 16px;
+    margin-right: 16px;
+    padding-top: 24px;
+  }
+
+  .titleLine {
+    display: none;
+  }
+
+  .titleMetaRow {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .uploadCodeWrapper {
+    justify-content: stretch;
+  }
+
+  .uploadCodeBox {
+    width: 100%;
+  }
+}
