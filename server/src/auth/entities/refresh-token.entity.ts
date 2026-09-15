@@ -1,0 +1,34 @@
+import {
+  Entity,
+  Index,
+  ManyToOne,
+  Opt,
+  PrimaryKey,
+  Property,
+} from '@mikro-orm/core';
+import { User } from '../../users/entities/user.entity';
+
+@Entity()
+export class RefreshToken {
+  @PrimaryKey()
+  id!: number;
+
+  @ManyToOne(() => User, { deleteRule: 'cascade' })
+  user!: User;
+
+  @Index()
+  @Property({ length: 64 })
+  tokenHash!: string;
+
+  @Property()
+  expiresAt!: Date;
+
+  @Property()
+  isRevoked: boolean & Opt = false;
+
+  @Property({ nullable: true, length: 64 })
+  replacedByTokenHash?: string;
+
+  @Property({ onCreate: () => new Date() })
+  createdAt: Date & Opt = new Date();
+}

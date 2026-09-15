@@ -10,9 +10,12 @@ export default function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Catch-all: redirect based on auth state
-  const token = request.cookies.get('access_token')?.value;
-  if (token) {
+  // Catch-all: redirect based on auth state (either access_token or refresh_token)
+  const accessToken = request.cookies.get('access_token')?.value;
+  const refreshToken = request.cookies.get('refresh_token')?.value;
+  const isAuthenticated = !!(accessToken || refreshToken);
+
+  if (isAuthenticated) {
     // Signed in — allow dashboard, courses, and assignments routes
     if (
       request.nextUrl.pathname.startsWith('/dashboard') ||

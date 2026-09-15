@@ -15,10 +15,10 @@
 
 #### Teacher
 
-- View Courses ❌
+- View Courses ✅
 - Invite Students ❌
-- Assign Students to Courses (Standard Course Membership View) ❌
-- Assign Students to TA a Course (Standard Course Membership View) ❌
+- Assign Students to Courses (Standard Course Membership View) 🔄
+- Assign Students to TA a Course (Standard Course Membership View) 🔄
 - Create Assignments ❌
 - Create Assignment Steps ❌
 
@@ -31,8 +31,8 @@
 
 #### Student
 
-- View Courses ❌
-- View Assignments ❌
+- View Courses ✅
+- View Assignments 🔄
 - View Grades for Assignments and Steps ❌
 - Submit Steps ❌
     
@@ -52,7 +52,7 @@
 - Forgot Password ❌
 - Change Password ❌
 - Change Email ❌
-- Refresh Token Login for repeated Signin 🔄 - LG
+- Refresh Token Login for repeated Signin ✅ - LG
 
 
 ## Server
@@ -61,7 +61,7 @@
 
 #### Authentication
 
-- Refresh Token Login for repeated Signin 🔄 - LG
+- Refresh Token Login for repeated Signin ✅ - LG
 
 ### Background Tasks / Services
 
