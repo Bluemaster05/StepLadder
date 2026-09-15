@@ -2,10 +2,16 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CourseMembershipRole } from '../../courses/enums/course-membership-role.enum';
 
 export class StudentSummaryDto {
-  @ApiProperty({ description: 'The unique identifier of the student', example: 2 })
+  @ApiProperty({
+    description: 'The unique identifier of the student',
+    example: 2,
+  })
   id!: number;
 
-  @ApiProperty({ description: 'The email address of the student', example: 'student@example.com' })
+  @ApiProperty({
+    description: 'The email address of the student',
+    example: 'student@example.com',
+  })
   email!: string;
 
   @ApiPropertyOptional({
@@ -20,16 +26,25 @@ export class AssignmentStudentBreakdownDto {
   @ApiProperty({ description: 'Student details', type: StudentSummaryDto })
   student!: StudentSummaryDto;
 
-  @ApiProperty({ description: 'Number of steps completed by the student', example: 2 })
+  @ApiProperty({
+    description: 'Number of steps completed by the student',
+    example: 2,
+  })
   completedSteps!: number;
 
-  @ApiProperty({ description: 'Total number of steps in the assignment', example: 5 })
+  @ApiProperty({
+    description: 'Total number of steps in the assignment',
+    example: 5,
+  })
   totalSteps!: number;
 
   @ApiProperty({ description: 'Completion percentage (0 - 100)', example: 40 })
   progressPercent!: number;
 
-  @ApiProperty({ description: 'Whether all steps in the assignment are completed', example: false })
+  @ApiProperty({
+    description: 'Whether all steps in the assignment are completed',
+    example: false,
+  })
   isComplete!: boolean;
 
   @ApiPropertyOptional({

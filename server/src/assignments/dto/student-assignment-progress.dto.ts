@@ -6,16 +6,30 @@ import { SubmissionTypeResponseDto } from '../../submission-type/dto/submission-
 import { StudentSummaryDto } from './assignment-student-breakdown.dto';
 
 export class StudentStepSubmissionDto {
-  @ApiProperty({ description: 'The unique identifier of the submission', example: 1 })
+  @ApiProperty({
+    description: 'The unique identifier of the submission',
+    example: 1,
+  })
   id!: number;
 
-  @ApiPropertyOptional({ description: 'The content or file path of the submission', example: '1_2_17777939.zip' })
+  @ApiPropertyOptional({
+    description: 'The content or file path of the submission',
+    example: '1_2_17777939.zip',
+  })
   content?: string;
 
-  @ApiPropertyOptional({ description: 'The grade for the submission', type: Number, example: 10, nullable: true })
+  @ApiPropertyOptional({
+    description: 'The grade for the submission',
+    type: Number,
+    example: 10,
+    nullable: true,
+  })
   grade?: number | null;
 
-  @ApiPropertyOptional({ description: 'HTML feedback for the submission', example: '<p>Good job!</p>' })
+  @ApiPropertyOptional({
+    description: 'HTML feedback for the submission',
+    example: '<p>Good job!</p>',
+  })
   feedback_html?: string;
 
   @ApiProperty({ description: 'When the submission was created' })
@@ -38,37 +52,69 @@ export class StudentStepDetailDto {
   @ApiProperty({ description: 'Max attempts allowed', example: 5 })
   max_attempts!: number;
 
-  @ApiPropertyOptional({ description: 'HTML content or instructions for the step' })
+  @ApiPropertyOptional({
+    description: 'HTML content or instructions for the step',
+  })
   step_html?: string;
 
-  @ApiProperty({ description: 'Completion criterion', enum: StepCompletionCriterionEnum })
+  @ApiProperty({
+    description: 'Completion criterion',
+    enum: StepCompletionCriterionEnum,
+  })
   completionCriterion!: StepCompletionCriterionEnum;
 
-  @ApiPropertyOptional({ description: 'Number of attempts required to unlock if criterion is ATTEMPT_THRESHOLD' })
+  @ApiPropertyOptional({
+    description:
+      'Number of attempts required to unlock if criterion is ATTEMPT_THRESHOLD',
+  })
   unlockedAttempts?: number;
 
-  @ApiProperty({ description: 'Grading type of the step', type: GradingTypeResponseDto })
+  @ApiProperty({
+    description: 'Grading type of the step',
+    type: GradingTypeResponseDto,
+  })
   gradingType!: GradingTypeResponseDto;
 
-  @ApiProperty({ description: 'Submission type of the step', type: SubmissionTypeResponseDto })
+  @ApiProperty({
+    description: 'Submission type of the step',
+    type: SubmissionTypeResponseDto,
+  })
   submissionType!: SubmissionTypeResponseDto;
 
-  @ApiProperty({ description: 'Whether the student has completed this step', example: true })
+  @ApiProperty({
+    description: 'Whether the student has completed this step',
+    example: true,
+  })
   isComplete!: boolean;
 
-  @ApiProperty({ description: 'Whether this is the step the student is currently on', example: false })
+  @ApiProperty({
+    description: 'Whether this is the step the student is currently on',
+    example: false,
+  })
   isCurrent!: boolean;
 
-  @ApiProperty({ description: 'Whether this step is unlocked for the student', example: true })
+  @ApiProperty({
+    description: 'Whether this step is unlocked for the student',
+    example: true,
+  })
   isUnlocked!: boolean;
 
-  @ApiProperty({ description: 'Number of attempts the student has made', example: 1 })
+  @ApiProperty({
+    description: 'Number of attempts the student has made',
+    example: 1,
+  })
   attempts!: number;
 
-  @ApiProperty({ description: 'Whether this step has a submission awaiting checkoff', example: false })
+  @ApiProperty({
+    description: 'Whether this step has a submission awaiting checkoff',
+    example: false,
+  })
   hasAwaitingCheckoff!: boolean;
 
-  @ApiProperty({ description: 'Submissions made by the student for this step', type: [StudentStepSubmissionDto] })
+  @ApiProperty({
+    description: 'Submissions made by the student for this step',
+    type: [StudentStepSubmissionDto],
+  })
   submissions!: StudentStepSubmissionDto[];
 }
 
@@ -82,10 +128,16 @@ export class StudentAssignmentProgressResponseDto {
   @ApiProperty({ description: 'Assignment title', example: 'Assignment 1' })
   assignmentTitle!: string;
 
-  @ApiProperty({ description: 'Step progression mode', enum: StepProgressionModeEnum })
+  @ApiProperty({
+    description: 'Step progression mode',
+    enum: StepProgressionModeEnum,
+  })
   stepProgressionMode!: StepProgressionModeEnum;
 
-  @ApiProperty({ description: 'Total number of steps in assignment', example: 5 })
+  @ApiProperty({
+    description: 'Total number of steps in assignment',
+    example: 5,
+  })
   totalSteps!: number;
 
   @ApiProperty({ description: 'Number of completed steps', example: 2 })
@@ -94,15 +146,32 @@ export class StudentAssignmentProgressResponseDto {
   @ApiProperty({ description: 'Progress percentage (0 - 100)', example: 40 })
   progressPercent!: number;
 
-  @ApiProperty({ description: 'Whether the assignment is complete for the student', example: false })
+  @ApiProperty({
+    description: 'Whether the assignment is complete for the student',
+    example: false,
+  })
   isComplete!: boolean;
 
-  @ApiPropertyOptional({ description: 'The ID of the step the student is currently on', type: Number, nullable: true, example: 3 })
+  @ApiPropertyOptional({
+    description: 'The ID of the step the student is currently on',
+    type: Number,
+    nullable: true,
+    example: 3,
+  })
   currentStepId?: number | null;
 
-  @ApiPropertyOptional({ description: 'The order of the step the student is currently on', type: Number, nullable: true, example: 2 })
+  @ApiPropertyOptional({
+    description: 'The order of the step the student is currently on',
+    type: Number,
+    nullable: true,
+    example: 2,
+  })
   currentStepOrder?: number | null;
 
-  @ApiProperty({ description: 'All steps for the assignment with student progress and submissions', type: [StudentStepDetailDto] })
+  @ApiProperty({
+    description:
+      'All steps for the assignment with student progress and submissions',
+    type: [StudentStepDetailDto],
+  })
   steps!: StudentStepDetailDto[];
 }

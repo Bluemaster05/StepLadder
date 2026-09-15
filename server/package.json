@@ -13,6 +13,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "db:schema:fresh": "mikro-orm schema:fresh --run",
+    "db:schema:dump": "ts-node -r tsconfig-paths/register scripts/dump-schema.ts",
     "db:test:schema:fresh": "dotenv -e .env.test -- mikro-orm schema:fresh --run",
     "db:debug": "mikro-orm debug",
     "db:test:debug": "dotenv -e .env.test -- mikro-orm debug",

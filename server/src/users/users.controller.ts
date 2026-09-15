@@ -25,11 +25,31 @@ export class UsersController {
   @Post('teacher')
   @Roles(Role.PLATFORM_ADMIN)
   @ApiOperation({ summary: 'Create a new teacher' })
-  @ApiResponse({ status: 201, description: 'Teacher created successfully', type: UserResponseDto })
-  @ApiResponse({ status: 400, description: 'Bad Request. Invalid input data.', type: ErrorResponseDto })
-  @ApiResponse({ status: 401, description: 'Unauthorized.', type: ErrorResponseDto })
-  @ApiResponse({ status: 403, description: 'Forbidden. Only platform admins can create teachers.', type: ErrorResponseDto })
-  @ApiResponse({ status: 409, description: 'Conflict. User with this email already exists.', type: ErrorResponseDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Teacher created successfully',
+    type: UserResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. Invalid input data.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only platform admins can create teachers.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Conflict. User with this email already exists.',
+    type: ErrorResponseDto,
+  })
   async createTeacher(@Body() createTeacherDto: CreateTeacherDto) {
     return await this.usersService.createTeacher(createTeacherDto);
   }

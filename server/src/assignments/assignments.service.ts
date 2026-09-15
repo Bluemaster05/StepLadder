@@ -201,7 +201,10 @@ export class AssignmentsService {
     const steps = await this.em.find(
       Step,
       { assignment: { id } },
-      { orderBy: { order: 'ASC' }, populate: ['gradingType', 'submissionType'] },
+      {
+        orderBy: { order: 'ASC' },
+        populate: ['gradingType', 'submissionType'],
+      },
     );
 
     const studentMemberships = await this.em.find(
@@ -316,7 +319,10 @@ export class AssignmentsService {
     const steps = await this.em.find(
       Step,
       { assignment: { id } },
-      { orderBy: { order: 'ASC' }, populate: ['gradingType', 'submissionType'] },
+      {
+        orderBy: { order: 'ASC' },
+        populate: ['gradingType', 'submissionType'],
+      },
     );
 
     const stepIds = steps.map((s) => s.id);
@@ -368,8 +374,7 @@ export class AssignmentsService {
 
       const submissions = solution ? solution.submissions.getItems() : [];
       submissions.sort(
-        (a, b) =>
-          (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+        (a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
       );
 
       const isCheckoffStep =

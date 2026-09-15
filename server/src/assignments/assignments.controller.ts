@@ -33,7 +33,7 @@ import { StudentAssignmentProgressResponseDto } from './dto/student-assignment-p
 
 @Controller('assignments')
 export class AssignmentsController {
-  constructor(private readonly assignmentsService: AssignmentsService) { }
+  constructor(private readonly assignmentsService: AssignmentsService) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a new assignment' })
@@ -194,8 +194,7 @@ export class AssignmentsController {
   })
   @ApiResponse({
     status: 404,
-    description:
-      'Not Found. The assignment or student does not exist.',
+    description: 'Not Found. The assignment or student does not exist.',
     type: ErrorResponseDto,
   })
   @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)

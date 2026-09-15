@@ -35,7 +35,7 @@ export class CoursesService {
       teacher !== null &&
       'id' in teacher
     ) {
-      const id = (teacher as { id: unknown }).id;
+      const id = teacher.id;
       if (typeof id === 'number') {
         teacherId = id;
       }
@@ -143,10 +143,7 @@ export class CoursesService {
   async findAllMembers(id: number, user: JwtPayload) {
     const { role } = await this.findCourseEntity(id, user);
 
-    if (
-      role !== CourseRole.TEACHER &&
-      role !== CourseRole.TEACHING_ASSISTANT
-    ) {
+    if (role !== CourseRole.TEACHER && role !== CourseRole.TEACHING_ASSISTANT) {
       throw new ForbiddenException(
         'You do not have permission to view members of this course',
       );
@@ -182,7 +179,9 @@ export class CoursesService {
     user: JwtPayload,
   ) {
     const { course } = await this.findCourseEntity(courseId, user);
-    const UserEntity = await this.UsersService.findOne(createCourseMember.userId);
+    const UserEntity = await this.UsersService.findOne(
+      createCourseMember.userId,
+    );
 
     if (UserEntity.role === Role.PLATFORM_ADMIN) {
       throw new ConflictException(

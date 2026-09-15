@@ -33,8 +33,15 @@ export class AssignmentResponseDto {
     example: true,
   })
   visableToStudents!: boolean;
-  @ApiProperty({ description: 'The course associated with the assignment', type: CourseResponseDto })
+  @ApiProperty({
+    description: 'The course associated with the assignment',
+    type: CourseResponseDto,
+  })
   course!: CourseResponseDto;
-  @ApiPropertyOptional({ description: 'How steps are presented to students', enum: StepProgressionModeEnum, example: 'FREE' })
+  @ApiPropertyOptional({
+    description: 'How steps are presented to students',
+    enum: StepProgressionModeEnum,
+    example: 'FREE',
+  })
   stepProgressionMode?: StepProgressionModeEnum;
 }

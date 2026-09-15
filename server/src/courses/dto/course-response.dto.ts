@@ -44,9 +44,16 @@ export class CourseResponseDto {
   })
   updatedAt!: Date;
 
-  @ApiProperty({ description: 'The ID of the teacher who owns the course', example: 1 })
+  @ApiProperty({
+    description: 'The ID of the teacher who owns the course',
+    example: 1,
+  })
   teacher_id!: number;
 
-  @ApiPropertyOptional({ description: "The current user's role in the course", enum: CourseRole, example: CourseRole.STUDENT })
+  @ApiPropertyOptional({
+    description: "The current user's role in the course",
+    enum: CourseRole,
+    example: CourseRole.STUDENT,
+  })
   role?: CourseRole;
 }
