@@ -33,7 +33,7 @@ export async function createSubmission(data: CreateSubmissionDto, file?: File): 
   }
 
   const { data: res, error } = await client.POST('/api/submissions', {
-    body: formData as unknown as CreateSubmissionDto,
+    body: formData as unknown as components['schemas']['CreateSubmissionDto'],
     query: {},
   });
   if (error || !res) {

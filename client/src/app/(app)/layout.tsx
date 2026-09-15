@@ -17,7 +17,7 @@ export default function AppLayout({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [coursesExpanded, setCoursesExpanded] = useState(false);
-  const [userCourses, setUserCourses] = useState<{ id: number; title: string }[]>([]);
+  const [userCourses, setUserCourses] = useState<{ id: number; title: string; role: "student" | "ta" | "teacher" }[]>([]);
   const [currentAssignmentInfo, setCurrentAssignmentInfo] = useState<{
     id: number;
     title: string;
@@ -29,7 +29,7 @@ export default function AppLayout({
     role: string;
   }>({
     name: "Student Name",
-    role: "student role",
+    role: "student",
   });
 
   useEffect(() => {
@@ -55,10 +55,17 @@ export default function AppLayout({
         const coursesRes = await getCourses();
         if (coursesRes.success && coursesRes.data && coursesRes.data.length > 0) {
           setUserCourses(
-            coursesRes.data.map((c) => ({
-              id: c.id,
-              title: c.title,
-            }))
+            coursesRes.data.map((c) => {
+              const rawRole = (c.role ?? "STUDENT").toUpperCase();
+              let roleType: "student" | "ta" | "teacher" = "student";
+              if (rawRole === "TEACHER") roleType = "teacher";
+              else if (rawRole === "TEACHING_ASSISTANT") roleType = "ta";
+              return {
+                id: c.id,
+                title: c.title,
+                role: roleType,
+              };
+            })
           );
         }
       } catch { }
@@ -73,17 +80,39 @@ export default function AppLayout({
     window.location.href = "/login";
   }
 
+  // Active role detection from path or user profile
+  const roleFromPath = pathname.startsWith("/teacher")
+    ? "teacher"
+    : pathname.startsWith("/ta")
+    ? "ta"
+    : pathname.startsWith("/student")
+    ? "student"
+    : user.role === "teacher"
+    ? "teacher"
+    : user.role === "ta"
+    ? "ta"
+    : "student";
+
+  // Dashboard route: Teachers -> /teacher/dashboard; Students & TAs -> /student/dashboard
+  const isTeacherUser =
+    pathname.startsWith("/teacher") ||
+    user.role === "teacher" ||
+    user.role === "platform_admin";
+  const dashboardHref = isTeacherUser ? "/teacher/dashboard" : "/student/dashboard";
+
   // Breadcrumb segments & active course/assignment detection
-  const isDashboard = pathname.startsWith("/dashboard");
-  const courseMatch = pathname.match(/^\/courses\/(\d+)/);
+  const isDashboard =
+    pathname === "/dashboard" ||
+    pathname.endsWith("/dashboard");
+
+  const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
   const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
 
-  const assignmentMatch = pathname.match(/^\/assignments\/(\d+)/);
+  const assignmentMatch = pathname.match(/\/assignments\/(\d+)/);
   const activeAssignmentId = assignmentMatch ? Number(assignmentMatch[1]) : null;
 
   useEffect(() => {
     if (!activeAssignmentId) {
-      setCurrentAssignmentInfo(null);
       return;
     }
     let isCancelled = false;
@@ -94,7 +123,7 @@ export default function AppLayout({
           setCurrentAssignmentInfo({
             id: res.data.id,
             title: res.data.title,
-            courseId: res.data.course?.id ?? (res.data as any).courseId ?? 0,
+            courseId: res.data.course?.id ?? 0,
             courseTitle: res.data.course?.title ?? "Course",
           });
         }
@@ -108,16 +137,10 @@ export default function AppLayout({
     };
   }, [activeAssignmentId]);
 
-  const effectiveCourseId = activeCourseId ?? currentAssignmentInfo?.courseId ?? null;
+  const effectiveCourseId = activeCourseId ?? (activeAssignmentId ? currentAssignmentInfo?.courseId ?? null : null);
   const currentCourse = effectiveCourseId
     ? userCourses.find((c) => c.id === effectiveCourseId)
     : null;
-
-  useEffect(() => {
-    if (effectiveCourseId) {
-      setCoursesExpanded(true);
-    }
-  }, [effectiveCourseId]);
 
   return (
     <div className={styles.shellWrapper}>
@@ -146,7 +169,7 @@ export default function AppLayout({
             </svg>
           </button>
 
-          <Link href="/dashboard" className={styles.logo}>
+          <Link href={dashboardHref} className={styles.logo}>
             LabSite
           </Link>
 
@@ -156,16 +179,16 @@ export default function AppLayout({
               <span className={styles.breadcrumbCurrent}>Dashboard</span>
             ) : activeAssignmentId !== null ? (
               <>
-                <Link href="/dashboard" className={styles.breadcrumbLink}>
+                <Link href={dashboardHref} className={styles.breadcrumbLink}>
                   Dashboard
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
-                {currentAssignmentInfo?.courseId ? (
+                {effectiveCourseId ? (
                   <Link
-                    href={`/courses/${currentAssignmentInfo.courseId}`}
+                    href={`/${roleFromPath}/courses/${effectiveCourseId}`}
                     className={styles.breadcrumbLink}
                   >
-                    {currentAssignmentInfo.courseTitle}
+                    {currentCourse?.title ?? currentAssignmentInfo?.courseTitle ?? "Course"}
                   </Link>
                 ) : (
                   <span className={styles.breadcrumbLink}>Course</span>
@@ -177,30 +200,17 @@ export default function AppLayout({
               </>
             ) : activeCourseId !== null ? (
               <>
-                <Link href="/dashboard" className={styles.breadcrumbLink}>
+                <Link href={dashboardHref} className={styles.breadcrumbLink}>
                   Dashboard
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
-                {user.role === "teacher" ? (
-                  <span className={styles.breadcrumbCurrent}>
-                    {currentCourse?.title ?? "Course"}
-                  </span>
-                ) : (
-                  <>
-                    <Link
-                      href={`/courses/${activeCourseId}`}
-                      className={styles.breadcrumbLink}
-                    >
-                      {currentCourse?.title ?? "Course"}
-                    </Link>
-                    <span className={styles.breadcrumbSeparator}> &gt; </span>
-                    <span className={styles.breadcrumbCurrent}>Assignments</span>
-                  </>
-                )}
+                <span className={styles.breadcrumbCurrent}>
+                  {currentCourse?.title ?? "Course"}
+                </span>
               </>
             ) : (
               <>
-                <Link href="/dashboard" className={styles.breadcrumbLink}>
+                <Link href={dashboardHref} className={styles.breadcrumbLink}>
                   Dashboard
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
@@ -228,7 +238,7 @@ export default function AppLayout({
       >
         <nav className={styles.navSection} aria-label="Sidebar Navigation">
           <Link
-            href="/dashboard"
+            href={dashboardHref}
             onClick={() => setMobileOpen(false)}
             className={`${styles.navItem} ${isDashboard ? styles.navItemActive : ""
               }`}
@@ -267,10 +277,11 @@ export default function AppLayout({
                 ) : (
                   userCourses.map((course) => {
                     const isActive = course.id === effectiveCourseId;
+                    const courseRole = course.role || roleFromPath;
                     return (
                       <Link
                         key={course.id}
-                        href={`/courses/${course.id}`}
+                        href={`/${courseRole}/courses/${course.id}`}
                         onClick={() => setMobileOpen(false)}
                         className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""
                           }`}

@@ -220,7 +220,7 @@ export function CreateAssignmentModal({
               return {
                 id: `step-${s.id}`,
                 stepId: s.id,
-                title: (s as any).title || `Step ${s.order || idx + 1}`,
+                title: ((s as unknown as Record<string, unknown>).title as string | undefined) || `Step ${s.order || idx + 1}`,
                 questionType: s.submissionType?.type === 'FILE' ? 'Coding' : 'Written',
                 directionsType: hasHtml ? 'Written' : 'HTML',
                 directionsFile: null,

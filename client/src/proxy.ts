@@ -16,11 +16,14 @@ export default function proxy(request: NextRequest) {
   const isAuthenticated = !!(accessToken || refreshToken);
 
   if (isAuthenticated) {
-    // Signed in — allow dashboard, courses, and assignments routes
+    // Signed in — allow dashboard, courses, assignments, and role routes
     if (
       request.nextUrl.pathname.startsWith('/dashboard') ||
       request.nextUrl.pathname.startsWith('/courses') ||
-      request.nextUrl.pathname.startsWith('/assignments')
+      request.nextUrl.pathname.startsWith('/assignments') ||
+      request.nextUrl.pathname.startsWith('/teacher') ||
+      request.nextUrl.pathname.startsWith('/student') ||
+      request.nextUrl.pathname.startsWith('/ta')
     ) {
       return NextResponse.next();
     }
