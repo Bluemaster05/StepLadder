@@ -1,4 +1,4 @@
-import { Entity, ManyToOne, PrimaryKey, Property } from '@mikro-orm/core';
+import { Entity, ManyToOne, PrimaryKey, Property } from '@mikro-orm/decorators/legacy';
 import { Assignment } from '../../assignments/entities/assignment.entity';
 import { Step } from '../../steps/entities/step.entity';
 import { User } from '../../users/entities/user.entity';

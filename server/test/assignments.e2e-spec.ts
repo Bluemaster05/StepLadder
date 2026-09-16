@@ -64,7 +64,7 @@ describe('AssignmentsController (e2e)', () => {
     await app.init();
 
     orm = app.get(MikroORM);
-    await orm.schema.refreshDatabase();
+    await orm.schema.refresh();
 
     const em = orm.em.fork();
 

@@ -46,7 +46,7 @@ describe('AppController (e2e)', () => {
     await app.init();
 
     orm = app.get(MikroORM);
-    await orm.schema.refreshDatabase();
+    await orm.schema.refresh();
 
     // Register a user for testing
     agent = request.agent(app.getHttpServer());

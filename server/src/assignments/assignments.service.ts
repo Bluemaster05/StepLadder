@@ -127,7 +127,14 @@ export class AssignmentsService {
     currentUser: JwtPayload,
   ) {
     const assignment = await this.findOne(id, currentUser);
-    const { step_progression_mode, ...rest } = updateAssignmentDto;
+    const { step_progression_mode, course_id, ...rest } = updateAssignmentDto;
+    if (course_id !== undefined) {
+      const courseDto = await this.coursesService.findOne(
+        course_id,
+        currentUser,
+      );
+      assignment.course = this.em.getReference(Course, courseDto.id);
+    }
     wrap(assignment).assign({
       ...rest,
       ...(step_progression_mode !== undefined && {

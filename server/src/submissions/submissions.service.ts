@@ -139,7 +139,10 @@ export class SubmissionsService {
     return await this.findOne(submission.id, userPayload);
   }
 
-  async findAll(user: JwtPayload, solutionId?: number) {
+  async findAll(
+    user: JwtPayload,
+    solutionId?: number,
+  ): Promise<Submission[]> {
     if (user.role === Role.TEACHER) {
       const qb = this.em
         .createQueryBuilder(Submission, 's')

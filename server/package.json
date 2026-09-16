@@ -28,15 +28,17 @@
     "test:ui": "vitest --ui",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "dotenv -e .env.test -- vitest --ui --coverage --config ./vitest.config.e2e.mts",
+    "test:e2e:run": "dotenv -e .env.test -- vitest run --config ./vitest.config.e2e.mts",
     "test:e2e:ui": "dotenv -e .env.test -- vitest --ui --config ./vitest.config.e2e.mts"
   },
   "dependencies": {
-    "@mikro-orm/cli": "6.6.9",
-    "@mikro-orm/core": "6.6.9",
-    "@mikro-orm/migrations": "6.6.9",
-    "@mikro-orm/nestjs": "6.1.2",
-    "@mikro-orm/postgresql": "6.6.9",
-    "@mikro-orm/seeder": "6.6.9",
+    "@mikro-orm/cli": "^7.2.0",
+    "@mikro-orm/core": "^7.2.0",
+    "@mikro-orm/decorators": "^7.2.0",
+    "@mikro-orm/migrations": "^7.2.0",
+    "@mikro-orm/nestjs": "^7.1.0",
+    "@mikro-orm/postgresql": "^7.2.0",
+    "@mikro-orm/seeder": "^7.2.0",
     "@nestjs/common": "^12.0.0",
     "@nestjs/config": "^12.0.0",
     "@nestjs/core": "^12.0.0",
@@ -95,7 +97,7 @@
     "vitest": "^5.0.1"
   },
   "mikro-orm": {
-    "useTsNode": true,
+    "preferTs": true,
     "configPaths": [
       "./src/mikro-orm.config.ts",
       "./dist/mikro-orm.config.js"

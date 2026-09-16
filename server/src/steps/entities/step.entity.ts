@@ -1,12 +1,12 @@
+import { Collection } from '@mikro-orm/core';
 import {
-  Collection,
   Entity,
   Enum,
   ManyToOne,
   OneToMany,
   PrimaryKey,
   Property,
-} from '@mikro-orm/core';
+} from '@mikro-orm/decorators/legacy';
 import { Assignment } from '../../assignments/entities/assignment.entity';
 import { GradingType } from '../../grading-type/entities/grading-type.entity';
 import { SubmissionType } from '../../submission-type/entities/submission-type.entity';

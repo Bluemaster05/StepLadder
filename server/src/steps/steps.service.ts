@@ -227,6 +227,8 @@ export class StepsService {
       assignment_id: _assignment_id,
       completion_criterion,
       unlocked_attempts,
+      title: _title,
+      file: _file,
       ...scalarFields
     } = updateStepDto;
     wrap(step).assign({

@@ -15,6 +15,7 @@ import { SubmissionsService } from './submissions.service';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { UpdateSubmissionDto } from './dto/update-submission.dto';
 import { CheckoffStepDto } from './dto/checkoff-step.dto';
+import { Submission } from './entities/submission.entity';
 import { CourseRoles } from '../auth/course-roles.decorator';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
@@ -100,7 +101,7 @@ export class SubmissionsController {
       'Unauthorized. Authentication is required to view submissions.',
     type: ErrorResponseDto,
   })
-  findAll(@CurrentUser() user: JwtPayload) {
+  findAll(@CurrentUser() user: JwtPayload): Promise<Submission[]> {
     return this.submissionsService.findAll(user);
   }
 

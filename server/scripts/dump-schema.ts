@@ -4,10 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 async function main() {
-  const orm = await MikroORM.init({
-    ...config,
-    connect: false,
-  });
+  const orm = await MikroORM.init(config);
 
   const sql = await orm.schema.getCreateSchemaSQL();
 

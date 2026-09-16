@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { defineConfig } from '@mikro-orm/postgresql';
+import { ReflectMetadataProvider } from '@mikro-orm/decorators/legacy';
 
 import { User } from './users/entities/user.entity';
 import { Course } from './courses/entities/course.entity';
@@ -13,6 +14,7 @@ import { Solution } from './submissions/entities/solution.entity';
 import { RefreshToken } from './auth/entities/refresh-token.entity';
 
 export default defineConfig({
+  metadataProvider: ReflectMetadataProvider,
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT),
   dbName: process.env.DB_NAME,
