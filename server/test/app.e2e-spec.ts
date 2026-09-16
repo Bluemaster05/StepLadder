@@ -29,7 +29,7 @@ describe('AppController (e2e)', () => {
       .useValue({
         onModuleInit: () => {},
         onModuleDestroy: () => {},
-        applyGrade: jest.fn(),
+        applyGrade: vi.fn(),
       })
       .compile();
 

@@ -21,6 +21,6 @@
     "noImplicitAny": false,
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
-    "types": ["node", "jest", "express", "multer"]
+    "types": ["node", "vitest/globals", "express", "multer"]
   }
 }

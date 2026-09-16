@@ -1,13 +1,34 @@
 import 'dotenv/config';
 import { defineConfig } from '@mikro-orm/postgresql';
 
+import { User } from './users/entities/user.entity';
+import { Course } from './courses/entities/course.entity';
+import { CourseMembership } from './courses/entities/course-membership.entity';
+import { Assignment } from './assignments/entities/assignment.entity';
+import { Step } from './steps/entities/step.entity';
+import { SubmissionType } from './submission-type/entities/submission-type.entity';
+import { GradingType } from './grading-type/entities/grading-type.entity';
+import { Submission } from './submissions/entities/submission.entity';
+import { Solution } from './submissions/entities/solution.entity';
+import { RefreshToken } from './auth/entities/refresh-token.entity';
+
 export default defineConfig({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT),
   dbName: process.env.DB_NAME,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
-  entities: ['./dist/**/*.entity.js'],
-  entitiesTs: ['./src/**/*.entity.ts'],
+  entities: [
+    User,
+    Course,
+    CourseMembership,
+    Assignment,
+    Step,
+    SubmissionType,
+    GradingType,
+    Submission,
+    Solution,
+    RefreshToken,
+  ],
   debug: process.env.NODE_ENV !== 'test',
 });
