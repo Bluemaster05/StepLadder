@@ -24,7 +24,6 @@
   width: 100%;
   max-width: 580px;
   max-height: 90vh;
-  overflow-y: auto;
   position: relative;
   padding: 40px 44px;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
