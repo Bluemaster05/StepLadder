@@ -1,13 +1,11 @@
+import { Cascade, Collection, Opt } from '@mikro-orm/core';
 import {
-  Cascade,
-  Collection,
   Entity,
   Enum,
   OneToMany,
-  Opt,
   PrimaryKey,
   Property,
-} from '@mikro-orm/core';
+} from '@mikro-orm/decorators/legacy';
 import { CourseMembership } from '../../courses/entities/course-membership.entity';
 import { Submission } from '../../submissions/entities/submission.entity';
 import { Role } from '../enums/role.enum';

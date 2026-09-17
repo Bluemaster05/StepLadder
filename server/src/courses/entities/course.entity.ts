@@ -1,13 +1,12 @@
+import { Collection, OptionalProps } from '@mikro-orm/core';
 import {
-  Collection,
   Entity,
   Enum,
   ManyToOne,
   OneToMany,
   PrimaryKey,
   Property,
-  OptionalProps,
-} from '@mikro-orm/core';
+} from '@mikro-orm/decorators/legacy';
 import { Assignment } from '../../assignments/entities/assignment.entity';
 import { CourseMembership } from './course-membership.entity';
 import { Semester } from '../enums/semester.enum';

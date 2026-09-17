@@ -19,6 +19,7 @@ import { SubmissionTypeEnum } from '../src/submission-type/enums/SubmissionType.
 import { SubmissionType } from '../src/submission-type/entities/submission-type.entity';
 import path from 'path';
 import { GradingWorker } from '../src/submissions/grading-worker.service';
+import { StepProgressionModeEnum } from '../src/steps/enums/stepProgressionMode.enum';
 
 describe('StepsController (e2e)', () => {
   let app: INestApplication<App>;
@@ -55,9 +56,9 @@ describe('StepsController (e2e)', () => {
     })
       .overrideProvider(GradingWorker)
       .useValue({
-        onModuleInit: () => {},
-        onModuleDestroy: () => {},
-        applyGrade: jest.fn(),
+        onModuleInit: () => { },
+        onModuleDestroy: () => { },
+        applyGrade: vi.fn(),
       })
       .compile();
 
@@ -74,7 +75,7 @@ describe('StepsController (e2e)', () => {
     await app.init();
 
     orm = app.get(MikroORM);
-    await orm.schema.refreshDatabase();
+    await orm.schema.refresh();
 
     const em = orm.em.fork();
 
@@ -137,6 +138,7 @@ describe('StepsController (e2e)', () => {
       title: 'Test Assignment',
       course: course,
       visableToStudents: true,
+      stepProgressionMode: StepProgressionModeEnum.FREE,
     });
 
     em.persist(assignment);

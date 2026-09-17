@@ -16,11 +16,11 @@
 #### Teacher
 
 - View Courses ✅
-- Invite Students ❌
+- Invite Students 🔄
 - Assign Students to Courses (Standard Course Membership View) 🔄
-- Assign Students to TA a Course (Standard Course Membership View) 🔄
-- Create Assignments ❌
-- Create Assignment Steps ❌
+- Assign Students to TA a Course (Standard Course Membership View) ✅
+- Create Assignments 🔄
+- Create Assignment Steps 🔄
 
 
 #### TA
@@ -32,7 +32,7 @@
 #### Student
 
 - View Courses ✅
-- View Assignments 🔄
+- View Assignments ✅
 - View Grades for Assignments and Steps ❌
 - Submit Steps ❌
     
@@ -75,3 +75,7 @@
 ## Docs
 
 - Make a doc for tracking the different routes we want and what they'll do, Access on the for auth, etc... - ❌
+
+## Global
+
+- Clean up code smells. (Generated as anys and as unknowns) - 🔄 - on temp hold

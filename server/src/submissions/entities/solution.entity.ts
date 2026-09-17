@@ -1,14 +1,12 @@
+import { Cascade, Collection, Opt } from '@mikro-orm/core';
 import {
-  Cascade,
-  Collection,
   Entity,
   ManyToOne,
   OneToMany,
-  Opt,
   PrimaryKey,
   Property,
   Unique,
-} from '@mikro-orm/core';
+} from '@mikro-orm/decorators/legacy';
 import { Step } from '../../steps/entities/step.entity';
 import { User } from '../../users/entities/user.entity';
 import { Submission } from './submission.entity';

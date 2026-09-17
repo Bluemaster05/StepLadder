@@ -95,7 +95,8 @@ export class CoursesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Forbidden. Only teachers and teaching assistants of this course can view course members.',
+    description:
+      'Forbidden. Only teachers and teaching assistants of this course can view course members.',
     type: ErrorResponseDto,
   })
   async findAllMembers(

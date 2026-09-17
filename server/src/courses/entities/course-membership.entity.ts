@@ -1,12 +1,12 @@
+import { Opt } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
   ManyToOne,
-  Opt,
   PrimaryKey,
   Property,
   Unique,
-} from '@mikro-orm/core';
+} from '@mikro-orm/decorators/legacy';
 import { CourseMembershipRole } from '../enums/course-membership-role.enum';
 import { Course } from './course.entity';
 import { User } from '../../users/entities/user.entity';

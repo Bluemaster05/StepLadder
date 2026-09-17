@@ -20,6 +20,7 @@ import { Semester } from '../src/courses/enums/semester.enum';
 import { GradingWorker } from '../src/submissions/grading-worker.service';
 import argon2 from 'argon2';
 import path from 'path';
+import { StepProgressionModeEnum } from '../src/steps/enums/stepProgressionMode.enum';
 
 describe('SubmissionsController (e2e)', () => {
   let app: INestApplication<App>;
@@ -49,9 +50,9 @@ describe('SubmissionsController (e2e)', () => {
     })
       .overrideProvider(GradingWorker)
       .useValue({
-        onModuleInit: () => {},
-        onModuleDestroy: () => {},
-        applyGrade: jest.fn(),
+        onModuleInit: () => { },
+        onModuleDestroy: () => { },
+        applyGrade: vi.fn(),
       })
       .compile();
 
@@ -68,7 +69,7 @@ describe('SubmissionsController (e2e)', () => {
     await app.init();
 
     orm = app.get(MikroORM);
-    await orm.schema.refreshDatabase();
+    await orm.schema.refresh();
 
     const em = orm.em.fork();
 
@@ -119,6 +120,7 @@ describe('SubmissionsController (e2e)', () => {
       title: 'Test Assignment',
       course,
       visableToStudents: true,
+      stepProgressionMode: StepProgressionModeEnum.FREE
     });
     em.persist(assignment);
     await em.flush();

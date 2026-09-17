@@ -32,8 +32,7 @@ export class CourseAccessService {
       return directCourseId;
     }
 
-    const baseUrl =
-      req.originalUrl || req.path || req.url || req.baseUrl || '';
+    const baseUrl = req.originalUrl || req.path || req.url || req.baseUrl || '';
     const id = this.toNumber(params.id);
 
     if (baseUrl.includes('/courses') && id) {

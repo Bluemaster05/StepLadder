@@ -23,7 +23,7 @@ export class CreateSubmissionDto {
   @IsNumber()
   step_id!: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description:
       'The file for the submission, if applicable. This should be a zip file containing the submitted files.',
     type: 'string',

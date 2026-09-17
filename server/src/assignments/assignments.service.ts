@@ -127,7 +127,14 @@ export class AssignmentsService {
     currentUser: JwtPayload,
   ) {
     const assignment = await this.findOne(id, currentUser);
-    const { step_progression_mode, ...rest } = updateAssignmentDto;
+    const { step_progression_mode, course_id, ...rest } = updateAssignmentDto;
+    if (course_id !== undefined) {
+      const courseDto = await this.coursesService.findOne(
+        course_id,
+        currentUser,
+      );
+      assignment.course = this.em.getReference(Course, courseDto.id);
+    }
     wrap(assignment).assign({
       ...rest,
       ...(step_progression_mode !== undefined && {
@@ -201,7 +208,10 @@ export class AssignmentsService {
     const steps = await this.em.find(
       Step,
       { assignment: { id } },
-      { orderBy: { order: 'ASC' }, populate: ['gradingType', 'submissionType'] },
+      {
+        orderBy: { order: 'ASC' },
+        populate: ['gradingType', 'submissionType'],
+      },
     );
 
     const studentMemberships = await this.em.find(
@@ -316,7 +326,10 @@ export class AssignmentsService {
     const steps = await this.em.find(
       Step,
       { assignment: { id } },
-      { orderBy: { order: 'ASC' }, populate: ['gradingType', 'submissionType'] },
+      {
+        orderBy: { order: 'ASC' },
+        populate: ['gradingType', 'submissionType'],
+      },
     );
 
     const stepIds = steps.map((s) => s.id);
@@ -368,8 +381,7 @@ export class AssignmentsService {
 
       const submissions = solution ? solution.submissions.getItems() : [];
       submissions.sort(
-        (a, b) =>
-          (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+        (a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
       );
 
       const isCheckoffStep =

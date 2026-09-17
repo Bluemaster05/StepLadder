@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { UpdateSubmissionDto } from './dto/update-submission.dto';
@@ -32,19 +36,42 @@ export class SubmissionsService {
     private readonly CoursesService: CoursesService,
     private readonly gradingQueueService: GradingQueueService,
     private readonly assignmentsService: AssignmentsService,
-  ) { }
+  ) {}
 
-  async create(createSubmissionDto: CreateSubmissionDto, userPayload: JwtPayload, file?: Express.Multer.File) {
+  async create(
+    createSubmissionDto: CreateSubmissionDto,
+    userPayload: JwtPayload,
+    file?: Express.Multer.File,
+  ) {
     const user = await this.usersService.findOne(userPayload.id);
-    const step = await this.stepsService.findOne(createSubmissionDto.step_id, userPayload);
-    let solution = await this.solutionService.findByStepIdAndUserId(step.id, user.id);
+    const step = await this.stepsService.findOne(
+      createSubmissionDto.step_id,
+      userPayload,
+    );
+    let solution = await this.solutionService.findByStepIdAndUserId(
+      step.id,
+      user.id,
+    );
 
     // Validate sequential progression if applicable
-    const assignment = await this.assignmentsService.findOne(step.assignment.id, userPayload);
-    if (assignment && assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL && userPayload.role !== Role.PLATFORM_ADMIN) {
-      const isUnlocked = await this.isStepUnlocked(userPayload, step, assignment);
+    const assignment = await this.assignmentsService.findOne(
+      step.assignment.id,
+      userPayload,
+    );
+    if (
+      assignment &&
+      assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL &&
+      userPayload.role !== Role.PLATFORM_ADMIN
+    ) {
+      const isUnlocked = await this.isStepUnlocked(
+        userPayload,
+        step,
+        assignment,
+      );
       if (!isUnlocked) {
-        throw new ConflictException(`You must complete the previous steps before accessing this step`);
+        throw new ConflictException(
+          `You must complete the previous steps before accessing this step`,
+        );
       }
     }
 
@@ -63,7 +90,9 @@ export class SubmissionsService {
     }
 
     if (step.gradingType.type === GradingTypeEnum.NONE) {
-      throw new ConflictException(`Submissions cannot be created for steps with grading type NONE`);
+      throw new ConflictException(
+        `Submissions cannot be created for steps with grading type NONE`,
+      );
     }
 
     if (!solution) {
@@ -72,10 +101,13 @@ export class SubmissionsService {
 
     let content = createSubmissionDto.content ?? '';
 
-
     if (file) {
       //Save file, get path, and save path in content
-      content = await this.submissionStorageService.saveFile(file, createSubmissionDto.step_id, userPayload.id);
+      content = await this.submissionStorageService.saveFile(
+        file,
+        createSubmissionDto.step_id,
+        userPayload.id,
+      );
     }
     // Increment attempts will be handled in runner
     // solution.attempts = solution.attempts + 1;
@@ -84,14 +116,16 @@ export class SubmissionsService {
       content,
       solution,
       grade: null,
-      feedback_html: "",
+      feedback_html: '',
     });
     this.em.persist([solution, submission]);
     await this.em.flush();
 
     if (step.gradingType.type === GradingTypeEnum.AUTOGRADE) {
       if (!step.gradingFileName) {
-        throw new ConflictException(`No grading file configured for step id ${step.id}`);
+        throw new ConflictException(
+          `No grading file configured for step id ${step.id}`,
+        );
       }
 
       await this.gradingQueueService.queue.add('grading', {
@@ -105,7 +139,10 @@ export class SubmissionsService {
     return await this.findOne(submission.id, userPayload);
   }
 
-  async findAll(user: JwtPayload, solutionId?: number) {
+  async findAll(
+    user: JwtPayload,
+    solutionId?: number,
+  ): Promise<Submission[]> {
     if (user.role === Role.TEACHER) {
       const qb = this.em
         .createQueryBuilder(Submission, 's')
@@ -175,14 +212,23 @@ export class SubmissionsService {
   }
 
   async findByStepId(step_id: number, user_id: number) {
-    const solution = await this.solutionService.findByStepIdAndUserId(step_id, user_id);
+    const solution = await this.solutionService.findByStepIdAndUserId(
+      step_id,
+      user_id,
+    );
     if (!solution) {
-      throw new NotFoundException(`Solution for step id ${step_id} and user id ${user_id} not found`);
+      throw new NotFoundException(
+        `Solution for step id ${step_id} and user id ${user_id} not found`,
+      );
     }
     return solution;
   }
 
-  async update(id: number, updateSubmissionDto: UpdateSubmissionDto, user: JwtPayload) {
+  async update(
+    id: number,
+    updateSubmissionDto: UpdateSubmissionDto,
+    user: JwtPayload,
+  ) {
     const submission = await this.findOne(id, user);
     wrap(submission).assign(updateSubmissionDto);
     await this.em.flush();
@@ -200,7 +246,9 @@ export class SubmissionsService {
       await this.em.flush();
       return submission;
     } catch {
-      throw new ConflictException(`Submission with id ${id} cannot be removed due to existing references`);
+      throw new ConflictException(
+        `Submission with id ${id} cannot be removed due to existing references`,
+      );
     }
   }
 
@@ -208,16 +256,29 @@ export class SubmissionsService {
    * Approve or un-approve a submission for MANUAL_CHECKOFF steps.
    * Does not require setting a grade — just marks the step as complete or incomplete.
    */
-  async checkoff(submissionId: number, checkoffDto: CheckoffStepDto, user: JwtPayload): Promise<Submission> {
+  async checkoff(
+    submissionId: number,
+    checkoffDto: CheckoffStepDto,
+    user: JwtPayload,
+  ): Promise<Submission> {
     const submission = await this.findOne(submissionId, user);
     const solution = submission.solution;
 
-    // Check the step's completion criterion
-    const populatedSolution = await this.em.populate(solution, ['step']);
+    // Check the step's grading type or completion criterion
+    const populatedSolution = await this.em.populate(solution, [
+      'step.gradingType',
+    ]);
     const stepEntity = populatedSolution.step;
 
-    if (stepEntity.completionCriterion !== StepCompletionCriterionEnum.MANUAL_CHECKOFF) {
-      throw new ConflictException(`This submission is not using MANUAL_CHECKOFF completion criterion`);
+    const isCheckoffStep =
+      stepEntity.completionCriterion ===
+        StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
+      stepEntity.gradingType?.type === GradingTypeEnum.CHECKOFF;
+
+    if (!isCheckoffStep) {
+      throw new ConflictException(
+        `This submission is not for a step with check-off grading type or MANUAL_CHECKOFF completion criterion`,
+      );
     }
 
     // Approve: set grade to full points and add feedback
@@ -247,7 +308,11 @@ export class SubmissionsService {
    * - It's the first step (order === 1), or
    * - All previous steps are complete for this user
    */
-  async isStepUnlocked(user: JwtPayload, step: Step, assignment: Assignment): Promise<boolean> {
+  async isStepUnlocked(
+    user: JwtPayload,
+    step: Step,
+    assignment: Assignment,
+  ): Promise<boolean> {
     if (assignment.stepProgressionMode === StepProgressionModeEnum.FREE) {
       return true;
     }
@@ -258,18 +323,15 @@ export class SubmissionsService {
     }
 
     // Get all steps with lower order from the same assignment
-    const previousSteps = await this.em.find(
-      Step,
-      {
-        assignment: { id: assignment.id },
-        order: { $lt: step.order },
-      },
-    );
+    const previousSteps = await this.em.find(Step, {
+      assignment: { id: assignment.id },
+      order: { $lt: step.order },
+    });
 
     // All previous steps must be complete
     for (const prevStep of previousSteps) {
       const sol = await this.em.findOne(Solution, {
-        step: { id: (prevStep).id },
+        step: { id: prevStep.id },
         user: { id: user.id },
       });
       if (!sol || !sol.isComplete) {
@@ -285,7 +347,10 @@ export class SubmissionsService {
    * Updates the Solution.isComplete field if the criterion is met.
    */
   async evaluateStepCompletion(solution: Solution): Promise<boolean> {
-    const populatedSolution = await this.em.populate(solution, ['step', 'submissions']);
+    const populatedSolution = await this.em.populate(solution, [
+      'step',
+      'submissions',
+    ]);
     const stepEntity = populatedSolution.step;
     const criterion = stepEntity.completionCriterion;
     const unlockedAttempts = stepEntity.unlockedAttempts;
@@ -300,8 +365,11 @@ export class SubmissionsService {
       case StepCompletionCriterionEnum.MANUAL_CHECKOFF:
         // Complete if at least one submission has been graded (any TA/teacher grade marks it complete)
         const gradedSubmissions = [...populatedSolution.submissions].filter(
-          (s): s is import('../submissions/entities/submission.entity').Submission & { grade: number } => 
-            s.grade !== null && s.grade !== undefined,
+          (
+            s,
+          ): s is import('../submissions/entities/submission.entity').Submission & {
+            grade: number;
+          } => s.grade !== null && s.grade !== undefined,
         );
         isComplete = gradedSubmissions.length > 0;
         break;
@@ -310,7 +378,10 @@ export class SubmissionsService {
         // Complete if at least one submission has full points (includes auto-grade)
         const allSubmissions = [...populatedSolution.submissions];
         isComplete = allSubmissions.some(
-          (s) => s.grade !== null && s.grade !== undefined && s.grade === stepEntity.points,
+          (s) =>
+            s.grade !== null &&
+            s.grade !== undefined &&
+            s.grade === stepEntity.points,
         );
         break;
 

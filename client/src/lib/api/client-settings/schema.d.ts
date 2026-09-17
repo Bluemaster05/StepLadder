@@ -866,12 +866,12 @@ export interface components {
              * @description The order number of the step the student is currently on
              * @example 3
              */
-            currentStepOrder?: Record<string, never> | null;
+            currentStepOrder?: number | null;
             /**
              * @description The ID of the step the student is currently on
              * @example 12
              */
-            currentStepId?: Record<string, never> | null;
+            currentStepId?: number | null;
             /**
              * @description Whether the student has a step awaiting manual checkoff
              * @example true
@@ -922,7 +922,7 @@ export interface components {
              * @description The grade for the submission
              * @example 10
              */
-            grade?: Record<string, never> | null;
+            grade?: number | null;
             /**
              * @description HTML feedback for the submission
              * @example <p>Good job!</p>
@@ -1043,12 +1043,12 @@ export interface components {
              * @description The ID of the step the student is currently on
              * @example 3
              */
-            currentStepId?: Record<string, never> | null;
+            currentStepId?: number | null;
             /**
              * @description The order of the step the student is currently on
              * @example 2
              */
-            currentStepOrder?: Record<string, never> | null;
+            currentStepOrder?: number | null;
             /** @description All steps for the assignment with student progress and submissions */
             steps: components["schemas"]["StudentStepDetailDto"][];
         };
@@ -1291,7 +1291,7 @@ export interface components {
              * Format: binary
              * @description The file for the submission, if applicable. This should be a zip file containing the submitted files.
              */
-            file: string;
+            file?: string;
         };
         SolutionResponseDto: {
             /**

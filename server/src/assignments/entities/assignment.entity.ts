@@ -1,12 +1,12 @@
+import { Collection } from '@mikro-orm/core';
 import {
-  Collection,
   Entity,
   Enum,
   ManyToOne,
   OneToMany,
   PrimaryKey,
   Property,
-} from '@mikro-orm/core';
+} from '@mikro-orm/decorators/legacy';
 import { Course } from '../../courses/entities/course.entity';
 import { Step } from '../../steps/entities/step.entity';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';

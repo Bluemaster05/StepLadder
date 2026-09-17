@@ -62,7 +62,11 @@ export class UsersService {
 
   async update(id: number, updateUserDto: UpdateUserDto) {
     const user = await this.findOne(id);
-    wrap(user).assign(updateUserDto);
+    const { password, ...rest } = updateUserDto;
+    if (password) {
+      user.hashedPassword = await argon2.hash(password);
+    }
+    wrap(user).assign(rest);
     await this.em.flush();
     return user;
   }

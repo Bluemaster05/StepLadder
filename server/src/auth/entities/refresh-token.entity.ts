@@ -1,11 +1,11 @@
+import { Opt } from '@mikro-orm/core';
 import {
   Entity,
   Index,
   ManyToOne,
-  Opt,
   PrimaryKey,
   Property,
-} from '@mikro-orm/core';
+} from '@mikro-orm/decorators/legacy';
 import { User } from '../../users/entities/user.entity';
 
 @Entity()

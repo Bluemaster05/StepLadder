@@ -44,7 +44,7 @@ describe('UsersController (e2e)', () => {
       .useValue({
         onModuleInit: () => {},
         onModuleDestroy: () => {},
-        applyGrade: jest.fn(),
+        applyGrade: vi.fn(),
       })
       .compile();
 
@@ -61,7 +61,7 @@ describe('UsersController (e2e)', () => {
     await app.init();
 
     orm = app.get(MikroORM);
-    await orm.schema.refreshDatabase();
+    await orm.schema.refresh();
 
     const em = orm.em.fork();
     //Manually add teacher

@@ -36,7 +36,7 @@ describe('AuthController (e2e)', () => {
       .useValue({
         onModuleInit: () => {},
         onModuleDestroy: () => {},
-        applyGrade: jest.fn(),
+        applyGrade: vi.fn(),
       })
       .compile();
 
@@ -53,7 +53,7 @@ describe('AuthController (e2e)', () => {
     await app.init();
 
     orm = app.get(MikroORM);
-    await orm.schema.refreshDatabase();
+    await orm.schema.refresh();
   });
 
   afterAll(async () => {
@@ -127,10 +127,14 @@ describe('AuthController (e2e)', () => {
             const setCookieHeader = asCookieArray(res.headers['set-cookie']);
             expect(setCookieHeader.length).toBeGreaterThan(1);
             expect(
-              setCookieHeader.some((cookie) => cookie.includes('access_token=')),
+              setCookieHeader.some((cookie) =>
+                cookie.includes('access_token='),
+              ),
             ).toBe(true);
             expect(
-              setCookieHeader.some((cookie) => cookie.includes('refresh_token=')),
+              setCookieHeader.some((cookie) =>
+                cookie.includes('refresh_token='),
+              ),
             ).toBe(true);
           }),
       );
@@ -160,9 +164,7 @@ describe('AuthController (e2e)', () => {
       .expect(201);
     await agent.post('/api/auth/login').send({ email, password }).expect(201);
 
-    const refreshRes = await agent
-      .post('/api/auth/refresh')
-      .expect(201);
+    const refreshRes = await agent.post('/api/auth/refresh').expect(201);
 
     expect(refreshRes.body).toEqual({ message: 'Token refreshed' });
     const setCookieHeader = asCookieArray(refreshRes.headers['set-cookie']);
@@ -175,9 +177,7 @@ describe('AuthController (e2e)', () => {
   });
 
   it('rejects refresh when no refresh token cookie is provided (POST /api/auth/refresh)', async () => {
-    await request(app.getHttpServer())
-      .post('/api/auth/refresh')
-      .expect(401);
+    await request(app.getHttpServer()).post('/api/auth/refresh').expect(401);
   });
 
   it('rejects refresh when using an already rotated refresh token (POST /api/auth/refresh)', async () => {
@@ -194,7 +194,9 @@ describe('AuthController (e2e)', () => {
       );
 
     const cookies = asCookieArray(loginRes.headers['set-cookie']);
-    const refreshTokenCookie = cookies.find((c) => c.startsWith('refresh_token='));
+    const refreshTokenCookie = cookies.find((c) =>
+      c.startsWith('refresh_token='),
+    );
     expect(refreshTokenCookie).toBeDefined();
 
     // First refresh using the original cookie should succeed

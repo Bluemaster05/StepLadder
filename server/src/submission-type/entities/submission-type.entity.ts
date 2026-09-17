@@ -1,10 +1,10 @@
+import { Collection } from '@mikro-orm/core';
 import {
-  Collection,
   Entity,
   Enum,
   OneToMany,
   PrimaryKey,
-} from '@mikro-orm/core';
+} from '@mikro-orm/decorators/legacy';
 import { SubmissionTypeEnum } from '../enums/SubmissionType.enum';
 import { Step } from '../../steps/entities/step.entity';
 
