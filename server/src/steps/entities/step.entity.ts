@@ -1,4 +1,4 @@
-import { Collection } from '@mikro-orm/core';
+import { Collection, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -47,13 +47,13 @@ export class Step {
   updatedAt?: Date = new Date();
 
   @ManyToOne(() => SubmissionType)
-  submissionType!: SubmissionType;
+  submissionType!: Rel<SubmissionType>;
 
   @ManyToOne(() => GradingType)
-  gradingType!: GradingType;
+  gradingType!: Rel<GradingType>;
 
   @ManyToOne(() => Assignment)
-  assignment!: Assignment;
+  assignment!: Rel<Assignment>;
 
   @OneToMany(() => Solution, (solution) => solution.step)
   solutions = new Collection<Solution>(this);

@@ -1,7 +1,5 @@
+import type { Rel } from '@mikro-orm/core';
 import { Entity, ManyToOne, PrimaryKey, Property } from '@mikro-orm/decorators/legacy';
-import { Assignment } from '../../assignments/entities/assignment.entity';
-import { Step } from '../../steps/entities/step.entity';
-import { User } from '../../users/entities/user.entity';
 import { Solution } from './solution.entity';
 
 @Entity()
@@ -25,5 +23,5 @@ export class Submission {
   updatedAt?: Date = new Date();
 
   @ManyToOne(() => Solution)
-  solution!: Solution;
+  solution!: Rel<Solution>;
 }

@@ -1,4 +1,4 @@
-import { Cascade, Collection, Opt } from '@mikro-orm/core';
+import { Cascade, Collection, Opt, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   ManyToOne,
@@ -30,8 +30,8 @@ export class Solution {
   submissions = new Collection<Submission>(this);
 
   @ManyToOne(() => User)
-  user!: User;
+  user!: Rel<User>;
 
   @ManyToOne(() => Step)
-  step!: Step;
+  step!: Rel<Step>;
 }

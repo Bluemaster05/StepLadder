@@ -1,4 +1,4 @@
-import { Collection } from '@mikro-orm/core';
+import { Collection, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -35,7 +35,7 @@ export class Assignment {
   stepProgressionMode: StepProgressionModeEnum = StepProgressionModeEnum.FREE;
 
   @ManyToOne(() => Course)
-  course!: Course;
+  course!: Rel<Course>;
 
   @OneToMany(() => Step, (step) => step.assignment)
   steps = new Collection<Step>(this);

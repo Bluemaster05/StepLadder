@@ -1,4 +1,4 @@
-import { Opt } from '@mikro-orm/core';
+import { Opt, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -18,10 +18,10 @@ export class CourseMembership {
   id!: number;
 
   @ManyToOne(() => Course)
-  course!: Course;
+  course!: Rel<Course>;
 
   @ManyToOne(() => User)
-  user!: User;
+  user!: Rel<User>;
 
   @Enum(() => CourseMembershipRole)
   role: CourseMembershipRole = CourseMembershipRole.STUDENT;

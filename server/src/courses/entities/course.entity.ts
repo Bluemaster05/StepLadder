@@ -1,4 +1,4 @@
-import { Collection, OptionalProps } from '@mikro-orm/core';
+import { Collection, OptionalProps, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -44,5 +44,5 @@ export class Course {
   memberships = new Collection<CourseMembership>(this);
 
   @ManyToOne(() => User)
-  teacher!: User;
+  teacher!: Rel<User>;
 }

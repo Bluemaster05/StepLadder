@@ -1,4 +1,4 @@
-import { Opt } from '@mikro-orm/core';
+import { Opt, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Index,
@@ -14,7 +14,7 @@ export class RefreshToken {
   id!: number;
 
   @ManyToOne(() => User, { deleteRule: 'cascade' })
-  user!: User;
+  user!: Rel<User>;
 
   @Index()
   @Property({ length: 64 })
