@@ -9,8 +9,19 @@ type StepProgressInfoDto = components['schemas']['StepProgressInfoDto'];
 type StepProgressEntryDto = components['schemas']['StepProgressEntryDto'];
 
 type StepListResponse = StepResponseDto[];
+type StepContentType = NonNullable<StepResponseDto['contentType']>;
+type StepCompletionCriterion = NonNullable<CreateStepDto['completion_criterion']>;
 
-export type { StepResponseDto, CreateStepDto, UpdateStepDto, StepProgressInfoDto, StepProgressEntryDto, StepListResponse };
+export type {
+  StepResponseDto,
+  CreateStepDto,
+  UpdateStepDto,
+  StepProgressInfoDto,
+  StepProgressEntryDto,
+  StepListResponse,
+  StepContentType,
+  StepCompletionCriterion,
+};
 
 export async function createStep(data: CreateStepDto, file?: File): Promise<ApiResponse<StepResponseDto>> {
   const formData = new FormData();

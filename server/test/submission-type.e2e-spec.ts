@@ -71,20 +71,25 @@ describe('SubmissionTypeController (e2e)', () => {
 
     // Create submission types
     const submissionType1 = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.FILE,
+      type: SubmissionTypeEnum.FileUpload,
     });
 
     const submissionType2 = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.TEXT,
+      type: SubmissionTypeEnum.PlainText,
     });
 
     const submissionType3 = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.NONE,
+      type: SubmissionTypeEnum.RichText,
+    });
+
+    const submissionType4 = em.create(SubmissionType, {
+      type: SubmissionTypeEnum.None,
     });
 
     em.persist(submissionType1);
     em.persist(submissionType2);
     em.persist(submissionType3);
+    em.persist(submissionType4);
     await em.flush();
 
     submissionTypeId = submissionType1.id;
@@ -115,14 +120,17 @@ describe('SubmissionTypeController (e2e)', () => {
     const res = await agent.get('/api/submission-type').expect(200);
 
     expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBe(3);
-    expect(res.body.some((st) => st.type === SubmissionTypeEnum.FILE)).toBe(
+    expect(res.body.length).toBe(4);
+    expect(res.body.some((st) => st.type === SubmissionTypeEnum.FileUpload)).toBe(
       true,
     );
-    expect(res.body.some((st) => st.type === SubmissionTypeEnum.TEXT)).toBe(
+    expect(res.body.some((st) => st.type === SubmissionTypeEnum.PlainText)).toBe(
       true,
     );
-    expect(res.body.some((st) => st.type === SubmissionTypeEnum.NONE)).toBe(
+    expect(res.body.some((st) => st.type === SubmissionTypeEnum.RichText)).toBe(
+      true,
+    );
+    expect(res.body.some((st) => st.type === SubmissionTypeEnum.None)).toBe(
       true,
     );
   });
@@ -133,7 +141,7 @@ describe('SubmissionTypeController (e2e)', () => {
       .expect(200);
 
     expect(res.body.id).toBe(submissionTypeId);
-    expect(res.body.type).toBe(SubmissionTypeEnum.FILE);
+    expect(res.body.type).toBe(SubmissionTypeEnum.FileUpload);
   });
 
   it('should return 404 for non-existent submission type (GET /api/submission-type/99999)', async () => {
@@ -144,6 +152,6 @@ describe('SubmissionTypeController (e2e)', () => {
     const res = await teacherAgent.get('/api/submission-type').expect(200);
 
     expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBe(3);
+    expect(res.body.length).toBe(4);
   });
 });

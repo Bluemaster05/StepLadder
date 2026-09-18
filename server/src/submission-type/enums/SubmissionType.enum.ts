@@ -1,5 +1,6 @@
 export enum SubmissionTypeEnum {
-  TEXT = 'TEXT',
-  FILE = 'FILE',
-  NONE = 'NONE',
+  RichText = 'RichText',
+  PlainText = 'PlainText',
+  FileUpload = 'FileUpload',
+  None = 'None',
 }

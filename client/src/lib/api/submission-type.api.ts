@@ -3,6 +3,7 @@ import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 
 export type SubmissionTypeResponseDto = components['schemas']['SubmissionTypeResponseDto'];
+export type SubmissionTypeEnum = SubmissionTypeResponseDto['type'];
 export type SubmissionTypeListResponse = SubmissionTypeResponseDto[];
 
 export async function getSubmissionTypes(): Promise<ApiResponse<SubmissionTypeListResponse>> {

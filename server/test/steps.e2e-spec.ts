@@ -106,13 +106,13 @@ describe('StepsController (e2e)', () => {
       type: GradingTypeEnum.NONE,
     });
     const submissionType1 = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.NONE,
+      type: SubmissionTypeEnum.None,
     });
     const submissionType2 = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.FILE,
+      type: SubmissionTypeEnum.FileUpload,
     });
     const submissionType3 = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.TEXT,
+      type: SubmissionTypeEnum.PlainText,
     });
 
     em.persist(teacher);

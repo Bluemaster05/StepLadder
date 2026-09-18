@@ -22,7 +22,7 @@ alter table "course_membership" add constraint "course_membership_role_check" ch
 create table "assignment" ("id" serial primary key, "title" varchar(50) not null, "due_date" timestamptz null, "created_at" timestamptz not null, "updated_at" timestamptz not null, "visable_to_students" boolean not null default false, "step_progression_mode" text not null default 'FREE', "course_id" int not null);
 alter table "assignment" add constraint "assignment_step_progression_mode_check" check ("step_progression_mode" in ('FREE', 'SEQUENTIAL'));
 
-create table "step" ("id" serial primary key, "step_html" text null, "points" int not null, "max_attempts" int not null, "order" int not null, "grading_file_name" varchar(255) null, "completion_criterion" text not null default 'MANUAL_CHECKOFF', "unlocked_attempts" int null, "created_at" timestamptz not null, "updated_at" timestamptz not null, "submission_type_id" int not null, "grading_type_id" int not null, "assignment_id" int not null);
+create table "step" ("id" serial primary key, "step_html" text null, "points" int not null, "max_attempts" int null, "order" int not null, "grading_file_name" varchar(255) null, "completion_criterion" text not null default 'MANUAL_CHECKOFF', "unlocked_attempts" int null, "created_at" timestamptz not null, "updated_at" timestamptz not null, "submission_type_id" int not null, "grading_type_id" int not null, "assignment_id" int not null);
 alter table "step" add constraint "step_completion_criterion_check" check ("completion_criterion" in ('MANUAL_CHECKOFF', 'FULL_POINTS', 'ATTEMPT_THRESHOLD'));
 
 create table "solution" ("id" serial primary key, "attempts" int not null default 0, "is_complete" boolean not null default false, "user_id" int not null, "step_id" int not null);

@@ -5,19 +5,29 @@ import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum
 
 export class SubmissionTypeSeeder extends Seeder {
   async run(em: EntityManager, context: Dictionary) {
-    context.codeSubmissionType = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.NONE,
+    context.noneSubmissionType = em.create(SubmissionType, {
+      type: SubmissionTypeEnum.None,
     });
-    context.fileSubmissionType = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.FILE,
+    context.fileUploadSubmissionType = em.create(SubmissionType, {
+      type: SubmissionTypeEnum.FileUpload,
     });
-    context.textSubmissionType = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.TEXT,
+    context.plainTextSubmissionType = em.create(SubmissionType, {
+      type: SubmissionTypeEnum.PlainText,
     });
+    context.richTextSubmissionType = em.create(SubmissionType, {
+      type: SubmissionTypeEnum.RichText,
+    });
+
+    // Aliases for any existing seeders
+    context.codeSubmissionType = context.noneSubmissionType;
+    context.fileSubmissionType = context.fileUploadSubmissionType;
+    context.textSubmissionType = context.plainTextSubmissionType;
+
     em.persist([
-      context.codeSubmissionType,
-      context.fileSubmissionType,
-      context.textSubmissionType,
+      context.noneSubmissionType,
+      context.fileUploadSubmissionType,
+      context.plainTextSubmissionType,
+      context.richTextSubmissionType,
     ]);
   }
 }

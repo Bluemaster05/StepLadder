@@ -3,6 +3,7 @@ import { SubmissionTypeResponseDto } from '../../submission-type/dto/submission-
 import { GradingTypeResponseDto } from '../../grading-type/dto/grading-type-response.dto';
 
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
+import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 
 export class StepResponseDto {
   @ApiProperty({
@@ -11,20 +12,28 @@ export class StepResponseDto {
   })
   id!: number;
   @ApiPropertyOptional({
-    description: 'The HTML content of the step',
+    description: 'The HTML or Rich Text content of the step',
     example: '<p>This is a sample step.</p>',
   })
   step_html?: string;
+  @ApiPropertyOptional({
+    description: 'The format of the step content (HTML or RICH_TEXT)',
+    example: StepContentTypeEnum.RICH_TEXT,
+    enum: StepContentTypeEnum,
+  })
+  contentType?: StepContentTypeEnum;
   @ApiProperty({
     description: 'The points awarded for completing the step',
     example: 10,
   })
   points!: number;
-  @ApiProperty({
-    description: 'The maximum number of attempts allowed for the step',
+  @ApiPropertyOptional({
+    description: 'The maximum number of attempts allowed for the step (null if unlimited)',
     example: 3,
+    type: Number,
+    nullable: true,
   })
-  max_attempts!: number;
+  max_attempts?: number | null;
   @ApiProperty({
     description: 'The order of the step in the assignment',
     example: 1,

@@ -1,0 +1,511 @@
+/* ========================================================= */
+/* Create Step Modal Styles                                  */
+/* Strict adherence to DESIGNSPEC.md (CSS variables, 0 radius)*/
+/* ========================================================= */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow-y: auto;
+}
+
+.modalContainer {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  position: relative;
+  padding: 36px 40px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* Custom scrollbar for modal */
+.modalContainer::-webkit-scrollbar {
+  width: 6px;
+}
+
+.modalContainer::-webkit-scrollbar-track {
+  background: var(--color-surface);
+}
+
+.modalContainer::-webkit-scrollbar-thumb {
+  background: var(--color-header-line);
+}
+
+.modalContainer::-webkit-scrollbar-thumb:hover {
+  background: var(--color-accent);
+}
+
+/* Close button (top right) */
+.closeButton {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+  border-radius: 0;
+}
+
+.closeButton:hover {
+  color: var(--color-text);
+}
+
+/* Title row with horizontal underline */
+.titleRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 28px;
+  padding-right: 32px;
+}
+
+.modalTitle {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: clamp(22px, 2.5vw, 28px);
+  font-weight: 400;
+  color: var(--color-text);
+  margin: 0;
+  white-space: nowrap;
+  letter-spacing: -0.5px;
+}
+
+.titleLine {
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-header-line);
+  margin-left: 16px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Form Grid Rows */
+.formRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.formRowTwoCol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.requiredStar {
+  color: #E1779A;
+  margin-left: 4px;
+}
+
+.input,
+.select {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-header-line);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  padding: 8px 12px;
+  outline: none;
+  width: 100%;
+  transition: border-color 0.15s ease;
+}
+
+.input:focus,
+.select:focus {
+  border-color: var(--color-accent);
+}
+
+.select {
+  cursor: pointer;
+}
+
+.attemptsToggleWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.checkboxLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkbox {
+  accent-color: var(--color-accent);
+  width: 15px;
+  height: 15px;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.unlimitedAttemptsHint {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext);
+  font-style: italic;
+  padding-top: 2px;
+}
+
+.fileInputWrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fileSelectBtn {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 7px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.fileSelectBtn:hover {
+  border-color: var(--color-accent);
+}
+
+.fileNameDisplay {
+  font-size: 12px;
+  color: var(--color-subtext);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+
+/* Content Type Switcher (Rich Text vs Full-Page HTML) */
+.contentTypeToggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 4px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-header-line);
+  padding: 2px;
+  width: fit-content;
+}
+
+.contentTypeBtn {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-subtext);
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.contentTypeBtn:hover:not(.contentTypeBtnActive) {
+  color: var(--color-text);
+}
+
+.contentTypeBtnActive {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  font-weight: 600;
+}
+
+.htmlUploadSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.htmlUploadBox {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-header-line);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.htmlUploadActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.htmlUploadBtn {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 7px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.htmlUploadBtn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.uploadedFileTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-accent);
+  padding: 4px 10px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-text);
+}
+
+.uploadedFileName {
+  font-weight: 500;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clearFileBtn {
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+
+.clearFileBtn:hover {
+  color: #E1779A;
+}
+
+.htmlUploadPrompt {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.htmlRawToggleBtn {
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+  align-self: flex-start;
+  transition: color 0.15s ease;
+}
+
+.htmlRawToggleBtn:hover {
+  color: var(--color-text);
+}
+
+.rawHtmlContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.htmlTextarea {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-header-line);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: var(--font-code);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  min-height: 120px;
+  resize: vertical;
+  outline: none;
+  width: 100%;
+  transition: border-color 0.15s ease;
+}
+
+.htmlTextarea:focus {
+  border-color: var(--color-accent);
+}
+
+/* Live Preview Container */
+.htmlPreviewContainer {
+  border: 1px solid var(--color-header-line);
+  background-color: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+}
+
+.htmlPreviewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-header-line);
+}
+
+.htmlPreviewTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.htmlPreviewBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--color-subtext);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-header-line);
+  padding: 2px 6px;
+}
+
+.htmlPreviewBody {
+  width: 100%;
+}
+
+/* Error message banner */
+.errorMessage {
+  background-color: rgba(225, 119, 154, 0.15);
+  border-left: 3px solid #E1779A;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  padding: 10px 14px;
+}
+
+/* Modal Actions (Cancel & Create) */
+.modalActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-header-line);
+}
+
+.cancelButton {
+  background: transparent;
+  color: var(--color-subtext);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 9px 20px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cancelButton:hover {
+  color: var(--color-text);
+  border-color: var(--color-text);
+}
+
+.createButton {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 24px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.createButton:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.createButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .modalContainer {
+    padding: 24px 20px;
+  }
+
+  .formRow,
+  .formRowTwoCol {
+    grid-template-columns: 1fr;
+  }
+}

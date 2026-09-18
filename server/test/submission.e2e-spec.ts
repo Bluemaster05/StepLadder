@@ -95,13 +95,16 @@ describe('SubmissionsController (e2e)', () => {
     });
     const noneType = em.create(GradingType, { type: GradingTypeEnum.NONE });
     const fileSubmissionType = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.FILE,
+      type: SubmissionTypeEnum.FileUpload,
     });
     const textSubmissionType = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.TEXT,
+      type: SubmissionTypeEnum.PlainText,
+    });
+    const richTextSubmissionType = em.create(SubmissionType, {
+      type: SubmissionTypeEnum.RichText,
     });
     const noneSubmissionType = em.create(SubmissionType, {
-      type: SubmissionTypeEnum.NONE,
+      type: SubmissionTypeEnum.None,
     });
 
     em.persist([
@@ -272,7 +275,7 @@ describe('SubmissionsController (e2e)', () => {
       )
       .field(
         'submission_type_id',
-        (await em.findOne(SubmissionType, { type: SubmissionTypeEnum.TEXT }))!
+        (await em.findOne(SubmissionType, { type: SubmissionTypeEnum.PlainText }))!
           .id,
       )
       .expect(201);

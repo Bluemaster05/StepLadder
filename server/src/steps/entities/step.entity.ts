@@ -12,11 +12,15 @@ import { GradingType } from '../../grading-type/entities/grading-type.entity';
 import { SubmissionType } from '../../submission-type/entities/submission-type.entity';
 import { Solution } from '../../submissions/entities/solution.entity';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
+import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 
 @Entity()
 export class Step {
   @PrimaryKey()
   id!: number;
+
+  @Enum(() => StepContentTypeEnum)
+  contentType?: StepContentTypeEnum = StepContentTypeEnum.RICH_TEXT;
 
   @Property({ type: 'text', nullable: true })
   step_html?: string;
@@ -24,8 +28,8 @@ export class Step {
   @Property()
   points!: number;
 
-  @Property()
-  max_attempts!: number;
+  @Property({ nullable: true })
+  max_attempts?: number | null;
 
   @Property()
   order!: number;

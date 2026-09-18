@@ -17,5 +17,11 @@ This is a full-stack web application that allows students to submit and view ass
 # TypeScript Rules
 - Never use `as any` for type assertions. Always use proper type casting or type guards.
 
+# Database Management Rules
+- Never create or use manual/ad-hoc database manipulation scripts (e.g. standalone scripts in `src/scripts` that connect directly to PostgreSQL to run manual DDL/DML queries).
+- Always use MikroORM's built-in systems for database schema changes and data seeding:
+  - **Migrations**: Generate migrations using MikroORM CLI (`yarn mikro-orm migration:create`), review/edit the generated migration file, and apply via MikroORM (`yarn mikro-orm migration:up`).
+  - **Seeders**: Use MikroORM seeders (`yarn db:seed` / `yarn db:seed:fresh` / `mikro-orm seeder:run`) located in `src/seeders/` for populating and seeding reference/initial data.
+
 # Common Issues
 - Api client gives error for url string. Or type errors on data from the api client: make sure that the schema.d.ts files is up to date from the server. Run `yarn openapi:generate` in the client project to update the schema. This requires the backend project to be running.

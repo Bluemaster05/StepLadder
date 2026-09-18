@@ -10,6 +10,7 @@ import {
 } from 'class-validator';
 import { type Express } from 'express';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
+import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 
 export class CreateStepDto {
   @ApiProperty({
@@ -20,12 +21,21 @@ export class CreateStepDto {
   title!: string;
 
   @ApiPropertyOptional({
-    description: 'The HTML content of the step',
+    description: 'The HTML or Rich Text content of the step',
     example: '<p>This is the introduction step.</p>',
   })
   @IsString()
   @IsOptional()
   step_html?: string;
+
+  @ApiPropertyOptional({
+    description: 'The content format of the step (HTML or RICH_TEXT)',
+    example: StepContentTypeEnum.RICH_TEXT,
+    enum: StepContentTypeEnum,
+  })
+  @IsEnum(StepContentTypeEnum)
+  @IsOptional()
+  content_type?: StepContentTypeEnum;
 
   @ApiProperty({
     description: 'The points for the step',
@@ -35,21 +45,25 @@ export class CreateStepDto {
   @IsNumber()
   points!: number;
 
-  @ApiProperty({
-    description: 'The maximum number of attempts for the step',
+  @ApiPropertyOptional({
+    description: 'The maximum number of attempts for the step (null or omitted for unlimited)',
     example: 3,
+    type: Number,
+    nullable: true,
   })
   @Type(() => Number)
   @IsInt()
-  max_attempts!: number;
+  @IsOptional()
+  max_attempts?: number | null;
 
-  @ApiProperty({
-    description: 'The order of the step in the assignment',
+  @ApiPropertyOptional({
+    description: 'The order of the step in the assignment (defaults to next order)',
     example: 1,
   })
   @Type(() => Number)
   @IsInt()
-  order!: number;
+  @IsOptional()
+  order?: number;
 
   @ApiPropertyOptional({
     description: 'The name of the grading file',

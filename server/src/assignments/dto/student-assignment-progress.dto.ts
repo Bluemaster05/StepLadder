@@ -49,8 +49,8 @@ export class StudentStepDetailDto {
   @ApiProperty({ description: 'Points for this step', example: 10 })
   points!: number;
 
-  @ApiProperty({ description: 'Max attempts allowed', example: 5 })
-  max_attempts!: number;
+  @ApiPropertyOptional({ description: 'Max attempts allowed (null if unlimited)', example: 5, type: Number, nullable: true })
+  max_attempts?: number | null;
 
   @ApiPropertyOptional({
     description: 'HTML content or instructions for the step',

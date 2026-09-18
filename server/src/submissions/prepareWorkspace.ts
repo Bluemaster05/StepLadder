@@ -21,7 +21,10 @@ export async function prepareWorkspace(
   await fs.mkdir(teachersDir, { recursive: true });
   await fs.mkdir(outDir, { recursive: true });
 
-  if (type === SubmissionTypeEnum.TEXT) {
+  if (
+    type === SubmissionTypeEnum.PlainText ||
+    type === SubmissionTypeEnum.RichText
+  ) {
     await fs.writeFile(path.join(studentDir, 'answer.txt'), content);
   }
 
@@ -44,7 +47,7 @@ export async function prepareWorkspace(
     }
   };
 
-  if (type === SubmissionTypeEnum.FILE) {
+  if (type === SubmissionTypeEnum.FileUpload) {
     await createReadStream(path.join(__dirname, '../../submissions', content))
       .pipe(unzipper.Extract({ path: studentDir })) // PLEASE COME BACK AND PROTECT FROM ZIP SLIP
       .promise();

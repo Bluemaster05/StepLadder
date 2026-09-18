@@ -10,6 +10,16 @@
     "openapi:generate": "openapi-typescript http://localhost:4000/api-json -o src/lib/api/client-settings/schema.d.ts"
   },
   "dependencies": {
+    "@tiptap/core": "^3.31.3",
+    "@tiptap/extension-image": "^3.31.3",
+    "@tiptap/extension-link": "^3.31.3",
+    "@tiptap/extension-placeholder": "^3.31.3",
+    "@tiptap/extension-task-item": "^3.31.3",
+    "@tiptap/extension-task-list": "^3.31.3",
+    "@tiptap/extension-underline": "^3.31.3",
+    "@tiptap/pm": "^3.31.3",
+    "@tiptap/react": "^3.31.3",
+    "@tiptap/starter-kit": "^3.31.3",
     "next": "16.3.3",
     "openapi-fetch": "^0.17.0",
     "openapi-react-query": "^0.5.4",

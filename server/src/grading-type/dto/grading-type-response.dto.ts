@@ -1,5 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { SubmissionTypeEnum } from '../../submission-type/enums/SubmissionType.enum';
 import { GradingTypeEnum } from '../enums/gradingType.enum';
 
 export class GradingTypeResponseDto {

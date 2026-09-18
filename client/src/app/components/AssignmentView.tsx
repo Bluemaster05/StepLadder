@@ -12,10 +12,20 @@ import {
   updateStep,
   StepResponseDto,
   StepProgressInfoDto,
+  type StepContentType,
 } from '@/lib/api/steps.api';
+import type { SubmissionTypeEnum } from '@/lib/api/submission-type.api';
 import { getProfile } from '@/lib/api/auth.api';
 import { createSubmission } from '@/lib/api/submissions.api';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
+import {
+  RichTextEditor,
+  RichTextViewer,
+  type JSONContent,
+} from '@/app/components/rich-text';
+import { HtmlViewer } from '@/app/components/html-viewer';
+import { PlainTextEditor } from '@/app/components/plain-text';
+import { CreateStepModal } from '@/app/components/CreateStepModal';
 
 interface StepDisplayItem extends StepResponseDto {
   title?: string;
@@ -27,8 +37,43 @@ interface StepDisplayItem extends StepResponseDto {
 interface StepEditDraft {
   title: string;
   points: number;
-  max_attempts: number;
+  limitAttempts: boolean;
+  max_attempts: number | null;
   step_html: string;
+  contentType: StepContentType;
+  step_json: JSONContent | null;
+}
+
+function isTipTapJson(content?: string | null): boolean {
+  if (!content) return false;
+  const trimmed = content.trim();
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return false;
+  try {
+    const parsed = JSON.parse(trimmed);
+    return Boolean(parsed && typeof parsed === 'object' && parsed.type === 'doc');
+  } catch {
+    return false;
+  }
+}
+
+function getStepSubmissionTypeName(step: StepDisplayItem): SubmissionTypeEnum {
+  const typeStr = step.submissionType?.type?.toLowerCase();
+  if (typeStr === 'richtext') return 'RichText';
+  if (typeStr === 'plaintext') return 'PlainText';
+  if (typeStr === 'none') return 'None';
+  if (typeStr === 'fileupload' || typeStr === 'file') return 'FileUpload';
+
+  // Fallback by ID if type relation is unpopulated:
+  // 1 = None, 2 = FileUpload, 3 = PlainText, 4 = RichText
+  const subId =
+    step.submissionType?.id ??
+    (step as unknown as { submission_type_id?: number }).submission_type_id;
+  if (subId === 1) return 'None';
+  if (subId === 2) return 'FileUpload';
+  if (subId === 3) return 'PlainText';
+  if (subId === 4) return 'RichText';
+
+  return 'FileUpload';
 }
 
 interface AssignmentViewProps {
@@ -135,8 +180,11 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
   const [editDraft, setEditDraft] = useState<StepEditDraft>({
     title: '',
     points: 10,
+    limitAttempts: false,
     max_attempts: 3,
     step_html: '',
+    contentType: 'RICH_TEXT',
+    step_json: null,
   });
   const [savingStepId, setSavingStepId] = useState<number | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
@@ -150,6 +198,14 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
   const [feedbacks, setFeedbacks] = useState<
     Record<number, { success: boolean; message: string }>
   >({});
+
+  // Per-step rich text submission drafts (JSONContent)
+  const [richTextSubmissions, setRichTextSubmissions] = useState<Record<number, JSONContent>>({});
+  // Per-step plain text submission drafts
+  const [plainTextSubmissions, setPlainTextSubmissions] = useState<Record<number, string>>({});
+
+  // Create Step Modal State
+  const [isCreateStepModalOpen, setIsCreateStepModalOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -223,6 +279,16 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
     }
   }, [assignmentId, roleOverride, pathname]);
 
+  const handleStepCreated = useCallback(
+    (newStep: StepResponseDto) => {
+      loadData();
+      setExpandedStepIds((prev) => new Set([...prev, newStep.id]));
+    },
+    [loadData]
+  );
+
+  const nextOrder = steps.length > 0 ? Math.max(...steps.map((s) => s.order)) + 1 : 1;
+
   useEffect(() => {
     loadData();
   }, [loadData]);
@@ -253,11 +319,25 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
     setExpandedStepIds((prev) => new Set([...prev, step.id]));
     setEditingStepId(step.id);
     setEditError(null);
+    const isHtml =
+      step.contentType === 'HTML' ||
+      (!step.contentType && !isTipTapJson(step.step_html));
+    let initialJson: JSONContent | null = null;
+    if (!isHtml && step.step_html) {
+      try {
+        initialJson = JSON.parse(step.step_html.trim());
+      } catch {
+        initialJson = null;
+      }
+    }
     setEditDraft({
       title: step.title || `Step ${step.order}`,
       points: step.points ?? 10,
+      limitAttempts: step.max_attempts != null,
       max_attempts: step.max_attempts ?? 3,
       step_html: step.step_html || '',
+      contentType: isHtml ? 'HTML' : 'RICH_TEXT',
+      step_json: initialJson,
     });
   };
 
@@ -266,19 +346,48 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
     setEditError(null);
   };
 
+  const handleEditHtmlFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result;
+      if (typeof text === 'string') {
+        setEditDraft((d) => ({ ...d, step_html: text }));
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
   const handleSaveStep = async (stepId: number) => {
     try {
       setSavingStepId(stepId);
       setEditError(null);
 
-      const rawHtml = editDraft.step_html.trim();
-      const finalHtml = rawHtml.startsWith('<') ? rawHtml : markdownToHtml(rawHtml);
+      let finalContent: string;
+      if (editDraft.contentType === 'RICH_TEXT') {
+        finalContent = JSON.stringify(
+          editDraft.step_json ?? {
+            type: 'doc',
+            content: [{ type: 'paragraph' }],
+          }
+        );
+      } else {
+        finalContent = editDraft.step_html;
+      }
+
+      const finalMaxAttempts = editDraft.limitAttempts
+        ? Number(editDraft.max_attempts) || 1
+        : null;
 
       const res = await updateStep(stepId, {
         title: editDraft.title.trim() || undefined,
         points: Number(editDraft.points) || 10,
-        max_attempts: Number(editDraft.max_attempts) || 3,
-        step_html: finalHtml,
+        max_attempts: finalMaxAttempts,
+        step_html: finalContent,
+        content_type: editDraft.contentType,
       });
 
       if (res.success) {
@@ -289,8 +398,9 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                 ...s,
                 title: editDraft.title.trim(),
                 points: Number(editDraft.points) || 10,
-                max_attempts: Number(editDraft.max_attempts) || 3,
-                step_html: finalHtml,
+                max_attempts: finalMaxAttempts,
+                step_html: finalContent,
+                contentType: editDraft.contentType,
               };
             }
             return s;
@@ -317,6 +427,136 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
     });
   };
 
+  const handleSubmitRichText = async (step: StepDisplayItem, isTestOnly = false) => {
+    const jsonContent = richTextSubmissions[step.id];
+    if (!jsonContent || !jsonContent.content || jsonContent.content.length === 0) {
+      setFeedbacks((prev) => ({
+        ...prev,
+        [step.id]: {
+          success: false,
+          message: 'Please enter content for your rich text submission.',
+        },
+      }));
+      return;
+    }
+
+    const isCheckoff = step.gradingType?.type === 'CHECKOFF';
+
+    try {
+      setSubmittingStepId(step.id);
+      setFeedbacks((prev) => {
+        const next = { ...prev };
+        delete next[step.id];
+        return next;
+      });
+
+      const res = await createSubmission({
+        step_id: step.id,
+        content: isTestOnly ? 'TEST_RUN' : JSON.stringify(jsonContent),
+      });
+
+      if (res.success) {
+        setFeedbacks((prev) => ({
+          ...prev,
+          [step.id]: {
+            success: true,
+            message: isTestOnly
+              ? 'Test execution completed successfully!'
+              : isCheckoff
+              ? 'Checkoff request submitted successfully! An instructor will review your work.'
+              : 'Rich text submission sent successfully!',
+          },
+        }));
+        await loadData();
+      } else {
+        setFeedbacks((prev) => ({
+          ...prev,
+          [step.id]: {
+            success: false,
+            message: res.error?.message ?? 'Failed to submit rich text solution.',
+          },
+        }));
+      }
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'An unexpected error occurred while submitting.';
+      setFeedbacks((prev) => ({
+        ...prev,
+        [step.id]: {
+          success: false,
+          message,
+        },
+      }));
+    } finally {
+      setSubmittingStepId(null);
+    }
+  };
+
+  const handleSubmitPlainText = async (step: StepDisplayItem, isTestOnly = false) => {
+    const text = plainTextSubmissions[step.id]?.trim();
+    if (!text) {
+      setFeedbacks((prev) => ({
+        ...prev,
+        [step.id]: {
+          success: false,
+          message: 'Please enter content for your plain text submission.',
+        },
+      }));
+      return;
+    }
+
+    const isCheckoff = step.gradingType?.type === 'CHECKOFF';
+
+    try {
+      setSubmittingStepId(step.id);
+      setFeedbacks((prev) => {
+        const next = { ...prev };
+        delete next[step.id];
+        return next;
+      });
+
+      const res = await createSubmission({
+        step_id: step.id,
+        content: isTestOnly ? 'TEST_RUN' : text,
+      });
+
+      if (res.success) {
+        setFeedbacks((prev) => ({
+          ...prev,
+          [step.id]: {
+            success: true,
+            message: isTestOnly
+              ? 'Test execution completed successfully!'
+              : isCheckoff
+              ? 'Checkoff request submitted successfully! An instructor will review your work.'
+              : 'Plain text submission sent successfully!',
+          },
+        }));
+        await loadData();
+      } else {
+        setFeedbacks((prev) => ({
+          ...prev,
+          [step.id]: {
+            success: false,
+            message: res.error?.message ?? 'Failed to submit plain text solution.',
+          },
+        }));
+      }
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'An unexpected error occurred while submitting.';
+      setFeedbacks((prev) => ({
+        ...prev,
+        [step.id]: {
+          success: false,
+          message,
+        },
+      }));
+    } finally {
+      setSubmittingStepId(null);
+    }
+  };
+
   const handleSubmitStep = async (step: StepDisplayItem, isTestOnly = false) => {
     const file = codeFiles[step.id];
     if (!file) {
@@ -330,6 +570,8 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
       return;
     }
 
+    const isCheckoff = step.gradingType?.type === 'CHECKOFF';
+
     try {
       setSubmittingStepId(step.id);
       setFeedbacks((prev) => {
@@ -341,7 +583,11 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
       const res = await createSubmission(
         {
           step_id: step.id,
-          content: isTestOnly ? 'TEST_RUN' : 'OFFICIAL_SUBMISSION',
+          content: isTestOnly
+            ? 'TEST_RUN'
+            : isCheckoff
+            ? 'CHECKOFF_REQUEST'
+            : 'OFFICIAL_SUBMISSION',
         },
         file,
       );
@@ -353,6 +599,8 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
             success: true,
             message: isTestOnly
               ? 'Test execution completed successfully!'
+              : isCheckoff
+              ? 'Checkoff request submitted successfully! An instructor will review your work.'
               : 'Step submitted successfully! Your submission is being evaluated.',
           },
         }));
@@ -466,14 +714,51 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
       </div>
 
       {/* Steps List Heading */}
-      <h2 className={styles.stepsSectionTitle}>Steps</h2>
+      <div className={styles.stepsSectionHeader}>
+        <h2 className={styles.stepsSectionTitle}>Steps</h2>
+        {isTeacher && (
+          <button
+            type="button"
+            className={styles.addStepSecondaryBtn}
+            onClick={() => setIsCreateStepModalOpen(true)}
+            title="Add a new step"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>Add Step</span>
+          </button>
+        )}
+      </div>
 
       {/* Steps List */}
       <div className={styles.stepsList}>
         {loading ? (
           <div className={styles.emptyState}>Loading assignment steps...</div>
         ) : steps.length === 0 ? (
-          <div className={styles.emptyState}>No steps for this assignment yet.</div>
+          <div className={styles.emptyState}>
+            <p>No steps for this assignment yet.</p>
+            {isTeacher && (
+              <button
+                type="button"
+                className={styles.emptyStateCreateBtn}
+                onClick={() => setIsCreateStepModalOpen(true)}
+              >
+                Create First Step
+              </button>
+            )}
+          </div>
         ) : (
           steps.map((step) => {
             const isExpanded = expandedStepIds.has(step.id);
@@ -573,7 +858,7 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                     {isEditMode && !isEditingThisStep && (
                       <button
                         type="button"
-                        className={styles.editStepBtn}
+                        className={styles.stepEditBtn}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleStartEditStep(step);
@@ -613,11 +898,14 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                           </div>
                         )}
 
-                        <div className={styles.editFieldsRow}>
+                        <div className={styles.editFormGrid}>
                           <div className={styles.editFieldGroup}>
-                            <label htmlFor={`edit-title-${step.id}`}>Step Title</label>
+                            <label className={styles.editLabel} htmlFor={`edit-title-${step.id}`}>
+                              Step Title
+                            </label>
                             <input
                               id={`edit-title-${step.id}`}
+                              className={styles.editInput}
                               type="text"
                               value={editDraft.title}
                               onChange={(e) =>
@@ -627,10 +915,13 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                             />
                           </div>
 
-                          <div className={styles.editFieldGroupSmall}>
-                            <label htmlFor={`edit-pts-${step.id}`}>Points</label>
+                          <div className={styles.editFieldGroup}>
+                            <label className={styles.editLabel} htmlFor={`edit-pts-${step.id}`}>
+                              Points
+                            </label>
                             <input
                               id={`edit-pts-${step.id}`}
+                              className={styles.editInput}
                               type="number"
                               min="0"
                               value={editDraft.points}
@@ -643,42 +934,178 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                             />
                           </div>
 
-                          <div className={styles.editFieldGroupSmall}>
-                            <label htmlFor={`edit-attempts-${step.id}`}>Max Attempts</label>
-                            <input
-                              id={`edit-attempts-${step.id}`}
-                              type="number"
-                              min="1"
-                              value={editDraft.max_attempts}
-                              onChange={(e) =>
-                                setEditDraft((d) => ({
-                                  ...d,
-                                  max_attempts: Number(e.target.value),
-                                }))
-                              }
-                            />
+                          <div className={styles.editFieldGroup}>
+                            <label className={styles.editLabel}>
+                              Attempt Limits
+                            </label>
+                            <div className={styles.attemptsToggleWrapper}>
+                              <label className={styles.checkboxLabel}>
+                                <input
+                                  type="checkbox"
+                                  className={styles.checkbox}
+                                  checked={editDraft.limitAttempts}
+                                  onChange={(e) =>
+                                    setEditDraft((d) => ({
+                                      ...d,
+                                      limitAttempts: e.target.checked,
+                                    }))
+                                  }
+                                />
+                                <span>Limit number of attempts</span>
+                              </label>
+                              {editDraft.limitAttempts ? (
+                                <input
+                                  id={`edit-attempts-${step.id}`}
+                                  className={styles.editInput}
+                                  type="number"
+                                  min="1"
+                                  required
+                                  value={editDraft.max_attempts ?? 3}
+                                  onChange={(e) =>
+                                    setEditDraft((d) => ({
+                                      ...d,
+                                      max_attempts: Number(e.target.value),
+                                    }))
+                                  }
+                                />
+                              ) : (
+                                <span className={styles.unlimitedAttemptsHint}>
+                                  Unlimited attempts allowed
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
 
                         <div className={styles.editFieldGroup}>
-                          <label htmlFor={`edit-html-${step.id}`}>
-                            Instructions (Markdown or HTML supported)
-                          </label>
-                          <textarea
-                            id={`edit-html-${step.id}`}
-                            rows={8}
-                            value={editDraft.step_html}
-                            onChange={(e) =>
-                              setEditDraft((d) => ({ ...d, step_html: e.target.value }))
-                            }
-                            placeholder="Type markdown or HTML instructions for students..."
-                          />
+                          <label className={styles.editLabel}>Instructions Format</label>
+                          <div className={styles.contentTypeToggle} role="tablist" aria-label="Instructions format">
+                            <button
+                              type="button"
+                              className={`${styles.contentTypeBtn} ${
+                                editDraft.contentType === 'RICH_TEXT'
+                                  ? styles.contentTypeBtnActive
+                                  : ''
+                              }`}
+                              onClick={() =>
+                                setEditDraft((d) => ({ ...d, contentType: 'RICH_TEXT' }))
+                              }
+                              role="tab"
+                              aria-selected={editDraft.contentType === 'RICH_TEXT'}
+                            >
+                              Rich Text (TipTap JSON)
+                            </button>
+                            <button
+                              type="button"
+                              className={`${styles.contentTypeBtn} ${
+                                editDraft.contentType === 'HTML'
+                                  ? styles.contentTypeBtnActive
+                                  : ''
+                              }`}
+                              onClick={() =>
+                                setEditDraft((d) => ({ ...d, contentType: 'HTML' }))
+                              }
+                              role="tab"
+                              aria-selected={editDraft.contentType === 'HTML'}
+                            >
+                              Full-Page HTML
+                            </button>
+                          </div>
                         </div>
 
-                        <div className={styles.editFormActions}>
+                        {editDraft.contentType === 'RICH_TEXT' ? (
+                          <div className={styles.editFieldGroup}>
+                            <label className={styles.editLabel}>Instructions (Rich Text)</label>
+                            <RichTextEditor
+                              initialContent={editDraft.step_json ?? editDraft.step_html}
+                              onChange={(json) =>
+                                setEditDraft((d) => ({ ...d, step_json: json }))
+                              }
+                              placeholder="Type rich text instructions for students..."
+                              minHeight="200px"
+                              maxHeight="400px"
+                            />
+                          </div>
+                        ) : (
+                          <div className={styles.editFieldGroup}>
+                            <label className={styles.editLabel}>
+                              Instructions (Full-Page HTML)
+                            </label>
+                            <div className={styles.htmlUploadSection}>
+                              <div className={styles.htmlUploadBox}>
+                                <input
+                                  id={`edit-html-file-${step.id}`}
+                                  type="file"
+                                  accept=".html,.htm"
+                                  style={{ display: 'none' }}
+                                  onChange={handleEditHtmlFileUpload}
+                                />
+                                <div className={styles.htmlUploadActions}>
+                                  <button
+                                    type="button"
+                                    className={styles.htmlUploadBtn}
+                                    onClick={() =>
+                                      document.getElementById(`edit-html-file-${step.id}`)?.click()
+                                    }
+                                  >
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                      <polyline points="17 8 12 3 7 8" />
+                                      <line x1="12" y1="3" x2="12" y2="15" />
+                                    </svg>
+                                    <span>Upload / Replace HTML File</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className={styles.editFieldGroup}>
+                                <label className={styles.editLabel} htmlFor={`edit-html-${step.id}`}>
+                                  Raw HTML / Markdown Code
+                                </label>
+                                <textarea
+                                  id={`edit-html-${step.id}`}
+                                  className={styles.editTextarea}
+                                  rows={6}
+                                  value={editDraft.step_html}
+                                  onChange={(e) =>
+                                    setEditDraft((d) => ({
+                                      ...d,
+                                      step_html: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Type HTML document or raw markdown for students..."
+                                />
+                              </div>
+
+                              {/* Live preview for teacher */}
+                              <div className={styles.htmlPreviewContainer}>
+                                <div className={styles.htmlPreviewHeader}>
+                                  <div className={styles.htmlPreviewTitle}>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                      <circle cx="12" cy="12" r="3" />
+                                    </svg>
+                                    <span>Live Preview (Student View)</span>
+                                  </div>
+                                  <span className={styles.htmlPreviewBadge}>Isolated Frame</span>
+                                </div>
+                                <div className={styles.htmlPreviewBody}>
+                                  <HtmlViewer
+                                    html={editDraft.step_html}
+                                    fallbackText="Upload an HTML file or enter code to preview."
+                                    minHeight="200px"
+                                    maxHeight="360px"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className={styles.editActionsRow}>
                           <button
                             type="button"
-                            className={styles.cancelBtn}
+                            className={styles.cancelStepBtn}
                             onClick={handleCancelEditStep}
                             disabled={savingStepId === step.id}
                           >
@@ -686,7 +1113,7 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                           </button>
                           <button
                             type="button"
-                            className={styles.saveBtn}
+                            className={styles.saveStepBtn}
                             onClick={() => handleSaveStep(step.id)}
                             disabled={savingStepId === step.id}
                           >
@@ -698,104 +1125,330 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                       <>
                         {/* Instructions Content */}
                         <div className={styles.instructionsWrapper}>
-                          <div
-                            className={styles.stepHtmlContent}
-                            dangerouslySetInnerHTML={{
-                              __html: step.step_html
-                                ? (step.step_html.startsWith('<')
-                                    ? step.step_html
-                                    : markdownToHtml(step.step_html))
-                                : '<p>Complete the instructions and submit your work below.</p>',
-                            }}
-                          />
-                        </div>
-
-                        {/* Step Submissions / Upload Area */}
-                        <div className={styles.submissionArea}>
-                          <h3 className={styles.submissionAreaTitle}>Submit Solution</h3>
-
-                          {feedbacks[step.id] && (
-                            <div
-                              className={`${styles.feedbackAlert} ${
-                                feedbacks[step.id].success
-                                  ? styles.feedbackAlertSuccess
-                                  : styles.feedbackAlertError
-                              }`}
-                              role="alert"
-                            >
-                              {feedbacks[step.id].message}
-                            </div>
+                          {step.contentType === 'HTML' ||
+                          (!step.contentType && !isTipTapJson(step.step_html)) ? (
+                            <HtmlViewer
+                              html={step.step_html}
+                              fallbackText="Complete the instructions and submit your work below."
+                            />
+                          ) : (
+                            <RichTextViewer
+                              content={step.step_html}
+                              fallbackText="Complete the instructions and submit your work below."
+                            />
                           )}
-
-                          <div className={styles.uploadRow}>
-                            <label className={styles.fileInputLabel}>
-                              <input
-                                type="file"
-                                className={styles.fileInputHidden}
-                                onChange={(e) =>
-                                  handleFileSelect(
-                                    step.id,
-                                    e.target.files && e.target.files[0] ? e.target.files[0] : null,
-                                  )
-                                }
-                                disabled={submittingStepId === step.id}
-                              />
-                              <span className={styles.fileSelectButton}>
-                                <svg
-                                  width="16"
-                                  height="16"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                  <polyline points="17 8 12 3 7 8" />
-                                  <line x1="12" y1="3" x2="12" y2="15" />
-                                </svg>
-                                {codeFiles[step.id]
-                                  ? codeFiles[step.id]!.name
-                                  : 'Choose code file...'}
-                              </span>
-                            </label>
-
-                            <div className={styles.submissionButtons}>
-                              <button
-                                type="button"
-                                className={styles.testSolutionBtn}
-                                onClick={() => handleSubmitStep(step, true)}
-                                disabled={
-                                  submittingStepId === step.id || !codeFiles[step.id]
-                                }
-                              >
-                                {submittingStepId === step.id ? 'Running...' : 'Run Test'}
-                              </button>
-
-                              <button
-                                type="button"
-                                className={styles.submitSolutionBtn}
-                                onClick={() => handleSubmitStep(step, false)}
-                                disabled={
-                                  submittingStepId === step.id || !codeFiles[step.id]
-                                }
-                              >
-                                {submittingStepId === step.id
-                                  ? 'Submitting...'
-                                  : 'Submit Solution'}
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className={styles.attemptsInfoRow}>
-                            <span>Max attempts: {step.max_attempts ?? 3}</span>
-                            {step.points !== undefined && (
-                              <span>Worth: {step.points} points</span>
-                            )}
-                          </div>
                         </div>
+
+                        {/* Step Submissions Area */}
+                        {(() => {
+                          const subType = getStepSubmissionTypeName(step);
+
+                          if (subType === 'None') {
+                            return (
+                              <div className={styles.submissionArea}>
+                                <div className={styles.noSubmissionNotice}>
+                                  <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <circle cx="12" cy="12" r="10" />
+                                    <line x1="12" y1="8" x2="12" y2="12" />
+                                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                                  </svg>
+                                  <span>
+                                    No submission required for this step. Review instructions above and proceed to your next step.
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div className={styles.submissionArea}>
+                              <h3 className={styles.submissionAreaTitle}>Submit Solution</h3>
+
+                              {feedbacks[step.id] && (
+                                <div
+                                  className={`${styles.feedbackAlert} ${
+                                    feedbacks[step.id].success
+                                      ? styles.feedbackAlertSuccess
+                                      : styles.feedbackAlertError
+                                  }`}
+                                  role="alert"
+                                >
+                                  {feedbacks[step.id].message}
+                                </div>
+                              )}
+
+                              {subType === 'RichText' && (
+                                <div className={styles.richTextSubmitWrapper}>
+                                  <RichTextEditor
+                                    initialContent={richTextSubmissions[step.id]}
+                                    onChange={(json) =>
+                                      setRichTextSubmissions((prev) => ({
+                                        ...prev,
+                                        [step.id]: json,
+                                      }))
+                                    }
+                                    placeholder="Type or format your rich text answer here..."
+                                    minHeight="140px"
+                                    maxHeight="280px"
+                                  />
+                                  <div className={styles.richTextSubmitFooter}>
+                                    <div className={styles.attemptsInfoRow}>
+                                      <span>
+                                        {step.max_attempts != null
+                                          ? `Max attempts: ${step.max_attempts}`
+                                          : 'Unlimited attempts'}
+                                      </span>
+                                      {step.points !== undefined && (
+                                        <span>Worth: {step.points} points</span>
+                                      )}
+                                    </div>
+
+                                    {step.gradingType?.type !== 'NONE' ? (
+                                      <div className={styles.submissionButtons}>
+                                        {step.gradingType?.type === 'AUTOGRADE' && (
+                                          <button
+                                            type="button"
+                                            className={styles.testSolutionBtn}
+                                            onClick={() => handleSubmitRichText(step, true)}
+                                            disabled={
+                                              submittingStepId === step.id ||
+                                              !richTextSubmissions[step.id] ||
+                                              !richTextSubmissions[step.id].content ||
+                                              richTextSubmissions[step.id].content!.length === 0
+                                            }
+                                          >
+                                            {submittingStepId === step.id
+                                              ? 'Running...'
+                                              : 'Run Test'}
+                                          </button>
+                                        )}
+                                        <button
+                                          type="button"
+                                          className={
+                                            step.gradingType?.type === 'CHECKOFF'
+                                              ? styles.checkoffRequestBtn
+                                              : styles.submitSolutionBtn
+                                          }
+                                          onClick={() => handleSubmitRichText(step, false)}
+                                          disabled={
+                                            submittingStepId === step.id ||
+                                            !richTextSubmissions[step.id] ||
+                                            !richTextSubmissions[step.id].content ||
+                                            richTextSubmissions[step.id].content!.length === 0
+                                          }
+                                        >
+                                          {submittingStepId === step.id
+                                            ? 'Submitting...'
+                                            : step.gradingType?.type === 'CHECKOFF'
+                                            ? 'Request Checkoff'
+                                            : 'Submit Rich Text'}
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <span className={styles.notGradedNotice}>
+                                        This step is not graded.
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
+                              {subType === 'PlainText' && (
+                                <div className={styles.plainTextSubmitWrapper}>
+                                  <PlainTextEditor
+                                    value={plainTextSubmissions[step.id] ?? ''}
+                                    onChange={(text) =>
+                                      setPlainTextSubmissions((prev) => ({
+                                        ...prev,
+                                        [step.id]: text,
+                                      }))
+                                    }
+                                    placeholder="Type your plain text answer here..."
+                                    minHeight="140px"
+                                    maxHeight="280px"
+                                  />
+                                  <div className={styles.plainTextSubmitFooter}>
+                                    <div className={styles.attemptsInfoRow}>
+                                      <span>
+                                        {step.max_attempts != null
+                                          ? `Max attempts: ${step.max_attempts}`
+                                          : 'Unlimited attempts'}
+                                      </span>
+                                      {step.points !== undefined && (
+                                        <span>Worth: {step.points} points</span>
+                                      )}
+                                    </div>
+
+                                    {step.gradingType?.type !== 'NONE' ? (
+                                      <div className={styles.submissionButtons}>
+                                        {step.gradingType?.type === 'AUTOGRADE' && (
+                                          <button
+                                            type="button"
+                                            className={styles.testSolutionBtn}
+                                            onClick={() => handleSubmitPlainText(step, true)}
+                                            disabled={
+                                              submittingStepId === step.id ||
+                                              !plainTextSubmissions[step.id]?.trim()
+                                            }
+                                          >
+                                            {submittingStepId === step.id
+                                              ? 'Running...'
+                                              : 'Run Test'}
+                                          </button>
+                                        )}
+                                        <button
+                                          type="button"
+                                          className={
+                                            step.gradingType?.type === 'CHECKOFF'
+                                              ? styles.checkoffRequestBtn
+                                              : styles.submitSolutionBtn
+                                          }
+                                          onClick={() => handleSubmitPlainText(step, false)}
+                                          disabled={
+                                            submittingStepId === step.id ||
+                                            !plainTextSubmissions[step.id]?.trim()
+                                          }
+                                        >
+                                          {submittingStepId === step.id
+                                            ? 'Submitting...'
+                                            : step.gradingType?.type === 'CHECKOFF'
+                                            ? 'Request Checkoff'
+                                            : 'Submit Plain Text'}
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <span className={styles.notGradedNotice}>
+                                        This step is not graded.
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
+                              {subType === 'FileUpload' && (
+                                <>
+                                  <div className={styles.uploadRow}>
+                                    <div className={styles.fileInputGroup}>
+                                      <label className={styles.fileInputLabel}>
+                                        <input
+                                          type="file"
+                                          className={styles.fileInputHidden}
+                                          onChange={(e) =>
+                                            handleFileSelect(
+                                              step.id,
+                                              e.target.files && e.target.files[0]
+                                                ? e.target.files[0]
+                                                : null,
+                                            )
+                                          }
+                                          disabled={submittingStepId === step.id}
+                                        />
+                                        <span className={styles.fileSelectButton}>
+                                          <svg
+                                            width="16"
+                                            height="16"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                          >
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                            <polyline points="17 8 12 3 7 8" />
+                                            <line x1="12" y1="3" x2="12" y2="15" />
+                                          </svg>
+                                          <span>
+                                            {codeFiles[step.id]
+                                              ? codeFiles[step.id]!.name
+                                              : 'Choose code file...'}
+                                          </span>
+                                        </span>
+                                      </label>
+
+                                      {codeFiles[step.id] && (
+                                        <button
+                                          type="button"
+                                          className={styles.clearFileBtn}
+                                          onClick={() => handleFileSelect(step.id, null)}
+                                          title="Remove selected file"
+                                          aria-label="Remove selected file"
+                                        >
+                                          ✕
+                                        </button>
+                                      )}
+                                    </div>
+
+                                    {step.gradingType?.type !== 'NONE' && (
+                                      <div className={styles.submissionButtons}>
+                                        {step.gradingType?.type === 'AUTOGRADE' && (
+                                          <button
+                                            type="button"
+                                            className={styles.testSolutionBtn}
+                                            onClick={() => handleSubmitStep(step, true)}
+                                            disabled={
+                                              submittingStepId === step.id || !codeFiles[step.id]
+                                            }
+                                          >
+                                            {submittingStepId === step.id
+                                              ? 'Running...'
+                                              : 'Run Test'}
+                                          </button>
+                                        )}
+
+                                        <button
+                                          type="button"
+                                          className={
+                                            step.gradingType?.type === 'CHECKOFF'
+                                              ? styles.checkoffRequestBtn
+                                              : styles.submitSolutionBtn
+                                          }
+                                          onClick={() => handleSubmitStep(step, false)}
+                                          disabled={
+                                            submittingStepId === step.id || !codeFiles[step.id]
+                                          }
+                                        >
+                                          {submittingStepId === step.id
+                                            ? 'Submitting...'
+                                            : step.gradingType?.type === 'CHECKOFF'
+                                            ? 'Request Checkoff'
+                                            : 'Submit Solution'}
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <div className={styles.attemptsInfoRow}>
+                                    <span>
+                                      {step.max_attempts != null
+                                        ? `Max attempts: ${step.max_attempts}`
+                                        : 'Unlimited attempts'}
+                                    </span>
+                                    {step.points !== undefined && (
+                                      <span>Worth: {step.points} points</span>
+                                    )}
+                                    {step.gradingType?.type === 'NONE' && (
+                                      <span className={styles.notGradedNotice}>
+                                        This step is not graded.
+                                      </span>
+                                    )}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </>
                     )}
                   </div>
@@ -805,6 +1458,17 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
           })
         )}
       </div>
+
+      {/* Create Step Modal */}
+      {isTeacher && (
+        <CreateStepModal
+          isOpen={isCreateStepModalOpen}
+          onClose={() => setIsCreateStepModalOpen(false)}
+          assignmentId={assignmentId}
+          nextOrder={nextOrder}
+          onStepCreated={handleStepCreated}
+        />
+      )}
     </div>
   );
 }

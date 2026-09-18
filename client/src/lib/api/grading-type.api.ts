@@ -3,6 +3,7 @@ import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 
 export type GradingTypeResponseDto = components['schemas']['GradingTypeResponseDto'];
+export type GradingTypeEnum = GradingTypeResponseDto['type'];
 export type GradingTypeListResponse = GradingTypeResponseDto[];
 
 export async function getGradingTypes(): Promise<ApiResponse<GradingTypeListResponse>> {

@@ -1,0 +1,69 @@
+/* ========================================================= */
+/* HTML iframe Viewer Component Styles                       */
+/* Strict adherence to DESIGNSPEC.md (CSS variables, 0 radius)*/
+/* ========================================================= */
+
+.viewerContainer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: #FFFFFF;
+  border: 1px solid var(--color-header-line);
+  border-radius: 0;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.viewerContainer:hover {
+  border-color: var(--color-hover-border);
+}
+
+.viewerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-header-line);
+  user-select: none;
+}
+
+.viewerHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-subtext);
+}
+
+.iframeWrapper {
+  width: 100%;
+  position: relative;
+  background-color: #FFFFFF;
+  overflow: hidden;
+}
+
+.iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  background-color: #FFFFFF;
+}
+
+.emptyState {
+  padding: 32px 20px;
+  text-align: center;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-style: italic;
+  font-size: 13px;
+  background-color: var(--color-surface);
+}

@@ -23,6 +23,7 @@ import {
 } from './dto/step-progression-response.dto';
 import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
+import { StepContentTypeEnum } from './enums/stepContentType.enum';
 @Injectable()
 export class StepsService {
   constructor(
@@ -61,20 +62,30 @@ export class StepsService {
       );
     }
 
-    // Note for the future. Make sure that the order of steps is correctly managed within the assignment
-    // Additional note. Make sure that unlocked attempts is only set for steps that have a completion criterion requiring it
+    let order = createStepDto.order;
+    if (order === undefined || order === null) {
+      const existingSteps = await this.em.find(
+        Step,
+        { assignment: { id: assignment.id } },
+        { orderBy: { order: 'DESC' }, limit: 1 },
+      );
+      order = existingSteps.length > 0 ? existingSteps[0].order + 1 : 1;
+    }
+
     const step = this.em.create(Step, {
       step_html: createStepDto.step_html,
       points: createStepDto.points,
       gradingType,
       submissionType,
       assignment,
-      order: createStepDto.order,
-      max_attempts: createStepDto.max_attempts,
+      order,
+      max_attempts: createStepDto.max_attempts ?? null,
       completionCriterion:
         createStepDto.completion_criterion ??
         StepCompletionCriterionEnum.MANUAL_CHECKOFF,
       unlockedAttempts: createStepDto.unlocked_attempts ?? null,
+      contentType:
+        createStepDto.content_type ?? StepContentTypeEnum.RICH_TEXT,
     });
     this.em.persist(step);
     await this.em.flush();
@@ -103,7 +114,10 @@ export class StepsService {
       return await this.em.find(
         Step,
         { assignment: { id: assignmentId } },
-        { orderBy: { order: 'ASC' } },
+        {
+          orderBy: { order: 'ASC' },
+          populate: ['gradingType', 'submissionType'],
+        },
       );
     }
 
@@ -227,6 +241,7 @@ export class StepsService {
       assignment_id: _assignment_id,
       completion_criterion,
       unlocked_attempts,
+      content_type,
       title: _title,
       file: _file,
       ...scalarFields
@@ -238,6 +253,9 @@ export class StepsService {
       }),
       ...(unlocked_attempts !== undefined && {
         unlockedAttempts: unlocked_attempts,
+      }),
+      ...(content_type !== undefined && {
+        contentType: content_type,
       }),
     });
 

@@ -905,7 +905,7 @@ export interface components {
              * @description The name of the submission type
              * @enum {string}
              */
-            type: "TEXT" | "FILE" | "NONE";
+            type: "RichText" | "PlainText" | "FileUpload" | "None";
         };
         StudentStepSubmissionDto: {
             /**
@@ -956,10 +956,10 @@ export interface components {
              */
             points: number;
             /**
-             * @description Max attempts allowed
+             * @description Max attempts allowed (null if unlimited)
              * @example 5
              */
-            max_attempts: number;
+            max_attempts?: number | null;
             /** @description HTML content or instructions for the step */
             step_html?: string;
             /**
@@ -1088,25 +1088,31 @@ export interface components {
              */
             title: string;
             /**
-             * @description The HTML content of the step
+             * @description The HTML or Rich Text content of the step
              * @example <p>This is the introduction step.</p>
              */
             step_html?: string;
+            /**
+             * @description The content format of the step (HTML or RICH_TEXT)
+             * @example RICH_TEXT
+             * @enum {string}
+             */
+            content_type?: "HTML" | "RICH_TEXT";
             /**
              * @description The points for the step
              * @example 10
              */
             points: number;
             /**
-             * @description The maximum number of attempts for the step
+             * @description The maximum number of attempts for the step (null or omitted for unlimited)
              * @example 3
              */
-            max_attempts: number;
+            max_attempts?: number | null;
             /**
-             * @description The order of the step in the assignment
+             * @description The order of the step in the assignment (defaults to next order)
              * @example 1
              */
-            order: number;
+            order?: number;
             /**
              * @description The name of the grading file
              * @example grading.zip
@@ -1146,20 +1152,26 @@ export interface components {
              */
             id: number;
             /**
-             * @description The HTML content of the step
+             * @description The HTML or Rich Text content of the step
              * @example <p>This is a sample step.</p>
              */
             step_html?: string;
+            /**
+             * @description The format of the step content (HTML or RICH_TEXT)
+             * @example RICH_TEXT
+             * @enum {string}
+             */
+            contentType?: "HTML" | "RICH_TEXT";
             /**
              * @description The points awarded for completing the step
              * @example 10
              */
             points: number;
             /**
-             * @description The maximum number of attempts allowed for the step
+             * @description The maximum number of attempts allowed for the step (null if unlimited)
              * @example 3
              */
-            max_attempts: number;
+            max_attempts?: number | null;
             /**
              * @description The order of the step in the assignment
              * @example 1
@@ -1198,22 +1210,28 @@ export interface components {
              */
             title?: string;
             /**
-             * @description The HTML content of the step
+             * @description The HTML or Rich Text content of the step
              * @example <p>This is the introduction step.</p>
              */
             step_html?: string;
+            /**
+             * @description The content format of the step (HTML or RICH_TEXT)
+             * @example RICH_TEXT
+             * @enum {string}
+             */
+            content_type?: "HTML" | "RICH_TEXT";
             /**
              * @description The points for the step
              * @example 10
              */
             points?: number;
             /**
-             * @description The maximum number of attempts for the step
+             * @description The maximum number of attempts for the step (null or omitted for unlimited)
              * @example 3
              */
-            max_attempts?: number;
+            max_attempts?: number | null;
             /**
-             * @description The order of the step in the assignment
+             * @description The order of the step in the assignment (defaults to next order)
              * @example 1
              */
             order?: number;

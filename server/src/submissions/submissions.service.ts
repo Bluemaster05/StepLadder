@@ -75,7 +75,7 @@ export class SubmissionsService {
       }
     }
 
-    if (userPayload.role !== Role.PLATFORM_ADMIN) {
+    if (userPayload.role !== Role.PLATFORM_ADMIN && step.max_attempts != null) {
       if (!solution && step.max_attempts <= 0) {
         throw new ConflictException(
           `Solution for step id ${step.id} and user id ${user.id} has reached the maximum number of attempts`,
