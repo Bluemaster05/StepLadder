@@ -19,13 +19,13 @@
 - Invite Students 🔄
 - Assign Students to Courses (Standard Course Membership View) 🔄
 - Assign Students to TA a Course (Standard Course Membership View) ✅
-- Create Assignments 🔄
-- Create Assignment Steps 🔄
+- Create Assignments ✅
+- Create Assignment Steps ✅
 
 
 #### TA
 
-- View Courses (TA courses and Standard Student Courses) ❌
+- View Courses (TA courses and Standard Student Courses) ✅
 - View Student Submissions ❌
 - Check-off Steps ❌
 
@@ -34,7 +34,7 @@
 - View Courses ✅
 - View Assignments ✅
 - View Grades for Assignments and Steps ❌
-- Submit Steps ❌
+- Submit Steps ✅ / ❌ (Partially done, not complete)
     
 #### Platform Admin
 
@@ -70,7 +70,7 @@
 
 ### Submissions Pipeline
 
-- Plan how to redesign Teacher Code AutoGrading so that student code can be ran but also be safe so students can't change their grade or affect the enviorment. (This might be safe already but needs to be gone over) ❌
+- Plan how to redesign Teacher Code AutoGrading so that student code can be ran but also be safe so students can't change their grade or affect the enviorment. (This might be safe already but needs to be gone over) ✅
 
 ## Docs
 

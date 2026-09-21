@@ -15,6 +15,17 @@
 4. As a teacher, I want to be able to view the submissions for each assignment so that I can see what students have submitted.
 5. As a teacher, I want to be able to grade the submissions for each assignment so that I can provide feedback to students.
 6. As a teacher, I want to be able to view the grades for each assignment so that I can see how students are doing.
+7. As a teacher, I want to be able to view the statistics and progress of my students in each assignment.
+8. As a teacher, I want to be able to provide step content as HTML so I can fully control the appearance of my steps.
+9. As a teacher, I want to be able to provide step content as Rich Text so that I can easily create content for my steps.
+10. As a teacher, I want to be able to autograde code submissions so that I don't have to manually grade them and my students get instant feedback.
+11. As a teacher, I want to be able to run the autograding environment localally so I can test my grading files before publishing them to the website.
+12. As a teacher, I want to be able to control the autograding enviornment's internet access so I can control wether students can access the internet or not in their code.
+13. As a teacher, I want to see audit information for autograde runs so I can see if students had malicous code run in their code.
+14. As a teacher, I want to be able to make steps check-off so that TAs and I can manually check students progress.
+15. As a teacher, I want the option to show all steps or have steps unlock sequentially so that I can either let students see the whole assignment or have to advance one step at a time.
+16. As a teacher, I want to be able to edit steps so that I can make corrections or fixes.
+17. As a teacher, I want to be able to make overides per student in case I make an update that means a student deserves more attempts on a step now.
 
 ## Teaching Assistants (TA)
 
