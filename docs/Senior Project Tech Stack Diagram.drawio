@@ -1,0 +1,128 @@
+<mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36" version="29.6.5">
+  <diagram name="Page-1" id="GGVKPgx7tr-CF2dvbuif">
+    <mxGraphModel dx="1188" dy="619" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-1" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=23;" value="Backend" vertex="1">
+          <mxGeometry height="380" width="120" x="350" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-6" parent="kTqs-zDNMg1gyNOy_C9s-1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="NestJS" vertex="1">
+          <mxGeometry height="30" width="60" x="30" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-32" parent="kTqs-zDNMg1gyNOy_C9s-1" style="swimlane;whiteSpace=wrap;html=1;startSize=40;" value="Grading Queue Service" vertex="1">
+          <mxGeometry height="40" width="90" x="15" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-34" parent="kTqs-zDNMg1gyNOy_C9s-1" style="swimlane;whiteSpace=wrap;html=1;startSize=60;" value="Grading Worker Service" vertex="1">
+          <mxGeometry height="60" width="90" x="15" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-38" edge="1" parent="kTqs-zDNMg1gyNOy_C9s-1" source="kTqs-zDNMg1gyNOy_C9s-32" style="endArrow=classic;html=1;rounded=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="kTqs-zDNMg1gyNOy_C9s-34" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-70" y="250" as="sourcePoint" />
+            <mxPoint x="30" y="250" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-39" connectable="0" parent="kTqs-zDNMg1gyNOy_C9s-38" style="edgeLabel;resizable=0;html=1;;align=center;verticalAlign=middle;" value="Used By To talk to bullmq" vertex="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-2" parent="1" style="swimlane;whiteSpace=wrap;html=1;" value="Frontend" vertex="1">
+          <mxGeometry height="200" width="120" x="660" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-7" parent="kTqs-zDNMg1gyNOy_C9s-2" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="NextJS" vertex="1">
+          <mxGeometry height="30" width="60" x="30" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-3" edge="1" parent="1" source="kTqs-zDNMg1gyNOy_C9s-2" style="endArrow=classic;html=1;rounded=0;exitX=0;exitY=0.25;exitDx=0;exitDy=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <Array as="points" />
+            <mxPoint x="520" y="380" as="sourcePoint" />
+            <mxPoint x="470" y="150" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-4" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="470" y="170" as="sourcePoint" />
+            <mxPoint x="660" y="170" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-5" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="OpenApi-fetch" vertex="1">
+          <mxGeometry height="30" width="100" x="530" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-15" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <Array as="points" />
+            <mxPoint x="350" y="180" as="sourcePoint" />
+            <mxPoint x="220" y="180" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-16" edge="1" parent="1" source="kTqs-zDNMg1gyNOy_C9s-14" style="endArrow=classic;html=1;rounded=0;exitX=1;exitY=0.25;exitDx=0;exitDy=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <Array as="points" />
+            <mxPoint x="225" y="160" as="sourcePoint" />
+            <mxPoint x="350" y="157" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-17" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="MikroOrm" vertex="1">
+          <mxGeometry height="30" width="100" x="240" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-21" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=30;" value="Docker&lt;div&gt;Containers&lt;/div&gt;" vertex="1">
+          <mxGeometry height="385" width="160" x="80" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-14" parent="kTqs-zDNMg1gyNOy_C9s-21" style="swimlane;whiteSpace=wrap;html=1;" value="Database" vertex="1">
+          <mxGeometry height="70" width="120" x="20" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-10" parent="kTqs-zDNMg1gyNOy_C9s-14" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Postgres" vertex="1">
+          <mxGeometry height="30" width="60" x="30" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-22" parent="kTqs-zDNMg1gyNOy_C9s-21" style="swimlane;whiteSpace=wrap;html=1;" value="Redis" vertex="1">
+          <mxGeometry height="80" width="120" x="20" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-24" parent="kTqs-zDNMg1gyNOy_C9s-22" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="AutoGrading Job Queue" vertex="1">
+          <mxGeometry height="30" width="80" x="20" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-23" parent="kTqs-zDNMg1gyNOy_C9s-21" style="swimlane;whiteSpace=wrap;html=1;" value="Linux Continers" vertex="1">
+          <mxGeometry height="110" width="120" x="20" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-28" parent="kTqs-zDNMg1gyNOy_C9s-23" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Grading Runners" vertex="1">
+          <mxGeometry height="30" width="80" x="20" y="25" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-29" parent="kTqs-zDNMg1gyNOy_C9s-23" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Many can exist" vertex="1">
+          <mxGeometry height="30" width="80" x="20" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-25" edge="1" parent="1" source="kTqs-zDNMg1gyNOy_C9s-32" style="endArrow=classic;html=1;rounded=0;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <Array as="points" />
+            <mxPoint x="350" y="273" as="sourcePoint" />
+            <mxPoint x="220" y="273" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-26" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" target="kTqs-zDNMg1gyNOy_C9s-32" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <Array as="points" />
+            <mxPoint x="220" y="280" as="sourcePoint" />
+            <mxPoint x="362.5" y="289.5" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-27" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="bullmq" vertex="1">
+          <mxGeometry height="30" width="100" x="240" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-40" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="360" y="400" as="sourcePoint" />
+            <mxPoint x="240" y="400" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-42" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" target="kTqs-zDNMg1gyNOy_C9s-34" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="240" y="425" as="sourcePoint" />
+            <mxPoint x="290" y="450" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kTqs-zDNMg1gyNOy_C9s-43" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="dockerode" vertex="1">
+          <mxGeometry height="30" width="100" x="240" y="360" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
