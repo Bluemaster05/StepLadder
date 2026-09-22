@@ -1465,6 +1465,7 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                                       <label className={styles.fileInputLabel}>
                                         <input
                                           type="file"
+                                          accept=".zip,application/zip,application/x-zip-compressed"
                                           className={styles.fileInputHidden}
                                           onChange={(e) =>
                                             handleFileSelect(

@@ -7,7 +7,7 @@ export class Submission {
   @PrimaryKey()
   id!: number;
 
-  @Property({ nullable: true })
+  @Property({ nullable: true, type: 'text' })
   content?: string;
 
   @Property({ nullable: true })
