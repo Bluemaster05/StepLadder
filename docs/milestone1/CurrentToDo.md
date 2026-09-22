@@ -17,7 +17,7 @@
 
 - View Courses ✅
 - Invite Students 🔄
-- Assign Students to Courses (Standard Course Membership View) 🔄
+- Assign Students to Courses (Standard Course Membership View) ✅
 - Assign Students to TA a Course (Standard Course Membership View) ✅
 - Create Assignments ✅
 - Create Assignment Steps ✅
@@ -26,8 +26,8 @@
 #### TA
 
 - View Courses (TA courses and Standard Student Courses) ✅
-- View Student Submissions ❌
-- Check-off Steps ❌
+- View Student Submissions ✅
+- Check-off Steps 🔄
 
 #### Student
 
