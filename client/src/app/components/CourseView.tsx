@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, Suspense } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { getAssignments, AssignmentResponseDto } from "@/lib/api/assignments.api";
+import { getAssignments, updateAssignment, AssignmentResponseDto } from "@/lib/api/assignments.api";
 import { getStepProgress } from "@/lib/api/steps.api";
 import { getCourseById, getCourses, getCourseMembers, updateMember } from "@/lib/api/courses.api";
 import { getSubmissions } from "@/lib/api/submissions.api";
@@ -18,6 +18,7 @@ interface AssignmentDisplayItem {
   progressPercent: number;
   statusLabel: string;
   isUpcoming: boolean;
+  visableToStudents: boolean;
 }
 
 interface StudentMemberItem {
@@ -59,8 +60,6 @@ function CourseViewContent({ roleOverride }: CourseViewProps) {
   // Teacher dashboard data
   const [students, setStudents] = useState<StudentMemberItem[]>([]);
   const [needsGradingCount, setNeedsGradingCount] = useState<number>(0);
-  const [activeMenuStudentId, setActiveMenuStudentId] = useState<number | null>(null);
-  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
 
   // Assignments data
   const [assignments, setAssignments] = useState<AssignmentDisplayItem[]>([]);
@@ -69,20 +68,35 @@ function CourseViewContent({ roleOverride }: CourseViewProps) {
   // Modal state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null);
+  const [publishingAssignmentId, setPublishingAssignmentId] = useState<number | null>(null);
 
-  // Close three dots dropdown when clicking outside or scrolling
-  useEffect(() => {
-    function handleClickOutside() {
-      setActiveMenuStudentId(null);
-      setMenuPosition(null);
+  const handleTogglePublish = async (
+    e: React.MouseEvent,
+    assignmentId: number,
+    currentPublished: boolean
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      setPublishingAssignmentId(assignmentId);
+      const nextState = !currentPublished;
+      const res = await updateAssignment(assignmentId, {
+        visableToStudents: nextState,
+      });
+      if (res.success && res.data) {
+        setAssignments((prev) =>
+          prev.map((a) =>
+            a.id === assignmentId ? { ...a, visableToStudents: nextState } : a
+          )
+        );
+      }
+    } catch {
+      // Handle error
+    } finally {
+      setPublishingAssignmentId(null);
     }
-    window.addEventListener("click", handleClickOutside);
-    window.addEventListener("scroll", handleClickOutside, true);
-    return () => {
-      window.removeEventListener("click", handleClickOutside);
-      window.removeEventListener("scroll", handleClickOutside, true);
-    };
-  }, []);
+  };
+
 
   const loadAllCourseData = useCallback(async () => {
     // 1. Check user profile and role
@@ -253,6 +267,7 @@ function CourseViewContent({ roleOverride }: CourseViewProps) {
               progressPercent,
               statusLabel,
               isUpcoming,
+              visableToStudents: assignment.visableToStudents ?? false,
             };
           })
         );
@@ -272,35 +287,6 @@ function CourseViewContent({ roleOverride }: CourseViewProps) {
     loadAllCourseData();
   }, [loadAllCourseData]);
 
-  // Actions for Teacher Menu
-  async function handleToggleTaRole(student: StudentMemberItem) {
-    const nextRole: "STUDENT" | "TEACHING_ASSISTANT" =
-      student.role === "ta" ? "STUDENT" : "TEACHING_ASSISTANT";
-    setActiveMenuStudentId(null);
-    try {
-      await updateMember(student.id, { role: nextRole });
-      setStudents((prev) =>
-        prev.map((s) =>
-          s.id === student.id
-            ? { ...s, role: nextRole === "TEACHING_ASSISTANT" ? "ta" : "student" }
-            : s
-        )
-      );
-    } catch {
-      setStudents((prev) =>
-        prev.map((s) =>
-          s.id === student.id
-            ? { ...s, role: s.role === "ta" ? "student" : "ta" }
-            : s
-        )
-      );
-    }
-  }
-
-  function handleRemoveStudent(student: StudentMemberItem) {
-    setActiveMenuStudentId(null);
-    setStudents((prev) => prev.filter((s) => s.id !== student.id));
-  }
 
   // ========================================================
   // 1. TEACHER VIEW
@@ -319,102 +305,34 @@ function CourseViewContent({ roleOverride }: CourseViewProps) {
 
         {/* Top 3 Summary Cards Grid */}
         <div className={styles.teacherGrid}>
-          {/* Card 1: Students */}
-          <div className={styles.teacherCard}>
+          {/* Card 1: Students Summary Card (clickable to view full student list) */}
+          <Link
+            href={`/teacher/courses/${courseId}/students`}
+            className={`${styles.teacherCard} ${styles.studentsSummaryCard}`}
+            aria-label="View and manage enrolled students"
+          >
             <div className={styles.cardHeader}>
               <h2 className={styles.cardTitle}>Students</h2>
-              <button
-                type="button"
-                className={styles.addStudentsLink}
-                onClick={() => alert("Add students modal placeholder")}
-              >
-                Add students
-              </button>
             </div>
-            <div className={styles.studentsList}>
-              {students.length === 0 ? (
-                <div className={styles.noStudentsMessage}>No students yet</div>
-              ) : (
-                students.map((student) => (
-                  <div key={student.id} className={styles.studentItem}>
-                    <div className={styles.studentInfo}>
-                      <span className={styles.studentName}>{student.name}</span>
-                      <div className={styles.studentRoleRow}>
-                        <span
-                          className={`${styles.roleDot} ${
-                            student.role === "ta"
-                              ? styles.roleDotTa
-                              : styles.roleDotStudent
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span>[{student.role}]</span>
-                      </div>
-                    </div>
-                    <div>
-                      <button
-                        type="button"
-                        className={styles.menuButton}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (activeMenuStudentId === student.id) {
-                            setActiveMenuStudentId(null);
-                            setMenuPosition(null);
-                          } else {
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            const leftPos = Math.min(rect.right + 8, window.innerWidth - 150);
-                            setActiveMenuStudentId(student.id);
-                            setMenuPosition({
-                              top: rect.top,
-                              left: leftPos,
-                            });
-                          }
-                        }}
-                        aria-label={`Options for ${student.name}`}
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                          <circle cx="12" cy="5" r="2" />
-                          <circle cx="12" cy="12" r="2" />
-                          <circle cx="12" cy="19" r="2" />
-                        </svg>
-                      </button>
-                      {activeMenuStudentId === student.id && menuPosition && (
-                        <div
-                          className={styles.menuDropdown}
-                          style={{
-                            top: `${menuPosition.top}px`,
-                            left: `${menuPosition.left}px`,
-                          }}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            className={styles.menuItem}
-                            onClick={() => {
-                              setMenuPosition(null);
-                              handleToggleTaRole(student);
-                            }}
-                          >
-                            {student.role === "ta" ? "Make Student" : "Give TA role"}
-                          </button>
-                          <button
-                            type="button"
-                            className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                            onClick={() => {
-                              setMenuPosition(null);
-                              handleRemoveStudent(student);
-                            }}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
+            <div className={styles.summaryStatsRow}>
+              <div className={styles.summaryStatItem}>
+                <span className={styles.summaryStatNumber}>
+                  {students.filter((s) => s.role === "student").length}
+                </span>
+                <span className={styles.summaryStatLabel}>enrolled students</span>
+              </div>
+              <div className={styles.summaryStatItem}>
+                <span className={styles.summaryStatNumber}>
+                  {students.filter((s) => s.role === "ta").length}
+                </span>
+                <span className={styles.summaryStatLabel}>TAs assigned</span>
+              </div>
             </div>
-          </div>
+            <div className={styles.summaryCardFooter}>
+              <span>View &amp; manage roster</span>
+              <span className={styles.summaryFooterArrow} aria-hidden="true">→</span>
+            </div>
+          </Link>
 
           {/* Card 2: Needs grading */}
           <div className={`${styles.teacherCard} ${styles.gradingCard}`}>
@@ -468,32 +386,88 @@ function CourseViewContent({ roleOverride }: CourseViewProps) {
                   <span className={styles.dueDate}>{assignment.dueDateText}</span>
                 </div>
 
-                <button
-                  type="button"
-                  className={styles.editIconButton}
-                  aria-label={`Edit ${assignment.title}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setEditingAssignmentId(assignment.id);
-                    setIsCreateModalOpen(true);
-                  }}
-                  title="Modify assignment"
-                >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                <div className={styles.assignmentActions}>
+                  <button
+                    type="button"
+                    className={`${styles.publishBtn} ${
+                      assignment.visableToStudents ? styles.publishBtnPublished : ""
+                    }`}
+                    onClick={(e) =>
+                      handleTogglePublish(e, assignment.id, assignment.visableToStudents)
+                    }
+                    disabled={publishingAssignmentId === assignment.id}
+                    title={
+                      assignment.visableToStudents
+                        ? "Assignment is published to students (click to unpublish)"
+                        : "Assignment is not published (click to publish)"
+                    }
                   >
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                  </svg>
-                </button>
+                    {assignment.visableToStudents ? (
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    ) : (
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+                      </svg>
+                    )}
+                    <span>
+                      {publishingAssignmentId === assignment.id
+                        ? "Updating..."
+                        : assignment.visableToStudents
+                        ? "Published"
+                        : "Not Published"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={styles.editIconButton}
+                    aria-label={`Edit ${assignment.title}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setEditingAssignmentId(assignment.id);
+                      setIsCreateModalOpen(true);
+                    }}
+                    title="Modify assignment"
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                    </svg>
+                  </button>
+                </div>
               </Link>
             ))
           )}

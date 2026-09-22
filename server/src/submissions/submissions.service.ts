@@ -36,7 +36,7 @@ export class SubmissionsService {
     private readonly CoursesService: CoursesService,
     private readonly gradingQueueService: GradingQueueService,
     private readonly assignmentsService: AssignmentsService,
-  ) {}
+  ) { }
 
   async create(
     createSubmissionDto: CreateSubmissionDto,
@@ -89,6 +89,19 @@ export class SubmissionsService {
       }
     }
 
+    if (solution && userPayload.role !== Role.PLATFORM_ADMIN) {
+      const pendingSubmission = await this.em.findOne(Submission, {
+        solution: solution.id,
+        grade: null,
+      });
+
+      if (pendingSubmission) {
+        throw new ConflictException(
+          `A submission for step id ${step.id} is still awaiting grading`,
+        );
+      }
+    }
+
     if (step.gradingType.type === GradingTypeEnum.NONE) {
       throw new ConflictException(
         `Submissions cannot be created for steps with grading type NONE`,
@@ -109,8 +122,7 @@ export class SubmissionsService {
         userPayload.id,
       );
     }
-    // Increment attempts will be handled in runner
-    // solution.attempts = solution.attempts + 1;
+    solution.attempts = (solution.attempts ?? 0) + 1;
 
     const submission = this.em.create(Submission, {
       content,
@@ -272,7 +284,7 @@ export class SubmissionsService {
 
     const isCheckoffStep =
       stepEntity.completionCriterion ===
-        StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
+      StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
       stepEntity.gradingType?.type === GradingTypeEnum.CHECKOFF;
 
     if (!isCheckoffStep) {

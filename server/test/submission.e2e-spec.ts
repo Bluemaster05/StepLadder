@@ -211,7 +211,17 @@ describe('SubmissionsController (e2e)', () => {
 
     expect(res.body).toHaveProperty('id');
     expect(res.body.content).toBe('This is my text submission');
+    expect(res.body.solution.attempts).toBe(1);
     submissionId = res.body.id;
+  });
+
+  it('should reject a second submission while the first is ungraded', async () => {
+    await agent
+      .post('/api/submissions')
+      .set('X-CSRF-Token', await getCsrfToken(agent))
+      .field('step_id', stepTextId)
+      .field('content', 'blocked while pending')
+      .expect(409);
   });
 
   it('should create a file submission as student (POST /api/submissions)', async () => {

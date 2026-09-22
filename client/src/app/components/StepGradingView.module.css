@@ -1,0 +1,553 @@
+/* ========================================================= */
+/* Step Grading View Styles                                  */
+/* Strict adherence to DESIGNSPEC.md (CSS variables, 0 radius)*/
+/* ========================================================= */
+
+.container {
+  margin-left: 50px;
+  margin-right: max(65px, 8vw);
+  padding-top: 40px;
+  padding-bottom: 80px;
+}
+
+/* Back Link */
+.backLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  text-decoration: none;
+  margin-bottom: 24px;
+  transition: color 0.15s ease;
+}
+
+.backLink:hover {
+  color: var(--color-text);
+}
+
+/* Header with Title and Horizontal Accent Line */
+.titleWrapper {
+  margin-bottom: 28px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+}
+
+.title {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: clamp(28px, 3vw, 40px);
+  font-weight: 400;
+  color: var(--color-text);
+  margin: 0;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+
+.titleLine {
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-header-line);
+  margin-left: 24px;
+}
+
+.subtitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.subtitle {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 15px;
+  color: var(--color-subtext);
+  margin: 0;
+}
+
+.stepWorthBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-accent);
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-hover-border);
+  padding: 4px 10px;
+  border-radius: 0;
+}
+
+
+
+/* Toolbar: Filter Tabs */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 20px;
+}
+
+.filterTabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tabBtn {
+  background: none;
+  border: 1px solid transparent;
+  padding: 6px 14px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext);
+  cursor: pointer;
+  border-radius: 0;
+  transition: all 0.15s ease;
+}
+
+.tabBtn:hover {
+  color: var(--color-text);
+}
+
+.tabBtnActive {
+  color: var(--color-text);
+  border-color: var(--color-hover-border);
+  background-color: var(--color-surface);
+}
+
+/* Submissions Cards List */
+.submissionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.submissionCard {
+  background-color: var(--color-surface);
+  border: 1px solid transparent;
+  border-radius: 0;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: border-color 0.15s ease;
+}
+
+.submissionCard:hover {
+  border-color: var(--color-hover-border);
+}
+
+/* Card Header */
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.studentMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.studentName {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.studentEmail {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext);
+}
+
+.headerBadges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.attemptBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext);
+  border: 1px solid var(--color-hover-border);
+  padding: 4px 10px;
+  border-radius: 0;
+}
+
+.gradedBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-accent);
+  background-color: rgba(138, 230, 210, 0.08);
+  border: 1px solid var(--color-accent);
+  padding: 4px 10px;
+  border-radius: 0;
+}
+
+.needsGradingBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: #E48A64;
+  background-color: rgba(228, 138, 100, 0.08);
+  border: 1px solid #E48A64;
+  padding: 4px 10px;
+  border-radius: 0;
+}
+
+.submissionTime {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+/* Submitted Content Box */
+.contentSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.contentLabel {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-subtext);
+}
+
+.contentBox {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  padding: 14px 16px;
+  font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  font-size: 13px;
+  color: var(--color-text);
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  border-radius: 0;
+}
+
+.fileDownloadBox {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  padding: 10px 16px;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  text-decoration: none;
+  align-self: flex-start;
+  transition: border-color 0.15s ease;
+}
+
+.fileDownloadBox:hover {
+  border-color: var(--color-accent);
+}
+
+.richTextWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.contentHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.formatBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-subtext);
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-hover-border);
+  padding: 2px 8px;
+}
+
+.toggleRawBtn {
+  background: none;
+  border: none;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  color: var(--color-accent);
+  cursor: pointer;
+  padding: 2px 4px;
+  text-decoration: underline;
+  transition: opacity 0.15s ease;
+}
+
+.toggleRawBtn:hover {
+  opacity: 0.8;
+}
+
+.richTextContentBox {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  padding: 16px;
+  max-height: 320px;
+  overflow-y: auto;
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.priorContentSection {
+  margin-top: 4px;
+}
+
+/* Inline Grading Form */
+.gradingForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+[data-theme='light'] .gradingForm {
+  border-top-color: rgba(0, 0, 0, 0.06);
+}
+
+.gradingInputsRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.gradeScoreGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+}
+
+.inputLabel {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.scoreInputWrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scoreInput {
+  width: 120px;
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  padding: 8px 12px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--color-text);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.scoreInput:focus {
+  border-color: var(--color-accent);
+}
+
+.scoreMaxText {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext);
+}
+
+.feedbackGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.feedbackTextarea {
+  width: 100%;
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  padding: 8px 12px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+  outline: none;
+  min-height: 60px;
+  resize: vertical;
+  transition: border-color 0.15s ease;
+}
+
+.feedbackTextarea:focus {
+  border-color: var(--color-accent);
+}
+
+.gradingActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.saveGradeBtn {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 20px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.15s ease;
+}
+
+.saveGradeBtn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.saveGradeBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.checkoffBtn {
+  background-color: transparent;
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.checkoffBtn:hover {
+  background-color: var(--color-accent);
+  color: var(--color-bg);
+}
+
+.saveSuccessNotice {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* History Dropdown / Expander */
+.historySection {
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  padding-top: 10px;
+  margin-top: 4px;
+}
+
+[data-theme='light'] .historySection {
+  border-top-color: rgba(0, 0, 0, 0.08);
+}
+
+.historyToggleBtn {
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 4px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.15s ease;
+}
+
+.historyToggleBtn:hover {
+  color: var(--color-text);
+}
+
+.historyList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--color-hover-border);
+}
+
+.historyItem {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  padding: 12px 14px;
+}
+
+.historyItemHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+/* Empty & Loading States */
+.emptyState {
+  padding: 60px 16px;
+  text-align: center;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-style: italic;
+  background-color: var(--color-surface);
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  margin-top: 8px;
+}
+
+[data-theme='light'] .emptyState {
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.loadingState {
+  padding: 60px 16px;
+  text-align: center;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+}

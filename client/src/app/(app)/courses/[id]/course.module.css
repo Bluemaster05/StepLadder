@@ -97,6 +97,81 @@
   color: var(--color-text);
 }
 
+/* Card 1: Students Summary Card (clickable) */
+.studentsSummaryCard {
+  text-decoration: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.studentsSummaryCard:hover {
+  border-color: var(--color-hover-border);
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+[data-theme='light'] .studentsSummaryCard:hover {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+.summaryStatsRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  margin-top: auto;
+  padding: 16px 0;
+}
+
+.summaryStatItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.summaryStatNumber {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: clamp(40px, 4.2vw, 56px);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1;
+}
+
+.summaryStatLabel {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext);
+  font-weight: 400;
+}
+
+.summaryCardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--color-subtext);
+  font-size: 13px;
+  transition: color 0.15s ease;
+}
+
+[data-theme='light'] .summaryCardFooter {
+  border-top-color: rgba(0, 0, 0, 0.06);
+}
+
+.studentsSummaryCard:hover .summaryCardFooter {
+  color: var(--color-text);
+}
+
+.summaryFooterArrow {
+  transition: transform 0.15s ease;
+}
+
+.studentsSummaryCard:hover .summaryFooterArrow {
+  transform: translateX(4px);
+}
+
 /* Students List inside Card 1 */
 .studentsList {
   display: flex;
@@ -363,7 +438,51 @@
   color: var(--color-subtext);
 }
 
-/* Teacher Edit Button (Pencil Icon) */
+/* Teacher Edit Button (Pencil Icon) and Actions */
+.assignmentActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.publishBtn {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.publishBtn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.publishBtnPublished {
+  background-color: rgba(138, 230, 210, 0.08);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.publishBtnPublished:hover:not(:disabled) {
+  background-color: var(--color-accent);
+  color: var(--color-bg);
+}
+
+.publishBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .editIconButton {
   background: none;
   border: none;

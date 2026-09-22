@@ -1,0 +1,256 @@
+/* ========================================================= */
+/* Add Students Pop-up Modal Styles                          */
+/* Strict adherence to DESIGNSPEC.md (CSS variables, 0 radius)*/
+/* ========================================================= */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow-y: auto;
+}
+
+.modalContainer {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  width: 100%;
+  max-width: 580px;
+  max-height: 85vh;
+  position: relative;
+  padding: 36px 40px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Close button (top right) */
+.closeButton {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+  border-radius: 0;
+}
+
+.closeButton:hover {
+  color: var(--color-text);
+}
+
+/* Title row with horizontal accent line */
+.titleRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 24px;
+  padding-right: 32px;
+}
+
+.title {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: clamp(22px, 2.5vw, 28px);
+  font-weight: 400;
+  color: var(--color-text);
+  margin: 0;
+  white-space: nowrap;
+  letter-spacing: -0.5px;
+}
+
+.titleLine {
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-hover-border);
+  margin-left: 20px;
+}
+
+/* Search Bar */
+.searchContainer {
+  position: relative;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 14px;
+  color: var(--color-subtext);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.searchInput {
+  width: 100%;
+  background-color: var(--color-surface);
+  border: 1px solid transparent;
+  border-radius: 0;
+  padding: 10px 14px 10px 40px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.searchInput:focus {
+  border-color: var(--color-hover-border);
+}
+
+.searchInput::placeholder {
+  color: var(--color-subtext);
+  opacity: 0.75;
+}
+
+/* Error message banner */
+.errorMessage {
+  background-color: rgba(228, 138, 100, 0.12);
+  border: 1px solid #E48A64;
+  color: #E48A64;
+  padding: 10px 14px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  margin-bottom: 16px;
+  border-radius: 0;
+}
+
+/* Students list container */
+.studentsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  max-height: 360px;
+  padding-right: 4px;
+}
+
+.studentsList::-webkit-scrollbar {
+  width: 4px;
+}
+
+.studentsList::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studentsList::-webkit-scrollbar-thumb {
+  background: var(--color-subtext);
+}
+
+/* Student Item Row */
+.studentItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--color-surface);
+  border: 1px solid transparent;
+  border-radius: 0;
+  padding: 12px 16px;
+  transition: border-color 0.15s ease;
+}
+
+.studentItem:hover {
+  border-color: var(--color-hover-border);
+}
+
+.studentDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.studentName {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.studentEmail {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Actions */
+.addButton {
+  background: transparent;
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 14px;
+  cursor: pointer;
+  border-radius: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.addButton:hover:not(:disabled) {
+  background-color: var(--color-accent);
+  color: var(--color-bg);
+}
+
+.addButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.enrolledBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext);
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.enrolledDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-role-student);
+}
+
+/* Empty & Loading States */
+.emptyState {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-style: italic;
+}
+
+.loadingState {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+}

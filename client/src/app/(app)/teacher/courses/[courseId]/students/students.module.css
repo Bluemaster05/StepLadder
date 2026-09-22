@@ -1,0 +1,394 @@
+/* ========================================================= */
+/* Teacher Course Students Management Page Styles            */
+/* Strict adherence to DESIGNSPEC.md (CSS variables, 0 radius)*/
+/* ========================================================= */
+
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 32px 64px 32px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Back Link */
+.backLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  text-decoration: none;
+  margin-bottom: 20px;
+  transition: color 0.15s ease;
+}
+
+.backLink:hover {
+  color: var(--color-text);
+}
+
+/* Page Header with Horizontal Accent Line */
+.titleWrapper {
+  margin-bottom: 28px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+}
+
+.title {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 400;
+  color: var(--color-text);
+  margin: 0;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+
+.titleLine {
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-hover-border);
+  margin-left: 24px;
+}
+
+.courseSubtitle {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--color-subtext);
+  margin-top: 6px;
+  letter-spacing: 0.2px;
+}
+
+/* Action Toolbar */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.toolbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  max-width: 480px;
+  min-width: 260px;
+}
+
+.searchContainer {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 14px;
+  color: var(--color-subtext);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.searchInput {
+  width: 100%;
+  background-color: var(--color-surface);
+  border: 1px solid transparent;
+  border-radius: 0;
+  padding: 10px 14px 10px 40px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.searchInput:focus {
+  border-color: var(--color-hover-border);
+}
+
+.searchInput::placeholder {
+  color: var(--color-subtext);
+  opacity: 0.75;
+}
+
+.toolbarRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Add Students Action Button */
+.addStudentsButton {
+  background-color: transparent;
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 10px 20px;
+  cursor: pointer;
+  border-radius: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.addStudentsButton:hover {
+  background-color: var(--color-accent);
+  color: var(--color-bg);
+}
+
+/* Filter Tabs & Stats Bar */
+.filterTabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding-bottom: 12px;
+}
+
+[data-theme='light'] .filterTabs {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+
+.tabButton {
+  background: none;
+  border: 1px solid transparent;
+  padding: 6px 14px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext);
+  cursor: pointer;
+  border-radius: 0;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tabButton:hover {
+  color: var(--color-text);
+}
+
+.tabButtonActive {
+  color: var(--color-text);
+  border-color: var(--color-hover-border);
+  background-color: var(--color-surface);
+}
+
+.tabCount {
+  font-size: 11px;
+  color: var(--color-subtext);
+  margin-left: 6px;
+}
+
+/* Student Cards List (designed in similar way to present student card container) */
+.studentsList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studentCard {
+  background-color: var(--color-surface);
+  border: 1px solid transparent;
+  border-radius: 0;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.studentCard:hover {
+  border-color: var(--color-hover-border);
+}
+
+.studentCardLeft {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.studentInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.studentName {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+.studentEmail {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext);
+  line-height: 1.2;
+}
+
+.studentCardRight {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-shrink: 0;
+}
+
+.studentRoleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.roleDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.roleDotStudent {
+  background-color: var(--color-role-student);
+}
+
+.roleDotTa {
+  background-color: var(--color-role-ta);
+}
+
+/* 3-Dot Options Button */
+.menuButton {
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  transition: color 0.15s ease;
+}
+
+.menuButton:hover {
+  color: var(--color-text);
+}
+
+/* 3-Dot Dropdown Popover */
+.menuDropdown {
+  position: fixed;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  z-index: 1100;
+  padding: 8px 0;
+}
+
+.menuHeader {
+  padding: 8px 16px 10px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 4px;
+}
+
+[data-theme='light'] .menuHeader {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+
+.menuHeaderLabel {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-subtext);
+  margin-bottom: 4px;
+}
+
+.menuHeaderEmail {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+  word-break: break-all;
+}
+
+.menuHeaderRole {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-subtext);
+  margin-top: 4px;
+}
+
+.menuItem {
+  background: none;
+  border: none;
+  padding: 10px 16px;
+  text-align: left;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+  cursor: pointer;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.15s ease;
+  width: 100%;
+}
+
+.menuItem:hover {
+  background-color: var(--color-sidebar-hover);
+}
+
+.menuItemIcon {
+  color: var(--color-subtext);
+}
+
+/* Empty & Loading States */
+.noStudentsMessage {
+  padding: 60px 16px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--color-subtext);
+  text-align: center;
+  font-style: italic;
+  background-color: var(--color-surface);
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  margin-top: 8px;
+}
+
+[data-theme='light'] .noStudentsMessage {
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.loadingMessage {
+  padding: 60px 16px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--color-subtext);
+  text-align: center;
+}

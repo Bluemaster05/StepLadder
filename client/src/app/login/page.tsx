@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { login } from "@/lib/api/auth.api";
 import Header from "../components/header/header";
-import styles from "./login.module.css";
+import AuthEdgeLines from "../components/auth/AuthEdgeLines";
+import styles from "../components/auth/auth.module.css";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -17,8 +19,12 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await login(email, password);
-      window.location.href = "/dashboard";
+      const res = await login(email, password);
+      if (res.success) {
+        window.location.href = "/dashboard";
+      } else {
+        setError(res.error?.message || "Login failed. Please check your credentials.");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -27,50 +33,76 @@ export default function LoginPage() {
   }
 
   return (
-    <>
-      <Header />
-      <main className={styles.container}>
-        <form className={styles.form} onSubmit={handleSubmit}>
-          <h1 className={styles.title}>Log in</h1>
-          <p className={styles.subtitle}>
-            Enter your email and password to access your classes.
-          </p>
+    <div className={styles.pageContainer}>
+      <Header variant="auth" />
+      <AuthEdgeLines />
 
-          {error && <p className={styles.error}>{error}</p>}
+      <main className={styles.mainContent}>
+        <div className={styles.cardWrapper}>
+          <h1 className={styles.title}>Log In</h1>
 
-          <div className={`${styles.field}`}>
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              disabled={loading}
-              className="keeper-ignore"
-            />
-          </div>
+          <form onSubmit={handleSubmit} className={styles.card}>
+            {error && <div className={styles.errorBox}>{error}</div>}
 
-          <div className={styles.field}>
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              disabled={loading}
-              className="keeper-ignore"
-            />
-          </div>
+            <div className={styles.field}>
+              <label htmlFor="email" className={styles.label}>
+                Email:
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                disabled={loading}
+                className={styles.input}
+              />
+            </div>
 
-          <button type="submit" className={styles.button} disabled={loading}>
-            {loading ? "Logging in..." : "Log in"}
-          </button>
-        </form>
+            <div className={styles.field}>
+              <label htmlFor="password" className={styles.label}>
+                Password:
+              </label>
+              <input
+                id="password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                disabled={loading}
+                className={styles.input}
+              />
+            </div>
+
+            <div className={styles.actions}>
+              <button type="submit" className={styles.submitButton} disabled={loading}>
+                <span>{loading ? "Logging in..." : "Log In"}</span>
+                <svg
+                  className={styles.arrow}
+                  width="28"
+                  height="12"
+                  viewBox="0 0 32 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <line x1="0" y1="6" x2="30" y2="6" />
+                  <polyline points="24 1 30 6 24 11" />
+                </svg>
+              </button>
+
+              <Link href="/register" className={styles.switchLink}>
+                Create account
+              </Link>
+            </div>
+          </form>
+        </div>
       </main>
-    </>
+    </div>
   );
 }

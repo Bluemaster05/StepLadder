@@ -77,7 +77,7 @@ export default function AppLayout({
     try {
       await logout();
     } catch { }
-    window.location.href = "/login";
+    window.location.href = "/";
   }
 
   // Active role detection from path or user profile
@@ -194,9 +194,26 @@ export default function AppLayout({
                   <span className={styles.breadcrumbLink}>Course</span>
                 )}
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
-                <span className={styles.breadcrumbCurrent}>
-                  {currentAssignmentInfo?.title ?? "Assignment"}
-                </span>
+                {pathname.includes("/grading") ? (
+                  <>
+                    <Link
+                      href={
+                        effectiveCourseId
+                          ? `/${roleFromPath}/courses/${effectiveCourseId}/assignments/${activeAssignmentId}`
+                          : `/${roleFromPath}/assignments/${activeAssignmentId}`
+                      }
+                      className={styles.breadcrumbLink}
+                    >
+                      {currentAssignmentInfo?.title ?? "Assignment"}
+                    </Link>
+                    <span className={styles.breadcrumbSeparator}> &gt; </span>
+                    <span className={styles.breadcrumbCurrent}>Grading</span>
+                  </>
+                ) : (
+                  <span className={styles.breadcrumbCurrent}>
+                    {currentAssignmentInfo?.title ?? "Assignment"}
+                  </span>
+                )}
               </>
             ) : activeCourseId !== null ? (
               <>
@@ -204,9 +221,22 @@ export default function AppLayout({
                   Dashboard
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
-                <span className={styles.breadcrumbCurrent}>
-                  {currentCourse?.title ?? "Course"}
-                </span>
+                {pathname.includes("/students") ? (
+                  <>
+                    <Link
+                      href={`/${roleFromPath}/courses/${activeCourseId}`}
+                      className={styles.breadcrumbLink}
+                    >
+                      {currentCourse?.title ?? "Course"}
+                    </Link>
+                    <span className={styles.breadcrumbSeparator}> &gt; </span>
+                    <span className={styles.breadcrumbCurrent}>Students</span>
+                  </>
+                ) : (
+                  <span className={styles.breadcrumbCurrent}>
+                    {currentCourse?.title ?? "Course"}
+                  </span>
+                )}
               </>
             ) : (
               <>
@@ -337,7 +367,9 @@ export default function AppLayout({
       </aside>
 
       {/* Main Content Area */}
-      <main className={styles.mainContainer}>{children}</main>
+      <main className={styles.mainContainer}>
+        {children}
+      </main>
     </div>
   );
 }

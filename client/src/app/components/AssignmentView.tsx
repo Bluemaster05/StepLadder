@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState, useCallback, Suspense } from 'react';
-import { useParams, usePathname } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import {
   getAssignmentById,
+  updateAssignment,
   AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
 import {
@@ -161,17 +162,22 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
   const assignmentId = params?.assignmentId
     ? Number(params.assignmentId)
     : params?.id
-    ? Number(params.id)
-    : 1;
+      ? Number(params.id)
+      : 1;
 
   const [assignment, setAssignment] = useState<AssignmentResponseDto | null>(null);
   const [steps, setSteps] = useState<StepDisplayItem[]>([]);
   const [, setProgressInfo] = useState<StepProgressInfoDto | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Role & Teacher Controls State
+  const router = useRouter();
+
+  // Role & Teacher / TA Controls State
   const [isTeacher, setIsTeacher] = useState(
     roleOverride === 'teacher' || pathname.startsWith('/teacher')
+  );
+  const [isTA, setIsTA] = useState(
+    roleOverride === 'ta' || pathname.startsWith('/ta')
   );
   const [isEditMode, setIsEditMode] = useState(false);
 
@@ -206,6 +212,25 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
 
   // Create Step Modal State
   const [isCreateStepModalOpen, setIsCreateStepModalOpen] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+
+  const handleTogglePublish = async () => {
+    if (!assignment) return;
+    const nextState = !assignment.visableToStudents;
+    try {
+      setIsPublishing(true);
+      const res = await updateAssignment(assignment.id, {
+        visableToStudents: nextState,
+      });
+      if (res.success && res.data) {
+        setAssignment((prev) => (prev ? { ...prev, visableToStudents: nextState } : null));
+      }
+    } catch {
+      // Handle error
+    } finally {
+      setIsPublishing(false);
+    }
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -222,20 +247,34 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
         setAssignment(assignRes.data);
       }
 
-      // Determine teacher role
+      // Determine teacher and TA roles
+      let teacherFound = false;
+      let taFound = false;
+
       if (roleOverride === 'teacher' || pathname.startsWith('/teacher')) {
-        setIsTeacher(true);
-      } else if (roleOverride === 'student' || roleOverride === 'ta') {
-        setIsTeacher(false);
+        teacherFound = true;
+      } else if (roleOverride === 'ta' || pathname.startsWith('/ta')) {
+        taFound = true;
       } else if (profileRes.success && profileRes.data) {
         const role = profileRes.data.role?.toUpperCase();
-        setIsTeacher(role === 'TEACHER' || role === 'PLATFORM_ADMIN');
+        if (role === 'TEACHER' || role === 'PLATFORM_ADMIN') {
+          teacherFound = true;
+        } else if (role === 'TEACHING_ASSISTANT') {
+          taFound = true;
+        }
       } else if (assignRes.success && assignRes.data?.course) {
         const courseRole = (assignRes.data.course as Record<string, unknown>).role;
-        if (typeof courseRole === 'string' && (courseRole.toUpperCase() === 'TEACHER' || courseRole.toUpperCase() === 'TA')) {
-          setIsTeacher(true);
+        if (typeof courseRole === 'string') {
+          if (courseRole.toUpperCase() === 'TEACHER') {
+            teacherFound = true;
+          } else if (courseRole.toUpperCase() === 'TA' || courseRole.toUpperCase() === 'TEACHING_ASSISTANT') {
+            taFound = true;
+          }
         }
       }
+
+      setIsTeacher(teacherFound);
+      setIsTA(taFound);
 
       let progData: StepProgressInfoDto | null = null;
       if (progressRes.success && progressRes.data) {
@@ -463,8 +502,8 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
             message: isTestOnly
               ? 'Test execution completed successfully!'
               : isCheckoff
-              ? 'Checkoff request submitted successfully! An instructor will review your work.'
-              : 'Rich text submission sent successfully!',
+                ? 'Checkoff request submitted successfully! An instructor will review your work.'
+                : 'Rich text submission sent successfully!',
           },
         }));
         await loadData();
@@ -528,8 +567,8 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
             message: isTestOnly
               ? 'Test execution completed successfully!'
               : isCheckoff
-              ? 'Checkoff request submitted successfully! An instructor will review your work.'
-              : 'Plain text submission sent successfully!',
+                ? 'Checkoff request submitted successfully! An instructor will review your work.'
+                : 'Plain text submission sent successfully!',
           },
         }));
         await loadData();
@@ -586,8 +625,8 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
           content: isTestOnly
             ? 'TEST_RUN'
             : isCheckoff
-            ? 'CHECKOFF_REQUEST'
-            : 'OFFICIAL_SUBMISSION',
+              ? 'CHECKOFF_REQUEST'
+              : 'OFFICIAL_SUBMISSION',
         },
         file,
       );
@@ -600,8 +639,8 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
             message: isTestOnly
               ? 'Test execution completed successfully!'
               : isCheckoff
-              ? 'Checkoff request submitted successfully! An instructor will review your work.'
-              : 'Step submitted successfully! Your submission is being evaluated.',
+                ? 'Checkoff request submitted successfully! An instructor will review your work.'
+                : 'Step submitted successfully! Your submission is being evaluated.',
           },
         }));
 
@@ -667,6 +706,57 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
           <div className={styles.titleMetaRight}>
             {isTeacher && (
               <div className={styles.teacherControls}>
+                <button
+                  type="button"
+                  className={`${styles.publishBtn} ${assignment?.visableToStudents ? styles.publishBtnPublished : ''
+                    }`}
+                  onClick={handleTogglePublish}
+                  disabled={isPublishing}
+                  title={
+                    assignment?.visableToStudents
+                      ? 'Assignment is published to students (click to unpublish)'
+                      : 'Publish assignment to make it visible to students'
+                  }
+                >
+                  {assignment?.visableToStudents ? (
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  )}
+                  <span>
+                    {isPublishing
+                      ? 'Updating...'
+                      : assignment?.visableToStudents
+                        ? 'Published'
+                        : 'Publish to Students'}
+                  </span>
+                </button>
+
                 {/* Edit mode toggle */}
                 <button
                   type="button"
@@ -855,6 +945,42 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                       </span>
                     )}
 
+                    {(isTeacher || isTA) && (
+                      <button
+                        type="button"
+                        className={styles.stepGradeBtn}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const cId = params?.courseId
+                            ? Number(params.courseId)
+                            : assignment?.course?.id ?? 1;
+                          const rPrefix = isTeacher ? 'teacher' : 'ta';
+                          router.push(
+                            `/${rPrefix}/courses/${cId}/assignments/${assignmentId}/grading/${step.id}`
+                          );
+                        }}
+                        aria-label={`Grade submissions for ${step.title || `Step ${step.order}`}`}
+                        title="Grade Submissions"
+                      >
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                          <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+                          <path d="m9 14 2 2 4-4" />
+                        </svg>
+                        <span>Grade</span>
+                      </button>
+                    )}
+
                     {isEditMode && !isEditingThisStep && (
                       <button
                         type="button"
@@ -982,11 +1108,10 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                           <div className={styles.contentTypeToggle} role="tablist" aria-label="Instructions format">
                             <button
                               type="button"
-                              className={`${styles.contentTypeBtn} ${
-                                editDraft.contentType === 'RICH_TEXT'
+                              className={`${styles.contentTypeBtn} ${editDraft.contentType === 'RICH_TEXT'
                                   ? styles.contentTypeBtnActive
                                   : ''
-                              }`}
+                                }`}
                               onClick={() =>
                                 setEditDraft((d) => ({ ...d, contentType: 'RICH_TEXT' }))
                               }
@@ -997,11 +1122,10 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                             </button>
                             <button
                               type="button"
-                              className={`${styles.contentTypeBtn} ${
-                                editDraft.contentType === 'HTML'
+                              className={`${styles.contentTypeBtn} ${editDraft.contentType === 'HTML'
                                   ? styles.contentTypeBtnActive
                                   : ''
-                              }`}
+                                }`}
                               onClick={() =>
                                 setEditDraft((d) => ({ ...d, contentType: 'HTML' }))
                               }
@@ -1126,7 +1250,7 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                         {/* Instructions Content */}
                         <div className={styles.instructionsWrapper}>
                           {step.contentType === 'HTML' ||
-                          (!step.contentType && !isTipTapJson(step.step_html)) ? (
+                            (!step.contentType && !isTipTapJson(step.step_html)) ? (
                             <HtmlViewer
                               html={step.step_html}
                               fallbackText="Complete the instructions and submit your work below."
@@ -1176,11 +1300,10 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
 
                               {feedbacks[step.id] && (
                                 <div
-                                  className={`${styles.feedbackAlert} ${
-                                    feedbacks[step.id].success
+                                  className={`${styles.feedbackAlert} ${feedbacks[step.id].success
                                       ? styles.feedbackAlertSuccess
                                       : styles.feedbackAlertError
-                                  }`}
+                                    }`}
                                   role="alert"
                                 >
                                   {feedbacks[step.id].message}
@@ -1250,8 +1373,8 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                                           {submittingStepId === step.id
                                             ? 'Submitting...'
                                             : step.gradingType?.type === 'CHECKOFF'
-                                            ? 'Request Checkoff'
-                                            : 'Submit Rich Text'}
+                                              ? 'Request Checkoff'
+                                              : 'Submit Rich Text'}
                                         </button>
                                       </div>
                                     ) : (
@@ -1322,8 +1445,8 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                                           {submittingStepId === step.id
                                             ? 'Submitting...'
                                             : step.gradingType?.type === 'CHECKOFF'
-                                            ? 'Request Checkoff'
-                                            : 'Submit Plain Text'}
+                                              ? 'Request Checkoff'
+                                              : 'Submit Plain Text'}
                                         </button>
                                       </div>
                                     ) : (
@@ -1422,8 +1545,8 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
                                           {submittingStepId === step.id
                                             ? 'Submitting...'
                                             : step.gradingType?.type === 'CHECKOFF'
-                                            ? 'Request Checkoff'
-                                            : 'Submit Solution'}
+                                              ? 'Request Checkoff'
+                                              : 'Submit Solution'}
                                         </button>
                                       </div>
                                     )}
@@ -1456,6 +1579,31 @@ function AssignmentViewContent({ roleOverride }: AssignmentViewProps) {
               </div>
             );
           })
+        )}
+
+        {isTeacher && steps.length > 0 && (
+          <button
+            type="button"
+            className={styles.addStepCard}
+            onClick={() => setIsCreateStepModalOpen(true)}
+            title="Add a new step"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>Add Step</span>
+          </button>
         )}
       </div>
 

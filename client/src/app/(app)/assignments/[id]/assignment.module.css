@@ -5,7 +5,7 @@
 
 .assignmentContainer {
   margin-left: 50px;
-  margin-right: max(125px, 15vw);
+  margin-right: max(65px, 8vw);
   padding-top: 40px;
   padding-bottom: 80px;
 }
@@ -67,6 +67,43 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.publishBtn {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.publishBtn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.publishBtnPublished {
+  background-color: rgba(138, 230, 210, 0.08);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.publishBtnPublished:hover:not(:disabled) {
+  background-color: var(--color-accent);
+  color: var(--color-bg);
+}
+
+.publishBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .editModeBtn {
@@ -167,6 +204,34 @@
   gap: 16px;
 }
 
+.addStepCard {
+  width: 100%;
+  background-color: var(--color-surface);
+  border: 1px dashed var(--color-hover-border);
+  border-radius: 0;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.addStepCard:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+[data-theme='light'] .addStepCard:hover {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
 /* Individual Step Card */
 .stepCard {
   background-color: var(--color-surface);
@@ -193,6 +258,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.stepHeaderLocked {
+  cursor: not-allowed;
 }
 
 .stepHeaderToggle {
@@ -229,28 +300,68 @@
 
 .stepHeaderLeft {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
-.stepOrderTitle {
+.stepName {
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 16px;
   font-weight: 500;
   color: var(--color-text);
-  text-decoration: underline;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
 }
 
-.stepOptionalTitle {
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 14px;
+.chevron {
   color: var(--color-subtext);
+  flex-shrink: 0;
+  display: block;
+  transition: transform 0.2s ease, color 0.15s ease;
+}
+
+.stepHeader:hover:not(.stepHeaderLocked) .chevron {
+  color: var(--color-text);
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.lockIcon {
+  color: var(--color-subtext);
+  flex-shrink: 0;
+  display: block;
 }
 
 .stepHeaderRight {
   display: inline-flex;
   align-items: center;
   gap: 16px;
+}
+
+.stepGradeBtn {
+  background-color: transparent;
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.stepGradeBtn:hover {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .stepEditBtn,
