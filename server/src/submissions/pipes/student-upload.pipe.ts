@@ -1,5 +1,12 @@
 import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
 
+const ALLOWED_ZIP_MIMES = [
+  'application/zip',
+  'application/x-zip-compressed',
+  'application/x-zip',
+  'multipart/x-zip',
+];
+
 @Injectable()
 export class StudentUploadPipe implements PipeTransform {
   transform(value?: Express.Multer.File) {
@@ -14,7 +21,13 @@ export class StudentUploadPipe implements PipeTransform {
         'File size exceeds the maximum allowed size of 50MB',
       );
     }
-    if (!value.mimetype.startsWith('application/zip')) {
+
+    const isZipMime =
+      ALLOWED_ZIP_MIMES.includes(value.mimetype) ||
+      value.mimetype.startsWith('application/zip');
+    const isZipExt = value.originalname?.toLowerCase().endsWith('.zip');
+
+    if (!isZipMime && !isZipExt) {
       throw new BadRequestException(
         'Invalid file type. Only ZIP files are allowed.',
       );
