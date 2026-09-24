@@ -1,7 +1,113 @@
-"use client";
+'use client';
 
-import { AssignmentView } from "@/app/components/AssignmentView";
+import { Suspense, useCallback, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { updateAssignment } from '@/lib/api/assignments.api';
+import type { StepResponseDto } from '@/lib/api/steps.api';
+import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
+import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
+import { useStepEditing } from '@/lib/hooks/useStepEditing';
+import { CreateStepModal } from '@/app/components/CreateStepModal';
+import { TeacherAssignmentView, type StepDisplayItem } from '@/app/components/assignment';
+
+function TeacherAssignmentPageContent() {
+  const params = useParams();
+  const router = useRouter();
+  const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
+
+  const {
+    assignment,
+    setAssignment,
+    steps,
+    setSteps,
+    loading,
+    expandedStepIds,
+    toggleStep,
+    expandStep,
+    reload,
+  } = useAssignmentSteps(assignmentId);
+  const submission = useStepSubmissions(assignmentId, assignment, setSteps, reload);
+  const editing = useStepEditing(setSteps, expandStep);
+
+  // Create Step Modal State
+  const [isCreateStepModalOpen, setIsCreateStepModalOpen] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+
+  const handleTogglePublish = async () => {
+    if (!assignment) return;
+    const nextState = !assignment.visableToStudents;
+    try {
+      setIsPublishing(true);
+      const res = await updateAssignment(assignment.id, {
+        visableToStudents: nextState,
+      });
+      if (res.success && res.data) {
+        setAssignment((prev) => (prev ? { ...prev, visableToStudents: nextState } : null));
+      }
+    } catch {
+      // Handle error
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const handleStepCreated = useCallback(
+    (newStep: StepResponseDto) => {
+      reload();
+      expandStep(newStep.id);
+    },
+    [reload, expandStep]
+  );
+
+  const nextOrder = steps.length > 0 ? Math.max(...steps.map((s) => s.order)) + 1 : 1;
+
+  const handleGradeStep = (step: StepDisplayItem) => {
+    const cId = params?.courseId
+      ? Number(params.courseId)
+      : assignment?.course?.id ?? 1;
+    router.push(`/teacher/courses/${cId}/assignments/${assignmentId}/grading/${step.id}`);
+  };
+
+  return (
+    <TeacherAssignmentView
+      assignment={assignment}
+      steps={steps}
+      loading={loading}
+      expandedStepIds={expandedStepIds}
+      onToggleStep={(step) => toggleStep(step, editing.isEditMode, editing.handleStepCollapsed)}
+      submission={submission}
+      onGradeStep={handleGradeStep}
+      isPublishing={isPublishing}
+      onTogglePublish={handleTogglePublish}
+      isEditMode={editing.isEditMode}
+      editingStepId={editing.editingStepId}
+      editDraft={editing.editDraft}
+      editError={editing.editError}
+      savingStepId={editing.savingStepId}
+      onToggleEditMode={editing.toggleEditMode}
+      onStartEditStep={editing.handleStartEditStep}
+      onEditDraftChange={editing.handleEditDraftChange}
+      onEditHtmlFileUpload={editing.handleEditHtmlFileUpload}
+      onCancelEditStep={editing.handleCancelEditStep}
+      onSaveStep={editing.handleSaveStep}
+      onOpenCreateStep={() => setIsCreateStepModalOpen(true)}
+      createStepModal={
+        <CreateStepModal
+          isOpen={isCreateStepModalOpen}
+          onClose={() => setIsCreateStepModalOpen(false)}
+          assignmentId={assignmentId}
+          nextOrder={nextOrder}
+          onStepCreated={handleStepCreated}
+        />
+      }
+    />
+  );
+}
 
 export default function TeacherAssignmentPage() {
-  return <AssignmentView roleOverride="teacher" />;
+  return (
+    <Suspense fallback={null}>
+      <TeacherAssignmentPageContent />
+    </Suspense>
+  );
 }

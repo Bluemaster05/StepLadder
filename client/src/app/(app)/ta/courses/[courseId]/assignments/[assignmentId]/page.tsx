@@ -1,7 +1,44 @@
-"use client";
+'use client';
 
-import { AssignmentView } from "@/app/components/AssignmentView";
+import { Suspense } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
+import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
+import { TaAssignmentView, type StepDisplayItem } from '@/app/components/assignment';
+
+function TaAssignmentPageContent() {
+  const params = useParams();
+  const router = useRouter();
+  const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
+
+  const { assignment, steps, setSteps, loading, expandedStepIds, toggleStep, reload } =
+    useAssignmentSteps(assignmentId);
+  const submission = useStepSubmissions(assignmentId, assignment, setSteps, reload);
+
+  const handleGradeStep = (step: StepDisplayItem) => {
+    const cId = params?.courseId
+      ? Number(params.courseId)
+      : assignment?.course?.id ?? 1;
+    router.push(`/ta/courses/${cId}/assignments/${assignmentId}/grading/${step.id}`);
+  };
+
+  return (
+    <TaAssignmentView
+      assignment={assignment}
+      steps={steps}
+      loading={loading}
+      expandedStepIds={expandedStepIds}
+      onToggleStep={(step) => toggleStep(step)}
+      submission={submission}
+      onGradeStep={handleGradeStep}
+    />
+  );
+}
 
 export default function TaAssignmentPage() {
-  return <AssignmentView roleOverride="ta" />;
+  return (
+    <Suspense fallback={null}>
+      <TaAssignmentPageContent />
+    </Suspense>
+  );
 }

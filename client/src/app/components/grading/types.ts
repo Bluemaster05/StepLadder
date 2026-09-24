@@ -1,0 +1,93 @@
+import type { SubmissionResponseDto } from "@/lib/api/submissions.api";
+import type { MembershipResponseDto } from "@/lib/api/courses.api";
+
+export type GradingRolePrefix = "teacher" | "ta";
+
+export type GradingFilterTab = "all" | "needs-grading" | "graded";
+
+export interface GradeDraft {
+  grade: string;
+  feedback: string;
+}
+
+export interface StudentInfo {
+  name: string;
+  email: string;
+}
+
+export interface StudentSubmissionGroup {
+  studentUserId: number;
+  studentName: string;
+  studentEmail: string;
+  latestSubmission: SubmissionResponseDto;
+  allSubmissions: SubmissionResponseDto[];
+}
+
+export function isSubmissionGraded(submission: SubmissionResponseDto): boolean {
+  return submission.grade !== undefined && submission.grade !== null;
+}
+
+// Build student lookup map: userId -> { name, email }
+export function buildStudentMap(members: MembershipResponseDto[]): Map<number, StudentInfo> {
+  const sMap = new Map<number, StudentInfo>();
+  members.forEach((m) => {
+    if (m.user) {
+      const email = m.user.email || "";
+      const handle = email.split("@")[0] || "Student";
+      const formattedName = handle.charAt(0).toUpperCase() + handle.slice(1);
+      sMap.set(m.user.id, { name: formattedName, email });
+    }
+  });
+  return sMap;
+}
+
+export function createGradeDrafts(submissions: SubmissionResponseDto[]): Record<number, GradeDraft> {
+  const drafts: Record<number, GradeDraft> = {};
+  submissions.forEach((sub) => {
+    drafts[sub.id] = {
+      grade: isSubmissionGraded(sub) ? String(sub.grade) : "",
+      feedback: sub.feedbackHtml || "",
+    };
+  });
+  return drafts;
+}
+
+// Group submissions by student, newest submission first
+export function groupSubmissionsByStudent(
+  submissions: SubmissionResponseDto[],
+  studentMap: Map<number, StudentInfo>
+): StudentSubmissionGroup[] {
+  const groupMap = new Map<number, SubmissionResponseDto[]>();
+
+  submissions.forEach((sub) => {
+    const uId = sub.solution?.user ?? 0;
+    const existing = groupMap.get(uId) || [];
+    existing.push(sub);
+    groupMap.set(uId, existing);
+  });
+
+  const groups: StudentSubmissionGroup[] = [];
+  groupMap.forEach((subs, uId) => {
+    // Sort newest first
+    subs.sort((a, b) => {
+      const timeA = new Date(a.createdAt).getTime();
+      const timeB = new Date(b.createdAt).getTime();
+      return timeB - timeA || b.id - a.id;
+    });
+
+    const studentInfo = studentMap.get(uId) || {
+      name: `Student #${uId}`,
+      email: `student${uId}@school.edu`,
+    };
+
+    groups.push({
+      studentUserId: uId,
+      studentName: studentInfo.name,
+      studentEmail: studentInfo.email,
+      latestSubmission: subs[0],
+      allSubmissions: subs,
+    });
+  });
+
+  return groups;
+}

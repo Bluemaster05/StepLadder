@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import { RichTextViewer, type JSONContent } from "@/app/components/rich-text";
+import styles from "./StepGradingView.module.css";
+
+export function SubmissionContentDisplay({
+  content,
+  submissionId,
+}: {
+  content?: string | null;
+  submissionId: number;
+}) {
+  const [viewRaw, setViewRaw] = useState(false);
+
+  if (!content) {
+    return <div className={styles.contentBox}>(Empty submission content)</div>;
+  }
+
+  if (content.endsWith(".zip")) {
+    return (
+      <a
+        href={`/api/submissions/${submissionId}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={styles.fileDownloadBox}
+        title="Download submission zip"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        <span>{content}</span>
+      </a>
+    );
+  }
+
+  // Check if content is TipTap JSON doc
+  let parsedJsonDoc: JSONContent | null = null;
+  const trimmed = content.trim();
+
+  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    try {
+      const obj = JSON.parse(trimmed);
+      if (obj && typeof obj === "object" && obj.type === "doc") {
+        parsedJsonDoc = obj as JSONContent;
+      }
+    } catch {
+      // Not JSON
+    }
+  }
+
+  const isHtml = !parsedJsonDoc && trimmed.startsWith("<") && trimmed.endsWith(">");
+
+  if (parsedJsonDoc || isHtml) {
+    return (
+      <div className={styles.richTextWrapper}>
+        <div className={styles.contentHeaderRow}>
+          <button
+            type="button"
+            className={styles.toggleRawBtn}
+            onClick={() => setViewRaw(!viewRaw)}
+          >
+            {viewRaw ? "View Formatted Text" : "View Raw"}
+          </button>
+        </div>
+
+        {viewRaw ? (
+          <div className={styles.contentBox}>{content}</div>
+        ) : (
+          <div className={styles.richTextContentBox}>
+            <RichTextViewer content={parsedJsonDoc || trimmed} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return <div className={styles.contentBox}>{content}</div>;
+}
