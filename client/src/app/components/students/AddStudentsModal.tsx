@@ -1,81 +1,26 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useEffect } from "react";
+import type { AddStudentsState } from "./types";
 import styles from "./AddStudentsModal.module.css";
-import { getUsers } from "@/lib/api/users.api";
-import { addMemberToCourse } from "@/lib/api/courses.api";
 
-interface PlatformStudent {
-  id: number;
-  email: string;
-  name: string;
-}
-
-interface AddStudentsModalProps {
+export interface AddStudentsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  courseId: number;
-  enrolledUserIds: number[];
-  onStudentsUpdated?: () => void;
+  state: AddStudentsState;
 }
 
-export function AddStudentsModal({
-  isOpen,
-  onClose,
-  courseId,
-  enrolledUserIds,
-  onStudentsUpdated,
-}: AddStudentsModalProps) {
-  const [platformStudents, setPlatformStudents] = useState<PlatformStudent[]>([]);
-  const [enrolledIds, setEnrolledIds] = useState<Set<number>>(new Set());
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [addingUserId, setAddingUserId] = useState<number | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Sync enrolled IDs prop to state
-  useEffect(() => {
-    setEnrolledIds(new Set(enrolledUserIds));
-  }, [enrolledUserIds]);
-
-  const loadPlatformStudents = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMessage(null);
-    try {
-      const res = await getUsers();
-      if (res.success && res.data) {
-        // Filter users whose platform role is STUDENT
-        const students = res.data
-          .filter((u) => u.role === "STUDENT")
-          .map((u) => {
-            const email = u.email || "";
-            const handle = email.split("@")[0] || "Student";
-            const formattedName =
-              handle.charAt(0).toUpperCase() + handle.slice(1);
-            return {
-              id: u.id,
-              email: u.email,
-              name: formattedName,
-            };
-          });
-        setPlatformStudents(students);
-      } else {
-        setErrorMessage(res.error?.message || "Failed to load student users");
-      }
-    } catch {
-      setErrorMessage("An unexpected error occurred while loading students.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  // Fetch all students in the web app on open
-  useEffect(() => {
-    if (isOpen) {
-      setSearchQuery("");
-      loadPlatformStudents();
-    }
-  }, [isOpen, loadPlatformStudents]);
+export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalProps) {
+  const {
+    searchQuery,
+    setSearchQuery,
+    isLoading,
+    errorMessage,
+    filteredStudents,
+    enrolledIds,
+    addingUserId,
+    onAddStudent,
+  } = state;
 
   // Handle ESC key to close modal
   useEffect(() => {
@@ -88,38 +33,6 @@ export function AddStudentsModal({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
-
-  async function handleAddStudent(studentId: number) {
-    setAddingUserId(studentId);
-    setErrorMessage(null);
-    try {
-      const res = await addMemberToCourse(courseId, {
-        userId: studentId,
-        role: "STUDENT",
-      });
-      if (res.success) {
-        setEnrolledIds((prev) => new Set([...prev, studentId]));
-        if (onStudentsUpdated) {
-          onStudentsUpdated();
-        }
-      } else {
-        setErrorMessage(res.error?.message || "Failed to add student to course");
-      }
-    } catch {
-      setErrorMessage("An unexpected error occurred while adding student.");
-    } finally {
-      setAddingUserId(null);
-    }
-  }
-
-  const filteredStudents = useMemo(() => {
-    if (!searchQuery.trim()) return platformStudents;
-    const q = searchQuery.toLowerCase().trim();
-    return platformStudents.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q)
-    );
-  }, [platformStudents, searchQuery]);
 
   if (!isOpen) return null;
 
@@ -236,7 +149,7 @@ export function AddStudentsModal({
                         type="button"
                         className={styles.addButton}
                         disabled={isAdding}
-                        onClick={() => handleAddStudent(student.id)}
+                        onClick={() => onAddStudent(student.id)}
                       >
                         {isAdding ? "Adding..." : "+ Add to class"}
                       </button>

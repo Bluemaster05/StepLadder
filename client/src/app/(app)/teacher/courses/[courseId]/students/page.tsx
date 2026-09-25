@@ -7,7 +7,7 @@ import {
   getCourseMembers,
   updateMember,
 } from "@/lib/api/courses.api";
-import { AddStudentsModal } from "@/app/components/AddStudentsModal";
+import { AddStudentsModalContainer } from "./AddStudentsModalContainer";
 import {
   TeacherStudentsView,
   formatStudentsSequence,
@@ -92,7 +92,7 @@ export default function TeacherCourseStudentsPage() {
       onOpenAddStudents={() => setIsAddModalOpen(true)}
       onToggleTaRole={handleToggleTaRole}
       addStudentsModal={
-        <AddStudentsModal
+        <AddStudentsModalContainer
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
           courseId={courseId}

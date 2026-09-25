@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from "react";
 import type { CourseResponseDto, MembershipResponseDto } from "@/lib/api/courses.api";
 
 export type StudentMemberRole = "student" | "ta";
@@ -34,4 +35,22 @@ export function toStudentMemberItem(m: MembershipResponseDto): StudentMemberItem
     email,
     role: roleType,
   };
+}
+
+export interface PlatformStudent {
+  id: number;
+  email: string;
+  name: string;
+}
+
+/** State and actions the Add Students modal renders from (see useAddStudents). */
+export interface AddStudentsState {
+  searchQuery: string;
+  setSearchQuery: Dispatch<SetStateAction<string>>;
+  isLoading: boolean;
+  errorMessage: string | null;
+  filteredStudents: PlatformStudent[];
+  enrolledIds: Set<number>;
+  addingUserId: number | null;
+  onAddStudent: (studentId: number) => void;
 }

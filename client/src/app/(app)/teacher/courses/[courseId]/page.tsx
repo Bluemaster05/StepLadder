@@ -13,7 +13,7 @@ import {
   type AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
 import { getSubmissions } from '@/lib/api/submissions.api';
-import { CreateAssignmentModal } from '@/app/components/CreateAssignmentModal';
+import { CreateAssignmentModalContainer } from './CreateAssignmentModalContainer';
 import {
   TeacherCourseView,
   formatDueDate,
@@ -178,7 +178,7 @@ export default function TeacherCoursePage() {
         }}
       />
 
-      <CreateAssignmentModal
+      <CreateAssignmentModalContainer
         isOpen={isCreateModalOpen}
         onClose={() => {
           setIsCreateModalOpen(false);

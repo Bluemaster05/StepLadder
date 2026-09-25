@@ -7,7 +7,7 @@ import type { StepResponseDto } from '@/lib/api/steps.api';
 import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
 import { useStepEditing } from '@/lib/hooks/useStepEditing';
-import { CreateStepModal } from '@/app/components/CreateStepModal';
+import { CreateStepModalContainer } from './CreateStepModalContainer';
 import { TeacherAssignmentView, type StepDisplayItem } from '@/app/components/assignment';
 
 function TeacherAssignmentPageContent() {
@@ -92,7 +92,7 @@ function TeacherAssignmentPageContent() {
       onSaveStep={editing.handleSaveStep}
       onOpenCreateStep={() => setIsCreateStepModalOpen(true)}
       createStepModal={
-        <CreateStepModal
+        <CreateStepModalContainer
           isOpen={isCreateStepModalOpen}
           onClose={() => setIsCreateStepModalOpen(false)}
           assignmentId={assignmentId}

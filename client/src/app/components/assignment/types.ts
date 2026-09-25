@@ -1,6 +1,15 @@
+import type { ChangeEvent, Dispatch, SetStateAction, SubmitEvent } from 'react';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
-import type { StepResponseDto, StepContentType } from '@/lib/api/steps.api';
-import type { SubmissionTypeEnum } from '@/lib/api/submission-type.api';
+import type {
+  StepResponseDto,
+  StepContentType,
+  StepCompletionCriterion,
+} from '@/lib/api/steps.api';
+import type {
+  SubmissionTypeEnum,
+  SubmissionTypeResponseDto,
+} from '@/lib/api/submission-type.api';
+import type { GradingTypeResponseDto } from '@/lib/api/grading-type.api';
 import type { JSONContent } from '@/app/components/rich-text';
 
 export interface StepDisplayItem extends StepResponseDto {
@@ -106,4 +115,45 @@ export function getStepSubmissionTypeName(step: StepDisplayItem): SubmissionType
   if (subId === 4) return 'RichText';
 
   return 'FileUpload';
+}
+
+/** State and actions the Create Step modal renders from (see useCreateStepForm). */
+export interface CreateStepFormState {
+  title: string;
+  setTitle: Dispatch<SetStateAction<string>>;
+  order: number;
+  points: number;
+  setPoints: Dispatch<SetStateAction<number>>;
+  limitAttempts: boolean;
+  setLimitAttempts: Dispatch<SetStateAction<boolean>>;
+  maxAttempts: number;
+  setMaxAttempts: Dispatch<SetStateAction<number>>;
+  submissionTypes: SubmissionTypeResponseDto[];
+  gradingTypes: GradingTypeResponseDto[];
+  submissionTypeId: number | null;
+  setSubmissionTypeId: Dispatch<SetStateAction<number | null>>;
+  gradingTypeId: number | null;
+  setGradingTypeId: Dispatch<SetStateAction<number | null>>;
+  completionCriterion: StepCompletionCriterion;
+  setCompletionCriterion: Dispatch<SetStateAction<StepCompletionCriterion>>;
+  unlockedAttempts: number;
+  setUnlockedAttempts: Dispatch<SetStateAction<number>>;
+  contentType: StepContentType;
+  setContentType: Dispatch<SetStateAction<StepContentType>>;
+  richTextJson: JSONContent | null;
+  setRichTextJson: Dispatch<SetStateAction<JSONContent | null>>;
+  htmlContent: string;
+  setHtmlContent: Dispatch<SetStateAction<string>>;
+  uploadedHtmlFileName: string | null;
+  setUploadedHtmlFileName: Dispatch<SetStateAction<string | null>>;
+  showRawHtmlTextarea: boolean;
+  setShowRawHtmlTextarea: Dispatch<SetStateAction<boolean>>;
+  autogradeFile: File | null;
+  setAutogradeFile: Dispatch<SetStateAction<File | null>>;
+  isAutograde: boolean;
+  isSubmitting: boolean;
+  errorMessage: string | null;
+  handleHtmlFileUpload: (e: ChangeEvent<HTMLInputElement>) => void;
+  clearHtmlFile: () => void;
+  handleSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
 }

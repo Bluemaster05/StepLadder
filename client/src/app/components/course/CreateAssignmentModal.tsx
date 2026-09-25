@@ -1,150 +1,37 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
+import type { AssignmentFormState } from './types';
 import styles from './CreateAssignmentModal.module.css';
-import {
-  createAssignment,
-  updateAssignment,
-  getAssignmentById,
-} from '@/lib/api/assignments.api';
 
-interface CreateAssignmentModalProps {
+export interface CreateAssignmentModalProps {
   isOpen: boolean;
   onClose: () => void;
-  courseId: number;
-  assignmentId?: number | null;
-  onAssignmentCreated?: () => void;
+  form: AssignmentFormState;
 }
 
-function toDatetimeLocalString(dateStr?: string | null): string {
-  if (!dateStr) return '';
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return '';
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  } catch {
-    return '';
-  }
-}
-
-export function CreateAssignmentModal({
-  isOpen,
-  onClose,
-  courseId,
-  assignmentId,
-  onAssignmentCreated,
-}: CreateAssignmentModalProps) {
-  const isEditMode = Boolean(assignmentId);
-
-  const [title, setTitle] = useState('');
-  const [dueDate, setDueDate] = useState('');
-  const [visableToStudents, setVisableToStudents] = useState(false);
-
-  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmentModalProps) {
+  const {
+    isEditMode,
+    title,
+    setTitle,
+    dueDate,
+    setDueDate,
+    visableToStudents,
+    setVisableToStudents,
+    isLoadingDetails,
+    isSubmitting,
+    errorMessage,
+    handleSubmit,
+  } = form;
 
   const dateInputRef = useRef<HTMLInputElement>(null);
-
-  // Load existing assignment data if in edit mode, or reset if in create mode
-  useEffect(() => {
-    if (!isOpen) return;
-
-    setErrorMessage(null);
-    setIsSubmitting(false);
-
-    if (assignmentId) {
-      setIsLoadingDetails(true);
-      async function loadAssignmentForEdit() {
-        try {
-          const assignRes = await getAssignmentById(assignmentId as number);
-
-          if (assignRes.success && assignRes.data) {
-            setTitle(assignRes.data.title || '');
-            setDueDate(toDatetimeLocalString(assignRes.data.due_date));
-            setVisableToStudents(assignRes.data.visableToStudents ?? false);
-          }
-        } catch {
-          setErrorMessage('Failed to load assignment details for editing.');
-        } finally {
-          setIsLoadingDetails(false);
-        }
-      }
-      loadAssignmentForEdit();
-    } else {
-      // Create mode: reset form
-      setTitle('');
-      setDueDate('');
-      setVisableToStudents(false);
-      setIsLoadingDetails(false);
-    }
-  }, [isOpen, assignmentId]);
 
   if (!isOpen) return null;
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
       onClose();
-    }
-  };
-
-  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) {
-      setErrorMessage('Assignment Name is required.');
-      return;
-    }
-
-    if (!dueDate) {
-      setErrorMessage('Due Date is required.');
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      const formattedDueDate = new Date(dueDate).toISOString();
-
-      if (isEditMode && assignmentId) {
-        const updateRes = await updateAssignment(assignmentId, {
-          title: trimmedTitle,
-          course_id: courseId,
-          due_date: formattedDueDate,
-          visableToStudents,
-        });
-
-        if (!updateRes.success) {
-          setErrorMessage(updateRes.error?.message ?? 'Failed to update assignment.');
-          setIsSubmitting(false);
-          return;
-        }
-      } else {
-        const createRes = await createAssignment({
-          title: trimmedTitle,
-          course_id: courseId,
-          due_date: formattedDueDate,
-          visableToStudents,
-        });
-
-        if (!createRes.success || !createRes.data) {
-          setErrorMessage(createRes.error?.message ?? 'Failed to create assignment.');
-          setIsSubmitting(false);
-          return;
-        }
-      }
-
-      onAssignmentCreated?.();
-      onClose();
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'An unexpected error occurred.';
-      setErrorMessage(message);
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

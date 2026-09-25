@@ -76,19 +76,25 @@ Presentational components live inside `src/app/components/<feature>/` and strict
    - Presenters may keep purely visual state that never leaves the component: filter tabs, search boxes, accordion/expanded toggles, popover menus, "View Raw" toggles.
    - Anything that is loaded from, sent to, or derived for the API (data, form drafts that get saved, saving/loading flags) belongs in the container.
 
-5. **Slots for Self-Fetching Components**:
-   - Some components still call the API themselves (currently the modals: `AddStudentsModal`, `CreateStepModal`, `CreateAssignmentModal`). A presenter must not import them.
-   - Instead, the container renders the component and passes it into the presenter as a `ReactNode` prop, which the presenter places in its markup:
+5. **Modals: Presenter + Hook + Modal Container**:
+   - A modal's markup is a presenter in its feature folder (e.g., `components/students/AddStudentsModal.tsx`). It receives `isOpen`, `onClose`, and one state object (`state` / `form`) produced by a hook. DOM-only behaviour stays in the presenter: refs, the Escape-key listener, backdrop clicks, and `if (!isOpen) return null`.
+   - The modal's data and form logic lives in a hook (`useAddStudents`, `useAssignmentForm`, `useCreateStepForm`).
+   - A small **modal container** component calls the hook and renders the presenter. It lives next to the page that uses it (e.g., `teacher/courses/[courseId]/students/AddStudentsModalContainer.tsx`). Keeping the hook inside this component, rather than in `page.tsx`, keeps the modal's state local. Typing in the modal then re-renders only the modal, not the whole page. This also matters for modals that copy props into state (`AddStudentsModal` syncs `enrolledUserIds`): hosting that hook in the page would loop on every page render.
+   - If the page's presenter needs the modal in a specific spot in its markup, the page passes the container in as a `ReactNode` slot prop:
      ```tsx
      // page.tsx (container)
      <TeacherStudentsView
        ...
-       addStudentsModal={<AddStudentsModal isOpen={isAddModalOpen} ... />}
+       addStudentsModal={<AddStudentsModalContainer isOpen={isAddModalOpen} ... />}
      />
 
      // TeacherStudentsView.tsx (presenter)
      {addStudentsModal}
      ```
+
+6. **Route-Level Shells and Standalone Pages Follow the Same Split**:
+   - `(app)/layout.tsx` is a container: it reads `usePathname()`, calls `useAppShellData`, and renders the `AppShell` presenter (`components/app-shell/`). Route math (active course/assignment, breadcrumbs, dashboard link) lives in pure helpers in `app-shell/types.ts` and in the presenter.
+   - `login/page.tsx` and `register/page.tsx` call `useLogin` / `useRegister` and render `LoginView` / `RegisterView` from `components/auth/`.
 
 ---
 
@@ -98,7 +104,7 @@ When several role pages need the **same** data loading or mutations, put that co
 
 1. **Hooks are container code**:
    - They may import API clients (`@/lib/api/*`) and own state, effects, and mutation handlers.
-   - Only `page.tsx` containers (or other hooks) call them. Presenters never import from `@/lib/hooks`.
+   - Only containers call them: `page.tsx`, `layout.tsx`, modal containers, or other hooks. Presenters never import from `@/lib/hooks`.
    - Hooks may import types and pure helpers from a feature's `types.ts` (e.g., `@/app/components/assignment/types`), but never presentational components.
 
 2. **When to use a hook vs. a page loader**:
@@ -118,6 +124,13 @@ When several role pages need the **same** data loading or mutations, put that co
    | [`useAssignmentSteps`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAssignmentSteps.ts) | teacher, TA & student assignment pages | Loads assignment, steps, and step progress; expanded-step state; `toggleStep`, `expandStep`, `reload` |
    | [`useStepSubmissions`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useStepSubmissions.ts) | teacher, TA & student assignment pages | Rich text, plain text, and file submission drafts, feedback, and submit actions |
    | [`useStepEditing`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useStepEditing.ts) | teacher assignment page only | Edit mode, inline step edit draft, HTML file upload, save step |
+   | [`useCreateStepForm`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useCreateStepForm.ts) | `CreateStepModalContainer` | Create Step form state, loads submission/grading types and next order on open, create step |
+   | [`useAssignmentForm`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAssignmentForm.ts) | `CreateAssignmentModalContainer` | Create/Edit Assignment form state, loads the assignment in edit mode, create/update |
+   | [`useAddStudents`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAddStudents.ts) | `AddStudentsModalContainer` | Loads platform students, search, enrolls a student in the course |
+   | [`useAppShellData`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAppShellData.ts) | `(app)/layout.tsx` | Profile, sidebar courses, current assignment for the breadcrumb, logout |
+   | [`useLogin`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useLogin.ts) / [`useRegister`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useRegister.ts) | login / register pages | Form state, validation, and submit |
+
+   Hooks aren't only for code shared between roles. Any container logic big enough to crowd a page or modal container (forms, the app shell) may live in a hook, as long as the hook doesn't branch on role.
 
    Example composition in a container:
    ```tsx
