@@ -81,7 +81,7 @@ export function StepSubmissionArea({
               onClick={() => onCompleteStep(step)}
               disabled={isCompleting}
             >
-              <span>{isCompleting ? 'Continuing...' : 'Continue ->'}</span>
+              <span>{isCompleting ? 'Marking Complete...' : 'Mark Complete and Continue'}</span>
             </button>
           </div>
         )}
