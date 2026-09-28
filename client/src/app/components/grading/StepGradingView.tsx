@@ -1,252 +1,61 @@
 "use client";
 
-import React, { useEffect, useState, useMemo, useCallback } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import type { StepResponseDto } from "@/lib/api/steps.api";
+import type { AssignmentResponseDto } from "@/lib/api/assignments.api";
+import type { CourseResponseDto } from "@/lib/api/courses.api";
+import { SubmissionContentDisplay } from "./SubmissionContentDisplay";
 import {
-  getSubmissions,
-  updateSubmission,
-  checkoffSubmission,
-  SubmissionResponseDto,
-} from "@/lib/api/submissions.api";
-import { getStepById, StepResponseDto } from "@/lib/api/steps.api";
-import { getAssignmentById, AssignmentResponseDto } from "@/lib/api/assignments.api";
-import { getCourseById, getCourseMembers, CourseResponseDto } from "@/lib/api/courses.api";
-import { RichTextViewer, type JSONContent } from "@/app/components/rich-text";
+  isSubmissionGraded,
+  type GradeDraft,
+  type GradingFilterTab,
+  type GradingRolePrefix,
+  type StudentSubmissionGroup,
+} from "./types";
 import styles from "./StepGradingView.module.css";
 
-interface StepGradingViewProps {
-  rolePrefix: "teacher" | "ta";
+export interface StepGradingViewProps {
+  rolePrefix: GradingRolePrefix;
+  courseId: number;
+  assignmentId: number;
+  course: CourseResponseDto | null;
+  assignment: AssignmentResponseDto | null;
+  step: StepResponseDto | null;
+  loading: boolean;
+  studentGroups: StudentSubmissionGroup[];
+  gradeDrafts: Record<number, GradeDraft>;
+  savingSubIds: Set<number>;
+  saveSuccessIds: Set<number>;
+  onDraftChange: (subId: number, field: "grade" | "feedback", value: string) => void;
+  onSaveGrade: (subId: number) => void;
+  onCheckoff: (subId: number) => void;
 }
 
-interface StudentSubmissionGroup {
-  studentUserId: number;
-  studentName: string;
-  studentEmail: string;
-  latestSubmission: SubmissionResponseDto;
-  allSubmissions: SubmissionResponseDto[];
-}
-
-function SubmissionContentDisplay({
-  content,
-  submissionId,
-}: {
-  content?: string | null;
-  submissionId: number;
-}) {
-  const [viewRaw, setViewRaw] = useState(false);
-
-  if (!content) {
-    return <div className={styles.contentBox}>(Empty submission content)</div>;
-  }
-
-  if (content.endsWith(".zip")) {
-    return (
-      <a
-        href={`/api/submissions/${submissionId}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={styles.fileDownloadBox}
-        title="Download submission zip"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="7 10 12 15 17 10" />
-          <line x1="12" y1="15" x2="12" y2="3" />
-        </svg>
-        <span>{content}</span>
-      </a>
-    );
-  }
-
-  // Check if content is TipTap JSON doc
-  let parsedJsonDoc: JSONContent | null = null;
-  const trimmed = content.trim();
-
-  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-    try {
-      const obj = JSON.parse(trimmed);
-      if (obj && typeof obj === "object" && obj.type === "doc") {
-        parsedJsonDoc = obj as JSONContent;
-      }
-    } catch {
-      // Not JSON
-    }
-  }
-
-  const isHtml = !parsedJsonDoc && trimmed.startsWith("<") && trimmed.endsWith(">");
-
-  if (parsedJsonDoc || isHtml) {
-    return (
-      <div className={styles.richTextWrapper}>
-        <div className={styles.contentHeaderRow}>
-          <button
-            type="button"
-            className={styles.toggleRawBtn}
-            onClick={() => setViewRaw(!viewRaw)}
-          >
-            {viewRaw ? "View Formatted Text" : "View Raw"}
-          </button>
-        </div>
-
-        {viewRaw ? (
-          <div className={styles.contentBox}>{content}</div>
-        ) : (
-          <div className={styles.richTextContentBox}>
-            <RichTextViewer content={parsedJsonDoc || trimmed} />
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  return <div className={styles.contentBox}>{content}</div>;
-}
-
-export function StepGradingView({ rolePrefix }: StepGradingViewProps) {
-  const params = useParams();
-  const courseId = params?.courseId ? Number(params.courseId) : 1;
-  const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
-  const stepId = params?.stepId ? Number(params.stepId) : 1;
-
-  const [course, setCourse] = useState<CourseResponseDto | null>(null);
-  const [assignment, setAssignment] = useState<AssignmentResponseDto | null>(null);
-  const [step, setStep] = useState<StepResponseDto | null>(null);
-  const [submissions, setSubmissions] = useState<SubmissionResponseDto[]>([]);
-  const [studentMap, setStudentMap] = useState<
-    Map<number, { name: string; email: string }>
-  >(new Map());
-
-  const [loading, setLoading] = useState(true);
-  const [filterTab, setFilterTab] = useState<"all" | "needs-grading" | "graded">("all");
-
-  // Inline grading drafts: submissionId -> { grade: string, feedback: string }
-  const [gradeDrafts, setGradeDrafts] = useState<
-    Record<number, { grade: string; feedback: string }>
-  >({});
-  const [savingSubIds, setSavingSubIds] = useState<Set<number>>(new Set());
-  const [saveSuccessIds, setSaveSuccessIds] = useState<Set<number>>(new Set());
+export function StepGradingView({
+  rolePrefix,
+  courseId,
+  assignmentId,
+  course,
+  assignment,
+  step,
+  loading,
+  studentGroups,
+  gradeDrafts,
+  savingSubIds,
+  saveSuccessIds,
+  onDraftChange,
+  onSaveGrade,
+  onCheckoff,
+}: StepGradingViewProps) {
+  const [filterTab, setFilterTab] = useState<GradingFilterTab>("all");
   const [expandedHistoryUserIds, setExpandedHistoryUserIds] = useState<Set<number>>(new Set());
-
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-
-      const [courseRes, assignRes, stepRes, membersRes, subsRes] =
-        await Promise.all([
-          getCourseById(courseId),
-          getAssignmentById(assignmentId),
-          getStepById(stepId),
-          getCourseMembers(courseId),
-          getSubmissions(),
-        ]);
-
-      if (courseRes.success && courseRes.data) {
-        setCourse(courseRes.data);
-      }
-      if (assignRes.success && assignRes.data) {
-        setAssignment(assignRes.data);
-      }
-      if (stepRes.success && stepRes.data) {
-        setStep(stepRes.data);
-      }
-
-      // Build student lookup map: userId -> { name, email }
-      const sMap = new Map<number, { name: string; email: string }>();
-      if (membersRes.success && membersRes.data) {
-        membersRes.data.forEach((m) => {
-          if (m.user) {
-            const email = m.user.email || "";
-            const handle = email.split("@")[0] || "Student";
-            const formattedName =
-              handle.charAt(0).toUpperCase() + handle.slice(1);
-            sMap.set(m.user.id, { name: formattedName, email });
-          }
-        });
-      }
-      setStudentMap(sMap);
-
-      // Filter submissions for this specific step
-      if (subsRes.success && subsRes.data) {
-        const stepSubs = subsRes.data.filter(
-          (s) => s.solution && Number(s.solution.step) === stepId
-        );
-        setSubmissions(stepSubs);
-
-        // Pre-populate drafts for these submissions
-        const drafts: Record<number, { grade: string; feedback: string }> = {};
-        stepSubs.forEach((sub) => {
-          drafts[sub.id] = {
-            grade: sub.grade !== undefined && sub.grade !== null ? String(sub.grade) : "",
-            feedback: sub.feedbackHtml || "",
-          };
-        });
-        setGradeDrafts(drafts);
-      } else {
-        setSubmissions([]);
-      }
-    } catch {
-      setSubmissions([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [courseId, assignmentId, stepId]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  // Group submissions by student
-  const studentGroups = useMemo<StudentSubmissionGroup[]>(() => {
-    const groupMap = new Map<number, SubmissionResponseDto[]>();
-
-    submissions.forEach((sub) => {
-      const uId = sub.solution?.user ?? 0;
-      const existing = groupMap.get(uId) || [];
-      existing.push(sub);
-      groupMap.set(uId, existing);
-    });
-
-    const groups: StudentSubmissionGroup[] = [];
-    groupMap.forEach((subs, uId) => {
-      // Sort newest first
-      subs.sort((a, b) => {
-        const timeA = new Date(a.createdAt).getTime();
-        const timeB = new Date(b.createdAt).getTime();
-        return timeB - timeA || b.id - a.id;
-      });
-
-      const studentInfo = studentMap.get(uId) || {
-        name: `Student #${uId}`,
-        email: `student${uId}@school.edu`,
-      };
-
-      groups.push({
-        studentUserId: uId,
-        studentName: studentInfo.name,
-        studentEmail: studentInfo.email,
-        latestSubmission: subs[0],
-        allSubmissions: subs,
-      });
-    });
-
-    return groups;
-  }, [submissions, studentMap]);
 
   // Filtered student groups based on status tabs
   const filteredGroups = useMemo(() => {
     return studentGroups.filter((g) => {
       const latest = g.latestSubmission;
-      const isGraded = latest.grade !== undefined && latest.grade !== null;
+      const isGraded = isSubmissionGraded(latest);
 
       if (filterTab === "needs-grading" && isGraded) return false;
       if (filterTab === "graded" && !isGraded) return false;
@@ -258,11 +67,7 @@ export function StepGradingView({ rolePrefix }: StepGradingViewProps) {
   // Metrics
   const gradedCount = useMemo(
     () =>
-      studentGroups.filter(
-        (g) =>
-          g.latestSubmission.grade !== undefined &&
-          g.latestSubmission.grade !== null
-      ).length,
+      studentGroups.filter((g) => isSubmissionGraded(g.latestSubmission)).length,
     [studentGroups]
   );
   const needsGradingCount = studentGroups.length - gradedCount;
@@ -275,84 +80,6 @@ export function StepGradingView({ rolePrefix }: StepGradingViewProps) {
       else next.add(userId);
       return next;
     });
-  };
-
-  // Handle grade/feedback input change
-  const handleDraftChange = (
-    subId: number,
-    field: "grade" | "feedback",
-    value: string
-  ) => {
-    setGradeDrafts((prev) => ({
-      ...prev,
-      [subId]: {
-        ...(prev[subId] || { grade: "", feedback: "" }),
-        [field]: value,
-      },
-    }));
-  };
-
-  // Save grade action
-  const handleSaveGrade = async (subId: number) => {
-    const draft = gradeDrafts[subId];
-    if (!draft) return;
-
-    const parsedGrade = draft.grade.trim() === "" ? 0 : Number(draft.grade);
-    if (isNaN(parsedGrade)) return;
-
-    setSavingSubIds((prev) => new Set([...prev, subId]));
-
-    try {
-      const res = await updateSubmission(subId, {
-        grade: parsedGrade,
-        feedback_html: draft.feedback,
-      });
-
-      if (res.success && res.data) {
-        // Update local submissions list
-        setSubmissions((prev) =>
-          prev.map((s) => (s.id === subId ? { ...s, grade: parsedGrade, feedbackHtml: draft.feedback } : s))
-        );
-
-        setSaveSuccessIds((prev) => new Set([...prev, subId]));
-        setTimeout(() => {
-          setSaveSuccessIds((prev) => {
-            const next = new Set(prev);
-            next.delete(subId);
-            return next;
-          });
-        }, 2500);
-      }
-    } catch {
-      // Handle error
-    } finally {
-      setSavingSubIds((prev) => {
-        const next = new Set(prev);
-        next.delete(subId);
-        return next;
-      });
-    }
-  };
-
-  // Checkoff step action
-  const handleCheckoff = async (subId: number) => {
-    setSavingSubIds((prev) => new Set([...prev, subId]));
-    try {
-      const res = await checkoffSubmission(subId, { approve: true });
-      if (res.success && res.data) {
-        setSubmissions((prev) =>
-          prev.map((s) => (s.id === subId ? { ...s, grade: step?.points ?? 10 } : s))
-        );
-      }
-    } catch {
-      // Handle error
-    } finally {
-      setSavingSubIds((prev) => {
-        const next = new Set(prev);
-        next.delete(subId);
-        return next;
-      });
-    }
   };
 
   const stepOrder = step?.order ?? 1;
@@ -532,7 +259,7 @@ export function StepGradingView({ rolePrefix }: StepGradingViewProps) {
                           placeholder="Score"
                           value={draft.grade}
                           onChange={(e) =>
-                            handleDraftChange(latestSub.id, "grade", e.target.value)
+                            onDraftChange(latestSub.id, "grade", e.target.value)
                           }
                         />
                         <span className={styles.scoreMaxText}>
@@ -554,7 +281,7 @@ export function StepGradingView({ rolePrefix }: StepGradingViewProps) {
                         placeholder="add additional feedback..."
                         value={draft.feedback}
                         onChange={(e) =>
-                          handleDraftChange(latestSub.id, "feedback", e.target.value)
+                          onDraftChange(latestSub.id, "feedback", e.target.value)
                         }
                       />
                     </div>
@@ -565,7 +292,7 @@ export function StepGradingView({ rolePrefix }: StepGradingViewProps) {
                       type="button"
                       className={styles.saveGradeBtn}
                       disabled={isSaving}
-                      onClick={() => handleSaveGrade(latestSub.id)}
+                      onClick={() => onSaveGrade(latestSub.id)}
                     >
                       {isSaving ? "Saving..." : "Save Grade"}
                     </button>
@@ -575,7 +302,7 @@ export function StepGradingView({ rolePrefix }: StepGradingViewProps) {
                         type="button"
                         className={styles.checkoffBtn}
                         disabled={isSaving}
-                        onClick={() => handleCheckoff(latestSub.id)}
+                        onClick={() => onCheckoff(latestSub.id)}
                       >
                         Approve / Check Off
                       </button>

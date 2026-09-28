@@ -1,0 +1,84 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import type { TaAssignmentItem } from './types';
+import styles from '@/app/(app)/courses/[id]/course.module.css';
+
+export interface TaCourseViewProps {
+  courseId: number;
+  courseTitle: string;
+  sequenceSubtitle: string;
+  needsGradingCount?: number;
+  assignments: TaAssignmentItem[];
+  loading?: boolean;
+  emptyMessage?: string;
+}
+
+export function TaCourseView({
+  courseId,
+  courseTitle,
+  sequenceSubtitle,
+  needsGradingCount = 0,
+  assignments,
+  loading = false,
+  emptyMessage = 'No assignments yet',
+}: TaCourseViewProps) {
+  return (
+    <div className={styles.courseContainer}>
+      {/* Course Header with Title, horizontal line, and subtitle */}
+      <div className={styles.titleWrapper}>
+        <div className={styles.titleRow}>
+          <h1 className={styles.title}>{courseTitle}</h1>
+          <div className={styles.titleLine} aria-hidden="true" />
+        </div>
+        <p className={styles.courseSubtitle}>{sequenceSubtitle}</p>
+      </div>
+
+      {/* TA Summary Card: Needs Grading */}
+      <div
+        className={styles.teacherGrid}
+        style={{ gridTemplateColumns: 'minmax(0, 320px)', marginBottom: '32px' }}
+      >
+        <div className={`${styles.teacherCard} ${styles.gradingCard}`}>
+          <h2 className={styles.cardTitle}>Needs grading</h2>
+          <div className={styles.gradingCount}>{needsGradingCount}</div>
+        </div>
+      </div>
+
+      {/* Assignments Section */}
+      <h2 className={styles.assignmentsHeading}>Assignments</h2>
+      <div className={styles.assignmentsList}>
+        {!loading && assignments.length === 0 ? (
+          <div className={styles.emptyMessage}>{emptyMessage}</div>
+        ) : (
+          assignments.map((assignment) => (
+            <Link
+              key={assignment.id}
+              href={`/ta/courses/${courseId}/assignments/${assignment.id}`}
+              className={styles.assignmentCard}
+            >
+              <div className={styles.assignmentInfo}>
+                <span className={styles.assignmentTitle}>{assignment.title}</span>
+                <span className={styles.dueDate}>{assignment.dueDateText}</span>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  color: 'var(--color-subtext)',
+                  fontSize: '13px',
+                }}
+              >
+                <span>View Submissions</span>
+                <span aria-hidden="true">→</span>
+              </div>
+            </Link>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

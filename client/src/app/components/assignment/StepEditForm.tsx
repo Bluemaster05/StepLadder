@@ -1,0 +1,248 @@
+'use client';
+
+import type { ChangeEvent } from 'react';
+import { RichTextEditor } from '@/app/components/rich-text';
+import { HtmlViewer } from '@/app/components/html-viewer';
+import type { StepDisplayItem, StepEditDraft } from './types';
+import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
+
+export interface StepEditFormProps {
+  step: StepDisplayItem;
+  draft: StepEditDraft;
+  error: string | null;
+  isSaving: boolean;
+  onDraftChange: (patch: Partial<StepEditDraft>) => void;
+  onHtmlFileUpload: (e: ChangeEvent<HTMLInputElement>) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}
+
+export function StepEditForm({
+  step,
+  draft,
+  error,
+  isSaving,
+  onDraftChange,
+  onHtmlFileUpload,
+  onCancel,
+  onSave,
+}: StepEditFormProps) {
+  return (
+    <div className={styles.stepEditForm}>
+      {error && (
+        <div className={styles.editErrorAlert} role="alert">
+          {error}
+        </div>
+      )}
+
+      <div className={styles.editFormGrid}>
+        <div className={styles.editFieldGroup}>
+          <label className={styles.editLabel} htmlFor={`edit-title-${step.id}`}>
+            Step Title
+          </label>
+          <input
+            id={`edit-title-${step.id}`}
+            className={styles.editInput}
+            type="text"
+            value={draft.title}
+            onChange={(e) =>
+              onDraftChange({ title: e.target.value })
+            }
+            placeholder={`Step ${step.order}`}
+          />
+        </div>
+
+        <div className={styles.editFieldGroup}>
+          <label className={styles.editLabel} htmlFor={`edit-pts-${step.id}`}>
+            Points
+          </label>
+          <input
+            id={`edit-pts-${step.id}`}
+            className={styles.editInput}
+            type="number"
+            min="0"
+            value={draft.points}
+            onChange={(e) =>
+              onDraftChange({ points: Number(e.target.value) })
+            }
+          />
+        </div>
+
+        <div className={styles.editFieldGroup}>
+          <label className={styles.editLabel}>
+            Attempt Limits
+          </label>
+          <div className={styles.attemptsToggleWrapper}>
+            <label className={styles.checkboxLabel}>
+              <input
+                type="checkbox"
+                className={styles.checkbox}
+                checked={draft.limitAttempts}
+                onChange={(e) =>
+                  onDraftChange({ limitAttempts: e.target.checked })
+                }
+              />
+              <span>Limit number of attempts</span>
+            </label>
+            {draft.limitAttempts ? (
+              <input
+                id={`edit-attempts-${step.id}`}
+                className={styles.editInput}
+                type="number"
+                min="1"
+                required
+                value={draft.max_attempts ?? 3}
+                onChange={(e) =>
+                  onDraftChange({ max_attempts: Number(e.target.value) })
+                }
+              />
+            ) : (
+              <span className={styles.unlimitedAttemptsHint}>
+                Unlimited attempts allowed
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.editFieldGroup}>
+        <label className={styles.editLabel}>Instructions Format</label>
+        <div className={styles.contentTypeToggle} role="tablist" aria-label="Instructions format">
+          <button
+            type="button"
+            className={`${styles.contentTypeBtn} ${draft.contentType === 'RICH_TEXT'
+                ? styles.contentTypeBtnActive
+                : ''
+              }`}
+            onClick={() =>
+              onDraftChange({ contentType: 'RICH_TEXT' })
+            }
+            role="tab"
+            aria-selected={draft.contentType === 'RICH_TEXT'}
+          >
+            Rich Text (TipTap JSON)
+          </button>
+          <button
+            type="button"
+            className={`${styles.contentTypeBtn} ${draft.contentType === 'HTML'
+                ? styles.contentTypeBtnActive
+                : ''
+              }`}
+            onClick={() =>
+              onDraftChange({ contentType: 'HTML' })
+            }
+            role="tab"
+            aria-selected={draft.contentType === 'HTML'}
+          >
+            Full-Page HTML
+          </button>
+        </div>
+      </div>
+
+      {draft.contentType === 'RICH_TEXT' ? (
+        <div className={styles.editFieldGroup}>
+          <label className={styles.editLabel}>Instructions (Rich Text)</label>
+          <RichTextEditor
+            initialContent={draft.step_json ?? draft.step_html}
+            onChange={(json) =>
+              onDraftChange({ step_json: json })
+            }
+            placeholder="Type rich text instructions for students..."
+            minHeight="200px"
+            maxHeight="400px"
+          />
+        </div>
+      ) : (
+        <div className={styles.editFieldGroup}>
+          <label className={styles.editLabel}>
+            Instructions (Full-Page HTML)
+          </label>
+          <div className={styles.htmlUploadSection}>
+            <div className={styles.htmlUploadBox}>
+              <input
+                id={`edit-html-file-${step.id}`}
+                type="file"
+                accept=".html,.htm"
+                style={{ display: 'none' }}
+                onChange={onHtmlFileUpload}
+              />
+              <div className={styles.htmlUploadActions}>
+                <button
+                  type="button"
+                  className={styles.htmlUploadBtn}
+                  onClick={() =>
+                    document.getElementById(`edit-html-file-${step.id}`)?.click()
+                  }
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
+                  <span>Upload / Replace HTML File</span>
+                </button>
+              </div>
+            </div>
+
+            <div className={styles.editFieldGroup}>
+              <label className={styles.editLabel} htmlFor={`edit-html-${step.id}`}>
+                Raw HTML / Markdown Code
+              </label>
+              <textarea
+                id={`edit-html-${step.id}`}
+                className={styles.editTextarea}
+                rows={6}
+                value={draft.step_html}
+                onChange={(e) =>
+                  onDraftChange({ step_html: e.target.value })
+                }
+                placeholder="Type HTML document or raw markdown for students..."
+              />
+            </div>
+
+            {/* Live preview for teacher */}
+            <div className={styles.htmlPreviewContainer}>
+              <div className={styles.htmlPreviewHeader}>
+                <div className={styles.htmlPreviewTitle}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <span>Live Preview (Student View)</span>
+                </div>
+                <span className={styles.htmlPreviewBadge}>Isolated Frame</span>
+              </div>
+              <div className={styles.htmlPreviewBody}>
+                <HtmlViewer
+                  html={draft.step_html}
+                  fallbackText="Upload an HTML file or enter code to preview."
+                  minHeight="200px"
+                  maxHeight="360px"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className={styles.editActionsRow}>
+        <button
+          type="button"
+          className={styles.cancelStepBtn}
+          onClick={onCancel}
+          disabled={isSaving}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          className={styles.saveStepBtn}
+          onClick={onSave}
+          disabled={isSaving}
+        >
+          {isSaving ? 'Saving...' : 'Save Step'}
+        </button>
+      </div>
+    </div>
+  );
+}

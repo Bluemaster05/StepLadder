@@ -1,0 +1,68 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { register, login } from "@/lib/api/auth.api";
+import type { RegisterFormState } from "@/app/components/auth/types";
+
+/**
+ * Form state and submit for the register page.
+ */
+export function useRegister(): RegisterFormState {
+  const [firstName, setFirstName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match");
+      return;
+    }
+
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters long");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const regRes = await register(email, password);
+      if (!regRes.success) {
+        setError(regRes.error?.message || "Registration failed. Please try again.");
+        return;
+      }
+
+      // Automatically log the user in upon successful account creation
+      const loginRes = await login(email, password);
+      if (loginRes.success) {
+        window.location.href = "/dashboard";
+      } else {
+        window.location.href = "/login";
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong during registration");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return {
+    firstName,
+    setFirstName,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    confirmPassword,
+    setConfirmPassword,
+    error,
+    loading,
+    handleSubmit,
+  };
+}

@@ -1,7 +1,193 @@
-"use client";
+'use client';
 
-import { CourseView } from "@/app/components/CourseView";
+import React, { useEffect, useState, useCallback } from 'react';
+import { useParams } from 'next/navigation';
+import {
+  getCourseById,
+  getCourses,
+  getCourseMembers,
+} from '@/lib/api/courses.api';
+import {
+  getAssignments,
+  updateAssignment,
+  type AssignmentResponseDto,
+} from '@/lib/api/assignments.api';
+import { getSubmissions } from '@/lib/api/submissions.api';
+import { CreateAssignmentModalContainer } from './CreateAssignmentModalContainer';
+import {
+  TeacherCourseView,
+  formatDueDate,
+  formatSequenceSubtitle,
+  type TeacherAssignmentItem,
+  type TeacherCourseStats,
+} from '@/app/components/course';
 
 export default function TeacherCoursePage() {
-  return <CourseView roleOverride="teacher" />;
+  const params = useParams();
+  const courseId = params?.courseId ? Number(params.courseId) : 1;
+
+  const [courseTitle, setCourseTitle] = useState<string>('Course Title');
+  const [sequenceSubtitle, setSequenceSubtitle] = useState<string>('Sequence 465');
+  const [stats, setStats] = useState<TeacherCourseStats>({
+    enrolledStudentsCount: 0,
+    taCount: 0,
+    needsGradingCount: 0,
+  });
+  const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  // Modal and publish state
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+  const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null);
+  const [publishingAssignmentId, setPublishingAssignmentId] = useState<number | null>(null);
+
+  const loadTeacherCourseData = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      // 1. Fetch Course details
+      const courseRes = await getCourseById(courseId).catch(() => ({
+        success: false,
+        data: null,
+      }));
+
+      if (courseRes.success && courseRes.data) {
+        setCourseTitle(courseRes.data.title);
+        setSequenceSubtitle(formatSequenceSubtitle(courseRes.data));
+      } else {
+        const allCoursesRes = await getCourses().catch(() => ({
+          success: false,
+          data: null,
+        }));
+        if (allCoursesRes.success && allCoursesRes.data) {
+          const found = allCoursesRes.data.find((c) => c.id === courseId);
+          if (found) {
+            setCourseTitle(found.title);
+            setSequenceSubtitle(formatSequenceSubtitle(found));
+          }
+        }
+      }
+
+      // 2. Fetch Course Members (students & TAs)
+      let enrolledCount = 0;
+      let taCount = 0;
+      try {
+        const membersRes = await getCourseMembers(courseId);
+        if (membersRes.success && membersRes.data) {
+          enrolledCount = membersRes.data.filter((m) => m.role === 'STUDENT').length;
+          taCount = membersRes.data.filter((m) => m.role === 'TEACHING_ASSISTANT').length;
+        }
+      } catch {
+        // Leave counts at 0 on error
+      }
+
+      // 3. Fetch Submissions (needs-grading count)
+      let ungradedCount = 0;
+      try {
+        const subsRes = await getSubmissions();
+        if (subsRes.success && subsRes.data) {
+          ungradedCount = subsRes.data.filter(
+            (s) => s.grade === null || s.grade === undefined
+          ).length;
+        }
+      } catch {
+        // Leave ungraded count at 0 on error
+      }
+
+      setStats({
+        enrolledStudentsCount: enrolledCount,
+        taCount,
+        needsGradingCount: ungradedCount,
+      });
+
+      // 4. Fetch Assignments (Targeted: no step progress required for teachers!)
+      try {
+        const assignRes = await getAssignments(courseId);
+        if (assignRes.success && assignRes.data) {
+          const mappedAssignments: TeacherAssignmentItem[] = assignRes.data.map(
+            (assignment: AssignmentResponseDto) => ({
+              id: assignment.id,
+              title: assignment.title,
+              dueDateText: formatDueDate(assignment.due_date),
+              visableToStudents: assignment.visableToStudents ?? false,
+            })
+          );
+          setAssignments(mappedAssignments);
+        } else {
+          setAssignments([]);
+        }
+      } catch {
+        setAssignments([]);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [courseId]);
+
+  useEffect(() => {
+    loadTeacherCourseData();
+  }, [loadTeacherCourseData]);
+
+  const handleTogglePublish = async (
+    e: React.MouseEvent,
+    assignmentId: number,
+    currentPublished: boolean
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    try {
+      setPublishingAssignmentId(assignmentId);
+      const nextState = !currentPublished;
+      const res = await updateAssignment(assignmentId, {
+        visableToStudents: nextState,
+      });
+
+      if (res.success && res.data) {
+        setAssignments((prev) =>
+          prev.map((a) =>
+            a.id === assignmentId ? { ...a, visableToStudents: nextState } : a
+          )
+        );
+      }
+    } catch {
+      // Revert or handle error
+    } finally {
+      setPublishingAssignmentId(null);
+    }
+  };
+
+  return (
+    <>
+      <TeacherCourseView
+        courseId={courseId}
+        courseTitle={courseTitle}
+        sequenceSubtitle={sequenceSubtitle}
+        stats={stats}
+        assignments={assignments}
+        loading={loading}
+        publishingAssignmentId={publishingAssignmentId}
+        onTogglePublish={handleTogglePublish}
+        onOpenCreate={() => {
+          setEditingAssignmentId(null);
+          setIsCreateModalOpen(true);
+        }}
+        onOpenEdit={(assignmentId) => {
+          setEditingAssignmentId(assignmentId);
+          setIsCreateModalOpen(true);
+        }}
+      />
+
+      <CreateAssignmentModalContainer
+        isOpen={isCreateModalOpen}
+        onClose={() => {
+          setIsCreateModalOpen(false);
+          setEditingAssignmentId(null);
+        }}
+        courseId={courseId}
+        assignmentId={editingAssignmentId}
+        onAssignmentCreated={loadTeacherCourseData}
+      />
+    </>
+  );
 }

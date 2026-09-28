@@ -1,0 +1,175 @@
+# Frontend Architecture: Container / Presenter Pattern
+
+This document outlines the architectural standard for all frontend pages and views in LabSite.
+
+---
+
+## 1. Core Principle: Separation of Data Retrieval from Rendering
+
+To maintain high performance, avoid over-fetching, and ensure maintainable code, all views must separate **data fetching & state orchestration** from **visual presentation**.
+
+```
+┌────────────────────────────────────────────────────────┐
+│  Page / Container Layer (`page.tsx`)                   │
+│  - Reads route params (`useParams`)                    │
+│  - Executes targeted data fetching (`loadXData`)       │
+│  - Manages modal / lifecycle / mutation state          │
+│  - ZERO UI markup outside of layout wrapper/modals     │
+└──────────────────────────┬─────────────────────────────┘
+                           │ Passes pure props & callbacks
+                           ▼
+┌────────────────────────────────────────────────────────┐
+│  Presentational Component Layer (`components/<feature>`)│
+│  - Pure UI rendering based on props                    │
+│  - ZERO direct API calls or data fetching effects      │
+│  - Semantic HTML, CSS modules (`DESIGNSPEC.md`)        │
+│  - Role-specific views when layouts diverge            │
+└────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 2. Containers (Page Level: `app/.../page.tsx`)
+
+Each route `page.tsx` acts as a **Container**:
+
+1. **Targeted Data Loaders**:
+   - Each page defines its own dedicated loader (e.g., `loadStudentCourseData`, `loadTeacherCourseData`, `loadTaCourseData`).
+   - **Never write monolithic, "catch-all" data fetching functions** that attempt to handle multiple roles simultaneously with complex `if/else` checks.
+
+2. **No Over-Fetching**:
+   - Fetch **only** what that specific role and page view actually needs.
+   - *Example*: On the course pages, teachers and TAs don't need student step progress (`getStepProgress`); students never need teacher course member rosters (`getCourseMembers`) or ungraded submissions queues (`getSubmissions`).
+   - Check what the view actually renders before removing a call. For example, the teacher and TA **assignment** pages do use `getStepProgress`, because it drives the step lock badges and the "x/y steps complete" counter.
+
+3. **State & Action Orchestration**:
+   - Manages loading states (`loading = true/false`), modals, and mutations (e.g., toggling published status).
+   - Passes data and event callbacks as props into the presentational components.
+
+---
+
+## 3. Presenters (Component Views: `components/<feature>/`)
+
+Presentational components live inside `src/app/components/<feature>/` and strictly follow these rules:
+
+1. **Props-Driven**:
+   - Accept typed data props (e.g., `assignments`, `stats`, `courseTitle`, `loading`) and action callbacks (e.g., `onTogglePublish`, `onOpenCreate`, `onOpenEdit`).
+   - Never import or call API clients (`@/lib/api/*`) directly within presentational views.
+
+2. **Role-Specific Views Over Megacomponents**:
+   - When different roles (Student, Teacher, TA) have distinct layouts, permissions, or information density, create dedicated presentational components (e.g., `TeacherCourseView`, `StudentCourseView`, `TaCourseView`).
+   - Do not bundle divergent role views into a single monster component with nested role branches.
+
+3. **Standard Folder Structure**:
+   ```
+   src/app/components/<feature>/
+   ├── types.ts                   # Prop types, data models, formatting helpers
+   ├── Teacher<Feature>View.tsx   # Presentational view for teachers
+   ├── Student<Feature>View.tsx   # Presentational view for students
+   ├── Ta<Feature>View.tsx        # Presentational view for TAs
+   └── index.ts                   # Barrel export
+   ```
+   - If every role sees the **same layout**, use a single `<Feature>View` instead of copies per role (e.g., `DashboardView`, `StepGradingView`).
+   - Large views can be split into smaller shared presenters inside the same folder (e.g., `StepCard`, `StepEditForm`, `StepSubmissionArea`) that the role views compose.
+
+4. **UI-Only State Is Allowed**:
+   - Presenters may keep purely visual state that never leaves the component: filter tabs, search boxes, accordion/expanded toggles, popover menus, "View Raw" toggles.
+   - Anything that is loaded from, sent to, or derived for the API (data, form drafts that get saved, saving/loading flags) belongs in the container.
+
+5. **Modals: Presenter + Hook + Modal Container**:
+   - A modal's markup is a presenter in its feature folder (e.g., `components/students/AddStudentsModal.tsx`). It receives `isOpen`, `onClose`, and one state object (`state` / `form`) produced by a hook. DOM-only behaviour stays in the presenter: refs, the Escape-key listener, backdrop clicks, and `if (!isOpen) return null`.
+   - The modal's data and form logic lives in a hook (`useAddStudents`, `useAssignmentForm`, `useCreateStepForm`).
+   - A small **modal container** component calls the hook and renders the presenter. It lives next to the page that uses it (e.g., `teacher/courses/[courseId]/students/AddStudentsModalContainer.tsx`). Keeping the hook inside this component, rather than in `page.tsx`, keeps the modal's state local. Typing in the modal then re-renders only the modal, not the whole page. This also matters for modals that copy props into state (`AddStudentsModal` syncs `enrolledUserIds`): hosting that hook in the page would loop on every page render.
+   - If the page's presenter needs the modal in a specific spot in its markup, the page passes the container in as a `ReactNode` slot prop:
+     ```tsx
+     // page.tsx (container)
+     <TeacherStudentsView
+       ...
+       addStudentsModal={<AddStudentsModalContainer isOpen={isAddModalOpen} ... />}
+     />
+
+     // TeacherStudentsView.tsx (presenter)
+     {addStudentsModal}
+     ```
+
+6. **Route-Level Shells and Standalone Pages Follow the Same Split**:
+   - `(app)/layout.tsx` is a container: it reads `usePathname()`, calls `useAppShellData`, and renders the `AppShell` presenter (`components/app-shell/`). Route math (active course/assignment, breadcrumbs, dashboard link) lives in pure helpers in `app-shell/types.ts` and in the presenter.
+   - `login/page.tsx` and `register/page.tsx` call `useLogin` / `useRegister` and render `LoginView` / `RegisterView` from `components/auth/`.
+
+---
+
+## 4. Shared Container Hooks (`src/lib/hooks/`)
+
+When several role pages need the **same** data loading or mutations, put that container logic in a hook under `client/src/lib/hooks/` instead of copying it into every `page.tsx`.
+
+1. **Hooks are container code**:
+   - They may import API clients (`@/lib/api/*`) and own state, effects, and mutation handlers.
+   - Only containers call them: `page.tsx`, `layout.tsx`, modal containers, or other hooks. Presenters never import from `@/lib/hooks`.
+   - Hooks may import types and pure helpers from a feature's `types.ts` (e.g., `@/app/components/assignment/types`), but never presentational components.
+
+2. **When to use a hook vs. a page loader**:
+   - **Page loader** (`load<Role><Page>Data` inside `page.tsx`): the data or logic is used by only one page, or differs per role.
+   - **Shared hook**: two or more pages run identical logic (e.g., teacher and TA grading, or submissions on all three assignment pages).
+   - A hook must not branch on role. If behaviour differs by role, pass it in as an argument or keep that part in each page. Role-only logic gets its own hook (e.g., `useStepEditing` is teacher-only).
+
+3. **Naming and return shape**:
+   - Name hooks `use<Thing>` in a file of the same name (`useStepGrading.ts`).
+   - Return the state and handlers a view needs. Handlers the presenter will call use the `on<Action>` prop names, so pages can pass them straight through (e.g., `useStepSubmissions` returns a `StepSubmissionState` that is passed as one `submission` prop).
+
+4. **Current hooks**:
+
+   | Hook | Used by | Responsibility |
+   |---|---|---|
+   | [`useStepGrading`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useStepGrading.ts) | teacher & TA grading pages | Loads course, assignment, step, members, and submissions; grade drafts; save grade and check-off |
+   | [`useAssignmentSteps`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAssignmentSteps.ts) | teacher, TA & student assignment pages | Loads assignment, steps, and step progress; expanded-step state; `toggleStep`, `expandStep`, `reload` |
+   | [`useStepSubmissions`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useStepSubmissions.ts) | teacher, TA & student assignment pages | Rich text, plain text, and file submission drafts, feedback, and submit actions |
+   | [`useStepEditing`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useStepEditing.ts) | teacher assignment page only | Edit mode, inline step edit draft, HTML file upload, save step |
+   | [`useCreateStepForm`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useCreateStepForm.ts) | `CreateStepModalContainer` | Create Step form state, loads submission/grading types and next order on open, create step |
+   | [`useAssignmentForm`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAssignmentForm.ts) | `CreateAssignmentModalContainer` | Create/Edit Assignment form state, loads the assignment in edit mode, create/update |
+   | [`useAddStudents`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAddStudents.ts) | `AddStudentsModalContainer` | Loads platform students, search, enrolls a student in the course |
+   | [`useAppShellData`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAppShellData.ts) | `(app)/layout.tsx` | Profile, sidebar courses, current assignment for the breadcrumb, logout |
+   | [`useLogin`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useLogin.ts) / [`useRegister`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useRegister.ts) | login / register pages | Form state, validation, and submit |
+
+   Hooks aren't only for code shared between roles. Any container logic big enough to crowd a page or modal container (forms, the app shell) may live in a hook, as long as the hook doesn't branch on role.
+
+   Example composition in a container:
+   ```tsx
+   // teacher/courses/[courseId]/assignments/[assignmentId]/page.tsx
+   const { assignment, steps, setSteps, loading, expandedStepIds, toggleStep, expandStep, reload } =
+     useAssignmentSteps(assignmentId);
+   const submission = useStepSubmissions(assignmentId, assignment, setSteps, reload);
+   const editing = useStepEditing(setSteps, expandStep);
+
+   return <TeacherAssignmentView ... submission={submission} isEditMode={editing.isEditMode} ... />;
+   ```
+
+---
+
+## 5. Reference Examples
+
+### Course Views
+
+See the Course Views implementation for the standard implementation:
+
+- **Component Module**: [`client/src/app/components/course/`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/course/)
+  - [`types.ts`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/course/types.ts): Data types (`TeacherAssignmentItem`, `StudentAssignmentItem`, `TaAssignmentItem`, `TeacherCourseStats`) and formatting helpers (`formatDueDate`, `formatSequenceSubtitle`).
+  - [`TeacherCourseView.tsx`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/course/TeacherCourseView.tsx): Renders teacher stats (students count, needs grading count), create assignment card, publish toggles, and edit actions.
+  - [`StudentCourseView.tsx`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/course/StudentCourseView.tsx): Renders assignments with student progress bar and status labels.
+  - [`TaCourseView.tsx`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/course/TaCourseView.tsx): Renders course header, needs-grading count, and assignment submission inspection links.
+- **Page Containers**:
+  - [`teacher/courses/[courseId]/page.tsx`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/(app)/teacher/courses/[courseId]/page.tsx): Loads course, members, and ungraded count; does not call `getStepProgress`.
+  - [`student/courses/[courseId]/page.tsx`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/(app)/student/courses/[courseId]/page.tsx): Loads assignments and student step progress; does not call `getCourseMembers` or `getSubmissions`.
+  - [`ta/courses/[courseId]/page.tsx`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/(app)/ta/courses/[courseId]/page.tsx): Loads course, needs-grading count, and assignments; does not call `getStepProgress`.
+
+### Assignment Views (shared presenters + shared hooks)
+
+- **Component Module**: [`client/src/app/components/assignment/`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/assignment/)
+  - Shared presenters: `AssignmentHeader`, `TeacherAssignmentControls`, `StepsListParts`, `StepCard` (plus `StepGradeButton` / `StepEditButton`), `StepEditForm`, `StepInstructions`, `StepSubmissionArea`.
+  - Role views: `TeacherAssignmentView` (publish, edit mode, add step, grade), `TaAssignmentView` (grade), `StudentAssignmentView`.
+- **Page Containers**: the teacher, TA, and student `assignments/[assignmentId]/page.tsx` pages compose `useAssignmentSteps` and `useStepSubmissions`. The teacher page adds `useStepEditing`, publishing, and the `CreateStepModal` slot. Roles come from the route, not from the user's profile.
+
+### Other Examples
+
+- **Step grading**: [`components/grading/`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/grading/). A single `StepGradingView` is shared by the teacher and TA grading pages through `useStepGrading`.
+- **Dashboard**: [`components/dashboard/`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/dashboard/). A single `DashboardView`; each dashboard page has its own loader.
+- **Course students**: [`components/students/`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/students/). `TeacherStudentsView` receives `AddStudentsModal` as a slot.

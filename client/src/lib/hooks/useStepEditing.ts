@@ -1,0 +1,166 @@
+'use client';
+
+import { useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
+import { updateStep } from '@/lib/api/steps.api';
+import type { JSONContent } from '@/app/components/rich-text';
+import {
+  DEFAULT_STEP_EDIT_DRAFT,
+  isTipTapJson,
+  type StepDisplayItem,
+  type StepEditDraft,
+} from '@/app/components/assignment/types';
+
+/**
+ * Teacher-only edit mode and inline step editing for the assignment page.
+ */
+export function useStepEditing(
+  setSteps: Dispatch<SetStateAction<StepDisplayItem[]>>,
+  expandStep: (stepId: number) => void
+) {
+  const [isEditMode, setIsEditMode] = useState(false);
+
+  // Step Editing State
+  const [editingStepId, setEditingStepId] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState<StepEditDraft>(DEFAULT_STEP_EDIT_DRAFT);
+  const [savingStepId, setSavingStepId] = useState<number | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const toggleEditMode = () => {
+    setIsEditMode((prev) => {
+      const next = !prev;
+      if (!next) {
+        setEditingStepId(null);
+      }
+      return next;
+    });
+  };
+
+  // Close the edit form when its step is collapsed
+  const handleStepCollapsed = (stepId: number) => {
+    if (editingStepId === stepId) {
+      setEditingStepId(null);
+    }
+  };
+
+  const handleEditDraftChange = (patch: Partial<StepEditDraft>) => {
+    setEditDraft((d) => ({ ...d, ...patch }));
+  };
+
+  const handleStartEditStep = (step: StepDisplayItem) => {
+    expandStep(step.id);
+    setEditingStepId(step.id);
+    setEditError(null);
+    const isHtml =
+      step.contentType === 'HTML' ||
+      (!step.contentType && !isTipTapJson(step.step_html));
+    let initialJson: JSONContent | null = null;
+    if (!isHtml && step.step_html) {
+      try {
+        initialJson = JSON.parse(step.step_html.trim());
+      } catch {
+        initialJson = null;
+      }
+    }
+    setEditDraft({
+      title: step.title || `Step ${step.order}`,
+      points: step.points ?? 10,
+      limitAttempts: step.max_attempts != null,
+      max_attempts: step.max_attempts ?? 3,
+      step_html: step.step_html || '',
+      contentType: isHtml ? 'HTML' : 'RICH_TEXT',
+      step_json: initialJson,
+    });
+  };
+
+  const handleCancelEditStep = () => {
+    setEditingStepId(null);
+    setEditError(null);
+  };
+
+  const handleEditHtmlFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result;
+      if (typeof text === 'string') {
+        setEditDraft((d) => ({ ...d, step_html: text }));
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleSaveStep = async (stepId: number) => {
+    try {
+      setSavingStepId(stepId);
+      setEditError(null);
+
+      let finalContent: string;
+      if (editDraft.contentType === 'RICH_TEXT') {
+        finalContent = JSON.stringify(
+          editDraft.step_json ?? {
+            type: 'doc',
+            content: [{ type: 'paragraph' }],
+          }
+        );
+      } else {
+        finalContent = editDraft.step_html;
+      }
+
+      const finalMaxAttempts = editDraft.limitAttempts
+        ? Number(editDraft.max_attempts) || 1
+        : null;
+
+      const res = await updateStep(stepId, {
+        title: editDraft.title.trim() || undefined,
+        points: Number(editDraft.points) || 10,
+        max_attempts: finalMaxAttempts,
+        step_html: finalContent,
+        content_type: editDraft.contentType,
+      });
+
+      if (res.success) {
+        setSteps((prev) =>
+          prev.map((s) => {
+            if (s.id === stepId) {
+              return {
+                ...s,
+                title: editDraft.title.trim(),
+                points: Number(editDraft.points) || 10,
+                max_attempts: finalMaxAttempts,
+                step_html: finalContent,
+                contentType: editDraft.contentType,
+              };
+            }
+            return s;
+          })
+        );
+        setEditingStepId(null);
+      } else {
+        setEditError(res.error?.message ?? 'Failed to update step.');
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'An unexpected error occurred while saving.';
+      setEditError(message);
+    } finally {
+      setSavingStepId(null);
+    }
+  };
+
+  return {
+    isEditMode,
+    editingStepId,
+    editDraft,
+    savingStepId,
+    editError,
+    toggleEditMode,
+    handleStepCollapsed,
+    handleStartEditStep,
+    handleCancelEditStep,
+    handleEditDraftChange,
+    handleEditHtmlFileUpload,
+    handleSaveStep,
+  };
+}
