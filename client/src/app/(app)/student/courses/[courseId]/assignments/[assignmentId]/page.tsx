@@ -1,18 +1,59 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
 import { StudentAssignmentView } from '@/app/components/assignment';
+import { completeStep } from '@/lib/api/steps.api';
+import type { StepDisplayItem } from '@/app/components/assignment/types';
 
 function StudentAssignmentPageContent() {
   const params = useParams();
   const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
 
-  const { assignment, steps, setSteps, loading, expandedStepIds, toggleStep, reload } =
-    useAssignmentSteps(assignmentId);
+  const {
+    assignment,
+    steps,
+    setSteps,
+    loading,
+    expandedStepIds,
+    toggleStep,
+    expandOnlyStep,
+    reload,
+  } = useAssignmentSteps(assignmentId);
   const submission = useStepSubmissions(assignmentId, assignment, setSteps, reload);
+  const [completingStepId, setCompletingStepId] = useState<number | null>(null);
+
+  const handleCompleteStep = async (step: StepDisplayItem) => {
+    try {
+      setCompletingStepId(step.id);
+      const currentIndex = steps.findIndex((s) => s.id === step.id);
+      const nextStep =
+        currentIndex !== -1 && currentIndex + 1 < steps.length
+          ? steps[currentIndex + 1]
+          : null;
+
+      if (!step.isComplete) {
+        const res = await completeStep(step.id);
+        if (!res.success) {
+          console.error('Failed to complete step:', res.error);
+          return;
+        }
+        await reload();
+      }
+
+      if (nextStep) {
+        expandOnlyStep(nextStep.id);
+      } else {
+        expandOnlyStep(step.id);
+      }
+    } catch (err) {
+      console.error('Failed to complete step:', err);
+    } finally {
+      setCompletingStepId(null);
+    }
+  };
 
   return (
     <StudentAssignmentView
@@ -22,6 +63,8 @@ function StudentAssignmentPageContent() {
       expandedStepIds={expandedStepIds}
       onToggleStep={(step) => toggleStep(step)}
       submission={submission}
+      onCompleteStep={handleCompleteStep}
+      completingStepId={completingStepId}
     />
   );
 }

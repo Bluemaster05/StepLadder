@@ -12,9 +12,16 @@ import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 export interface StepSubmissionAreaProps {
   step: StepDisplayItem;
   submission: StepSubmissionState;
+  onCompleteStep?: (step: StepDisplayItem) => void;
+  isCompleting?: boolean;
 }
 
-export function StepSubmissionArea({ step, submission }: StepSubmissionAreaProps) {
+export function StepSubmissionArea({
+  step,
+  submission,
+  onCompleteStep,
+  isCompleting = false,
+}: StepSubmissionAreaProps) {
   const {
     feedbacks,
     richTextSubmissions,
@@ -34,6 +41,18 @@ export function StepSubmissionArea({ step, submission }: StepSubmissionAreaProps
   if (subType === 'None') {
     return (
       <div className={styles.submissionArea}>
+        {feedbacks[step.id] && (
+          <div
+            className={`${styles.feedbackAlert} ${
+              feedbacks[step.id].success
+                ? styles.feedbackAlertSuccess
+                : styles.feedbackAlertError
+            }`}
+            role="alert"
+          >
+            {feedbacks[step.id].message}
+          </div>
+        )}
         <div className={styles.noSubmissionNotice}>
           <svg
             width="18"
@@ -54,6 +73,18 @@ export function StepSubmissionArea({ step, submission }: StepSubmissionAreaProps
             No submission required for this step. Review instructions above and proceed to your next step.
           </span>
         </div>
+        {onCompleteStep && (
+          <div className={styles.noSubmissionFooter}>
+            <button
+              type="button"
+              className={styles.continueBtn}
+              onClick={() => onCompleteStep(step)}
+              disabled={isCompleting}
+            >
+              <span>{isCompleting ? 'Continuing...' : 'Continue ->'}</span>
+            </button>
+          </div>
+        )}
       </div>
     );
   }

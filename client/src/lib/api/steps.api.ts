@@ -175,3 +175,24 @@ export async function deleteStep(id: number): Promise<ApiResponse<void>> {
     error: null,
   };
 }
+
+export async function completeStep(id: number): Promise<ApiResponse<{ success: boolean; isComplete: boolean }>> {
+  const { data, error } = await client.POST('/api/steps/{id}/complete', {
+    params: { path: { id } },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to complete step',
+        code: error?.statusCode?.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}

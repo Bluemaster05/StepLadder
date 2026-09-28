@@ -16,6 +16,8 @@ import { CreateStepDto } from './dto/create-step.dto';
 import { UpdateStepDto } from './dto/update-step.dto';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
+import { CourseRoles } from '../auth/course-roles.decorator';
+import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { GradingFilesPipe } from './pipes/grading-files.pipe';
@@ -240,5 +242,43 @@ export class StepsController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.stepsService.getStepProgress(user, assignmentId);
+  }
+
+  @Post(':id/complete')
+  @CourseRoles(CourseMembershipRole.STUDENT)
+  @ApiOperation({
+    summary: 'Mark a step that does not require submission as complete',
+  })
+  @ApiParam({ name: 'id', description: 'The ID of the step', type: Number })
+  @ApiResponse({
+    status: 200,
+    description: 'The step has been successfully marked as complete.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized. Authentication is required.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only enrolled students can complete steps.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified step does not exist.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Conflict. Step requires submission or previous steps are not complete.',
+    type: ErrorResponseDto,
+  })
+  complete(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.stepsService.completeStep(id, user);
   }
 }

@@ -293,13 +293,29 @@ export interface paths {
         /** Get a specific step by ID */
         get: operations["StepsController_findOne"];
         put?: never;
-        post?: never;
         /** Delete a step */
         delete: operations["StepsController_remove"];
         options?: never;
         head?: never;
         /** Update an existing step */
         patch: operations["StepsController_update"];
+        trace?: never;
+    };
+    "/api/steps/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a step that does not require submission as complete */
+        post: operations["StepsController_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/steps/progress/{assignmentId}": {
@@ -2689,6 +2705,68 @@ export interface operations {
             };
             /** @description Not Found. The specified step does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StepsController_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the step */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The step has been successfully marked as complete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        isComplete: boolean;
+                    };
+                };
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only enrolled students can complete steps. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified step does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Step requires submission or previous steps are not complete. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

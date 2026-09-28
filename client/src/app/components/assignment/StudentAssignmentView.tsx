@@ -5,10 +5,13 @@ import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsL
 import { StepCard } from './StepCard';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
-import { countCompletedSteps, isStepLocked, type BaseAssignmentViewProps } from './types';
+import { countCompletedSteps, isStepLocked, type BaseAssignmentViewProps, type StepDisplayItem } from './types';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
-export type StudentAssignmentViewProps = BaseAssignmentViewProps;
+export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
+  onCompleteStep?: (step: StepDisplayItem) => void;
+  completingStepId?: number | null;
+}
 
 export function StudentAssignmentView({
   assignment,
@@ -17,6 +20,8 @@ export function StudentAssignmentView({
   expandedStepIds,
   onToggleStep,
   submission,
+  onCompleteStep,
+  completingStepId,
 }: StudentAssignmentViewProps) {
   return (
     <div className={styles.assignmentContainer}>
@@ -45,7 +50,12 @@ export function StudentAssignmentView({
               onToggle={() => onToggleStep(step)}
             >
               <StepInstructions step={step} />
-              <StepSubmissionArea step={step} submission={submission} />
+              <StepSubmissionArea
+                step={step}
+                submission={submission}
+                onCompleteStep={onCompleteStep}
+                isCompleting={completingStepId === step.id}
+              />
             </StepCard>
           ))
         )}

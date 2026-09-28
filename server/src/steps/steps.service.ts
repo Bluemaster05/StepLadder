@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -7,9 +8,11 @@ import { EntityManager, QueryOrder, wrap } from '@mikro-orm/postgresql';
 import { CreateStepDto } from './dto/create-step.dto';
 import { UpdateStepDto } from './dto/update-step.dto';
 import { Step } from './entities/step.entity';
+import { User } from '../users/entities/user.entity';
 import { GradingTypeService } from '../grading-type/grading-type.service';
 import { SubmissionTypeService } from '../submission-type/submission-type.service';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
+import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import { StepsGradingStorageService } from './steps-grading-storage.service';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { Assignment } from '../assignments/entities/assignment.entity';
@@ -412,6 +415,120 @@ export class StepsService {
       progressPercent,
       nextStepId,
       steps: progressEntries,
+    };
+  }
+
+  async isStepUnlocked(
+    user: JwtPayload,
+    step: Step,
+    assignment: Assignment,
+  ): Promise<boolean> {
+    if (assignment.stepProgressionMode === StepProgressionModeEnum.FREE) {
+      return true;
+    }
+
+    const steps = await this.em.find(
+      Step,
+      { assignment: { id: assignment.id } },
+      { orderBy: { order: 'ASC' } },
+    );
+
+    const currentIndex = steps.findIndex((s) => s.id === step.id);
+    if (currentIndex <= 0) {
+      return true;
+    }
+
+    const previousSteps = steps.slice(0, currentIndex);
+    const prevStepIds = previousSteps.map((s) => s.id);
+    const prevSolutions = await this.em.find(Solution, {
+      step: { $in: prevStepIds },
+      user: { id: user.id },
+    });
+
+    const solutionMap = new Map(prevSolutions.map((s) => [s.step.id, s]));
+
+    for (const prev of previousSteps) {
+      const sol = solutionMap.get(prev.id);
+      if (!sol || !sol.isComplete) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  async completeStep(stepId: number, user: JwtPayload) {
+    const step = await this.findOne(stepId, user);
+    if (!step) {
+      throw new NotFoundException(`Step with id ${stepId} not found`);
+    }
+
+    await this.em.populate(step, [
+      'assignment.course',
+      'gradingType',
+      'submissionType',
+    ]);
+
+    const isNoSubmission =
+      step.submissionType?.type === SubmissionTypeEnum.None ||
+      step.submissionType?.type?.toLowerCase() === 'none' ||
+      step.gradingType?.type === GradingTypeEnum.NONE;
+
+    if (!isNoSubmission) {
+      throw new ConflictException(
+        `Step ${stepId} requires a submission and cannot be marked complete directly`,
+      );
+    }
+
+    // Verify course membership
+    const isStudent =
+      (await this.em.count(CourseMembership, {
+        course: step.assignment.course,
+        user: user.id,
+        role: CourseMembershipRole.STUDENT,
+      })) > 0;
+
+    if (!isStudent && user.role !== Role.PLATFORM_ADMIN) {
+      throw new ForbiddenException(
+        `Only enrolled students can complete steps`,
+      );
+    }
+
+    // If sequential, verify step is unlocked
+    if (
+      step.assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL
+    ) {
+      const isUnlocked = await this.isStepUnlocked(user, step, step.assignment);
+      if (!isUnlocked) {
+        throw new ConflictException(
+          `You must complete previous steps before completing this step`,
+        );
+      }
+    }
+
+    let solution = await this.em.findOne(Solution, {
+      step: { id: step.id },
+      user: { id: user.id },
+    });
+
+    if (!solution) {
+      const userEntity = await this.em.findOneOrFail(User, { id: user.id });
+      solution = this.em.create(Solution, {
+        step,
+        user: userEntity,
+        attempts: 1,
+        isComplete: true,
+      });
+      this.em.persist(solution);
+    } else {
+      solution.isComplete = true;
+    }
+
+    await this.em.flush();
+
+    return {
+      success: true,
+      isComplete: true,
     };
   }
 

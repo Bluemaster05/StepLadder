@@ -103,6 +103,10 @@ export function useAssignmentSteps(assignmentId: number) {
     setExpandedStepIds((prev) => new Set([...prev, stepId]));
   }, []);
 
+  const expandOnlyStep = useCallback((stepId: number) => {
+    setExpandedStepIds(new Set([stepId]));
+  }, []);
+
   return {
     assignment,
     setAssignment,
@@ -112,6 +116,7 @@ export function useAssignmentSteps(assignmentId: number) {
     expandedStepIds,
     toggleStep,
     expandStep,
+    expandOnlyStep,
     reload: loadAssignmentData,
   };
 }
