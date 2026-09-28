@@ -40,6 +40,8 @@ export function StudentAssignmentView({
               step={step}
               isExpanded={expandedStepIds.has(step.id)}
               isLocked={isStepLocked(assignment, step)}
+              isDimmed={true}
+              allowExpandWhenLocked={false}
               onToggle={() => onToggleStep(step)}
             >
               <StepInstructions step={step} />

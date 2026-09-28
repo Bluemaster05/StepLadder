@@ -77,15 +77,15 @@ export function useAssignmentSteps(assignmentId: number) {
   }, [loadAssignmentData]);
 
   /**
-   * Expand or collapse a step. Locked steps can't be toggled (unless in edit mode).
+   * Expand or collapse a step. Locked steps can't be toggled for students (unless allowLocked is true or in edit mode).
    * `onCollapse` runs when a step is collapsed, so the teacher page can close its edit form.
    */
   const toggleStep = (
     step: StepDisplayItem,
-    isEditMode = false,
+    allowLockedOrEditMode = false,
     onCollapse?: (stepId: number) => void
   ) => {
-    if (isStepLocked(assignment, step, isEditMode)) return;
+    if (!allowLockedOrEditMode && isStepLocked(assignment, step, false)) return;
 
     setExpandedStepIds((prev) => {
       const next = new Set(prev);

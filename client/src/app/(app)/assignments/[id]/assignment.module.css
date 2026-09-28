@@ -69,6 +69,33 @@
   gap: 8px;
 }
 
+.taControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.publicationBadge {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  color: var(--color-subtext);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.publicationBadgePublished {
+  background-color: rgba(138, 230, 210, 0.08);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
 .publishBtn {
   background-color: var(--color-surface);
   border: 1px solid var(--color-hover-border);
@@ -241,12 +268,20 @@
   overflow: hidden;
 }
 
-.stepCard:hover:not(.stepCardLocked) {
+.stepCard:hover:not(.stepCardLockedDimmed) {
   border-color: var(--color-hover-border);
 }
 
 .stepCardLocked {
+  /* Normal surface brightness for staff */
+}
+
+.stepCardLockedDimmed {
   opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.stepCardLockedDimmed .stepHeader {
   cursor: not-allowed;
 }
 
@@ -424,6 +459,33 @@
   font-size: 13px;
   color: var(--color-text);
   white-space: nowrap;
+}
+
+.stepPointsBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-subtext);
+}
+
+.stepCompleteBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-status-complete, var(--color-accent));
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepLockedBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-subtext);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* Expanded Step Body */

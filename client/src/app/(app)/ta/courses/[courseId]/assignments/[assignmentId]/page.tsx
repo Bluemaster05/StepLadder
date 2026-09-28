@@ -28,7 +28,7 @@ function TaAssignmentPageContent() {
       steps={steps}
       loading={loading}
       expandedStepIds={expandedStepIds}
-      onToggleStep={(step) => toggleStep(step)}
+      onToggleStep={(step) => toggleStep(step, true)}
       submission={submission}
       onGradeStep={handleGradeStep}
     />

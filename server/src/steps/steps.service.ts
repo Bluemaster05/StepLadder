@@ -16,6 +16,7 @@ import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { Role } from '../users/enums/role.enum';
+import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import {
   StepProgressInfoDto,
@@ -110,7 +111,18 @@ export class StepsService {
       user,
     );
 
-    if (user.role === Role.TEACHER) {
+    const isTa =
+      (await this.em.count(CourseMembership, {
+        course: assignment.course,
+        user: user.id,
+        role: CourseMembershipRole.TEACHING_ASSISTANT,
+      })) > 0;
+
+    if (
+      user.role === Role.TEACHER ||
+      user.role === Role.PLATFORM_ADMIN ||
+      isTa
+    ) {
       return await this.em.find(
         Step,
         { assignment: { id: assignmentId } },
@@ -121,21 +133,7 @@ export class StepsService {
       );
     }
 
-    if (assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL) {
-      const activeStep = await this.getActiveStepForUser(
-        user,
-        assignmentId,
-        assignment,
-      );
-      if (activeStep) {
-        return [
-          await this.em.populate(activeStep, ['gradingType', 'submissionType']),
-        ];
-      }
-      return [];
-    }
-
-    // FREE mode: return all steps accessible to the user
+    // Return all steps accessible to the user (enrolled students for published assignments)
     const qb = this.em
       .createQueryBuilder(Step, 's')
       .join('s.assignment', 'a')

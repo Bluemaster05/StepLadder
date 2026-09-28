@@ -105,6 +105,8 @@ export function TeacherAssignmentView({
                 step={step}
                 isExpanded={expandedStepIds.has(step.id)}
                 isLocked={isStepLocked(assignment, step, isEditMode)}
+                allowExpandWhenLocked={true}
+                isDimmed={false}
                 onToggle={() => onToggleStep(step)}
                 headerActions={
                   <>

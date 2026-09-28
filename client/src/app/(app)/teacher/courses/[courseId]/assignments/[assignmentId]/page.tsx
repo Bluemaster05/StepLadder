@@ -74,7 +74,7 @@ function TeacherAssignmentPageContent() {
       steps={steps}
       loading={loading}
       expandedStepIds={expandedStepIds}
-      onToggleStep={(step) => toggleStep(step, editing.isEditMode, editing.handleStepCollapsed)}
+      onToggleStep={(step) => toggleStep(step, true, editing.handleStepCollapsed)}
       submission={submission}
       onGradeStep={handleGradeStep}
       isPublishing={isPublishing}

@@ -11,8 +11,12 @@ export interface StepCardProps {
   onToggle: () => void;
   /** Role-specific buttons rendered after the step badge (Grade / Edit). */
   headerActions?: ReactNode;
-  /** Step body, rendered while the step is expanded and unlocked. */
+  /** Step body, rendered while the step is expanded and unlocked (or when allowExpandWhenLocked is true). */
   children?: ReactNode;
+  /** When true, dims the card opacity (used for student view). Defaults to false. */
+  isDimmed?: boolean;
+  /** When true, allows expanding/toggling the card even when isLocked is true (used for staff/teacher/TA views). Defaults to false. */
+  allowExpandWhenLocked?: boolean;
 }
 
 export function StepCard({
@@ -22,26 +26,36 @@ export function StepCard({
   onToggle,
   headerActions,
   children,
+  isDimmed = false,
+  allowExpandWhenLocked = false,
 }: StepCardProps) {
+  const canToggle = !isLocked || allowExpandWhenLocked;
+  const lockedCardClass = isLocked
+    ? isDimmed
+      ? styles.stepCardLockedDimmed
+      : styles.stepCardLocked
+    : '';
+
   return (
     <div
-      className={`${styles.stepCard} ${isExpanded ? styles.stepCardExpanded : ''
-        } ${isLocked ? styles.stepCardLocked : ''}`}
+      className={`${styles.stepCard} ${isExpanded ? styles.stepCardExpanded : ''} ${lockedCardClass}`}
     >
       {/* Step Header */}
       <div
-        className={`${styles.stepHeader} ${isLocked ? styles.stepHeaderLocked : ''
-          }`}
-        onClick={onToggle}
+        className={`${styles.stepHeader} ${
+          isLocked && !allowExpandWhenLocked ? styles.stepHeaderLocked : ''
+        }`}
+        onClick={canToggle ? onToggle : undefined}
         role="button"
-        tabIndex={isLocked ? -1 : 0}
+        tabIndex={canToggle ? 0 : -1}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (canToggle && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
             onToggle();
           }
         }}
         aria-expanded={isExpanded}
-        aria-disabled={isLocked}
+        aria-disabled={!canToggle}
       >
         <div className={styles.stepHeaderLeft}>
           {isLocked ? (
@@ -114,7 +128,7 @@ export function StepCard({
       </div>
 
       {/* Step Body */}
-      {isExpanded && !isLocked && (
+      {isExpanded && (!isLocked || allowExpandWhenLocked) && (
         <div className={styles.stepBody}>
           {children}
         </div>
