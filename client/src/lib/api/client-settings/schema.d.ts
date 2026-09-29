@@ -293,29 +293,13 @@ export interface paths {
         /** Get a specific step by ID */
         get: operations["StepsController_findOne"];
         put?: never;
+        post?: never;
         /** Delete a step */
         delete: operations["StepsController_remove"];
         options?: never;
         head?: never;
         /** Update an existing step */
         patch: operations["StepsController_update"];
-        trace?: never;
-    };
-    "/api/steps/{id}/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark a step that does not require submission as complete */
-        post: operations["StepsController_complete"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/steps/progress/{assignmentId}": {
@@ -329,6 +313,23 @@ export interface paths {
         get: operations["StepsController_getProgress"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a step that does not require submission as complete */
+        post: operations["StepsController_complete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -415,6 +416,69 @@ export interface paths {
         put?: never;
         /** Create a new submission */
         post: operations["SubmissionsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the grading status of several submissions at once
+         * @description Meant for polling. Submissions that don't exist or that the user can't see are left out.
+         *           Students see their own submissions; teachers and TAs see submissions in their courses.
+         */
+        get: operations["SubmissionsController_findGradingStatuses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the grading status of a submission
+         * @description Meant for polling. Returns the status (QUEUED / RUNNING / AWAITING_REVIEW / GRADED / ERROR),
+         *           the error reason if grading failed, and timing: time since submission, time spent queued and time spent grading.
+         *           Stop polling once isFinal is true.
+         */
+        get: operations["SubmissionsController_findGradingStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions/{id}/regrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-run the autograder for a submission whose grading failed
+         * @description Only allowed when the status is ERROR. Queues a new grading job; the student is not charged another attempt.
+         */
+        post: operations["SubmissionsController_regrade"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1283,13 +1347,32 @@ export interface components {
              */
             file?: string;
         };
+        /**
+         * @description Grading status of the latest attempt, or null if nothing has been submitted
+         * @enum {string}
+         */
+        GradingStatusEnum: "QUEUED" | "RUNNING" | "AWAITING_REVIEW" | "GRADED" | "ERROR";
         StepAttemptDto: {
+            /** @description Submission ID */
             id: number;
+            /** @description Attempt number (1-based) */
             attemptNumber: number;
+            /**
+             * @description Status of this attempt
+             * @enum {string}
+             */
             status: "GRADED" | "SUBMITTED_FOR_REVIEW";
+            /** @description Where this attempt is in the grading process */
+            gradingStatus: components["schemas"]["GradingStatusEnum"];
+            /** @description Why grading failed. Only set when gradingStatus is ERROR. */
+            gradingError?: string | null;
+            /** @description Timestamp when this attempt was submitted */
             submittedAt: string;
+            /** @description Grade awarded for this attempt */
             grade?: number | null;
+            /** @description Submitted content */
             content?: string | null;
+            /** @description Feedback HTML */
             feedbackHtml?: string | null;
         };
         StepProgressEntryDto: {
@@ -1302,13 +1385,18 @@ export interface components {
             /** @description Whether this step is currently unlocked for the student */
             isUnlocked: boolean;
             /** @description Number of attempts made so far */
-            attemptsMade?: number;
-            /** @description Current submission status for this step */
-            submissionStatus?: "IN_PROGRESS" | "SUBMITTED_FOR_REVIEW" | "GRADED";
+            attemptsMade: number;
+            /**
+             * @description Current submission status for this step
+             * @enum {string}
+             */
+            submissionStatus: "IN_PROGRESS" | "SUBMITTED_FOR_REVIEW" | "GRADED";
+            /** @description Grading status of the latest attempt, or null if nothing has been submitted */
+            gradingStatus?: components["schemas"]["GradingStatusEnum"] | null;
             /** @description Latest score/grade for this step */
             grade?: number | null;
             /** @description List of past attempts for this step */
-            attempts?: components["schemas"]["StepAttemptDto"][];
+            attempts: components["schemas"]["StepAttemptDto"][];
         };
         StepProgressInfoDto: {
             /** @description Total number of steps in the assignment */
@@ -1320,7 +1408,7 @@ export interface components {
             /** @description Percentage of steps completed (0-100) */
             progressPercent: number;
             /** @description Next step ID after the current step, or null if on last step */
-            nextStepId?: Record<string, never> | null;
+            nextStepId?: number | null;
             /** @description Per-step completion status */
             steps: components["schemas"]["StepProgressEntryDto"][];
         };
@@ -1390,6 +1478,31 @@ export interface components {
              */
             feedbackHtml?: string;
             /**
+             * @description Where the submission is in the grading process
+             * @example GRADED
+             */
+            status: components["schemas"]["GradingStatusEnum"];
+            /**
+             * @description Why grading failed. Only set when status is ERROR.
+             * @example Grader exited with code 1
+             */
+            gradingError?: string | null;
+            /**
+             * Format: date-time
+             * @description When the current autograde job was queued
+             */
+            gradingQueuedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When a worker started running the grader
+             */
+            gradingStartedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the submission reached GRADED or ERROR
+             */
+            gradingFinishedAt?: string | null;
+            /**
              * Format: date-time
              * @description The date and time when the submission was created
              * @example 2023-10-01T12:00:00Z
@@ -1403,6 +1516,78 @@ export interface components {
             updatedAt: string;
             /** @description The solution associated with the submission */
             solution: components["schemas"]["SolutionResponseDto"];
+        };
+        GradingStatusResponseDto: {
+            /**
+             * @description The ID of the submission
+             * @example 1
+             */
+            submissionId: number;
+            /**
+             * @description Where the submission is in the grading process
+             * @example RUNNING
+             */
+            status: components["schemas"]["GradingStatusEnum"];
+            /**
+             * @description True when the status is GRADED or ERROR. It will only change again if a teacher or TA acts, so clients can stop polling.
+             * @example false
+             */
+            isFinal: boolean;
+            /**
+             * @description The grade, once status is GRADED
+             * @example 85
+             */
+            grade: number | null;
+            /**
+             * @description Why grading failed. Only set when status is ERROR.
+             * @example Grader exited with code 1
+             */
+            errorReason: string | null;
+            /**
+             * Format: date-time
+             * @description When the student submitted
+             * @example 2026-09-29T12:00:00.000Z
+             */
+            submittedAt: string;
+            /**
+             * Format: date-time
+             * @description When the current autograde job was queued. Differs from submittedAt after a re-run. Null for manually graded steps.
+             * @example 2026-09-29T12:00:00.000Z
+             */
+            queuedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When a worker started running the grader
+             * @example 2026-09-29T12:00:05.000Z
+             */
+            startedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the submission reached GRADED or ERROR
+             * @example 2026-09-29T12:00:42.000Z
+             */
+            finishedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Server clock when this response was built. Use it with the durations below to keep a live timer without trusting the client clock.
+             * @example 2026-09-29T12:00:30.000Z
+             */
+            serverTime: string;
+            /**
+             * @description Milliseconds from submittedAt to serverTime
+             * @example 30000
+             */
+            sinceSubmissionMs: number;
+            /**
+             * @description Milliseconds spent waiting in the queue. Still counting while QUEUED. Null when the submission was never queued.
+             * @example 5000
+             */
+            queueWaitMs: number | null;
+            /**
+             * @description Milliseconds the grader has been running. Still counting while RUNNING. Null until grading starts.
+             * @example 25000
+             */
+            gradingDurationMs: number | null;
         };
         UpdateSubmissionDto: {
             /**
@@ -2731,68 +2916,6 @@ export interface operations {
             };
         };
     };
-    StepsController_complete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The ID of the step */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The step has been successfully marked as complete. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        success: boolean;
-                        isComplete: boolean;
-                    };
-                };
-            };
-            /** @description Unauthorized. Authentication is required. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description Forbidden. Only enrolled students can complete steps. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description Not Found. The specified step does not exist. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description Conflict. Step requires submission or previous steps are not complete. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-        };
-    };
     StepsController_remove: {
         parameters: {
             query?: never;
@@ -2939,6 +3062,63 @@ export interface operations {
             };
             /** @description Not Found. The specified assignment does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StepsController_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the step */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The step has been successfully marked as complete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only enrolled students can complete steps. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified step does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Step requires submission or previous steps are not complete. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3176,6 +3356,154 @@ export interface operations {
             };
             /** @description Conflict. A submission already exists for the step and user. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SubmissionsController_findGradingStatuses: {
+        parameters: {
+            query: {
+                /** @description Comma-separated submission IDs (max 100) */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Returns the grading status of each visible submission. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingStatusResponseDto"][];
+                };
+            };
+            /** @description Bad Request. ids is missing, not numeric, or too long. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SubmissionsController_findGradingStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Returns the grading status of the submission. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingStatusResponseDto"];
+                };
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The submission does not exist or the user cannot see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SubmissionsController_regrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The submission has been queued for grading again. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionResponseDto"];
+                };
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers and teaching assistants can re-run grading. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified submission does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. The step is not autograded, or the submission is not in the ERROR status. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Service Unavailable. The grading queue could not be reached. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

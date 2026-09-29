@@ -25,6 +25,14 @@ import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { Step } from '../steps/entities/step.entity';
 import { Assignment } from '../assignments/entities/assignment.entity';
+import {
+  FINAL_GRADING_STATUSES,
+  GradingStatusEnum,
+  IN_PROGRESS_GRADING_STATUSES,
+} from './enums/gradingStatus.enum';
+import { GradingStatusResponseDto } from './dto/grading-status-response.dto';
+
+export const MAX_STATUS_IDS_PER_REQUEST = 100;
 
 @Injectable()
 export class SubmissionsService {
@@ -93,7 +101,7 @@ export class SubmissionsService {
     if (solution && userPayload.role !== Role.PLATFORM_ADMIN) {
       const pendingSubmission = await this.em.findOne(Submission, {
         solution: solution.id,
-        grade: null,
+        status: { $in: IN_PROGRESS_GRADING_STATUSES },
       });
 
       if (pendingSubmission) {
@@ -134,26 +142,23 @@ export class SubmissionsService {
     }
     solution.attempts = (solution.attempts ?? 0) + 1;
 
+    const isAutograde = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
     const submission = this.em.create(Submission, {
       content,
       solution,
       grade: null,
       feedback_html: '',
+      status: isAutograde
+        ? GradingStatusEnum.QUEUED
+        : GradingStatusEnum.AWAITING_REVIEW,
+      gradingQueuedAt: isAutograde ? new Date() : null,
     });
     this.em.persist([solution, submission]);
     await this.em.flush();
 
-    if (
-      step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
-      step.gradingFileName
-    ) {
+    if (isAutograde) {
       try {
-        await this.gradingQueueService.queue.add('grading', {
-          type: step.submissionType.type,
-          content,
-          instructorCodeName: step.gradingFileName,
-          submissionId: submission.id,
-        });
+        await this.enqueueGrading(submission, step);
       } catch (err) {
         // Roll back so the student isn't left with an ungraded submission
         // that blocks every future attempt.
@@ -168,6 +173,168 @@ export class SubmissionsService {
     }
 
     return await this.findOne(submission.id, userPayload);
+  }
+
+  private async enqueueGrading(submission: Submission, step: Step) {
+    if (!step.gradingFileName) {
+      throw new ConflictException(
+        `No grading file configured for step id ${step.id}`,
+      );
+    }
+    await this.gradingQueueService.queue.add('grading', {
+      type: step.submissionType.type,
+      content: submission.content ?? '',
+      instructorCodeName: step.gradingFileName,
+      submissionId: submission.id,
+    });
+  }
+
+  /**
+   * Re-run the autograder for a submission whose grading failed.
+   * The student's attempt count is not changed.
+   */
+  async regrade(id: number, user: JwtPayload) {
+    const submission = await this.findOne(id, user);
+    await this.em.populate(submission, [
+      'solution.step.gradingType',
+      'solution.step.submissionType',
+    ]);
+    const step = submission.solution.step;
+
+    if (step.gradingType.type !== GradingTypeEnum.AUTOGRADE) {
+      throw new ConflictException(
+        `Only submissions for autograded steps can be re-run`,
+      );
+    }
+    if (submission.status !== GradingStatusEnum.ERROR) {
+      throw new ConflictException(
+        `Only submissions whose grading failed can be re-run (current status: ${submission.status})`,
+      );
+    }
+
+    const previous = {
+      status: submission.status,
+      gradingError: submission.gradingError,
+      gradingQueuedAt: submission.gradingQueuedAt,
+      gradingStartedAt: submission.gradingStartedAt,
+      gradingFinishedAt: submission.gradingFinishedAt,
+    };
+    wrap(submission).assign({
+      status: GradingStatusEnum.QUEUED,
+      gradingError: null,
+      gradingQueuedAt: new Date(),
+      gradingStartedAt: null,
+      gradingFinishedAt: null,
+    });
+    await this.em.flush();
+
+    try {
+      await this.enqueueGrading(submission, step);
+    } catch (err) {
+      console.error('Failed to queue re-grade job:', err);
+      wrap(submission).assign(previous);
+      await this.em.flush();
+      if (err instanceof ConflictException) {
+        throw err;
+      }
+      throw new ServiceUnavailableException(
+        'Grading is currently unavailable. Please try again later.',
+      );
+    }
+
+    return await this.findOne(submission.id, user);
+  }
+
+  /**
+   * Submissions the user may see the grading status of: their own, any in a
+   * course they teach, or any in a course they TA.
+   */
+  private statusVisibleSubmissionsQuery(user: JwtPayload) {
+    const qb = this.em
+      .createQueryBuilder(Submission, 's')
+      .join('s.solution', 'sol')
+      .join('sol.step', 'st')
+      .join('st.assignment', 'a')
+      .join('a.course', 'c');
+
+    if (user.role === Role.PLATFORM_ADMIN) {
+      return qb;
+    }
+    if (user.role === Role.TEACHER) {
+      return qb.where({ 'c.teacher': user.id });
+    }
+    return qb
+      .leftJoin('c.memberships', 'cm', {
+        user: user.id,
+        role: CourseMembershipRole.TEACHING_ASSISTANT,
+      })
+      .where({
+        $or: [{ 'sol.user': user.id }, { 'cm.id': { $ne: null } }],
+      });
+  }
+
+  async getGradingStatus(
+    id: number,
+    user: JwtPayload,
+  ): Promise<GradingStatusResponseDto> {
+    const submission = await this.statusVisibleSubmissionsQuery(user)
+      .andWhere({ 's.id': id })
+      .getSingleResult();
+    if (!submission) {
+      throw new NotFoundException(`Submission with id ${id} not found`);
+    }
+    return this.toGradingStatus(submission, new Date());
+  }
+
+  /** Batch lookup for polling many submissions at once. Unknown or hidden ids are left out. */
+  async getGradingStatuses(
+    ids: number[],
+    user: JwtPayload,
+  ): Promise<GradingStatusResponseDto[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const submissions = await this.statusVisibleSubmissionsQuery(user)
+      .andWhere({ 's.id': { $in: ids } })
+      .orderBy({ 's.id': 'asc' })
+      .getResult();
+    const now = new Date();
+    return submissions.map((s) => this.toGradingStatus(s, now));
+  }
+
+  private toGradingStatus(
+    submission: Submission,
+    now: Date,
+  ): GradingStatusResponseDto {
+    const submittedAt = submission.createdAt ?? now;
+    const queuedAt = submission.gradingQueuedAt ?? null;
+    const startedAt = submission.gradingStartedAt ?? null;
+    const finishedAt = submission.gradingFinishedAt ?? null;
+    const msBetween = (from: Date, to: Date) =>
+      Math.max(0, to.getTime() - from.getTime());
+
+    return {
+      submissionId: submission.id,
+      status: submission.status,
+      isFinal: FINAL_GRADING_STATUSES.includes(submission.status),
+      grade: submission.grade ?? null,
+      errorReason:
+        submission.status === GradingStatusEnum.ERROR
+          ? (submission.gradingError ?? null)
+          : null,
+      submittedAt,
+      queuedAt,
+      startedAt,
+      finishedAt,
+      serverTime: now,
+      sinceSubmissionMs: msBetween(submittedAt, now),
+      queueWaitMs: queuedAt
+        ? msBetween(queuedAt, startedAt ?? finishedAt ?? now)
+        : null,
+      gradingDurationMs: startedAt
+        ? msBetween(startedAt, finishedAt ?? now)
+        : null,
+    };
   }
 
   async findAll(
@@ -261,7 +428,20 @@ export class SubmissionsService {
     user: JwtPayload,
   ) {
     const submission = await this.findOne(id, user);
-    wrap(submission).assign(updateSubmissionDto);
+    if (
+      submission.status === GradingStatusEnum.QUEUED ||
+      submission.status === GradingStatusEnum.RUNNING
+    ) {
+      throw new ConflictException(
+        `Submission with id ${id} is currently being autograded`,
+      );
+    }
+    wrap(submission).assign({
+      ...updateSubmissionDto,
+      status: GradingStatusEnum.GRADED,
+      gradingError: null,
+      gradingFinishedAt: new Date(),
+    });
     await this.em.flush();
 
     // After manual grading, evaluate step completion
@@ -317,12 +497,18 @@ export class SubmissionsService {
       wrap(submission).assign({
         grade: stepEntity.points,
         feedback_html: checkoffDto.feedback_html ?? '',
+        status: GradingStatusEnum.GRADED,
+        gradingError: null,
+        gradingFinishedAt: new Date(),
       });
     } else {
       // Un-approve: remove the grade so the step goes back to incomplete
       wrap(submission).assign({
         grade: null,
         feedback_html: '',
+        status: GradingStatusEnum.AWAITING_REVIEW,
+        gradingError: null,
+        gradingFinishedAt: null,
       });
     }
 

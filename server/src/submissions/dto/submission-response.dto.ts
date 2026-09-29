@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SolutionResponseDto } from './solution-response.dto';
+import { GradingStatusEnum } from '../enums/gradingStatus.enum';
 
 export class SubmissionResponseDto {
   @ApiProperty({
@@ -25,6 +26,38 @@ export class SubmissionResponseDto {
     example: '<p>Your submission was well done.</p>',
   })
   feedbackHtml?: string;
+  @ApiProperty({
+    description: 'Where the submission is in the grading process',
+    enum: GradingStatusEnum,
+    enumName: 'GradingStatusEnum',
+    example: GradingStatusEnum.GRADED,
+  })
+  status!: GradingStatusEnum;
+  @ApiPropertyOptional({
+    description: 'Why grading failed. Only set when status is ERROR.',
+    example: 'Grader exited with code 1',
+    nullable: true,
+    type: String,
+  })
+  gradingError?: string | null;
+  @ApiPropertyOptional({
+    description: 'When the current autograde job was queued',
+    nullable: true,
+    type: Date,
+  })
+  gradingQueuedAt?: Date | null;
+  @ApiPropertyOptional({
+    description: 'When a worker started running the grader',
+    nullable: true,
+    type: Date,
+  })
+  gradingStartedAt?: Date | null;
+  @ApiPropertyOptional({
+    description: 'When the submission reached GRADED or ERROR',
+    nullable: true,
+    type: Date,
+  })
+  gradingFinishedAt?: Date | null;
   @ApiProperty({
     description: 'The date and time when the submission was created',
     example: '2023-10-01T12:00:00Z',

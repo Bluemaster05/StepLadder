@@ -1,5 +1,6 @@
 import Docker from 'dockerode';
 import * as os from 'os';
+import { GradingError } from './gradingError';
 
 const isWindows = os.platform() === 'win32';
 
@@ -91,7 +92,15 @@ export async function runContainer(jobDir: string) {
     const result = await Promise.race([
       container.wait() as Promise<{ StatusCode: number }>,
       new Promise<never>((_, reject) => {
-        timeoutHandle = setTimeout(() => reject(new Error('Timeout')), TIMEOUT);
+        timeoutHandle = setTimeout(
+          () =>
+            reject(
+              new GradingError(
+                `Grading timed out after ${TIMEOUT / 1000} seconds`,
+              ),
+            ),
+          TIMEOUT,
+        );
       }),
     ]).catch(async (err) => {
       await container.kill().catch(() => {});

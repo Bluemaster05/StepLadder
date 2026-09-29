@@ -29,6 +29,7 @@ import {
 import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from './enums/stepContentType.enum';
+import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 @Injectable()
 export class StepsService {
   constructor(
@@ -390,6 +391,11 @@ export class StepsService {
           id: sub.id,
           attemptNumber: subIdx + 1,
           status: isGraded ? 'GRADED' : 'SUBMITTED_FOR_REVIEW',
+          gradingStatus: sub.status,
+          gradingError:
+            sub.status === GradingStatusEnum.ERROR
+              ? (sub.gradingError ?? null)
+              : null,
           submittedAt: sub.createdAt
             ? new Date(sub.createdAt).toISOString()
             : new Date().toISOString(),
@@ -407,7 +413,10 @@ export class StepsService {
 
       if (attempts.length > 0) {
         const latestAttempt = attempts[attempts.length - 1];
-        if (latestAttempt.status === 'SUBMITTED_FOR_REVIEW') {
+        if (latestAttempt.gradingStatus === GradingStatusEnum.ERROR) {
+          // A failed grading job doesn't block resubmitting, so the step is still open
+          submissionStatus = 'IN_PROGRESS';
+        } else if (latestAttempt.status === 'SUBMITTED_FOR_REVIEW') {
           submissionStatus = 'SUBMITTED_FOR_REVIEW';
         } else {
           submissionStatus = 'GRADED';
@@ -422,6 +431,7 @@ export class StepsService {
         isUnlocked,
         attemptsMade,
         submissionStatus,
+        gradingStatus: attempts.at(-1)?.gradingStatus ?? null,
         grade: latestGrade,
         attempts,
       });

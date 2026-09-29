@@ -92,10 +92,11 @@ export class CourseAccessService {
     }
 
     if (baseUrl.includes('/submissions')) {
-      if (id) {
+      const submissionId = id ?? this.toNumber(params.submissionId);
+      if (submissionId) {
         const submission = await this.em.findOne(
           Submission,
-          { id },
+          { id: submissionId },
           { populate: ['solution.step.assignment.course'] },
         );
         return submission?.solution?.step?.assignment?.course?.id ?? null;

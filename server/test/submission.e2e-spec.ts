@@ -21,6 +21,8 @@ import { GradingWorker } from '../src/submissions/grading-worker.service';
 import argon2 from 'argon2';
 import path from 'path';
 import { StepProgressionModeEnum } from '../src/steps/enums/stepProgressionMode.enum';
+import { Submission } from '../src/submissions/entities/submission.entity';
+import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
 
 describe('SubmissionsController (e2e)', () => {
   let app: INestApplication<App>;
@@ -32,6 +34,8 @@ describe('SubmissionsController (e2e)', () => {
   let stepTextId: number;
   let stepNoneId: number;
   let submissionId: number;
+  let fileSubmissionId: number;
+  let courseId: number;
 
   const email = `student.e2e.${Date.now()}@test.local`;
   const password = 'e2ePassword123';
@@ -127,6 +131,7 @@ describe('SubmissionsController (e2e)', () => {
     });
     em.persist(assignment);
     await em.flush();
+    courseId = course.id;
 
     // Register and login student
     agent = request.agent(app.getHttpServer());
@@ -212,6 +217,7 @@ describe('SubmissionsController (e2e)', () => {
     expect(res.body).toHaveProperty('id');
     expect(res.body.content).toBe('This is my text submission');
     expect(res.body.solution.attempts).toBe(1);
+    expect(res.body.status).toBe(GradingStatusEnum.AWAITING_REVIEW);
     submissionId = res.body.id;
   });
 
@@ -234,6 +240,144 @@ describe('SubmissionsController (e2e)', () => {
       .expect(201);
 
     expect(res.body).toHaveProperty('id');
+    expect(res.body.status).toBe(GradingStatusEnum.QUEUED);
+    expect(res.body.gradingQueuedAt).toEqual(expect.any(String));
+    fileSubmissionId = res.body.id;
+  });
+
+  it('should report a queued autograde submission (GET /api/submissions/:id/status)', async () => {
+    const res = await agent
+      .get(`/api/submissions/${fileSubmissionId}/status`)
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      submissionId: fileSubmissionId,
+      status: GradingStatusEnum.QUEUED,
+      isFinal: false,
+      grade: null,
+      errorReason: null,
+      startedAt: null,
+      finishedAt: null,
+      gradingDurationMs: null,
+    });
+    expect(res.body.queuedAt).toEqual(expect.any(String));
+    expect(res.body.serverTime).toEqual(expect.any(String));
+    expect(res.body.sinceSubmissionMs).toBeGreaterThanOrEqual(0);
+    expect(res.body.queueWaitMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('should report several statuses at once (GET /api/submissions/status?ids=)', async () => {
+    const res = await agent
+      .get(`/api/submissions/status?ids=${submissionId},${fileSubmissionId},99999`)
+      .expect(200);
+
+    expect(res.body).toHaveLength(2);
+    const byId = Object.fromEntries(
+      res.body.map((s: { submissionId: number; status: string }) => [
+        s.submissionId,
+        s.status,
+      ]),
+    );
+    expect(byId[submissionId]).toBe(GradingStatusEnum.AWAITING_REVIEW);
+    expect(byId[fileSubmissionId]).toBe(GradingStatusEnum.QUEUED);
+  });
+
+  it('should reject a malformed status batch (GET /api/submissions/status?ids=abc)', async () => {
+    await agent.get('/api/submissions/status?ids=abc').expect(400);
+  });
+
+  it("should hide another student's grading status", async () => {
+    const otherAgent = request.agent(app.getHttpServer());
+    const otherEmail = `other.e2e.${Date.now()}@test.local`;
+    const otherRes = await otherAgent
+      .post('/api/auth/register')
+      .send({ email: otherEmail, password })
+      .expect(201);
+    await otherAgent
+      .post('/api/auth/login')
+      .send({ email: otherEmail, password })
+      .expect(201);
+    await teacherAgent
+      .post(`/api/courses/${courseId}/member`)
+      .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
+      .send({ userId: otherRes.body.id, role: CourseMembershipRole.STUDENT })
+      .expect(201);
+
+    await otherAgent
+      .get(`/api/submissions/${fileSubmissionId}/status`)
+      .expect(404);
+    const batch = await otherAgent
+      .get(`/api/submissions/status?ids=${fileSubmissionId}`)
+      .expect(200);
+    expect(batch.body).toEqual([]);
+  });
+
+  it('should not allow manual grading while autograding is in progress', async () => {
+    await teacherAgent
+      .patch(`/api/submissions/${fileSubmissionId}`)
+      .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
+      .send({ grade: 10, feedback_html: '' })
+      .expect(409);
+  });
+
+  it('should only allow re-running grading for failed submissions', async () => {
+    await teacherAgent
+      .post(`/api/submissions/${fileSubmissionId}/regrade`)
+      .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
+      .expect(409);
+  });
+
+  it('should report a grading failure separately from a zero', async () => {
+    // Simulate what the worker records when the grader crashes
+    const em = orm.em.fork();
+    const submission = await em.findOneOrFail(Submission, fileSubmissionId);
+    const startedAt = new Date(Date.now() - 2000);
+    em.assign(submission, {
+      status: GradingStatusEnum.ERROR,
+      gradingError: 'Grader exited with code 1',
+      gradingStartedAt: startedAt,
+      gradingFinishedAt: new Date(startedAt.getTime() + 1500),
+    });
+    await em.flush();
+
+    const res = await agent
+      .get(`/api/submissions/${fileSubmissionId}/status`)
+      .expect(200);
+    expect(res.body).toMatchObject({
+      status: GradingStatusEnum.ERROR,
+      isFinal: true,
+      grade: null,
+      errorReason: 'Grader exited with code 1',
+      gradingDurationMs: 1500,
+    });
+  });
+
+  it('should prevent a student from re-running grading', async () => {
+    await agent
+      .post(`/api/submissions/${fileSubmissionId}/regrade`)
+      .set('X-CSRF-Token', await getCsrfToken(agent))
+      .expect(403);
+  });
+
+  it('should let a teacher re-run a failed grading job (POST /api/submissions/:id/regrade)', async () => {
+    const res = await teacherAgent
+      .post(`/api/submissions/${fileSubmissionId}/regrade`)
+      .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
+      .expect(201);
+
+    expect(res.body.status).toBe(GradingStatusEnum.QUEUED);
+    expect(res.body.gradingError).toBeNull();
+    expect(res.body.gradingStartedAt).toBeNull();
+    expect(res.body.gradingFinishedAt).toBeNull();
+    expect(res.body.solution.attempts).toBe(1);
+  });
+
+  it('should prevent a student from checking off their own submission', async () => {
+    await agent
+      .post(`/api/submissions/checkoff/${submissionId}`)
+      .set('X-CSRF-Token', await getCsrfToken(agent))
+      .send({ approve: true })
+      .expect(403);
   });
 
   it('should reject submission for a step with grading type NONE (POST /api/submissions)', async () => {
@@ -310,6 +454,8 @@ describe('SubmissionsController (e2e)', () => {
       .expect(200);
 
     expect(res.body.grade).toBe(45);
+    expect(res.body.status).toBe(GradingStatusEnum.GRADED);
+    expect(res.body.gradingFinishedAt).toEqual(expect.any(String));
   });
 
   it('should prevent student from grading a submission (PATCH /api/submissions/:id)', async () => {

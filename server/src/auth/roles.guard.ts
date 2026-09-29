@@ -42,8 +42,9 @@ export class RolesGuard implements CanActivate {
       const method = req.method;
       const path = req.path || req.baseUrl;
 
-      // For POST to /submissions, allow it through - let DTO validation handle missing fields
-      if (method === 'POST' && path?.includes('/submissions')) {
+      // For POST to /submissions (creating one), allow it through - let DTO validation handle missing fields.
+      // Only the collection route: /submissions/:id/regrade and /submissions/checkoff/:id need the role check.
+      if (method === 'POST' && /\/submissions\/?$/.test(path ?? '')) {
         return true;
       }
 
