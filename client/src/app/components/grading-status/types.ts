@@ -1,0 +1,85 @@
+import type { GradingStatus, GradingStatusResponseDto } from '@/lib/api/submissions.api';
+
+export type { GradingStatus };
+
+/**
+ * Where a submission is in grading, with the raw timestamps needed to show live timers.
+ * Built from a polled status response, a submission, or a step attempt.
+ */
+export interface GradingTimeline {
+  status: GradingStatus;
+  errorReason: string | null;
+  submittedAt: string;
+  queuedAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface GradingTimings {
+  sinceSubmissionMs: number;
+  queueWaitMs: number | null;
+  gradingDurationMs: number | null;
+}
+
+/** Statuses the autograder is still working on. These are the only ones worth polling. */
+export function isAutogradeActive(status: GradingStatus | null | undefined): boolean {
+  return status === 'QUEUED' || status === 'RUNNING';
+}
+
+export function timelineFromStatusResponse(dto: GradingStatusResponseDto): GradingTimeline {
+  return {
+    status: dto.status,
+    errorReason: dto.errorReason ?? null,
+    submittedAt: dto.submittedAt,
+    queuedAt: dto.queuedAt ?? null,
+    startedAt: dto.startedAt ?? null,
+    finishedAt: dto.finishedAt ?? null,
+  };
+}
+
+function msBetween(from: string, to: number): number {
+  return Math.max(0, to - new Date(from).getTime());
+}
+
+/**
+ * Durations as of `nowMs`. Pass the client clock corrected by the server offset
+ * (see useGradingStatusPolling) so timers don't drift with a wrong client clock.
+ */
+export function computeGradingTimings(timeline: GradingTimeline, nowMs: number): GradingTimings {
+  const finishedMs = timeline.finishedAt ? new Date(timeline.finishedAt).getTime() : null;
+  const startedMs = timeline.startedAt ? new Date(timeline.startedAt).getTime() : null;
+
+  return {
+    sinceSubmissionMs: msBetween(timeline.submittedAt, nowMs),
+    queueWaitMs: timeline.queuedAt
+      ? msBetween(timeline.queuedAt, startedMs ?? finishedMs ?? nowMs)
+      : null,
+    gradingDurationMs: timeline.startedAt
+      ? msBetween(timeline.startedAt, finishedMs ?? nowMs)
+      : null,
+  };
+}
+
+/** "8s", "1m 05s", "2h 03m", "3d 4h". Rounded down to the second. */
+export function formatDuration(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000);
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (totalMinutes < 60) return `${totalMinutes}m ${String(seconds).padStart(2, '0')}s`;
+
+  const totalHours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (totalHours < 24) return `${totalHours}h ${String(minutes).padStart(2, '0')}m`;
+
+  return `${Math.floor(totalHours / 24)}d ${totalHours % 24}h`;
+}
+
+export const GRADING_STATUS_LABELS: Record<GradingStatus, string> = {
+  QUEUED: 'Queued for grading',
+  RUNNING: 'Autograding',
+  AWAITING_REVIEW: 'Submitted for grading',
+  GRADED: 'Graded',
+  ERROR: 'Grading failed',
+};

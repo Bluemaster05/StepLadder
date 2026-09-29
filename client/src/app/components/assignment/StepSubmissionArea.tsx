@@ -4,12 +4,19 @@ import { useState, useEffect } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { PlainTextEditor } from '@/app/components/plain-text';
 import {
+  getLatestAttempt,
   getStepSubmissionTypeName,
+  timelineFromAttempt,
   type StepAttemptItem,
   type StepDisplayItem,
   type StepSubmissionState,
 } from './types';
 import { PastSubmissionModal, formatSubmissionDate } from './PastSubmissionModal';
+import {
+  GRADING_STATUS_LABELS,
+  GradingTimelineDetails,
+  isAutogradeActive,
+} from '@/app/components/grading-status';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface StepSubmissionAreaProps {
@@ -27,6 +34,8 @@ export function StepSubmissionArea({
 }: StepSubmissionAreaProps) {
   const {
     feedbacks,
+    gradingTimelines,
+    gradingClockOffsetMs,
     richTextSubmissions,
     plainTextSubmissions,
     codeFiles,
@@ -59,6 +68,32 @@ export function StepSubmissionArea({
     maxAttempts != null ? Math.max(0, maxAttempts - attemptsCount) : null;
 
   const showEditor = activeStatus === 'IN_PROGRESS';
+
+  // Polled status is fresher than step progress while a job is running
+  const timelineFor = (attempt: StepAttemptItem) =>
+    gradingTimelines[attempt.id] ?? timelineFromAttempt(attempt);
+  const latestAttempt = getLatestAttempt(step);
+  const latestTimeline = latestAttempt ? timelineFor(latestAttempt) : null;
+  const isAutograding = isAutogradeActive(latestTimeline?.status);
+  const latestFailed = latestTimeline?.status === 'ERROR' && !isReattempting;
+  const showTimeline = latestTimeline !== null && (!showEditor || latestFailed);
+
+  const badgeVariant = latestFailed
+    ? 'error'
+    : activeStatus === 'GRADED'
+    ? 'graded'
+    : activeStatus === 'SUBMITTED_FOR_REVIEW'
+    ? 'submitted'
+    : 'inProgress';
+  const badgeLabel = latestFailed
+    ? GRADING_STATUS_LABELS.ERROR
+    : activeStatus === 'GRADED'
+    ? 'Graded'
+    : activeStatus === 'SUBMITTED_FOR_REVIEW'
+    ? isAutograding && latestTimeline
+      ? GRADING_STATUS_LABELS[latestTimeline.status]
+      : 'Submitted for grading'
+    : 'In progress';
 
   const pointsDisplay =
     step.grade !== null && step.grade !== undefined
@@ -133,31 +168,39 @@ export function StepSubmissionArea({
       <div className={styles.statusBadgeRow}>
         <div
           className={`${styles.statusBadge} ${
-            activeStatus === 'GRADED'
+            badgeVariant === 'error'
+              ? styles.statusBadgeError
+              : badgeVariant === 'graded'
               ? styles.statusBadgeGraded
-              : activeStatus === 'SUBMITTED_FOR_REVIEW'
+              : badgeVariant === 'submitted'
               ? styles.statusBadgeSubmitted
               : styles.statusBadgeInProgress
           }`}
         >
           <span
             className={`${styles.statusDot} ${
-              activeStatus === 'GRADED'
+              badgeVariant === 'error'
+                ? styles.statusDotError
+                : badgeVariant === 'graded'
                 ? styles.statusDotGraded
-                : activeStatus === 'SUBMITTED_FOR_REVIEW'
+                : badgeVariant === 'submitted'
                 ? styles.statusDotSubmitted
                 : styles.statusDotInProgress
             }`}
           />
-          <span>
-            {activeStatus === 'GRADED'
-              ? 'Graded'
-              : activeStatus === 'SUBMITTED_FOR_REVIEW'
-              ? 'Submitted for grading'
-              : 'In progress'}
-          </span>
+          <span aria-live="polite">{badgeLabel}</span>
         </div>
       </div>
+
+      {showTimeline && latestTimeline && (
+        <div className={styles.gradingTimelineRow}>
+          <GradingTimelineDetails
+            timeline={latestTimeline}
+            clockOffsetMs={gradingClockOffsetMs}
+            audience="student"
+          />
+        </div>
+      )}
 
       {activeStatus === 'GRADED' && (
         <div className={styles.reattemptArea}>
@@ -200,7 +243,11 @@ export function StepSubmissionArea({
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
           </svg>
-          <span>Your submission has been received and is awaiting grading.</span>
+          <span>
+            {isAutograding
+              ? 'Your submission is being autograded. This page updates automatically when grading finishes.'
+              : 'Your submission has been received and is awaiting grading.'}
+          </span>
         </div>
       )}
 
@@ -493,16 +540,32 @@ export function StepSubmissionArea({
         <div className={styles.attemptsListSection}>
           {[...step.attempts]
             .sort((a, b) => b.attemptNumber - a.attemptNumber)
-            .map((attempt) => (
+            .map((attempt) => {
+              const attemptTimeline = timelineFor(attempt);
+              const isAutogradedAttempt = attemptTimeline.queuedAt !== null;
+              return (
               <div key={attempt.id} className={styles.attemptCardWrapper}>
               <h4 className={styles.attemptCardTitle}>Attempt {attempt.attemptNumber}</h4>
               <div className={styles.attemptCardTable}>
                 <div className={styles.attemptTableRow}>
                   <div className={styles.attemptTableLabel}>Status</div>
                   <div className={styles.attemptTableValue}>
-                    {attempt.status === 'GRADED' ? 'Graded' : 'Submitted for grading'}
+                    {GRADING_STATUS_LABELS[attemptTimeline.status]}
                   </div>
                 </div>
+                {isAutogradedAttempt && (
+                  <div className={styles.attemptTableRow}>
+                    <div className={styles.attemptTableLabel}>Autograding</div>
+                    <div className={styles.attemptTableValue}>
+                      <GradingTimelineDetails
+                        timeline={attemptTimeline}
+                        clockOffsetMs={gradingClockOffsetMs}
+                        audience="student"
+                        compact
+                      />
+                    </div>
+                  </div>
+                )}
                 <div className={styles.attemptTableRow}>
                   <div className={styles.attemptTableLabel}>Submitted on</div>
                   <div className={styles.attemptTableValue}>
@@ -515,6 +578,8 @@ export function StepSubmissionArea({
                     <strong>
                       {attempt.grade !== null && attempt.grade !== undefined
                         ? `${attempt.grade}/${step.points ?? 0} points`
+                        : attemptTimeline.status === 'ERROR'
+                        ? 'Not graded'
                         : 'Pending'}
                     </strong>
                   </div>
@@ -530,7 +595,8 @@ export function StepSubmissionArea({
                 </div>
               </div>
             </div>
-          ))}
+              );
+            })}
         </div>
       )}
 

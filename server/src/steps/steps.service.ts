@@ -399,6 +399,9 @@ export class StepsService {
           submittedAt: sub.createdAt
             ? new Date(sub.createdAt).toISOString()
             : new Date().toISOString(),
+          gradingQueuedAt: sub.gradingQueuedAt?.toISOString() ?? null,
+          gradingStartedAt: sub.gradingStartedAt?.toISOString() ?? null,
+          gradingFinishedAt: sub.gradingFinishedAt?.toISOString() ?? null,
           grade: sub.grade ?? null,
           content: sub.content ?? null,
           feedbackHtml: sub.feedback_html ?? null,

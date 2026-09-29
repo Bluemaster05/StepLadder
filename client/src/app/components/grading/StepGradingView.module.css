@@ -551,3 +551,35 @@
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 14px;
 }
+
+.autogradingBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: #3B82F6;
+  background-color: rgba(59, 130, 246, 0.08);
+  border: 1px solid #3B82F6;
+  padding: 4px 10px;
+  border-radius: 0;
+}
+
+.gradingFailedBadge {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: #E1779A;
+  background-color: rgba(225, 119, 154, 0.08);
+  border: 1px solid #E1779A;
+  padding: 4px 10px;
+  border-radius: 0;
+}
+
+.gradingTimelineSection {
+  margin-bottom: 16px;
+}
+
+.autogradingNotice {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext);
+}

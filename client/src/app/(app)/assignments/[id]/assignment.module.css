@@ -1399,6 +1399,18 @@
   border-color: rgba(139, 92, 246, 0.3);
 }
 
+.statusDotError {
+  background-color: #E1779A;
+}
+
+.statusBadgeError {
+  border-color: rgba(225, 119, 154, 0.4);
+}
+
+.gradingTimelineRow {
+  margin: -6px 0 16px;
+}
+
 /* ================= Re-attempt Step Styles ================= */
 .reattemptArea {
   display: flex;

@@ -13,7 +13,7 @@ function TaAssignmentPageContent() {
 
   const { assignment, steps, setSteps, loading, expandedStepIds, toggleStep, reload } =
     useAssignmentSteps(assignmentId);
-  const submission = useStepSubmissions(assignmentId, assignment, setSteps, reload);
+  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
 
   const handleGradeStep = (step: StepDisplayItem) => {
     const cId = params?.courseId

@@ -1,5 +1,6 @@
 import type { SubmissionResponseDto } from "@/lib/api/submissions.api";
 import type { MembershipResponseDto } from "@/lib/api/courses.api";
+import type { GradingTimeline } from "@/app/components/grading-status/types";
 
 export type GradingRolePrefix = "teacher" | "ta";
 
@@ -25,6 +26,17 @@ export interface StudentSubmissionGroup {
 
 export function isSubmissionGraded(submission: SubmissionResponseDto): boolean {
   return submission.grade !== undefined && submission.grade !== null;
+}
+
+export function timelineFromSubmission(submission: SubmissionResponseDto): GradingTimeline {
+  return {
+    status: submission.status,
+    errorReason: submission.gradingError ?? null,
+    submittedAt: submission.createdAt,
+    queuedAt: submission.gradingQueuedAt ?? null,
+    startedAt: submission.gradingStartedAt ?? null,
+    finishedAt: submission.gradingFinishedAt ?? null,
+  };
 }
 
 // Build student lookup map: userId -> { name, email }

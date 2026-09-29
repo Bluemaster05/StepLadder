@@ -26,7 +26,7 @@ function TeacherAssignmentPageContent() {
     expandStep,
     reload,
   } = useAssignmentSteps(assignmentId);
-  const submission = useStepSubmissions(assignmentId, assignment, setSteps, reload);
+  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
   const editing = useStepEditing(setSteps, expandStep);
 
   // Create Step Modal State

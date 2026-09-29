@@ -1,0 +1,123 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext);
+  font-variant-numeric: tabular-nums;
+}
+
+.timingPart + .timingPart::before {
+  content: '·';
+  margin: 0 8px;
+  color: var(--color-hover-border);
+}
+
+/* Narrow table cells: one item per line, no separators */
+.compact {
+  gap: 4px;
+}
+
+.compact .timingRow {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.compact .timingPart + .timingPart::before {
+  content: none;
+}
+
+.activeDot {
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background-color: #3B82F6;
+  flex-shrink: 0;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activeDot {
+    animation: none;
+  }
+}
+
+.errorBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  background-color: rgba(225, 119, 154, 0.12);
+  border: 1px solid rgba(225, 119, 154, 0.35);
+  border-left: 3px solid #E1779A;
+  font-family: var(--font-body), Roboto, sans-serif;
+  color: var(--color-text);
+}
+
+.errorInline {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: #E1779A;
+  overflow-wrap: anywhere;
+}
+
+.errorText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.errorTitle {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.errorHint {
+  font-size: 13px;
+  color: var(--color-subtext);
+}
+
+.regradeBtn {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 14px;
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid #E1779A;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.regradeBtn:hover:not(:disabled) {
+  background-color: rgba(225, 119, 154, 0.15);
+}
+
+.regradeBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

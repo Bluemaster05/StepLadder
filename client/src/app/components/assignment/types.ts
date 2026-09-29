@@ -4,6 +4,7 @@ import type {
   StepResponseDto,
   StepContentType,
   StepCompletionCriterion,
+  StepProgressEntryDto,
 } from '@/lib/api/steps.api';
 import type {
   SubmissionTypeEnum,
@@ -11,12 +12,18 @@ import type {
 } from '@/lib/api/submission-type.api';
 import type { GradingTypeResponseDto } from '@/lib/api/grading-type.api';
 import type { JSONContent } from '@/app/components/rich-text';
+import type { GradingStatus, GradingTimeline } from '@/app/components/grading-status/types';
 
 export interface StepAttemptItem {
   id: number;
   attemptNumber: number;
   status: 'GRADED' | 'SUBMITTED_FOR_REVIEW';
+  gradingStatus: GradingStatus;
+  gradingError?: string | null;
   submittedAt: string;
+  gradingQueuedAt?: string | null;
+  gradingStartedAt?: string | null;
+  gradingFinishedAt?: string | null;
   grade?: number | null;
   content?: string | null;
   feedbackHtml?: string | null;
@@ -30,8 +37,39 @@ export interface StepDisplayItem extends StepResponseDto {
   isUnlocked: boolean;
   attemptsMade: number;
   submissionStatus?: StepSubmissionStatus;
+  /** Grading status of the latest attempt, or null before the first submission. */
+  gradingStatus?: GradingStatus | null;
   grade?: number | null;
   attempts?: StepAttemptItem[];
+}
+
+/** The per-student progress fields of a step, from a step progress entry. */
+export function stepProgressFields(entry: StepProgressEntryDto | undefined) {
+  return {
+    attemptsMade: entry?.attemptsMade ?? 0,
+    submissionStatus: entry?.submissionStatus ?? 'IN_PROGRESS',
+    gradingStatus: entry?.gradingStatus ?? null,
+    grade: entry?.grade ?? null,
+    attempts: entry?.attempts ?? [],
+  } satisfies Partial<StepDisplayItem>;
+}
+
+export function timelineFromAttempt(attempt: StepAttemptItem): GradingTimeline {
+  return {
+    status: attempt.gradingStatus,
+    errorReason: attempt.gradingError ?? null,
+    submittedAt: attempt.submittedAt,
+    queuedAt: attempt.gradingQueuedAt ?? null,
+    startedAt: attempt.gradingStartedAt ?? null,
+    finishedAt: attempt.gradingFinishedAt ?? null,
+  };
+}
+
+export function getLatestAttempt(step: StepDisplayItem): StepAttemptItem | null {
+  if (!step.attempts || step.attempts.length === 0) return null;
+  return step.attempts.reduce((latest, a) =>
+    a.attemptNumber > latest.attemptNumber ? a : latest
+  );
 }
 
 export interface StepEditDraft {
@@ -62,6 +100,9 @@ export interface StepFeedback {
 /** Per-step submission drafts, status and actions shared by every role's assignment view. */
 export interface StepSubmissionState {
   feedbacks: Record<number, StepFeedback>;
+  /** Live grading status of attempts being autograded, keyed by submission id. */
+  gradingTimelines: Record<number, GradingTimeline>;
+  gradingClockOffsetMs: number;
   richTextSubmissions: Record<number, JSONContent>;
   plainTextSubmissions: Record<number, string>;
   codeFiles: Record<number, File | null>;

@@ -7,7 +7,14 @@ import type { AssignmentResponseDto } from "@/lib/api/assignments.api";
 import type { CourseResponseDto } from "@/lib/api/courses.api";
 import { SubmissionContentDisplay } from "./SubmissionContentDisplay";
 import {
+  GRADING_STATUS_LABELS,
+  GradingTimelineDetails,
+  isAutogradeActive,
+  type GradingTimeline,
+} from "@/app/components/grading-status";
+import {
   isSubmissionGraded,
+  timelineFromSubmission,
   type GradeDraft,
   type GradingFilterTab,
   type GradingRolePrefix,
@@ -27,9 +34,15 @@ export interface StepGradingViewProps {
   gradeDrafts: Record<number, GradeDraft>;
   savingSubIds: Set<number>;
   saveSuccessIds: Set<number>;
+  /** Live grading status of submissions being autograded, keyed by submission id. */
+  gradingTimelines: Record<number, GradingTimeline>;
+  gradingClockOffsetMs: number;
+  regradingSubIds: Set<number>;
+  regradeErrors: Record<number, string>;
   onDraftChange: (subId: number, field: "grade" | "feedback", value: string) => void;
   onSaveGrade: (subId: number) => void;
   onCheckoff?: (subId: number) => void;
+  onRegrade: (subId: number) => void;
 }
 
 export function StepGradingView({
@@ -44,9 +57,14 @@ export function StepGradingView({
   gradeDrafts,
   savingSubIds,
   saveSuccessIds,
+  gradingTimelines,
+  gradingClockOffsetMs,
+  regradingSubIds,
+  regradeErrors,
   onDraftChange,
   onSaveGrade,
   onCheckoff,
+  onRegrade,
 }: StepGradingViewProps) {
   const [filterTab, setFilterTab] = useState<GradingFilterTab>("needs-grading");
   const [expandedHistoryUserIds, setExpandedHistoryUserIds] = useState<Set<number>>(new Set());
@@ -171,6 +189,11 @@ export function StepGradingView({
             const isSaving = savingSubIds.has(latestSub.id);
             const isSaved = saveSuccessIds.has(latestSub.id);
             const isHistoryExpanded = expandedHistoryUserIds.has(group.studentUserId);
+            // Polled status is fresher than the loaded submission while a job is running
+            const timeline =
+              gradingTimelines[latestSub.id] ?? timelineFromSubmission(latestSub);
+            const isAutograding = isAutogradeActive(timeline.status);
+            const showTimeline = timeline.queuedAt !== null || timeline.status === "ERROR";
 
             const draft = gradeDrafts[latestSub.id] || {
               grade: isGraded ? String(latestSub.grade) : "",
@@ -210,6 +233,14 @@ export function StepGradingView({
                       <span className={styles.gradedBadge}>
                         Graded: {latestSub.grade} / {stepPoints} pts
                       </span>
+                    ) : timeline.status === "ERROR" ? (
+                      <span className={styles.gradingFailedBadge}>
+                        {GRADING_STATUS_LABELS.ERROR}
+                      </span>
+                    ) : isAutograding ? (
+                      <span className={styles.autogradingBadge}>
+                        {GRADING_STATUS_LABELS[timeline.status]}
+                      </span>
                     ) : (
                       <span className={styles.needsGradingBadge}>
                         Needs Grading
@@ -221,6 +252,21 @@ export function StepGradingView({
                     </span>
                   </div>
                 </div>
+
+                {showTimeline && (
+                  <div className={styles.gradingTimelineSection}>
+                    <GradingTimelineDetails
+                      timeline={timeline}
+                      clockOffsetMs={gradingClockOffsetMs}
+                      audience="staff"
+                      onRegrade={
+                        timeline.status === "ERROR" ? () => onRegrade(latestSub.id) : undefined
+                      }
+                      isRegrading={regradingSubIds.has(latestSub.id)}
+                      regradeError={regradeErrors[latestSub.id] ?? null}
+                    />
+                  </div>
+                )}
 
                 {/* Submitted Content Preview */}
                 <div className={styles.contentSection}>
@@ -283,11 +329,17 @@ export function StepGradingView({
                     <button
                       type="button"
                       className={styles.saveGradeBtn}
-                      disabled={isSaving}
+                      disabled={isSaving || isAutograding}
                       onClick={() => onSaveGrade(latestSub.id)}
                     >
                       {isSaving ? "Submitting..." : "Submit Grade"}
                     </button>
+
+                    {isAutograding && (
+                      <span className={styles.autogradingNotice}>
+                        You can grade this once autograding finishes.
+                      </span>
+                    )}
 
                     {isSaved && (
                       <span className={styles.saveSuccessNotice}>
@@ -362,7 +414,9 @@ export function StepGradingView({
                                 <span>
                                   {priorSub.grade !== undefined && priorSub.grade !== null
                                     ? `Grade: ${priorSub.grade} pts`
-                                    : "Ungraded"}
+                                    : priorSub.status === "ERROR"
+                                      ? GRADING_STATUS_LABELS.ERROR
+                                      : "Ungraded"}
                                 </span>
                               </div>
                               <div className={styles.priorContentSection}>

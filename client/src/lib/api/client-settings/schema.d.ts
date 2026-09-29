@@ -1368,6 +1368,12 @@ export interface components {
             gradingError?: string | null;
             /** @description Timestamp when this attempt was submitted */
             submittedAt: string;
+            /** @description When the autograde job was queued. Null for manually graded steps. */
+            gradingQueuedAt?: string | null;
+            /** @description When the autograder started running */
+            gradingStartedAt?: string | null;
+            /** @description When the attempt reached GRADED or ERROR */
+            gradingFinishedAt?: string | null;
             /** @description Grade awarded for this attempt */
             grade?: number | null;
             /** @description Submitted content */
