@@ -24,6 +24,7 @@ import { CourseMembershipRole } from '../courses/enums/course-membership-role.en
 import {
   StepProgressInfoDto,
   StepProgressEntryDto,
+  StepAttemptDto,
 } from './dto/step-progression-response.dto';
 import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
@@ -345,7 +346,7 @@ export class StepsService {
         step: { $in: stepIds },
         user: { id: user.id },
       },
-      { populate: ['step'] },
+      { populate: ['step', 'submissions'] },
     );
     const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
 
@@ -376,11 +377,53 @@ export class StepsService {
         currentStepIndex = i;
       }
 
+      const rawSubmissions = solution ? [...solution.submissions] : [];
+      rawSubmissions.sort(
+        (a, b) =>
+          (a.createdAt ? new Date(a.createdAt).getTime() : 0) -
+          (b.createdAt ? new Date(b.createdAt).getTime() : 0),
+      );
+
+      const attempts: StepAttemptDto[] = rawSubmissions.map((sub, subIdx) => {
+        const isGraded = sub.grade !== null && sub.grade !== undefined;
+        return {
+          id: sub.id,
+          attemptNumber: subIdx + 1,
+          status: isGraded ? 'GRADED' : 'SUBMITTED_FOR_REVIEW',
+          submittedAt: sub.createdAt
+            ? new Date(sub.createdAt).toISOString()
+            : new Date().toISOString(),
+          grade: sub.grade ?? null,
+          content: sub.content ?? null,
+          feedbackHtml: sub.feedback_html ?? null,
+        };
+      });
+
+      const attemptsMade = solution?.attempts ?? attempts.length;
+
+      let submissionStatus: 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRADED' =
+        'IN_PROGRESS';
+      let latestGrade: number | null = null;
+
+      if (attempts.length > 0) {
+        const latestAttempt = attempts[attempts.length - 1];
+        if (latestAttempt.status === 'SUBMITTED_FOR_REVIEW') {
+          submissionStatus = 'SUBMITTED_FOR_REVIEW';
+        } else {
+          submissionStatus = 'GRADED';
+          latestGrade = latestAttempt.grade ?? null;
+        }
+      }
+
       progressEntries.push({
         stepId: step.id,
         order: step.order,
         isComplete,
         isUnlocked,
+        attemptsMade,
+        submissionStatus,
+        grade: latestGrade,
+        attempts,
       });
     }
 

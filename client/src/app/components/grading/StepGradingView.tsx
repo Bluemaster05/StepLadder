@@ -29,7 +29,7 @@ export interface StepGradingViewProps {
   saveSuccessIds: Set<number>;
   onDraftChange: (subId: number, field: "grade" | "feedback", value: string) => void;
   onSaveGrade: (subId: number) => void;
-  onCheckoff: (subId: number) => void;
+  onCheckoff?: (subId: number) => void;
 }
 
 export function StepGradingView({
@@ -48,7 +48,7 @@ export function StepGradingView({
   onSaveGrade,
   onCheckoff,
 }: StepGradingViewProps) {
-  const [filterTab, setFilterTab] = useState<GradingFilterTab>("all");
+  const [filterTab, setFilterTab] = useState<GradingFilterTab>("needs-grading");
   const [expandedHistoryUserIds, setExpandedHistoryUserIds] = useState<Set<number>>(new Set());
 
   // Filtered student groups based on status tabs
@@ -136,24 +136,18 @@ export function StepGradingView({
         <div className={styles.filterTabs}>
           <button
             type="button"
-            className={`${styles.tabBtn} ${filterTab === "all" ? styles.tabBtnActive : ""
-              }`}
-            onClick={() => setFilterTab("all")}
-          >
-            All ({studentGroups.length})
-          </button>
-          <button
-            type="button"
-            className={`${styles.tabBtn} ${filterTab === "needs-grading" ? styles.tabBtnActive : ""
-              }`}
+            className={`${styles.tabBtn} ${
+              filterTab === "needs-grading" ? styles.tabBtnActive : ""
+            }`}
             onClick={() => setFilterTab("needs-grading")}
           >
             Needs Grading ({needsGradingCount})
           </button>
           <button
             type="button"
-            className={`${styles.tabBtn} ${filterTab === "graded" ? styles.tabBtnActive : ""
-              }`}
+            className={`${styles.tabBtn} ${
+              filterTab === "graded" ? styles.tabBtnActive : ""
+            }`}
             onClick={() => setFilterTab("graded")}
           >
             Graded ({gradedCount})
@@ -166,9 +160,7 @@ export function StepGradingView({
         <div className={styles.loadingState}>Loading submissions...</div>
       ) : filteredGroups.length === 0 ? (
         <div className={styles.emptyState}>
-          {filterTab !== "all"
-            ? `No submissions found in '${filterTab}' category.`
-            : "No submissions recorded for this step yet."}
+          No submissions found in &apos;{filterTab === "needs-grading" ? "Needs Grading" : "Graded"}&apos; category.
         </div>
       ) : (
         <div className={styles.submissionsList}>
@@ -294,19 +286,8 @@ export function StepGradingView({
                       disabled={isSaving}
                       onClick={() => onSaveGrade(latestSub.id)}
                     >
-                      {isSaving ? "Saving..." : "Save Grade"}
+                      {isSaving ? "Submitting..." : "Submit Grade"}
                     </button>
-
-                    {step?.completionCriterion === "MANUAL_CHECKOFF" && (
-                      <button
-                        type="button"
-                        className={styles.checkoffBtn}
-                        disabled={isSaving}
-                        onClick={() => onCheckoff(latestSub.id)}
-                      >
-                        Approve / Check Off
-                      </button>
-                    )}
 
                     {isSaved && (
                       <span className={styles.saveSuccessNotice}>
@@ -322,7 +303,7 @@ export function StepGradingView({
                         >
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
-                        <span>Saved</span>
+                        <span>Grade submitted</span>
                       </span>
                     )}
                   </div>

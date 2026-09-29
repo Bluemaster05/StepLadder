@@ -1315,3 +1315,386 @@
     width: 100%;
   }
 }
+
+/* ================= Section Header Divider Styles ================= */
+.sectionHeaderRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  width: 100%;
+}
+
+.sectionHeaderText {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.sectionHeaderDivider {
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-header-line);
+}
+
+.sectionPointsText {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+/* ================= Status Badge Styles ================= */
+.statusBadgeRow {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background-color: #212429;
+  border: 1px solid var(--color-header-line);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text);
+  width: fit-content;
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.statusDotInProgress {
+  background-color: #E07A5F;
+}
+
+.statusDotSubmitted {
+  background-color: #3B82F6;
+}
+
+.statusDotGraded {
+  background-color: #8B5CF6;
+}
+
+.statusBadgeInProgress {
+  border-color: rgba(224, 122, 95, 0.3);
+}
+
+.statusBadgeSubmitted {
+  border-color: rgba(59, 130, 246, 0.3);
+}
+
+.statusBadgeGraded {
+  border-color: rgba(139, 92, 246, 0.3);
+}
+
+/* ================= Re-attempt Step Styles ================= */
+.reattemptArea {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 20px;
+}
+
+.reattemptBtn {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 18px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+}
+
+.reattemptBtn:hover {
+  opacity: 0.9;
+}
+
+.attemptsLeftText {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  color: var(--color-subtext);
+}
+
+.cancelReattemptBtn {
+  background: transparent;
+  color: var(--color-subtext);
+  border: 1px solid var(--color-header-line);
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cancelReattemptBtn:hover {
+  color: var(--color-text);
+  border-color: var(--color-hover-border);
+}
+
+/* ================= Waiting Review Notice ================= */
+.waitingReviewNotice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background-color: rgba(59, 130, 246, 0.08);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  border-left: 3px solid #3B82F6;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+
+/* ================= Attempt Cards Styles ================= */
+.attemptsListSection {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.attemptCardWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.attemptCardTitle {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.attemptCardTable {
+  border: 1px solid #4A4E54;
+  border-radius: 6px;
+  overflow: hidden;
+  width: 290px;
+  max-width: 100%;
+  background-color: rgba(255, 255, 255, 0.02);
+  display: flex;
+  flex-direction: column;
+}
+
+.attemptTableRow {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #4A4E54;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+}
+
+.attemptTableLabel {
+  width: 110px;
+  padding: 8px 12px;
+  color: var(--color-subtext);
+  border-right: 1px solid #4A4E54;
+  flex-shrink: 0;
+}
+
+.attemptTableValue {
+  padding: 8px 14px;
+  color: var(--color-text);
+  flex: 1;
+}
+
+.attemptTableFooterRow {
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+}
+
+.viewSubmissionLink {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: #9CA3AF;
+  text-decoration: underline;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.viewSubmissionLink:hover {
+  color: #FFFFFF;
+}
+
+/* ================= Modal Styles ================= */
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow-y: auto;
+}
+
+.submissionModalContainer {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  width: 100%;
+  max-width: 640px;
+  max-height: 85vh;
+  position: relative;
+  padding: 32px 36px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.submissionModalTitle {
+  font-family: var(--font-heading), Montserrat, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.modalCloseButton {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+
+.modalCloseButton:hover {
+  color: var(--color-text);
+}
+
+.modalMetaRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-header-line);
+  margin-bottom: 20px;
+}
+
+.modalMetaItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+}
+
+.modalMetaLabel {
+  color: var(--color-subtext);
+}
+
+.modalMetaValue {
+  color: var(--color-text);
+}
+
+.modalMetaGrade {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.modalContentSection,
+.modalFeedbackSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.modalSectionTitle {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-subtext);
+  margin: 0;
+}
+
+.modalContentBox,
+.modalFeedbackBox {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-header-line);
+  padding: 16px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.plainTextPre {
+  font-family: monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text);
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fileSubmissionBox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-text);
+}
+
+.fileSubmissionDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fileSubmissionName {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fileSubmissionHint {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  color: var(--color-subtext);
+}

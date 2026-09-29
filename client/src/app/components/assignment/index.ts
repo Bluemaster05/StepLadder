@@ -10,3 +10,4 @@ export * from './TeacherAssignmentView';
 export * from './TaAssignmentView';
 export * from './StudentAssignmentView';
 export * from './CreateStepModal';
+export * from './PastSubmissionModal';

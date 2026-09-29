@@ -12,11 +12,26 @@ import type {
 import type { GradingTypeResponseDto } from '@/lib/api/grading-type.api';
 import type { JSONContent } from '@/app/components/rich-text';
 
+export interface StepAttemptItem {
+  id: number;
+  attemptNumber: number;
+  status: 'GRADED' | 'SUBMITTED_FOR_REVIEW';
+  submittedAt: string;
+  grade?: number | null;
+  content?: string | null;
+  feedbackHtml?: string | null;
+}
+
+export type StepSubmissionStatus = 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRADED';
+
 export interface StepDisplayItem extends StepResponseDto {
   title?: string;
   isComplete: boolean;
   isUnlocked: boolean;
   attemptsMade: number;
+  submissionStatus?: StepSubmissionStatus;
+  grade?: number | null;
+  attempts?: StepAttemptItem[];
 }
 
 export interface StepEditDraft {

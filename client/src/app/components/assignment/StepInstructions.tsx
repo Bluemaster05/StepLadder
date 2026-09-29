@@ -12,6 +12,10 @@ export interface StepInstructionsProps {
 export function StepInstructions({ step }: StepInstructionsProps) {
   return (
     <div className={styles.instructionsWrapper}>
+      <div className={styles.sectionHeaderRow}>
+        <span className={styles.sectionHeaderText}>Instructions</span>
+        <div className={styles.sectionHeaderDivider} />
+      </div>
       {step.contentType === 'HTML' ||
         (!step.contentType && !isTipTapJson(step.step_html)) ? (
         <HtmlViewer

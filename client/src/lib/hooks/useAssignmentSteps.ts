@@ -52,7 +52,10 @@ export function useAssignmentSteps(assignmentId: number) {
             ...step,
             isComplete,
             isUnlocked,
-            attemptsMade: 0,
+            attemptsMade: progEntry?.attemptsMade ?? 0,
+            submissionStatus: progEntry?.submissionStatus ?? 'IN_PROGRESS',
+            grade: progEntry?.grade ?? null,
+            attempts: progEntry?.attempts ?? [],
           };
         });
 

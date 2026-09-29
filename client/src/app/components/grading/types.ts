@@ -3,7 +3,7 @@ import type { MembershipResponseDto } from "@/lib/api/courses.api";
 
 export type GradingRolePrefix = "teacher" | "ta";
 
-export type GradingFilterTab = "all" | "needs-grading" | "graded";
+export type GradingFilterTab = "needs-grading" | "graded";
 
 export interface GradeDraft {
   grade: string;

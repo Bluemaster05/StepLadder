@@ -106,13 +106,26 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
     }));
   };
 
-  // Save grade action
+  // Save / submit grade action
   const handleSaveGrade = async (subId: number) => {
     const draft = gradeDrafts[subId];
     if (!draft) return;
 
-    const parsedGrade = draft.grade.trim() === "" ? 0 : Number(draft.grade);
+    const defaultGrade =
+      step?.completionCriterion === "MANUAL_CHECKOFF" ||
+      step?.gradingType?.type === "CHECKOFF"
+        ? (step?.points ?? 10)
+        : (step?.points ?? 0);
+    const parsedGrade =
+      draft.grade.trim() === "" ? defaultGrade : Number(draft.grade);
     if (isNaN(parsedGrade)) return;
+
+    if (draft.grade.trim() === "") {
+      setGradeDrafts((prev) => ({
+        ...prev,
+        [subId]: { ...draft, grade: String(parsedGrade) },
+      }));
+    }
 
     setSavingSubIds((prev) => new Set([...prev, subId]));
 

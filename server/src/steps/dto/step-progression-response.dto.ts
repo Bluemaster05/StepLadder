@@ -1,5 +1,31 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+export class StepAttemptDto {
+  @ApiProperty({ description: 'Submission ID' })
+  id!: number;
+
+  @ApiProperty({ description: 'Attempt number (1-based)' })
+  attemptNumber!: number;
+
+  @ApiProperty({
+    description: 'Status of this attempt',
+    enum: ['GRADED', 'SUBMITTED_FOR_REVIEW'],
+  })
+  status!: 'GRADED' | 'SUBMITTED_FOR_REVIEW';
+
+  @ApiProperty({ description: 'Timestamp when this attempt was submitted' })
+  submittedAt!: string;
+
+  @ApiPropertyOptional({ description: 'Grade awarded for this attempt', nullable: true })
+  grade?: number | null;
+
+  @ApiPropertyOptional({ description: 'Submitted content', nullable: true })
+  content?: string | null;
+
+  @ApiPropertyOptional({ description: 'Feedback HTML', nullable: true })
+  feedbackHtml?: string | null;
+}
+
 export class StepProgressEntryDto {
   @ApiProperty({ description: 'Step ID' })
   stepId!: number;
@@ -16,6 +42,29 @@ export class StepProgressEntryDto {
     description: 'Whether this step is currently unlocked for the student',
   })
   isUnlocked!: boolean;
+
+  @ApiProperty({
+    description: 'Number of attempts made so far',
+  })
+  attemptsMade!: number;
+
+  @ApiProperty({
+    description: 'Current submission status for this step',
+    enum: ['IN_PROGRESS', 'SUBMITTED_FOR_REVIEW', 'GRADED'],
+  })
+  submissionStatus!: 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRADED';
+
+  @ApiPropertyOptional({
+    description: 'Latest score/grade for this step',
+    nullable: true,
+  })
+  grade?: number | null;
+
+  @ApiProperty({
+    description: 'List of past attempts for this step',
+    type: [StepAttemptDto],
+  })
+  attempts!: StepAttemptDto[];
 }
 
 export class StepProgressInfoDto {

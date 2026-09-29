@@ -1283,6 +1283,15 @@ export interface components {
              */
             file?: string;
         };
+        StepAttemptDto: {
+            id: number;
+            attemptNumber: number;
+            status: "GRADED" | "SUBMITTED_FOR_REVIEW";
+            submittedAt: string;
+            grade?: number | null;
+            content?: string | null;
+            feedbackHtml?: string | null;
+        };
         StepProgressEntryDto: {
             /** @description Step ID */
             stepId: number;
@@ -1292,6 +1301,14 @@ export interface components {
             isComplete: boolean;
             /** @description Whether this step is currently unlocked for the student */
             isUnlocked: boolean;
+            /** @description Number of attempts made so far */
+            attemptsMade?: number;
+            /** @description Current submission status for this step */
+            submissionStatus?: "IN_PROGRESS" | "SUBMITTED_FOR_REVIEW" | "GRADED";
+            /** @description Latest score/grade for this step */
+            grade?: number | null;
+            /** @description List of past attempts for this step */
+            attempts?: components["schemas"]["StepAttemptDto"][];
         };
         StepProgressInfoDto: {
             /** @description Total number of steps in the assignment */

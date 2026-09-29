@@ -7,6 +7,7 @@ type CreateStepDto = components['schemas']['CreateStepDto'];
 type UpdateStepDto = components['schemas']['UpdateStepDto'];
 type StepProgressInfoDto = components['schemas']['StepProgressInfoDto'];
 type StepProgressEntryDto = components['schemas']['StepProgressEntryDto'];
+type StepAttemptDto = components['schemas']['StepAttemptDto'];
 
 type StepListResponse = StepResponseDto[];
 type StepContentType = NonNullable<StepResponseDto['contentType']>;
@@ -18,6 +19,7 @@ export type {
   UpdateStepDto,
   StepProgressInfoDto,
   StepProgressEntryDto,
+  StepAttemptDto,
   StepListResponse,
   StepContentType,
   StepCompletionCriterion,
