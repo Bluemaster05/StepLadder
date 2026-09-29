@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { poppins, momoSignature, robotoMono } from "./fonts";
+import { ThemeScript } from "./ThemeScript";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,20 +21,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              try {
-                const storedTheme = localStorage.getItem('theme');
-                if (storedTheme) {
-                  document.documentElement.setAttribute('data-theme', storedTheme);
-                } else {
-                  document.documentElement.setAttribute('data-theme', 'dark');
-                }
-              } catch (e) {}
-            `,
-          }}
-        />
+        <ThemeScript />
       </head>
       <body>{children}</body>
     </html>
