@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
@@ -108,6 +109,15 @@ export class SubmissionsService {
       );
     }
 
+    if (
+      step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
+      !step.gradingFileName
+    ) {
+      throw new ConflictException(
+        `No grading file configured for step id ${step.id}`,
+      );
+    }
+
     if (!solution) {
       solution = await this.solutionService.create(step, user);
     }
@@ -133,19 +143,28 @@ export class SubmissionsService {
     this.em.persist([solution, submission]);
     await this.em.flush();
 
-    if (step.gradingType.type === GradingTypeEnum.AUTOGRADE) {
-      if (!step.gradingFileName) {
-        throw new ConflictException(
-          `No grading file configured for step id ${step.id}`,
+    if (
+      step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
+      step.gradingFileName
+    ) {
+      try {
+        await this.gradingQueueService.queue.add('grading', {
+          type: step.submissionType.type,
+          content,
+          instructorCodeName: step.gradingFileName,
+          submissionId: submission.id,
+        });
+      } catch (err) {
+        // Roll back so the student isn't left with an ungraded submission
+        // that blocks every future attempt.
+        console.error('Failed to queue grading job:', err);
+        solution.attempts -= 1;
+        this.em.remove(submission);
+        await this.em.flush();
+        throw new ServiceUnavailableException(
+          'Grading is currently unavailable. Please try again later.',
         );
       }
-
-      await this.gradingQueueService.queue.add('grading', {
-        type: step.submissionType.type,
-        content,
-        instructorCodeName: step.gradingFileName,
-        submissionId: submission.id,
-      });
     }
 
     return await this.findOne(submission.id, userPayload);
@@ -358,8 +377,11 @@ export class SubmissionsService {
    * Evaluate whether a step is complete based on its completion criterion.
    * Updates the Solution.isComplete field if the criterion is met.
    */
-  async evaluateStepCompletion(solution: Solution): Promise<boolean> {
-    const populatedSolution = await this.em.populate(solution, [
+  async evaluateStepCompletion(
+    solution: Solution,
+    em: EntityManager = this.em,
+  ): Promise<boolean> {
+    const populatedSolution = await em.populate(solution, [
       'step',
       'submissions',
     ]);
@@ -407,7 +429,7 @@ export class SubmissionsService {
 
     if (isComplete !== solution.isComplete) {
       solution.isComplete = isComplete;
-      await this.em.flush();
+      await em.flush();
     }
 
     return isComplete;

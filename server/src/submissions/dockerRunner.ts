@@ -7,20 +7,42 @@ const docker = isWindows
   ? new Docker()
   : new Docker({ socketPath: '/var/run/docker.sock' });
 
-export async function runContainer(jobDir: string) {
-  const imageName = 'node:20-bullseye';
+const IMAGE_NAME = 'node:20-bullseye';
+const TIMEOUT = 200000; // 200 seconds You can change this dakota if you need more timeout
+const MAX_OUTPUT_LENGTH = 1024 * 1024; // Only keep the first 1MB of container logs
 
-  // Pull the image if it doesn't exist
+function getStatusCode(err: unknown): number | undefined {
+  if (typeof err === 'object' && err !== null && 'statusCode' in err) {
+    const { statusCode } = err;
+    return typeof statusCode === 'number' ? statusCode : undefined;
+  }
+  return undefined;
+}
+
+async function ensureImage(imageName: string) {
   try {
-    await docker.pull(imageName);
-  } catch (err: any) {
-    if (err.statusCode === 404) {
-      throw new Error(`Docker image not found: ${imageName}`);
+    await docker.getImage(imageName).inspect();
+    return;
+  } catch (err) {
+    if (getStatusCode(err) !== 404) {
+      throw err;
     }
   }
 
+  // docker.pull resolves once the pull *starts*; wait for the stream to finish
+  const stream = await docker.pull(imageName);
+  await new Promise<void>((resolve, reject) => {
+    docker.modem.followProgress(stream, (err: Error | null) =>
+      err ? reject(err) : resolve(),
+    );
+  });
+}
+
+export async function runContainer(jobDir: string) {
+  await ensureImage(IMAGE_NAME);
+
   const container = await docker.createContainer({
-    Image: imageName,
+    Image: IMAGE_NAME,
 
     Cmd: ['bash', '/workspace/teachers/run.sh'],
 
@@ -35,48 +57,59 @@ export async function runContainer(jobDir: string) {
       CpuShares: 512,
       PidsLimit: 128,
 
-      AutoRemove: true,
+      // Removed manually below; AutoRemove can delete a fast-exiting
+      // container before wait() attaches, causing a 404.
+      AutoRemove: false,
 
       SecurityOpt: ['no-new-privileges'],
     },
   });
 
-  await container.start();
+  let timeoutHandle: NodeJS.Timeout | undefined;
 
-  const logStream = await container.logs({
-    follow: true,
-    stdout: true,
-    stderr: true,
-  });
+  try {
+    await container.start();
 
-  let output = '';
+    const logStream = await container.logs({
+      follow: true,
+      stdout: true,
+      stderr: true,
+    });
 
-  logStream.on('data', (chunk) => {
-    output += chunk.toString();
-  });
+    let output = '';
 
-  logStream.on('error', (err) => {
-    console.error('Log stream error:', err);
-  });
+    logStream.on('data', (chunk: Buffer) => {
+      if (output.length < MAX_OUTPUT_LENGTH) {
+        output += chunk.toString().slice(0, MAX_OUTPUT_LENGTH - output.length);
+      }
+    });
 
-  const TIMEOUT = 200000; // 200 seconds You can change this dakota if you need more timeout
+    logStream.on('error', (err) => {
+      console.error('Log stream error:', err);
+    });
 
-  const result = await Promise.race([
-    container.wait(),
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Timeout')), TIMEOUT),
-    ),
-  ]).catch(async (err) => {
-    await container.kill().catch(() => {});
-    throw err;
-  });
+    const result = await Promise.race([
+      container.wait() as Promise<{ StatusCode: number }>,
+      new Promise<never>((_, reject) => {
+        timeoutHandle = setTimeout(() => reject(new Error('Timeout')), TIMEOUT);
+      }),
+    ]).catch(async (err) => {
+      await container.kill().catch(() => {});
+      throw err;
+    });
 
-  if (result.StatusCode !== 0) {
-    console.error('Container output:', output);
+    if (result.StatusCode !== 0) {
+      console.error('Container output:', output);
+    }
+
+    return {
+      exitCode: result.StatusCode,
+      output,
+    };
+  } finally {
+    clearTimeout(timeoutHandle);
+    await container.remove({ force: true }).catch((err) => {
+      console.error('Failed to remove grading container:', err);
+    });
   }
-
-  return {
-    exitCode: result.StatusCode,
-    output,
-  };
 }

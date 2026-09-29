@@ -2,7 +2,8 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Worker } from 'bullmq';
 import { GradingJobData } from './types/GradingJobData';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
-import { prepareWorkspace } from './prepareWorkspace';
+import { getJobDir, prepareWorkspace } from './prepareWorkspace';
+import { getRedisConnection } from './redisConnection';
 import { cleanupWorkspace } from './cleanupWorkspace';
 import { Submission } from './entities/submission.entity';
 import { runContainer } from './dockerRunner';
@@ -37,16 +38,17 @@ export class GradingWorker implements OnModuleInit, OnModuleDestroy {
             throw new Error(`Submission with id ${submissionId} not found`);
           }
           const totalPoints = submission.solution.step.points;
-
-          const jobDir = await prepareWorkspace(
-            submissionId,
-            type,
-            content,
-            instructorCodeName,
-            totalPoints,
-          );
+          const jobDir = getJobDir(submissionId);
 
           try {
+            await prepareWorkspace(
+              submissionId,
+              type,
+              content,
+              instructorCodeName,
+              totalPoints,
+            );
+
             const containerResult = await runContainer(jobDir);
             if (containerResult.exitCode !== 0) {
               console.error(
@@ -63,6 +65,7 @@ export class GradingWorker implements OnModuleInit, OnModuleDestroy {
             //Validate grading output
             if (
               typeof parsed.score !== 'number' ||
+              !Number.isFinite(parsed.score) ||
               parsed.score < 0 ||
               typeof parsed.feedbackHtml !== 'string'
             ) {
@@ -85,14 +88,7 @@ export class GradingWorker implements OnModuleInit, OnModuleDestroy {
           }
         },
         {
-          connection: {
-            host: 'localhost',
-            port: process.env.REDIS_PORT
-              ? parseInt(process.env.REDIS_PORT)
-              : 6379,
-            maxRetriesPerRequest: null,
-            retryStrategy: (times: number) => Math.min(times * 50, 2000),
-          },
+          connection: getRedisConnection(),
           concurrency: 1,
         },
       );
@@ -139,7 +135,10 @@ export class GradingWorker implements OnModuleInit, OnModuleDestroy {
 
     // After auto-grading, evaluate step completion
     try {
-      await this.submissionsService.evaluateStepCompletion(submission.solution);
+      await this.submissionsService.evaluateStepCompletion(
+        submission.solution,
+        entityManager,
+      );
     } catch (err) {
       console.error('Error evaluating step completion after auto-grade:', err);
     }

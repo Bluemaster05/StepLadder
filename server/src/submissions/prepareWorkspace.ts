@@ -4,6 +4,10 @@ import * as unzipper from 'unzipper';
 import * as os from 'os';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 
+export function getJobDir(submissionId: number) {
+  return path.join(os.tmpdir(), `submission-${submissionId}`);
+}
+
 export async function prepareWorkspace(
   submissionId: number,
   type: SubmissionTypeEnum,
@@ -11,8 +15,7 @@ export async function prepareWorkspace(
   instructorCodeName: string,
   totalPoints: number,
 ) {
-  const tempDir = os.tmpdir();
-  const jobDir = path.join(tempDir, `submission-${submissionId}`);
+  const jobDir = getJobDir(submissionId);
   const studentDir = path.join(jobDir, 'student');
   const teachersDir = path.join(jobDir, 'teachers');
   const outDir = path.join(jobDir, 'out');

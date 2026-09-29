@@ -19,44 +19,44 @@ export class SubmissionStorageService {
 
   async saveFile(
     file: Express.Multer.File,
-    submissionId: number,
+    stepId: number,
     userId: number,
   ): Promise<string> {
     await this.createBasePathIfNotExists();
     const filePath = path.join(
       this.basePath,
-      `${submissionId}_${userId}_${Date.now()}.zip`,
+      `${stepId}_${userId}_${Date.now()}.zip`,
     );
     await fs.writeFile(filePath, file.buffer);
     const fileName = path.basename(filePath);
     return fileName;
   }
 
-  async getPath(submissionId: number, userId: number): Promise<string> {
+  async getPath(stepId: number, userId: number): Promise<string> {
     await this.createBasePathIfNotExists();
     const files = await fs.readdir(this.basePath);
     const file = files.find(
-      (f) => f.startsWith(`${submissionId}_${userId}_`) && f.endsWith('.zip'),
+      (f) => f.startsWith(`${stepId}_${userId}_`) && f.endsWith('.zip'),
     );
     if (!file) {
       throw new NotFoundException(
-        `File for submission ${submissionId} and user ${userId} not found`,
+        `File for step ${stepId} and user ${userId} not found`,
       );
     }
     return path.join(this.basePath, file);
   }
 
-  async fileExists(submissionId: number, userId: number): Promise<boolean> {
+  async fileExists(stepId: number, userId: number): Promise<boolean> {
     await this.createBasePathIfNotExists();
     const files = await fs.readdir(this.basePath);
     return files.some(
-      (f) => f.startsWith(`${submissionId}_${userId}_`) && f.endsWith('.zip'),
+      (f) => f.startsWith(`${stepId}_${userId}_`) && f.endsWith('.zip'),
     );
   }
 
-  async deleteFile(submissionId: number, userId: number): Promise<void> {
+  async deleteFile(stepId: number, userId: number): Promise<void> {
     await this.createBasePathIfNotExists();
-    const filePath = await this.getPath(submissionId, userId);
+    const filePath = await this.getPath(stepId, userId);
     await fs.unlink(filePath);
   }
 }

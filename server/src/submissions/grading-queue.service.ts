@@ -1,6 +1,7 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { GradingJobData } from './types/GradingJobData';
+import { getRedisConnection } from './redisConnection';
 
 @Injectable()
 export class GradingQueueService implements OnModuleDestroy {
@@ -9,10 +10,9 @@ export class GradingQueueService implements OnModuleDestroy {
   constructor() {
     this.queue = new Queue<GradingJobData>('grading', {
       connection: {
-        host: 'localhost',
-        port: process.env.REDIS_PORT ? parseInt(process.env.REDIS_PORT) : 6379,
-        maxRetriesPerRequest: null,
-        retryStrategy: (times: number) => Math.min(times * 50, 2000),
+        ...getRedisConnection(),
+        // Fail fast when Redis is down so create() can roll back instead of hanging
+        enableOfflineQueue: false,
       },
     });
 
