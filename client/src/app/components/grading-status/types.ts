@@ -76,6 +76,26 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(totalHours / 24)}d ${totalHours % 24}h`;
 }
 
+/**
+ * The one duration worth showing next to a status label:
+ * "waiting 12s", "7s", "in 10s", "after 10s", "2h 03m ago". Null when there's nothing to time.
+ */
+export function formatStatusDuration(timeline: GradingTimeline, nowMs: number): string | null {
+  const t = computeGradingTimings(timeline, nowMs);
+  switch (timeline.status) {
+    case 'QUEUED':
+      return t.queueWaitMs != null ? `waiting ${formatDuration(t.queueWaitMs)}` : null;
+    case 'RUNNING':
+      return t.gradingDurationMs != null ? formatDuration(t.gradingDurationMs) : null;
+    case 'GRADED':
+      return t.gradingDurationMs != null ? `in ${formatDuration(t.gradingDurationMs)}` : null;
+    case 'ERROR':
+      return t.gradingDurationMs != null ? `after ${formatDuration(t.gradingDurationMs)}` : null;
+    case 'AWAITING_REVIEW':
+      return `${formatDuration(t.sinceSubmissionMs)} ago`;
+  }
+}
+
 export const GRADING_STATUS_LABELS: Record<GradingStatus, string> = {
   QUEUED: 'Queued for grading',
   RUNNING: 'Autograding',

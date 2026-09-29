@@ -1358,7 +1358,7 @@
   gap: 8px;
   padding: 5px 12px;
   border-radius: 20px;
-  background-color: #212429;
+  background-color: var(--color-bg);
   border: 1px solid var(--color-header-line);
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
@@ -1407,8 +1407,54 @@
   border-color: rgba(225, 119, 154, 0.4);
 }
 
-.gradingTimelineRow {
-  margin: -6px 0 16px;
+.statusBadgeMeta {
+  font-weight: 400;
+  color: var(--color-subtext);
+  font-variant-numeric: tabular-nums;
+}
+
+.statusBadgeMeta::before {
+  content: '·';
+  margin-right: 8px;
+}
+
+.statusDotPulse {
+  animation: statusDotPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes statusDotPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusDotPulse {
+    animation: none;
+  }
+}
+
+.statusDetail {
+  margin: -8px 0 16px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-subtext);
+  font-variant-numeric: tabular-nums;
+}
+
+.statusDetailError {
+  color: #E1779A;
+  font-weight: 500;
+}
+
+/* The dark-theme pink is too light to read as text on the light surface */
+[data-theme='light'] .statusDetailError {
+  color: #B8436A;
 }
 
 /* ================= Re-attempt Step Styles ================= */

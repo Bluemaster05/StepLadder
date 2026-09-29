@@ -9,6 +9,7 @@ import {
   type StepAttemptItem,
   type StepDisplayItem,
 } from './types';
+import { GRADING_STATUS_LABELS } from '@/app/components/grading-status';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface PastSubmissionModalProps {
@@ -58,6 +59,7 @@ export function PastSubmissionModal({
 
   const subType = getStepSubmissionTypeName(step);
   const isGraded = attempt.status === 'GRADED';
+  const isFailed = attempt.gradingStatus === 'ERROR';
 
   return (
     <div
@@ -101,15 +103,23 @@ export function PastSubmissionModal({
             <span className={styles.modalMetaLabel}>Status:</span>
             <span
               className={`${styles.statusBadge} ${
-                isGraded ? styles.statusBadgeGraded : styles.statusBadgeSubmitted
+                isFailed
+                  ? styles.statusBadgeError
+                  : isGraded
+                  ? styles.statusBadgeGraded
+                  : styles.statusBadgeSubmitted
               }`}
             >
               <span
                 className={`${styles.statusDot} ${
-                  isGraded ? styles.statusDotGraded : styles.statusDotSubmitted
+                  isFailed
+                    ? styles.statusDotError
+                    : isGraded
+                    ? styles.statusDotGraded
+                    : styles.statusDotSubmitted
                 }`}
               />
-              {isGraded ? 'Graded' : 'Submitted for grading'}
+              {GRADING_STATUS_LABELS[attempt.gradingStatus]}
             </span>
           </div>
 

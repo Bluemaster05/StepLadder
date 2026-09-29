@@ -1,4 +1,5 @@
 import { promises as fs, createReadStream } from 'fs';
+import { pipeline } from 'stream/promises';
 import * as path from 'path';
 import * as unzipper from 'unzipper';
 import * as os from 'os';
@@ -6,6 +7,20 @@ import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum
 
 export function getJobDir(submissionId: number) {
   return path.join(os.tmpdir(), `submission-${submissionId}`);
+}
+
+/**
+ * Unzip `zipPath` into `destDir`. Rejects (instead of crashing the process) if the zip is
+ * missing or unreadable: `.pipe()` doesn't forward read-stream errors, and an unhandled
+ * stream 'error' event kills Node. pipeline() passes errors from every stream to the promise.
+ */
+async function extractZip(zipPath: string, destDir: string) {
+  const extract = unzipper.Extract({ path: destDir }); // PLEASE COME BACK AND PROTECT FROM ZIP SLIP
+  // extract.promise() resolves once the files are written, which can be after pipeline() finishes
+  await Promise.all([
+    pipeline(createReadStream(zipPath), extract),
+    extract.promise(),
+  ]);
 }
 
 export async function prepareWorkspace(
@@ -51,9 +66,10 @@ export async function prepareWorkspace(
   };
 
   if (type === SubmissionTypeEnum.FileUpload) {
-    await createReadStream(path.join(__dirname, '../../submissions', content))
-      .pipe(unzipper.Extract({ path: studentDir })) // PLEASE COME BACK AND PROTECT FROM ZIP SLIP
-      .promise();
+    await extractZip(
+      path.join(__dirname, '../../submissions', content),
+      studentDir,
+    );
 
     await flattenSingleFolderNesting(studentDir);
   }
@@ -64,9 +80,7 @@ export async function prepareWorkspace(
     instructorCodeName,
   );
   console.log('Reading grading file from:', gradingFilePath);
-  await createReadStream(gradingFilePath)
-    .pipe(unzipper.Extract({ path: teachersDir })) // PLEASE COME BACK AND PROTECT FROM ZIP SLIP
-    .promise();
+  await extractZip(gradingFilePath, teachersDir);
 
   await flattenSingleFolderNesting(teachersDir);
 

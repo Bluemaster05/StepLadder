@@ -18,6 +18,7 @@ import { CourseMembership } from '../src/courses/entities/course-membership.enti
 import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
 import { Semester } from '../src/courses/enums/semester.enum';
 import { GradingWorker } from '../src/submissions/grading-worker.service';
+import { GradingQueueService } from '../src/submissions/grading-queue.service';
 import argon2 from 'argon2';
 import path from 'path';
 import { StepProgressionModeEnum } from '../src/steps/enums/stepProgressionMode.enum';
@@ -201,6 +202,9 @@ describe('SubmissionsController (e2e)', () => {
   });
 
   afterAll(async () => {
+    // The worker is mocked, so jobs added here are never processed; clear the test queue
+    // (NODE_ENV=test uses its own Redis prefix, so this never touches a dev queue)
+    await app.get(GradingQueueService).queue.obliterate({ force: true });
     await orm.close(true);
     await app.close();
   });

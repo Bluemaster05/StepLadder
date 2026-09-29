@@ -21,7 +21,7 @@ export class StepSeeder extends Seeder {
       submissionType: context.codeSubmissionType,
       gradingType: context.autoGradingType,
       order: 2,
-      max_attempts: 5,
+      max_attempts: null, // unlimited, to test alongside step 1's limit
       completionCriterion: StepCompletionCriterionEnum.MANUAL_CHECKOFF,
     });
     context.step3 = em.create(Step, {

@@ -8,3 +8,15 @@ export function getRedisConnection(): RedisOptions {
     retryStrategy: (times: number) => Math.min(times * 50, 2000),
   };
 }
+
+/**
+ * Redis key prefix for the grading queue. Each environment gets its own, so e2e tests
+ * (NODE_ENV=test) never enqueue jobs that a dev server's worker on the same Redis would
+ * pick up and run against the dev database. QUEUE_PREFIX overrides it.
+ */
+export function getQueuePrefix(): string {
+  if (process.env.QUEUE_PREFIX) {
+    return process.env.QUEUE_PREFIX;
+  }
+  return process.env.NODE_ENV === 'test' ? 'bull-test' : 'bull';
+}

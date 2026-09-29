@@ -1,7 +1,7 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { GradingJobData } from './types/GradingJobData';
-import { getRedisConnection } from './redisConnection';
+import { getQueuePrefix, getRedisConnection } from './redisConnection';
 
 @Injectable()
 export class GradingQueueService implements OnModuleDestroy {
@@ -14,6 +14,7 @@ export class GradingQueueService implements OnModuleDestroy {
         // Fail fast when Redis is down so create() can roll back instead of hanging
         enableOfflineQueue: false,
       },
+      prefix: getQueuePrefix(),
     });
 
     // Without this listener, a dropped connection (e.g. ECONNRESET) crashes the process

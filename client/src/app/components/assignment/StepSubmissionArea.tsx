@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { PlainTextEditor } from '@/app/components/plain-text';
 import {
@@ -15,7 +15,11 @@ import { PastSubmissionModal, formatSubmissionDate } from './PastSubmissionModal
 import {
   GRADING_STATUS_LABELS,
   GradingTimelineDetails,
+  computeGradingTimings,
+  formatDuration,
+  formatStatusDuration,
   isAutogradeActive,
+  useNow,
 } from '@/app/components/grading-status';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
@@ -24,6 +28,10 @@ export interface StepSubmissionAreaProps {
   submission: StepSubmissionState;
   onCompleteStep?: (step: StepDisplayItem) => void;
   isCompleting?: boolean;
+}
+
+function withFullStop(text: string): string {
+  return /[.!?]$/.test(text.trim()) ? text : `${text}.`;
 }
 
 export function StepSubmissionArea({
@@ -67,8 +75,6 @@ export function StepSubmissionArea({
   const attemptsLeft =
     maxAttempts != null ? Math.max(0, maxAttempts - attemptsCount) : null;
 
-  const showEditor = activeStatus === 'IN_PROGRESS';
-
   // Polled status is fresher than step progress while a job is running
   const timelineFor = (attempt: StepAttemptItem) =>
     gradingTimelines[attempt.id] ?? timelineFromAttempt(attempt);
@@ -76,7 +82,9 @@ export function StepSubmissionArea({
   const latestTimeline = latestAttempt ? timelineFor(latestAttempt) : null;
   const isAutograding = isAutogradeActive(latestTimeline?.status);
   const latestFailed = latestTimeline?.status === 'ERROR' && !isReattempting;
-  const showTimeline = latestTimeline !== null && (!showEditor || latestFailed);
+
+  // A failed attempt reopens the step, unless that was the last attempt
+  const showEditor = activeStatus === 'IN_PROGRESS' && !(latestFailed && !canReattempt);
 
   const badgeVariant = latestFailed
     ? 'error'
@@ -94,6 +102,36 @@ export function StepSubmissionArea({
       ? GRADING_STATUS_LABELS[latestTimeline.status]
       : 'Submitted for grading'
     : 'In progress';
+
+  // Live timer in the pill, plus one line of detail underneath when there's something to explain
+  const now = useNow(isAutograding || latestTimeline?.status === 'AWAITING_REVIEW');
+  const nowMs = now + gradingClockOffsetMs;
+  const pillDuration =
+    latestTimeline && badgeVariant !== 'inProgress'
+      ? formatStatusDuration(latestTimeline, nowMs)
+      : null;
+
+  let pillDetail: ReactNode = null;
+  if (latestFailed && latestTimeline) {
+    pillDetail = (
+      <>
+        <span className={styles.statusDetailError}>
+          {withFullStop(latestTimeline.errorReason ?? 'Grading failed')}
+        </span>{' '}
+        {canReattempt
+          ? 'This attempt was not scored. You can submit again, or ask your instructor to re-run grading.'
+          : 'This attempt was not scored and you have no attempts left. Ask your instructor to re-run grading.'}
+      </>
+    );
+  } else if (isAutograding && latestTimeline) {
+    const timings = computeGradingTimings(latestTimeline, nowMs);
+    pillDetail =
+      `Submitted ${formatDuration(timings.sinceSubmissionMs)} ago` +
+      (latestTimeline.status === 'RUNNING' && timings.queueWaitMs != null
+        ? ` · waited ${formatDuration(timings.queueWaitMs)} in queue`
+        : '') +
+      ' · updates automatically';
+  }
 
   const pointsDisplay =
     step.grade !== null && step.grade !== undefined
@@ -186,21 +224,14 @@ export function StepSubmissionArea({
                 : badgeVariant === 'submitted'
                 ? styles.statusDotSubmitted
                 : styles.statusDotInProgress
-            }`}
+            } ${isAutograding ? styles.statusDotPulse : ''}`}
           />
           <span aria-live="polite">{badgeLabel}</span>
+          {pillDuration && <span className={styles.statusBadgeMeta}>{pillDuration}</span>}
         </div>
       </div>
 
-      {showTimeline && latestTimeline && (
-        <div className={styles.gradingTimelineRow}>
-          <GradingTimelineDetails
-            timeline={latestTimeline}
-            clockOffsetMs={gradingClockOffsetMs}
-            audience="student"
-          />
-        </div>
-      )}
+      {pillDetail && <p className={styles.statusDetail}>{pillDetail}</p>}
 
       {activeStatus === 'GRADED' && (
         <div className={styles.reattemptArea}>
@@ -227,7 +258,7 @@ export function StepSubmissionArea({
         </div>
       )}
 
-      {activeStatus === 'SUBMITTED_FOR_REVIEW' && (
+      {activeStatus === 'SUBMITTED_FOR_REVIEW' && !isAutograding && (
         <div className={styles.waitingReviewNotice}>
           <svg
             width="18"
@@ -243,11 +274,7 @@ export function StepSubmissionArea({
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
           </svg>
-          <span>
-            {isAutograding
-              ? 'Your submission is being autograded. This page updates automatically when grading finishes.'
-              : 'Your submission has been received and is awaiting grading.'}
-          </span>
+          <span>Your submission has been received and is awaiting grading.</span>
         </div>
       )}
 

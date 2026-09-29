@@ -85,15 +85,14 @@ export class SubmissionsService {
     }
 
     if (userPayload.role !== Role.PLATFORM_ADMIN && step.max_attempts != null) {
-      if (!solution && step.max_attempts <= 0) {
+      const usedAttempts = solution?.attempts ?? 0;
+      if (usedAttempts >= step.max_attempts) {
+        // Shown to the student as-is
+        const maxAttempts = Number(step.max_attempts);
         throw new ConflictException(
-          `Solution for step id ${step.id} and user id ${user.id} has reached the maximum number of attempts`,
-        );
-      }
-
-      if (solution && solution.attempts >= step.max_attempts) {
-        throw new ConflictException(
-          `Solution for step id ${step.id} and user id ${user.id} has reached the maximum number of attempts`,
+          maxAttempts <= 0
+            ? 'This step does not accept submissions.'
+            : `You've used all ${maxAttempts} ${maxAttempts === 1 ? 'attempt' : 'attempts'} for this step.`,
         );
       }
     }
@@ -106,7 +105,7 @@ export class SubmissionsService {
 
       if (pendingSubmission) {
         throw new ConflictException(
-          `A submission for step id ${step.id} is still awaiting grading`,
+          'Your last submission for this step has not been graded yet. Wait for it to finish before submitting again.',
         );
       }
     }

@@ -67,11 +67,7 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 12px 16px;
-  background-color: rgba(225, 119, 154, 0.12);
-  border: 1px solid rgba(225, 119, 154, 0.35);
-  border-left: 3px solid #E1779A;
+  gap: 8px 16px;
   font-family: var(--font-body), Roboto, sans-serif;
   color: var(--color-text);
 }
@@ -83,6 +79,10 @@
   overflow-wrap: anywhere;
 }
 
+[data-theme='light'] .errorInline {
+  color: #B8436A;
+}
+
 .errorText {
   display: flex;
   flex-direction: column;
@@ -91,9 +91,14 @@
 }
 
 .errorTitle {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
+  color: #E1779A;
   overflow-wrap: anywhere;
+}
+
+[data-theme='light'] .errorTitle {
+  color: #B8436A;
 }
 
 .errorHint {
@@ -108,13 +113,13 @@
   padding: 7px 14px;
   background: transparent;
   color: var(--color-text);
-  border: 1px solid #E1779A;
+  border: 1px solid var(--color-hover-border);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .regradeBtn:hover:not(:disabled) {
-  background-color: rgba(225, 119, 154, 0.15);
+  background-color: var(--color-surface);
 }
 
 .regradeBtn:disabled {
