@@ -16,13 +16,13 @@ export class StepAttemptDto {
   @ApiProperty({ description: 'Timestamp when this attempt was submitted' })
   submittedAt!: string;
 
-  @ApiPropertyOptional({ description: 'Grade awarded for this attempt', nullable: true })
+  @ApiPropertyOptional({ description: 'Grade awarded for this attempt', type: Number, nullable: true })
   grade?: number | null;
 
-  @ApiPropertyOptional({ description: 'Submitted content', nullable: true })
+  @ApiPropertyOptional({ description: 'Submitted content', type: String, nullable: true })
   content?: string | null;
 
-  @ApiPropertyOptional({ description: 'Feedback HTML', nullable: true })
+  @ApiPropertyOptional({ description: 'Feedback HTML', type: String, nullable: true })
   feedbackHtml?: string | null;
 }
 
@@ -56,6 +56,7 @@ export class StepProgressEntryDto {
 
   @ApiPropertyOptional({
     description: 'Latest score/grade for this step',
+    type: Number,
     nullable: true,
   })
   grade?: number | null;

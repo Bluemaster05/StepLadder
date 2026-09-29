@@ -247,6 +247,10 @@ export function useStepSubmissions(
                   assignment?.stepProgressionMode === 'SEQUENTIAL'
                     ? entry?.isUnlocked ?? s.isUnlocked
                     : true,
+                attemptsMade: entry?.attemptsMade ?? s.attemptsMade,
+                submissionStatus: entry?.submissionStatus ?? s.submissionStatus,
+                grade: entry?.grade !== undefined ? entry.grade : s.grade,
+                attempts: entry?.attempts ?? s.attempts,
               };
             }),
           );

@@ -78,6 +78,8 @@ export interface AssignmentFormState {
   setDueDate: Dispatch<SetStateAction<string>>;
   visableToStudents: boolean;
   setVisableToStudents: Dispatch<SetStateAction<boolean>>;
+  isSequential: boolean;
+  setIsSequential: Dispatch<SetStateAction<boolean>>;
   isLoadingDetails: boolean;
   isSubmitting: boolean;
   errorMessage: string | null;

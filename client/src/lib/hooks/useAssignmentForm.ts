@@ -34,6 +34,7 @@ export function useAssignmentForm({
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [visableToStudents, setVisableToStudents] = useState(false);
+  const [isSequential, setIsSequential] = useState(false);
 
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -56,6 +57,7 @@ export function useAssignmentForm({
             setTitle(assignRes.data.title || '');
             setDueDate(toDatetimeLocalString(assignRes.data.due_date));
             setVisableToStudents(assignRes.data.visableToStudents ?? false);
+            setIsSequential(assignRes.data.stepProgressionMode === 'SEQUENTIAL');
           }
         } catch {
           setErrorMessage('Failed to load assignment details for editing.');
@@ -69,6 +71,7 @@ export function useAssignmentForm({
       setTitle('');
       setDueDate('');
       setVisableToStudents(false);
+      setIsSequential(false);
       setIsLoadingDetails(false);
     }
   }, [isOpen, assignmentId]);
@@ -99,6 +102,7 @@ export function useAssignmentForm({
           course_id: courseId,
           due_date: formattedDueDate,
           visableToStudents,
+          step_progression_mode: isSequential ? 'SEQUENTIAL' : 'FREE',
         });
 
         if (!updateRes.success) {
@@ -112,6 +116,7 @@ export function useAssignmentForm({
           course_id: courseId,
           due_date: formattedDueDate,
           visableToStudents,
+          step_progression_mode: isSequential ? 'SEQUENTIAL' : 'FREE',
         });
 
         if (!createRes.success || !createRes.data) {
@@ -140,6 +145,8 @@ export function useAssignmentForm({
     setDueDate,
     visableToStudents,
     setVisableToStudents,
+    isSequential,
+    setIsSequential,
     isLoadingDetails,
     isSubmitting,
     errorMessage,

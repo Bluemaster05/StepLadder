@@ -39,12 +39,12 @@ export function StudentAssignmentView({
         ) : steps.length === 0 ? (
           <StepsEmptyState />
         ) : (
-          steps.map((step) => (
+          steps.map((step, idx) => (
             <StepCard
               key={step.id}
               step={step}
               isExpanded={expandedStepIds.has(step.id)}
-              isLocked={isStepLocked(assignment, step)}
+              isLocked={isStepLocked(assignment, step, false, steps)}
               isDimmed={true}
               allowExpandWhenLocked={false}
               onToggle={() => onToggleStep(step)}
@@ -55,6 +55,7 @@ export function StudentAssignmentView({
                 submission={submission}
                 onCompleteStep={onCompleteStep}
                 isCompleting={completingStepId === step.id}
+                hasNextStep={idx < steps.length - 1}
               />
             </StepCard>
           ))

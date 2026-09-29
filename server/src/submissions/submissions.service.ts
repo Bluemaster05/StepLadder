@@ -371,38 +371,55 @@ export class SubmissionsService {
       return solution.isComplete;
     }
 
+    const gradedSubmissions = [...populatedSolution.submissions].filter(
+      (
+        s,
+      ): s is import('../submissions/entities/submission.entity').Submission & {
+        grade: number;
+      } => s.grade !== null && s.grade !== undefined,
+    );
+
+    const attemptsCount = solution.attempts;
+    const reachedMaxAttempts =
+      stepEntity.max_attempts != null && attemptsCount >= stepEntity.max_attempts;
+
+    const highestGrade =
+      gradedSubmissions.length > 0
+        ? Math.max(...gradedSubmissions.map((s) => s.grade))
+        : null;
+
+    const meetsMinScore =
+      stepEntity.min_score != null && stepEntity.min_score > 0
+        ? highestGrade !== null && highestGrade >= stepEntity.min_score
+        : gradedSubmissions.length > 0;
+
     let isComplete = false;
 
-    switch (criterion) {
-      case StepCompletionCriterionEnum.MANUAL_CHECKOFF:
-        // Complete if at least one submission has been graded (any TA/teacher grade marks it complete)
-        const gradedSubmissions = [...populatedSolution.submissions].filter(
-          (
-            s,
-          ): s is import('../submissions/entities/submission.entity').Submission & {
-            grade: number;
-          } => s.grade !== null && s.grade !== undefined,
-        );
-        isComplete = gradedSubmissions.length > 0;
-        break;
+    // If step has a min_score configured:
+    // It is ONLY complete if student meets min_score OR reaches max_attempts (with a graded submission)
+    if (stepEntity.min_score != null && stepEntity.min_score > 0) {
+      isComplete = meetsMinScore || (reachedMaxAttempts && gradedSubmissions.length > 0);
+    } else {
+      switch (criterion) {
+        case StepCompletionCriterionEnum.MANUAL_CHECKOFF:
+          // Complete if at least one submission has been graded (any TA/teacher grade marks it complete)
+          isComplete = gradedSubmissions.length > 0;
+          break;
 
-      case StepCompletionCriterionEnum.FULL_POINTS:
-        // Complete if at least one submission has full points (includes auto-grade)
-        const allSubmissions = [...populatedSolution.submissions];
-        isComplete = allSubmissions.some(
-          (s) =>
-            s.grade !== null &&
-            s.grade !== undefined &&
-            s.grade === stepEntity.points,
-        );
-        break;
+        case StepCompletionCriterionEnum.FULL_POINTS:
+          // Complete if at least one submission has full points (includes auto-grade) or reached max attempts
+          isComplete =
+            gradedSubmissions.some((s) => s.grade === stepEntity.points) ||
+            (reachedMaxAttempts && gradedSubmissions.length > 0);
+          break;
 
-      case StepCompletionCriterionEnum.ATTEMPT_THRESHOLD:
-        // Complete if attempts reach the threshold
-        if (unlockedAttempts !== null && unlockedAttempts !== undefined) {
-          isComplete = solution.attempts >= unlockedAttempts;
-        }
-        break;
+        case StepCompletionCriterionEnum.ATTEMPT_THRESHOLD:
+          // Complete if attempts reach the threshold
+          if (unlockedAttempts !== null && unlockedAttempts !== undefined) {
+            isComplete = solution.attempts >= unlockedAttempts;
+          }
+          break;
+      }
     }
 
     if (isComplete !== solution.isComplete) {

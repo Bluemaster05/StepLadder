@@ -17,6 +17,7 @@ export interface StepSubmissionAreaProps {
   submission: StepSubmissionState;
   onCompleteStep?: (step: StepDisplayItem) => void;
   isCompleting?: boolean;
+  hasNextStep?: boolean;
 }
 
 export function StepSubmissionArea({
@@ -24,6 +25,7 @@ export function StepSubmissionArea({
   submission,
   onCompleteStep,
   isCompleting = false,
+  hasNextStep = true,
 }: StepSubmissionAreaProps) {
   const {
     feedbacks,
@@ -58,12 +60,30 @@ export function StepSubmissionArea({
   const attemptsLeft =
     maxAttempts != null ? Math.max(0, maxAttempts - attemptsCount) : null;
 
-  const showEditor = activeStatus === 'IN_PROGRESS';
+  const resolvedMinScore =
+    step.min_score ?? (step as unknown as { minScore?: number | null }).minScore ?? null;
 
-  const pointsDisplay =
-    step.grade !== null && step.grade !== undefined
-      ? `${step.grade}/${step.points ?? 0} points`
-      : '';
+  const hasReachedMaxAttempts =
+    maxAttempts != null && attemptsCount >= maxAttempts;
+  const meetsMinScore =
+    step.grade !== null &&
+    step.grade !== undefined &&
+    (resolvedMinScore != null && resolvedMinScore > 0
+      ? step.grade >= resolvedMinScore
+      : true);
+
+  const hasPassingCondition =
+    resolvedMinScore != null && resolvedMinScore > 0
+      ? meetsMinScore || hasReachedMaxAttempts
+      : true;
+
+  const canContinue =
+    hasPassingCondition &&
+    (step.isComplete ||
+      ((activeStatus === 'GRADED' || (step.grade !== null && step.grade !== undefined)) &&
+        hasPassingCondition));
+
+  const showEditor = activeStatus === 'IN_PROGRESS';
 
   useEffect(() => {
     if (statusFromProgress !== 'GRADED') {
@@ -127,7 +147,6 @@ export function StepSubmissionArea({
       <div className={styles.sectionHeaderRow}>
         <span className={styles.sectionHeaderText}>Submission Status</span>
         <div className={styles.sectionHeaderDivider} />
-        {pointsDisplay && <span className={styles.sectionPointsText}>{pointsDisplay}</span>}
       </div>
 
       <div className={styles.statusBadgeRow}>
@@ -531,6 +550,44 @@ export function StepSubmissionArea({
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {activeStatus === 'GRADED' && !canContinue && resolvedMinScore != null && resolvedMinScore > 0 && (
+        <div className={styles.notGradedNotice} style={{ marginTop: '16px' }}>
+          Minimum score to pass is {resolvedMinScore}/{step.points ?? 0} points. Re-attempt the step to achieve the passing score or reach the attempt limit to continue.
+        </div>
+      )}
+
+      {onCompleteStep && canContinue && (
+        <div className={styles.submissionBottomFooter}>
+          <button
+            type="button"
+            className={styles.continueBtn}
+            onClick={() => onCompleteStep(step)}
+            disabled={isCompleting}
+          >
+            <span>
+              {isCompleting
+                ? 'Continuing...'
+                : hasNextStep
+                ? 'Continue to next step'
+                : 'Complete assignment'}
+            </span>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
         </div>
       )}
 

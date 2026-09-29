@@ -19,6 +19,8 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
     order,
     points,
     setPoints,
+    minScore,
+    setMinScore,
     limitAttempts,
     setLimitAttempts,
     maxAttempts,
@@ -149,7 +151,7 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
             />
           </div>
 
-          {/* Row 2: Points & Attempt Limits (Order removed and placed as last by default) */}
+          {/* Row 2: Points & Minimum Score to Pass */}
           <div className={styles.formRowTwoCol}>
             <div className={styles.fieldGroup}>
               <label className={styles.label} htmlFor="step-points-input">
@@ -167,35 +169,54 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
             </div>
 
             <div className={styles.fieldGroup}>
-              <label className={styles.label}>
-                <span>Attempt Limits</span>
+              <label className={styles.label} htmlFor="step-min-score-input">
+                <span>Minimum score to pass</span>
               </label>
-              <div className={styles.attemptsToggleWrapper}>
-                <label className={styles.checkboxLabel}>
-                  <input
-                    type="checkbox"
-                    className={styles.checkbox}
-                    checked={limitAttempts}
-                    onChange={(e) => setLimitAttempts(e.target.checked)}
-                  />
-                  <span>Limit number of attempts</span>
-                </label>
-                {limitAttempts ? (
-                  <input
-                    id="step-attempts-input"
-                    className={styles.input}
-                    type="number"
-                    min="1"
-                    required
-                    value={maxAttempts}
-                    onChange={(e) => setMaxAttempts(Number(e.target.value))}
-                  />
-                ) : (
-                  <span className={styles.unlimitedAttemptsHint}>
-                    Unlimited attempts allowed
-                  </span>
-                )}
-              </div>
+              <input
+                id="step-min-score-input"
+                className={styles.input}
+                type="number"
+                min="0"
+                max={points}
+                placeholder="0"
+                value={minScore ?? ''}
+                onChange={(e) =>
+                  setMinScore(e.target.value === '' ? null : Number(e.target.value))
+                }
+              />
+            </div>
+          </div>
+
+          {/* Row 2b: Attempt Limits */}
+          <div className={styles.fieldGroup}>
+            <label className={styles.label}>
+              <span>Attempt Limits</span>
+            </label>
+            <div className={styles.attemptsToggleWrapper}>
+              <label className={styles.checkboxLabel}>
+                <input
+                  type="checkbox"
+                  className={styles.checkbox}
+                  checked={limitAttempts}
+                  onChange={(e) => setLimitAttempts(e.target.checked)}
+                />
+                <span>Limit number of attempts</span>
+              </label>
+              {limitAttempts ? (
+                <input
+                  id="step-attempts-input"
+                  className={styles.input}
+                  type="number"
+                  min="1"
+                  required
+                  value={maxAttempts}
+                  onChange={(e) => setMaxAttempts(Number(e.target.value))}
+                />
+              ) : (
+                <span className={styles.unlimitedAttemptsHint}>
+                  Unlimited attempts allowed
+                </span>
+              )}
             </div>
           </div>
 

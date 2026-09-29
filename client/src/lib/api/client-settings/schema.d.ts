@@ -293,29 +293,13 @@ export interface paths {
         /** Get a specific step by ID */
         get: operations["StepsController_findOne"];
         put?: never;
+        post?: never;
         /** Delete a step */
         delete: operations["StepsController_remove"];
         options?: never;
         head?: never;
         /** Update an existing step */
         patch: operations["StepsController_update"];
-        trace?: never;
-    };
-    "/api/steps/{id}/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark a step that does not require submission as complete */
-        post: operations["StepsController_complete"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/steps/progress/{assignmentId}": {
@@ -329,6 +313,23 @@ export interface paths {
         get: operations["StepsController_getProgress"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a step that does not require submission as complete */
+        post: operations["StepsController_complete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1125,6 +1126,11 @@ export interface components {
              */
             max_attempts?: number | null;
             /**
+             * @description The minimum score required to pass the step
+             * @example 7
+             */
+            min_score?: number | null;
+            /**
              * @description The order of the step in the assignment (defaults to next order)
              * @example 1
              */
@@ -1189,6 +1195,11 @@ export interface components {
              */
             max_attempts?: number | null;
             /**
+             * @description The minimum score required to pass the step (null if none)
+             * @example 7
+             */
+            min_score?: number | null;
+            /**
              * @description The order of the step in the assignment
              * @example 1
              */
@@ -1247,6 +1258,11 @@ export interface components {
              */
             max_attempts?: number | null;
             /**
+             * @description The minimum score required to pass the step
+             * @example 7
+             */
+            min_score?: number | null;
+            /**
              * @description The order of the step in the assignment (defaults to next order)
              * @example 1
              */
@@ -1284,12 +1300,22 @@ export interface components {
             file?: string;
         };
         StepAttemptDto: {
+            /** @description Submission ID */
             id: number;
+            /** @description Attempt number (1-based) */
             attemptNumber: number;
+            /**
+             * @description Status of this attempt
+             * @enum {string}
+             */
             status: "GRADED" | "SUBMITTED_FOR_REVIEW";
+            /** @description Timestamp when this attempt was submitted */
             submittedAt: string;
+            /** @description Grade awarded for this attempt */
             grade?: number | null;
+            /** @description Submitted content */
             content?: string | null;
+            /** @description Feedback HTML */
             feedbackHtml?: string | null;
         };
         StepProgressEntryDto: {
@@ -1302,13 +1328,16 @@ export interface components {
             /** @description Whether this step is currently unlocked for the student */
             isUnlocked: boolean;
             /** @description Number of attempts made so far */
-            attemptsMade?: number;
-            /** @description Current submission status for this step */
-            submissionStatus?: "IN_PROGRESS" | "SUBMITTED_FOR_REVIEW" | "GRADED";
+            attemptsMade: number;
+            /**
+             * @description Current submission status for this step
+             * @enum {string}
+             */
+            submissionStatus: "IN_PROGRESS" | "SUBMITTED_FOR_REVIEW" | "GRADED";
             /** @description Latest score/grade for this step */
             grade?: number | null;
             /** @description List of past attempts for this step */
-            attempts?: components["schemas"]["StepAttemptDto"][];
+            attempts: components["schemas"]["StepAttemptDto"][];
         };
         StepProgressInfoDto: {
             /** @description Total number of steps in the assignment */
@@ -2731,68 +2760,6 @@ export interface operations {
             };
         };
     };
-    StepsController_complete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The ID of the step */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The step has been successfully marked as complete. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        success: boolean;
-                        isComplete: boolean;
-                    };
-                };
-            };
-            /** @description Unauthorized. Authentication is required. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description Forbidden. Only enrolled students can complete steps. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description Not Found. The specified step does not exist. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description Conflict. Step requires submission or previous steps are not complete. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-        };
-    };
     StepsController_remove: {
         parameters: {
             query?: never;
@@ -2939,6 +2906,63 @@ export interface operations {
             };
             /** @description Not Found. The specified assignment does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StepsController_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the step */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The step has been successfully marked as complete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only enrolled students can complete steps. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified step does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Step requires submission or previous steps are not complete. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

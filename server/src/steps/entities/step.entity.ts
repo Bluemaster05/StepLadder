@@ -31,6 +31,9 @@ export class Step {
   @Property({ nullable: true })
   max_attempts?: number | null;
 
+  @Property({ type: 'int', nullable: true })
+  min_score?: number | null;
+
   @Property()
   order!: number;
 

@@ -41,6 +41,7 @@ export function useCreateStepForm({
   const [title, setTitle] = useState('');
   const [order, setOrder] = useState<number>(nextOrder ?? 1);
   const [points, setPoints] = useState<number>(10);
+  const [minScore, setMinScore] = useState<number | null>(0);
   const [limitAttempts, setLimitAttempts] = useState<boolean>(false);
   const [maxAttempts, setMaxAttempts] = useState<number>(3);
 
@@ -87,6 +88,7 @@ export function useCreateStepForm({
         setOrder(resolvedOrder);
         setTitle(`Step ${resolvedOrder}`);
         setPoints(10);
+        setMinScore(0);
         setLimitAttempts(false);
         setMaxAttempts(3);
         setCompletionCriterion('MANUAL_CHECKOFF');
@@ -193,6 +195,7 @@ export function useCreateStepForm({
       title: trimmedTitle,
       order: Number(order),
       points: Number(points),
+      min_score: minScore !== null && !isNaN(minScore) ? Number(minScore) : null,
       max_attempts: limitAttempts ? Number(maxAttempts) : null,
       assignment_id: assignmentId,
       submission_type_id: submissionTypeId,
@@ -227,6 +230,8 @@ export function useCreateStepForm({
     order,
     points,
     setPoints,
+    minScore,
+    setMinScore,
     limitAttempts,
     setLimitAttempts,
     maxAttempts,

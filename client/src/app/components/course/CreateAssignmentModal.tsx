@@ -19,6 +19,8 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
     setDueDate,
     visableToStudents,
     setVisableToStudents,
+    isSequential,
+    setIsSequential,
     isLoadingDetails,
     isSubmitting,
     errorMessage,
@@ -204,8 +206,8 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
               </div>
             </div>
 
-            {/* Publish to Students Option */}
-            <div className={styles.publishSection}>
+            {/* Assignment Options Section */}
+            <div className={styles.optionsSection}>
               <label className={styles.checkboxLabel}>
                 <input
                   type="checkbox"
@@ -213,7 +215,28 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
                   checked={visableToStudents}
                   onChange={(e) => setVisableToStudents(e.target.checked)}
                 />
-                <span>Publish to students</span>
+                <div className={styles.checkboxContent}>
+                  <span className={styles.checkboxTitle}>Publish to students</span>
+                  <span className={styles.checkboxDescription}>
+                    Make this assignment visible to students immediately
+                  </span>
+                </div>
+              </label>
+
+              <label className={styles.checkboxLabel}>
+                <input
+                  id="modal-assignment-sequential"
+                  type="checkbox"
+                  className={styles.checkboxInput}
+                  checked={isSequential}
+                  onChange={(e) => setIsSequential(e.target.checked)}
+                />
+                <div className={styles.checkboxContent}>
+                  <span className={styles.checkboxTitle}>Sequential steps</span>
+                  <span className={styles.checkboxDescription}>
+                    The next step only unlocks after the previous step is completed
+                  </span>
+                </div>
               </label>
             </div>
 

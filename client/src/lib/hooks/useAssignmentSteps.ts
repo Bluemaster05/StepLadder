@@ -88,7 +88,7 @@ export function useAssignmentSteps(assignmentId: number) {
     allowLockedOrEditMode = false,
     onCollapse?: (stepId: number) => void
   ) => {
-    if (!allowLockedOrEditMode && isStepLocked(assignment, step, false)) return;
+    if (!allowLockedOrEditMode && isStepLocked(assignment, step, false, steps)) return;
 
     setExpandedStepIds((prev) => {
       const next = new Set(prev);

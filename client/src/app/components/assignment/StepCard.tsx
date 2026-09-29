@@ -42,9 +42,8 @@ export function StepCard({
     >
       {/* Step Header */}
       <div
-        className={`${styles.stepHeader} ${
-          isLocked && !allowExpandWhenLocked ? styles.stepHeaderLocked : ''
-        }`}
+        className={`${styles.stepHeader} ${isLocked && !allowExpandWhenLocked ? styles.stepHeaderLocked : ''
+          }`}
         onClick={canToggle ? onToggle : undefined}
         role="button"
         tabIndex={canToggle ? 0 : -1}
@@ -113,13 +112,17 @@ export function StepCard({
               >
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              Complete
+              {step.grade ?? step.points}/{step.points} pts
             </span>
           ) : isLocked ? (
             <span className={styles.stepLockedBadge}>Locked</span>
+          ) : step.grade !== null && step.grade !== undefined ? (
+            <span className={styles.stepPointsBadge}>
+              {step.grade}/{step.points} pts
+            </span>
           ) : (
             <span className={styles.stepPointsBadge}>
-              {step.points ?? 10} pts
+              {step.points} pts
             </span>
           )}
 

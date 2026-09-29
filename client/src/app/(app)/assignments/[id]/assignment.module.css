@@ -1102,6 +1102,12 @@
   margin-top: 8px;
 }
 
+.submissionBottomFooter {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
 .continueBtn {
   background-color: var(--color-accent);
   color: var(--color-text-on-accent);

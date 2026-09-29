@@ -34,6 +34,13 @@ export class StepResponseDto {
     nullable: true,
   })
   max_attempts?: number | null;
+  @ApiPropertyOptional({
+    description: 'The minimum score required to pass the step (null if none)',
+    example: 7,
+    type: Number,
+    nullable: true,
+  })
+  min_score?: number | null;
   @ApiProperty({
     description: 'The order of the step in the assignment',
     example: 1,

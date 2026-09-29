@@ -57,6 +57,17 @@ export class CreateStepDto {
   max_attempts?: number | null;
 
   @ApiPropertyOptional({
+    description: 'The minimum score required to pass the step',
+    example: 7,
+    type: Number,
+    nullable: true,
+  })
+  @Type(() => Number)
+  @IsInt()
+  @IsOptional()
+  min_score?: number | null;
+
+  @ApiPropertyOptional({
     description: 'The order of the step in the assignment (defaults to next order)',
     example: 1,
   })

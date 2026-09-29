@@ -35,9 +35,22 @@ function StudentAssignmentPageContent() {
           : null;
 
       if (!step.isComplete) {
+        setSteps((prev) =>
+          prev.map((s) =>
+            s.id === step.id
+              ? {
+                  ...s,
+                  isComplete: true,
+                  grade: s.grade ?? s.points,
+                  submissionStatus: 'GRADED',
+                }
+              : s
+          )
+        );
         const res = await completeStep(step.id);
         if (!res.success) {
           console.error('Failed to complete step:', res.error);
+          await reload();
           return;
         }
         await reload();

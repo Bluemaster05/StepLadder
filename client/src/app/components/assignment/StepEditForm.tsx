@@ -69,6 +69,26 @@ export function StepEditForm({
         </div>
 
         <div className={styles.editFieldGroup}>
+          <label className={styles.editLabel} htmlFor={`edit-min-score-${step.id}`}>
+            Minimum score to pass
+          </label>
+          <input
+            id={`edit-min-score-${step.id}`}
+            className={styles.editInput}
+            type="number"
+            min="0"
+            max={draft.points}
+            placeholder="0"
+            value={draft.min_score ?? ''}
+            onChange={(e) =>
+              onDraftChange({
+                min_score: e.target.value === '' ? null : Number(e.target.value),
+              })
+            }
+          />
+        </div>
+
+        <div className={styles.editFieldGroup}>
           <label className={styles.editLabel}>
             Attempt Limits
           </label>

@@ -37,6 +37,7 @@ export interface StepDisplayItem extends StepResponseDto {
 export interface StepEditDraft {
   title: string;
   points: number;
+  min_score: number | null;
   limitAttempts: boolean;
   max_attempts: number | null;
   step_html: string;
@@ -47,6 +48,7 @@ export interface StepEditDraft {
 export const DEFAULT_STEP_EDIT_DRAFT: StepEditDraft = {
   title: '',
   points: 10,
+  min_score: 0,
   limitAttempts: false,
   max_attempts: 3,
   step_html: '',
@@ -87,13 +89,43 @@ export interface BaseAssignmentViewProps {
 export function isStepLocked(
   assignment: AssignmentResponseDto | null,
   step: StepDisplayItem,
-  isEditMode = false
+  isEditMode = false,
+  allSteps?: StepDisplayItem[]
 ): boolean {
-  return (
-    assignment?.stepProgressionMode === 'SEQUENTIAL' &&
-    !step.isUnlocked &&
-    !isEditMode
-  );
+  if (assignment?.stepProgressionMode !== 'SEQUENTIAL' || isEditMode) {
+    return false;
+  }
+  if (!step.isUnlocked) {
+    return true;
+  }
+  if (allSteps && allSteps.length > 0) {
+    const idx = allSteps.findIndex((s) => s.id === step.id);
+    if (idx > 0) {
+      const prevStep = allSteps[idx - 1];
+      const prevMinScore =
+        prevStep?.min_score ??
+        (prevStep as unknown as { minScore?: number | null })?.minScore ??
+        null;
+      const prevAttempts =
+        prevStep?.attempts?.length ?? prevStep?.attemptsMade ?? 0;
+      const prevReachedMax =
+        prevStep?.max_attempts != null && prevAttempts >= prevStep.max_attempts;
+      const prevPassed =
+        prevStep?.grade !== null &&
+        prevStep?.grade !== undefined &&
+        (prevMinScore != null && prevMinScore > 0
+          ? prevStep.grade >= prevMinScore
+          : true);
+      const prevSatisfied =
+        prevMinScore != null && prevMinScore > 0
+          ? prevPassed || prevReachedMax
+          : prevStep?.isComplete;
+      if (!prevSatisfied) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export function countCompletedSteps(steps: StepDisplayItem[]): number {
@@ -139,6 +171,8 @@ export interface CreateStepFormState {
   order: number;
   points: number;
   setPoints: Dispatch<SetStateAction<number>>;
+  minScore: number | null;
+  setMinScore: Dispatch<SetStateAction<number | null>>;
   limitAttempts: boolean;
   setLimitAttempts: Dispatch<SetStateAction<boolean>>;
   maxAttempts: number;

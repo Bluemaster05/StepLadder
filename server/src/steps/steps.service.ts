@@ -17,6 +17,7 @@ import { StepsGradingStorageService } from './steps-grading-storage.service';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
+import { Submission } from '../submissions/entities/submission.entity';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { Role } from '../users/enums/role.enum';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
@@ -85,6 +86,7 @@ export class StepsService {
       assignment,
       order,
       max_attempts: createStepDto.max_attempts ?? null,
+      min_score: createStepDto.min_score ?? null,
       completionCriterion:
         createStepDto.completion_criterion ??
         StepCompletionCriterionEnum.MANUAL_CHECKOFF,
@@ -358,25 +360,6 @@ export class StepsService {
       const step = steps[i];
       const solution = solutionMap.get(step.id);
 
-      const isComplete = solution?.isComplete ?? false;
-
-      // A step is unlocked if:
-      // - Assignment is FREE mode, or
-      // - It's the first step, or
-      // - All previous steps are complete
-      const isUnlocked =
-        assignment.stepProgressionMode === StepProgressionModeEnum.FREE ||
-        i === 0 ||
-        (i > 0 && (progressEntries[i - 1]?.isComplete ?? false));
-
-      if (!isComplete) {
-        allComplete = false;
-      }
-
-      if (!isComplete && isUnlocked && currentStepIndex === -1) {
-        currentStepIndex = i;
-      }
-
       const rawSubmissions = solution ? [...solution.submissions] : [];
       rawSubmissions.sort(
         (a, b) =>
@@ -401,6 +384,48 @@ export class StepsService {
 
       const attemptsMade = solution?.attempts ?? attempts.length;
 
+      let isComplete = solution?.isComplete ?? false;
+
+      // If min_score is configured, step is complete ONLY if min_score is met or max_attempts reached
+      if (step.min_score != null && step.min_score > 0) {
+        const reachedMaxAttempts =
+          step.max_attempts != null && attemptsMade >= step.max_attempts;
+        const gradedAttempts = attempts.filter(
+          (a) => a.grade !== null && a.grade !== undefined,
+        );
+        const highestGrade =
+          gradedAttempts.length > 0
+            ? Math.max(...gradedAttempts.map((a) => a.grade!))
+            : null;
+        const meetsMinScore =
+          highestGrade !== null && highestGrade >= step.min_score;
+
+        if (!meetsMinScore && !reachedMaxAttempts) {
+          isComplete = false;
+          if (solution && solution.isComplete) {
+            solution.isComplete = false;
+            await this.em.flush();
+          }
+        }
+      }
+
+      // A step is unlocked if:
+      // - Assignment is FREE mode, or
+      // - It's the first step, or
+      // - All previous steps are complete
+      const isUnlocked =
+        assignment.stepProgressionMode === StepProgressionModeEnum.FREE ||
+        i === 0 ||
+        (i > 0 && (progressEntries[i - 1]?.isComplete ?? false));
+
+      if (!isComplete) {
+        allComplete = false;
+      }
+
+      if (!isComplete && isUnlocked && currentStepIndex === -1) {
+        currentStepIndex = i;
+      }
+
       let submissionStatus: 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRADED' =
         'IN_PROGRESS';
       let latestGrade: number | null = null;
@@ -413,6 +438,9 @@ export class StepsService {
           submissionStatus = 'GRADED';
           latestGrade = latestAttempt.grade ?? null;
         }
+      } else if (isComplete) {
+        submissionStatus = 'GRADED';
+        latestGrade = step.points ?? 0;
       }
 
       progressEntries.push({
@@ -495,6 +523,17 @@ export class StepsService {
       if (!sol || !sol.isComplete) {
         return false;
       }
+      if (prev.min_score != null && prev.min_score > 0) {
+        const reachedMax =
+          prev.max_attempts != null && sol.attempts >= prev.max_attempts;
+        const passingSubmissionsCount = await this.em.count(Submission, {
+          solution: { id: sol.id },
+          grade: { $gte: prev.min_score },
+        });
+        if (passingSubmissionsCount === 0 && !reachedMax) {
+          return false;
+        }
+      }
     }
 
     return true;
@@ -517,10 +556,44 @@ export class StepsService {
       step.submissionType?.type?.toLowerCase() === 'none' ||
       step.gradingType?.type === GradingTypeEnum.NONE;
 
+    let solution = await this.em.findOne(Solution, {
+      step: { id: step.id },
+      user: { id: user.id },
+    });
+
+    const hasGradedSubmission =
+      solution &&
+      (await this.em.count(Submission, {
+        solution: { id: solution.id },
+        grade: { $ne: null },
+      })) > 0;
+
+    const attemptsMade = solution?.attempts ?? 0;
+    const reachedMaxAttempts =
+      step.max_attempts != null && attemptsMade >= step.max_attempts;
+
+    let meetsPassingScore = true;
+    if (step.min_score != null && step.min_score > 0) {
+      const highestOrLatestGraded = solution
+        ? await this.em.findOne(
+            Submission,
+            { solution: { id: solution.id }, grade: { $gte: step.min_score } },
+          )
+        : null;
+      meetsPassingScore = highestOrLatestGraded !== null;
+    }
+
     if (!isNoSubmission) {
-      throw new ConflictException(
-        `Step ${stepId} requires a submission and cannot be marked complete directly`,
-      );
+      if (!hasGradedSubmission) {
+        throw new ConflictException(
+          `Step ${stepId} requires a submission and cannot be marked complete directly`,
+        );
+      }
+      if (!meetsPassingScore && !reachedMaxAttempts) {
+        throw new ConflictException(
+          `Step ${stepId} requires a minimum score of ${step.min_score} or reaching maximum attempts to continue`,
+        );
+      }
     }
 
     // Verify course membership
@@ -549,11 +622,6 @@ export class StepsService {
       }
     }
 
-    let solution = await this.em.findOne(Solution, {
-      step: { id: step.id },
-      user: { id: user.id },
-    });
-
     if (!solution) {
       const userEntity = await this.em.findOneOrFail(User, { id: user.id });
       solution = this.em.create(Solution, {
@@ -565,6 +633,32 @@ export class StepsService {
       this.em.persist(solution);
     } else {
       solution.isComplete = true;
+      if (solution.attempts === 0) {
+        solution.attempts = 1;
+      }
+    }
+
+    const fullPoints = step.points ?? 0;
+    const existingSubmission = solution.id
+      ? await this.em.findOne(
+          Submission,
+          { solution: { id: solution.id } },
+          { orderBy: { createdAt: QueryOrder.DESC } },
+        )
+      : null;
+
+    if (existingSubmission) {
+      if (existingSubmission.grade === null || existingSubmission.grade === undefined) {
+        existingSubmission.grade = fullPoints;
+      }
+    } else {
+      const submission = this.em.create(Submission, {
+        solution,
+        content: 'Completed',
+        grade: fullPoints,
+        feedback_html: '<p>Completed</p>',
+      });
+      this.em.persist(submission);
     }
 
     await this.em.flush();

@@ -64,6 +64,7 @@ export function useStepEditing(
     setEditDraft({
       title: step.title || `Step ${step.order}`,
       points: step.points ?? 10,
+      min_score: step.min_score ?? 0,
       limitAttempts: step.max_attempts != null,
       max_attempts: step.max_attempts ?? 3,
       step_html: step.step_html || '',
@@ -113,9 +114,15 @@ export function useStepEditing(
         ? Number(editDraft.max_attempts) || 1
         : null;
 
+      const finalMinScore =
+        editDraft.min_score != null && !isNaN(editDraft.min_score)
+          ? Number(editDraft.min_score)
+          : null;
+
       const res = await updateStep(stepId, {
         title: editDraft.title.trim() || undefined,
         points: Number(editDraft.points) || 10,
+        min_score: finalMinScore,
         max_attempts: finalMaxAttempts,
         step_html: finalContent,
         content_type: editDraft.contentType,
@@ -129,6 +136,7 @@ export function useStepEditing(
                 ...s,
                 title: editDraft.title.trim(),
                 points: Number(editDraft.points) || 10,
+                min_score: finalMinScore,
                 max_attempts: finalMaxAttempts,
                 step_html: finalContent,
                 contentType: editDraft.contentType,
