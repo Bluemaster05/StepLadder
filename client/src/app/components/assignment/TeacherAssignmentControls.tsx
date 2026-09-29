@@ -1,8 +1,11 @@
 'use client';
 
+import { useState } from 'react';
+import { ConfirmPublishModal } from './ConfirmPublishModal';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface TeacherAssignmentControlsProps {
+  assignmentTitle?: string;
   isPublished?: boolean;
   isPublishing: boolean;
   isEditMode: boolean;
@@ -11,19 +14,35 @@ export interface TeacherAssignmentControlsProps {
 }
 
 export function TeacherAssignmentControls({
+  assignmentTitle,
   isPublished,
   isPublishing,
   isEditMode,
   onTogglePublish,
   onToggleEditMode,
 }: TeacherAssignmentControlsProps) {
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+
+  const handlePublishClick = () => {
+    if (isPublished) {
+      onTogglePublish();
+    } else {
+      setIsConfirmOpen(true);
+    }
+  };
+
+  const handleConfirmPublish = () => {
+    setIsConfirmOpen(false);
+    onTogglePublish();
+  };
+
   return (
     <div className={styles.teacherControls}>
       <button
         type="button"
         className={`${styles.publishBtn} ${isPublished ? styles.publishBtnPublished : ''
           }`}
-        onClick={onTogglePublish}
+        onClick={handlePublishClick}
         disabled={isPublishing}
         title={
           isPublished
@@ -98,6 +117,14 @@ export function TeacherAssignmentControls({
         </svg>
         <span>{isEditMode ? 'Exit Editing Mode' : 'Edit Mode'}</span>
       </button>
+
+      <ConfirmPublishModal
+        isOpen={isConfirmOpen}
+        assignmentTitle={assignmentTitle}
+        isPublishing={isPublishing}
+        onConfirm={handleConfirmPublish}
+        onClose={() => setIsConfirmOpen(false)}
+      />
     </div>
   );
 }

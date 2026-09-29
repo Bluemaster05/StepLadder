@@ -6,7 +6,6 @@ import { StepCard, StepGradeButton } from './StepCard';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
 import {
-  countCompletedSteps,
   isStepLocked,
   type BaseAssignmentViewProps,
   type StepDisplayItem,
@@ -30,8 +29,8 @@ export function TaAssignmentView({
     <div className={styles.assignmentContainer}>
       <AssignmentHeader
         title={assignment?.title ?? 'Assignment'}
-        completedStepsCount={countCompletedSteps(steps)}
         totalStepsCount={steps.length}
+        showTotalOnly={true}
         controls={
           <div className={styles.taControls}>
             <span

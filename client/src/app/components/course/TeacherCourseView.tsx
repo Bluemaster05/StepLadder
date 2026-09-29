@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import type { TeacherAssignmentItem, TeacherCourseStats } from './types';
+import { ConfirmPublishModal } from '../assignment/ConfirmPublishModal';
 import styles from '@/app/(app)/courses/[id]/course.module.css';
 
 export interface TeacherCourseViewProps {
@@ -14,7 +15,7 @@ export interface TeacherCourseViewProps {
   loading?: boolean;
   publishingAssignmentId?: number | null;
   onTogglePublish: (
-    e: React.MouseEvent,
+    e: React.MouseEvent | undefined,
     assignmentId: number,
     currentPublished: boolean
   ) => void;
@@ -34,6 +35,8 @@ export function TeacherCourseView({
   onOpenCreate,
   onOpenEdit,
 }: TeacherCourseViewProps) {
+  const [confirmAssignment, setConfirmAssignment] = React.useState<TeacherAssignmentItem | null>(null);
+
   return (
     <div className={styles.courseContainer}>
       {/* Course Header with Title, horizontal line, and subtitle */}
@@ -131,9 +134,15 @@ export function TeacherCourseView({
                   className={`${styles.publishBtn} ${
                     assignment.visableToStudents ? styles.publishBtnPublished : ''
                   }`}
-                  onClick={(e) =>
-                    onTogglePublish(e, assignment.id, assignment.visableToStudents)
-                  }
+                  onClick={(e) => {
+                    if (assignment.visableToStudents) {
+                      onTogglePublish(e, assignment.id, true);
+                    } else {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setConfirmAssignment(assignment);
+                    }
+                  }}
                   disabled={publishingAssignmentId === assignment.id}
                   title={
                     assignment.visableToStudents
@@ -233,6 +242,19 @@ export function TeacherCourseView({
           </svg>
         </button>
       </div>
+
+      <ConfirmPublishModal
+        isOpen={Boolean(confirmAssignment)}
+        assignmentTitle={confirmAssignment?.title}
+        isPublishing={publishingAssignmentId === confirmAssignment?.id}
+        onConfirm={() => {
+          if (confirmAssignment) {
+            onTogglePublish(undefined, confirmAssignment.id, false);
+            setConfirmAssignment(null);
+          }
+        }}
+        onClose={() => setConfirmAssignment(null)}
+      />
     </div>
   );
 }

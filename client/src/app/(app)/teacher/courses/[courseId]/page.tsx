@@ -129,12 +129,13 @@ export default function TeacherCoursePage() {
   }, [loadTeacherCourseData]);
 
   const handleTogglePublish = async (
-    e: React.MouseEvent,
-    assignmentId: number,
-    currentPublished: boolean
+    e?: React.MouseEvent,
+    assignmentId?: number,
+    currentPublished?: boolean
   ) => {
-    e.preventDefault();
-    e.stopPropagation();
+    e?.preventDefault();
+    e?.stopPropagation();
+    if (!assignmentId) return;
 
     try {
       setPublishingAssignmentId(assignmentId);

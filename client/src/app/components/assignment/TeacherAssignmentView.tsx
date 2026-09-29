@@ -14,7 +14,6 @@ import { StepEditForm } from './StepEditForm';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
 import {
-  countCompletedSteps,
   isStepLocked,
   type BaseAssignmentViewProps,
   type StepDisplayItem,
@@ -75,10 +74,11 @@ export function TeacherAssignmentView({
     <div className={styles.assignmentContainer}>
       <AssignmentHeader
         title={assignment?.title ?? 'Assignment'}
-        completedStepsCount={countCompletedSteps(steps)}
         totalStepsCount={steps.length}
+        showTotalOnly={true}
         controls={
           <TeacherAssignmentControls
+            assignmentTitle={assignment?.title}
             isPublished={assignment?.visableToStudents}
             isPublishing={isPublishing}
             isEditMode={isEditMode}

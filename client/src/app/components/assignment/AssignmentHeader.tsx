@@ -5,8 +5,10 @@ import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface AssignmentHeaderProps {
   title: string;
-  completedStepsCount: number;
+  completedStepsCount?: number;
   totalStepsCount: number;
+  /** When true, displays "{totalStepsCount} total steps" instead of completion progress. */
+  showTotalOnly?: boolean;
   /** Role-specific controls rendered before the steps counter (teacher only). */
   controls?: ReactNode;
 }
@@ -15,6 +17,7 @@ export function AssignmentHeader({
   title,
   completedStepsCount,
   totalStepsCount,
+  showTotalOnly = false,
   controls,
 }: AssignmentHeaderProps) {
   return (
@@ -34,7 +37,9 @@ export function AssignmentHeader({
           {controls}
 
           <span className={styles.stepsCountText}>
-            {completedStepsCount}/{totalStepsCount} steps complete
+            {showTotalOnly
+              ? `${totalStepsCount} ${totalStepsCount === 1 ? 'total step' : 'total steps'}`
+              : `${completedStepsCount ?? 0}/${totalStepsCount} steps complete`}
           </span>
         </div>
       </div>

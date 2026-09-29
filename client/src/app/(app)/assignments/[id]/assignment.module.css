@@ -1136,9 +1136,7 @@
 /* ================= Submission Area Styles ================= */
 
 .submissionArea {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--color-header-line);
+  margin-top: 28px;
   display: flex;
   flex-direction: column;
   gap: 14px;
