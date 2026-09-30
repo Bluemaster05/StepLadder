@@ -58,7 +58,8 @@ const LIST_COLUMNS = `
   r."final_score", r."exit_code", r."timed_out", r."phase", r."error_reason", r."grader_file_name",
   st."grading_file_name" as "current_grader_file_name",
   s."id" as "submission_id", u."id" as "student_id", u."email" as "student_email",
-  c."id" as "course_id", c."title" as "course_title", a."id" as "assignment_id", a."title" as "assignment_title",
+  c."id" as "course_id", c."title" as "course_title", c."teacher_id" as "course_teacher_id",
+  a."id" as "assignment_id", a."title" as "assignment_title",
   st."id" as "step_id", st."order" as "step_order", st."points" as "step_points",
   ${IS_STAFF_SUBMISSION} as "is_staff_submission"`;
 
@@ -87,6 +88,7 @@ interface ListRow {
   student_email: string;
   course_id: number;
   course_title: string;
+  course_teacher_id: number;
   assignment_id: number;
   assignment_title: string;
   step_id: number;
@@ -415,6 +417,13 @@ export class GradingRunsService {
       stdoutTruncated: run.stdoutTruncated,
       stderr: run.stderr ?? null,
       stderrTruncated: run.stderrTruncated,
+      report: run.report ?? null,
+      reportTruncated: run.reportTruncated,
+      // TAs don't see grader configs
+      configSnapshot:
+        user.role === Role.PLATFORM_ADMIN || row.course_teacher_id === user.id
+          ? (run.configSnapshot ?? null)
+          : null,
       canRerun:
         run.status === GradingStatusEnum.ERROR &&
         submission.status === GradingStatusEnum.ERROR &&

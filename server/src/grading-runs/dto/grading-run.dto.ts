@@ -4,6 +4,7 @@ import { Type } from 'class-transformer';
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
 import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
+import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
 
 /** One row of the runs table. No logs; see GradingRunDetailDto. */
 export class GradingRunListItemDto {
@@ -205,6 +206,41 @@ export class GradingRunSiblingDto {
   queuedAt!: string;
 }
 
+/** The grader config a run used, as it was when the run started. */
+export class GraderConfigSnapshotDto {
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Id of the config (it may since have changed or been deleted)',
+  })
+  configId!: number | null;
+
+  @ApiProperty() name!: string;
+  @ApiProperty() isSystemDefault!: boolean;
+  @ApiProperty() image!: string;
+
+  @ApiProperty({ enum: NetworkAccessEnum, enumName: 'NetworkAccessEnum' })
+  networkAccess!: NetworkAccessEnum;
+
+  @ApiProperty({ description: 'Time limit the run had, after platform caps' })
+  timeoutSeconds!: number;
+
+  @ApiProperty({ description: 'Memory limit the run had, after platform caps' })
+  memoryMb!: number;
+
+  @ApiProperty() requestedTimeoutSeconds!: number;
+  @ApiProperty() requestedMemoryMb!: number;
+  @ApiProperty() inputFilePath!: string;
+  @ApiProperty() outputFilePath!: string;
+  @ApiProperty({ type: String, nullable: true }) reportFilePath!: string | null;
+  @ApiProperty() studentDir!: string;
+  @ApiProperty() graderDir!: string;
+  @ApiProperty() textAnswerFileName!: string;
+  @ApiProperty() command!: string;
+  @ApiProperty() workingDir!: string;
+  @ApiProperty() unwrapSingleFolder!: boolean;
+}
+
 export class GradingRunDetailDto extends GradingRunListItemDto {
   @ApiProperty({ type: String, nullable: true })
   requestedByEmail!: string | null;
@@ -269,6 +305,25 @@ export class GradingRunDetailDto extends GradingRunListItemDto {
 
   @ApiProperty()
   stderrTruncated!: boolean;
+
+  @ApiProperty({
+    description:
+      "Contents of the config's report file, if the grader wrote one",
+    type: String,
+    nullable: true,
+  })
+  report!: string | null;
+
+  @ApiProperty()
+  reportTruncated!: boolean;
+
+  @ApiProperty({
+    type: GraderConfigSnapshotDto,
+    nullable: true,
+    description:
+      'The grader config this run used. Only for the course teacher and platform admins; null for TAs and for runs from before configs.',
+  })
+  configSnapshot!: GraderConfigSnapshotDto | null;
 
   @ApiProperty({
     description:

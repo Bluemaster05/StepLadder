@@ -12,6 +12,7 @@ import { User } from '../../users/entities/user.entity';
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
 import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
+import type { ResolvedGraderConfig } from '../../grader-configs/graderConfigStore';
 
 /**
  * One execution of the autograder for a submission. A submission can have several:
@@ -25,7 +26,12 @@ import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
 @Index({ properties: ['queuedAt'] })
 export class GradingRun {
   [OptionalProps]?:
-    'status' | 'queuedAt' | 'timedOut' | 'stdoutTruncated' | 'stderrTruncated';
+    | 'status'
+    | 'queuedAt'
+    | 'timedOut'
+    | 'stdoutTruncated'
+    | 'stderrTruncated'
+    | 'reportTruncated';
 
   @PrimaryKey()
   id!: number;
@@ -113,4 +119,15 @@ export class GradingRun {
 
   @Property({ type: 'boolean', default: false })
   stderrTruncated: boolean = false;
+
+  // The grader config this run used, as it was then (configs can change or be deleted later)
+  @Property({ type: 'json', nullable: true })
+  configSnapshot?: ResolvedGraderConfig | null;
+
+  // Contents of the config's optional report file
+  @Property({ nullable: true, type: 'text' })
+  report?: string | null;
+
+  @Property({ type: 'boolean', default: false })
+  reportTruncated: boolean = false;
 }

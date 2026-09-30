@@ -1,0 +1,143 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { CurrentUser } from '../common/decorators/currentUser.decorator';
+import { type JwtPayload } from '../common/types/JwtPayload.interface';
+import { ErrorResponseDto } from '../common/dto/error-response.dto';
+import { Roles } from '../auth/roles.decorator';
+import { Role } from '../users/enums/role.enum';
+import { GraderConfigsService } from './grader-configs.service';
+import {
+  CreateGraderConfigDto,
+  GraderConfigResponseDto,
+  GraderConfigUsageStepDto,
+  GraderLimitsDto,
+  UpdateGraderConfigDto,
+  UpdateGraderLimitsDto,
+} from './dto/grader-config.dto';
+
+// Teachers and platform admins only (checked in the service); TAs and students get 403
+@Controller('grader-configs')
+export class GraderConfigsController {
+  constructor(private readonly graderConfigsService: GraderConfigsService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: "The app default config and the current teacher's own configs",
+  })
+  @ApiResponse({ status: 200, type: [GraderConfigResponseDto] })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  list(@CurrentUser() user: JwtPayload): Promise<GraderConfigResponseDto[]> {
+    return this.graderConfigsService.list(user);
+  }
+
+  @Get('limits')
+  @ApiOperation({
+    summary: 'Platform caps on time and memory, and the approved images',
+  })
+  @ApiResponse({ status: 200, type: GraderLimitsDto })
+  limits(@CurrentUser() user: JwtPayload): Promise<GraderLimitsDto> {
+    return this.graderConfigsService.limits(user);
+  }
+
+  @Patch('limits')
+  @Roles(Role.PLATFORM_ADMIN)
+  @ApiOperation({ summary: 'Change the platform caps (platform admins only)' })
+  @ApiResponse({ status: 200, type: GraderLimitsDto })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  updateLimits(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: UpdateGraderLimitsDto,
+  ): Promise<GraderLimitsDto> {
+    return this.graderConfigsService.updateLimits(user, dto);
+  }
+
+  @Post()
+  @ApiOperation({
+    summary: 'Create a grader config owned by the current teacher',
+  })
+  @ApiResponse({ status: 201, type: GraderConfigResponseDto })
+  @ApiResponse({ status: 400, type: ErrorResponseDto })
+  create(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateGraderConfigDto,
+  ): Promise<GraderConfigResponseDto> {
+    return this.graderConfigsService.create(user, dto);
+  }
+
+  @Get(':id')
+  @ApiParam({ name: 'id', type: Number })
+  @ApiResponse({ status: 200, type: GraderConfigResponseDto })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  findOne(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<GraderConfigResponseDto> {
+    return this.graderConfigsService.findOne(id, user);
+  }
+
+  @Get(':id/usage')
+  @ApiOperation({
+    summary: "Steps in the current teacher's courses that use this config",
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiResponse({ status: 200, type: [GraderConfigUsageStepDto] })
+  usage(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<GraderConfigUsageStepDto[]> {
+    return this.graderConfigsService.usage(id, user);
+  }
+
+  @Patch(':id')
+  @ApiOperation({
+    summary:
+      'Change a config. The app default can only be changed by platform admins.',
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiResponse({ status: 200, type: GraderConfigResponseDto })
+  @ApiResponse({ status: 400, type: ErrorResponseDto })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  update(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateGraderConfigDto,
+  ): Promise<GraderConfigResponseDto> {
+    return this.graderConfigsService.update(id, user, dto);
+  }
+
+  @Post(':id/duplicate')
+  @ApiOperation({
+    summary: 'Copy a config into a new one owned by the current teacher',
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiResponse({ status: 201, type: GraderConfigResponseDto })
+  duplicate(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<GraderConfigResponseDto> {
+    return this.graderConfigsService.duplicate(id, user);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete one of your configs that no step uses' })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 409, type: ErrorResponseDto })
+  remove(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<void> {
+    return this.graderConfigsService.remove(id, user);
+  }
+}

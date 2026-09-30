@@ -7,17 +7,16 @@ import {
 import { Job, Worker } from 'bullmq';
 import { GradingJobData } from './types/GradingJobData';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
-import { getJobDir, prepareWorkspace } from './prepareWorkspace';
+import {
+  getJobDir,
+  hostWorkspacePath,
+  prepareWorkspace,
+} from './prepareWorkspace';
 import { getQueuePrefix, getRedisConnection } from './redisConnection';
 import { cleanupWorkspace } from './cleanupWorkspace';
 import { Submission } from './entities/submission.entity';
-import {
-  GRADING_IMAGE,
-  GRADING_TIMEOUT_MS,
-  runContainer,
-} from './dockerRunner';
+import { runContainer } from './dockerRunner';
 import * as os from 'os';
-import * as path from 'path';
 import { promises as fs } from 'fs';
 import { StepCompletionService } from './step-completion.service';
 import { GradingQueueService } from './grading-queue.service';
@@ -31,11 +30,17 @@ import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum';
 import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
 import { createQueuedRun } from '../grading-runs/createQueuedRun';
+import {
+  resolveConfigForStep,
+  type ResolvedGraderConfig,
+} from '../grader-configs/graderConfigStore';
 
 // Skip submissions queued this recently: create() saves the submission just before adding its job
 const ORPHAN_GRACE_MS = 60_000;
 const MAX_RAW_OUTPUT_CHARS = 64 * 1024;
 const MAX_ERROR_DETAIL_CHARS = 16 * 1024;
+// Same cap as each of stdout and stderr
+const MAX_REPORT_BYTES = 256 * 1024;
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 
 /** What a run found out before it finished; saved on the GradingRun either way. */
@@ -49,6 +54,8 @@ interface RunOutcome {
   stderrTruncated?: boolean;
   rawOutput?: string | null;
   reportedScore?: number | null;
+  report?: string | null;
+  reportTruncated?: boolean;
 }
 
 function describeCause(cause: unknown): string {
@@ -187,14 +194,23 @@ export class GradingWorker
           const outcome: RunOutcome = { phase: GradingRunPhaseEnum.PREPARE };
 
           try {
+            // The step's config as it is now, so a re-run picks up config fixes
+            const config = await resolveConfigForStep(
+              em,
+              submission.solution.step.id,
+            );
+            wrap(run).assign({ configSnapshot: config, image: config.image });
+            await em.flush();
+
             try {
-              await prepareWorkspace(
+              await prepareWorkspace({
                 submissionId,
                 type,
                 content,
-                instructorCodeName,
+                graderFileName: instructorCodeName,
                 totalPoints,
-              );
+                config,
+              });
             } catch (err) {
               throw new GradingError(
                 'Could not prepare the grading workspace (the submission or grading file is missing or unreadable)',
@@ -203,11 +219,13 @@ export class GradingWorker
             }
 
             outcome.phase = GradingRunPhaseEnum.RUN;
-            const result = await runContainer(jobDir);
+            const result = await runContainer(jobDir, config);
             Object.assign(outcome, result);
+            // Kept whatever happened next: a report is most useful when the run failed
+            Object.assign(outcome, await this.readReport(jobDir, config));
             if (result.timedOut) {
               throw new GradingError(
-                `Grading timed out after ${GRADING_TIMEOUT_MS / 1000} seconds`,
+                `Grading timed out after ${config.timeoutSeconds} seconds`,
               );
             }
             if (result.exitCode !== 0) {
@@ -217,7 +235,11 @@ export class GradingWorker
             }
 
             outcome.phase = GradingRunPhaseEnum.READ_OUTPUT;
-            const parsed = await this.readGradingOutput(jobDir, outcome);
+            const parsed = await this.readGradingOutput(
+              jobDir,
+              config,
+              outcome,
+            );
             outcome.phase = null;
             outcome.reportedScore = parsed.score;
 
@@ -329,21 +351,45 @@ export class GradingWorker
       status: GradingStatusEnum.RUNNING,
       startedAt: new Date(),
       workerId: WORKER_ID,
-      image: GRADING_IMAGE,
       graderFileName: instructorCodeName,
     });
     return run;
   }
 
+  /** The config's optional report file, capped, if the grader wrote one. */
+  private async readReport(
+    jobDir: string,
+    config: ResolvedGraderConfig,
+  ): Promise<Pick<RunOutcome, 'report' | 'reportTruncated'>> {
+    if (!config.reportFilePath) return {};
+    try {
+      const buffer = await fs.readFile(
+        hostWorkspacePath(jobDir, config.reportFilePath),
+      );
+      return {
+        report: buffer.subarray(0, MAX_REPORT_BYTES).toString('utf8'),
+        reportTruncated: buffer.length > MAX_REPORT_BYTES,
+      };
+    } catch {
+      // Optional: the grader didn't write one
+      return {};
+    }
+  }
+
   private async readGradingOutput(
     jobDir: string,
+    config: ResolvedGraderConfig,
     outcome: RunOutcome,
   ): Promise<{ score: number; feedbackHtml: string }> {
+    const outputName = config.outputFilePath;
     let raw: string;
     try {
-      raw = await fs.readFile(path.join(jobDir, 'out', 'out.json'), 'utf-8');
+      raw = await fs.readFile(
+        hostWorkspacePath(jobDir, config.outputFilePath),
+        'utf-8',
+      );
     } catch (err) {
-      throw new GradingError('Grader did not write out/out.json', {
+      throw new GradingError(`Grader did not write ${outputName}`, {
         cause: err,
       });
     }
@@ -353,7 +399,7 @@ export class GradingWorker
     try {
       parsed = JSON.parse(raw);
     } catch (err) {
-      throw new GradingError('Grader output out.json is not valid JSON', {
+      throw new GradingError(`Grader output ${outputName} is not valid JSON`, {
         cause: err,
       });
     }
@@ -389,6 +435,8 @@ export class GradingWorker
       stderrTruncated: outcome.stderrTruncated ?? false,
       rawOutput: outcome.rawOutput ?? null,
       reportedScore: outcome.reportedScore ?? null,
+      report: outcome.report ?? null,
+      reportTruncated: outcome.reportTruncated ?? false,
       finishedAt: new Date(),
     });
   }

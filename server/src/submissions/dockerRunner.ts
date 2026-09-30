@@ -1,6 +1,14 @@
 import Docker from 'dockerode';
 import * as os from 'os';
 import { Writable } from 'stream';
+import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
+import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
+import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderConfigDefaults';
+import {
+  CONTAINER_WORKSPACE,
+  containerWorkspacePath,
+} from './prepareWorkspace';
+import { GradingError } from './gradingError';
 
 const isWindows = os.platform() === 'win32';
 
@@ -8,8 +16,6 @@ const docker = isWindows
   ? new Docker()
   : new Docker({ socketPath: '/var/run/docker.sock' });
 
-export const GRADING_IMAGE = 'node:20-bullseye';
-export const GRADING_TIMEOUT_MS = 200000; // 200 seconds You can change this dakota if you need more timeout
 // Keep at most this much of each of stdout and stderr per run
 const MAX_STREAM_BYTES = 256 * 1024;
 // After the container stops, wait this long for its last log lines to arrive
@@ -80,22 +86,37 @@ async function ensureImage(imageName: string) {
   });
 }
 
-export async function runContainer(jobDir: string): Promise<ContainerResult> {
-  await ensureImage(GRADING_IMAGE);
+const NETWORK_MODES: Record<NetworkAccessEnum, string> = {
+  [NetworkAccessEnum.NONE]: 'none',
+  [NetworkAccessEnum.FULL]: 'bridge',
+};
+
+/** Run the grader in a throwaway container set up as the step's grader config says. */
+export async function runContainer(
+  jobDir: string,
+  config: ResolvedGraderConfig,
+): Promise<ContainerResult> {
+  // Configs are checked when saved, but the approved list can shrink afterwards
+  if (!APPROVED_GRADER_IMAGES.some((image) => image === config.image)) {
+    throw new GradingError(
+      `The grader image "${config.image}" is no longer approved; pick another image in the step's grader config`,
+    );
+  }
+  await ensureImage(config.image);
 
   const container = await docker.createContainer({
-    Image: GRADING_IMAGE,
+    Image: config.image,
 
-    Cmd: ['bash', '/workspace/teachers/run.sh'],
+    Cmd: ['bash', '-c', config.command],
 
-    WorkingDir: '/workspace',
+    WorkingDir: containerWorkspacePath(config.workingDir),
 
     HostConfig: {
-      Binds: [`${jobDir}:/workspace`],
+      Binds: [`${jobDir}:${CONTAINER_WORKSPACE}`],
 
-      NetworkMode: 'none',
+      NetworkMode: NETWORK_MODES[config.networkAccess],
 
-      Memory: 512 * 1024 * 1024,
+      Memory: config.memoryMb * 1024 * 1024,
       CpuShares: 512,
       PidsLimit: 128,
 
@@ -133,7 +154,10 @@ export async function runContainer(jobDir: string): Promise<ContainerResult> {
     const waitResult = await Promise.race([
       container.wait() as Promise<{ StatusCode: number }>,
       new Promise<null>((resolve) => {
-        timeoutHandle = setTimeout(() => resolve(null), GRADING_TIMEOUT_MS);
+        timeoutHandle = setTimeout(
+          () => resolve(null),
+          config.timeoutSeconds * 1000,
+        );
       }),
     ]);
     const timedOut = waitResult === null;

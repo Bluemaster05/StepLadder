@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
   IsInt,
@@ -77,6 +77,26 @@ export class CreateStepDto {
   @IsEnum(StepCompletionCriterionEnum)
   @IsOptional()
   completion_criterion?: StepCompletionCriterionEnum;
+
+  @ApiPropertyOptional({
+    description:
+      "Grader config for autograded steps: one of the course teacher's configs. Null, empty or omitted means the app default.",
+    type: Number,
+    nullable: true,
+    example: 3,
+  })
+  // Sent as a multipart field, so "" and "null" also mean "use the default"
+  @Transform(({ value }: { value: unknown }) =>
+    value === undefined
+      ? undefined
+      : value === null || value === '' || value === 'null'
+        ? null
+        : Number(value),
+  )
+  @IsInt()
+  @IsPositive()
+  @IsOptional()
+  grader_config_id?: number | null;
 
   @ApiPropertyOptional({
     description:

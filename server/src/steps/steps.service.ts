@@ -30,6 +30,7 @@ import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from './enums/stepContentType.enum';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
+import { GraderConfigsService } from '../grader-configs/grader-configs.service';
 @Injectable()
 export class StepsService {
   constructor(
@@ -38,6 +39,7 @@ export class StepsService {
     private readonly submissionTypesService: SubmissionTypeService,
     private readonly assignmentsService: AssignmentsService,
     private readonly stepsGradingStorageService: StepsGradingStorageService,
+    private readonly graderConfigsService: GraderConfigsService,
   ) {}
 
   async create(
@@ -68,6 +70,15 @@ export class StepsService {
       );
     }
 
+    // Only the course teacher's configs (or the default) can be used
+    const graderConfig =
+      createStepDto.grader_config_id !== undefined
+        ? await this.graderConfigsService.resolveForStep(
+            createStepDto.grader_config_id,
+            assignment.course.teacher.id,
+          )
+        : null;
+
     let order = createStepDto.order;
     if (order === undefined || order === null) {
       const existingSteps = await this.em.find(
@@ -92,6 +103,7 @@ export class StepsService {
       unlockedAttempts: createStepDto.unlocked_attempts ?? null,
       contentType:
         createStepDto.content_type ?? StepContentTypeEnum.RICH_TEXT,
+      graderConfig,
     });
     this.em.persist(step);
     await this.em.flush();
@@ -247,8 +259,18 @@ export class StepsService {
       content_type,
       title: _title,
       file: _file,
+      grader_config_id,
       ...scalarFields
     } = updateStepDto;
+
+    if (grader_config_id !== undefined) {
+      await this.em.populate(step, ['assignment.course']);
+      const graderConfig = await this.graderConfigsService.resolveForStep(
+        grader_config_id,
+        step.assignment.course.teacher.id,
+      );
+      wrap(step).assign({ graderConfig });
+    }
     wrap(step).assign({
       ...scalarFields,
       ...(completion_criterion !== undefined && {

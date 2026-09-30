@@ -34,6 +34,14 @@ export class StepResponseDto {
     nullable: true,
   })
   max_attempts?: number | null;
+  @ApiPropertyOptional({
+    description:
+      "Id of the step's grader config; null means it uses the app default",
+    type: Number,
+    nullable: true,
+    example: 3,
+  })
+  graderConfig?: number | null;
   @ApiProperty({
     description: 'The order of the step in the assignment',
     example: 1,
