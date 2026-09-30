@@ -99,7 +99,7 @@ export function useStepSubmissions(
     });
   };
 
-  const handleSubmitRichText = async (step: StepDisplayItem, isTestOnly = false) => {
+  const handleSubmitRichText = async (step: StepDisplayItem) => {
     const jsonContent = richTextSubmissions[step.id];
     if (!jsonContent || !jsonContent.content || jsonContent.content.length === 0) {
       setFeedbacks((prev) => ({
@@ -124,7 +124,7 @@ export function useStepSubmissions(
 
       const res = await createSubmission({
         step_id: step.id,
-        content: isTestOnly ? 'TEST_RUN' : JSON.stringify(jsonContent),
+        content: JSON.stringify(jsonContent),
       });
 
       if (res.success) {
@@ -132,11 +132,9 @@ export function useStepSubmissions(
           ...prev,
           [step.id]: {
             success: true,
-            message: isTestOnly
-              ? 'Test run submitted. Results will appear here when grading finishes.'
-              : isCheckoff
-                ? 'Checkoff request submitted successfully! An instructor will review your work.'
-                : 'Rich text submission sent successfully!',
+            message: isCheckoff
+              ? 'Checkoff request submitted successfully! An instructor will review your work.'
+              : 'Rich text submission sent successfully!',
           },
         }));
         await reload();
@@ -164,7 +162,7 @@ export function useStepSubmissions(
     }
   };
 
-  const handleSubmitPlainText = async (step: StepDisplayItem, isTestOnly = false) => {
+  const handleSubmitPlainText = async (step: StepDisplayItem) => {
     const text = plainTextSubmissions[step.id]?.trim();
     if (!text) {
       setFeedbacks((prev) => ({
@@ -189,7 +187,7 @@ export function useStepSubmissions(
 
       const res = await createSubmission({
         step_id: step.id,
-        content: isTestOnly ? 'TEST_RUN' : text,
+        content: text,
       });
 
       if (res.success) {
@@ -197,11 +195,9 @@ export function useStepSubmissions(
           ...prev,
           [step.id]: {
             success: true,
-            message: isTestOnly
-              ? 'Test run submitted. Results will appear here when grading finishes.'
-              : isCheckoff
-                ? 'Checkoff request submitted successfully! An instructor will review your work.'
-                : 'Plain text submission sent successfully!',
+            message: isCheckoff
+              ? 'Checkoff request submitted successfully! An instructor will review your work.'
+              : 'Plain text submission sent successfully!',
           },
         }));
         await reload();
@@ -229,7 +225,7 @@ export function useStepSubmissions(
     }
   };
 
-  const handleSubmitStep = async (step: StepDisplayItem, isTestOnly = false) => {
+  const handleSubmitStep = async (step: StepDisplayItem) => {
     const file = codeFiles[step.id];
     if (!file) {
       setFeedbacks((prev) => ({
@@ -255,11 +251,7 @@ export function useStepSubmissions(
       const res = await createSubmission(
         {
           step_id: step.id,
-          content: isTestOnly
-            ? 'TEST_RUN'
-            : isCheckoff
-              ? 'CHECKOFF_REQUEST'
-              : 'OFFICIAL_SUBMISSION',
+          content: isCheckoff ? 'CHECKOFF_REQUEST' : 'OFFICIAL_SUBMISSION',
         },
         file,
       );
@@ -269,11 +261,9 @@ export function useStepSubmissions(
           ...prev,
           [step.id]: {
             success: true,
-            message: isTestOnly
-              ? 'Test run submitted. Results will appear here when grading finishes.'
-              : isCheckoff
-                ? 'Checkoff request submitted successfully! An instructor will review your work.'
-                : 'Step submitted successfully! Your submission is being evaluated.',
+            message: isCheckoff
+              ? 'Checkoff request submitted successfully! An instructor will review your work.'
+              : 'Step submitted successfully! Your submission is being evaluated.',
           },
         }));
 

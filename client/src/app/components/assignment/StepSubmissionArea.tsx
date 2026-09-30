@@ -327,21 +327,6 @@ export function StepSubmissionArea({
                         Cancel
                       </button>
                     )}
-                    {step.gradingType?.type === 'AUTOGRADE' && (
-                      <button
-                        type="button"
-                        className={styles.testSolutionBtn}
-                        onClick={() => onSubmitRichText(step, true)}
-                        disabled={
-                          submittingStepId === step.id ||
-                          !richTextSubmissions[step.id] ||
-                          !richTextSubmissions[step.id].content ||
-                          richTextSubmissions[step.id].content!.length === 0
-                        }
-                      >
-                        {submittingStepId === step.id ? 'Running...' : 'Run Test'}
-                      </button>
-                    )}
                     <button
                       type="button"
                       className={
@@ -349,7 +334,7 @@ export function StepSubmissionArea({
                           ? styles.checkoffRequestBtn
                           : styles.submitSolutionBtn
                       }
-                      onClick={() => onSubmitRichText(step, false)}
+                      onClick={() => onSubmitRichText(step)}
                       disabled={
                         submittingStepId === step.id ||
                         !richTextSubmissions[step.id] ||
@@ -405,19 +390,6 @@ export function StepSubmissionArea({
                         Cancel
                       </button>
                     )}
-                    {step.gradingType?.type === 'AUTOGRADE' && (
-                      <button
-                        type="button"
-                        className={styles.testSolutionBtn}
-                        onClick={() => onSubmitPlainText(step, true)}
-                        disabled={
-                          submittingStepId === step.id ||
-                          !plainTextSubmissions[step.id]?.trim()
-                        }
-                      >
-                        {submittingStepId === step.id ? 'Running...' : 'Run Test'}
-                      </button>
-                    )}
                     <button
                       type="button"
                       className={
@@ -425,7 +397,7 @@ export function StepSubmissionArea({
                           ? styles.checkoffRequestBtn
                           : styles.submitSolutionBtn
                       }
-                      onClick={() => onSubmitPlainText(step, false)}
+                      onClick={() => onSubmitPlainText(step)}
                       disabled={
                         submittingStepId === step.id ||
                         !plainTextSubmissions[step.id]?.trim()
@@ -512,17 +484,6 @@ export function StepSubmissionArea({
                         Cancel
                       </button>
                     )}
-                    {step.gradingType?.type === 'AUTOGRADE' && (
-                      <button
-                        type="button"
-                        className={styles.testSolutionBtn}
-                        onClick={() => onSubmitFile(step, true)}
-                        disabled={submittingStepId === step.id || !codeFiles[step.id]}
-                      >
-                        {submittingStepId === step.id ? 'Running...' : 'Run Test'}
-                      </button>
-                    )}
-
                     <button
                       type="button"
                       className={
@@ -530,7 +491,7 @@ export function StepSubmissionArea({
                           ? styles.checkoffRequestBtn
                           : styles.submitSolutionBtn
                       }
-                      onClick={() => onSubmitFile(step, false)}
+                      onClick={() => onSubmitFile(step)}
                       disabled={submittingStepId === step.id || !codeFiles[step.id]}
                     >
                       {submittingStepId === step.id

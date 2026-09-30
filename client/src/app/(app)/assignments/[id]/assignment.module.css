@@ -1225,33 +1225,6 @@
   gap: 10px;
 }
 
-.testSolutionBtn {
-  background-color: transparent;
-  color: var(--color-text);
-  border: 1px solid var(--color-hover-border);
-  border-radius: 0;
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 8px 18px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.15s ease;
-}
-
-.testSolutionBtn:hover:not(:disabled) {
-  border-color: var(--color-accent);
-  color: var(--color-text);
-}
-
-.testSolutionBtn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  border-color: var(--color-header-line);
-}
-
 .submitSolutionBtn,
 .submitSolutionButton {
   background-color: var(--color-accent);

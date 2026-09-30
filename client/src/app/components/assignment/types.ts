@@ -110,9 +110,9 @@ export interface StepSubmissionState {
   onRichTextChange: (stepId: number, json: JSONContent) => void;
   onPlainTextChange: (stepId: number, text: string) => void;
   onFileSelect: (stepId: number, file: File | null) => void;
-  onSubmitRichText: (step: StepDisplayItem, isTestOnly?: boolean) => void;
-  onSubmitPlainText: (step: StepDisplayItem, isTestOnly?: boolean) => void;
-  onSubmitFile: (step: StepDisplayItem, isTestOnly?: boolean) => void;
+  onSubmitRichText: (step: StepDisplayItem) => void;
+  onSubmitPlainText: (step: StepDisplayItem) => void;
+  onSubmitFile: (step: StepDisplayItem) => void;
 }
 
 /** Props shared by the teacher, TA and student assignment views. */
