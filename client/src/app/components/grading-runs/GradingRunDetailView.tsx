@@ -102,7 +102,7 @@ export function GradingRunDetailView({
           {run.studentEmail}
           {run.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
         </span>
-        <span className={styles.notice} style={{ margin: 0 }}>
+        <span className={`${styles.notice} ${styles.noMargin}`}>
           {RUN_TRIGGER_LABELS[run.trigger]}
           {run.requestedByEmail ? ` by ${run.requestedByEmail}` : ''} · run {run.runNumber} of this
           submission
@@ -222,6 +222,54 @@ export function GradingRunDetailView({
         </section>
       </div>
 
+      {run.configSnapshot && (
+        <section className={`${styles.panel} ${styles.section}`} aria-labelledby="config-title">
+          <h2 id="config-title" className={styles.sectionTitle}>
+            Grader config (as it was for this run)
+          </h2>
+          <dl className={styles.facts}>
+            <dt>Config</dt>
+            <dd>
+              {run.configSnapshot.configId !== null ? (
+                <Link href={`/teacher/grader-configs/${run.configSnapshot.configId}`} className={styles.backLink} >
+                  {run.configSnapshot.name}
+                </Link>
+              ) : (
+                run.configSnapshot.name
+              )}
+              {run.configSnapshot.isSystemDefault && <span className={styles.staffTag}>app default</span>}
+            </dd>
+            <dt>Network</dt>
+            <dd>{run.configSnapshot.networkAccess === 'NONE' ? 'No network access' : 'Full internet access'}</dd>
+            <dt>Time limit</dt>
+            <dd>
+              {run.configSnapshot.timeoutSeconds}s
+              {run.configSnapshot.requestedTimeoutSeconds > run.configSnapshot.timeoutSeconds &&
+                ` (config asked for ${run.configSnapshot.requestedTimeoutSeconds}s; capped by the platform limit)`}
+            </dd>
+            <dt>Memory limit</dt>
+            <dd>
+              {run.configSnapshot.memoryMb} MB
+              {run.configSnapshot.requestedMemoryMb > run.configSnapshot.memoryMb &&
+                ` (config asked for ${run.configSnapshot.requestedMemoryMb} MB; capped by the platform limit)`}
+            </dd>
+            <dt>Command</dt>
+            <dd className={styles.mono}>
+              {run.configSnapshot.command} (from /workspace/{run.configSnapshot.workingDir === '.' ? '' : run.configSnapshot.workingDir})
+            </dd>
+            <dt>Folders</dt>
+            <dd className={styles.mono}>
+              grader: {run.configSnapshot.graderDir} · student: {run.configSnapshot.studentDir}
+            </dd>
+            <dt>Files</dt>
+            <dd className={styles.mono}>
+              in: {run.configSnapshot.inputFilePath} · out: {run.configSnapshot.outputFilePath}
+              {run.configSnapshot.reportFilePath ? ` · report: ${run.configSnapshot.reportFilePath}` : ''}
+            </dd>
+          </dl>
+        </section>
+      )}
+
       <section className={styles.section} aria-labelledby="output-title">
         <h2 id="output-title" className={styles.sectionTitle}>
           Grader output
@@ -246,10 +294,21 @@ export function GradingRunDetailView({
             },
             {
               key: 'out',
-              label: 'out.json',
+              label: run.configSnapshot?.outputFilePath.split('/').pop() ?? 'out.json',
               content: run.rawOutput,
-              emptyText: 'The grader did not write out/out.json, or the run did not get that far.',
+              emptyText: 'The grader did not write its output file, or the run did not get that far.',
             },
+            ...(run.report !== null || run.configSnapshot?.reportFilePath
+              ? [
+                  {
+                    key: 'report',
+                    label: 'Report',
+                    content: run.report,
+                    truncated: run.reportTruncated,
+                    emptyText: 'The grader did not write a report file.',
+                  },
+                ]
+              : []),
             {
               key: 'error',
               label: 'Error detail',
@@ -316,11 +375,11 @@ export function GradingRunDetailView({
               {sibling.id === run.id ? (
                 <span>Run {sibling.runNumber} (this run)</span>
               ) : (
-                <Link href={runHref(sibling.id)} className={styles.backLink} style={{ margin: 0 }}>
+                <Link href={runHref(sibling.id)} className={`${styles.backLink} ${styles.noMargin}`}>
                   Run {sibling.runNumber}
                 </Link>
               )}
-              <span className={styles.cellSub} style={{ margin: 0 }}>
+              <span className={`${styles.cellSub} ${styles.noMargin}`}>
                 {RUN_TRIGGER_LABELS[sibling.trigger]} · {formatDateTime(sibling.queuedAt)}
               </span>
             </li>

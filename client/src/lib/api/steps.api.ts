@@ -1,6 +1,20 @@
 import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
+import { getApiErrorMessage } from './errorMessage';
+
+// Multipart can't carry null, so these send an empty value for "none" (the server reads it as null)
+const NULLABLE_FORM_FIELDS = new Set(['grader_config_id']);
+
+function appendStepFields(formData: FormData, data: object) {
+  Object.entries(data).forEach(([key, value]) => {
+    if (value === null && NULLABLE_FORM_FIELDS.has(key)) {
+      formData.append(key, '');
+    } else if (value !== undefined && value !== null) {
+      formData.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
+    }
+  });
+}
 
 type StepResponseDto = components['schemas']['StepResponseDto'];
 type CreateStepDto = components['schemas']['CreateStepDto'];
@@ -27,12 +41,7 @@ export type {
 
 export async function createStep(data: CreateStepDto, file?: File): Promise<ApiResponse<StepResponseDto>> {
   const formData = new FormData();
-
-  Object.entries(data).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) {
-      formData.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
-    }
-  });
+  appendStepFields(formData, data);
 
   if (file) {
     formData.append('file', file);
@@ -47,7 +56,7 @@ export async function createStep(data: CreateStepDto, file?: File): Promise<ApiR
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to create step',
+        message: getApiErrorMessage(error, 'Failed to create step'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -124,12 +133,7 @@ export async function getStepById(id: number): Promise<ApiResponse<StepResponseD
 
 export async function updateStep(id: number, data: UpdateStepDto, file?: File): Promise<ApiResponse<StepResponseDto>> {
   const formData = new FormData();
-
-  Object.entries(data).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) {
-      formData.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
-    }
-  });
+  appendStepFields(formData, data);
 
   if (file) {
     formData.append('file', file);
@@ -145,7 +149,7 @@ export async function updateStep(id: number, data: UpdateStepDto, file?: File): 
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to update step',
+        message: getApiErrorMessage(error, 'Failed to update step'),
         code: error?.statusCode.toString() ?? '0',
       },
     };

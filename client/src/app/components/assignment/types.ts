@@ -13,6 +13,7 @@ import type {
 import type { GradingTypeResponseDto } from '@/lib/api/grading-type.api';
 import type { JSONContent } from '@/app/components/rich-text';
 import type { GradingStatus, GradingTimeline } from '@/app/components/grading-status/types';
+import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 
 export interface StepAttemptItem {
   id: number;
@@ -80,6 +81,8 @@ export interface StepEditDraft {
   step_html: string;
   contentType: StepContentType;
   step_json: JSONContent | null;
+  /** Autograded steps: null means the app default config. */
+  graderConfigId: number | null;
 }
 
 export const DEFAULT_STEP_EDIT_DRAFT: StepEditDraft = {
@@ -90,6 +93,7 @@ export const DEFAULT_STEP_EDIT_DRAFT: StepEditDraft = {
   step_html: '',
   contentType: 'RICH_TEXT',
   step_json: null,
+  graderConfigId: null,
 };
 
 export interface StepFeedback {
@@ -206,6 +210,10 @@ export interface CreateStepFormState {
   setShowRawHtmlTextarea: Dispatch<SetStateAction<boolean>>;
   autogradeFile: File | null;
   setAutogradeFile: Dispatch<SetStateAction<File | null>>;
+  /** Autograded steps: null means the app default config. */
+  graderConfigId: number | null;
+  setGraderConfigId: Dispatch<SetStateAction<number | null>>;
+  graderConfigOptions: GraderConfigOption[];
   isAutograde: boolean;
   isSubmitting: boolean;
   errorMessage: string | null;

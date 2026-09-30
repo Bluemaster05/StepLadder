@@ -1,0 +1,116 @@
+import type {
+  CreateGraderConfigDto,
+  GraderConfigResponseDto,
+  GraderConfigUsageStepDto,
+  GraderLimitsDto,
+  NetworkAccess,
+} from '@/lib/api/grader-configs.api';
+
+export type { GraderConfigResponseDto, GraderConfigUsageStepDto, GraderLimitsDto, NetworkAccess };
+
+export const NETWORK_OPTIONS: NetworkAccess[] = ['NONE', 'FULL'];
+
+export const NETWORK_LABELS: Record<NetworkAccess, string> = {
+  NONE: 'No network access',
+  FULL: 'Full internet access',
+};
+
+/** The editable form of a config. Numbers stay strings while typing. */
+export interface GraderConfigDraft {
+  name: string;
+  description: string;
+  image: string;
+  networkAccess: NetworkAccess;
+  timeoutSeconds: string;
+  memoryMb: string;
+  inputFilePath: string;
+  outputFilePath: string;
+  reportFilePath: string;
+  studentDir: string;
+  graderDir: string;
+  textAnswerFileName: string;
+  command: string;
+  workingDir: string;
+  unwrapSingleFolder: boolean;
+}
+
+export function draftFromConfig(config: GraderConfigResponseDto, name = config.name): GraderConfigDraft {
+  return {
+    name,
+    description: config.description ?? '',
+    image: config.image,
+    networkAccess: config.networkAccess,
+    timeoutSeconds: String(config.timeoutSeconds),
+    memoryMb: String(config.memoryMb),
+    inputFilePath: config.inputFilePath,
+    outputFilePath: config.outputFilePath,
+    reportFilePath: config.reportFilePath ?? '',
+    studentDir: config.studentDir,
+    graderDir: config.graderDir,
+    textAnswerFileName: config.textAnswerFileName,
+    command: config.command,
+    workingDir: config.workingDir,
+    unwrapSingleFolder: config.unwrapSingleFolder,
+  };
+}
+
+export function draftToBody(draft: GraderConfigDraft): CreateGraderConfigDto {
+  return {
+    name: draft.name.trim(),
+    description: draft.description.trim() || null,
+    image: draft.image,
+    networkAccess: draft.networkAccess,
+    timeoutSeconds: Number(draft.timeoutSeconds),
+    memoryMb: Number(draft.memoryMb),
+    inputFilePath: draft.inputFilePath.trim(),
+    outputFilePath: draft.outputFilePath.trim(),
+    reportFilePath: draft.reportFilePath.trim() || null,
+    studentDir: draft.studentDir.trim(),
+    graderDir: draft.graderDir.trim(),
+    textAnswerFileName: draft.textAnswerFileName.trim(),
+    command: draft.command.trim(),
+    workingDir: draft.workingDir.trim() || '.',
+    unwrapSingleFolder: draft.unwrapSingleFolder,
+  };
+}
+
+/** Problems the form can catch before saving; the server checks paths in full. */
+export function draftProblems(draft: GraderConfigDraft, limits: GraderLimitsDto | null): string[] {
+  const problems: string[] = [];
+  if (!draft.name.trim()) problems.push('Give the config a name.');
+  const timeout = Number(draft.timeoutSeconds);
+  const memory = Number(draft.memoryMb);
+  if (!Number.isInteger(timeout) || timeout < 1) problems.push('Time limit must be a whole number of seconds.');
+  if (!Number.isInteger(memory) || memory < 64) problems.push('Memory limit must be at least 64 MB.');
+  if (limits && timeout > limits.maxGraderTimeoutSeconds) {
+    problems.push(`Time limit can be at most ${limits.maxGraderTimeoutSeconds} seconds.`);
+  }
+  if (limits && memory > limits.maxGraderMemoryMb) {
+    problems.push(`Memory limit can be at most ${limits.maxGraderMemoryMb} MB.`);
+  }
+  if (!draft.command.trim()) problems.push('Enter the command that starts the grader.');
+  return problems;
+}
+
+export function summarizeConfig(config: Pick<GraderConfigResponseDto, 'image' | 'timeoutSeconds' | 'memoryMb' | 'networkAccess'>): string {
+  return `${config.image} · ${config.timeoutSeconds}s · ${config.memoryMb} MB · ${
+    config.networkAccess === 'NONE' ? 'no network' : 'internet access'
+  }`;
+}
+
+/** Platform caps as typed into the admin form. */
+export interface PlatformLimitsDraft {
+  maxGraderTimeoutSeconds: string;
+  maxGraderMemoryMb: string;
+}
+
+/** One choice in a step's grader config dropdown. */
+export interface GraderConfigOption {
+  id: number;
+  label: string;
+  isSystemDefault: boolean;
+}
+
+export function toConfigOptions(configs: GraderConfigResponseDto[]): GraderConfigOption[] {
+  return configs.map((c) => ({ id: c.id, label: c.name, isSystemDefault: c.isSystemDefault }));
+}

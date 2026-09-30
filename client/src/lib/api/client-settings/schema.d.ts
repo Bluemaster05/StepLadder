@@ -404,6 +404,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grader-configs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The app default config and the current teacher's own configs */
+        get: operations["GraderConfigsController_list"];
+        put?: never;
+        /** Create a grader config owned by the current teacher */
+        post: operations["GraderConfigsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grader-configs/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform caps on time and memory, and the approved images */
+        get: operations["GraderConfigsController_limits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the platform caps (platform admins only) */
+        patch: operations["GraderConfigsController_updateLimits"];
+        trace?: never;
+    };
+    "/api/grader-configs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GraderConfigsController_findOne"];
+        put?: never;
+        post?: never;
+        /** Delete one of your configs that no step uses */
+        delete: operations["GraderConfigsController_remove"];
+        options?: never;
+        head?: never;
+        /** Change a config. The app default can only be changed by platform admins. */
+        patch: operations["GraderConfigsController_update"];
+        trace?: never;
+    };
+    "/api/grader-configs/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Steps in the current teacher's courses that use this config */
+        get: operations["GraderConfigsController_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grader-configs/{id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy a config into a new one owned by the current teacher */
+        post: operations["GraderConfigsController_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/submissions": {
         parameters: {
             query?: never;
@@ -548,7 +636,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Counts, median queue wait and grading time, and the steps failing most, for the same filters as the list */
+        /** Counts, median queue wait and grading time, and the steps failing most, for the same filters as the list (except status, which is ignored so every status is counted) */
         get: operations["GradingRunsController_summary"];
         put?: never;
         post?: never;
@@ -1325,6 +1413,11 @@ export interface components {
              */
             completion_criterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
             /**
+             * @description Grader config for autograded steps: one of the course teacher's configs. Null, empty or omitted means the app default.
+             * @example 3
+             */
+            grader_config_id?: number | null;
+            /**
              * @description Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)
              * @example 3
              */
@@ -1377,6 +1470,11 @@ export interface components {
              * @example 3
              */
             max_attempts?: number | null;
+            /**
+             * @description Id of the step's grader config; null means it uses the app default
+             * @example 3
+             */
+            graderConfig?: number | null;
             /**
              * @description The order of the step in the assignment
              * @example 1
@@ -1446,6 +1544,11 @@ export interface components {
              * @enum {string}
              */
             completion_criterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
+            /**
+             * @description Grader config for autograded steps: one of the course teacher's configs. Null, empty or omitted means the app default.
+             * @example 3
+             */
+            grader_config_id?: number | null;
             /**
              * @description Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)
              * @example 3
@@ -1542,6 +1645,183 @@ export interface components {
             nextStepId?: number | null;
             /** @description Per-step completion status */
             steps: components["schemas"]["StepProgressEntryDto"][];
+        };
+        /** @enum {string} */
+        NetworkAccessEnum: "NONE" | "FULL";
+        GraderConfigResponseDto: {
+            id: number;
+            name: string;
+            description: string | null;
+            /** @description The app-wide default config */
+            isSystemDefault: boolean;
+            /** @description The current user may change this config */
+            canEdit: boolean;
+            /** @description Autograded steps using this config (for the default: the user's steps without their own config) */
+            usageCount: number;
+            image: string;
+            networkAccess: components["schemas"]["NetworkAccessEnum"];
+            timeoutSeconds: number;
+            memoryMb: number;
+            inputFilePath: string;
+            outputFilePath: string;
+            reportFilePath: string | null;
+            studentDir: string;
+            graderDir: string;
+            textAnswerFileName: string;
+            command: string;
+            workingDir: string;
+            unwrapSingleFolder: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        GraderLimitsDto: {
+            /** @description Most seconds a grader config may allow */
+            maxGraderTimeoutSeconds: number;
+            /** @description Most MB of memory a grader config may allow */
+            maxGraderMemoryMb: number;
+            approvedImages: string[];
+        };
+        UpdateGraderLimitsDto: {
+            /** @example 600 */
+            maxGraderTimeoutSeconds?: number;
+            /** @example 2048 */
+            maxGraderMemoryMb?: number;
+        };
+        CreateGraderConfigDto: {
+            /** @example Node tests, 5 minutes */
+            name: string;
+            description?: string | null;
+            /**
+             * @description Container image, from the approved list (see GET /grader-configs/limits)
+             * @example node:20-bullseye
+             */
+            image: string;
+            /** @description Network access for the container. The student's code runs in it too, so FULL gives their code internet access. */
+            networkAccess: components["schemas"]["NetworkAccessEnum"];
+            /**
+             * @description Time limit in seconds, up to the platform maximum
+             * @example 200
+             */
+            timeoutSeconds: number;
+            /**
+             * @description Memory limit in MB, up to the platform maximum
+             * @example 512
+             */
+            memoryMb: number;
+            /**
+             * @description JSON the app writes for the grader (points and paths)
+             * @example teachers/assignment.json
+             */
+            inputFilePath: string;
+            /**
+             * @description JSON the grader writes: {"score", "feedbackHtml"}
+             * @example out/out.json
+             */
+            outputFilePath: string;
+            /**
+             * @description Optional longer log the grader writes; saved on each run for teachers
+             * @example out/report.txt
+             */
+            reportFilePath?: string | null;
+            /**
+             * @description Folder the student's work is placed in
+             * @example student
+             */
+            studentDir: string;
+            /**
+             * @description Folder the grader's zip is unpacked into
+             * @example teachers
+             */
+            graderDir: string;
+            /**
+             * @description File name for a text step's answer, inside the student folder
+             * @example answer.txt
+             */
+            textAnswerFileName: string;
+            /**
+             * @description Command that starts the grader, run with bash -c
+             * @example bash teachers/run.sh
+             */
+            command: string;
+            /**
+             * @description Folder the command runs from ("." for /workspace)
+             * @example .
+             */
+            workingDir: string;
+            /** @description Unpack a zip whose only entry is one folder from inside that folder */
+            unwrapSingleFolder: boolean;
+        };
+        GraderConfigUsageStepDto: {
+            stepId: number;
+            stepOrder: number;
+            assignmentId: number;
+            assignmentTitle: string;
+            courseId: number;
+            courseTitle: string;
+        };
+        UpdateGraderConfigDto: {
+            /** @example Node tests, 5 minutes */
+            name?: string;
+            description?: string | null;
+            /**
+             * @description Container image, from the approved list (see GET /grader-configs/limits)
+             * @example node:20-bullseye
+             */
+            image?: string;
+            /** @description Network access for the container. The student's code runs in it too, so FULL gives their code internet access. */
+            networkAccess?: components["schemas"]["NetworkAccessEnum"];
+            /**
+             * @description Time limit in seconds, up to the platform maximum
+             * @example 200
+             */
+            timeoutSeconds?: number;
+            /**
+             * @description Memory limit in MB, up to the platform maximum
+             * @example 512
+             */
+            memoryMb?: number;
+            /**
+             * @description JSON the app writes for the grader (points and paths)
+             * @example teachers/assignment.json
+             */
+            inputFilePath?: string;
+            /**
+             * @description JSON the grader writes: {"score", "feedbackHtml"}
+             * @example out/out.json
+             */
+            outputFilePath?: string;
+            /**
+             * @description Optional longer log the grader writes; saved on each run for teachers
+             * @example out/report.txt
+             */
+            reportFilePath?: string | null;
+            /**
+             * @description Folder the student's work is placed in
+             * @example student
+             */
+            studentDir?: string;
+            /**
+             * @description Folder the grader's zip is unpacked into
+             * @example teachers
+             */
+            graderDir?: string;
+            /**
+             * @description File name for a text step's answer, inside the student folder
+             * @example answer.txt
+             */
+            textAnswerFileName?: string;
+            /**
+             * @description Command that starts the grader, run with bash -c
+             * @example bash teachers/run.sh
+             */
+            command?: string;
+            /**
+             * @description Folder the command runs from ("." for /workspace)
+             * @example .
+             */
+            workingDir?: string;
+            /** @description Unpack a zip whose only entry is one folder from inside that folder */
+            unwrapSingleFolder?: boolean;
         };
         CreateSubmissionDto: {
             /**
@@ -1854,6 +2134,29 @@ export interface components {
             requeued: number;
             skipped: components["schemas"]["RerunSkippedDto"][];
         };
+        GraderConfigSnapshotDto: {
+            /** @description Id of the config (it may since have changed or been deleted) */
+            configId: number | null;
+            name: string;
+            isSystemDefault: boolean;
+            image: string;
+            networkAccess: components["schemas"]["NetworkAccessEnum"];
+            /** @description Time limit the run had, after platform caps */
+            timeoutSeconds: number;
+            /** @description Memory limit the run had, after platform caps */
+            memoryMb: number;
+            requestedTimeoutSeconds: number;
+            requestedMemoryMb: number;
+            inputFilePath: string;
+            outputFilePath: string;
+            reportFilePath: string | null;
+            studentDir: string;
+            graderDir: string;
+            textAnswerFileName: string;
+            command: string;
+            workingDir: string;
+            unwrapSingleFolder: boolean;
+        };
         GradingRunSiblingDto: {
             id: number;
             runNumber: number;
@@ -1923,6 +2226,11 @@ export interface components {
             stdoutTruncated: boolean;
             stderr: string | null;
             stderrTruncated: boolean;
+            /** @description Contents of the config's report file, if the grader wrote one */
+            report: string | null;
+            reportTruncated: boolean;
+            /** @description The grader config this run used. Only for the course teacher and platform admins; null for TAs and for runs from before configs. */
+            configSnapshot: components["schemas"]["GraderConfigSnapshotDto"] | null;
             /** @description Re-running is allowed: this is the submission's latest run and it failed */
             canRerun: boolean;
             /** @description All runs of this submission, newest first */
@@ -3577,6 +3885,253 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderConfigResponseDto"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGraderConfigDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderConfigResponseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_limits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderLimitsDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_updateLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGraderLimitsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderLimitsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderConfigResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGraderConfigDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderConfigResponseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderConfigUsageStepDto"][];
+                };
+            };
+        };
+    };
+    GraderConfigsController_duplicate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderConfigResponseDto"];
                 };
             };
         };

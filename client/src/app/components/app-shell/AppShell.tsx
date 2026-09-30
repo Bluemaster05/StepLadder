@@ -63,6 +63,9 @@ export function AppShell({
     ? "/ta/grading-runs"
     : null;
   const isGradingRuns = pathname.includes("/grading-runs");
+  // Grader configs are for teachers (and platform admins) only
+  const graderConfigsHref = isTeacherUser ? "/teacher/grader-configs" : null;
+  const isGraderConfigs = pathname.startsWith("/teacher/grader-configs");
   const runIdMatch = pathname.match(/\/grading-runs\/(\d+)/);
 
   const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
@@ -179,7 +182,21 @@ export function AppShell({
                   Dashboard
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
-                {isGradingRuns && gradingRunsHref ? (
+                {isGraderConfigs && graderConfigsHref ? (
+                  pathname === graderConfigsHref ? (
+                    <span className={styles.breadcrumbCurrent}>Grader configs</span>
+                  ) : (
+                    <>
+                      <Link href={graderConfigsHref} className={styles.breadcrumbLink}>
+                        Grader configs
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbCurrent}>
+                        {pathname.endsWith("/new") ? "New config" : "Config"}
+                      </span>
+                    </>
+                  )
+                ) : isGradingRuns && gradingRunsHref ? (
                   runIdMatch ? (
                     <>
                       <Link href={gradingRunsHref} className={styles.breadcrumbLink}>
@@ -232,6 +249,15 @@ export function AppShell({
                 }`}
             >
               Grading runs
+            </Link>
+          )}
+          {graderConfigsHref && (
+            <Link
+              href={graderConfigsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isGraderConfigs ? styles.navItemActive : ""}`}
+            >
+              Grader configs
             </Link>
           )}
           <div className={styles.coursesGroup}>

@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
 import { updateStep } from '@/lib/api/steps.api';
+import { listGraderConfigs } from '@/lib/api/grader-configs.api';
+import { toConfigOptions, type GraderConfigOption } from '@/app/components/grader-configs/types';
 import type { JSONContent } from '@/app/components/rich-text';
 import {
   DEFAULT_STEP_EDIT_DRAFT,
@@ -24,6 +26,23 @@ export function useStepEditing(
   const [editDraft, setEditDraft] = useState<StepEditDraft>(DEFAULT_STEP_EDIT_DRAFT);
   const [savingStepId, setSavingStepId] = useState<number | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const [graderConfigOptions, setGraderConfigOptions] = useState<GraderConfigOption[]>([]);
+  // Only autograded steps have a grader config to save
+  const [editingIsAutograde, setEditingIsAutograde] = useState(false);
+
+  // Choices for autograded steps' grader config, loaded once edit mode is on
+  useEffect(() => {
+    if (!isEditMode) return;
+    let cancelled = false;
+    listGraderConfigs()
+      .then((res) => {
+        if (!cancelled && res.success) setGraderConfigOptions(toConfigOptions(res.data));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditMode]);
 
   const toggleEditMode = () => {
     setIsEditMode((prev) => {
@@ -49,6 +68,7 @@ export function useStepEditing(
   const handleStartEditStep = (step: StepDisplayItem) => {
     expandStep(step.id);
     setEditingStepId(step.id);
+    setEditingIsAutograde(step.gradingType?.type === 'AUTOGRADE');
     setEditError(null);
     const isHtml =
       step.contentType === 'HTML' ||
@@ -69,6 +89,7 @@ export function useStepEditing(
       step_html: step.step_html || '',
       contentType: isHtml ? 'HTML' : 'RICH_TEXT',
       step_json: initialJson,
+      graderConfigId: step.graderConfig ?? null,
     });
   };
 
@@ -93,6 +114,7 @@ export function useStepEditing(
   };
 
   const handleSaveStep = async (stepId: number) => {
+    const isAutogradeStep = editingIsAutograde;
     try {
       setSavingStepId(stepId);
       setEditError(null);
@@ -119,6 +141,7 @@ export function useStepEditing(
         max_attempts: finalMaxAttempts,
         step_html: finalContent,
         content_type: editDraft.contentType,
+        grader_config_id: isAutogradeStep ? editDraft.graderConfigId : undefined,
       });
 
       if (res.success) {
@@ -132,6 +155,7 @@ export function useStepEditing(
                 max_attempts: finalMaxAttempts,
                 step_html: finalContent,
                 contentType: editDraft.contentType,
+                ...(isAutogradeStep && { graderConfig: editDraft.graderConfigId }),
               };
             }
             return s;
@@ -153,6 +177,7 @@ export function useStepEditing(
     isEditMode,
     editingStepId,
     editDraft,
+    graderConfigOptions,
     savingStepId,
     editError,
     toggleEditMode,

@@ -600,6 +600,10 @@ button.counter:hover,
   font-weight: 600;
 }
 
+.noMargin {
+  margin: 0;
+}
+
 /* ---------- Focus and small screens ---------- */
 
 .button:focus-visible,

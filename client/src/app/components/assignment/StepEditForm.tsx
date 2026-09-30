@@ -4,6 +4,8 @@ import type { ChangeEvent } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { HtmlViewer } from '@/app/components/html-viewer';
 import type { StepDisplayItem, StepEditDraft } from './types';
+import { GraderConfigSelect } from '@/app/components/grader-configs/GraderConfigSelect';
+import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface StepEditFormProps {
@@ -15,6 +17,8 @@ export interface StepEditFormProps {
   onHtmlFileUpload: (e: ChangeEvent<HTMLInputElement>) => void;
   onCancel: () => void;
   onSave: () => void;
+  /** Choices for an autograded step's grading environment. */
+  graderConfigOptions?: GraderConfigOption[];
 }
 
 export function StepEditForm({
@@ -26,7 +30,9 @@ export function StepEditForm({
   onHtmlFileUpload,
   onCancel,
   onSave,
+  graderConfigOptions = [],
 }: StepEditFormProps) {
+  const isAutograde = step.gradingType?.type === 'AUTOGRADE';
   return (
     <div className={styles.stepEditForm}>
       {error && (
@@ -67,6 +73,22 @@ export function StepEditForm({
             }
           />
         </div>
+
+        {isAutograde && (
+          <div className={styles.editFieldGroup}>
+            <label className={styles.editLabel} htmlFor={`edit-grader-config-${step.id}`}>
+              Grader Config
+            </label>
+            <GraderConfigSelect
+              id={`edit-grader-config-${step.id}`}
+              value={draft.graderConfigId}
+              options={graderConfigOptions}
+              onChange={(graderConfigId) => onDraftChange({ graderConfigId })}
+              selectClassName={styles.editInput}
+              manageHref="/teacher/grader-configs"
+            />
+          </div>
+        )}
 
         <div className={styles.editFieldGroup}>
           <label className={styles.editLabel}>

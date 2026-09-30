@@ -2,6 +2,7 @@
 
 import type { ChangeEvent, ReactNode } from 'react';
 import Link from 'next/link';
+import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import { AssignmentHeader } from './AssignmentHeader';
 import { TeacherAssignmentControls } from './TeacherAssignmentControls';
 import {
@@ -48,6 +49,9 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
 
   /** Link to this assignment's grading runs, if there is one. */
   gradingRunsHref?: string;
+
+  /** Grader config choices for autograded steps being edited. */
+  graderConfigOptions?: GraderConfigOption[];
 }
 
 export function TeacherAssignmentView({
@@ -74,6 +78,7 @@ export function TeacherAssignmentView({
   onOpenCreateStep,
   createStepModal,
   gradingRunsHref,
+  graderConfigOptions,
 }: TeacherAssignmentViewProps) {
   return (
     <div className={styles.assignmentContainer}>
@@ -139,6 +144,7 @@ export function TeacherAssignmentView({
                     onHtmlFileUpload={onEditHtmlFileUpload}
                     onCancel={onCancelEditStep}
                     onSave={() => onSaveStep(step.id)}
+                    graderConfigOptions={graderConfigOptions}
                   />
                 ) : (
                   <>

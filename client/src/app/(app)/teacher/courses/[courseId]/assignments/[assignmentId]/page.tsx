@@ -91,6 +91,7 @@ function TeacherAssignmentPageContent() {
       onEditHtmlFileUpload={editing.handleEditHtmlFileUpload}
       onCancelEditStep={editing.handleCancelEditStep}
       onSaveStep={editing.handleSaveStep}
+      graderConfigOptions={editing.graderConfigOptions}
       onOpenCreateStep={() => setIsCreateStepModalOpen(true)}
       createStepModal={
         <CreateStepModalContainer
