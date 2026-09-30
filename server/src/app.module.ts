@@ -11,6 +11,7 @@ import { SubmissionTypeModule } from './submission-type/submission-type.module';
 import { GradingTypeModule } from './grading-type/grading-type.module';
 import { SubmissionsModule } from './submissions/submissions.module';
 import { AuthModule } from './auth/auth.module';
+import { GradingRunsModule } from './grading-runs/grading-runs.module';
 import mikroOrmConfig from './mikro-orm.config';
 import { doubleCsrfProtection } from './csrf.config';
 import { APP_GUARD } from '@nestjs/core';
@@ -29,6 +30,7 @@ import { CourseAccessService } from './auth/course-access.service';
     SubmissionTypeModule,
     GradingTypeModule,
     SubmissionsModule,
+    GradingRunsModule,
     AuthModule,
   ],
   controllers: [AppController],

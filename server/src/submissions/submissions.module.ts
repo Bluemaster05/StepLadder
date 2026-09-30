@@ -21,6 +21,6 @@ import { AssignmentsModule } from '../assignments/assignments.module';
     // Only adds jobs. The worker that runs them is a separate process (src/worker.ts).
     GradingQueueService,
   ],
-  exports: [SubmissionsService],
+  exports: [SubmissionsService, GradingQueueService],
 })
 export class SubmissionsModule {}

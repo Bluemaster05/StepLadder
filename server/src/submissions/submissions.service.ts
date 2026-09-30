@@ -24,6 +24,9 @@ import { AssignmentsService } from '../assignments/assignments.service';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { StepCompletionService } from './step-completion.service';
+import { createQueuedRun } from '../grading-runs/createQueuedRun';
+import { GradingRun } from '../grading-runs/entities/grading-run.entity';
+import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
 import { Step } from '../steps/entities/step.entity';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import {
@@ -158,13 +161,21 @@ export class SubmissionsService {
     await this.em.flush();
 
     if (isAutograde) {
+      const run = await createQueuedRun(
+        this.em,
+        submission,
+        GradingRunTriggerEnum.SUBMISSION,
+        { graderFileName: step.gradingFileName },
+      );
+      await this.em.flush();
       try {
-        await this.enqueueGrading(submission, step);
+        await this.enqueueGrading(submission, step, run);
       } catch (err) {
         // Roll back so the student isn't left with an ungraded submission
         // that blocks every future attempt.
         console.error('Failed to queue grading job:', err);
         solution.attempts -= 1;
+        this.em.remove(run);
         this.em.remove(submission);
         await this.em.flush();
         throw new ServiceUnavailableException(
@@ -176,18 +187,25 @@ export class SubmissionsService {
     return await this.findOne(submission.id, userPayload);
   }
 
-  private async enqueueGrading(submission: Submission, step: Step) {
+  private async enqueueGrading(
+    submission: Submission,
+    step: Step,
+    run: GradingRun,
+  ) {
     if (!step.gradingFileName) {
       throw new ConflictException(
         `No grading file configured for step id ${step.id}`,
       );
     }
-    await this.gradingQueueService.queue.add('grading', {
+    const job = await this.gradingQueueService.queue.add('grading', {
       type: step.submissionType.type,
       content: submission.content ?? '',
       instructorCodeName: step.gradingFileName,
       submissionId: submission.id,
+      runId: run.id,
     });
+    run.jobId = job.id ?? null;
+    await this.em.flush();
   }
 
   /**
@@ -196,6 +214,15 @@ export class SubmissionsService {
    */
   async regrade(id: number, user: JwtPayload) {
     const submission = await this.findOne(id, user);
+    await this.requeueFailedSubmission(submission, user);
+    return await this.findOne(submission.id, user);
+  }
+
+  /**
+   * Queue a new grading run for a submission whose grading failed. The caller must
+   * already have checked that `user` is staff for the submission's course.
+   */
+  async requeueFailedSubmission(submission: Submission, user: JwtPayload) {
     await this.em.populate(submission, [
       'solution.step.gradingType',
       'solution.step.submissionType',
@@ -227,12 +254,19 @@ export class SubmissionsService {
       gradingStartedAt: null,
       gradingFinishedAt: null,
     });
+    const run = await createQueuedRun(
+      this.em,
+      submission,
+      GradingRunTriggerEnum.REGRADE,
+      { graderFileName: step.gradingFileName, requestedByUserId: user.id },
+    );
     await this.em.flush();
 
     try {
-      await this.enqueueGrading(submission, step);
+      await this.enqueueGrading(submission, step, run);
     } catch (err) {
       console.error('Failed to queue re-grade job:', err);
+      this.em.remove(run);
       wrap(submission).assign(previous);
       await this.em.flush();
       if (err instanceof ConflictException) {
@@ -242,8 +276,6 @@ export class SubmissionsService {
         'Grading is currently unavailable. Please try again later.',
       );
     }
-
-    return await this.findOne(submission.id, user);
   }
 
   /**

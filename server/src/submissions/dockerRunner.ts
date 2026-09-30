@@ -1,6 +1,6 @@
 import Docker from 'dockerode';
 import * as os from 'os';
-import { GradingError } from './gradingError';
+import { Writable } from 'stream';
 
 const isWindows = os.platform() === 'win32';
 
@@ -8,9 +8,50 @@ const docker = isWindows
   ? new Docker()
   : new Docker({ socketPath: '/var/run/docker.sock' });
 
-const IMAGE_NAME = 'node:20-bullseye';
-const TIMEOUT = 200000; // 200 seconds You can change this dakota if you need more timeout
-const MAX_OUTPUT_LENGTH = 1024 * 1024; // Only keep the first 1MB of container logs
+export const GRADING_IMAGE = 'node:20-bullseye';
+export const GRADING_TIMEOUT_MS = 200000; // 200 seconds You can change this dakota if you need more timeout
+// Keep at most this much of each of stdout and stderr per run
+const MAX_STREAM_BYTES = 256 * 1024;
+// After the container stops, wait this long for its last log lines to arrive
+const LOG_DRAIN_MS = 2000;
+
+/** Collects a stream's output, keeping only the first MAX_STREAM_BYTES. */
+class CappedOutput extends Writable {
+  private readonly chunks: Buffer[] = [];
+  private size = 0;
+  truncated = false;
+
+  _write(
+    chunk: Buffer,
+    _encoding: BufferEncoding,
+    callback: (error?: Error | null) => void,
+  ) {
+    const room = MAX_STREAM_BYTES - this.size;
+    if (chunk.length > room) {
+      this.truncated = true;
+    }
+    if (room > 0) {
+      const part = chunk.length > room ? chunk.subarray(0, room) : chunk;
+      this.chunks.push(part);
+      this.size += part.length;
+    }
+    callback();
+  }
+
+  text(): string {
+    return Buffer.concat(this.chunks).toString('utf8');
+  }
+}
+
+export interface ContainerResult {
+  // null when the run timed out and the container was killed
+  exitCode: number | null;
+  timedOut: boolean;
+  stdout: string;
+  stderr: string;
+  stdoutTruncated: boolean;
+  stderrTruncated: boolean;
+}
 
 function getStatusCode(err: unknown): number | undefined {
   if (typeof err === 'object' && err !== null && 'statusCode' in err) {
@@ -39,11 +80,11 @@ async function ensureImage(imageName: string) {
   });
 }
 
-export async function runContainer(jobDir: string) {
-  await ensureImage(IMAGE_NAME);
+export async function runContainer(jobDir: string): Promise<ContainerResult> {
+  await ensureImage(GRADING_IMAGE);
 
   const container = await docker.createContainer({
-    Image: IMAGE_NAME,
+    Image: GRADING_IMAGE,
 
     Cmd: ['bash', '/workspace/teachers/run.sh'],
 
@@ -67,6 +108,8 @@ export async function runContainer(jobDir: string) {
   });
 
   let timeoutHandle: NodeJS.Timeout | undefined;
+  const stdout = new CappedOutput();
+  const stderr = new CappedOutput();
 
   try {
     await container.start();
@@ -76,44 +119,41 @@ export async function runContainer(jobDir: string) {
       stdout: true,
       stderr: true,
     });
-
-    let output = '';
-
-    logStream.on('data', (chunk: Buffer) => {
-      if (output.length < MAX_OUTPUT_LENGTH) {
-        output += chunk.toString().slice(0, MAX_OUTPUT_LENGTH - output.length);
-      }
+    const logsDone = new Promise<void>((resolve) => {
+      logStream.on('end', resolve);
+      logStream.on('close', resolve);
+      logStream.on('error', (err) => {
+        console.error('Log stream error:', err);
+        resolve();
+      });
     });
+    // Without a TTY, Docker multiplexes stdout and stderr into one framed stream
+    docker.modem.demuxStream(logStream, stdout, stderr);
 
-    logStream.on('error', (err) => {
-      console.error('Log stream error:', err);
-    });
-
-    const result = await Promise.race([
+    const waitResult = await Promise.race([
       container.wait() as Promise<{ StatusCode: number }>,
-      new Promise<never>((_, reject) => {
-        timeoutHandle = setTimeout(
-          () =>
-            reject(
-              new GradingError(
-                `Grading timed out after ${TIMEOUT / 1000} seconds`,
-              ),
-            ),
-          TIMEOUT,
-        );
+      new Promise<null>((resolve) => {
+        timeoutHandle = setTimeout(() => resolve(null), GRADING_TIMEOUT_MS);
       }),
-    ]).catch(async (err) => {
+    ]);
+    const timedOut = waitResult === null;
+    if (timedOut) {
       await container.kill().catch(() => {});
-      throw err;
-    });
-
-    if (result.StatusCode !== 0) {
-      console.error('Container output:', output);
     }
 
+    // The log stream ends once the container stops; don't lose the last lines
+    await Promise.race([
+      logsDone,
+      new Promise<void>((resolve) => setTimeout(resolve, LOG_DRAIN_MS)),
+    ]);
+
     return {
-      exitCode: result.StatusCode,
-      output,
+      exitCode: waitResult?.StatusCode ?? null,
+      timedOut,
+      stdout: stdout.text(),
+      stderr: stderr.text(),
+      stdoutTruncated: stdout.truncated,
+      stderrTruncated: stderr.truncated,
     };
   } finally {
     clearTimeout(timeoutHandle);

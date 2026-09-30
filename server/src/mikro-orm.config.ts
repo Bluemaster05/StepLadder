@@ -12,6 +12,7 @@ import { GradingType } from './grading-type/entities/grading-type.entity';
 import { Submission } from './submissions/entities/submission.entity';
 import { Solution } from './submissions/entities/solution.entity';
 import { RefreshToken } from './auth/entities/refresh-token.entity';
+import { GradingRun } from './grading-runs/entities/grading-run.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -31,6 +32,7 @@ export default defineConfig({
     Submission,
     Solution,
     RefreshToken,
+    GradingRun,
   ],
   debug: process.env.NODE_ENV !== 'test',
 });
