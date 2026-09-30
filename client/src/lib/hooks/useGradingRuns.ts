@@ -1,0 +1,173 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  getGradingHealth,
+  getGradingRunsSummary,
+  listGradingRuns,
+  type GradingHealthDto,
+  type GradingRunListItemDto,
+  type GradingRunsSummaryDto,
+} from '@/lib/api/grading-runs.api';
+import {
+  toFilterQuery,
+  toScopeQuery,
+  type GradingRunsFilters,
+} from '@/app/components/grading-runs/types';
+
+const PAGE_SIZE = 50;
+// The list endpoint returns at most this many rows per request
+const MAX_REFRESH_ROWS = 100;
+// Refresh often enough that the page tracks runs as they change, and new runs show up promptly
+const POLL_MS = 2000;
+
+interface RunsData {
+  // Which filters this data was loaded for; loading is "data is for other filters"
+  key: string;
+  health: GradingHealthDto | null;
+  summary: GradingRunsSummaryDto | null;
+  runs: GradingRunListItemDto[];
+  nextCursor: number | null;
+  error: string | null;
+  lastUpdatedAt: number;
+}
+
+/**
+ * Loads the runs table, summary and queue health for `filters`, and keeps them fresh:
+ * every 2s while the tab is visible, and right away when it becomes visible again.
+ * Network errors are retried rather than stopping the poll.
+ */
+export function useGradingRuns(filters: GradingRunsFilters) {
+  const filtersKey = JSON.stringify(filters);
+  const [data, setData] = useState<RunsData | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
+  // Rows currently shown, so a refresh re-fetches all of them (up to one request's worth)
+  const shownRowsRef = useRef(0);
+
+  useEffect(() => {
+    const current: GradingRunsFilters = JSON.parse(filtersKey);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let inFlight = false;
+    let isFirstLoad = true;
+
+    const schedule = (delay: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void load(), delay);
+    };
+
+    const load = async () => {
+      if (inFlight) return;
+      if (document.hidden && !isFirstLoad) {
+        schedule(POLL_MS);
+        return;
+      }
+      inFlight = true;
+      const query = toFilterQuery(current, Date.now());
+      const limit = isFirstLoad
+        ? PAGE_SIZE
+        : Math.min(MAX_REFRESH_ROWS, Math.max(PAGE_SIZE, shownRowsRef.current));
+      try {
+        const [health, summary, list] = await Promise.all([
+          getGradingHealth(toScopeQuery(current)),
+          getGradingRunsSummary(query),
+          listGradingRuns({ ...query, limit }),
+        ]);
+        if (cancelled) return;
+
+        const keepExtraPages = !isFirstLoad && shownRowsRef.current > MAX_REFRESH_ROWS;
+        if (list.success && !keepExtraPages) {
+          shownRowsRef.current = list.data.items.length;
+        }
+        setData((prev) => ({
+          key: filtersKey,
+          health: health.success ? health.data : (prev?.health ?? null),
+          summary: summary.success ? summary.data : (prev?.summary ?? null),
+          runs: list.success && !keepExtraPages ? list.data.items : (prev?.runs ?? []),
+          nextCursor:
+            list.success && !keepExtraPages ? list.data.nextCursor : (prev?.nextCursor ?? null),
+          error: [health, summary, list].find((r) => !r.success)?.error?.message ?? null,
+          lastUpdatedAt: Date.now(),
+        }));
+      } catch {
+        // "Failed to fetch": the API is restarting or unreachable
+        if (!cancelled) {
+          setData((prev) =>
+            prev
+              ? { ...prev, error: 'Could not reach the server. Retrying...' }
+              : {
+                  key: filtersKey,
+                  health: null,
+                  summary: null,
+                  runs: [],
+                  nextCursor: null,
+                  error: 'Could not reach the server. Retrying...',
+                  lastUpdatedAt: Date.now(),
+                }
+          );
+        }
+      } finally {
+        inFlight = false;
+        isFirstLoad = false;
+      }
+      if (!cancelled) schedule(POLL_MS);
+    };
+
+    const onVisible = () => {
+      if (!document.hidden) void load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    void load();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [filtersKey, refreshToken]);
+
+  const nextCursor = data?.key === filtersKey ? data.nextCursor : null;
+
+  const loadMore = useCallback(async () => {
+    if (nextCursor === null) return;
+    setLoadingMore(true);
+    try {
+      const current: GradingRunsFilters = JSON.parse(filtersKey);
+      const res = await listGradingRuns({
+        ...toFilterQuery(current, Date.now()),
+        cursor: nextCursor,
+        limit: PAGE_SIZE,
+      });
+      if (res.success) {
+        setData((prev) => {
+          if (!prev || prev.key !== filtersKey) return prev;
+          const seen = new Set(prev.runs.map((r) => r.id));
+          const runs = [...prev.runs, ...res.data.items.filter((r) => !seen.has(r.id))];
+          shownRowsRef.current = runs.length;
+          return { ...prev, runs, nextCursor: res.data.nextCursor };
+        });
+      }
+    } catch {
+      // Leave the button in place so it can be tried again
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [filtersKey, nextCursor]);
+
+  const refresh = useCallback(() => setRefreshToken((t) => t + 1), []);
+
+  const isCurrent = data?.key === filtersKey;
+  return {
+    health: data?.health ?? null,
+    summary: isCurrent ? data.summary : null,
+    runs: isCurrent ? data.runs : [],
+    hasMore: nextCursor !== null,
+    loading: !isCurrent,
+    loadingMore,
+    error: data?.error ?? null,
+    lastUpdatedAt: data?.lastUpdatedAt ?? null,
+    loadMore,
+    refresh,
+  };
+}

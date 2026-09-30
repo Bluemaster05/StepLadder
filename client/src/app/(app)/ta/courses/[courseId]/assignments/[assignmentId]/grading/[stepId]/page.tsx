@@ -30,6 +30,11 @@ export default function TaStepGradingPage() {
       regradingSubIds={grading.regradingSubIds}
       regradeErrors={grading.regradeErrors}
       onRegrade={grading.onRegrade}
+      gradingRunsHref={
+        grading.step?.gradingType?.type === "AUTOGRADE"
+          ? `/ta/courses/${courseId}/assignments/${assignmentId}/grading-runs?stepId=${stepId}`
+          : undefined
+      }
       onDraftChange={grading.onDraftChange}
       onSaveGrade={grading.onSaveGrade}
       onCheckoff={grading.onCheckoff}

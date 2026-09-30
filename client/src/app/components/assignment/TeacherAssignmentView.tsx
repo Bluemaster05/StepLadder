@@ -1,6 +1,7 @@
 'use client';
 
 import type { ChangeEvent, ReactNode } from 'react';
+import Link from 'next/link';
 import { AssignmentHeader } from './AssignmentHeader';
 import { TeacherAssignmentControls } from './TeacherAssignmentControls';
 import {
@@ -44,6 +45,9 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   // Step creation
   onOpenCreateStep: () => void;
   createStepModal: ReactNode;
+
+  /** Link to this assignment's grading runs, if there is one. */
+  gradingRunsHref?: string;
 }
 
 export function TeacherAssignmentView({
@@ -69,6 +73,7 @@ export function TeacherAssignmentView({
   onSaveStep,
   onOpenCreateStep,
   createStepModal,
+  gradingRunsHref,
 }: TeacherAssignmentViewProps) {
   return (
     <div className={styles.assignmentContainer}>
@@ -77,14 +82,21 @@ export function TeacherAssignmentView({
         totalStepsCount={steps.length}
         showTotalOnly={true}
         controls={
-          <TeacherAssignmentControls
-            assignmentTitle={assignment?.title}
-            isPublished={assignment?.visableToStudents}
-            isPublishing={isPublishing}
-            isEditMode={isEditMode}
-            onTogglePublish={onTogglePublish}
-            onToggleEditMode={onToggleEditMode}
-          />
+          <>
+            {gradingRunsHref && (
+              <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
+                Grading runs
+              </Link>
+            )}
+            <TeacherAssignmentControls
+              assignmentTitle={assignment?.title}
+              isPublished={assignment?.visableToStudents}
+              isPublishing={isPublishing}
+              isEditMode={isEditMode}
+              onTogglePublish={onTogglePublish}
+              onToggleEditMode={onToggleEditMode}
+            />
+          </>
         }
       />
 

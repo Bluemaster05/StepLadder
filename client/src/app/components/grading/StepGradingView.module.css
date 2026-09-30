@@ -583,3 +583,27 @@
   font-size: 13px;
   color: var(--color-subtext);
 }
+
+.subtitleActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.gradingRunsLink {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext);
+  text-decoration: none;
+}
+
+.gradingRunsLink:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.gradingRunsLink:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

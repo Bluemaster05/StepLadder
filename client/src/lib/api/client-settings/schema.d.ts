@@ -521,6 +521,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grading-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List grading runs, newest first
+         * @description Teachers and TAs only. Filter by course, assignment, step, status, trigger, time range or student. Paginate with nextCursor.
+         */
+        get: operations["GradingRunsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grading-runs/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts, median queue wait and grading time, and the steps failing most, for the same filters as the list */
+        get: operations["GradingRunsController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grading-runs/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether grading is running: workers online, and queued/running runs in scope */
+        get: operations["GradingRunsController_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grading-runs/rerun-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-run grading for every failed submission on a step
+         * @description For after fixing a grader. Students are not charged extra attempts.
+         */
+        post: operations["GradingRunsController_rerunFailed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grading-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One grading run, including its output and logs */
+        get: operations["GradingRunsController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grading-runs/{id}/files/submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the student's uploaded zip for this run */
+        get: operations["GradingRunsController_submissionFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grading-runs/{id}/files/grader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the grading file this run used */
+        get: operations["GradingRunsController_graderFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -1618,6 +1743,190 @@ export interface components {
              * @example Good work, you can move on.
              */
             feedback_html?: string;
+        };
+        /** @enum {string} */
+        GradingRunTriggerEnum: "SUBMISSION" | "REGRADE" | "RETRY_AFTER_CRASH";
+        /**
+         * @description Which part of the run failed
+         * @enum {string}
+         */
+        GradingRunPhaseEnum: "PREPARE" | "RUN" | "READ_OUTPUT";
+        GradingRunListItemDto: {
+            /** @example 42 */
+            id: number;
+            /**
+             * @description Run number within its submission
+             * @example 2
+             */
+            runNumber: number;
+            trigger: components["schemas"]["GradingRunTriggerEnum"];
+            status: components["schemas"]["GradingStatusEnum"];
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Time spent queued, or so far if still queued */
+            queueWaitMs: number;
+            /** @description Time spent grading, or so far if still running */
+            durationMs: number | null;
+            finalScore: number | null;
+            exitCode: number | null;
+            timedOut: boolean;
+            /** @description Which part of the run failed */
+            phase: components["schemas"]["GradingRunPhaseEnum"] | null;
+            errorReason: string | null;
+            /** @description True when this run used a grading file that has since been replaced on the step */
+            graderChanged: boolean;
+            /** @description Submitted by the course's teacher or a TA */
+            isStaffSubmission: boolean;
+            submissionId: number;
+            studentId: number;
+            studentEmail: string;
+            courseId: number;
+            courseTitle: string;
+            assignmentId: number;
+            assignmentTitle: string;
+            stepId: number;
+            stepOrder: number;
+            stepPoints: number;
+        };
+        GradingRunListResponseDto: {
+            items: components["schemas"]["GradingRunListItemDto"][];
+            /** @description Pass as cursor to get the next page; null on the last page */
+            nextCursor: number | null;
+        };
+        GradingRunStatusCountsDto: {
+            queued: number;
+            running: number;
+            graded: number;
+            error: number;
+            total: number;
+        };
+        FailingStepDto: {
+            stepId: number;
+            stepOrder: number;
+            assignmentId: number;
+            assignmentTitle: string;
+            courseId: number;
+            courseTitle: string;
+            totalRuns: number;
+            failedRuns: number;
+            /** @description Most common failure reason for this step */
+            topError: string | null;
+        };
+        GradingRunsSummaryDto: {
+            counts: components["schemas"]["GradingRunStatusCountsDto"];
+            medianQueueWaitMs: number | null;
+            medianDurationMs: number | null;
+            /** @description Steps with failed runs, highest failure rate first (max 5) */
+            failingSteps: components["schemas"]["FailingStepDto"][];
+        };
+        GradingHealthDto: {
+            /** @description Worker processes connected to the grading queue, or null if Redis could not be reached */
+            workersOnline: number | null;
+            /** @description Queued runs in scope */
+            queued: number;
+            /** @description Running runs in scope */
+            running: number;
+            /**
+             * Format: date-time
+             * @description When the longest-waiting queued run in scope was queued
+             */
+            oldestQueuedAt: string | null;
+            /** Format: date-time */
+            serverTime: string;
+        };
+        RerunFailedDto: {
+            /**
+             * @description Re-run every submission on this step whose grading failed
+             * @example 2
+             */
+            stepId: number;
+        };
+        RerunSkippedDto: {
+            submissionId: number;
+            reason: string;
+        };
+        RerunFailedResponseDto: {
+            /** @description Submissions queued for grading again */
+            requeued: number;
+            skipped: components["schemas"]["RerunSkippedDto"][];
+        };
+        GradingRunSiblingDto: {
+            id: number;
+            runNumber: number;
+            trigger: components["schemas"]["GradingRunTriggerEnum"];
+            status: components["schemas"]["GradingStatusEnum"];
+            /** Format: date-time */
+            queuedAt: string;
+        };
+        GradingRunDetailDto: {
+            /** @example 42 */
+            id: number;
+            /**
+             * @description Run number within its submission
+             * @example 2
+             */
+            runNumber: number;
+            trigger: components["schemas"]["GradingRunTriggerEnum"];
+            status: components["schemas"]["GradingStatusEnum"];
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Time spent queued, or so far if still queued */
+            queueWaitMs: number;
+            /** @description Time spent grading, or so far if still running */
+            durationMs: number | null;
+            finalScore: number | null;
+            exitCode: number | null;
+            timedOut: boolean;
+            /** @description Which part of the run failed */
+            phase: components["schemas"]["GradingRunPhaseEnum"] | null;
+            errorReason: string | null;
+            /** @description True when this run used a grading file that has since been replaced on the step */
+            graderChanged: boolean;
+            /** @description Submitted by the course's teacher or a TA */
+            isStaffSubmission: boolean;
+            submissionId: number;
+            studentId: number;
+            studentEmail: string;
+            courseId: number;
+            courseTitle: string;
+            assignmentId: number;
+            assignmentTitle: string;
+            stepId: number;
+            stepOrder: number;
+            stepPoints: number;
+            requestedByEmail: string | null;
+            jobId: string | null;
+            workerId: string | null;
+            image: string | null;
+            graderFileName: string | null;
+            /** @description The grading file this run used can still be downloaded */
+            graderFileAvailable: boolean;
+            /** @description The student's uploaded zip can be downloaded */
+            submissionFileAvailable: boolean;
+            /** @description What the student submitted, for text steps */
+            submissionText: string | null;
+            /** @description Score as the grader reported it, before capping */
+            reportedScore: number | null;
+            feedbackHtml: string | null;
+            /** @description Contents of out/out.json */
+            rawOutput: string | null;
+            errorDetail: string | null;
+            stdout: string | null;
+            stdoutTruncated: boolean;
+            stderr: string | null;
+            stderrTruncated: boolean;
+            /** @description Re-running is allowed: this is the submission's latest run and it failed */
+            canRerun: boolean;
+            /** @description All runs of this submission, newest first */
+            submissionRuns: components["schemas"]["GradingRunSiblingDto"][];
         };
         RegisterDto: {
             /**
@@ -3722,6 +4031,266 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_list: {
+        parameters: {
+            query?: {
+                /** @description Only runs in this course */
+                courseId?: number;
+                /** @description Only runs in this assignment */
+                assignmentId?: number;
+                /** @description Only runs for this step */
+                stepId?: number;
+                /** @description Include runs of submissions made by the course's teacher or TAs (e.g. trying out a grader). Defaults to true. */
+                includeStaff?: boolean;
+                status?: components["schemas"]["GradingStatusEnum"];
+                trigger?: components["schemas"]["GradingRunTriggerEnum"];
+                /** @description Only runs queued at or after this time */
+                from?: string;
+                /** @description Only runs queued before this time */
+                to?: string;
+                /** @description Only runs whose student email contains this text */
+                student?: string;
+                /** @description nextCursor from the previous page */
+                cursor?: number;
+                /** @description Page size (1-100, default 50) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingRunListResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_summary: {
+        parameters: {
+            query?: {
+                /** @description Only runs in this course */
+                courseId?: number;
+                /** @description Only runs in this assignment */
+                assignmentId?: number;
+                /** @description Only runs for this step */
+                stepId?: number;
+                /** @description Include runs of submissions made by the course's teacher or TAs (e.g. trying out a grader). Defaults to true. */
+                includeStaff?: boolean;
+                status?: components["schemas"]["GradingStatusEnum"];
+                trigger?: components["schemas"]["GradingRunTriggerEnum"];
+                /** @description Only runs queued at or after this time */
+                from?: string;
+                /** @description Only runs queued before this time */
+                to?: string;
+                /** @description Only runs whose student email contains this text */
+                student?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingRunsSummaryDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_health: {
+        parameters: {
+            query?: {
+                /** @description Only runs in this course */
+                courseId?: number;
+                /** @description Only runs in this assignment */
+                assignmentId?: number;
+                /** @description Only runs for this step */
+                stepId?: number;
+                /** @description Include runs of submissions made by the course's teacher or TAs (e.g. trying out a grader). Defaults to true. */
+                includeStaff?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingHealthDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_rerunFailed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RerunFailedDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RerunFailedResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingRunDetailDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_submissionFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The zip file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_graderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The zip file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

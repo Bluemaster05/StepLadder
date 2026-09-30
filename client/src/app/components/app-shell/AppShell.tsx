@@ -56,6 +56,15 @@ export function AppShell({
     pathname === "/dashboard" ||
     pathname.endsWith("/dashboard");
 
+  // Grading runs: teachers see their courses; TAs see the courses they TA
+  const gradingRunsHref = isTeacherUser
+    ? "/teacher/grading-runs"
+    : userCourses.some((c) => c.role === "ta")
+    ? "/ta/grading-runs"
+    : null;
+  const isGradingRuns = pathname.includes("/grading-runs");
+  const runIdMatch = pathname.match(/\/grading-runs\/(\d+)/);
+
   const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
   const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
 
@@ -131,7 +140,9 @@ export function AppShell({
                       {currentAssignmentInfo?.title ?? "Assignment"}
                     </Link>
                     <span className={styles.breadcrumbSeparator}> &gt; </span>
-                    <span className={styles.breadcrumbCurrent}>Grading</span>
+                    <span className={styles.breadcrumbCurrent}>
+                      {isGradingRuns ? "Grading runs" : "Grading"}
+                    </span>
                   </>
                 ) : (
                   <span className={styles.breadcrumbCurrent}>
@@ -168,9 +179,23 @@ export function AppShell({
                   Dashboard
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
-                <span className={styles.breadcrumbCurrent}>
-                  {pathname.split("/").filter(Boolean).pop() ?? ""}
-                </span>
+                {isGradingRuns && gradingRunsHref ? (
+                  runIdMatch ? (
+                    <>
+                      <Link href={gradingRunsHref} className={styles.breadcrumbLink}>
+                        Grading runs
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbCurrent}>Run #{runIdMatch[1]}</span>
+                    </>
+                  ) : (
+                    <span className={styles.breadcrumbCurrent}>Grading runs</span>
+                  )
+                ) : (
+                  <span className={styles.breadcrumbCurrent}>
+                    {pathname.split("/").filter(Boolean).pop() ?? ""}
+                  </span>
+                )}
               </>
             )}
           </nav>
@@ -199,6 +224,16 @@ export function AppShell({
           >
             Dashboard
           </Link>
+          {gradingRunsHref && (
+            <Link
+              href={gradingRunsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isGradingRuns && !activeAssignmentId ? styles.navItemActive : ""
+                }`}
+            >
+              Grading runs
+            </Link>
+          )}
           <div className={styles.coursesGroup}>
             <button
               type="button"

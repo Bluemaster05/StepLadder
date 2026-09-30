@@ -31,6 +31,7 @@ function TaAssignmentPageContent() {
       onToggleStep={(step) => toggleStep(step, true)}
       submission={submission}
       onGradeStep={handleGradeStep}
+      gradingRunsHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
     />
   );
 }

@@ -1,0 +1,96 @@
+import { apiUrl, client } from './client-settings/client';
+import type { components, operations } from './client-settings/schema';
+import type { ApiResponse } from './types/ApiResponse.type';
+import { getApiErrorMessage } from './errorMessage';
+
+type GradingRunListItemDto = components['schemas']['GradingRunListItemDto'];
+type GradingRunListResponseDto = components['schemas']['GradingRunListResponseDto'];
+type GradingRunDetailDto = components['schemas']['GradingRunDetailDto'];
+type GradingRunsSummaryDto = components['schemas']['GradingRunsSummaryDto'];
+type GradingHealthDto = components['schemas']['GradingHealthDto'];
+type RerunFailedResponseDto = components['schemas']['RerunFailedResponseDto'];
+type GradingRunTrigger = components['schemas']['GradingRunTriggerEnum'];
+type GradingRunPhase = components['schemas']['GradingRunPhaseEnum'];
+
+type GradingRunsListQuery = NonNullable<
+  operations['GradingRunsController_list']['parameters']['query']
+>;
+type GradingRunsFilterQuery = NonNullable<
+  operations['GradingRunsController_summary']['parameters']['query']
+>;
+type GradingRunsScopeQuery = NonNullable<
+  operations['GradingRunsController_health']['parameters']['query']
+>;
+
+export type {
+  GradingRunListItemDto,
+  GradingRunListResponseDto,
+  GradingRunDetailDto,
+  GradingRunsSummaryDto,
+  GradingHealthDto,
+  RerunFailedResponseDto,
+  GradingRunTrigger,
+  GradingRunPhase,
+  GradingRunsListQuery,
+  GradingRunsFilterQuery,
+  GradingRunsScopeQuery,
+};
+
+function failure<T>(
+  body: { message?: unknown; statusCode?: number } | undefined,
+  fallback: string
+): ApiResponse<T> {
+  return {
+    success: false,
+    data: null,
+    error: {
+      message: getApiErrorMessage(body, fallback),
+      code: body?.statusCode?.toString() ?? '0',
+    },
+  };
+}
+
+export async function listGradingRuns(
+  query: GradingRunsListQuery
+): Promise<ApiResponse<GradingRunListResponseDto>> {
+  const { data, error } = await client.GET('/api/grading-runs', { params: { query } });
+  if (error || !data) return failure(error, 'Failed to load grading runs');
+  return { success: true, data, error: null };
+}
+
+export async function getGradingRunsSummary(
+  query: GradingRunsFilterQuery
+): Promise<ApiResponse<GradingRunsSummaryDto>> {
+  const { data, error } = await client.GET('/api/grading-runs/summary', { params: { query } });
+  if (error || !data) return failure(error, 'Failed to load the grading summary');
+  return { success: true, data, error: null };
+}
+
+export async function getGradingHealth(
+  query: GradingRunsScopeQuery
+): Promise<ApiResponse<GradingHealthDto>> {
+  const { data, error } = await client.GET('/api/grading-runs/health', { params: { query } });
+  if (error || !data) return failure(error, 'Failed to load grading health');
+  return { success: true, data, error: null };
+}
+
+export async function getGradingRun(id: number): Promise<ApiResponse<GradingRunDetailDto>> {
+  const { data, error } = await client.GET('/api/grading-runs/{id}', {
+    params: { path: { id } },
+  });
+  if (error || !data) return failure(error, 'Failed to load the grading run');
+  return { success: true, data, error: null };
+}
+
+export async function rerunFailedRuns(stepId: number): Promise<ApiResponse<RerunFailedResponseDto>> {
+  const { data, error } = await client.POST('/api/grading-runs/rerun-failed', {
+    body: { stepId },
+  });
+  if (error || !data) return failure(error, 'Failed to re-run failed submissions');
+  return { success: true, data, error: null };
+}
+
+/** Link that downloads a file a run used. The browser sends the session cookie. */
+export function gradingRunFileUrl(id: number, file: 'submission' | 'grader'): string {
+  return apiUrl(`/api/grading-runs/${id}/files/${file}`);
+}

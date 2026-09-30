@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { AssignmentHeader } from './AssignmentHeader';
 import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsListParts';
 import { StepCard, StepGradeButton } from './StepCard';
@@ -14,6 +15,8 @@ import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface TaAssignmentViewProps extends BaseAssignmentViewProps {
   onGradeStep: (step: StepDisplayItem) => void;
+  /** Link to this assignment's grading runs, if there is one. */
+  gradingRunsHref?: string;
 }
 
 export function TaAssignmentView({
@@ -24,6 +27,7 @@ export function TaAssignmentView({
   onToggleStep,
   submission,
   onGradeStep,
+  gradingRunsHref,
 }: TaAssignmentViewProps) {
   return (
     <div className={styles.assignmentContainer}>
@@ -33,6 +37,11 @@ export function TaAssignmentView({
         showTotalOnly={true}
         controls={
           <div className={styles.taControls}>
+            {gradingRunsHref && (
+              <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
+                Grading runs
+              </Link>
+            )}
             <span
               className={`${styles.publicationBadge} ${
                 assignment?.visableToStudents ? styles.publicationBadgePublished : ''

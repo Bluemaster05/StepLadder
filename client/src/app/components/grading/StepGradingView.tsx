@@ -43,6 +43,8 @@ export interface StepGradingViewProps {
   onSaveGrade: (subId: number) => void;
   onCheckoff?: (subId: number) => void;
   onRegrade: (subId: number) => void;
+  /** Link to this step's grading runs (autograded steps). */
+  gradingRunsHref?: string;
 }
 
 export function StepGradingView({
@@ -65,6 +67,7 @@ export function StepGradingView({
   onSaveGrade,
   onCheckoff,
   onRegrade,
+  gradingRunsHref,
 }: StepGradingViewProps) {
   const [filterTab, setFilterTab] = useState<GradingFilterTab>("needs-grading");
   const [expandedHistoryUserIds, setExpandedHistoryUserIds] = useState<Set<number>>(new Set());
@@ -143,9 +146,16 @@ export function StepGradingView({
           <p className={styles.subtitle}>
             {courseTitle} &gt; {assignmentTitle} &gt; Step {stepOrder}
           </p>
-          <span className={styles.stepWorthBadge}>
-            Worth: {stepPoints} pts
-          </span>
+          <div className={styles.subtitleActions}>
+            {gradingRunsHref && (
+              <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
+                Grading runs for this step
+              </Link>
+            )}
+            <span className={styles.stepWorthBadge}>
+              Worth: {stepPoints} pts
+            </span>
+          </div>
         </div>
       </div>
 

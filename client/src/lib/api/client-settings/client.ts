@@ -4,6 +4,11 @@ import type { paths } from './schema';
 // Must share a site with the client origin (localhost:3000) so SameSite cookies are sent
 const baseUrl = 'http://localhost:4000';
 
+/** Absolute URL of an API path, for plain links such as file downloads. */
+export function apiUrl(path: string): string {
+  return `${baseUrl}${path}`;
+}
+
 export const client = createClient<paths>({
   baseUrl: baseUrl,
   credentials: 'include',
