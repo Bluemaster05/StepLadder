@@ -23,6 +23,7 @@ import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
+import { StepCompletionService } from './step-completion.service';
 import { Step } from '../steps/entities/step.entity';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import {
@@ -45,6 +46,7 @@ export class SubmissionsService {
     private readonly CoursesService: CoursesService,
     private readonly gradingQueueService: GradingQueueService,
     private readonly assignmentsService: AssignmentsService,
+    private readonly stepCompletionService: StepCompletionService,
   ) { }
 
   async create(
@@ -444,7 +446,9 @@ export class SubmissionsService {
     await this.em.flush();
 
     // After manual grading, evaluate step completion
-    await this.evaluateStepCompletion(submission.solution);
+    await this.stepCompletionService.evaluateStepCompletion(
+      submission.solution,
+    );
 
     return submission;
   }
@@ -512,7 +516,9 @@ export class SubmissionsService {
     }
 
     await this.em.flush();
-    await this.evaluateStepCompletion(submission.solution);
+    await this.stepCompletionService.evaluateStepCompletion(
+      submission.solution,
+    );
 
     return await this.em.populate(submission, ['solution']);
   }
@@ -556,67 +562,5 @@ export class SubmissionsService {
     }
 
     return true;
-  }
-
-  /**
-   * Evaluate whether a step is complete based on its completion criterion.
-   * Updates the Solution.isComplete field if the criterion is met.
-   */
-  async evaluateStepCompletion(
-    solution: Solution,
-    em: EntityManager = this.em,
-  ): Promise<boolean> {
-    const populatedSolution = await em.populate(solution, [
-      'step',
-      'submissions',
-    ]);
-    const stepEntity = populatedSolution.step;
-    const criterion = stepEntity.completionCriterion;
-    const unlockedAttempts = stepEntity.unlockedAttempts;
-
-    if (!criterion) {
-      return solution.isComplete;
-    }
-
-    let isComplete = false;
-
-    switch (criterion) {
-      case StepCompletionCriterionEnum.MANUAL_CHECKOFF:
-        // Complete if at least one submission has been graded (any TA/teacher grade marks it complete)
-        const gradedSubmissions = [...populatedSolution.submissions].filter(
-          (
-            s,
-          ): s is import('../submissions/entities/submission.entity').Submission & {
-            grade: number;
-          } => s.grade !== null && s.grade !== undefined,
-        );
-        isComplete = gradedSubmissions.length > 0;
-        break;
-
-      case StepCompletionCriterionEnum.FULL_POINTS:
-        // Complete if at least one submission has full points (includes auto-grade)
-        const allSubmissions = [...populatedSolution.submissions];
-        isComplete = allSubmissions.some(
-          (s) =>
-            s.grade !== null &&
-            s.grade !== undefined &&
-            s.grade === stepEntity.points,
-        );
-        break;
-
-      case StepCompletionCriterionEnum.ATTEMPT_THRESHOLD:
-        // Complete if attempts reach the threshold
-        if (unlockedAttempts !== null && unlockedAttempts !== undefined) {
-          isComplete = solution.attempts >= unlockedAttempts;
-        }
-        break;
-    }
-
-    if (isComplete !== solution.isComplete) {
-      solution.isComplete = isComplete;
-      await em.flush();
-    }
-
-    return isComplete;
   }
 }

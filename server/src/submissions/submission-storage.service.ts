@@ -2,10 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import path from 'path';
 import dirExists from '../common/functions/dirExists';
+import { getSubmissionsDir } from '../common/functions/storagePaths';
 
 @Injectable()
 export class SubmissionStorageService {
-  private basePath = path.resolve(__dirname, '../../submissions');
+  private basePath = getSubmissionsDir();
 
   async createBasePathIfNotExists() {
     if (!(await dirExists(this.basePath))) {

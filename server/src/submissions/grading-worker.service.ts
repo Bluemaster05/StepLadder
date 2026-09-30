@@ -14,7 +14,7 @@ import { Submission } from './entities/submission.entity';
 import { runContainer } from './dockerRunner';
 import * as path from 'path';
 import { promises as fs } from 'fs';
-import { SubmissionsService } from './submissions.service';
+import { StepCompletionService } from './step-completion.service';
 import { GradingQueueService } from './grading-queue.service';
 import { GradingStatusEnum } from './enums/gradingStatus.enum';
 import {
@@ -34,7 +34,7 @@ export class GradingWorker
 
   constructor(
     private readonly entityManager: EntityManager,
-    private readonly submissionsService: SubmissionsService,
+    private readonly stepCompletionService: StepCompletionService,
     private readonly gradingQueueService: GradingQueueService,
   ) {}
 
@@ -272,7 +272,7 @@ export class GradingWorker
 
     // After auto-grading, evaluate step completion
     try {
-      await this.submissionsService.evaluateStepCompletion(
+      await this.stepCompletionService.evaluateStepCompletion(
         submission.solution,
         entityManager,
       );
@@ -303,7 +303,7 @@ export class GradingWorker
 
     // The attempt still counts, so ATTEMPT_THRESHOLD steps may now be complete
     try {
-      await this.submissionsService.evaluateStepCompletion(
+      await this.stepCompletionService.evaluateStepCompletion(
         submission.solution,
         entityManager,
       );

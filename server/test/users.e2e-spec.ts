@@ -8,7 +8,6 @@ import { MikroORM } from '@mikro-orm/core';
 import { User } from '../src/users/entities/user.entity';
 import { Role } from '../src/users/enums/role.enum';
 import argon2 from 'argon2';
-import { GradingWorker } from '../src/submissions/grading-worker.service';
 
 describe('UsersController (e2e)', () => {
   let app: INestApplication<App>;
@@ -39,14 +38,7 @@ describe('UsersController (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    })
-      .overrideProvider(GradingWorker)
-      .useValue({
-        onModuleInit: () => {},
-        onModuleDestroy: () => {},
-        applyGrade: vi.fn(),
-      })
-      .compile();
+    }).compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());

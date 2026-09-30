@@ -10,7 +10,6 @@ import { Role } from '../src/users/enums/role.enum';
 import { GradingType } from '../src/grading-type/entities/grading-type.entity';
 import argon2 from 'argon2';
 import { GradingTypeEnum } from '../src/grading-type/enums/gradingType.enum';
-import { GradingWorker } from '../src/submissions/grading-worker.service';
 
 describe('GradingTypeController (e2e)', () => {
   let app: INestApplication<App>;
@@ -33,14 +32,7 @@ describe('GradingTypeController (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    })
-      .overrideProvider(GradingWorker)
-      .useValue({
-        onModuleInit: () => {},
-        onModuleDestroy: () => {},
-        applyGrade: vi.fn(),
-      })
-      .compile();
+    }).compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());

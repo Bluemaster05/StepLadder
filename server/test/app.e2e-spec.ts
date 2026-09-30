@@ -5,7 +5,6 @@ import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import cookieParser from 'cookie-parser';
 import { MikroORM } from '@mikro-orm/core';
-import { GradingWorker } from '../src/submissions/grading-worker.service';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -24,14 +23,7 @@ describe('AppController (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    })
-      .overrideProvider(GradingWorker)
-      .useValue({
-        onModuleInit: () => {},
-        onModuleDestroy: () => {},
-        applyGrade: vi.fn(),
-      })
-      .compile();
+    }).compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());

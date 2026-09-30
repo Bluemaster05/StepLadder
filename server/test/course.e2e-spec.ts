@@ -11,7 +11,6 @@ import { Course } from '../src/courses/entities/course.entity';
 import argon2 from 'argon2';
 import { Semester } from '../src/courses/enums/semester.enum';
 import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
-import { GradingWorker } from '../src/submissions/grading-worker.service';
 
 describe('CoursesController (e2e)', () => {
   let app: INestApplication<App>;
@@ -50,14 +49,7 @@ describe('CoursesController (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    })
-      .overrideProvider(GradingWorker)
-      .useValue({
-        onModuleInit: () => { },
-        onModuleDestroy: () => { },
-        applyGrade: vi.fn(),
-      })
-      .compile();
+    }).compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());

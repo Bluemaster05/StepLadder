@@ -6,7 +6,7 @@ import { UsersModule } from '../users/users.module';
 import { SubmissionStorageService } from './submission-storage.service';
 import { SolutionService } from './solution.service';
 import { CoursesModule } from '../courses/courses.module';
-import { GradingWorker } from './grading-worker.service';
+import { StepCompletionService } from './step-completion.service';
 import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsModule } from '../assignments/assignments.module';
 
@@ -17,7 +17,8 @@ import { AssignmentsModule } from '../assignments/assignments.module';
     SubmissionsService,
     SubmissionStorageService,
     SolutionService,
-    GradingWorker,
+    StepCompletionService,
+    // Only adds jobs. The worker that runs them is a separate process (src/worker.ts).
     GradingQueueService,
   ],
   exports: [SubmissionsService],

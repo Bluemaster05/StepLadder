@@ -44,6 +44,23 @@ $ yarn run start:dev
 $ yarn run start:prod
 ```
 
+### Grading worker
+
+Autograding runs in its own process, separate from the API. The API only adds jobs to the
+Redis queue; the worker runs them in Docker containers and writes grades back to the database.
+Run it next to the API (it needs the same `.env`, Redis, Postgres and Docker):
+
+```bash
+# watch mode (builds to dist-worker/ so it doesn't clash with the API's dist/)
+$ yarn run start:worker:dev
+
+# production mode (after yarn build)
+$ yarn run start:worker:prod
+```
+
+Without a worker running, submissions stay `QUEUED` until one starts. Both processes read and
+write uploads under `STORAGE_DIR` (default `./storage`), so point them at the same folder.
+
 ## Run tests
 
 ```bash

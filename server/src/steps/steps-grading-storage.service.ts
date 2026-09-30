@@ -2,10 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import path from 'path';
 import dirExists from '../common/functions/dirExists';
+import { getGradingFilesDir } from '../common/functions/storagePaths';
 
 @Injectable()
 export class StepsGradingStorageService {
-  private readonly basePath = path.resolve(__dirname, '../../gradingfiles');
+  private readonly basePath = getGradingFilesDir();
 
   async createBasePathIfNotExists() {
     if (!(await dirExists(this.basePath))) {
