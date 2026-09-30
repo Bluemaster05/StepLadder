@@ -4,7 +4,7 @@ import type { ApiResponse } from './types/ApiResponse.type';
 import { getApiErrorMessage } from './errorMessage';
 
 // Multipart can't carry null, so these send an empty value for "none" (the server reads it as null)
-const NULLABLE_FORM_FIELDS = new Set(['grader_config_id']);
+const NULLABLE_FORM_FIELDS = new Set(['grader_config_id', 'max_attempts']);
 
 function appendStepFields(formData: FormData, data: object) {
   Object.entries(data).forEach(([key, value]) => {

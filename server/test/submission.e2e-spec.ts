@@ -439,6 +439,21 @@ describe('SubmissionsController (e2e)', () => {
       .field('step_id', limitedStepId)
       .field('content', 'second attempt')
       .expect(409);
+
+    // An empty max_attempts makes the step unlimited, so the submission goes through
+    const unlimitedRes = await teacherAgent
+      .patch(`/api/steps/${limitedStepId}`)
+      .set('X-CSRF-Token', csrfToken)
+      .field('max_attempts', '')
+      .expect(200);
+    expect(unlimitedRes.body.max_attempts).toBeNull();
+
+    await agent
+      .post('/api/submissions')
+      .set('X-CSRF-Token', await getCsrfToken(agent))
+      .field('step_id', limitedStepId)
+      .field('content', 'unlimited attempt')
+      .expect(201);
   });
 
   it('should allow teacher to grade a submission (PATCH /api/submissions/:id)', async () => {
