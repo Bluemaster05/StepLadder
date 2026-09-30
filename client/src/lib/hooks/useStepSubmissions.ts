@@ -72,7 +72,8 @@ export function useStepSubmissions(
   // When a job finishes, pull in the grade, feedback and any newly unlocked steps
   const { timelines: gradingTimelines, clockOffsetMs: gradingClockOffsetMs } =
     useGradingStatusPolling(autogradingIds, () => {
-      void refreshProgress();
+      // The pill already shows the final status; the next reload or poll picks up the rest
+      refreshProgress().catch((err) => console.error('Failed to refresh step progress:', err));
     });
 
   const handleRichTextChange = (stepId: number, json: JSONContent) => {
@@ -132,7 +133,7 @@ export function useStepSubmissions(
           [step.id]: {
             success: true,
             message: isTestOnly
-              ? 'Test execution completed successfully!'
+              ? 'Test run submitted. Results will appear here when grading finishes.'
               : isCheckoff
                 ? 'Checkoff request submitted successfully! An instructor will review your work.'
                 : 'Rich text submission sent successfully!',
@@ -197,7 +198,7 @@ export function useStepSubmissions(
           [step.id]: {
             success: true,
             message: isTestOnly
-              ? 'Test execution completed successfully!'
+              ? 'Test run submitted. Results will appear here when grading finishes.'
               : isCheckoff
                 ? 'Checkoff request submitted successfully! An instructor will review your work.'
                 : 'Plain text submission sent successfully!',
@@ -269,7 +270,7 @@ export function useStepSubmissions(
           [step.id]: {
             success: true,
             message: isTestOnly
-              ? 'Test execution completed successfully!'
+              ? 'Test run submitted. Results will appear here when grading finishes.'
               : isCheckoff
                 ? 'Checkoff request submitted successfully! An instructor will review your work.'
                 : 'Step submitted successfully! Your submission is being evaluated.',

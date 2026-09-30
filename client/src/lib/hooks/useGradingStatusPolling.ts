@@ -41,23 +41,35 @@ export function useGradingStatusPolling(
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let delay = POLL_INTERVAL_MS;
+    let inFlight = false;
 
     const schedule = () => {
+      clearTimeout(timer);
       timer = setTimeout(poll, delay);
     };
 
     const poll = async () => {
+      if (inFlight || pending.size === 0) return;
       // Don't hit the API from a background tab; check again on the next tick
       if (typeof document !== 'undefined' && document.hidden) {
         schedule();
         return;
       }
 
+      inFlight = true;
       const requestedAt = Date.now();
-      const res = await getSubmissionGradingStatuses([...pending]);
+      let res: Awaited<ReturnType<typeof getSubmissionGradingStatuses>> | null = null;
+      try {
+        res = await getSubmissionGradingStatuses([...pending]);
+      } catch {
+        // Network error ("Failed to fetch"): the API is restarting or unreachable.
+        // Handled like any other failed poll below, so polling keeps going.
+      } finally {
+        inFlight = false;
+      }
       if (cancelled) return;
 
-      if (res.success && res.data) {
+      if (res?.success && res.data) {
         delay = POLL_INTERVAL_MS;
         const receivedAt = Date.now();
         const returned = new Set(res.data.map((s) => s.submissionId));
@@ -93,6 +105,16 @@ export function useGradingStatusPolling(
       if (pending.size > 0) schedule();
     };
 
+    // Check right away when the connection or the tab comes back, instead of waiting out a backoff
+    const pollNow = () => {
+      if (document.hidden) return;
+      delay = POLL_INTERVAL_MS;
+      clearTimeout(timer);
+      void poll();
+    };
+    window.addEventListener('online', pollNow);
+    document.addEventListener('visibilitychange', pollNow);
+
     // A submission that was re-run is back in the list; drop its old final result
     setTimelines((prev) => {
       let changed = false;
@@ -106,11 +128,13 @@ export function useGradingStatusPolling(
       return changed ? next : prev;
     });
 
-    poll();
+    void poll();
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      window.removeEventListener('online', pollNow);
+      document.removeEventListener('visibilitychange', pollNow);
     };
   }, [idsKey]);
 

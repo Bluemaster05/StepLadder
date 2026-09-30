@@ -117,7 +117,9 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
   );
   const { timelines: gradingTimelines, clockOffsetMs: gradingClockOffsetMs } =
     useGradingStatusPolling(autogradingIds, (settled) => {
-      void refreshSubmissions(settled.map((s) => s.submissionId));
+      refreshSubmissions(settled.map((s) => s.submissionId)).catch((err) =>
+        console.error("Failed to refresh graded submissions:", err)
+      );
     });
 
   // Handle grade/feedback input change
