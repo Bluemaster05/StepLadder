@@ -3,7 +3,11 @@
 import { useEffect, useState, useCallback } from 'react';
 import { getAssignmentById, AssignmentResponseDto } from '@/lib/api/assignments.api';
 import { getSteps, getStepProgress, StepProgressInfoDto } from '@/lib/api/steps.api';
-import { isStepLocked, type StepDisplayItem } from '@/app/components/assignment/types';
+import {
+  isStepLocked,
+  stepProgressFields,
+  type StepDisplayItem,
+} from '@/app/components/assignment/types';
 
 /**
  * Loads an assignment with its steps and step progress, and tracks which steps are expanded.
@@ -52,10 +56,7 @@ export function useAssignmentSteps(assignmentId: number) {
             ...step,
             isComplete,
             isUnlocked,
-            attemptsMade: progEntry?.attemptsMade ?? 0,
-            submissionStatus: progEntry?.submissionStatus ?? 'IN_PROGRESS',
-            grade: progEntry?.grade ?? null,
-            attempts: progEntry?.attempts ?? [],
+            ...stepProgressFields(progEntry),
           };
         });
 

@@ -1,5 +1,4 @@
-import { IsEmail, IsEnum, IsString, MinLength } from 'class-validator';
-import { Role } from '../../users/enums/role.enum';
+import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RegisterDto {
@@ -7,6 +6,7 @@ export class RegisterDto {
     description: 'The email address of the user',
     example: 'user@example.com',
   })
+  @MaxLength(255)
   @IsEmail()
   email!: string;
 

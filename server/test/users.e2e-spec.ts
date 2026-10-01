@@ -8,7 +8,6 @@ import { MikroORM } from '@mikro-orm/core';
 import { User } from '../src/users/entities/user.entity';
 import { Role } from '../src/users/enums/role.enum';
 import argon2 from 'argon2';
-import { GradingWorker } from '../src/submissions/grading-worker.service';
 
 describe('UsersController (e2e)', () => {
   let app: INestApplication<App>;
@@ -39,14 +38,7 @@ describe('UsersController (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    })
-      .overrideProvider(GradingWorker)
-      .useValue({
-        onModuleInit: () => {},
-        onModuleDestroy: () => {},
-        applyGrade: vi.fn(),
-      })
-      .compile();
+    }).compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
@@ -148,7 +140,7 @@ describe('UsersController (e2e)', () => {
       });
   });
 
-  it('should allow teachers to delete users (DELETE /api/users/:id)', async () => {
+  it('should not allow teachers to delete users (DELETE /api/users/:id)', async () => {
     // Register a user to delete
     const deleteEmail = `delete.e2e.${Date.now()}@test.local`;
     const deletePassword = 'e2ePassword123';
@@ -162,13 +154,13 @@ describe('UsersController (e2e)', () => {
     // Hit csrf token endpoint to set cookie for the delete request
     const csrfToken = await getCsrfToken(teacherAgent);
 
-    // Delete the user as a teacher
+    // Only platform admins can delete users
     await teacherAgent
       .delete(`/api/users/${deleteUserId}`)
       .set('X-CSRF-Token', csrfToken)
-      .expect(200);
-    // Verify the user is deleted
-    await teacherAgent.get(`/api/users/${deleteUserId}`).expect(404);
+      .expect(403);
+    // Verify the user still exists
+    await teacherAgent.get(`/api/users/${deleteUserId}`).expect(200);
   });
 
   it('should not allow students to delete users (DELETE /api/users/:id)', async () => {

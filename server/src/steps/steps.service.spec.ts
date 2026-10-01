@@ -1,18 +1,478 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { StepsService } from './steps.service';
+import { GradingTypeService } from '../grading-type/grading-type.service';
+import { SubmissionTypeService } from '../submission-type/submission-type.service';
+import { AssignmentsService } from '../assignments/assignments.service';
+import { StepsGradingStorageService } from './steps-grading-storage.service';
+import { GraderConfigsService } from '../grader-configs/grader-configs.service';
+import { Step } from './entities/step.entity';
+import { Assignment } from '../assignments/entities/assignment.entity';
+import { Course } from '../courses/entities/course.entity';
+import { Solution } from '../submissions/entities/solution.entity';
+import { GradingType } from '../grading-type/entities/grading-type.entity';
+import { SubmissionType } from '../submission-type/entities/submission-type.entity';
+import { CourseMembership } from '../courses/entities/course-membership.entity';
+import { Role } from '../users/enums/role.enum';
+import { JwtPayload } from '../common/types/JwtPayload.interface';
+import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
+import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
+import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
+import { StepContentTypeEnum } from './enums/stepContentType.enum';
+import {
+  asEntityManager,
+  createMockEntityManager,
+} from '../test-utils/mock-entity-manager';
+import { stub } from '../test-utils/stub';
+
+vi.mock('@mikro-orm/postgresql', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@mikro-orm/postgresql')>();
+  return {
+    ...actual,
+    wrap: <T extends object>(entity: T) => ({
+      assign: (data: Partial<T>) => Object.assign(entity, data),
+    }),
+  };
+});
 
 describe('StepsService', () => {
-  let service: StepsService;
+  const teacher: JwtPayload = {
+    id: 2,
+    email: 't@test.local',
+    role: Role.TEACHER,
+  };
+  const student: JwtPayload = {
+    id: 7,
+    email: 's@test.local',
+    role: Role.STUDENT,
+  };
+  const admin: JwtPayload = {
+    id: 1,
+    email: 'a@test.local',
+    role: Role.PLATFORM_ADMIN,
+  };
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [StepsService],
-    }).compile();
-
-    service = module.get<StepsService>(StepsService);
+  const gradingTypes = {
+    autograde: Object.assign(new GradingType(), {
+      id: 1,
+      type: GradingTypeEnum.AUTOGRADE,
+    }),
+    checkoff: Object.assign(new GradingType(), {
+      id: 2,
+      type: GradingTypeEnum.CHECKOFF,
+    }),
+    none: Object.assign(new GradingType(), {
+      id: 3,
+      type: GradingTypeEnum.NONE,
+    }),
+  };
+  const fileUpload = Object.assign(new SubmissionType(), {
+    id: 1,
+    type: SubmissionTypeEnum.FileUpload,
+  });
+  const noSubmission = Object.assign(new SubmissionType(), {
+    id: 4,
+    type: SubmissionTypeEnum.None,
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  let em: ReturnType<typeof createMockEntityManager> & {
+    populate: ReturnType<typeof vi.fn>;
+  };
+  let gradingTypeFindOne: ReturnType<typeof vi.fn>;
+  let assignmentsFindOne: ReturnType<typeof vi.fn>;
+  let saveFile: ReturnType<typeof vi.fn>;
+  let resolveForStep: ReturnType<typeof vi.fn>;
+  let service: StepsService;
+
+  const file = stub<Express.Multer.File>({ buffer: Buffer.from('zip') });
+
+  const makeAssignment = (mode = StepProgressionModeEnum.FREE) =>
+    Object.assign(new Assignment(), {
+      id: 4,
+      stepProgressionMode: mode,
+      course: Object.assign(new Course(), { id: 9, teacher: { id: 2 } }),
+    });
+
+  const makeStep = (overrides: Partial<Step> = {}): Step =>
+    Object.assign(new Step(), {
+      id: 30,
+      order: 1,
+      points: 10,
+      gradingType: gradingTypes.checkoff,
+      submissionType: fileUpload,
+      assignment: makeAssignment(),
+      ...overrides,
+    });
+
+  const solution = (overrides: Partial<Solution> = {}) =>
+    Object.assign(new Solution(), {
+      attempts: 1,
+      isComplete: false,
+      ...overrides,
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    em = Object.assign(createMockEntityManager(), {
+      populate: vi.fn(async (entity: unknown) => entity),
+    });
+    gradingTypeFindOne = vi.fn().mockResolvedValue(gradingTypes.checkoff);
+    assignmentsFindOne = vi.fn().mockResolvedValue(makeAssignment());
+    saveFile = vi.fn().mockResolvedValue('30_123.zip');
+    resolveForStep = vi.fn().mockResolvedValue({ id: 5 });
+
+    service = new StepsService(
+      asEntityManager(em),
+      stub<GradingTypeService>({ findOne: gradingTypeFindOne }),
+      stub<SubmissionTypeService>({
+        findOne: vi.fn().mockResolvedValue(fileUpload),
+      }),
+      stub<AssignmentsService>({ findOne: assignmentsFindOne }),
+      stub<StepsGradingStorageService>({ saveFile }),
+      stub<GraderConfigsService>({ resolveForStep }),
+    );
+  });
+
+  describe('create', () => {
+    const base = {
+      points: 10,
+      grading_type_id: 2,
+      submission_type_id: 1,
+      assignment_id: 4,
+      title: 'Step',
+    };
+    let reload: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      reload = vi
+        .spyOn(service, 'findOne')
+        .mockImplementation(async (id: number) => makeStep({ id }));
+    });
+
+    it('puts a new step after the last one and fills in defaults', async () => {
+      em.find.mockResolvedValue([makeStep({ order: 4 })]);
+
+      await service.create(base, teacher);
+
+      expect(em.find).toHaveBeenCalledWith(
+        Step,
+        { assignment: { id: 4 } },
+        { orderBy: { order: 'DESC' }, limit: 1 },
+      );
+      const created = em.create.mock.calls.find(([e]) => e === Step)?.[1];
+      expect(created).toMatchObject({
+        order: 5,
+        max_attempts: null,
+        unlockedAttempts: null,
+        completionCriterion: StepCompletionCriterionEnum.MANUAL_CHECKOFF,
+        contentType: StepContentTypeEnum.RICH_TEXT,
+        graderConfig: null,
+      });
+      expect(resolveForStep).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('makes the first step order 1', async () => {
+      await service.create(base, teacher);
+      expect(em.create.mock.calls.find(([e]) => e === Step)?.[1]).toMatchObject(
+        {
+          order: 1,
+        },
+      );
+    });
+
+    it('keeps an explicit order without looking up the others', async () => {
+      await service.create({ ...base, order: 3 }, teacher);
+      expect(em.find).not.toHaveBeenCalled();
+    });
+
+    it('saves the grader file and resolves the config against the course teacher', async () => {
+      gradingTypeFindOne.mockResolvedValue(gradingTypes.autograde);
+
+      await service.create({ ...base, grader_config_id: 5 }, teacher, file);
+
+      expect(resolveForStep).toHaveBeenCalledWith(5, 2);
+      expect(saveFile).toHaveBeenCalledWith(file, undefined);
+      const step = em.persist.mock.calls[0][0];
+      expect(step).toMatchObject({
+        gradingFileName: '30_123.zip',
+        graderConfig: { id: 5 },
+      });
+      expect(em.flush).toHaveBeenCalledTimes(2);
+    });
+
+    it('requires a file for autograded steps', async () => {
+      gradingTypeFindOne.mockResolvedValue(gradingTypes.autograde);
+      await expect(service.create(base, teacher)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(em.persist).not.toHaveBeenCalled();
+    });
+
+    it('rejects a file for steps that are not autograded', async () => {
+      await expect(service.create(base, teacher, file)).rejects.toThrow(
+        'Only autograde steps can have an autograde file uploaded',
+      );
+    });
+  });
+
+  describe('update', () => {
+    let step: Step;
+
+    beforeEach(() => {
+      step = makeStep();
+      vi.spyOn(service, 'findOne').mockResolvedValue(step);
+    });
+
+    it('switches to autograding using the grader file already stored', async () => {
+      step.gradingFileName = 'old.zip';
+      gradingTypeFindOne.mockResolvedValue(gradingTypes.autograde);
+
+      await service.update(30, { grading_type_id: 1 }, teacher);
+
+      expect(step.gradingType).toBe(gradingTypes.autograde);
+      expect(saveFile).not.toHaveBeenCalled();
+    });
+
+    it('will not switch to autograding with no grader file at all', async () => {
+      gradingTypeFindOne.mockResolvedValue(gradingTypes.autograde);
+      await expect(
+        service.update(30, { grading_type_id: 1 }, teacher),
+      ).rejects.toThrow('Autograde steps require an autograde file');
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('rejects a file when switching away from autograding', async () => {
+      await expect(
+        service.update(30, { grading_type_id: 2 }, teacher, file),
+      ).rejects.toThrow('Only autograde steps can have an autograde file');
+    });
+
+    it('maps the snake_case fields onto the entity and drops the title', async () => {
+      await service.update(
+        30,
+        {
+          points: 20,
+          completion_criterion: StepCompletionCriterionEnum.ATTEMPT_THRESHOLD,
+          unlocked_attempts: 3,
+          content_type: StepContentTypeEnum.HTML,
+          title: 'ignored',
+          submission_type_id: 1,
+        },
+        teacher,
+      );
+
+      expect(step).toMatchObject({
+        points: 20,
+        completionCriterion: StepCompletionCriterionEnum.ATTEMPT_THRESHOLD,
+        unlockedAttempts: 3,
+        contentType: StepContentTypeEnum.HTML,
+        submissionType: fileUpload,
+      });
+      expect(step).not.toHaveProperty('title');
+      expect(step).not.toHaveProperty('completion_criterion');
+    });
+
+    it('moves the step after checking the new assignment', async () => {
+      const target = Object.assign(makeAssignment(), { id: 8 });
+      assignmentsFindOne.mockResolvedValue(target);
+
+      await service.update(30, { assignment_id: 8 }, teacher);
+
+      expect(assignmentsFindOne).toHaveBeenCalledWith(8, teacher);
+      expect(step.assignment).toBe(target);
+    });
+
+    it('can clear the grader config', async () => {
+      resolveForStep.mockResolvedValue(null);
+
+      await service.update(30, { grader_config_id: null }, teacher);
+
+      expect(em.populate).toHaveBeenCalledWith(step, ['assignment.course']);
+      expect(resolveForStep).toHaveBeenCalledWith(null, 2);
+      expect(step.graderConfig).toBeNull();
+    });
+
+    it('stores a replacement grader file', async () => {
+      step.gradingType = gradingTypes.autograde;
+      step.gradingFileName = 'old.zip';
+
+      await service.update(30, {}, teacher, file);
+
+      expect(saveFile).toHaveBeenCalledWith(file, 30);
+      expect(step.gradingFileName).toBe('30_123.zip');
+    });
+  });
+
+  describe('findAll', () => {
+    it('gives TAs every step, unpublished or not', async () => {
+      em.count.mockResolvedValue(1);
+      const steps = [makeStep()];
+      em.find.mockResolvedValue(steps);
+
+      await expect(service.findAll(student, 4)).resolves.toBe(steps);
+      expect(em.count).toHaveBeenCalledWith(CourseMembership, {
+        course: expect.objectContaining({ id: 9 }),
+        user: student.id,
+        role: 'TEACHING_ASSISTANT',
+      });
+      expect(em.createQueryBuilder).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getStepProgress', () => {
+    it('keeps a step locked until every earlier step is complete, not just the one before', async () => {
+      assignmentsFindOne.mockResolvedValue(
+        makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
+      );
+      const steps = [
+        makeStep({ id: 1, order: 1 }),
+        makeStep({ id: 2, order: 2 }),
+        makeStep({ id: 3, order: 3 }),
+      ];
+      // Step 2 was completed out of order (e.g. checked off by a TA); step 1 is not done
+      em.find
+        .mockResolvedValueOnce(steps)
+        .mockResolvedValueOnce([
+          solution({ step: steps[1], isComplete: true }),
+        ]);
+
+      const progress = await service.getStepProgress(student, 4);
+
+      expect(progress.steps.map((s) => s.isUnlocked)).toEqual([
+        true,
+        false,
+        false,
+      ]);
+      expect(progress.currentStepIndex).toBe(0);
+      expect(progress.nextStepId).toBe(2);
+    });
+
+    it('reports no current step past the end once everything is complete', async () => {
+      const steps = [makeStep({ id: 1 }), makeStep({ id: 2 })];
+      em.find
+        .mockResolvedValueOnce(steps)
+        .mockResolvedValueOnce(
+          steps.map((step) => solution({ step, isComplete: true })),
+        );
+
+      const progress = await service.getStepProgress(student, 4);
+
+      expect(progress).toMatchObject({
+        isComplete: true,
+        currentStepIndex: 1,
+        nextStepId: null,
+        progressPercent: 100,
+      });
+    });
+
+    it('reports zero progress for an assignment with no steps', async () => {
+      em.find.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+      await expect(service.getStepProgress(student, 4)).resolves.toMatchObject({
+        totalSteps: 0,
+        currentStepIndex: 0,
+        progressPercent: 0,
+        nextStepId: null,
+      });
+    });
+  });
+
+  describe('isStepUnlocked', () => {
+    const sequential = makeAssignment(StepProgressionModeEnum.SEQUENTIAL);
+    const steps = [
+      makeStep({ id: 1 }),
+      makeStep({ id: 2 }),
+      makeStep({ id: 3 }),
+    ];
+
+    it('unlocks everything in a free assignment', async () => {
+      await expect(
+        service.isStepUnlocked(student, steps[2], makeAssignment()),
+      ).resolves.toBe(true);
+    });
+
+    it('unlocks the first step, and a step that is no longer in the list', async () => {
+      em.find.mockResolvedValue(steps);
+      await expect(
+        service.isStepUnlocked(student, steps[0], sequential),
+      ).resolves.toBe(true);
+      await expect(
+        service.isStepUnlocked(student, makeStep({ id: 99 }), sequential),
+      ).resolves.toBe(true);
+    });
+
+    it('stays locked until every earlier step is complete', async () => {
+      em.find
+        .mockResolvedValueOnce(steps)
+        .mockResolvedValueOnce([
+          solution({ step: steps[0], isComplete: true }),
+        ]);
+      await expect(
+        service.isStepUnlocked(student, steps[2], sequential),
+      ).resolves.toBe(false);
+
+      em.find
+        .mockResolvedValueOnce(steps)
+        .mockResolvedValueOnce([
+          solution({ step: steps[0], isComplete: true }),
+          solution({ step: steps[1], isComplete: true }),
+        ]);
+      await expect(
+        service.isStepUnlocked(student, steps[2], sequential),
+      ).resolves.toBe(true);
+    });
+  });
+
+  describe('completeStep', () => {
+    const readOnly = () =>
+      makeStep({
+        gradingType: gradingTypes.none,
+        submissionType: noSubmission,
+      });
+
+    it('lets a platform admin complete a step without being enrolled', async () => {
+      vi.spyOn(service, 'findOne').mockResolvedValue(readOnly());
+      em.findOneOrFail.mockResolvedValue({ id: admin.id });
+
+      await expect(service.completeStep(30, admin)).resolves.toEqual({
+        success: true,
+        isComplete: true,
+      });
+      expect(em.create).toHaveBeenCalledWith(
+        Solution,
+        expect.objectContaining({ attempts: 1, isComplete: true }),
+      );
+    });
+
+    it('treats a step with no submission type as read-only even when it is graded', async () => {
+      vi.spyOn(service, 'findOne').mockResolvedValue(
+        makeStep({ submissionType: noSubmission }),
+      );
+      em.count.mockResolvedValue(1);
+      const existing = solution();
+      em.findOne.mockResolvedValue(existing);
+
+      await service.completeStep(30, student);
+
+      expect(existing.isComplete).toBe(true);
+      expect(em.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses users who are not enrolled students', async () => {
+      vi.spyOn(service, 'findOne').mockResolvedValue(readOnly());
+      await expect(service.completeStep(30, teacher)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+  });
+
+  it('turns a failed delete into a conflict', async () => {
+    vi.spyOn(service, 'findOne').mockResolvedValue(makeStep());
+    em.flush.mockRejectedValue(new Error('fk violation'));
+    await expect(service.remove(30, teacher)).rejects.toThrow(
+      ConflictException,
+    );
   });
 });

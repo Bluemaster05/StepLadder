@@ -1,0 +1,363 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsInt, IsPositive } from 'class-validator';
+import { Type } from 'class-transformer';
+import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
+import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
+import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
+import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
+
+/** One row of the runs table. No logs; see GradingRunDetailDto. */
+export class GradingRunListItemDto {
+  @ApiProperty({ example: 42 })
+  id!: number;
+
+  @ApiProperty({ description: 'Run number within its submission', example: 2 })
+  runNumber!: number;
+
+  @ApiProperty({
+    enum: GradingRunTriggerEnum,
+    enumName: 'GradingRunTriggerEnum',
+  })
+  trigger!: GradingRunTriggerEnum;
+
+  @ApiProperty({ enum: GradingStatusEnum, enumName: 'GradingStatusEnum' })
+  status!: GradingStatusEnum;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  queuedAt!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  startedAt!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  finishedAt!: string | null;
+
+  @ApiProperty({
+    description: 'Time spent queued, or so far if still queued',
+    type: Number,
+  })
+  queueWaitMs!: number;
+
+  @ApiProperty({
+    description: 'Time spent grading, or so far if still running',
+    type: Number,
+    nullable: true,
+  })
+  durationMs!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  finalScore!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  exitCode!: number | null;
+
+  @ApiProperty()
+  timedOut!: boolean;
+
+  @ApiProperty({
+    enum: GradingRunPhaseEnum,
+    enumName: 'GradingRunPhaseEnum',
+    nullable: true,
+    description: 'Which part of the run failed',
+  })
+  phase!: GradingRunPhaseEnum | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  errorReason!: string | null;
+
+  @ApiProperty({
+    description:
+      'True when this run used a grading file that has since been replaced on the step',
+  })
+  graderChanged!: boolean;
+
+  @ApiProperty({
+    description: "Submitted by the course's teacher or a TA",
+  })
+  isStaffSubmission!: boolean;
+
+  @ApiProperty()
+  submissionId!: number;
+
+  @ApiProperty()
+  studentId!: number;
+
+  @ApiProperty()
+  studentEmail!: string;
+
+  @ApiProperty()
+  courseId!: number;
+
+  @ApiProperty()
+  courseTitle!: string;
+
+  @ApiProperty()
+  assignmentId!: number;
+
+  @ApiProperty()
+  assignmentTitle!: string;
+
+  @ApiProperty()
+  stepId!: number;
+
+  @ApiProperty()
+  stepOrder!: number;
+
+  @ApiProperty()
+  stepPoints!: number;
+}
+
+export class GradingRunListResponseDto {
+  @ApiProperty({ type: [GradingRunListItemDto] })
+  items!: GradingRunListItemDto[];
+
+  @ApiProperty({
+    description: 'Pass as cursor to get the next page; null on the last page',
+    type: Number,
+    nullable: true,
+  })
+  nextCursor!: number | null;
+}
+
+export class GradingRunStatusCountsDto {
+  @ApiProperty() queued!: number;
+  @ApiProperty() running!: number;
+  @ApiProperty() graded!: number;
+  @ApiProperty() error!: number;
+  @ApiProperty() total!: number;
+}
+
+export class FailingStepDto {
+  @ApiProperty() stepId!: number;
+  @ApiProperty() stepOrder!: number;
+  @ApiProperty() assignmentId!: number;
+  @ApiProperty() assignmentTitle!: string;
+  @ApiProperty() courseId!: number;
+  @ApiProperty() courseTitle!: string;
+  @ApiProperty() totalRuns!: number;
+  @ApiProperty() failedRuns!: number;
+
+  @ApiProperty({
+    description: 'Most common failure reason for this step',
+    type: String,
+    nullable: true,
+  })
+  topError!: string | null;
+}
+
+export class GradingRunsSummaryDto {
+  @ApiProperty({ type: GradingRunStatusCountsDto })
+  counts!: GradingRunStatusCountsDto;
+
+  @ApiProperty({ type: Number, nullable: true })
+  medianQueueWaitMs!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  medianDurationMs!: number | null;
+
+  @ApiProperty({
+    type: [FailingStepDto],
+    description: 'Steps with failed runs, highest failure rate first (max 5)',
+  })
+  failingSteps!: FailingStepDto[];
+}
+
+export class GradingHealthDto {
+  @ApiProperty({
+    description:
+      'Worker processes connected to the grading queue, or null if Redis could not be reached',
+    type: Number,
+    nullable: true,
+  })
+  workersOnline!: number | null;
+
+  @ApiProperty({ description: 'Queued runs in scope' })
+  queued!: number;
+
+  @ApiProperty({ description: 'Running runs in scope' })
+  running!: number;
+
+  @ApiProperty({
+    description: 'When the longest-waiting queued run in scope was queued',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  oldestQueuedAt!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  serverTime!: string;
+}
+
+export class GradingRunSiblingDto {
+  @ApiProperty() id!: number;
+  @ApiProperty() runNumber!: number;
+
+  @ApiProperty({
+    enum: GradingRunTriggerEnum,
+    enumName: 'GradingRunTriggerEnum',
+  })
+  trigger!: GradingRunTriggerEnum;
+
+  @ApiProperty({ enum: GradingStatusEnum, enumName: 'GradingStatusEnum' })
+  status!: GradingStatusEnum;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  queuedAt!: string;
+}
+
+/** The grader config a run used, as it was when the run started. */
+export class GraderConfigSnapshotDto {
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Id of the config (it may since have changed or been deleted)',
+  })
+  configId!: number | null;
+
+  @ApiProperty() name!: string;
+  @ApiProperty() isSystemDefault!: boolean;
+  @ApiProperty() image!: string;
+
+  @ApiProperty({ enum: NetworkAccessEnum, enumName: 'NetworkAccessEnum' })
+  networkAccess!: NetworkAccessEnum;
+
+  @ApiProperty({ description: 'Time limit the run had, after platform caps' })
+  timeoutSeconds!: number;
+
+  @ApiProperty({ description: 'Memory limit the run had, after platform caps' })
+  memoryMb!: number;
+
+  @ApiProperty() requestedTimeoutSeconds!: number;
+  @ApiProperty() requestedMemoryMb!: number;
+  @ApiProperty() inputFilePath!: string;
+  @ApiProperty() outputFilePath!: string;
+  @ApiProperty({ type: String, nullable: true }) reportFilePath!: string | null;
+  @ApiProperty() studentDir!: string;
+  @ApiProperty() graderDir!: string;
+  @ApiProperty() textAnswerFileName!: string;
+  @ApiProperty() command!: string;
+  @ApiProperty() workingDir!: string;
+  @ApiProperty() unwrapSingleFolder!: boolean;
+}
+
+export class GradingRunDetailDto extends GradingRunListItemDto {
+  @ApiProperty({ type: String, nullable: true })
+  requestedByEmail!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  jobId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  workerId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  image!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  graderFileName!: string | null;
+
+  @ApiProperty({
+    description: 'The grading file this run used can still be downloaded',
+  })
+  graderFileAvailable!: boolean;
+
+  @ApiProperty({
+    description: "The student's uploaded zip can be downloaded",
+  })
+  submissionFileAvailable!: boolean;
+
+  @ApiProperty({
+    description: 'What the student submitted, for text steps',
+    type: String,
+    nullable: true,
+  })
+  submissionText!: string | null;
+
+  @ApiProperty({
+    description: 'Score as the grader reported it, before capping',
+    type: Number,
+    nullable: true,
+  })
+  reportedScore!: number | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  feedbackHtml!: string | null;
+
+  @ApiProperty({
+    description: 'Contents of out/out.json',
+    type: String,
+    nullable: true,
+  })
+  rawOutput!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  errorDetail!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  stdout!: string | null;
+
+  @ApiProperty()
+  stdoutTruncated!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  stderr!: string | null;
+
+  @ApiProperty()
+  stderrTruncated!: boolean;
+
+  @ApiProperty({
+    description:
+      "Contents of the config's report file, if the grader wrote one",
+    type: String,
+    nullable: true,
+  })
+  report!: string | null;
+
+  @ApiProperty()
+  reportTruncated!: boolean;
+
+  @ApiProperty({
+    type: GraderConfigSnapshotDto,
+    nullable: true,
+    description:
+      'The grader config this run used. Only for the course teacher and platform admins; null for TAs and for runs from before configs.',
+  })
+  configSnapshot!: GraderConfigSnapshotDto | null;
+
+  @ApiProperty({
+    description:
+      "Re-running is allowed: this is the submission's latest run and it failed",
+  })
+  canRerun!: boolean;
+
+  @ApiProperty({
+    type: [GradingRunSiblingDto],
+    description: 'All runs of this submission, newest first',
+  })
+  submissionRuns!: GradingRunSiblingDto[];
+}
+
+export class RerunFailedDto {
+  @ApiProperty({
+    description: 'Re-run every submission on this step whose grading failed',
+    example: 2,
+  })
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  stepId!: number;
+}
+
+export class RerunSkippedDto {
+  @ApiProperty() submissionId!: number;
+  @ApiProperty() reason!: string;
+}
+
+export class RerunFailedResponseDto {
+  @ApiProperty({ description: 'Submissions queued for grading again' })
+  requeued!: number;
+
+  @ApiProperty({ type: [RerunSkippedDto] })
+  skipped!: RerunSkippedDto[];
+}

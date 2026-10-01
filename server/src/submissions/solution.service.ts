@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Solution } from './entities/solution.entity';
 import { Step } from '../steps/entities/step.entity';
@@ -38,34 +34,6 @@ export class SolutionService {
       step: { id: stepId },
       user: { id: userId },
     });
-    return solution;
-  }
-
-  async findOne(stepId: number, userId: number) {
-    const solution = await this.findByStepIdAndUserId(stepId, userId);
-
-    if (!solution) {
-      throw new NotFoundException(
-        `Solution for step id ${stepId} and user id ${userId} not found`,
-      );
-    }
-
-    return solution;
-  }
-
-  async getOrCreate(step: Step, user: User) {
-    const existingSolution = await this.findByStepIdAndUserId(step.id, user.id);
-
-    if (existingSolution) {
-      return existingSolution;
-    }
-
-    return await this.create(step, user);
-  }
-
-  async incrementAttempts(solution: Solution) {
-    solution.attempts = (solution.attempts ?? 0) + 1;
-    await this.em.flush();
     return solution;
   }
 }

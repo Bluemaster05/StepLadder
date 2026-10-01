@@ -1,23 +1,28 @@
 'use client';
 
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import { getStepProgress } from '@/lib/api/steps.api';
 import { createSubmission } from '@/lib/api/submissions.api';
 import type { JSONContent } from '@/app/components/rich-text';
-import type {
-  StepDisplayItem,
-  StepFeedback,
-  StepSubmissionState,
+import {
+  stepProgressFields,
+  type StepDisplayItem,
+  type StepFeedback,
+  type StepSubmissionState,
 } from '@/app/components/assignment/types';
+import { isAutogradeActive } from '@/app/components/grading-status/types';
+import { useGradingStatusPolling } from './useGradingStatusPolling';
 
 /**
- * Per-step submission drafts and submit actions (rich text, plain text, file upload).
+ * Per-step submission drafts and submit actions (rich text, plain text, file upload),
+ * plus live grading status for attempts that are being autograded.
  * Shared by the teacher, TA and student assignment pages.
  */
 export function useStepSubmissions(
   assignmentId: number,
   assignment: AssignmentResponseDto | null,
+  steps: StepDisplayItem[],
   setSteps: Dispatch<SetStateAction<StepDisplayItem[]>>,
   reload: () => Promise<void>
 ): StepSubmissionState {
@@ -32,6 +37,44 @@ export function useStepSubmissions(
   const [richTextSubmissions, setRichTextSubmissions] = useState<Record<number, JSONContent>>({});
   // Per-step plain text submission drafts
   const [plainTextSubmissions, setPlainTextSubmissions] = useState<Record<number, string>>({});
+
+  const isSequential = assignment?.stepProgressionMode === 'SEQUENTIAL';
+
+  // Re-read step progress without a full reload, so expanded steps and drafts are kept
+  const refreshProgress = useCallback(async () => {
+    const progRes = await getStepProgress(assignmentId);
+    if (!progRes.success || !progRes.data) return;
+    const entries = progRes.data.steps ?? [];
+    setSteps((prev) =>
+      prev.map((s) => {
+        const entry = entries.find((p) => p.stepId === s.id);
+        if (!entry) return s;
+        return {
+          ...s,
+          isComplete: entry.isComplete,
+          isUnlocked: isSequential ? entry.isUnlocked : true,
+          ...stepProgressFields(entry),
+        };
+      })
+    );
+  }, [assignmentId, isSequential, setSteps]);
+
+  const autogradingIds = useMemo(
+    () =>
+      steps.flatMap((s) =>
+        (s.attempts ?? [])
+          .filter((a) => isAutogradeActive(a.gradingStatus))
+          .map((a) => a.id)
+      ),
+    [steps]
+  );
+
+  // When a job finishes, pull in the grade, feedback and any newly unlocked steps
+  const { timelines: gradingTimelines, clockOffsetMs: gradingClockOffsetMs } =
+    useGradingStatusPolling(autogradingIds, () => {
+      // The pill already shows the final status; the next reload or poll picks up the rest
+      refreshProgress().catch((err) => console.error('Failed to refresh step progress:', err));
+    });
 
   const handleRichTextChange = (stepId: number, json: JSONContent) => {
     setRichTextSubmissions((prev) => ({
@@ -56,7 +99,7 @@ export function useStepSubmissions(
     });
   };
 
-  const handleSubmitRichText = async (step: StepDisplayItem, isTestOnly = false) => {
+  const handleSubmitRichText = async (step: StepDisplayItem) => {
     const jsonContent = richTextSubmissions[step.id];
     if (!jsonContent || !jsonContent.content || jsonContent.content.length === 0) {
       setFeedbacks((prev) => ({
@@ -81,7 +124,7 @@ export function useStepSubmissions(
 
       const res = await createSubmission({
         step_id: step.id,
-        content: isTestOnly ? 'TEST_RUN' : JSON.stringify(jsonContent),
+        content: JSON.stringify(jsonContent),
       });
 
       if (res.success) {
@@ -89,11 +132,9 @@ export function useStepSubmissions(
           ...prev,
           [step.id]: {
             success: true,
-            message: isTestOnly
-              ? 'Test execution completed successfully!'
-              : isCheckoff
-                ? 'Checkoff request submitted successfully! An instructor will review your work.'
-                : 'Rich text submission sent successfully!',
+            message: isCheckoff
+              ? 'Checkoff request submitted successfully! An instructor will review your work.'
+              : 'Rich text submission sent successfully!',
           },
         }));
         await reload();
@@ -121,7 +162,7 @@ export function useStepSubmissions(
     }
   };
 
-  const handleSubmitPlainText = async (step: StepDisplayItem, isTestOnly = false) => {
+  const handleSubmitPlainText = async (step: StepDisplayItem) => {
     const text = plainTextSubmissions[step.id]?.trim();
     if (!text) {
       setFeedbacks((prev) => ({
@@ -146,7 +187,7 @@ export function useStepSubmissions(
 
       const res = await createSubmission({
         step_id: step.id,
-        content: isTestOnly ? 'TEST_RUN' : text,
+        content: text,
       });
 
       if (res.success) {
@@ -154,11 +195,9 @@ export function useStepSubmissions(
           ...prev,
           [step.id]: {
             success: true,
-            message: isTestOnly
-              ? 'Test execution completed successfully!'
-              : isCheckoff
-                ? 'Checkoff request submitted successfully! An instructor will review your work.'
-                : 'Plain text submission sent successfully!',
+            message: isCheckoff
+              ? 'Checkoff request submitted successfully! An instructor will review your work.'
+              : 'Plain text submission sent successfully!',
           },
         }));
         await reload();
@@ -186,7 +225,7 @@ export function useStepSubmissions(
     }
   };
 
-  const handleSubmitStep = async (step: StepDisplayItem, isTestOnly = false) => {
+  const handleSubmitStep = async (step: StepDisplayItem) => {
     const file = codeFiles[step.id];
     if (!file) {
       setFeedbacks((prev) => ({
@@ -212,11 +251,7 @@ export function useStepSubmissions(
       const res = await createSubmission(
         {
           step_id: step.id,
-          content: isTestOnly
-            ? 'TEST_RUN'
-            : isCheckoff
-              ? 'CHECKOFF_REQUEST'
-              : 'OFFICIAL_SUBMISSION',
+          content: isCheckoff ? 'CHECKOFF_REQUEST' : 'OFFICIAL_SUBMISSION',
         },
         file,
       );
@@ -226,35 +261,14 @@ export function useStepSubmissions(
           ...prev,
           [step.id]: {
             success: true,
-            message: isTestOnly
-              ? 'Test execution completed successfully!'
-              : isCheckoff
-                ? 'Checkoff request submitted successfully! An instructor will review your work.'
-                : 'Step submitted successfully! Your submission is being evaluated.',
+            message: isCheckoff
+              ? 'Checkoff request submitted successfully! An instructor will review your work.'
+              : 'Step submitted successfully! Your submission is being evaluated.',
           },
         }));
 
-        // Refresh progress
-        const progRes = await getStepProgress(assignmentId);
-        if (progRes.success && progRes.data) {
-          setSteps((prev) =>
-            prev.map((s) => {
-              const entry = progRes.data?.steps?.find((p) => p.stepId === s.id);
-              return {
-                ...s,
-                isComplete: entry?.isComplete ?? s.isComplete,
-                isUnlocked:
-                  assignment?.stepProgressionMode === 'SEQUENTIAL'
-                    ? entry?.isUnlocked ?? s.isUnlocked
-                    : true,
-                attemptsMade: entry?.attemptsMade ?? s.attemptsMade,
-                submissionStatus: entry?.submissionStatus ?? s.submissionStatus,
-                grade: entry?.grade !== undefined ? entry.grade : s.grade,
-                attempts: entry?.attempts ?? s.attempts,
-              };
-            }),
-          );
-        }
+        // Refresh progress so the new attempt (and its grading status) shows up
+        await refreshProgress();
       } else {
         setFeedbacks((prev) => ({
           ...prev,
@@ -280,6 +294,8 @@ export function useStepSubmissions(
 
   return {
     feedbacks,
+    gradingTimelines,
+    gradingClockOffsetMs,
     richTextSubmissions,
     plainTextSubmissions,
     codeFiles,

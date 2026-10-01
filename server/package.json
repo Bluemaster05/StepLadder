@@ -12,6 +12,9 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "start:worker": "nest start --path tsconfig.worker.json --entryFile src/worker",
+    "start:worker:dev": "nest start --watch --path tsconfig.worker.json --entryFile src/worker",
+    "start:worker:prod": "node dist/src/worker",
     "db:schema:fresh": "mikro-orm schema:fresh --run",
     "db:schema:dump": "ts-node -r tsconfig-paths/register scripts/dump-schema.ts",
     "db:test:schema:fresh": "dotenv -e .env.test -- mikro-orm schema:fresh --run",
@@ -29,7 +32,9 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "dotenv -e .env.test -- vitest --ui --coverage --config ./vitest.config.e2e.mts",
     "test:e2e:run": "dotenv -e .env.test -- vitest run --config ./vitest.config.e2e.mts",
-    "test:e2e:ui": "dotenv -e .env.test -- vitest --ui --config ./vitest.config.e2e.mts"
+    "test:e2e:ui": "dotenv -e .env.test -- vitest --ui --config ./vitest.config.e2e.mts",
+    "test:all": "dotenv -e .env.test -- vitest run --coverage --config ./vitest.config.all.mts",
+    "test:all:ui": "dotenv -e .env.test -- vitest --ui --coverage --config ./vitest.config.all.mts"
   },
   "dependencies": {
     "@mikro-orm/cli": "^7.2.0",

@@ -1,0 +1,36 @@
+Overall I think the shape is right. A job queue, one throwaway container per submission, and a simple file contract between the grader and the app is the same basic design Gradescope uses: a teacher's run_autograder script writes a results.json. The weak spots are in the details around that design, not the design itself.
+
+What I like
+Grading is off the request path. A student's POST returns right away, and a slow or broken grader can't tie up the API. BullMQ also gives you retries, stalled-job recovery and visibility almost for free.
+Each submission gets its own disposable container. NetworkMode: 'none', memory and PID limits, no-new-privileges and a timeout are the right defaults for running untrusted code.
+The contract with teachers is small and works with any language. They provide a run.sh, read assignment.json, and write out.json with {score, feedbackHtml}. The app doesn't need to know how grading works, so teachers have a lot of freedom.
+The server re-checks the grader's output. Capping the score at the step's points and validating the output shape means a buggy grader can't write nonsense grades.
+What I'd rethink
+
+1. Nothing records where a submission is in the grading process. grade: null currently stands for "queued", "running" and "stuck", and the attempt lock depends on it. Most of the bugs we just fixed came from that. I'd add a status field (QUEUED / RUNNING / GRADED / ERROR) and store a separate error reason. Grading failures could then show up differently from real zeros, and teachers could re-run failed jobs. If your upcoming changes touch the workflow at all, this is the change I'd make first.
+
+2. The worker runs inside the API process. Grading competes with API traffic for CPU, you can't scale them separately, and the API process needs access to the Docker socket, which is effectively root on the host. BullMQ makes it easy to run the worker as its own process or container, and the queue code wouldn't need to change.
+
+3. Every step uses one hard-coded image, node:20-bullseye. Since the containers have no network access, a teacher who needs Python, Java or any npm package has no way to install it. Letting each step pick an image from an approved list, or letting teachers ship prebuilt images, would fix this.
+
+4. Grader failures and bad student code look the same. A non-zero exit throws away everything and records 0. A better rule would be that the grader always writes out.json and the exit code only means the grader itself crashed. Then student code that crashes can still get partial credit and useful feedback, and only real infrastructure failures become errors.
+
+5. Teachers can't see what their grader did. Container output goes to console.error and is then thrown away. Saving the grader's stdout with each submission, visible to teachers and TAs only, would make it far easier for them to debug their own graders.
+
+6. Uploaded files live on local disk relative to __dirname. That puts them under dist/, so they can be lost when the build folder is cleaned, and it doesn't work with more than one server. I'd switch to a configured storage path, or object storage later on.
+
+7. Some fields are overloaded, and some behavior is automatic and unexplained.
+
+content holds either the student's text or a file name, depending on the step type.
+The workspace setup silently removes a single wrapping folder from uploaded zips, which will confuse someone at some point.
+studentWorkPath: '../student' is a relative path whose meaning depends on the working directory.
+
+None of these are wrong on their own, but together they make the grader contract fragile. At minimum I'd write the contract down for teachers.
+
+8. It's hard to test. dockerRunner creates Docker at module level and exports a plain function, so it can't be swapped out in tests. Turning it into an injectable provider would let you test the worker's logic without a real Docker daemon.
+
+9. Some things are missing entirely. Nothing re-runs grading when a teacher updates the grading file, and the worker only handles one job at a time. Both will matter once real classes use this.
+
+On the security side, running the student's code and the grader in the same container is the biggest design limitation. It also means students can set their own feedback HTML. You said later changes address this, so I'll just mention that it interacts with #4: a two-phase setup (run the student's code, then grade the results) would solve both.
+
+If I had to pick two things to do before your workflow changes, they'd be the status field (#1) and the "always write out.json" rule (#4). Most of the other items get easier once those two are in place.

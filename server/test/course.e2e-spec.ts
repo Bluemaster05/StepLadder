@@ -11,7 +11,6 @@ import { Course } from '../src/courses/entities/course.entity';
 import argon2 from 'argon2';
 import { Semester } from '../src/courses/enums/semester.enum';
 import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
-import { GradingWorker } from '../src/submissions/grading-worker.service';
 
 describe('CoursesController (e2e)', () => {
   let app: INestApplication<App>;
@@ -50,14 +49,7 @@ describe('CoursesController (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    })
-      .overrideProvider(GradingWorker)
-      .useValue({
-        onModuleInit: () => { },
-        onModuleDestroy: () => { },
-        applyGrade: vi.fn(),
-      })
-      .compile();
+    }).compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
@@ -257,8 +249,7 @@ describe('CoursesController (e2e)', () => {
   });
 
   it('should return not found if teacher tries to get course members for a course that doesnt exist (GET /api/courses/99999/members)', async () => {
-    // This may need to be changed or clarified. IDK if its actually 403 because of the some guard for them not being on that course or if it should be 404. This may be a bug
-    await teacherAgent.get('/api/courses/99999/member').expect(403);
+    await teacherAgent.get('/api/courses/99999/member').expect(404);
   });
 
   it('should return not foud if teacher tries to access a membership that doesnt exist (GET /api/courses/member/99999)', async () => {

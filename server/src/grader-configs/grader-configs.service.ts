@@ -1,0 +1,378 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import { JwtPayload } from '../common/types/JwtPayload.interface';
+import { Role } from '../users/enums/role.enum';
+import { User } from '../users/entities/user.entity';
+import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
+import { GraderConfig } from './entities/grader-config.entity';
+import {
+  getPlatformSettings,
+  getSystemDefaultConfig,
+  normalizeWorkspacePath,
+  validateGraderConfigPaths,
+} from './graderConfigStore';
+import { APPROVED_GRADER_IMAGES } from './graderConfigDefaults';
+import {
+  CreateGraderConfigDto,
+  GraderConfigResponseDto,
+  GraderConfigUsageStepDto,
+  GraderLimitsDto,
+  UpdateGraderConfigDto,
+  UpdateGraderLimitsDto,
+} from './dto/grader-config.dto';
+
+/**
+ * Grader configs for teachers: each teacher manages their own and can view (and copy) the
+ * app-wide default; platform admins edit the default and the platform caps. TAs and
+ * students have no access.
+ */
+@Injectable()
+export class GraderConfigsService {
+  constructor(private readonly em: EntityManager) {}
+
+  private requireAuthor(user: JwtPayload) {
+    if (user.role !== Role.TEACHER && user.role !== Role.PLATFORM_ADMIN) {
+      throw new ForbiddenException(
+        'Only teachers can view and manage grader configs',
+      );
+    }
+  }
+
+  private isAdmin(user: JwtPayload) {
+    return user.role === Role.PLATFORM_ADMIN;
+  }
+
+  private canEdit(config: GraderConfig, user: JwtPayload) {
+    return config.isSystemDefault
+      ? this.isAdmin(user)
+      : config.owner?.id === user.id;
+  }
+
+  private async findVisible(
+    id: number,
+    user: JwtPayload,
+  ): Promise<GraderConfig> {
+    this.requireAuthor(user);
+    const config = await this.em.findOne(GraderConfig, { id });
+    const visible =
+      config &&
+      (config.isSystemDefault ||
+        config.owner?.id === user.id ||
+        this.isAdmin(user));
+    if (!config || !visible) {
+      throw new NotFoundException(`Grader config with id ${id} not found`);
+    }
+    return config;
+  }
+
+  /** Autograded steps using each config, among the steps the user can manage. */
+  private async usageCounts(
+    user: JwtPayload,
+    configs: GraderConfig[],
+    defaultId: number,
+  ): Promise<Map<number, number>> {
+    const scope = this.isAdmin(user) ? 'true' : 'c."teacher_id" = ?';
+    const rows = await this.em.execute<
+      { config_id: number | null; n: number }[]
+    >(
+      `select st."grader_config_id" as "config_id", count(*)::int as "n"
+      from "step" st
+      join "grading_type" gt on gt."id" = st."grading_type_id"
+      join "assignment" a on a."id" = st."assignment_id"
+      join "course" c on c."id" = a."course_id"
+      where gt."type" = ? and ${scope}
+      group by st."grader_config_id"`,
+      this.isAdmin(user)
+        ? [GradingTypeEnum.AUTOGRADE]
+        : [GradingTypeEnum.AUTOGRADE, user.id],
+    );
+    const counts = new Map<number, number>(configs.map((c) => [c.id, 0]));
+    for (const row of rows) {
+      // No config of its own means the step uses the default
+      const id = row.config_id ?? defaultId;
+      counts.set(id, (counts.get(id) ?? 0) + row.n);
+    }
+    return counts;
+  }
+
+  private toDto(
+    config: GraderConfig,
+    user: JwtPayload,
+    usageCount: number,
+  ): GraderConfigResponseDto {
+    return {
+      id: config.id,
+      name: config.name,
+      description: config.description ?? null,
+      isSystemDefault: config.isSystemDefault,
+      canEdit: this.canEdit(config, user),
+      usageCount,
+      image: config.image,
+      networkAccess: config.networkAccess,
+      timeoutSeconds: config.timeoutSeconds,
+      memoryMb: config.memoryMb,
+      inputFilePath: config.inputFilePath,
+      outputFilePath: config.outputFilePath,
+      reportFilePath: config.reportFilePath ?? null,
+      studentDir: config.studentDir,
+      graderDir: config.graderDir,
+      textAnswerFileName: config.textAnswerFileName,
+      command: config.command,
+      workingDir: config.workingDir,
+      unwrapSingleFolder: config.unwrapSingleFolder,
+      updatedAt: config.updatedAt.toISOString(),
+    };
+  }
+
+  private async withUsage(
+    config: GraderConfig,
+    user: JwtPayload,
+  ): Promise<GraderConfigResponseDto> {
+    const defaultConfig = await getSystemDefaultConfig(this.em);
+    const counts = await this.usageCounts(user, [config], defaultConfig.id);
+    return this.toDto(config, user, counts.get(config.id) ?? 0);
+  }
+
+  /** The app default first, then the user's own configs by name. */
+  async list(user: JwtPayload): Promise<GraderConfigResponseDto[]> {
+    this.requireAuthor(user);
+    const defaultConfig = await getSystemDefaultConfig(this.em);
+    const own = await this.em.find(
+      GraderConfig,
+      { owner: user.id, isSystemDefault: false },
+      { orderBy: { name: 'asc' } },
+    );
+    const configs = [defaultConfig, ...own];
+    const counts = await this.usageCounts(user, configs, defaultConfig.id);
+    return configs.map((c) => this.toDto(c, user, counts.get(c.id) ?? 0));
+  }
+
+  async findOne(id: number, user: JwtPayload) {
+    return this.withUsage(await this.findVisible(id, user), user);
+  }
+
+  /** Steps (in the user's courses) that grade with this config. */
+  async usage(
+    id: number,
+    user: JwtPayload,
+  ): Promise<GraderConfigUsageStepDto[]> {
+    const config = await this.findVisible(id, user);
+    const scope = this.isAdmin(user) ? 'true' : 'c."teacher_id" = ?';
+    const configMatch = config.isSystemDefault
+      ? '(st."grader_config_id" is null or st."grader_config_id" = ?)'
+      : 'st."grader_config_id" = ?';
+    const rows = await this.em.execute<Record<string, unknown>[]>(
+      `select st."id" as "step_id", st."order" as "step_order", a."id" as "assignment_id",
+        a."title" as "assignment_title", c."id" as "course_id", c."title" as "course_title"
+      from "step" st
+      join "grading_type" gt on gt."id" = st."grading_type_id"
+      join "assignment" a on a."id" = st."assignment_id"
+      join "course" c on c."id" = a."course_id"
+      where gt."type" = ? and ${configMatch} and ${scope}
+      order by c."title", a."title", st."order"`,
+      [
+        GradingTypeEnum.AUTOGRADE,
+        config.id,
+        ...(this.isAdmin(user) ? [] : [user.id]),
+      ],
+    );
+    return rows.map((row) => ({
+      stepId: Number(row.step_id),
+      stepOrder: Number(row.step_order),
+      assignmentId: Number(row.assignment_id),
+      assignmentTitle: String(row.assignment_title),
+      courseId: Number(row.course_id),
+      courseTitle: String(row.course_title),
+    }));
+  }
+
+  /** Normalize and check a config's values; throws 400 listing every problem. */
+  private async validate(values: CreateGraderConfigDto): Promise<void> {
+    const errors = validateGraderConfigPaths(values);
+    const limits = await getPlatformSettings(this.em);
+    if (values.timeoutSeconds > limits.maxGraderTimeoutSeconds) {
+      errors.push(
+        `Time limit can be at most ${limits.maxGraderTimeoutSeconds} seconds (the platform maximum)`,
+      );
+    }
+    if (values.memoryMb > limits.maxGraderMemoryMb) {
+      errors.push(
+        `Memory limit can be at most ${limits.maxGraderMemoryMb} MB (the platform maximum)`,
+      );
+    }
+    if (!values.name.trim()) {
+      errors.push('Name is required');
+    }
+    if (errors.length > 0) {
+      throw new BadRequestException(errors);
+    }
+  }
+
+  private normalized(values: CreateGraderConfigDto): CreateGraderConfigDto {
+    return {
+      ...values,
+      name: values.name.trim(),
+      description: values.description?.trim() || null,
+      inputFilePath: normalizeWorkspacePath(values.inputFilePath),
+      outputFilePath: normalizeWorkspacePath(values.outputFilePath),
+      reportFilePath: values.reportFilePath?.trim()
+        ? normalizeWorkspacePath(values.reportFilePath)
+        : null,
+      studentDir: normalizeWorkspacePath(values.studentDir),
+      graderDir: normalizeWorkspacePath(values.graderDir),
+      textAnswerFileName: values.textAnswerFileName.trim(),
+      command: values.command.trim(),
+      workingDir: normalizeWorkspacePath(values.workingDir),
+    };
+  }
+
+  async create(
+    user: JwtPayload,
+    dto: CreateGraderConfigDto,
+  ): Promise<GraderConfigResponseDto> {
+    this.requireAuthor(user);
+    await this.validate(dto);
+    const values = this.normalized(dto);
+    const config = this.em.create(GraderConfig, {
+      ...values,
+      isSystemDefault: false,
+      owner: this.em.getReference(User, user.id),
+    });
+    await this.em.persist(config).flush();
+    return this.withUsage(config, user);
+  }
+
+  private current(config: GraderConfig): CreateGraderConfigDto {
+    const values: CreateGraderConfigDto = {
+      name: config.name,
+      description: config.description ?? null,
+      image: config.image,
+      networkAccess: config.networkAccess,
+      timeoutSeconds: config.timeoutSeconds,
+      memoryMb: config.memoryMb,
+      inputFilePath: config.inputFilePath,
+      outputFilePath: config.outputFilePath,
+      reportFilePath: config.reportFilePath ?? null,
+      studentDir: config.studentDir,
+      graderDir: config.graderDir,
+      textAnswerFileName: config.textAnswerFileName,
+      command: config.command,
+      workingDir: config.workingDir,
+      unwrapSingleFolder: config.unwrapSingleFolder,
+    };
+    return values;
+  }
+
+  async update(
+    id: number,
+    user: JwtPayload,
+    dto: UpdateGraderConfigDto,
+  ): Promise<GraderConfigResponseDto> {
+    const config = await this.findVisible(id, user);
+    if (!this.canEdit(config, user)) {
+      throw new ForbiddenException(
+        config.isSystemDefault
+          ? 'Only platform admins can change the app default config'
+          : 'You can only change your own grader configs',
+      );
+    }
+    const merged = { ...this.current(config), ...dto };
+    await this.validate(merged);
+    wrap(config).assign(this.normalized(merged));
+    await this.em.flush();
+    return this.withUsage(config, user);
+  }
+
+  /** Copy a config (e.g. the default) into a new one owned by the user. */
+  async duplicate(
+    id: number,
+    user: JwtPayload,
+  ): Promise<GraderConfigResponseDto> {
+    const source = await this.findVisible(id, user);
+    const copy = this.em.create(GraderConfig, {
+      ...this.current(source),
+      name: `Copy of ${source.name}`.slice(0, 80),
+      isSystemDefault: false,
+      owner: this.em.getReference(User, user.id),
+    });
+    await this.em.persist(copy).flush();
+    return this.withUsage(copy, user);
+  }
+
+  async remove(id: number, user: JwtPayload): Promise<void> {
+    const config = await this.findVisible(id, user);
+    if (config.isSystemDefault) {
+      throw new ConflictException("The app default config can't be deleted");
+    }
+    if (config.owner?.id !== user.id) {
+      throw new ForbiddenException('You can only delete your own configs');
+    }
+    const inUse = await this.em.execute<{ n: number }[]>(
+      `select count(*)::int as "n" from "step" where "grader_config_id" = ?`,
+      [config.id],
+    );
+    const count = inUse[0]?.n ?? 0;
+    if (count > 0) {
+      throw new ConflictException(
+        `This config is used by ${count} step${count === 1 ? '' : 's'}. Switch them to another config first.`,
+      );
+    }
+    await this.em.remove(config).flush();
+  }
+
+  async limits(user: JwtPayload): Promise<GraderLimitsDto> {
+    this.requireAuthor(user);
+    const settings = await getPlatformSettings(this.em);
+    return {
+      maxGraderTimeoutSeconds: settings.maxGraderTimeoutSeconds,
+      maxGraderMemoryMb: settings.maxGraderMemoryMb,
+      approvedImages: [...APPROVED_GRADER_IMAGES],
+    };
+  }
+
+  /** Platform admins only (enforced by the controller's @Roles). */
+  async updateLimits(
+    user: JwtPayload,
+    dto: UpdateGraderLimitsDto,
+  ): Promise<GraderLimitsDto> {
+    const settings = await getPlatformSettings(this.em);
+    wrap(settings).assign({
+      ...(dto.maxGraderTimeoutSeconds !== undefined && {
+        maxGraderTimeoutSeconds: dto.maxGraderTimeoutSeconds,
+      }),
+      ...(dto.maxGraderMemoryMb !== undefined && {
+        maxGraderMemoryMb: dto.maxGraderMemoryMb,
+      }),
+    });
+    await this.em.flush();
+    return this.limits(user);
+  }
+
+  /**
+   * The config id a step should store: null for the app default, or a config owned by the
+   * course's teacher. Stops a step from pointing at another teacher's config.
+   */
+  async resolveForStep(
+    configId: number | null,
+    courseTeacherId: number,
+  ): Promise<GraderConfig | null> {
+    if (configId === null) return null;
+    const config = await this.em.findOne(GraderConfig, { id: configId });
+    if (!config) {
+      throw new BadRequestException(`Grader config ${configId} not found`);
+    }
+    if (config.isSystemDefault) return null;
+    if (config.owner?.id !== courseTeacherId) {
+      throw new BadRequestException(
+        "A step can only use the course teacher's own grader configs or the app default",
+      );
+    }
+    return config;
+  }
+}

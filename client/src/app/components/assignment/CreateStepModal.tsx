@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { HtmlViewer } from '@/app/components/html-viewer';
 import type { CreateStepFormState } from './types';
+import { GraderConfigSelect } from '@/app/components/grader-configs/GraderConfigSelect';
 import styles from './CreateStepModal.module.css';
 
 export interface CreateStepModalProps {
@@ -47,6 +48,9 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
     setShowRawHtmlTextarea,
     autogradeFile,
     setAutogradeFile,
+    graderConfigId,
+    setGraderConfigId,
+    graderConfigOptions,
     isAutograde,
     isSubmitting,
     errorMessage,
@@ -303,6 +307,22 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
                   {autogradeFile ? autogradeFile.name : 'No test suite file chosen'}
                 </span>
               </div>
+            </div>
+          )}
+
+          {isAutograde && (
+            <div className={styles.fieldGroup}>
+              <label className={styles.label} htmlFor="step-grader-config">
+                <span>Grader Config</span>
+              </label>
+              <GraderConfigSelect
+                id="step-grader-config"
+                value={graderConfigId}
+                options={graderConfigOptions}
+                onChange={setGraderConfigId}
+                selectClassName={styles.select}
+                manageHref="/teacher/grader-configs"
+              />
             </div>
           )}
 

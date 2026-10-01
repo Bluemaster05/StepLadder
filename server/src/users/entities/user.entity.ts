@@ -17,7 +17,7 @@ export class User {
   @PrimaryKey()
   id!: number;
 
-  @Property({ length: 255 })
+  @Property({ length: 255, unique: true })
   email!: string;
 
   @Property({ length: 255, hidden: true })

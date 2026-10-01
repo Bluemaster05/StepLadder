@@ -18,7 +18,6 @@ import { GradingTypeEnum } from '../src/grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../src/submission-type/enums/SubmissionType.enum';
 import { SubmissionType } from '../src/submission-type/entities/submission-type.entity';
 import path from 'path';
-import { GradingWorker } from '../src/submissions/grading-worker.service';
 import { StepProgressionModeEnum } from '../src/steps/enums/stepProgressionMode.enum';
 
 describe('StepsController (e2e)', () => {
@@ -53,14 +52,7 @@ describe('StepsController (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    })
-      .overrideProvider(GradingWorker)
-      .useValue({
-        onModuleInit: () => { },
-        onModuleDestroy: () => { },
-        applyGrade: vi.fn(),
-      })
-      .compile();
+    }).compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());

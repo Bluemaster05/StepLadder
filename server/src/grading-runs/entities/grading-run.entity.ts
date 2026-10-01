@@ -1,0 +1,133 @@
+import { OptionalProps, type Rel } from '@mikro-orm/core';
+import {
+  Entity,
+  Enum,
+  Index,
+  ManyToOne,
+  PrimaryKey,
+  Property,
+} from '@mikro-orm/decorators/legacy';
+import { Submission } from '../../submissions/entities/submission.entity';
+import { User } from '../../users/entities/user.entity';
+import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
+import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
+import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
+import type { ResolvedGraderConfig } from '../../grader-configs/graderConfigStore';
+
+/**
+ * One execution of the autograder for a submission. A submission can have several:
+ * the first grade, teacher re-runs, and retries after a worker crash. The submission's
+ * own status/timing fields summarize its latest run; these rows keep the history.
+ * Output and error detail are for teachers and TAs only.
+ */
+@Entity()
+@Index({ properties: ['submission', 'runNumber'] })
+@Index({ properties: ['status'] })
+@Index({ properties: ['queuedAt'] })
+export class GradingRun {
+  [OptionalProps]?:
+    | 'status'
+    | 'queuedAt'
+    | 'timedOut'
+    | 'stdoutTruncated'
+    | 'stderrTruncated'
+    | 'reportTruncated';
+
+  @PrimaryKey()
+  id!: number;
+
+  @ManyToOne(() => Submission, { deleteRule: 'cascade' })
+  submission!: Rel<Submission>;
+
+  // 1, 2, 3... per submission
+  @Property({ type: 'integer' })
+  runNumber!: number;
+
+  @Enum(() => GradingRunTriggerEnum)
+  trigger!: GradingRunTriggerEnum;
+
+  // Who asked for a re-run
+  @ManyToOne(() => User, { nullable: true, deleteRule: 'set null' })
+  requestedBy?: Rel<User> | null;
+
+  @Enum(() => GradingStatusEnum)
+  status: GradingStatusEnum = GradingStatusEnum.QUEUED;
+
+  @Property({ nullable: true, type: 'text' })
+  jobId?: string | null;
+
+  @Property({ type: 'datetime' })
+  queuedAt: Date = new Date();
+
+  @Property({ nullable: true, type: 'datetime' })
+  startedAt?: Date | null;
+
+  @Property({ nullable: true, type: 'datetime' })
+  finishedAt?: Date | null;
+
+  // Stored grading file this run used, to spot runs made with an older grader
+  @Property({ nullable: true, type: 'text' })
+  graderFileName?: string | null;
+
+  @Property({ nullable: true, type: 'text' })
+  image?: string | null;
+
+  // hostname:pid of the worker process that ran it
+  @Property({ nullable: true, type: 'text' })
+  workerId?: string | null;
+
+  @Property({ nullable: true, type: 'integer' })
+  exitCode?: number | null;
+
+  @Property({ type: 'boolean', default: false })
+  timedOut: boolean = false;
+
+  // Score exactly as the grader wrote it, before capping at the step's points
+  @Property({ nullable: true, type: 'double' })
+  reportedScore?: number | null;
+
+  @Property({ nullable: true, type: 'double' })
+  finalScore?: number | null;
+
+  // Feedback this run produced (the submission only keeps the latest run's)
+  @Property({ nullable: true, type: 'text' })
+  feedbackHtml?: string | null;
+
+  // Contents of out/out.json, capped
+  @Property({ nullable: true, type: 'text' })
+  rawOutput?: string | null;
+
+  @Enum({ items: () => GradingRunPhaseEnum, nullable: true })
+  phase?: GradingRunPhaseEnum | null;
+
+  // Same reason students see
+  @Property({ nullable: true, type: 'text' })
+  errorReason?: string | null;
+
+  // Staff-only: underlying error, e.g. the file that was missing
+  @Property({ nullable: true, type: 'text' })
+  errorDetail?: string | null;
+
+  @Property({ nullable: true, type: 'text' })
+  stdout?: string | null;
+
+  @Property({ type: 'boolean', default: false })
+  stdoutTruncated: boolean = false;
+
+  @Property({ nullable: true, type: 'text' })
+  stderr?: string | null;
+
+  @Property({ type: 'boolean', default: false })
+  stderrTruncated: boolean = false;
+
+  // The grader config this run used, as it was then (configs can change or be deleted later)
+  @Property({ type: 'json', nullable: true })
+  configSnapshot?: ResolvedGraderConfig | null;
+
+  // Contents of the config's optional report file
+  @Property({ nullable: true, type: 'text' })
+  report?: string | null;
+
+  @Property({ type: 'boolean', default: false })
+  reportTruncated: boolean = false;
+}

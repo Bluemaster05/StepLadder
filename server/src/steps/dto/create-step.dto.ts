@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
   IsInt,
@@ -11,6 +11,13 @@ import {
 import { type Express } from 'express';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
+
+/** Multipart can't carry null, so an empty or "null" field means null. */
+function toNullableNumber({ value }: { value: unknown }) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '' || value === 'null') return null;
+  return Number(value);
+}
 
 export class CreateStepDto {
   @ApiProperty({
@@ -51,7 +58,8 @@ export class CreateStepDto {
     type: Number,
     nullable: true,
   })
-  @Type(() => Number)
+  // Sent as a multipart field, so "" and "null" mean unlimited
+  @Transform(toNullableNumber)
   @IsInt()
   @IsOptional()
   max_attempts?: number | null;
@@ -88,6 +96,20 @@ export class CreateStepDto {
   @IsEnum(StepCompletionCriterionEnum)
   @IsOptional()
   completion_criterion?: StepCompletionCriterionEnum;
+
+  @ApiPropertyOptional({
+    description:
+      "Grader config for autograded steps: one of the course teacher's configs. Null, empty or omitted means the app default.",
+    type: Number,
+    nullable: true,
+    example: 3,
+  })
+  // Sent as a multipart field, so "" and "null" also mean "use the default"
+  @Transform(toNullableNumber)
+  @IsInt()
+  @IsPositive()
+  @IsOptional()
+  grader_config_id?: number | null;
 
   @ApiPropertyOptional({
     description:

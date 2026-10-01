@@ -1,6 +1,8 @@
 'use client';
 
 import type { ChangeEvent, ReactNode } from 'react';
+import Link from 'next/link';
+import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import { AssignmentHeader } from './AssignmentHeader';
 import { TeacherAssignmentControls } from './TeacherAssignmentControls';
 import {
@@ -44,6 +46,12 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   // Step creation
   onOpenCreateStep: () => void;
   createStepModal: ReactNode;
+
+  /** Link to this assignment's grading runs, if there is one. */
+  gradingRunsHref?: string;
+
+  /** Grader config choices for autograded steps being edited. */
+  graderConfigOptions?: GraderConfigOption[];
 }
 
 export function TeacherAssignmentView({
@@ -69,6 +77,8 @@ export function TeacherAssignmentView({
   onSaveStep,
   onOpenCreateStep,
   createStepModal,
+  gradingRunsHref,
+  graderConfigOptions,
 }: TeacherAssignmentViewProps) {
   return (
     <div className={styles.assignmentContainer}>
@@ -77,14 +87,21 @@ export function TeacherAssignmentView({
         totalStepsCount={steps.length}
         showTotalOnly={true}
         controls={
-          <TeacherAssignmentControls
-            assignmentTitle={assignment?.title}
-            isPublished={assignment?.visableToStudents}
-            isPublishing={isPublishing}
-            isEditMode={isEditMode}
-            onTogglePublish={onTogglePublish}
-            onToggleEditMode={onToggleEditMode}
-          />
+          <>
+            {gradingRunsHref && (
+              <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
+                Grading runs
+              </Link>
+            )}
+            <TeacherAssignmentControls
+              assignmentTitle={assignment?.title}
+              isPublished={assignment?.visableToStudents}
+              isPublishing={isPublishing}
+              isEditMode={isEditMode}
+              onTogglePublish={onTogglePublish}
+              onToggleEditMode={onToggleEditMode}
+            />
+          </>
         }
       />
 
@@ -127,6 +144,7 @@ export function TeacherAssignmentView({
                     onHtmlFileUpload={onEditHtmlFileUpload}
                     onCancel={onCancelEditStep}
                     onSave={() => onSaveStep(step.id)}
+                    graderConfigOptions={graderConfigOptions}
                   />
                 ) : (
                   <>

@@ -1,18 +1,430 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Collection } from '@mikro-orm/core';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { CoursesService } from './courses.service';
+import { Course } from './entities/course.entity';
+import { CourseMembership } from './entities/course-membership.entity';
+import { CourseMembershipRole } from './enums/course-membership-role.enum';
+import { CourseRole } from './enums/course-role.enum';
+import { Semester } from './enums/semester.enum';
+import { UsersService } from '../users/users.service';
+import { User } from '../users/entities/user.entity';
+import { Role } from '../users/enums/role.enum';
+import { JwtPayload } from '../common/types/JwtPayload.interface';
+import {
+  asEntityManager,
+  createMockEntityManager,
+} from '../test-utils/mock-entity-manager';
+import { stub } from '../test-utils/stub';
+
+// The entities here are plain objects, not managed by an EntityManager, so assign() just copies
+vi.mock('@mikro-orm/postgresql', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@mikro-orm/postgresql')>();
+  return {
+    ...actual,
+    wrap: <T extends object>(entity: T) => ({
+      assign: (data: Partial<T>) => Object.assign(entity, data),
+    }),
+  };
+});
 
 describe('CoursesService', () => {
+  const teacher: JwtPayload = {
+    id: 5,
+    email: 'teacher@test.local',
+    role: Role.TEACHER,
+  };
+  const student: JwtPayload = {
+    id: 7,
+    email: 'student@test.local',
+    role: Role.STUDENT,
+  };
+  const admin: JwtPayload = {
+    id: 1,
+    email: 'admin@test.local',
+    role: Role.PLATFORM_ADMIN,
+  };
+  const createdAt = new Date('2026-08-01T00:00:00.000Z');
+
+  const makeCourse = (overrides: Partial<Course> = {}): Course =>
+    Object.assign(new Course(), {
+      id: 3,
+      title: 'Web Services',
+      sequence_number: 465,
+      semester: Semester.Fall,
+      year: 2026,
+      createdAt,
+      updatedAt: createdAt,
+      teacher: Object.assign(new User(), { id: teacher.id }),
+      ...overrides,
+    });
+
+  const makeMembership = (
+    role: CourseMembershipRole,
+    course = makeCourse(),
+  ): CourseMembership =>
+    Object.assign(new CourseMembership(), {
+      id: 40,
+      role,
+      course,
+      user: Object.assign(new User(), { id: student.id }),
+    });
+
+  let em: ReturnType<typeof createMockEntityManager>;
+  let usersFindOne: ReturnType<typeof vi.fn>;
   let service: CoursesService;
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [CoursesService],
-    }).compile();
-
-    service = module.get<CoursesService>(CoursesService);
+  beforeEach(() => {
+    vi.clearAllMocks();
+    em = createMockEntityManager();
+    usersFindOne = vi.fn();
+    service = new CoursesService(
+      asEntityManager(em),
+      stub<UsersService>({ findOne: usersFindOne }),
+    );
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  describe('findCourseEntity', () => {
+    it("finds a teacher's own course", async () => {
+      const course = makeCourse();
+      em.findOne.mockResolvedValue(course);
+      await expect(service.findCourseEntity(3, teacher)).resolves.toEqual({
+        course,
+        role: CourseRole.TEACHER,
+      });
+      expect(em.findOne).toHaveBeenCalledWith(
+        Course,
+        { id: 3, teacher: { id: teacher.id } },
+        { populate: ['teacher'] },
+      );
+    });
+
+    it("404s a course the teacher doesn't teach", async () => {
+      await expect(service.findCourseEntity(3, teacher)).rejects.toThrow(
+        'Course with id 3 not found',
+      );
+    });
+
+    it('404s every course for a platform admin without querying', async () => {
+      await expect(service.findCourseEntity(3, admin)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(em.findOne).not.toHaveBeenCalled();
+    });
+
+    it('maps memberships to student and TA roles', async () => {
+      em.findOne.mockResolvedValueOnce(
+        makeMembership(CourseMembershipRole.STUDENT),
+      );
+      await expect(service.findCourseEntity(3, student)).resolves.toMatchObject(
+        { role: CourseRole.STUDENT },
+      );
+      em.findOne.mockResolvedValueOnce(
+        makeMembership(CourseMembershipRole.TEACHING_ASSISTANT),
+      );
+      await expect(service.findCourseEntity(3, student)).resolves.toMatchObject(
+        { role: CourseRole.TEACHING_ASSISTANT },
+      );
+    });
+
+    it('404s a course the user is not a member of', async () => {
+      await expect(service.findCourseEntity(3, student)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('DTO teacher_id', () => {
+    it('reads the id from a populated teacher', async () => {
+      em.findOne.mockResolvedValue(makeCourse());
+      await expect(service.findOne(3, teacher)).resolves.toEqual({
+        id: 3,
+        title: 'Web Services',
+        sequence_number: 465,
+        semester: Semester.Fall,
+        year: 2026,
+        createdAt,
+        updatedAt: createdAt,
+        teacher_id: teacher.id,
+        role: CourseRole.TEACHER,
+      });
+    });
+
+    it('accepts a bare foreign key number', async () => {
+      const course = makeCourse();
+      Object.assign(course, { teacher: 12 });
+      em.findOne.mockResolvedValue(course);
+      await expect(service.findOne(3, teacher)).resolves.toMatchObject({
+        teacher_id: 12,
+      });
+    });
+
+    it('falls back to 0 for a teacher without a numeric id', async () => {
+      const course = makeCourse();
+      Object.assign(course, { teacher: { id: 'x' } });
+      em.findOne.mockResolvedValue(course);
+      await expect(service.findOne(3, teacher)).resolves.toMatchObject({
+        teacher_id: 0,
+      });
+      Object.assign(course, { teacher: null });
+      await expect(service.findOne(3, teacher)).resolves.toMatchObject({
+        teacher_id: 0,
+      });
+    });
+  });
+
+  describe('create', () => {
+    it('creates the course owned by the teacher', async () => {
+      em.create.mockImplementation((_entity: unknown, data: object) =>
+        Object.assign(makeCourse(), data),
+      );
+      const result = await service.create(
+        { title: 'New', year: 2027 },
+        teacher,
+      );
+      expect(em.create).toHaveBeenCalledWith(Course, {
+        title: 'New',
+        year: 2027,
+        teacher: { id: teacher.id },
+      });
+      expect(em.persist).toHaveBeenCalled();
+      expect(em.flush).toHaveBeenCalled();
+      expect(result).toMatchObject({
+        title: 'New',
+        teacher_id: teacher.id,
+        role: CourseRole.TEACHER,
+      });
+    });
+  });
+
+  describe('findAll', () => {
+    it("lists a teacher's courses", async () => {
+      em.find.mockResolvedValue([makeCourse(), makeCourse({ id: 4 })]);
+      const result = await service.findAll(teacher);
+      expect(em.find).toHaveBeenCalledWith(
+        Course,
+        { teacher: { id: teacher.id } },
+        { populate: ['teacher'] },
+      );
+      expect(result.map((c) => [c.id, c.role])).toEqual([
+        [3, CourseRole.TEACHER],
+        [4, CourseRole.TEACHER],
+      ]);
+    });
+
+    it('returns nothing for a platform admin', async () => {
+      await expect(service.findAll(admin)).resolves.toEqual([]);
+      expect(em.find).not.toHaveBeenCalled();
+    });
+
+    it("lists a member's courses with their role in each", async () => {
+      em.find.mockResolvedValue([
+        makeMembership(CourseMembershipRole.STUDENT),
+        makeMembership(
+          CourseMembershipRole.TEACHING_ASSISTANT,
+          makeCourse({ id: 4 }),
+        ),
+      ]);
+      const result = await service.findAll(student);
+      expect(em.find).toHaveBeenCalledWith(
+        CourseMembership,
+        { user: { id: student.id } },
+        { populate: ['course', 'course.teacher'] },
+      );
+      expect(result.map((c) => [c.id, c.role])).toEqual([
+        [3, CourseRole.STUDENT],
+        [4, CourseRole.TEACHING_ASSISTANT],
+      ]);
+    });
+  });
+
+  describe('findAllMembers', () => {
+    const withMembers = (members: CourseMembership[]) =>
+      makeCourse({
+        memberships: stub<Collection<CourseMembership>>({
+          getItems: () => members,
+        }),
+      });
+
+    it('returns the members for the teacher and TAs', async () => {
+      const members = [makeMembership(CourseMembershipRole.STUDENT)];
+      em.findOne
+        .mockResolvedValueOnce(makeCourse())
+        .mockResolvedValueOnce(withMembers(members));
+      await expect(service.findAllMembers(3, teacher)).resolves.toBe(members);
+      expect(em.findOne).toHaveBeenLastCalledWith(
+        Course,
+        { id: 3 },
+        { populate: ['memberships', 'memberships.user'] },
+      );
+
+      em.findOne
+        .mockResolvedValueOnce(
+          makeMembership(CourseMembershipRole.TEACHING_ASSISTANT),
+        )
+        .mockResolvedValueOnce(withMembers(members));
+      await expect(service.findAllMembers(3, student)).resolves.toBe(members);
+    });
+
+    it('forbids students', async () => {
+      em.findOne.mockResolvedValueOnce(
+        makeMembership(CourseMembershipRole.STUDENT),
+      );
+      await expect(service.findAllMembers(3, student)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('404s if the course is gone by the time members are loaded', async () => {
+      em.findOne
+        .mockResolvedValueOnce(makeCourse())
+        .mockResolvedValueOnce(null);
+      await expect(service.findAllMembers(3, teacher)).rejects.toThrow(
+        'Course with id 3 not found',
+      );
+    });
+  });
+
+  describe('findOneMember', () => {
+    it('returns the membership after checking course access', async () => {
+      const membership = makeMembership(CourseMembershipRole.STUDENT);
+      em.findOne
+        .mockResolvedValueOnce(membership)
+        .mockResolvedValueOnce(makeCourse());
+      await expect(service.findOneMember(40, teacher)).resolves.toBe(
+        membership,
+      );
+      expect(em.findOne).toHaveBeenLastCalledWith(
+        Course,
+        { id: 3, teacher: { id: teacher.id } },
+        { populate: ['teacher'] },
+      );
+    });
+
+    it('404s an unknown membership', async () => {
+      await expect(service.findOneMember(40, teacher)).rejects.toThrow(
+        'Membership not found',
+      );
+    });
+
+    it("404s a membership in another teacher's course", async () => {
+      em.findOne.mockResolvedValueOnce(
+        makeMembership(CourseMembershipRole.STUDENT),
+      );
+      await expect(service.findOneMember(40, teacher)).rejects.toThrow(
+        'Course with id 3 not found',
+      );
+    });
+  });
+
+  describe('addMember', () => {
+    const dto = { userId: student.id, role: CourseMembershipRole.STUDENT };
+
+    it('adds the user to the course', async () => {
+      const course = makeCourse();
+      const user = Object.assign(new User(), {
+        id: student.id,
+        role: Role.STUDENT,
+      });
+      em.findOne.mockResolvedValueOnce(course).mockResolvedValueOnce(null);
+      usersFindOne.mockResolvedValue(user);
+
+      await expect(service.addMember(3, dto, teacher)).resolves.toEqual({
+        course,
+        user,
+        role: CourseMembershipRole.STUDENT,
+      });
+      expect(usersFindOne).toHaveBeenCalledWith(student.id);
+      expect(em.findOne).toHaveBeenLastCalledWith(CourseMembership, {
+        course: { id: 3 },
+        user: { id: student.id },
+      });
+      expect(em.flush).toHaveBeenCalled();
+    });
+
+    it('refuses to enroll a platform admin', async () => {
+      em.findOne.mockResolvedValueOnce(makeCourse());
+      usersFindOne.mockResolvedValue(
+        Object.assign(new User(), { id: 1, role: Role.PLATFORM_ADMIN }),
+      );
+      await expect(service.addMember(3, dto, teacher)).rejects.toThrow(
+        'Platform admins cannot be assigned to course memberships',
+      );
+      expect(em.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a duplicate membership', async () => {
+      em.findOne
+        .mockResolvedValueOnce(makeCourse())
+        .mockResolvedValueOnce(makeMembership(CourseMembershipRole.STUDENT));
+      usersFindOne.mockResolvedValue(
+        Object.assign(new User(), { id: student.id, role: Role.STUDENT }),
+      );
+      await expect(service.addMember(3, dto, teacher)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(em.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateMember', () => {
+    it("changes the member's role", async () => {
+      const membership = makeMembership(CourseMembershipRole.STUDENT);
+      em.findOne
+        .mockResolvedValueOnce(membership)
+        .mockResolvedValueOnce(makeCourse());
+      const result = await service.updateMember(
+        40,
+        CourseMembershipRole.TEACHING_ASSISTANT,
+        teacher,
+      );
+      expect(result.role).toBe(CourseMembershipRole.TEACHING_ASSISTANT);
+      expect(em.flush).toHaveBeenCalled();
+    });
+  });
+
+  describe('update', () => {
+    it('assigns the changes and returns the DTO', async () => {
+      const course = makeCourse();
+      em.findOne.mockResolvedValue(course);
+      await expect(
+        service.update(3, { title: 'Renamed' }, teacher),
+      ).resolves.toMatchObject({ title: 'Renamed', role: CourseRole.TEACHER });
+      expect(course.title).toBe('Renamed');
+      expect(em.flush).toHaveBeenCalled();
+    });
+  });
+
+  describe('remove', () => {
+    it('removes the course', async () => {
+      const course = makeCourse();
+      em.findOne.mockResolvedValue(course);
+      await expect(service.remove(3, teacher)).resolves.toMatchObject({
+        id: 3,
+      });
+      expect(em.remove).toHaveBeenCalledWith(course);
+      expect(em.flush).toHaveBeenCalled();
+    });
+
+    it('reports a 409 when references block the delete', async () => {
+      em.findOne.mockResolvedValue(makeCourse());
+      em.flush.mockRejectedValue(new Error('foreign key violation'));
+      await expect(service.remove(3, teacher)).rejects.toThrow(
+        new ConflictException(
+          'Course with id 3 cannot be removed due to existing references',
+        ),
+      );
+    });
+
+    it("404s a course the user can't see without trying to delete", async () => {
+      await expect(service.remove(3, teacher)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(em.remove).not.toHaveBeenCalled();
+    });
   });
 });

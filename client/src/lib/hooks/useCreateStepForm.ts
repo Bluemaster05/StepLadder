@@ -19,6 +19,11 @@ import {
 } from '@/lib/api/grading-type.api';
 import type { JSONContent } from '@/app/components/rich-text';
 import type { CreateStepFormState } from '@/app/components/assignment/types';
+import { listGraderConfigs } from '@/lib/api/grader-configs.api';
+import {
+  toConfigOptions,
+  type GraderConfigOption,
+} from '@/app/components/grader-configs/types';
 
 interface UseCreateStepFormOptions {
   isOpen: boolean;
@@ -60,6 +65,8 @@ export function useCreateStepForm({
   const [showRawHtmlTextarea, setShowRawHtmlTextarea] = useState(false);
 
   const [autogradeFile, setAutogradeFile] = useState<File | null>(null);
+  const [graderConfigId, setGraderConfigId] = useState<number | null>(null);
+  const [graderConfigOptions, setGraderConfigOptions] = useState<GraderConfigOption[]>([]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -73,11 +80,15 @@ export function useCreateStepForm({
 
     async function loadData() {
       try {
-        const [subRes, gradRes, stepsRes] = await Promise.all([
+        const [subRes, gradRes, stepsRes, configsRes] = await Promise.all([
           getSubmissionTypes(),
           getGradingTypes(),
           getSteps(assignmentId),
+          listGraderConfigs(),
         ]);
+        if (configsRes.success) {
+          setGraderConfigOptions(toConfigOptions(configsRes.data));
+        }
 
         let resolvedOrder = 1;
         if (stepsRes.success && stepsRes.data && stepsRes.data.length > 0) {
@@ -99,6 +110,7 @@ export function useCreateStepForm({
         setUploadedHtmlFileName(null);
         setShowRawHtmlTextarea(false);
         setAutogradeFile(null);
+        setGraderConfigId(null);
 
         if (subRes.success && subRes.data) {
           setSubmissionTypes(subRes.data);
@@ -205,6 +217,7 @@ export function useCreateStepForm({
       completion_criterion: completionCriterion,
       unlocked_attempts:
         completionCriterion === 'ATTEMPT_THRESHOLD' ? Number(unlockedAttempts) : undefined,
+      grader_config_id: isAutograde ? graderConfigId : undefined,
     };
 
     try {
@@ -258,6 +271,9 @@ export function useCreateStepForm({
     setShowRawHtmlTextarea,
     autogradeFile,
     setAutogradeFile,
+    graderConfigId,
+    setGraderConfigId,
+    graderConfigOptions,
     isAutograde,
     isSubmitting,
     errorMessage,

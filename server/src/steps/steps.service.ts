@@ -30,6 +30,8 @@ import {
 import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from './enums/stepContentType.enum';
+import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
+import { GraderConfigsService } from '../grader-configs/grader-configs.service';
 @Injectable()
 export class StepsService {
   constructor(
@@ -38,6 +40,7 @@ export class StepsService {
     private readonly submissionTypesService: SubmissionTypeService,
     private readonly assignmentsService: AssignmentsService,
     private readonly stepsGradingStorageService: StepsGradingStorageService,
+    private readonly graderConfigsService: GraderConfigsService,
   ) {}
 
   async create(
@@ -68,6 +71,15 @@ export class StepsService {
       );
     }
 
+    // Only the course teacher's configs (or the default) can be used
+    const graderConfig =
+      createStepDto.grader_config_id !== undefined
+        ? await this.graderConfigsService.resolveForStep(
+            createStepDto.grader_config_id,
+            assignment.course.teacher.id,
+          )
+        : null;
+
     let order = createStepDto.order;
     if (order === undefined || order === null) {
       const existingSteps = await this.em.find(
@@ -91,8 +103,8 @@ export class StepsService {
         createStepDto.completion_criterion ??
         StepCompletionCriterionEnum.MANUAL_CHECKOFF,
       unlockedAttempts: createStepDto.unlocked_attempts ?? null,
-      contentType:
-        createStepDto.content_type ?? StepContentTypeEnum.RICH_TEXT,
+      contentType: createStepDto.content_type ?? StepContentTypeEnum.RICH_TEXT,
+      graderConfig,
     });
     this.em.persist(step);
     await this.em.flush();
@@ -217,12 +229,6 @@ export class StepsService {
           `Only autograde steps can have an autograde file`,
         );
       }
-    }
-
-    if (updateStepDto.grading_type_id) {
-      const gradingType = await this.gradingTypesService.findOne(
-        updateStepDto.grading_type_id,
-      );
       wrap(step).assign({ gradingType });
     }
     if (updateStepDto.submission_type_id) {
@@ -248,8 +254,18 @@ export class StepsService {
       content_type,
       title: _title,
       file: _file,
+      grader_config_id,
       ...scalarFields
     } = updateStepDto;
+
+    if (grader_config_id !== undefined) {
+      await this.em.populate(step, ['assignment.course']);
+      const graderConfig = await this.graderConfigsService.resolveForStep(
+        grader_config_id,
+        step.assignment.course.teacher.id,
+      );
+      wrap(step).assign({ graderConfig });
+    }
     wrap(step).assign({
       ...scalarFields,
       ...(completion_criterion !== undefined && {
@@ -276,47 +292,6 @@ export class StepsService {
   }
 
   /**
-   * Get the active step for a student in a SEQUENTIAL assignment.
-   * Returns the first incomplete step, or null if all steps are complete.
-   */
-  async getActiveStepForUser(
-    user: JwtPayload,
-    assignmentId: number,
-    _assignment?: Assignment,
-  ): Promise<Step | null> {
-    // Only consider steps belonging to the given assignment
-    const steps = await this.em.find(
-      Step,
-      { assignment: { id: assignmentId } },
-      { orderBy: { order: 'ASC' } },
-    );
-    if (steps.length === 0) return null;
-
-    const stepIds = steps.map((s) => s.id);
-    const solutions = await this.em.find(
-      Solution,
-      {
-        step: { $in: stepIds },
-        user: { id: user.id },
-      },
-      { populate: ['step'] },
-    );
-
-    const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
-
-    for (const step of steps) {
-      // Check if this step is complete for the user
-      const solution = solutionMap.get(step.id);
-      const isComplete = solution?.isComplete ?? false;
-      if (!isComplete) {
-        return step;
-      }
-    }
-
-    return null; // All steps complete
-  }
-
-  /**
    * Get step progression info for a student in a SEQUENTIAL assignment.
    */
   async getStepProgress(
@@ -324,15 +299,11 @@ export class StepsService {
     assignmentId: number,
   ): Promise<StepProgressInfoDto> {
     // Get the assignment
+    // Throws NotFound when the user can't see the assignment
     const assignment = await this.assignmentsService.findOne(
       assignmentId,
       user,
     );
-    if (!assignment) {
-      throw new NotFoundException(
-        `Assignment with id ${assignmentId} not found`,
-      );
-    }
 
     // Get all steps for this assignment
     const steps = await this.em.find(
@@ -373,9 +344,17 @@ export class StepsService {
           id: sub.id,
           attemptNumber: subIdx + 1,
           status: isGraded ? 'GRADED' : 'SUBMITTED_FOR_REVIEW',
+          gradingStatus: sub.status,
+          gradingError:
+            sub.status === GradingStatusEnum.ERROR
+              ? (sub.gradingError ?? null)
+              : null,
           submittedAt: sub.createdAt
             ? new Date(sub.createdAt).toISOString()
             : new Date().toISOString(),
+          gradingQueuedAt: sub.gradingQueuedAt?.toISOString() ?? null,
+          gradingStartedAt: sub.gradingStartedAt?.toISOString() ?? null,
+          gradingFinishedAt: sub.gradingFinishedAt?.toISOString() ?? null,
           grade: sub.grade ?? null,
           content: sub.content ?? null,
           feedbackHtml: sub.feedback_html ?? null,
@@ -432,7 +411,10 @@ export class StepsService {
 
       if (attempts.length > 0) {
         const latestAttempt = attempts[attempts.length - 1];
-        if (latestAttempt.status === 'SUBMITTED_FOR_REVIEW') {
+        if (latestAttempt.gradingStatus === GradingStatusEnum.ERROR) {
+          // A failed grading job doesn't block resubmitting, so the step is still open
+          submissionStatus = 'IN_PROGRESS';
+        } else if (latestAttempt.status === 'SUBMITTED_FOR_REVIEW') {
           submissionStatus = 'SUBMITTED_FOR_REVIEW';
         } else {
           submissionStatus = 'GRADED';
@@ -450,19 +432,10 @@ export class StepsService {
         isUnlocked,
         attemptsMade,
         submissionStatus,
+        gradingStatus: attempts.at(-1)?.gradingStatus ?? null,
         grade: latestGrade,
         attempts,
       });
-    }
-
-    // If no incomplete unlocked step found and not all complete, set current to first incomplete
-    if (currentStepIndex === -1 && !allComplete) {
-      for (let i = 0; i < progressEntries.length; i++) {
-        if (!progressEntries[i].isComplete) {
-          currentStepIndex = i;
-          break;
-        }
-      }
     }
 
     // Handle case where all steps are complete
@@ -541,9 +514,6 @@ export class StepsService {
 
   async completeStep(stepId: number, user: JwtPayload) {
     const step = await this.findOne(stepId, user);
-    if (!step) {
-      throw new NotFoundException(`Step with id ${stepId} not found`);
-    }
 
     await this.em.populate(step, [
       'assignment.course',
@@ -605,9 +575,7 @@ export class StepsService {
       })) > 0;
 
     if (!isStudent && user.role !== Role.PLATFORM_ADMIN) {
-      throw new ForbiddenException(
-        `Only enrolled students can complete steps`,
-      );
+      throw new ForbiddenException(`Only enrolled students can complete steps`);
     }
 
     // If sequential, verify step is unlocked
@@ -657,6 +625,7 @@ export class StepsService {
         content: 'Completed',
         grade: fullPoints,
         feedback_html: '<p>Completed</p>',
+        status: GradingStatusEnum.GRADED
       });
       this.em.persist(submission);
     }

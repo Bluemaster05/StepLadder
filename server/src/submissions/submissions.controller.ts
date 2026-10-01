@@ -10,8 +10,14 @@ import {
   UseInterceptors,
   UploadedFile,
   MaxFileSizeValidator,
+  Query,
+  ParseArrayPipe,
+  BadRequestException,
 } from '@nestjs/common';
-import { SubmissionsService } from './submissions.service';
+import {
+  MAX_STATUS_IDS_PER_REQUEST,
+  SubmissionsService,
+} from './submissions.service';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { UpdateSubmissionDto } from './dto/update-submission.dto';
 import { CheckoffStepDto } from './dto/checkoff-step.dto';
@@ -29,8 +35,10 @@ import {
   ApiConsumes,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
 } from '@nestjs/swagger';
+import { GradingStatusResponseDto } from './dto/grading-status-response.dto';
 import { SubmissionResponseDto } from './dto/submission-response.dto';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 
@@ -103,6 +111,126 @@ export class SubmissionsController {
   })
   findAll(@CurrentUser() user: JwtPayload): Promise<Submission[]> {
     return this.submissionsService.findAll(user);
+  }
+
+  // Declared before GET :id so "status" isn't parsed as an id
+  @Get('status')
+  @ApiOperation({
+    summary: 'Get the grading status of several submissions at once',
+    description: `Meant for polling. Submissions that don't exist or that the user can't see are left out.
+      Students see their own submissions; teachers and TAs see submissions in their courses.`,
+  })
+  @ApiQuery({
+    name: 'ids',
+    description: `Comma-separated submission IDs (max ${MAX_STATUS_IDS_PER_REQUEST})`,
+    example: '1,2,3',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns the grading status of each visible submission.',
+    type: [GradingStatusResponseDto],
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. ids is missing, not numeric, or too long.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized. Authentication is required.',
+    type: ErrorResponseDto,
+  })
+  findGradingStatuses(
+    @Query('ids', new ParseArrayPipe({ items: Number, separator: ',' }))
+    ids: number[],
+    @CurrentUser() user: JwtPayload,
+  ): Promise<GradingStatusResponseDto[]> {
+    if (ids.length > MAX_STATUS_IDS_PER_REQUEST) {
+      throw new BadRequestException(
+        `At most ${MAX_STATUS_IDS_PER_REQUEST} ids can be requested at once`,
+      );
+    }
+    if (ids.some((id) => !Number.isInteger(id) || id <= 0)) {
+      throw new BadRequestException('ids must be positive integers');
+    }
+    return this.submissionsService.getGradingStatuses(ids, user);
+  }
+
+  @Get(':id/status')
+  @ApiOperation({
+    summary: 'Get the grading status of a submission',
+    description: `Meant for polling. Returns the status (QUEUED / RUNNING / AWAITING_REVIEW / GRADED / ERROR),
+      the error reason if grading failed, and timing: time since submission, time spent queued and time spent grading.
+      Stop polling once isFinal is true.`,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns the grading status of the submission.',
+    type: GradingStatusResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized. Authentication is required.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Not Found. The submission does not exist or the user cannot see it.',
+    type: ErrorResponseDto,
+  })
+  findGradingStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<GradingStatusResponseDto> {
+    return this.submissionsService.getGradingStatus(id, user);
+  }
+
+  @Post(':id/regrade')
+  @ApiOperation({
+    summary: 'Re-run the autograder for a submission whose grading failed',
+    description:
+      'Only allowed when the status is ERROR. Queues a new grading job; the student is not charged another attempt.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'The submission has been queued for grading again.',
+    type: SubmissionResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized. Authentication is required.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Forbidden. Only teachers and teaching assistants can re-run grading.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified submission does not exist.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Conflict. The step is not autograded, or the submission is not in the ERROR status.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 503,
+    description: 'Service Unavailable. The grading queue could not be reached.',
+    type: ErrorResponseDto,
+  })
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  regrade(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.submissionsService.regrade(id, user);
   }
 
   @Get(':id')

@@ -24,27 +24,6 @@ export async function getUsers(): Promise<ApiResponse<UserListResponse>> {
   };
 }
 
-export async function getUsersInCourse(courseId: number): Promise<ApiResponse<UserListResponse>> {
-  const { data, error } = await client.GET('/api/users/course/{courseId}', {
-    params: { path: { courseId } },
-  });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: error?.error ?? 'Failed to fetch users in course',
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
-  return {
-    success: true,
-    data,
-    error: null,
-  };
-}
-
 export async function getUserById(id: number): Promise<ApiResponse<UserResponseDto | null>> {
   const { data, error } = await client.GET('/api/users/{id}', {
     params: { path: { id } },

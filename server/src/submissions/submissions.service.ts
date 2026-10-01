@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
@@ -14,7 +15,6 @@ import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionStorageService } from './submission-storage.service';
 import { SolutionService } from './solution.service';
-import { Solution } from './entities/solution.entity';
 import { CoursesService } from '../courses/courses.service';
 import { Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
@@ -22,8 +22,21 @@ import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
+import { StepCompletionService } from './step-completion.service';
+import { createQueuedRun } from '../grading-runs/createQueuedRun';
+import { GradingRun } from '../grading-runs/entities/grading-run.entity';
+import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
 import { Step } from '../steps/entities/step.entity';
+import {
+  FINAL_GRADING_STATUSES,
+  GradingStatusEnum,
+  IN_PROGRESS_GRADING_STATUSES,
+} from './enums/gradingStatus.enum';
+import { GradingStatusResponseDto } from './dto/grading-status-response.dto';
 import { Assignment } from '../assignments/entities/assignment.entity';
+import { Solution } from './entities/solution.entity';
+
+export const MAX_STATUS_IDS_PER_REQUEST = 100;
 
 @Injectable()
 export class SubmissionsService {
@@ -36,7 +49,8 @@ export class SubmissionsService {
     private readonly CoursesService: CoursesService,
     private readonly gradingQueueService: GradingQueueService,
     private readonly assignmentsService: AssignmentsService,
-  ) { }
+    private readonly stepCompletionService: StepCompletionService,
+  ) {}
 
   async create(
     createSubmissionDto: CreateSubmissionDto,
@@ -63,7 +77,7 @@ export class SubmissionsService {
       assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL &&
       userPayload.role !== Role.PLATFORM_ADMIN
     ) {
-      const isUnlocked = await this.isStepUnlocked(
+      const isUnlocked = await this.stepsService.isStepUnlocked(
         userPayload,
         step,
         assignment,
@@ -76,15 +90,14 @@ export class SubmissionsService {
     }
 
     if (userPayload.role !== Role.PLATFORM_ADMIN && step.max_attempts != null) {
-      if (!solution && step.max_attempts <= 0) {
+      const usedAttempts = solution?.attempts ?? 0;
+      if (usedAttempts >= step.max_attempts) {
+        // Shown to the student as-is
+        const maxAttempts = Number(step.max_attempts);
         throw new ConflictException(
-          `Solution for step id ${step.id} and user id ${user.id} has reached the maximum number of attempts`,
-        );
-      }
-
-      if (solution && solution.attempts >= step.max_attempts) {
-        throw new ConflictException(
-          `Solution for step id ${step.id} and user id ${user.id} has reached the maximum number of attempts`,
+          maxAttempts <= 0
+            ? 'This step does not accept submissions.'
+            : `You've used all ${maxAttempts} ${maxAttempts === 1 ? 'attempt' : 'attempts'} for this step.`,
         );
       }
     }
@@ -92,12 +105,12 @@ export class SubmissionsService {
     if (solution && userPayload.role !== Role.PLATFORM_ADMIN) {
       const pendingSubmission = await this.em.findOne(Submission, {
         solution: solution.id,
-        grade: null,
+        status: { $in: IN_PROGRESS_GRADING_STATUSES },
       });
 
       if (pendingSubmission) {
         throw new ConflictException(
-          `A submission for step id ${step.id} is still awaiting grading`,
+          'Your last submission for this step has not been graded yet. Wait for it to finish before submitting again.',
         );
       }
     }
@@ -105,6 +118,15 @@ export class SubmissionsService {
     if (step.gradingType.type === GradingTypeEnum.NONE) {
       throw new ConflictException(
         `Submissions cannot be created for steps with grading type NONE`,
+      );
+    }
+
+    if (
+      step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
+      !step.gradingFileName
+    ) {
+      throw new ConflictException(
+        `No grading file configured for step id ${step.id}`,
       );
     }
 
@@ -124,116 +146,267 @@ export class SubmissionsService {
     }
     solution.attempts = (solution.attempts ?? 0) + 1;
 
+    const isAutograde = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
     const submission = this.em.create(Submission, {
       content,
       solution,
       grade: null,
       feedback_html: '',
+      status: isAutograde
+        ? GradingStatusEnum.QUEUED
+        : GradingStatusEnum.AWAITING_REVIEW,
+      gradingQueuedAt: isAutograde ? new Date() : null,
     });
     this.em.persist([solution, submission]);
     await this.em.flush();
 
-    if (step.gradingType.type === GradingTypeEnum.AUTOGRADE) {
-      if (!step.gradingFileName) {
-        throw new ConflictException(
-          `No grading file configured for step id ${step.id}`,
+    if (isAutograde) {
+      const run = await createQueuedRun(
+        this.em,
+        submission,
+        GradingRunTriggerEnum.SUBMISSION,
+        { graderFileName: step.gradingFileName },
+      );
+      await this.em.flush();
+      try {
+        await this.enqueueGrading(submission, step, run);
+      } catch (err) {
+        // Roll back so the student isn't left with an ungraded submission
+        // that blocks every future attempt.
+        console.error('Failed to queue grading job:', err);
+        solution.attempts -= 1;
+        this.em.remove(run);
+        this.em.remove(submission);
+        await this.em.flush();
+        throw new ServiceUnavailableException(
+          'Grading is currently unavailable. Please try again later.',
         );
       }
-
-      await this.gradingQueueService.queue.add('grading', {
-        type: step.submissionType.type,
-        content,
-        instructorCodeName: step.gradingFileName,
-        submissionId: submission.id,
-      });
     }
 
     return await this.findOne(submission.id, userPayload);
   }
 
-  async findAll(
-    user: JwtPayload,
-    solutionId?: number,
-  ): Promise<Submission[]> {
-    if (user.role === Role.TEACHER) {
-      const qb = this.em
-        .createQueryBuilder(Submission, 's')
-        .join('s.solution', 'sol')
-        .join('sol.step', 'st')
-        .join('st.assignment', 'a')
-        .join('a.course', 'c')
-        .where({ 'c.teacher': user.id });
-      if (solutionId) {
-        qb.andWhere({ 'sol.id': solutionId });
-      }
-      return await this.em.populate(await qb.getResult(), ['solution']);
+  private async enqueueGrading(
+    submission: Submission,
+    step: Step,
+    run: GradingRun,
+  ) {
+    if (!step.gradingFileName) {
+      throw new ConflictException(
+        `No grading file configured for step id ${step.id}`,
+      );
     }
+    const job = await this.gradingQueueService.queue.add('grading', {
+      type: step.submissionType.type,
+      content: submission.content ?? '',
+      instructorCodeName: step.gradingFileName,
+      submissionId: submission.id,
+      runId: run.id,
+    });
+    run.jobId = job.id ?? null;
+    await this.em.flush();
+  }
+
+  /**
+   * Re-run the autograder for a submission whose grading failed.
+   * The student's attempt count is not changed.
+   */
+  async regrade(id: number, user: JwtPayload) {
+    const submission = await this.findOne(id, user);
+    await this.requeueFailedSubmission(submission, user);
+    return await this.findOne(submission.id, user);
+  }
+
+  /**
+   * Queue a new grading run for a submission whose grading failed. The caller must
+   * already have checked that `user` is staff for the submission's course.
+   */
+  async requeueFailedSubmission(submission: Submission, user: JwtPayload) {
+    await this.em.populate(submission, [
+      'solution.step.gradingType',
+      'solution.step.submissionType',
+    ]);
+    const step = submission.solution.step;
+
+    if (step.gradingType.type !== GradingTypeEnum.AUTOGRADE) {
+      throw new ConflictException(
+        `Only submissions for autograded steps can be re-run`,
+      );
+    }
+    if (submission.status !== GradingStatusEnum.ERROR) {
+      throw new ConflictException(
+        `Only submissions whose grading failed can be re-run (current status: ${submission.status})`,
+      );
+    }
+
+    const previous = {
+      status: submission.status,
+      gradingError: submission.gradingError,
+      gradingQueuedAt: submission.gradingQueuedAt,
+      gradingStartedAt: submission.gradingStartedAt,
+      gradingFinishedAt: submission.gradingFinishedAt,
+    };
+    wrap(submission).assign({
+      status: GradingStatusEnum.QUEUED,
+      gradingError: null,
+      gradingQueuedAt: new Date(),
+      gradingStartedAt: null,
+      gradingFinishedAt: null,
+    });
+    const run = await createQueuedRun(
+      this.em,
+      submission,
+      GradingRunTriggerEnum.REGRADE,
+      { graderFileName: step.gradingFileName, requestedByUserId: user.id },
+    );
+    await this.em.flush();
+
+    try {
+      await this.enqueueGrading(submission, step, run);
+    } catch (err) {
+      console.error('Failed to queue re-grade job:', err);
+      this.em.remove(run);
+      wrap(submission).assign(previous);
+      await this.em.flush();
+      if (err instanceof ConflictException) {
+        throw err;
+      }
+      throw new ServiceUnavailableException(
+        'Grading is currently unavailable. Please try again later.',
+      );
+    }
+  }
+
+  /**
+   * Submissions the user may see the grading status of: their own, any in a
+   * course they teach, or any in a course they TA.
+   */
+  private statusVisibleSubmissionsQuery(user: JwtPayload) {
     const qb = this.em
       .createQueryBuilder(Submission, 's')
       .join('s.solution', 'sol')
       .join('sol.step', 'st')
       .join('st.assignment', 'a')
-      .join('a.course', 'c')
-      .join('c.memberships', 'cm', { user: user.id })
-      .where({
-        $or: [
-          { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-          { 'a.visableToStudents': true },
-        ],
-      });
+      .join('a.course', 'c');
 
-    if (solutionId) {
-      qb.andWhere({ 'sol.id': solutionId });
+    if (user.role === Role.PLATFORM_ADMIN) {
+      return qb;
     }
-    return await this.em.populate(await qb.getResult(), ['solution']);
+    if (user.role === Role.TEACHER) {
+      return qb.where({ 'c.teacher': user.id });
+    }
+    return qb
+      .leftJoin('c.memberships', 'cm', {
+        user: user.id,
+        role: CourseMembershipRole.TEACHING_ASSISTANT,
+      })
+      .where({
+        $or: [{ 'sol.user': user.id }, { 'cm.id': { $ne: null } }],
+      });
   }
 
-  async findOne(id: number, user: JwtPayload) {
-    let submission: Submission | null = null;
-    if (user.role === Role.TEACHER) {
-      const qb = this.em
-        .createQueryBuilder(Submission, 's')
-        .join('s.solution', 'sol')
-        .join('sol.step', 'st')
-        .join('st.assignment', 'a')
-        .join('a.course', 'c')
-        .where({ 's.id': id, 'c.teacher': user.id });
-      submission = await qb.getSingleResult();
-    } else {
-      const qb = this.em
-        .createQueryBuilder(Submission, 's')
-        .join('s.solution', 'sol')
-        .join('sol.step', 'st')
-        .join('st.assignment', 'a')
-        .join('a.course', 'c')
-        .join('c.memberships', 'cm', { user: user.id })
-        .where({ 's.id': id })
-        .andWhere({
-          $or: [
-            { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-            { 'a.visableToStudents': true },
-          ],
-        });
-      submission = await qb.getSingleResult();
+  async getGradingStatus(
+    id: number,
+    user: JwtPayload,
+  ): Promise<GradingStatusResponseDto> {
+    const submission = await this.statusVisibleSubmissionsQuery(user)
+      .andWhere({ 's.id': id })
+      .getSingleResult();
+    if (!submission) {
+      throw new NotFoundException(`Submission with id ${id} not found`);
     }
+    return this.toGradingStatus(submission, new Date());
+  }
+
+  /** Batch lookup for polling many submissions at once. Unknown or hidden ids are left out. */
+  async getGradingStatuses(
+    ids: number[],
+    user: JwtPayload,
+  ): Promise<GradingStatusResponseDto[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const submissions = await this.statusVisibleSubmissionsQuery(user)
+      .andWhere({ 's.id': { $in: ids } })
+      .orderBy({ 's.id': 'asc' })
+      .getResult();
+    const now = new Date();
+    return submissions.map((s) => this.toGradingStatus(s, now));
+  }
+
+  private toGradingStatus(
+    submission: Submission,
+    now: Date,
+  ): GradingStatusResponseDto {
+    const submittedAt = submission.createdAt ?? now;
+    const queuedAt = submission.gradingQueuedAt ?? null;
+    const startedAt = submission.gradingStartedAt ?? null;
+    const finishedAt = submission.gradingFinishedAt ?? null;
+    const msBetween = (from: Date, to: Date) =>
+      Math.max(0, to.getTime() - from.getTime());
+
+    return {
+      submissionId: submission.id,
+      status: submission.status,
+      isFinal: FINAL_GRADING_STATUSES.includes(submission.status),
+      grade: submission.grade ?? null,
+      errorReason:
+        submission.status === GradingStatusEnum.ERROR
+          ? (submission.gradingError ?? null)
+          : null,
+      submittedAt,
+      queuedAt,
+      startedAt,
+      finishedAt,
+      serverTime: now,
+      sinceSubmissionMs: msBetween(submittedAt, now),
+      queueWaitMs: queuedAt
+        ? msBetween(queuedAt, startedAt ?? finishedAt ?? now)
+        : null,
+      gradingDurationMs: startedAt
+        ? msBetween(startedAt, finishedAt ?? now)
+        : null,
+    };
+  }
+
+  /**
+   * Submissions the user may open: any in a course they teach or TA, and otherwise only
+   * their own, on assignments that are published.
+   */
+  private visibleSubmissionsQuery(user: JwtPayload) {
+    const qb = this.em
+      .createQueryBuilder(Submission, 's')
+      .join('s.solution', 'sol')
+      .join('sol.step', 'st')
+      .join('st.assignment', 'a')
+      .join('a.course', 'c');
+
+    if (user.role === Role.TEACHER) {
+      return qb.where({ 'c.teacher': user.id });
+    }
+    return qb.join('c.memberships', 'cm', { user: user.id }).where({
+      $or: [
+        { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
+        { 'a.visableToStudents': true, 'sol.user': user.id },
+      ],
+    });
+  }
+
+  async findAll(user: JwtPayload): Promise<Submission[]> {
+    const submissions = await this.visibleSubmissionsQuery(user).getResult();
+    return await this.em.populate(submissions, ['solution']);
+  }
+
+  async findOne(id: number, user: JwtPayload): Promise<Submission> {
+    const submission = await this.visibleSubmissionsQuery(user)
+      .andWhere({ 's.id': id })
+      .getSingleResult();
 
     if (!submission) {
       throw new NotFoundException(`Submission with id ${id} not found`);
     }
     return await this.em.populate(submission, ['solution']);
-  }
-
-  async findByStepId(step_id: number, user_id: number) {
-    const solution = await this.solutionService.findByStepIdAndUserId(
-      step_id,
-      user_id,
-    );
-    if (!solution) {
-      throw new NotFoundException(
-        `Solution for step id ${step_id} and user id ${user_id} not found`,
-      );
-    }
-    return solution;
   }
 
   async update(
@@ -242,11 +415,29 @@ export class SubmissionsService {
     user: JwtPayload,
   ) {
     const submission = await this.findOne(id, user);
-    wrap(submission).assign(updateSubmissionDto);
+    if (
+      submission.status === GradingStatusEnum.QUEUED ||
+      submission.status === GradingStatusEnum.RUNNING
+    ) {
+      throw new ConflictException(
+        `Submission with id ${id} is currently being autograded`,
+      );
+    }
+    const { grade, feedback_html } = updateSubmissionDto;
+    wrap(submission).assign({
+      grade,
+      // Grading without feedback keeps whatever feedback is already there
+      ...(feedback_html !== undefined && { feedback_html }),
+      status: GradingStatusEnum.GRADED,
+      gradingError: null,
+      gradingFinishedAt: new Date(),
+    });
     await this.em.flush();
 
     // After manual grading, evaluate step completion
-    await this.evaluateStepCompletion(submission.solution);
+    await this.stepCompletionService.evaluateStepCompletion(
+      submission.solution,
+    );
 
     return submission;
   }
@@ -284,7 +475,7 @@ export class SubmissionsService {
 
     const isCheckoffStep =
       stepEntity.completionCriterion ===
-      StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
+        StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
       stepEntity.gradingType?.type === GradingTypeEnum.CHECKOFF;
 
     if (!isCheckoffStep) {
@@ -298,17 +489,25 @@ export class SubmissionsService {
       wrap(submission).assign({
         grade: stepEntity.points,
         feedback_html: checkoffDto.feedback_html ?? '',
+        status: GradingStatusEnum.GRADED,
+        gradingError: null,
+        gradingFinishedAt: new Date(),
       });
     } else {
       // Un-approve: remove the grade so the step goes back to incomplete
       wrap(submission).assign({
         grade: null,
         feedback_html: '',
+        status: GradingStatusEnum.AWAITING_REVIEW,
+        gradingError: null,
+        gradingFinishedAt: null,
       });
     }
 
     await this.em.flush();
-    await this.evaluateStepCompletion(submission.solution);
+    await this.stepCompletionService.evaluateStepCompletion(
+      submission.solution,
+    );
 
     return await this.em.populate(submission, ['solution']);
   }

@@ -25,6 +25,16 @@ export default function TeacherStepGradingPage() {
       gradeDrafts={grading.gradeDrafts}
       savingSubIds={grading.savingSubIds}
       saveSuccessIds={grading.saveSuccessIds}
+      gradingTimelines={grading.gradingTimelines}
+      gradingClockOffsetMs={grading.gradingClockOffsetMs}
+      regradingSubIds={grading.regradingSubIds}
+      regradeErrors={grading.regradeErrors}
+      onRegrade={grading.onRegrade}
+      gradingRunsHref={
+        grading.step?.gradingType?.type === "AUTOGRADE"
+          ? `/teacher/courses/${courseId}/assignments/${assignmentId}/grading-runs?stepId=${stepId}`
+          : undefined
+      }
       onDraftChange={grading.onDraftChange}
       onSaveGrade={grading.onSaveGrade}
       onCheckoff={grading.onCheckoff}

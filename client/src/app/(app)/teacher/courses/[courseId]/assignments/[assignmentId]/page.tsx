@@ -26,7 +26,7 @@ function TeacherAssignmentPageContent() {
     expandStep,
     reload,
   } = useAssignmentSteps(assignmentId);
-  const submission = useStepSubmissions(assignmentId, assignment, setSteps, reload);
+  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
   const editing = useStepEditing(setSteps, expandStep);
 
   // Create Step Modal State
@@ -77,6 +77,7 @@ function TeacherAssignmentPageContent() {
       onToggleStep={(step) => toggleStep(step, true, editing.handleStepCollapsed)}
       submission={submission}
       onGradeStep={handleGradeStep}
+      gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
       isPublishing={isPublishing}
       onTogglePublish={handleTogglePublish}
       isEditMode={editing.isEditMode}
@@ -90,6 +91,7 @@ function TeacherAssignmentPageContent() {
       onEditHtmlFileUpload={editing.handleEditHtmlFileUpload}
       onCancelEditStep={editing.handleCancelEditStep}
       onSaveStep={editing.handleSaveStep}
+      graderConfigOptions={editing.graderConfigOptions}
       onOpenCreateStep={() => setIsCreateStepModalOpen(true)}
       createStepModal={
         <CreateStepModalContainer

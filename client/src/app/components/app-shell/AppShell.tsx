@@ -56,6 +56,18 @@ export function AppShell({
     pathname === "/dashboard" ||
     pathname.endsWith("/dashboard");
 
+  // Grading runs: teachers see their courses; TAs see the courses they TA
+  const gradingRunsHref = isTeacherUser
+    ? "/teacher/grading-runs"
+    : userCourses.some((c) => c.role === "ta")
+    ? "/ta/grading-runs"
+    : null;
+  const isGradingRuns = pathname.includes("/grading-runs");
+  // Grader configs are for teachers (and platform admins) only
+  const graderConfigsHref = isTeacherUser ? "/teacher/grader-configs" : null;
+  const isGraderConfigs = pathname.startsWith("/teacher/grader-configs");
+  const runIdMatch = pathname.match(/\/grading-runs\/(\d+)/);
+
   const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
   const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
 
@@ -131,7 +143,9 @@ export function AppShell({
                       {currentAssignmentInfo?.title ?? "Assignment"}
                     </Link>
                     <span className={styles.breadcrumbSeparator}> &gt; </span>
-                    <span className={styles.breadcrumbCurrent}>Grading</span>
+                    <span className={styles.breadcrumbCurrent}>
+                      {isGradingRuns ? "Grading runs" : "Grading"}
+                    </span>
                   </>
                 ) : (
                   <span className={styles.breadcrumbCurrent}>
@@ -168,9 +182,37 @@ export function AppShell({
                   Dashboard
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
-                <span className={styles.breadcrumbCurrent}>
-                  {pathname.split("/").filter(Boolean).pop() ?? ""}
-                </span>
+                {isGraderConfigs && graderConfigsHref ? (
+                  pathname === graderConfigsHref ? (
+                    <span className={styles.breadcrumbCurrent}>Grader configs</span>
+                  ) : (
+                    <>
+                      <Link href={graderConfigsHref} className={styles.breadcrumbLink}>
+                        Grader configs
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbCurrent}>
+                        {pathname.endsWith("/new") ? "New config" : "Config"}
+                      </span>
+                    </>
+                  )
+                ) : isGradingRuns && gradingRunsHref ? (
+                  runIdMatch ? (
+                    <>
+                      <Link href={gradingRunsHref} className={styles.breadcrumbLink}>
+                        Grading runs
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbCurrent}>Run #{runIdMatch[1]}</span>
+                    </>
+                  ) : (
+                    <span className={styles.breadcrumbCurrent}>Grading runs</span>
+                  )
+                ) : (
+                  <span className={styles.breadcrumbCurrent}>
+                    {pathname.split("/").filter(Boolean).pop() ?? ""}
+                  </span>
+                )}
               </>
             )}
           </nav>
@@ -199,6 +241,25 @@ export function AppShell({
           >
             Dashboard
           </Link>
+          {gradingRunsHref && (
+            <Link
+              href={gradingRunsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isGradingRuns && !activeAssignmentId ? styles.navItemActive : ""
+                }`}
+            >
+              Grading runs
+            </Link>
+          )}
+          {graderConfigsHref && (
+            <Link
+              href={graderConfigsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isGraderConfigs ? styles.navItemActive : ""}`}
+            >
+              Grader configs
+            </Link>
+          )}
           <div className={styles.coursesGroup}>
             <button
               type="button"

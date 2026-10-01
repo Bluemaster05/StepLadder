@@ -1,0 +1,527 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import type { GradingHealthDto, GradingRunsSummaryDto } from '@/lib/api/grading-runs.api';
+import { formatDuration, useNow } from '@/app/components/grading-status';
+import { RunStatusPill } from './RunStatusPill';
+import {
+  DEFAULT_RUN_FILTERS,
+  RUN_RANGE_LABELS,
+  RUN_RANGE_OPTIONS,
+  RUN_STATUS_LABELS,
+  RUN_STATUS_OPTIONS,
+  RUN_TRIGGER_LABELS,
+  RUN_TRIGGER_OPTIONS,
+  formatDateTime,
+  formatRelativeTime,
+  formatScore,
+  isRunActive,
+  liveRunTimings,
+  type GradingRunListItemDto,
+  type GradingRunsFilters,
+  type GradingStatus,
+  type RunFilterOptions,
+  type RunTimeRange,
+} from './types';
+import styles from './grading-runs.module.css';
+
+const SEARCH_DEBOUNCE_MS = 400;
+
+export interface GradingRunsViewProps {
+  title: string;
+  subtitle?: string;
+  backLink?: { href: string; label: string } | null;
+  /** Course and assignment come from the route, so their dropdowns are hidden. */
+  fixedScope: boolean;
+  filters: GradingRunsFilters;
+  filterOptions: RunFilterOptions;
+  onFiltersChange: (next: GradingRunsFilters) => void;
+  health: GradingHealthDto | null;
+  summary: GradingRunsSummaryDto | null;
+  runs: GradingRunListItemDto[];
+  loading: boolean;
+  error: string | null;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
+  lastUpdatedAt: number | null;
+  runHref: (runId: number) => string;
+  onRerunFailedStep: (stepId: number) => void;
+  rerunningStepId: number | null;
+  rerunMessage: string | null;
+}
+
+function HealthStrip({
+  health,
+  lastUpdatedAt,
+  nowMs,
+}: {
+  health: GradingHealthDto | null;
+  lastUpdatedAt: number | null;
+  nowMs: number;
+}) {
+  if (!health) return null;
+  const active = health.queued + health.running > 0;
+  const workers = health.workersOnline;
+
+  return (
+    <div className={styles.healthStrip} role="status">
+      <span className={styles.healthItem}>
+        {workers === null ? (
+          <span className={styles.healthDown}>Can&apos;t reach the grading queue</span>
+        ) : workers === 0 ? (
+          <span className={styles.healthDown}>No grading workers online</span>
+        ) : (
+          <span>
+            {workers} grading worker{workers === 1 ? '' : 's'} online
+          </span>
+        )}
+      </span>
+      <span className={styles.healthItem}>
+        {health.queued} queued
+        {health.oldestQueuedAt &&
+          ` (oldest waiting ${formatDuration(nowMs - new Date(health.oldestQueuedAt).getTime())})`}
+      </span>
+      <span className={styles.healthItem}>{health.running} running</span>
+      {lastUpdatedAt !== null && (
+        <span className={styles.healthMeta}>
+          Updated {formatRelativeTime(new Date(lastUpdatedAt).toISOString(), nowMs)}
+          {active ? ' · live' : ''}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function GradingRunsView({
+  title,
+  subtitle,
+  backLink,
+  fixedScope,
+  filters,
+  filterOptions,
+  onFiltersChange,
+  health,
+  summary,
+  runs,
+  loading,
+  error,
+  hasMore,
+  loadingMore,
+  onLoadMore,
+  lastUpdatedAt,
+  runHref,
+  onRerunFailedStep,
+  rerunningStepId,
+  rerunMessage,
+}: GradingRunsViewProps) {
+  // UI-only: the search box draft and which step's bulk re-run is awaiting confirmation
+  const [studentDraft, setStudentDraft] = useState(filters.student);
+  const [confirmStepId, setConfirmStepId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (studentDraft === filters.student) return;
+    const id = setTimeout(
+      () => onFiltersChange({ ...filters, student: studentDraft }),
+      SEARCH_DEBOUNCE_MS
+    );
+    return () => clearTimeout(id);
+  }, [studentDraft, filters, onFiltersChange]);
+
+  const anyActive =
+    runs.some((r) => isRunActive(r.status)) ||
+    (health !== null && health.queued + health.running > 0);
+  const now = useNow(anyActive || lastUpdatedAt !== null);
+
+  const set = (patch: Partial<GradingRunsFilters>) => onFiltersChange({ ...filters, ...patch });
+  const toggleStatus = (status: GradingStatus) =>
+    set({ status: filters.status === status ? null : status });
+
+  const isFiltered =
+    filters.stepId !== null ||
+    filters.status !== null ||
+    filters.trigger !== null ||
+    filters.range !== DEFAULT_RUN_FILTERS.range ||
+    filters.student !== '' ||
+    !filters.includeStaff ||
+    (!fixedScope && (filters.courseId !== null || filters.assignmentId !== null));
+
+  const counts = summary?.counts;
+  const counters: { status: GradingStatus; label: string; value: number | undefined }[] = [
+    { status: 'QUEUED', label: 'Queued', value: counts?.queued },
+    { status: 'RUNNING', label: 'Running', value: counts?.running },
+    { status: 'GRADED', label: 'Graded', value: counts?.graded },
+    { status: 'ERROR', label: 'Failed', value: counts?.error },
+  ];
+
+  return (
+    <div className={styles.container}>
+      {backLink && (
+        <Link href={backLink.href} className={styles.backLink}>
+          <span aria-hidden="true">←</span> {backLink.label}
+        </Link>
+      )}
+
+      <div className={styles.titleWrapper}>
+        <div className={styles.titleRow}>
+          <h1 className={styles.title}>{title}</h1>
+          <div className={styles.titleLine} aria-hidden="true" />
+        </div>
+        {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+      </div>
+
+      <HealthStrip health={health} lastUpdatedAt={lastUpdatedAt} nowMs={now} />
+
+      {error && (
+        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
+          {error}
+        </div>
+      )}
+
+      <div className={styles.counters}>
+        {counters.map((c) => (
+          <button
+            key={c.status}
+            type="button"
+            className={`${styles.counter} ${filters.status === c.status ? styles.counterActive : ''}`}
+            onClick={() => toggleStatus(c.status)}
+            aria-pressed={filters.status === c.status}
+            title={`Show only ${c.label.toLowerCase()} runs`}
+          >
+            <span className={styles.counterValue}>{c.value ?? '–'}</span>
+            <span className={styles.counterLabel}>{c.label}</span>
+          </button>
+        ))}
+        <div className={styles.counter}>
+          <span className={styles.counterValue}>
+            {summary?.medianQueueWaitMs != null ? formatDuration(summary.medianQueueWaitMs) : '–'}
+          </span>
+          <span className={styles.counterLabel}>Median wait</span>
+        </div>
+        <div className={styles.counter}>
+          <span className={styles.counterValue}>
+            {summary?.medianDurationMs != null ? formatDuration(summary.medianDurationMs) : '–'}
+          </span>
+          <span className={styles.counterLabel}>Median grading time</span>
+        </div>
+      </div>
+
+      {summary && summary.failingSteps.length > 0 && (
+        <section className={styles.section} aria-labelledby="failing-steps-title">
+          <h2 id="failing-steps-title" className={styles.sectionTitle}>
+            Failing steps
+          </h2>
+          <div className={styles.failingList}>
+            {summary.failingSteps.map((step) => {
+              const rate = Math.round((step.failedRuns / step.totalRuns) * 100);
+              const confirming = confirmStepId === step.stepId;
+              return (
+                <div key={step.stepId} className={styles.failingRow}>
+                  <div className={styles.failingText}>
+                    <span className={styles.failingWhere}>
+                      {fixedScope
+                        ? `Step ${step.stepOrder}`
+                        : `${step.courseTitle} › ${step.assignmentTitle} › Step ${step.stepOrder}`}
+                    </span>
+                    <span>
+                      <span className={styles.failingRate}>
+                        {step.failedRuns} of {step.totalRuns} runs failed ({rate}%)
+                      </span>
+                      {step.topError && (
+                        <span className={styles.failingError}> · most often: {step.topError}</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className={styles.failingActions}>
+                    <button
+                      type="button"
+                      className={styles.button}
+                      onClick={() => set({ stepId: step.stepId, status: 'ERROR' })}
+                    >
+                      Show failed runs
+                    </button>
+                    {confirming ? (
+                      <>
+                        <button
+                          type="button"
+                          className={`${styles.button} ${styles.buttonPrimary}`}
+                          disabled={rerunningStepId === step.stepId}
+                          onClick={() => {
+                            setConfirmStepId(null);
+                            onRerunFailedStep(step.stepId);
+                          }}
+                        >
+                          Re-run every failed submission
+                        </button>
+                        <button type="button" className={styles.button} onClick={() => setConfirmStepId(null)}>
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.button}
+                        disabled={rerunningStepId === step.stepId}
+                        onClick={() => setConfirmStepId(step.stepId)}
+                        title="After fixing the grader, grade every failed submission on this step again"
+                      >
+                        {rerunningStepId === step.stepId ? 'Re-queuing...' : 'Re-run failed'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {rerunMessage && (
+            <p className={styles.notice} role="status">
+              {rerunMessage}
+            </p>
+          )}
+        </section>
+      )}
+
+      <section aria-labelledby="runs-title">
+        <h2 id="runs-title" className={styles.sectionTitle}>
+          Runs
+        </h2>
+
+        <div className={styles.filters}>
+          {!fixedScope && (
+            <>
+              <label className={styles.field}>
+                Course
+                <select
+                  className={styles.select}
+                  value={filters.courseId ?? ''}
+                  onChange={(e) =>
+                    set({
+                      courseId: e.target.value ? Number(e.target.value) : null,
+                      assignmentId: null,
+                      stepId: null,
+                    })
+                  }
+                >
+                  <option value="">All courses</option>
+                  {filterOptions.courses.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.field}>
+                Assignment
+                <select
+                  className={styles.select}
+                  value={filters.assignmentId ?? ''}
+                  disabled={filters.courseId === null}
+                  onChange={(e) =>
+                    set({ assignmentId: e.target.value ? Number(e.target.value) : null, stepId: null })
+                  }
+                >
+                  <option value="">All assignments</option>
+                  {filterOptions.assignments.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          <label className={styles.field}>
+            Step
+            <select
+              className={styles.select}
+              value={filters.stepId ?? ''}
+              disabled={filters.assignmentId === null}
+              onChange={(e) => set({ stepId: e.target.value ? Number(e.target.value) : null })}
+            >
+              <option value="">All steps</option>
+              {filterOptions.steps.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.field}>
+            Status
+            <select
+              className={styles.select}
+              value={filters.status ?? ''}
+              onChange={(e) =>
+                set({ status: RUN_STATUS_OPTIONS.find((s) => s === e.target.value) ?? null })
+              }
+            >
+              <option value="">Any status</option>
+              {RUN_STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {RUN_STATUS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.field}>
+            Trigger
+            <select
+              className={styles.select}
+              value={filters.trigger ?? ''}
+              onChange={(e) =>
+                set({ trigger: RUN_TRIGGER_OPTIONS.find((t) => t === e.target.value) ?? null })
+              }
+            >
+              <option value="">Any trigger</option>
+              {RUN_TRIGGER_OPTIONS.map((t) => (
+                <option key={t} value={t}>
+                  {RUN_TRIGGER_LABELS[t]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.field}>
+            Time
+            <select
+              className={styles.select}
+              value={filters.range}
+              onChange={(e) =>
+                set({
+                  range:
+                    RUN_RANGE_OPTIONS.find((r): r is RunTimeRange => r === e.target.value) ??
+                    DEFAULT_RUN_FILTERS.range,
+                })
+              }
+            >
+              {RUN_RANGE_OPTIONS.map((r) => (
+                <option key={r} value={r}>
+                  {RUN_RANGE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.field}>
+            Student
+            <input
+              type="search"
+              className={styles.input}
+              placeholder="Search by email"
+              value={studentDraft}
+              onChange={(e) => setStudentDraft(e.target.value)}
+            />
+          </label>
+          <label className={styles.checkboxField}>
+            <input
+              type="checkbox"
+              checked={filters.includeStaff}
+              onChange={(e) => set({ includeStaff: e.target.checked })}
+            />
+            Include staff submissions
+          </label>
+          {isFiltered && (
+            <button
+              type="button"
+              className={styles.clearFilters}
+              onClick={() => {
+                setStudentDraft('');
+                onFiltersChange({
+                  ...DEFAULT_RUN_FILTERS,
+                  courseId: fixedScope ? filters.courseId : null,
+                  assignmentId: fixedScope ? filters.assignmentId : null,
+                });
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+
+        {loading && runs.length === 0 ? (
+          <div className={styles.loadingState}>Loading grading runs...</div>
+        ) : runs.length === 0 ? (
+          <div className={styles.emptyState}>
+            {isFiltered ? 'No runs match these filters.' : 'No grading runs in this time range yet.'}
+          </div>
+        ) : (
+          <div className={styles.tableWrapper}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Run</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Student</th>
+                  <th scope="col">Step</th>
+                  <th scope="col">Queued</th>
+                  <th scope="col">Wait</th>
+                  <th scope="col">Grading time</th>
+                  <th scope="col">Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((run) => {
+                  const timings = liveRunTimings(run, now);
+                  const score = formatScore(run.finalScore, run.stepPoints);
+                  return (
+                    <tr key={run.id}>
+                      <td>
+                        <Link href={runHref(run.id)} className={styles.rowLink}>
+                          <span className={styles.cellMain}>#{run.id}</span>
+                        </Link>
+                        <span className={styles.cellSub}>
+                          {RUN_TRIGGER_LABELS[run.trigger]}
+                          {run.runNumber > 1 ? ` · run ${run.runNumber}` : ''}
+                        </span>
+                      </td>
+                      <td>
+                        <RunStatusPill status={run.status} />
+                      </td>
+                      <td>
+                        <span className={styles.cellMain}>
+                          {run.studentEmail}
+                          {run.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={styles.cellMain}>Step {run.stepOrder}</span>
+                        {!fixedScope && (
+                          <span className={styles.cellSub}>
+                            {run.courseTitle} › {run.assignmentTitle}
+                          </span>
+                        )}
+                        {run.graderChanged && <span className={styles.cellSub}>older grader</span>}
+                      </td>
+                      <td>
+                        <span className={styles.cellMain}>{formatRelativeTime(run.queuedAt, now)}</span>
+                        <span className={styles.cellSub}>{formatDateTime(run.queuedAt)}</span>
+                      </td>
+                      <td>{formatDuration(timings.queueWaitMs)}</td>
+                      <td>{timings.durationMs === null ? '–' : formatDuration(timings.durationMs)}</td>
+                      <td>
+                        {run.status === 'ERROR' ? (
+                          <span className={styles.cellError}>{run.errorReason ?? 'Failed'}</span>
+                        ) : score ? (
+                          <span>{score}</span>
+                        ) : (
+                          <span className={styles.cellSub}>–</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {hasMore && (
+          <div className={styles.loadMore}>
+            <button type="button" className={styles.button} onClick={onLoadMore} disabled={loadingMore}>
+              {loadingMore ? 'Loading...' : 'Load more runs'}
+            </button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

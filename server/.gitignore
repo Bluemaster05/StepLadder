@@ -1,5 +1,10 @@
 # compiled output
 /dist
+/dist-worker
+
+# Uploaded submissions and grading files (see src/common/functions/storagePaths.ts)
+/storage
+/storage-test
 /node_modules
 /build
 

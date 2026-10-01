@@ -1,0 +1,536 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { EntityManager } from '@mikro-orm/postgresql';
+import { promises as fs } from 'fs';
+import path from 'path';
+import { JwtPayload } from '../common/types/JwtPayload.interface';
+import { Role } from '../users/enums/role.enum';
+import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
+import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
+import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { Submission } from '../submissions/entities/submission.entity';
+import { SubmissionsService } from '../submissions/submissions.service';
+import { GradingQueueService } from '../submissions/grading-queue.service';
+import {
+  getGradingFilesDir,
+  getSubmissionsDir,
+} from '../common/functions/storagePaths';
+import { GradingRun } from './entities/grading-run.entity';
+import { GradingRunTriggerEnum } from './enums/gradingRunTrigger.enum';
+import { GradingRunPhaseEnum } from './enums/gradingRunPhase.enum';
+import {
+  GradingRunsFilterQueryDto,
+  GradingRunsListQueryDto,
+  GradingRunsScopeQueryDto,
+} from './dto/grading-runs-query.dto';
+import {
+  GradingHealthDto,
+  GradingRunDetailDto,
+  GradingRunListItemDto,
+  GradingRunListResponseDto,
+  GradingRunsSummaryDto,
+  RerunFailedResponseDto,
+} from './dto/grading-run.dto';
+
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_SUBMISSION_TEXT_CHARS = 64 * 1024;
+
+// Joins from a run to everything the views show and scoping needs
+const RUN_JOINS = `
+  from "grading_run" r
+  join "submission" s on s."id" = r."submission_id"
+  join "solution" sol on sol."id" = s."solution_id"
+  join "user" u on u."id" = sol."user_id"
+  join "step" st on st."id" = sol."step_id"
+  join "assignment" a on a."id" = st."assignment_id"
+  join "course" c on c."id" = a."course_id"`;
+
+// The submitting user is the course's teacher or one of its TAs
+const IS_STAFF_SUBMISSION = `(sol."user_id" = c."teacher_id" or exists (
+  select 1 from "course_membership" m2
+  where m2."course_id" = c."id" and m2."user_id" = sol."user_id" and m2."role" = '${CourseMembershipRole.TEACHING_ASSISTANT}'))`;
+
+const LIST_COLUMNS = `
+  r."id", r."run_number", r."trigger", r."status", r."queued_at", r."started_at", r."finished_at",
+  r."final_score", r."exit_code", r."timed_out", r."phase", r."error_reason", r."grader_file_name",
+  st."grading_file_name" as "current_grader_file_name",
+  s."id" as "submission_id", u."id" as "student_id", u."email" as "student_email",
+  c."id" as "course_id", c."title" as "course_title", c."teacher_id" as "course_teacher_id",
+  a."id" as "assignment_id", a."title" as "assignment_title",
+  st."id" as "step_id", st."order" as "step_order", st."points" as "step_points",
+  ${IS_STAFF_SUBMISSION} as "is_staff_submission"`;
+
+interface SqlWhere {
+  sql: string;
+  params: unknown[];
+}
+
+interface ListRow {
+  id: number;
+  run_number: number;
+  trigger: GradingRunTriggerEnum;
+  status: GradingStatusEnum;
+  queued_at: Date | string;
+  started_at: Date | string | null;
+  finished_at: Date | string | null;
+  final_score: number | null;
+  exit_code: number | null;
+  timed_out: boolean;
+  phase: GradingRunPhaseEnum | null;
+  error_reason: string | null;
+  grader_file_name: string | null;
+  current_grader_file_name: string | null;
+  submission_id: number;
+  student_id: number;
+  student_email: string;
+  course_id: number;
+  course_title: string;
+  course_teacher_id: number;
+  assignment_id: number;
+  assignment_title: string;
+  step_id: number;
+  step_order: number;
+  step_points: number;
+  is_staff_submission: boolean;
+}
+
+// Raw SQL may return timestamps as Date objects or as strings, depending on the driver
+function toDate(value: unknown): Date | null {
+  if (value === null || value === undefined) return null;
+  if (!(value instanceof Date) && typeof value !== 'string') return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function msBetween(from: Date, to: Date): number {
+  return Math.max(0, to.getTime() - from.getTime());
+}
+
+function toNumber(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Read-side of grading runs for teachers and TAs: the runs table, summary, queue health,
+ * one run's detail and logs, and downloading the files a run used. Runs are only visible
+ * in courses the user teaches or TAs; students get 403.
+ */
+@Injectable()
+export class GradingRunsService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly submissionsService: SubmissionsService,
+    private readonly gradingQueueService: GradingQueueService,
+  ) {}
+
+  /** Teachers and platform admins, or anyone who TAs at least one course. */
+  private async requireStaff(user: JwtPayload) {
+    if (user.role === Role.TEACHER || user.role === Role.PLATFORM_ADMIN) {
+      return;
+    }
+    const rows = await this.em.execute<{ n: number }[]>(
+      `select count(*)::int as "n" from "course_membership" where "user_id" = ? and "role" = ?`,
+      [user.id, CourseMembershipRole.TEACHING_ASSISTANT],
+    );
+    if (!rows[0] || rows[0].n === 0) {
+      throw new ForbiddenException(
+        'Only teachers and TAs can view grading runs',
+      );
+    }
+  }
+
+  /** Courses the user may see runs for. Uses table alias c. */
+  private accessWhere(user: JwtPayload): SqlWhere {
+    if (user.role === Role.PLATFORM_ADMIN) {
+      return { sql: 'true', params: [] };
+    }
+    return {
+      sql: `(c."teacher_id" = ? or exists (
+        select 1 from "course_membership" m
+        where m."course_id" = c."id" and m."user_id" = ? and m."role" = ?))`,
+      params: [user.id, user.id, CourseMembershipRole.TEACHING_ASSISTANT],
+    };
+  }
+
+  private buildWhere(
+    user: JwtPayload,
+    scope: GradingRunsScopeQueryDto,
+    filters: GradingRunsFilterQueryDto = {},
+  ): SqlWhere {
+    const access = this.accessWhere(user);
+    const clauses = [access.sql];
+    const params = [...access.params];
+    const add = (sql: string, ...values: unknown[]) => {
+      clauses.push(sql);
+      params.push(...values);
+    };
+
+    if (scope.courseId) add('c."id" = ?', scope.courseId);
+    if (scope.assignmentId) add('a."id" = ?', scope.assignmentId);
+    if (scope.stepId) add('st."id" = ?', scope.stepId);
+    if (scope.includeStaff === false) add(`not ${IS_STAFF_SUBMISSION}`);
+    if (filters.status) add('r."status" = ?', filters.status);
+    if (filters.trigger) add('r."trigger" = ?', filters.trigger);
+    if (filters.from) add('r."queued_at" >= ?', filters.from);
+    if (filters.to) add('r."queued_at" < ?', filters.to);
+    if (filters.student) {
+      const escaped = filters.student.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+      add(`u."email" ilike ?`, `%${escaped}%`);
+    }
+
+    return { sql: clauses.join(' and '), params };
+  }
+
+  private toListItem(row: ListRow, now: Date): GradingRunListItemDto {
+    const queuedAt = toDate(row.queued_at) ?? now;
+    const startedAt = toDate(row.started_at);
+    const finishedAt = toDate(row.finished_at);
+    return {
+      id: row.id,
+      runNumber: row.run_number,
+      trigger: row.trigger,
+      status: row.status,
+      queuedAt: queuedAt.toISOString(),
+      startedAt: startedAt?.toISOString() ?? null,
+      finishedAt: finishedAt?.toISOString() ?? null,
+      queueWaitMs: msBetween(queuedAt, startedAt ?? finishedAt ?? now),
+      durationMs: startedAt ? msBetween(startedAt, finishedAt ?? now) : null,
+      finalScore: toNumber(row.final_score),
+      exitCode: row.exit_code,
+      timedOut: row.timed_out,
+      phase: row.phase,
+      errorReason: row.error_reason,
+      graderChanged:
+        row.grader_file_name !== null &&
+        row.grader_file_name !== row.current_grader_file_name,
+      isStaffSubmission: row.is_staff_submission,
+      submissionId: row.submission_id,
+      studentId: row.student_id,
+      studentEmail: row.student_email,
+      courseId: row.course_id,
+      courseTitle: row.course_title,
+      assignmentId: row.assignment_id,
+      assignmentTitle: row.assignment_title,
+      stepId: row.step_id,
+      stepOrder: row.step_order,
+      stepPoints: row.step_points,
+    };
+  }
+
+  async list(
+    user: JwtPayload,
+    query: GradingRunsListQueryDto,
+  ): Promise<GradingRunListResponseDto> {
+    await this.requireStaff(user);
+    const where = this.buildWhere(user, query, query);
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+    const cursorSql = query.cursor ? ' and r."id" < ?' : '';
+    const params = [
+      ...where.params,
+      ...(query.cursor ? [query.cursor] : []),
+      limit + 1,
+    ];
+
+    const rows = await this.em.execute<ListRow[]>(
+      `select ${LIST_COLUMNS} ${RUN_JOINS} where ${where.sql}${cursorSql} order by r."id" desc limit ?`,
+      params,
+    );
+    const now = new Date();
+    const page = rows.slice(0, limit);
+    return {
+      items: page.map((row) => this.toListItem(row, now)),
+      nextCursor: rows.length > limit ? page[page.length - 1].id : null,
+    };
+  }
+
+  async summary(
+    user: JwtPayload,
+    query: GradingRunsFilterQueryDto,
+  ): Promise<GradingRunsSummaryDto> {
+    await this.requireStaff(user);
+    // Ignore the status filter: counts are per status already, and a failure rate
+    // needs every run, not just the failed ones
+    const where = this.buildWhere(user, query, { ...query, status: undefined });
+
+    const [totals] = await this.em.execute<Record<string, unknown>[]>(
+      `select
+        count(*) filter (where r."status" = 'QUEUED')::int as "queued",
+        count(*) filter (where r."status" = 'RUNNING')::int as "running",
+        count(*) filter (where r."status" = 'GRADED')::int as "graded",
+        count(*) filter (where r."status" = 'ERROR')::int as "error",
+        count(*)::int as "total",
+        percentile_cont(0.5) within group (order by (extract(epoch from (r."started_at" - r."queued_at")) * 1000)::float8)
+          filter (where r."started_at" is not null) as "median_wait",
+        percentile_cont(0.5) within group (order by (extract(epoch from (r."finished_at" - r."started_at")) * 1000)::float8)
+          filter (where r."started_at" is not null and r."finished_at" is not null) as "median_duration"
+      ${RUN_JOINS} where ${where.sql}`,
+      where.params,
+    );
+
+    const failing = await this.em.execute<Record<string, unknown>[]>(
+      `select st."id" as "step_id", st."order" as "step_order", a."id" as "assignment_id", a."title" as "assignment_title",
+        c."id" as "course_id", c."title" as "course_title",
+        count(*)::int as "total_runs",
+        count(*) filter (where r."status" = 'ERROR')::int as "failed_runs",
+        mode() within group (order by r."error_reason") filter (where r."status" = 'ERROR') as "top_error"
+      ${RUN_JOINS} where ${where.sql}
+      group by st."id", st."order", a."id", a."title", c."id", c."title"
+      having count(*) filter (where r."status" = 'ERROR') > 0
+      order by (count(*) filter (where r."status" = 'ERROR'))::float8 / count(*) desc, "failed_runs" desc
+      limit 5`,
+      where.params,
+    );
+
+    return {
+      counts: {
+        queued: Number(totals?.queued ?? 0),
+        running: Number(totals?.running ?? 0),
+        graded: Number(totals?.graded ?? 0),
+        error: Number(totals?.error ?? 0),
+        total: Number(totals?.total ?? 0),
+      },
+      medianQueueWaitMs: toNumber(totals?.median_wait),
+      medianDurationMs: toNumber(totals?.median_duration),
+      failingSteps: failing.map((row) => ({
+        stepId: Number(row.step_id),
+        stepOrder: Number(row.step_order),
+        assignmentId: Number(row.assignment_id),
+        assignmentTitle: String(row.assignment_title),
+        courseId: Number(row.course_id),
+        courseTitle: String(row.course_title),
+        totalRuns: Number(row.total_runs),
+        failedRuns: Number(row.failed_runs),
+        topError: typeof row.top_error === 'string' ? row.top_error : null,
+      })),
+    };
+  }
+
+  async health(
+    user: JwtPayload,
+    scope: GradingRunsScopeQueryDto,
+  ): Promise<GradingHealthDto> {
+    await this.requireStaff(user);
+    const where = this.buildWhere(user, scope);
+    const [row] = await this.em.execute<Record<string, unknown>[]>(
+      `select
+        count(*) filter (where r."status" = 'QUEUED')::int as "queued",
+        count(*) filter (where r."status" = 'RUNNING')::int as "running",
+        min(r."queued_at") filter (where r."status" = 'QUEUED') as "oldest_queued_at"
+      ${RUN_JOINS} where ${where.sql}`,
+      where.params,
+    );
+
+    let workersOnline: number | null = null;
+    try {
+      workersOnline = (await this.gradingQueueService.queue.getWorkers())
+        .length;
+    } catch (err) {
+      console.error('Could not read grading workers from Redis:', err);
+    }
+
+    const oldest = row?.oldest_queued_at;
+    return {
+      workersOnline,
+      queued: Number(row?.queued ?? 0),
+      running: Number(row?.running ?? 0),
+      oldestQueuedAt: toDate(oldest)?.toISOString() ?? null,
+      serverTime: new Date().toISOString(),
+    };
+  }
+
+  /** The list row for one run, if the user may see it. */
+  private async findVisibleRun(
+    user: JwtPayload,
+    runId: number,
+  ): Promise<ListRow> {
+    await this.requireStaff(user);
+    const where = this.buildWhere(user, {});
+    const rows = await this.em.execute<ListRow[]>(
+      `select ${LIST_COLUMNS} ${RUN_JOINS} where ${where.sql} and r."id" = ?`,
+      [...where.params, runId],
+    );
+    if (!rows[0]) {
+      throw new NotFoundException(`Grading run with id ${runId} not found`);
+    }
+    return rows[0];
+  }
+
+  async detail(user: JwtPayload, runId: number): Promise<GradingRunDetailDto> {
+    const row = await this.findVisibleRun(user, runId);
+    const run = await this.em.findOneOrFail(
+      GradingRun,
+      { id: runId },
+      { populate: ['requestedBy', 'submission.solution.step.submissionType'] },
+    );
+    const submission = run.submission;
+    const submissionType = submission.solution.step.submissionType.type;
+    const siblings = await this.em.find(
+      GradingRun,
+      { submission: submission.id },
+      {
+        fields: ['id', 'runNumber', 'trigger', 'status', 'queuedAt'],
+        orderBy: { runNumber: 'desc' },
+      },
+    );
+
+    const isFileUpload = submissionType === SubmissionTypeEnum.FileUpload;
+    const isText =
+      submissionType === SubmissionTypeEnum.PlainText ||
+      submissionType === SubmissionTypeEnum.RichText;
+
+    return {
+      ...this.toListItem(row, new Date()),
+      requestedByEmail: run.requestedBy?.email ?? null,
+      jobId: run.jobId ?? null,
+      workerId: run.workerId ?? null,
+      image: run.image ?? null,
+      graderFileName: run.graderFileName ?? null,
+      graderFileAvailable: run.graderFileName
+        ? await fileExists(this.graderPath(run.graderFileName))
+        : false,
+      submissionFileAvailable:
+        isFileUpload && submission.content
+          ? await fileExists(this.submissionPath(submission.content))
+          : false,
+      submissionText: isText
+        ? (submission.content ?? '').slice(0, MAX_SUBMISSION_TEXT_CHARS)
+        : null,
+      reportedScore: run.reportedScore ?? null,
+      feedbackHtml: run.feedbackHtml ?? null,
+      rawOutput: run.rawOutput ?? null,
+      errorDetail: run.errorDetail ?? null,
+      stdout: run.stdout ?? null,
+      stdoutTruncated: run.stdoutTruncated,
+      stderr: run.stderr ?? null,
+      stderrTruncated: run.stderrTruncated,
+      report: run.report ?? null,
+      reportTruncated: run.reportTruncated,
+      // TAs don't see grader configs
+      configSnapshot:
+        user.role === Role.PLATFORM_ADMIN || row.course_teacher_id === user.id
+          ? (run.configSnapshot ?? null)
+          : null,
+      canRerun:
+        run.status === GradingStatusEnum.ERROR &&
+        submission.status === GradingStatusEnum.ERROR &&
+        siblings[0]?.id === run.id,
+      submissionRuns: siblings.map((s) => ({
+        id: s.id,
+        runNumber: s.runNumber,
+        trigger: s.trigger,
+        status: s.status,
+        queuedAt: s.queuedAt.toISOString(),
+      })),
+    };
+  }
+
+  // Stored names are server-generated; basename keeps a bad value from escaping the folder
+  private submissionPath(fileName: string) {
+    return path.join(getSubmissionsDir(), path.basename(fileName));
+  }
+
+  private graderPath(fileName: string) {
+    return path.join(getGradingFilesDir(), path.basename(fileName));
+  }
+
+  /** Path and download name of the zip the student submitted for this run. */
+  async submissionFile(
+    user: JwtPayload,
+    runId: number,
+  ): Promise<{ filePath: string; downloadName: string }> {
+    const row = await this.findVisibleRun(user, runId);
+    const submission = await this.em.findOneOrFail(
+      Submission,
+      { id: row.submission_id },
+      { populate: ['solution.step.submissionType'] },
+    );
+    if (
+      submission.solution.step.submissionType.type !==
+        SubmissionTypeEnum.FileUpload ||
+      !submission.content
+    ) {
+      throw new NotFoundException('This submission has no uploaded file');
+    }
+    const filePath = this.submissionPath(submission.content);
+    if (!(await fileExists(filePath))) {
+      throw new NotFoundException('The uploaded file is no longer stored');
+    }
+    const handle = row.student_email.split('@')[0].replace(/[^\w.-]/g, '_');
+    return {
+      filePath,
+      downloadName: `submission-${row.submission_id}-${handle}.zip`,
+    };
+  }
+
+  /** Path and download name of the grading file this run used. */
+  async graderFile(
+    user: JwtPayload,
+    runId: number,
+  ): Promise<{ filePath: string; downloadName: string }> {
+    const row = await this.findVisibleRun(user, runId);
+    if (!row.grader_file_name) {
+      throw new NotFoundException('This run did not record its grading file');
+    }
+    const filePath = this.graderPath(row.grader_file_name);
+    if (!(await fileExists(filePath))) {
+      throw new NotFoundException(
+        'This grading file has been replaced and is no longer stored',
+      );
+    }
+    return {
+      filePath,
+      downloadName: `grader-step-${row.step_id}-${path.basename(row.grader_file_name)}`,
+    };
+  }
+
+  /** Queue every failed submission on a step for grading again, e.g. after fixing the grader. */
+  async rerunFailed(
+    user: JwtPayload,
+    stepId: number,
+  ): Promise<RerunFailedResponseDto> {
+    await this.requireStaff(user);
+    const access = this.accessWhere(user);
+    const visible = await this.em.execute<{ id: number }[]>(
+      `select st."id" from "step" st
+        join "assignment" a on a."id" = st."assignment_id"
+        join "course" c on c."id" = a."course_id"
+        where st."id" = ? and ${access.sql}`,
+      [stepId, ...access.params],
+    );
+    if (!visible[0]) {
+      throw new NotFoundException(`Step with id ${stepId} not found`);
+    }
+
+    const failed = await this.em.find(Submission, {
+      solution: { step: stepId },
+      status: GradingStatusEnum.ERROR,
+    });
+    const result: RerunFailedResponseDto = { requeued: 0, skipped: [] };
+    for (const submission of failed) {
+      try {
+        await this.submissionsService.requeueFailedSubmission(submission, user);
+        result.requeued += 1;
+      } catch (err) {
+        result.skipped.push({
+          submissionId: submission.id,
+          reason: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    return result;
+  }
+}

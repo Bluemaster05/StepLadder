@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 
 export class StepAttemptDto {
   @ApiProperty({ description: 'Submission ID' })
@@ -13,16 +14,63 @@ export class StepAttemptDto {
   })
   status!: 'GRADED' | 'SUBMITTED_FOR_REVIEW';
 
+  @ApiProperty({
+    description: 'Where this attempt is in the grading process',
+    enum: GradingStatusEnum,
+    enumName: 'GradingStatusEnum',
+  })
+  gradingStatus!: GradingStatusEnum;
+
+  @ApiPropertyOptional({
+    description: 'Why grading failed. Only set when gradingStatus is ERROR.',
+    nullable: true,
+    type: String,
+  })
+  gradingError?: string | null;
+
   @ApiProperty({ description: 'Timestamp when this attempt was submitted' })
   submittedAt!: string;
 
-  @ApiPropertyOptional({ description: 'Grade awarded for this attempt', type: Number, nullable: true })
+  @ApiPropertyOptional({
+    description: 'When the autograde job was queued. Null for manually graded steps.',
+    nullable: true,
+    type: String,
+  })
+  gradingQueuedAt?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'When the autograder started running',
+    nullable: true,
+    type: String,
+  })
+  gradingStartedAt?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'When the attempt reached GRADED or ERROR',
+    nullable: true,
+    type: String,
+  })
+  gradingFinishedAt?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Grade awarded for this attempt',
+    nullable: true,
+    type: Number,
+  })
   grade?: number | null;
 
-  @ApiPropertyOptional({ description: 'Submitted content', type: String, nullable: true })
+  @ApiPropertyOptional({
+    description: 'Submitted content',
+    nullable: true,
+    type: String,
+  })
   content?: string | null;
 
-  @ApiPropertyOptional({ description: 'Feedback HTML', type: String, nullable: true })
+  @ApiPropertyOptional({
+    description: 'Feedback HTML',
+    nullable: true,
+    type: String,
+  })
   feedbackHtml?: string | null;
 }
 
@@ -53,6 +101,15 @@ export class StepProgressEntryDto {
     enum: ['IN_PROGRESS', 'SUBMITTED_FOR_REVIEW', 'GRADED'],
   })
   submissionStatus!: 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRADED';
+
+  @ApiPropertyOptional({
+    description:
+      'Grading status of the latest attempt, or null if nothing has been submitted',
+    enum: GradingStatusEnum,
+    enumName: 'GradingStatusEnum',
+    nullable: true,
+  })
+  gradingStatus?: GradingStatusEnum | null;
 
   @ApiPropertyOptional({
     description: 'Latest score/grade for this step',
@@ -87,6 +144,7 @@ export class StepProgressInfoDto {
   @ApiPropertyOptional({
     description: 'Next step ID after the current step, or null if on last step',
     nullable: true,
+    type: Number,
   })
   nextStepId?: number | null;
 
