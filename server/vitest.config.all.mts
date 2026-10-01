@@ -15,6 +15,13 @@ export default defineConfig({
       reportsDirectory: './coverage/all',
       // Still report coverage when some tests fail
       reportOnFailure: true,
+      // Fails the run if coverage drops below these. Start point; raise as coverage grows
+      thresholds: {
+        lines: 80,
+        statements: 80,
+        functions: 80,
+        branches: 75,
+      },
       include: ['src/**/*.ts'],
       exclude: [
         'src/**/*.module.ts',
@@ -28,6 +35,7 @@ export default defineConfig({
         'src/migrations/**',
         'src/seeders/**',
         'src/scripts/**',
+        'src/test-utils/**',
       ],
     },
   },

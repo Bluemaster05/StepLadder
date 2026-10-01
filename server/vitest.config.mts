@@ -24,6 +24,7 @@ export default defineConfig({
         'src/migrations/**',
         'src/seeders/**',
         'src/scripts/**',
+        'src/test-utils/**',
       ],
     },
   },

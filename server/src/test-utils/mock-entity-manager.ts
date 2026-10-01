@@ -1,0 +1,60 @@
+import { vi, type Mock } from 'vitest';
+import type { EntityManager } from '@mikro-orm/postgresql';
+
+/** EntityManager methods the unit tests stub out. */
+type MockedMethods =
+  | 'findOne'
+  | 'find'
+  | 'findAll'
+  | 'findOneOrFail'
+  | 'create'
+  | 'persist'
+  | 'flush'
+  | 'remove'
+  | 'getReference'
+  | 'count'
+  | 'createQueryBuilder'
+  | 'fork'
+  | 'transactional';
+
+/**
+ * A vi.fn() for each mocked EntityManager method. The mocks are loosely typed on their
+ * arguments (MikroORM's generic overloads can't be reproduced by vi.fn()), but the key set
+ * is tied to the real EntityManager so a renamed method fails to compile.
+ */
+export type MockEntityManager = {
+  [K in MockedMethods & keyof EntityManager]: Mock;
+};
+
+/**
+ * Builds a fresh EntityManager mock. Defaults:
+ * - persist / remove return the mock itself so `em.persist(x).flush()` chains work
+ * - flush resolves to undefined
+ * - create returns the data object it was given
+ * - fork returns the same mock
+ * - transactional runs the callback with the mock
+ */
+export function createMockEntityManager(): MockEntityManager {
+  const em = {} as MockEntityManager;
+  em.findOne = vi.fn().mockResolvedValue(null);
+  em.find = vi.fn().mockResolvedValue([]);
+  em.findAll = vi.fn().mockResolvedValue([]);
+  em.findOneOrFail = vi.fn();
+  em.create = vi.fn((_entity: unknown, data: unknown) => data);
+  em.persist = vi.fn(() => em);
+  em.flush = vi.fn().mockResolvedValue(undefined);
+  em.remove = vi.fn(() => em);
+  em.getReference = vi.fn((_entity: unknown, id: unknown) => ({ id }));
+  em.count = vi.fn().mockResolvedValue(0);
+  em.createQueryBuilder = vi.fn();
+  em.fork = vi.fn(() => em);
+  em.transactional = vi.fn(
+    async (cb: (em: MockEntityManager) => unknown) => await cb(em),
+  );
+  return em;
+}
+
+/** The single place a mock is cast to EntityManager for passing into code under test. */
+export function asEntityManager(mock: MockEntityManager): EntityManager {
+  return mock as unknown as EntityManager;
+}
