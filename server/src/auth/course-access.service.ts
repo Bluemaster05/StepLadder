@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Request } from 'express';
 import { Course } from '../courses/entities/course.entity';
@@ -8,117 +8,84 @@ import { Assignment } from '../assignments/entities/assignment.entity';
 import { Step } from '../steps/entities/step.entity';
 import { Submission } from '../submissions/entities/submission.entity';
 
+const COURSE_RESOURCES = [
+  'courses',
+  'assignments',
+  'steps',
+  'submissions',
+] as const;
+type CourseResource = (typeof COURSE_RESOURCES)[number];
+
+const isCourseResource = (segment: string): segment is CourseResource =>
+  (COURSE_RESOURCES as readonly string[]).includes(segment);
+
 @Injectable()
 export class CourseAccessService {
   constructor(private readonly em: EntityManager) {}
 
+  /**
+   * Finds the course a request acts on, from the resource named in the route path
+   * (e.g. /submissions/:id). Only the path is trusted: a course id in the query or body
+   * could name a different course than the resource really belongs to.
+   *
+   * Returns null when the route names no course resource, and throws NotFound when it
+   * names one that doesn't exist.
+   */
   async resolveCourseIdFromRequest(req: Request): Promise<number | null> {
+    const resource = this.resourceOf(req.path);
     const params = req.params as Record<string, string | undefined>;
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const query = (req.query ?? {}) as Record<
-      string,
-      string | string[] | undefined
-    >;
-
-    const directCourseId =
-      this.toNumber(params.courseId) ??
-      this.toNumber(params.course_id) ??
-      this.toNumber(body.courseId) ??
-      this.toNumber(body.course_id) ??
-      this.toNumber(query.courseId) ??
-      this.toNumber(query.course_id);
-
-    if (directCourseId) {
-      return directCourseId;
+    const id = this.toId(params.id) ?? this.toId(params.submissionId);
+    if (!resource || id === null) {
+      return null;
     }
 
-    const baseUrl = req.originalUrl || req.path || req.url || req.baseUrl || '';
-    const id = this.toNumber(params.id);
-
-    if (baseUrl.includes('/courses') && id) {
-      return id;
+    const courseId = await this.findCourseId(resource, id);
+    if (courseId === null) {
+      throw new NotFoundException(`${resource.slice(0, -1)} ${id} not found`);
     }
+    return courseId;
+  }
 
-    if (baseUrl.includes('/assignments')) {
-      if (id) {
+  private async findCourseId(
+    resource: CourseResource,
+    id: number,
+  ): Promise<number | null> {
+    switch (resource) {
+      case 'courses': {
+        const course = await this.em.findOne(Course, { id });
+        return course?.id ?? null;
+      }
+      case 'assignments': {
         const assignment = await this.em.findOne(
           Assignment,
           { id },
           { populate: ['course'] },
         );
-        return assignment?.course?.id ?? null;
+        return assignment?.course.id ?? null;
       }
-      const bodyAssignmentId =
-        this.toNumber(body.assignment_id) ?? this.toNumber(body.assignmentId);
-      if (bodyAssignmentId) {
-        const assignment = await this.em.findOne(
-          Assignment,
-          { id: bodyAssignmentId },
-          { populate: ['course'] },
-        );
-        return assignment?.course?.id ?? null;
-      }
-    }
-
-    if (baseUrl.includes('/steps')) {
-      if (id) {
+      case 'steps': {
         const step = await this.em.findOne(
           Step,
           { id },
           { populate: ['assignment.course'] },
         );
-        return step?.assignment?.course?.id ?? null;
+        return step?.assignment.course.id ?? null;
       }
-      const bodyAssignmentId =
-        this.toNumber(body.assignment_id) ?? this.toNumber(body.assignmentId);
-      if (bodyAssignmentId) {
-        const assignment = await this.em.findOne(
-          Assignment,
-          { id: bodyAssignmentId },
-          { populate: ['course'] },
-        );
-        return assignment?.course?.id ?? null;
-      }
-      const bodyStepId =
-        this.toNumber(body.step_id) ?? this.toNumber(body.stepId);
-      if (bodyStepId) {
-        const step = await this.em.findOne(
-          Step,
-          { id: bodyStepId },
-          { populate: ['assignment.course'] },
-        );
-        return step?.assignment?.course?.id ?? null;
-      }
-    }
-
-    if (baseUrl.includes('/submissions')) {
-      const submissionId = id ?? this.toNumber(params.submissionId);
-      if (submissionId) {
+      case 'submissions': {
         const submission = await this.em.findOne(
           Submission,
-          { id: submissionId },
+          { id },
           { populate: ['solution.step.assignment.course'] },
         );
-        return submission?.solution?.step?.assignment?.course?.id ?? null;
-      }
-      const stepId =
-        this.toNumber(body.step_id) ??
-        this.toNumber(body.stepId) ??
-        this.toNumber(query.step_id) ??
-        this.toNumber(query.stepId) ??
-        this.toNumber(params.step_id) ??
-        this.toNumber(params.stepId);
-      if (stepId) {
-        const step = await this.em.findOne(
-          Step,
-          { id: stepId },
-          { populate: ['assignment.course'] },
-        );
-        return step?.assignment?.course?.id ?? null;
+        return submission?.solution.step.assignment.course.id ?? null;
       }
     }
+  }
 
-    return null;
+  /** The first known resource segment of the path, e.g. "/api/steps/4/complete" → "steps". */
+  private resourceOf(path: string | undefined): CourseResource | null {
+    const resource = (path ?? '').split('/').find(isCourseResource);
+    return resource ?? null;
   }
 
   async userHasRoleForCourse(
@@ -147,14 +114,10 @@ export class CourseAccessService {
     return !!course;
   }
 
-  private toNumber(value: unknown): number | null {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
+  private toId(value: string | undefined): number | null {
+    if (value === undefined || !/^\d+$/.test(value)) {
+      return null;
     }
-    if (typeof value === 'string' && value.trim() !== '') {
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : null;
-    }
-    return null;
+    return Number(value);
   }
 }

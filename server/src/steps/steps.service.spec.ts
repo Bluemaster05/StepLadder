@@ -321,41 +321,61 @@ describe('StepsService', () => {
     });
   });
 
-  describe('getActiveStepForUser', () => {
-    it('is null for an assignment with no steps', async () => {
-      await expect(
-        service.getActiveStepForUser(student, 4),
-      ).resolves.toBeNull();
-    });
-
-    it('returns the first incomplete step', async () => {
-      const steps = [
-        makeStep({ id: 1 }),
-        makeStep({ id: 2 }),
-        makeStep({ id: 3 }),
-      ];
-      em.find
-        .mockResolvedValueOnce(steps)
-        .mockResolvedValueOnce([
-          solution({ step: steps[0], isComplete: true }),
-        ]);
-
-      await expect(service.getActiveStepForUser(student, 4)).resolves.toBe(
-        steps[1],
+  describe('getStepProgress', () => {
+    it('keeps a step locked until every earlier step is complete, not just the one before', async () => {
+      assignmentsFindOne.mockResolvedValue(
+        makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
       );
-    });
-
-    it('is null once every step is complete', async () => {
-      const steps = [makeStep({ id: 1 })];
+      const steps = [
+        makeStep({ id: 1, order: 1 }),
+        makeStep({ id: 2, order: 2 }),
+        makeStep({ id: 3, order: 3 }),
+      ];
+      // Step 2 was completed out of order (e.g. checked off by a TA); step 1 is not done
       em.find
         .mockResolvedValueOnce(steps)
         .mockResolvedValueOnce([
-          solution({ step: steps[0], isComplete: true }),
+          solution({ step: steps[1], isComplete: true }),
         ]);
 
-      await expect(
-        service.getActiveStepForUser(student, 4),
-      ).resolves.toBeNull();
+      const progress = await service.getStepProgress(student, 4);
+
+      expect(progress.steps.map((s) => s.isUnlocked)).toEqual([
+        true,
+        false,
+        false,
+      ]);
+      expect(progress.currentStepIndex).toBe(0);
+      expect(progress.nextStepId).toBe(2);
+    });
+
+    it('reports no current step past the end once everything is complete', async () => {
+      const steps = [makeStep({ id: 1 }), makeStep({ id: 2 })];
+      em.find
+        .mockResolvedValueOnce(steps)
+        .mockResolvedValueOnce(
+          steps.map((step) => solution({ step, isComplete: true })),
+        );
+
+      const progress = await service.getStepProgress(student, 4);
+
+      expect(progress).toMatchObject({
+        isComplete: true,
+        currentStepIndex: 1,
+        nextStepId: null,
+        progressPercent: 100,
+      });
+    });
+
+    it('reports zero progress for an assignment with no steps', async () => {
+      em.find.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+      await expect(service.getStepProgress(student, 4)).resolves.toMatchObject({
+        totalSteps: 0,
+        currentStepIndex: 0,
+        progressPercent: 0,
+        nextStepId: null,
+      });
     });
   });
 

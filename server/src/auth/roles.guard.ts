@@ -3,13 +3,16 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { Request } from 'express';
 import { Reflector } from '@nestjs/core';
 import { Role } from '../users/enums/role.enum';
 import { COURSE_ROLES_KEY } from './course-roles.decorator';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { CourseAccessService } from './course-access.service';
 import { ROLES_KEY } from './roles.decorator';
+import { JwtPayload } from '../common/types/JwtPayload.interface';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -31,8 +34,14 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const req = context.switchToHttp().getRequest();
+    const req = context
+      .switchToHttp()
+      .getRequest<Request & { user?: JwtPayload }>();
     const { user } = req;
+    // A role-restricted route that was also marked @Public has no user to check
+    if (!user) {
+      throw new UnauthorizedException();
+    }
 
     if (requiredRoles?.includes(user.role)) {
       return true;

@@ -85,7 +85,6 @@ describe('Submission grading and check-off (e2e)', () => {
       .send(body)
       .expect(status);
 
-  // feedback_html is required in practice (no @IsOptional), so it is sent by default
   const grade = async (
     agent: Agent,
     submissionId: number,
@@ -96,7 +95,7 @@ describe('Submission grading and check-off (e2e)', () => {
     agent
       .patch(`/api/submissions/${submissionId}${query}`)
       .set('X-CSRF-Token', await csrf(agent))
-      .send({ feedback_html: '', ...body })
+      .send(body)
       .expect(status);
 
   beforeAll(async () => {
@@ -232,7 +231,7 @@ describe('Submission grading and check-off (e2e)', () => {
     });
 
     it('refuses a submission that does not exist', async () => {
-      await checkoff(teacher, 99999, { approve: true }, 403);
+      await checkoff(teacher, 99999, { approve: true }, 404);
     });
   });
 
@@ -267,10 +266,23 @@ describe('Submission grading and check-off (e2e)', () => {
       expect(await isComplete(thresholdStep, studentUser)).toBe(true);
     });
 
-    it.fails('accepts a grade of zero', async () => {
-      // KNOWN GAP: UpdateSubmissionDto.grade uses @IsPositive, so 0 is rejected with 400
+    it('accepts a grade of zero', async () => {
       const submission = await submit(fullPointsStep, classmateUser);
-      await grade(teacher, submission.id, { grade: 0 }, 200);
+      const res = await grade(teacher, submission.id, { grade: 0 }, 200);
+      expect(res.body.grade).toBe(0);
+    });
+
+    it('grades without feedback, keeping any feedback already given', async () => {
+      const submission = await submit(fullPointsStep, classmateUser);
+      await grade(
+        teacher,
+        submission.id,
+        { grade: 3, feedback_html: '<p>Hi</p>' },
+        200,
+      );
+
+      const res = await grade(teacher, submission.id, { grade: 4 }, 200);
+      expect(res.body).toMatchObject({ grade: 4, feedback_html: '<p>Hi</p>' });
     });
 
     it('refuses to grade while autograding is running', async () => {
@@ -315,39 +327,60 @@ describe('Submission grading and check-off (e2e)', () => {
       await student.get(`/api/submissions/${studentSubmission.id}`).expect(200);
     });
 
-    it.fails("hides a classmate's submission from a student", async () => {
-      // KNOWN GAP: findOne only checks course membership, not ownership (returns 200)
+    const ownerIds = (body: { solution: { user: number } }[]) =>
+      new Set(body.map((s) => s.solution.user));
+
+    it("hides a classmate's submission from a student", async () => {
       await student
         .get(`/api/submissions/${classmateSubmission.id}`)
         .expect(404);
     });
 
-    it.fails(
-      "leaves classmates' submissions out of a student's list",
-      async () => {
-        // KNOWN GAP: findAll returns every submission in the student's courses
-        const res = await student.get('/api/submissions').expect(200);
-        const ownerIds = res.body.map(
-          (s: { solution: { user: number } }) => s.solution.user,
-        );
-        expect(new Set(ownerIds)).toEqual(new Set([studentUser.id]));
-      },
-    );
+    it("leaves classmates' submissions out of a student's list", async () => {
+      const res = await student.get('/api/submissions').expect(200);
+      expect(res.body.length).toBeGreaterThan(0);
+      expect(ownerIds(res.body)).toEqual(new Set([studentUser.id]));
+    });
 
-    it.fails(
-      'does not let a TA from another course grade their own work via ?courseId',
-      async () => {
-        // KNOWN GAP: the guard takes ?courseId as the course to check, and the classmate is a TA
-        // there, so they pass; the service only checks they are a member of the real course
-        const own = await submit(fullPointsStep, classmateUser);
-        await grade(
-          classmate,
-          own.id,
-          { grade: 10 },
-          403,
-          `?courseId=${otherCourseId}`,
+    it("still shows TAs and the teacher every student's submissions", async () => {
+      await ta.get(`/api/submissions/${classmateSubmission.id}`).expect(200);
+      for (const agent of [ta, teacher]) {
+        const res = await agent.get('/api/submissions').expect(200);
+        expect(ownerIds(res.body)).toEqual(
+          new Set([studentUser.id, classmateUser.id]),
         );
-      },
-    );
+      }
+    });
+
+    it('does not let a TA from another course grade their own work via ?courseId', async () => {
+      // The classmate is a TA in the other course, but only a student in this one
+      const own = await submit(fullPointsStep, classmateUser);
+      await grade(
+        classmate,
+        own.id,
+        { grade: 10 },
+        403,
+        `?courseId=${otherCourseId}`,
+      );
+      await grade(
+        classmate,
+        own.id,
+        { grade: 10 },
+        403,
+        `?course_id=${otherCourseId}`,
+      );
+    });
+
+    it('is not fooled by a resource name in the query string', async () => {
+      // "/courses" in the query used to make the guard read the submission id as a course id
+      const own = await submit(fullPointsStep, classmateUser);
+      await grade(
+        classmate,
+        own.id,
+        { grade: 10 },
+        403,
+        `?next=/courses&courseId=${otherCourseId}`,
+      );
+    });
   });
 });

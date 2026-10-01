@@ -558,22 +558,24 @@ describe('GradingWorker', () => {
         expect(run.errorDetail).toContain('Worker unknown stopped');
       });
 
-      it('starts a new run (as RETRY_AFTER_CRASH) when the job points at a finished run', async () => {
-        run.status = GradingStatusEnum.ERROR;
-        run.errorReason = 'earlier failure';
+      it.each([GradingStatusEnum.ERROR, GradingStatusEnum.GRADED])(
+        'skips a job whose run already finished as %s, leaving it and the submission alone',
+        async (status) => {
+          // e.g. an old job turning up after a regrade queued a newer run
+          run.status = status;
+          run.errorReason = 'earlier failure';
 
-        await processor()(asJob(makeJob()));
+          await expect(processor()(asJob(makeJob()))).rejects.toBeInstanceOf(
+            StaleGradingJobError,
+          );
 
-        // The finished run is left as it was
-        expect(run.status).toBe(GradingStatusEnum.ERROR);
-        expect(run.errorReason).toBe('earlier failure');
-        expect(createQueuedRun).toHaveBeenCalledWith(
-          em,
-          submission,
-          GradingRunTriggerEnum.RETRY_AFTER_CRASH,
-          { graderFileName: 'grader-xyz.zip' },
-        );
-      });
+          expect(run.status).toBe(status);
+          expect(run.errorReason).toBe('earlier failure');
+          expect(submission.status).toBe(GradingStatusEnum.QUEUED);
+          expect(createQueuedRun).not.toHaveBeenCalled();
+          expect(runContainer).not.toHaveBeenCalled();
+        },
+      );
     });
 
     describe('successful grading', () => {

@@ -3,15 +3,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CreateUserDto } from './dto/create-user.dto';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
-import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import {
+  EntityManager,
+  UniqueConstraintViolationException,
+} from '@mikro-orm/postgresql';
 import { User } from './entities/user.entity';
-import { Submission } from '../submissions/entities/submission.entity';
 import * as argon2 from 'argon2';
 import { Role } from './enums/role.enum';
-import { Solution } from '../submissions/entities/solution.entity';
+import { JwtPayload } from '../common/types/JwtPayload.interface';
 
 @Injectable()
 export class UsersService {
@@ -32,7 +32,15 @@ export class UsersService {
     });
 
     this.em.persist(user);
-    await this.em.flush();
+    try {
+      await this.em.flush();
+    } catch (err) {
+      // Two requests with the same email can both pass the check above
+      if (err instanceof UniqueConstraintViolationException) {
+        throw new ConflictException(`User with email ${email} already exists`);
+      }
+      throw err;
+    }
     return user;
   }
 
@@ -60,24 +68,16 @@ export class UsersService {
     return await this.em.findOne(User, { email });
   }
 
-  async update(id: number, updateUserDto: UpdateUserDto) {
-    const user = await this.findOne(id);
-    const { password, ...rest } = updateUserDto;
-    if (password) {
-      user.hashedPassword = await argon2.hash(password);
+  async remove(id: number, currentUser: JwtPayload) {
+    if (id === currentUser.id) {
+      throw new ConflictException('You cannot delete your own account');
     }
-    wrap(user).assign(rest);
-    await this.em.flush();
-    return user;
-  }
-
-  async remove(id: number) {
     const user = await this.findOne(id);
     try {
       this.em.remove(user);
       await this.em.flush();
       return user;
-    } catch (error) {
+    } catch {
       throw new ConflictException(
         `User with id ${id} cannot be removed due to existing references`,
       );

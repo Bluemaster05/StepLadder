@@ -249,8 +249,7 @@ describe('CoursesController (e2e)', () => {
   });
 
   it('should return not found if teacher tries to get course members for a course that doesnt exist (GET /api/courses/99999/members)', async () => {
-    // This may need to be changed or clarified. IDK if its actually 403 because of the some guard for them not being on that course or if it should be 404. This may be a bug
-    await teacherAgent.get('/api/courses/99999/member').expect(403);
+    await teacherAgent.get('/api/courses/99999/member').expect(404);
   });
 
   it('should return not foud if teacher tries to access a membership that doesnt exist (GET /api/courses/member/99999)', async () => {

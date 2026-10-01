@@ -217,9 +217,9 @@ describe('Assignment student progress (e2e)', () => {
         .expect(401);
     });
 
-    it('rejects an assignment that does not exist', async () => {
-      // The guard cannot find a course for it, so it refuses before the service runs
-      await teacher.get('/api/assignments/99999/students').expect(403);
+    it('returns 404 for an assignment that does not exist', async () => {
+      await teacher.get('/api/assignments/99999/students').expect(404);
+      await teacher.get('/api/assignments/99999/students/1/steps').expect(404);
     });
   });
 

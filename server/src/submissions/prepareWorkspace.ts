@@ -22,7 +22,8 @@ export function getJobDir(submissionId: number) {
  */
 async function extractZip(zipPath: string, destDir: string) {
   const read = createReadStream(zipPath);
-  const extract = unzipper.Extract({ path: destDir }); // PLEASE COME BACK AND PROTECT FROM ZIP SLIP
+  // unzipper's Extract skips entries whose path would land outside destDir (zip slip)
+  const extract = unzipper.Extract({ path: destDir });
   const readFailed = new Promise<never>((_, reject) => {
     read.once('error', reject);
   });
@@ -58,10 +59,14 @@ async function unwrapSingleFolder(dir: string): Promise<void> {
   if (items.length !== 1) return;
   const nested = path.join(dir, items[0]);
   if (!(await fs.stat(nested)).isDirectory()) return;
-  for (const item of await fs.readdir(nested)) {
-    await fs.rename(path.join(nested, item), path.join(dir, item));
+  // Move the folder aside first, so a child with the folder's own name (app/app/...)
+  // has somewhere to go
+  const staging = path.join(dir, `.unwrap-${process.pid}-${Date.now()}`);
+  await fs.rename(nested, staging);
+  for (const item of await fs.readdir(staging)) {
+    await fs.rename(path.join(staging, item), path.join(dir, item));
   }
-  await fs.rmdir(nested);
+  await fs.rmdir(staging);
   await unwrapSingleFolder(dir);
 }
 

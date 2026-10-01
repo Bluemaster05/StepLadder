@@ -107,9 +107,46 @@ describe('AuthService', () => {
       );
     });
 
-    it.todo(
-      'BUG: the dummy argon2.verify for unknown emails is not awaited, so a rejection there is unhandled and the response can return before the dummy verify finishes (weakening the timing mitigation). The dummy hash is also computed, and never awaited, for known users.',
-    );
+    it('waits for the dummy verify before rejecting an unknown email', async () => {
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      let finishVerify: (valid: boolean) => void = () => undefined;
+      vi.mocked(argon2.verify).mockReturnValue(
+        new Promise<boolean>((resolve) => (finishVerify = resolve)),
+      );
+
+      let settled = false;
+      const result = service
+        .validateUser('nobody@example.com', 'whatever')
+        .finally(() => (settled = true));
+      // Let the lookup and hash resolve; the verify is still pending
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(settled).toBe(false);
+
+      finishVerify(false);
+      await expect(result).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('surfaces a failing dummy verify instead of leaving it unhandled', async () => {
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      vi.mocked(argon2.verify).mockRejectedValue(new Error('argon2 failed'));
+
+      await expect(
+        service.validateUser('nobody@example.com', 'whatever'),
+      ).rejects.toThrow('argon2 failed');
+    });
+
+    it('hashes the dummy password once, and never for known users', async () => {
+      mockUsersService.findByEmail.mockResolvedValue(user);
+      vi.mocked(argon2.verify).mockResolvedValue(true);
+      await service.validateUser(user.email, 'pw');
+      expect(argon2.hash).not.toHaveBeenCalled();
+
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      vi.mocked(argon2.verify).mockResolvedValue(false);
+      await expect(service.validateUser('a@b.com', 'x')).rejects.toThrow();
+      await expect(service.validateUser('c@d.com', 'y')).rejects.toThrow();
+      expect(argon2.hash).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('generateAccessToken / login', () => {

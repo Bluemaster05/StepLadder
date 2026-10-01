@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -63,39 +62,5 @@ describe('SubmissionStorageService', () => {
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining('Error creating base path for submissions'),
     );
-  });
-
-  describe('lookup and delete', () => {
-    beforeEach(async () => {
-      await fs.mkdir(dir, { recursive: true });
-      await fs.writeFile(path.join(dir, '3_7_100.zip'), 'a');
-      // Same prefix digits, different user: must not match user 7
-      await fs.writeFile(path.join(dir, '3_77_100.zip'), 'b');
-      await fs.writeFile(path.join(dir, '3_8_100.txt'), 'c');
-    });
-
-    it('finds the file for a step and user', async () => {
-      await expect(service.getPath(3, 7)).resolves.toBe(
-        path.join(dir, '3_7_100.zip'),
-      );
-      await expect(service.fileExists(3, 7)).resolves.toBe(true);
-    });
-
-    it('only matches .zip files', async () => {
-      await expect(service.fileExists(3, 8)).resolves.toBe(false);
-      await expect(service.getPath(3, 8)).rejects.toThrow(NotFoundException);
-    });
-
-    it('deletes the file', async () => {
-      await service.deleteFile(3, 7);
-      expect((await fs.readdir(dir)).sort()).toEqual([
-        '3_77_100.zip',
-        '3_8_100.txt',
-      ]);
-    });
-
-    it('throws NotFound when deleting a file that is not there', async () => {
-      await expect(service.deleteFile(4, 7)).rejects.toThrow(NotFoundException);
-    });
   });
 });

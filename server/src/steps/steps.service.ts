@@ -101,8 +101,7 @@ export class StepsService {
         createStepDto.completion_criterion ??
         StepCompletionCriterionEnum.MANUAL_CHECKOFF,
       unlockedAttempts: createStepDto.unlocked_attempts ?? null,
-      contentType:
-        createStepDto.content_type ?? StepContentTypeEnum.RICH_TEXT,
+      contentType: createStepDto.content_type ?? StepContentTypeEnum.RICH_TEXT,
       graderConfig,
     });
     this.em.persist(step);
@@ -228,12 +227,6 @@ export class StepsService {
           `Only autograde steps can have an autograde file`,
         );
       }
-    }
-
-    if (updateStepDto.grading_type_id) {
-      const gradingType = await this.gradingTypesService.findOne(
-        updateStepDto.grading_type_id,
-      );
       wrap(step).assign({ gradingType });
     }
     if (updateStepDto.submission_type_id) {
@@ -297,47 +290,6 @@ export class StepsService {
   }
 
   /**
-   * Get the active step for a student in a SEQUENTIAL assignment.
-   * Returns the first incomplete step, or null if all steps are complete.
-   */
-  async getActiveStepForUser(
-    user: JwtPayload,
-    assignmentId: number,
-    _assignment?: Assignment,
-  ): Promise<Step | null> {
-    // Only consider steps belonging to the given assignment
-    const steps = await this.em.find(
-      Step,
-      { assignment: { id: assignmentId } },
-      { orderBy: { order: 'ASC' } },
-    );
-    if (steps.length === 0) return null;
-
-    const stepIds = steps.map((s) => s.id);
-    const solutions = await this.em.find(
-      Solution,
-      {
-        step: { $in: stepIds },
-        user: { id: user.id },
-      },
-      { populate: ['step'] },
-    );
-
-    const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
-
-    for (const step of steps) {
-      // Check if this step is complete for the user
-      const solution = solutionMap.get(step.id);
-      const isComplete = solution?.isComplete ?? false;
-      if (!isComplete) {
-        return step;
-      }
-    }
-
-    return null; // All steps complete
-  }
-
-  /**
    * Get step progression info for a student in a SEQUENTIAL assignment.
    */
   async getStepProgress(
@@ -345,15 +297,11 @@ export class StepsService {
     assignmentId: number,
   ): Promise<StepProgressInfoDto> {
     // Get the assignment
+    // Throws NotFound when the user can't see the assignment
     const assignment = await this.assignmentsService.findOne(
       assignmentId,
       user,
     );
-    if (!assignment) {
-      throw new NotFoundException(
-        `Assignment with id ${assignmentId} not found`,
-      );
-    }
 
     // Get all steps for this assignment
     const steps = await this.em.find(
@@ -383,14 +331,10 @@ export class StepsService {
 
       const isComplete = solution?.isComplete ?? false;
 
-      // A step is unlocked if:
-      // - Assignment is FREE mode, or
-      // - It's the first step, or
-      // - All previous steps are complete
+      // Same rule as isStepUnlocked: free mode, or every earlier step complete
       const isUnlocked =
         assignment.stepProgressionMode === StepProgressionModeEnum.FREE ||
-        i === 0 ||
-        (i > 0 && (progressEntries[i - 1]?.isComplete ?? false));
+        progressEntries.every((entry) => entry.isComplete);
 
       if (!isComplete) {
         allComplete = false;
@@ -462,16 +406,6 @@ export class StepsService {
       });
     }
 
-    // If no incomplete unlocked step found and not all complete, set current to first incomplete
-    if (currentStepIndex === -1 && !allComplete) {
-      for (let i = 0; i < progressEntries.length; i++) {
-        if (!progressEntries[i].isComplete) {
-          currentStepIndex = i;
-          break;
-        }
-      }
-    }
-
     // Handle case where all steps are complete
     if (allComplete) {
       currentStepIndex = steps.length - 1;
@@ -537,9 +471,6 @@ export class StepsService {
 
   async completeStep(stepId: number, user: JwtPayload) {
     const step = await this.findOne(stepId, user);
-    if (!step) {
-      throw new NotFoundException(`Step with id ${stepId} not found`);
-    }
 
     await this.em.populate(step, [
       'assignment.course',
@@ -567,9 +498,7 @@ export class StepsService {
       })) > 0;
 
     if (!isStudent && user.role !== Role.PLATFORM_ADMIN) {
-      throw new ForbiddenException(
-        `Only enrolled students can complete steps`,
-      );
+      throw new ForbiddenException(`Only enrolled students can complete steps`);
     }
 
     // If sequential, verify step is unlocked

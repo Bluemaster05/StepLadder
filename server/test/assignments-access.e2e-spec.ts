@@ -142,13 +142,18 @@ describe('Assignments access rules (e2e)', () => {
       );
     });
 
-    it.fails('rejects a title longer than the column allows', async () => {
-      // KNOWN GAP: the DTO has no @MaxLength, so a 51-character title reaches
-      // Postgres varchar(50) and comes back as a 500
+    it('rejects a title longer than the column allows', async () => {
       await create(
         teacher,
         { title: 'x'.repeat(51), course_id: courseId },
         400,
+      );
+      await update(teacher, publishedId, { title: 'x'.repeat(51) }, 400);
+      // Exactly at the limit is fine
+      await create(
+        teacher,
+        { title: 'x'.repeat(50), course_id: courseId },
+        201,
       );
     });
 
@@ -249,10 +254,9 @@ describe('Assignments access rules (e2e)', () => {
       await remove(await guest(app), publishedId, 401);
     });
 
-    it('refuses an assignment that does not exist', async () => {
-      // No course can be found for it, so the guard refuses it
-      await update(teacher, 99999, { title: 'Ghost' }, 403);
-      await remove(teacher, 99999, 403);
+    it('returns 404 for an assignment that does not exist', async () => {
+      await update(teacher, 99999, { title: 'Ghost' }, 404);
+      await remove(teacher, 99999, 404);
     });
 
     it('lets a TA delete, after which it is gone', async () => {

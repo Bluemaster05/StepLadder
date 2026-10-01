@@ -15,7 +15,6 @@ import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionStorageService } from './submission-storage.service';
 import { SolutionService } from './solution.service';
-import { Solution } from './entities/solution.entity';
 import { CoursesService } from '../courses/courses.service';
 import { Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
@@ -28,7 +27,6 @@ import { createQueuedRun } from '../grading-runs/createQueuedRun';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
 import { Step } from '../steps/entities/step.entity';
-import { Assignment } from '../assignments/entities/assignment.entity';
 import {
   FINAL_GRADING_STATUSES,
   GradingStatusEnum,
@@ -50,7 +48,7 @@ export class SubmissionsService {
     private readonly gradingQueueService: GradingQueueService,
     private readonly assignmentsService: AssignmentsService,
     private readonly stepCompletionService: StepCompletionService,
-  ) { }
+  ) {}
 
   async create(
     createSubmissionDto: CreateSubmissionDto,
@@ -77,7 +75,7 @@ export class SubmissionsService {
       assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL &&
       userPayload.role !== Role.PLATFORM_ADMIN
     ) {
-      const isUnlocked = await this.isStepUnlocked(
+      const isUnlocked = await this.stepsService.isStepUnlocked(
         userPayload,
         step,
         assignment,
@@ -370,89 +368,43 @@ export class SubmissionsService {
     };
   }
 
-  async findAll(
-    user: JwtPayload,
-    solutionId?: number,
-  ): Promise<Submission[]> {
-    if (user.role === Role.TEACHER) {
-      const qb = this.em
-        .createQueryBuilder(Submission, 's')
-        .join('s.solution', 'sol')
-        .join('sol.step', 'st')
-        .join('st.assignment', 'a')
-        .join('a.course', 'c')
-        .where({ 'c.teacher': user.id });
-      if (solutionId) {
-        qb.andWhere({ 'sol.id': solutionId });
-      }
-      return await this.em.populate(await qb.getResult(), ['solution']);
-    }
+  /**
+   * Submissions the user may open: any in a course they teach or TA, and otherwise only
+   * their own, on assignments that are published.
+   */
+  private visibleSubmissionsQuery(user: JwtPayload) {
     const qb = this.em
       .createQueryBuilder(Submission, 's')
       .join('s.solution', 'sol')
       .join('sol.step', 'st')
       .join('st.assignment', 'a')
-      .join('a.course', 'c')
-      .join('c.memberships', 'cm', { user: user.id })
-      .where({
-        $or: [
-          { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-          { 'a.visableToStudents': true },
-        ],
-      });
+      .join('a.course', 'c');
 
-    if (solutionId) {
-      qb.andWhere({ 'sol.id': solutionId });
+    if (user.role === Role.TEACHER) {
+      return qb.where({ 'c.teacher': user.id });
     }
-    return await this.em.populate(await qb.getResult(), ['solution']);
+    return qb.join('c.memberships', 'cm', { user: user.id }).where({
+      $or: [
+        { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
+        { 'a.visableToStudents': true, 'sol.user': user.id },
+      ],
+    });
   }
 
-  async findOne(id: number, user: JwtPayload) {
-    let submission: Submission | null = null;
-    if (user.role === Role.TEACHER) {
-      const qb = this.em
-        .createQueryBuilder(Submission, 's')
-        .join('s.solution', 'sol')
-        .join('sol.step', 'st')
-        .join('st.assignment', 'a')
-        .join('a.course', 'c')
-        .where({ 's.id': id, 'c.teacher': user.id });
-      submission = await qb.getSingleResult();
-    } else {
-      const qb = this.em
-        .createQueryBuilder(Submission, 's')
-        .join('s.solution', 'sol')
-        .join('sol.step', 'st')
-        .join('st.assignment', 'a')
-        .join('a.course', 'c')
-        .join('c.memberships', 'cm', { user: user.id })
-        .where({ 's.id': id })
-        .andWhere({
-          $or: [
-            { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-            { 'a.visableToStudents': true },
-          ],
-        });
-      submission = await qb.getSingleResult();
-    }
+  async findAll(user: JwtPayload): Promise<Submission[]> {
+    const submissions = await this.visibleSubmissionsQuery(user).getResult();
+    return await this.em.populate(submissions, ['solution']);
+  }
+
+  async findOne(id: number, user: JwtPayload): Promise<Submission> {
+    const submission = await this.visibleSubmissionsQuery(user)
+      .andWhere({ 's.id': id })
+      .getSingleResult();
 
     if (!submission) {
       throw new NotFoundException(`Submission with id ${id} not found`);
     }
     return await this.em.populate(submission, ['solution']);
-  }
-
-  async findByStepId(step_id: number, user_id: number) {
-    const solution = await this.solutionService.findByStepIdAndUserId(
-      step_id,
-      user_id,
-    );
-    if (!solution) {
-      throw new NotFoundException(
-        `Solution for step id ${step_id} and user id ${user_id} not found`,
-      );
-    }
-    return solution;
   }
 
   async update(
@@ -469,8 +421,11 @@ export class SubmissionsService {
         `Submission with id ${id} is currently being autograded`,
       );
     }
+    const { grade, feedback_html } = updateSubmissionDto;
     wrap(submission).assign({
-      ...updateSubmissionDto,
+      grade,
+      // Grading without feedback keeps whatever feedback is already there
+      ...(feedback_html !== undefined && { feedback_html }),
       status: GradingStatusEnum.GRADED,
       gradingError: null,
       gradingFinishedAt: new Date(),
@@ -518,7 +473,7 @@ export class SubmissionsService {
 
     const isCheckoffStep =
       stepEntity.completionCriterion ===
-      StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
+        StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
       stepEntity.gradingType?.type === GradingTypeEnum.CHECKOFF;
 
     if (!isCheckoffStep) {
@@ -553,46 +508,5 @@ export class SubmissionsService {
     );
 
     return await this.em.populate(submission, ['solution']);
-  }
-
-  /**
-   * Check if a step is unlocked for a user in a SEQUENTIAL assignment.
-   * A step is unlocked if:
-   * - Assignment is FREE mode, or
-   * - It's the first step (order === 1), or
-   * - All previous steps are complete for this user
-   */
-  async isStepUnlocked(
-    user: JwtPayload,
-    step: Step,
-    assignment: Assignment,
-  ): Promise<boolean> {
-    if (assignment.stepProgressionMode === StepProgressionModeEnum.FREE) {
-      return true;
-    }
-
-    // First step is always unlocked
-    if (step.order === 1) {
-      return true;
-    }
-
-    // Get all steps with lower order from the same assignment
-    const previousSteps = await this.em.find(Step, {
-      assignment: { id: assignment.id },
-      order: { $lt: step.order },
-    });
-
-    // All previous steps must be complete
-    for (const prevStep of previousSteps) {
-      const sol = await this.em.findOne(Solution, {
-        step: { id: prevStep.id },
-        user: { id: user.id },
-      });
-      if (!sol || !sol.isComplete) {
-        return false;
-      }
-    }
-
-    return true;
   }
 }

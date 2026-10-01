@@ -54,23 +54,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/users/course/{courseId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get all users in a specific course */
-        get: operations["UsersController_findAllInCourse"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/users/{id}": {
         parameters: {
             query?: never;
@@ -2010,7 +1993,7 @@ export interface components {
              * @description Feedback for the submission in HTML format
              * @example <p>Good work!</p>
              */
-            feedback_html: string;
+            feedback_html?: string;
         };
         CheckoffStepDto: {
             /**
@@ -2412,56 +2395,6 @@ export interface operations {
             };
         };
     };
-    UsersController_findAllInCourse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The ID of the course to retrieve users from */
-                courseId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List of users in the course */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponseDto"][];
-                };
-            };
-            /** @description Unauthorized. Authentication is required to view users in a course. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description Forbidden. Only teachers can view users in a course. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description Not Found. The specified course does not exist. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-        };
-    };
     UsersController_findOne: {
         parameters: {
             query?: never;
@@ -2542,7 +2475,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Forbidden. Only teachers can delete users. */
+            /** @description Forbidden. Only platform admins can delete users. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2553,6 +2486,15 @@ export interface operations {
             };
             /** @description Not Found. The specified user does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Admins cannot delete their own account, or the user still has data that blocks deletion. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

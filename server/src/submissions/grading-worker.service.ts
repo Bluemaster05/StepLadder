@@ -20,7 +20,10 @@ import * as os from 'os';
 import { promises as fs } from 'fs';
 import { StepCompletionService } from './step-completion.service';
 import { GradingQueueService } from './grading-queue.service';
-import { GradingStatusEnum } from './enums/gradingStatus.enum';
+import {
+  FINAL_GRADING_STATUSES,
+  GradingStatusEnum,
+} from './enums/gradingStatus.enum';
 import {
   GradingError,
   StaleGradingJobError,
@@ -322,6 +325,14 @@ export class GradingWorker
           },
           { orderBy: { runNumber: 'desc' } },
         );
+
+    // A finished run means this job was already graded, and the submission is queued
+    // again for a newer run (e.g. a regrade) that has its own job
+    if (run && FINAL_GRADING_STATUSES.includes(run.status)) {
+      throw new StaleGradingJobError(
+        `Run ${run.id} for submission ${submission.id} already finished (status ${run.status}); skipping it`,
+      );
+    }
 
     if (!run || run.status !== GradingStatusEnum.QUEUED) {
       if (run?.status === GradingStatusEnum.RUNNING) {

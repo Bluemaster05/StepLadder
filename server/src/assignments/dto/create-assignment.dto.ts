@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
 } from 'class-validator';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
 
@@ -13,7 +14,9 @@ export class CreateAssignmentDto {
   @ApiProperty({
     description: 'The title of the assignment',
     example: 'Assignment 1',
+    maxLength: 50,
   })
+  @MaxLength(50)
   @IsString()
   title!: string;
 

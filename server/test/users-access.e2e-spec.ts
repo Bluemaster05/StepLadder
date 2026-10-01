@@ -9,7 +9,7 @@ import {
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers/auth';
-import { seedUser } from './helpers/factories';
+import { seedCourse, seedUser } from './helpers/factories';
 import { User } from '../src/users/entities/user.entity';
 import { Role } from '../src/users/enums/role.enum';
 
@@ -21,6 +21,7 @@ describe('Users access rules (e2e)', () => {
   let teacher: Agent;
   let student: Agent;
   let studentUser: User;
+  let adminUser: User;
 
   const createTeacher = async (agent: Agent, body: object, status: number) =>
     agent
@@ -34,7 +35,7 @@ describe('Users access rules (e2e)', () => {
     app = ctx.app;
     const em = ctx.orm.em.fork();
 
-    const adminUser = await seedUser(em, Role.PLATFORM_ADMIN);
+    adminUser = await seedUser(em, Role.PLATFORM_ADMIN);
     const teacherUser = await seedUser(em, Role.TEACHER);
     studentUser = await seedUser(em, Role.STUDENT);
 
@@ -103,13 +104,55 @@ describe('Users access rules (e2e)', () => {
     });
   });
 
-  describe('GET and DELETE /api/users/:id', () => {
+  describe('DELETE /api/users/:id', () => {
+    const remove = async (agent: Agent, id: number, status: number) =>
+      agent
+        .delete(`/api/users/${id}`)
+        .set('X-CSRF-Token', await csrf(agent))
+        .expect(status);
+
+    it('lets a platform admin delete a user', async () => {
+      const em = ctx.orm.em.fork();
+      const doomed = await seedUser(em, Role.STUDENT, 'doomed');
+
+      const res = await remove(admin, doomed.id, 200);
+      expect(res.body).toMatchObject({ id: doomed.id, email: doomed.email });
+      expect(res.body).not.toHaveProperty('hashedPassword');
+      await teacher.get(`/api/users/${doomed.id}`).expect(404);
+    });
+
+    it('is for platform admins only', async () => {
+      await remove(teacher, studentUser.id, 403);
+      await remove(student, studentUser.id, 403);
+      await remove(await guest(app), studentUser.id, 401);
+      await teacher.get(`/api/users/${studentUser.id}`).expect(200);
+    });
+
+    it('will not let an admin delete their own account', async () => {
+      await remove(admin, adminUser.id, 409);
+    });
+
+    it('returns 404 for a user that does not exist', async () => {
+      await remove(admin, 99999, 404);
+    });
+
+    it('refuses to delete a teacher who still owns courses', async () => {
+      const em = ctx.orm.em.fork();
+      const owner = await seedUser(em, Role.TEACHER, 'owner');
+      await seedCourse(em, owner);
+
+      await remove(admin, owner.id, 409);
+    });
+  });
+
+  describe('GET /api/users/:id', () => {
     it('returns 404 for a user that does not exist', async () => {
       await teacher.get('/api/users/99999').expect(404);
-      await teacher
-        .delete('/api/users/99999')
-        .set('X-CSRF-Token', await csrf(teacher))
-        .expect(404);
+    });
+
+    it('no longer serves the old users-in-course placeholder', async () => {
+      // GET /users/course/:courseId was removed; "course" is not a numeric id
+      await teacher.get('/api/users/course/1').expect(404);
     });
 
     it('rejects a non-numeric id', async () => {

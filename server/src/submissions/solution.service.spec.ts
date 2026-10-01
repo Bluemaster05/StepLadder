@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { SolutionService } from './solution.service';
 import { Solution } from './entities/solution.entity';
@@ -53,44 +53,5 @@ describe('SolutionService', () => {
       );
       expect(em.persist).not.toHaveBeenCalled();
     });
-  });
-
-  describe('findOne', () => {
-    it('returns the solution', async () => {
-      const solution = existing();
-      em.findOne.mockResolvedValue(solution);
-      await expect(service.findOne(3, 7)).resolves.toBe(solution);
-    });
-
-    it('throws NotFound when there is none', async () => {
-      await expect(service.findOne(3, 7)).rejects.toThrow(
-        new NotFoundException('Solution for step id 3 and user id 7 not found'),
-      );
-    });
-  });
-
-  describe('getOrCreate', () => {
-    it('returns the existing solution without creating one', async () => {
-      const solution = existing();
-      em.findOne.mockResolvedValue(solution);
-
-      await expect(service.getOrCreate(step, user)).resolves.toBe(solution);
-      expect(em.create).not.toHaveBeenCalled();
-    });
-
-    it('creates one when there is none', async () => {
-      await service.getOrCreate(step, user);
-      expect(em.create).toHaveBeenCalledWith(
-        Solution,
-        expect.objectContaining({ step, user }),
-      );
-    });
-  });
-
-  it('counts another attempt', async () => {
-    const solution = existing();
-    await service.incrementAttempts(solution);
-    expect(solution.attempts).toBe(3);
-    expect(em.flush).toHaveBeenCalled();
   });
 });

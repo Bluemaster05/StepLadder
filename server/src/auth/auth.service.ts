@@ -7,6 +7,10 @@ import { RefreshTokensService } from './refresh-tokens.service';
 
 @Injectable()
 export class AuthService {
+  // Checked against when the email is unknown, so a miss takes as long as a wrong
+  // password. Hashed once, on first use.
+  private dummyHash?: Promise<string>;
+
   constructor(
     private readonly userService: UsersService,
     private readonly jwtService: JwtService,
@@ -15,17 +19,16 @@ export class AuthService {
 
   async validateUser(email: string, password: string) {
     const user = await this.userService.findByEmail(email);
-    const dummyHash = argon2.hash('dummy_password');
     if (user) {
       const passwordValid = await argon2.verify(user.hashedPassword, password);
       if (passwordValid) {
         return user;
       }
       throw new UnauthorizedException('Invalid credentials');
-    } else {
-      argon2.verify(await dummyHash, password);
-      throw new UnauthorizedException('Invalid credentials');
     }
+    this.dummyHash ??= argon2.hash('dummy_password');
+    await argon2.verify(await this.dummyHash, password);
+    throw new UnauthorizedException('Invalid credentials');
   }
 
   async generateAccessToken(user: User) {

@@ -323,10 +323,8 @@ describe('prepareWorkspace', () => {
     expect(await listTree(path.join(jobDir, 'student'))).toEqual(['answer.py']);
   });
 
-  // Bug: unwrapSingleFolder renames `student/app/app` onto `student/app`, which is the
-  // folder being emptied, so a zip like `app/app/main.js` fails to prepare. Current
-  // behavior: prepareWorkspace rejects (the worker reports it as a PREPARE failure).
-  it('currently fails on a single folder that contains a same-named entry', async () => {
+  // A child with the folder's own name used to be renamed onto the folder being emptied
+  it('unwraps a single folder that contains a same-named folder', async () => {
     await addSubmissionFile(
       'same-name.zip',
       buildZip([
@@ -335,11 +333,40 @@ describe('prepareWorkspace', () => {
         { name: 'app/app/main.js', data: 'x' },
       ]),
     );
-    await expect(run(makeJob({ content: 'same-name.zip' }))).rejects.toThrow();
+    const jobDir = await run(makeJob({ content: 'same-name.zip' }));
+    // Still a single folder after one pass, so it is unwrapped again
+    expect(await listTree(path.join(jobDir, 'student'))).toEqual(['main.js']);
+    expect(
+      await fs.readFile(path.join(jobDir, 'student', 'main.js'), 'utf8'),
+    ).toBe('x');
   });
-  it.todo(
-    'unwraps `app/app/main.js` to `app/main.js` (needs a fix in unwrapSingleFolder)',
-  );
+
+  it('keeps a same-named folder that has siblings', async () => {
+    await addSubmissionFile(
+      'same-name-siblings.zip',
+      buildZip([
+        { name: 'app/' },
+        { name: 'app/app/' },
+        { name: 'app/app/main.js', data: 'x' },
+        { name: 'app/README.md', data: 'readme' },
+      ]),
+    );
+    const jobDir = await run(makeJob({ content: 'same-name-siblings.zip' }));
+    expect(await listTree(path.join(jobDir, 'student'))).toEqual([
+      'README.md',
+      'app/',
+      'app/main.js',
+    ]);
+  });
+
+  it('unwraps a single folder that contains a same-named file', async () => {
+    await addSubmissionFile(
+      'same-name-file.zip',
+      buildZip([{ name: 'app/' }, { name: 'app/app', data: 'binary' }]),
+    );
+    const jobDir = await run(makeJob({ content: 'same-name-file.zip' }));
+    expect(await listTree(path.join(jobDir, 'student'))).toEqual(['app']);
+  });
 
   it.each([SubmissionTypeEnum.PlainText, SubmissionTypeEnum.RichText])(
     'writes a %s answer to the text answer file',

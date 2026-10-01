@@ -1,5 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { RolesGuard } from './roles.guard';
@@ -162,21 +167,41 @@ describe('RolesGuard', () => {
       ).not.toHaveBeenCalled();
     });
 
-    it('throws a TypeError (not a 401/403) when roles are required but there is no user', async () => {
-      metadata[ROLES_KEY] = [Role.TEACHER];
-      await expect(guard.canActivate(makeContext({}))).rejects.toThrow(
-        TypeError,
-      );
-    });
-
-    it.todo(
-      'BUG: should reject an unauthenticated request with Unauthorized/Forbidden instead of crashing on `user.role` (TypeError -> 500). Reachable when a route is both @Public and @Roles/@CourseRoles.',
+    it.each([
+      [ROLES_KEY, [Role.TEACHER]],
+      [COURSE_ROLES_KEY, [CourseMembershipRole.TEACHING_ASSISTANT]],
+    ])(
+      'rejects a request with no user as Unauthorized when %s is required',
+      async (key, roles) => {
+        metadata[key] = roles;
+        await expect(guard.canActivate(makeContext({}))).rejects.toThrow(
+          UnauthorizedException,
+        );
+        expect(
+          mockCourseAccessService.resolveCourseIdFromRequest,
+        ).not.toHaveBeenCalled();
+      },
     );
   });
 
   describe('course roles', () => {
     beforeEach(() => {
       metadata[COURSE_ROLES_KEY] = [CourseMembershipRole.TEACHING_ASSISTANT];
+    });
+
+    it('passes on NotFound when the resource in the path does not exist', async () => {
+      mockCourseAccessService.resolveCourseIdFromRequest.mockRejectedValue(
+        new NotFoundException('assignment 99 not found'),
+      );
+      await expect(
+        guard.canActivate(
+          makeContext({
+            user: student,
+            method: 'GET',
+            path: '/assignments/99',
+          }),
+        ),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('lets POST /submissions through without resolving a course', async () => {

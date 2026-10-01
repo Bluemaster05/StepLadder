@@ -70,6 +70,7 @@ describe('SubmissionsService', () => {
   };
   let queueAdd: ReturnType<typeof vi.fn>;
   let stepsFindOne: ReturnType<typeof vi.fn>;
+  let isStepUnlocked: ReturnType<typeof vi.fn>;
   let assignmentsFindOne: ReturnType<typeof vi.fn>;
   let findSolution: ReturnType<typeof vi.fn>;
   let createSolution: ReturnType<typeof vi.fn>;
@@ -118,6 +119,7 @@ describe('SubmissionsService', () => {
     vi.mocked(createQueuedRun).mockResolvedValue(run);
     queueAdd = vi.fn().mockResolvedValue({ id: 'job-1' });
     stepsFindOne = vi.fn().mockResolvedValue(makeStep());
+    isStepUnlocked = vi.fn().mockResolvedValue(true);
     assignmentsFindOne = vi.fn().mockResolvedValue(makeAssignment());
     findSolution = vi.fn().mockResolvedValue(null);
     createSolution = vi.fn(async () => makeSolution());
@@ -129,7 +131,7 @@ describe('SubmissionsService', () => {
       stub<UsersService>({
         findOne: vi.fn(async (id: number) => Object.assign(new User(), { id })),
       }),
-      stub<StepsService>({ findOne: stepsFindOne }),
+      stub<StepsService>({ findOne: stepsFindOne, isStepUnlocked }),
       stub<SubmissionStorageService>({ saveFile }),
       stub<SolutionService>({
         findByStepIdAndUserId: findSolution,
@@ -235,10 +237,15 @@ describe('SubmissionsService', () => {
       assignmentsFindOne.mockResolvedValue(
         makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
       );
-      vi.spyOn(service, 'isStepUnlocked').mockResolvedValue(false);
+      isStepUnlocked.mockResolvedValue(false);
 
       await expect(service.create({ step_id: 3 }, student)).rejects.toThrow(
         'You must complete the previous steps before accessing this step',
+      );
+      expect(isStepUnlocked).toHaveBeenCalledWith(
+        student,
+        expect.objectContaining({ id: 3 }),
+        expect.objectContaining({ id: 2 }),
       );
     });
 
@@ -246,7 +253,7 @@ describe('SubmissionsService', () => {
       assignmentsFindOne.mockResolvedValue(
         makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
       );
-      const unlocked = vi.spyOn(service, 'isStepUnlocked');
+      const unlocked = isStepUnlocked;
       stepsFindOne.mockResolvedValue(makeStep({ max_attempts: 1 }));
       findSolution.mockResolvedValue(makeSolution({ attempts: 5 }));
 
@@ -540,81 +547,99 @@ describe('SubmissionsService', () => {
     });
   });
 
-  describe('isStepUnlocked', () => {
-    it('always unlocks steps in a free assignment', async () => {
-      await expect(
-        service.isStepUnlocked(
-          student,
-          makeStep({ order: 3 }),
-          makeAssignment(),
-        ),
-      ).resolves.toBe(true);
-      expect(em.find).not.toHaveBeenCalled();
+  describe('who can open a submission', () => {
+    const qb = {
+      join: vi.fn(),
+      where: vi.fn(),
+      andWhere: vi.fn(),
+      getResult: vi.fn(),
+      getSingleResult: vi.fn(),
+    };
+    const teacher: JwtPayload = {
+      id: 2,
+      email: 'teacher@test.local',
+      role: Role.TEACHER,
+    };
+
+    beforeEach(() => {
+      for (const fn of [qb.join, qb.where, qb.andWhere]) {
+        fn.mockReturnValue(qb);
+      }
+      qb.getResult.mockResolvedValue([]);
+      qb.getSingleResult.mockResolvedValue(new Submission());
+      em.createQueryBuilder.mockReturnValue(qb);
     });
 
-    it('always unlocks the first step', async () => {
-      await expect(
-        service.isStepUnlocked(
-          student,
-          makeStep({ order: 1 }),
-          makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
-        ),
-      ).resolves.toBe(true);
+    it('limits students to their own work on published assignments, unless they TA the course', async () => {
+      await service.findAll(student);
+
+      expect(qb.join).toHaveBeenCalledWith('c.memberships', 'cm', {
+        user: student.id,
+      });
+      expect(qb.where).toHaveBeenCalledWith({
+        $or: [
+          { 'cm.role': 'TEACHING_ASSISTANT' },
+          { 'a.visableToStudents': true, 'sol.user': student.id },
+        ],
+      });
     });
 
-    it('needs every earlier step complete', async () => {
-      em.find.mockResolvedValue([makeStep({ id: 1 }), makeStep({ id: 2 })]);
-      em.findOne
-        .mockResolvedValueOnce(makeSolution({ isComplete: true }))
-        .mockResolvedValueOnce(makeSolution({ isComplete: false }));
-
-      await expect(
-        service.isStepUnlocked(
-          student,
-          makeStep({ order: 3 }),
-          makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
-        ),
-      ).resolves.toBe(false);
+    it('limits teachers to their own courses', async () => {
+      await service.findAll(teacher);
+      expect(qb.where).toHaveBeenCalledWith({ 'c.teacher': teacher.id });
     });
 
-    it('treats an earlier step with no solution as incomplete', async () => {
-      em.find.mockResolvedValue([makeStep({ id: 1 })]);
-      em.findOne.mockResolvedValue(null);
+    it('applies the same rules when opening one submission', async () => {
+      await service.findOne(5, student);
 
-      await expect(
-        service.isStepUnlocked(
-          student,
-          makeStep({ order: 2 }),
-          makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
-        ),
-      ).resolves.toBe(false);
+      expect(qb.where).toHaveBeenCalledWith({
+        $or: [
+          { 'cm.role': 'TEACHING_ASSISTANT' },
+          { 'a.visableToStudents': true, 'sol.user': student.id },
+        ],
+      });
+      expect(qb.andWhere).toHaveBeenCalledWith({ 's.id': 5 });
     });
 
-    it('unlocks once every earlier step is complete', async () => {
-      em.find.mockResolvedValue([makeStep({ id: 1 }), makeStep({ id: 2 })]);
-      em.findOne.mockResolvedValue(makeSolution({ isComplete: true }));
-
-      await expect(
-        service.isStepUnlocked(
-          student,
-          makeStep({ order: 3 }),
-          makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
-        ),
-      ).resolves.toBe(true);
+    it('throws NotFound when the submission is missing or not visible', async () => {
+      qb.getSingleResult.mockResolvedValue(null);
+      await expect(service.findOne(5, student)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
-  describe('findByStepId', () => {
-    it('returns the solution', async () => {
-      const solution = makeSolution();
-      findSolution.mockResolvedValue(solution);
-      await expect(service.findByStepId(3, 7)).resolves.toBe(solution);
+  describe('update', () => {
+    beforeEach(() => {
+      vi.spyOn(service, 'findOne').mockResolvedValue(
+        Object.assign(new Submission(), {
+          id: 5,
+          status: GradingStatusEnum.AWAITING_REVIEW,
+          feedback_html: '<p>Earlier note</p>',
+          solution: makeSolution(),
+        }),
+      );
     });
 
-    it('throws NotFound when there is none', async () => {
-      await expect(service.findByStepId(3, 7)).rejects.toThrow(
-        NotFoundException,
+    it('accepts a grade of zero and keeps existing feedback when none is sent', async () => {
+      const graded = await service.update(5, { grade: 0 }, admin);
+
+      expect(graded).toMatchObject({
+        grade: 0,
+        feedback_html: '<p>Earlier note</p>',
+        status: GradingStatusEnum.GRADED,
+        gradingError: null,
+      });
+      expect(evaluateStepCompletion).toHaveBeenCalled();
+    });
+
+    it('replaces the feedback when it is sent', async () => {
+      const graded = await service.update(
+        5,
+        { grade: 7, feedback_html: '' },
+        admin,
       );
+      expect(graded.feedback_html).toBe('');
     });
   });
 

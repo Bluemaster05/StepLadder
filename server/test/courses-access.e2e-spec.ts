@@ -104,8 +104,35 @@ describe('Courses access rules (e2e)', () => {
       );
     });
 
-    it.fails('rejects a title longer than the column allows', async () => {
-      // KNOWN GAP: no @MaxLength on CreateCourseDto.title, so Postgres varchar(50) returns a 500
+    it('creates a course with only a title', async () => {
+      const res = await send(
+        teacher,
+        'post',
+        '/api/courses',
+        { title: 'Just a title' },
+        201,
+      );
+      expect(res.body.title).toBe('Just a title');
+    });
+
+    it('rejects negative numbers', async () => {
+      await send(
+        teacher,
+        'post',
+        '/api/courses',
+        { ...validCourse, sequence_number: -1 },
+        400,
+      );
+      await send(
+        teacher,
+        'post',
+        '/api/courses',
+        { ...validCourse, year: -1 },
+        400,
+      );
+    });
+
+    it('rejects a title longer than the column allows', async () => {
       await send(
         teacher,
         'post',

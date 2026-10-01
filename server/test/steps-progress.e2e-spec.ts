@@ -222,9 +222,8 @@ describe('Step progress and completion (e2e)', () => {
       await complete(student, hiddenStep.id, 404);
     });
 
-    it('refuses a step that does not exist', async () => {
-      // No course can be found for it, so the guard refuses it
-      await complete(student, 99999, 403);
+    it('returns 404 for a step that does not exist', async () => {
+      await complete(student, 99999, 404);
     });
 
     it('requires authentication', async () => {

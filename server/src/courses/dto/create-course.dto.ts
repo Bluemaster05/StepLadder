@@ -1,4 +1,11 @@
-import { IsEnum, IsNumber, IsString } from 'class-validator';
+import {
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { Semester } from '../enums/semester.enum';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -6,7 +13,9 @@ export class CreateCourseDto {
   @ApiProperty({
     description: 'The title of the course',
     example: 'Web Services',
+    maxLength: 50,
   })
+  @MaxLength(50)
   @IsString()
   title!: string;
 
@@ -14,7 +23,9 @@ export class CreateCourseDto {
     description: 'The sequence number of the course',
     example: 465,
   })
+  @Min(0)
   @IsNumber()
+  @IsOptional()
   sequence_number?: number;
 
   @ApiPropertyOptional({
@@ -22,12 +33,15 @@ export class CreateCourseDto {
     enum: Semester,
   })
   @IsEnum(Semester)
+  @IsOptional()
   semester?: Semester;
 
   @ApiPropertyOptional({
     description: 'The year in which the course is offered',
     example: 2023,
   })
+  @Min(0)
   @IsNumber()
+  @IsOptional()
   year?: number;
 }

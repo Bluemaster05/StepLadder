@@ -1,6 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import {
+  EntityManager,
+  UniqueConstraintViolationException,
+} from '@mikro-orm/postgresql';
 import * as argon2 from 'argon2';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { UsersService } from './users.service';
@@ -16,15 +19,6 @@ vi.mock('argon2', () => ({
   hash: vi.fn(),
   verify: vi.fn(),
 }));
-
-const assign = vi.fn();
-vi.mock('@mikro-orm/postgresql', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@mikro-orm/postgresql')>();
-  return {
-    ...actual,
-    wrap: vi.fn(() => ({ assign })),
-  };
-});
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -102,6 +96,19 @@ describe('UsersService', () => {
       expect(em.create).not.toHaveBeenCalled();
       expect(em.persist).not.toHaveBeenCalled();
       expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('turns a unique-email violation into Conflict, for two requests racing past the check', async () => {
+      em.flush.mockRejectedValue(
+        new UniqueConstraintViolationException(new Error('duplicate key')),
+      );
+      await expect(
+        service.create('race@example.com', 'secret123', Role.STUDENT),
+      ).rejects.toThrow(
+        new ConflictException(
+          'User with email race@example.com already exists',
+        ),
+      );
     });
 
     it('propagates flush errors', async () => {
@@ -186,72 +193,35 @@ describe('UsersService', () => {
     });
   });
 
-  describe('update', () => {
-    it('re-hashes a new password and assigns the other fields', async () => {
-      const user = makeUser();
-      em.findOne.mockResolvedValue(user);
-
-      const result = await service.update(1, {
-        password: 'new-secret',
-        email: 'changed@example.com',
-      });
-
-      expect(argon2.hash).toHaveBeenCalledWith('new-secret');
-      expect(result.hashedPassword).toBe('hashed-pw');
-      expect(wrap).toHaveBeenCalledWith(user);
-      expect(assign).toHaveBeenCalledWith({ email: 'changed@example.com' });
-      expect(em.flush).toHaveBeenCalledTimes(1);
-      expect(result).toBe(user);
-    });
-
-    it('leaves the password alone when none is given', async () => {
-      const user = makeUser();
-      em.findOne.mockResolvedValue(user);
-
-      await service.update(1, { role: Role.TEACHER });
-
-      expect(argon2.hash).not.toHaveBeenCalled();
-      expect(user.hashedPassword).toBe('old-hash');
-      expect(assign).toHaveBeenCalledWith({ role: Role.TEACHER });
-    });
-
-    it('ignores an empty-string password', async () => {
-      const user = makeUser();
-      em.findOne.mockResolvedValue(user);
-
-      await service.update(1, { password: '' });
-
-      expect(argon2.hash).not.toHaveBeenCalled();
-      expect(user.hashedPassword).toBe('old-hash');
-      expect(assign).toHaveBeenCalledWith({});
-    });
-
-    it('throws NotFound for a missing user without flushing', async () => {
-      em.findOne.mockResolvedValue(null);
-      await expect(service.update(99, { email: 'x@y.com' })).rejects.toThrow(
-        NotFoundException,
-      );
-      expect(em.flush).not.toHaveBeenCalled();
-    });
-
-    it.todo(
-      'BUG: update() does not check that a new email is unused, and User.email has no unique constraint, so two accounts can end up sharing an email (create() only guards with a non-atomic findOne).',
-    );
-  });
-
   describe('remove', () => {
+    const admin = {
+      id: 100,
+      email: 'admin@example.com',
+      role: Role.PLATFORM_ADMIN,
+    };
+
+    it('will not let an admin delete their own account', async () => {
+      await expect(service.remove(100, admin)).rejects.toThrow(
+        new ConflictException('You cannot delete your own account'),
+      );
+      expect(em.findOne).not.toHaveBeenCalled();
+      expect(em.remove).not.toHaveBeenCalled();
+    });
+
     it('removes and returns the user', async () => {
       const user = makeUser();
       em.findOne.mockResolvedValue(user);
 
-      await expect(service.remove(1)).resolves.toBe(user);
+      await expect(service.remove(1, admin)).resolves.toBe(user);
       expect(em.remove).toHaveBeenCalledWith(user);
       expect(em.flush).toHaveBeenCalledTimes(1);
     });
 
     it('throws NotFound for a missing user', async () => {
       em.findOne.mockResolvedValue(null);
-      await expect(service.remove(99)).rejects.toThrow(NotFoundException);
+      await expect(service.remove(99, admin)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(em.remove).not.toHaveBeenCalled();
     });
 
@@ -259,7 +229,7 @@ describe('UsersService', () => {
       em.findOne.mockResolvedValue(makeUser());
       em.flush.mockRejectedValue(new Error('FK violation'));
 
-      await expect(service.remove(1)).rejects.toThrow(
+      await expect(service.remove(1, admin)).rejects.toThrow(
         new ConflictException(
           'User with id 1 cannot be removed due to existing references',
         ),
@@ -272,7 +242,7 @@ describe('UsersService', () => {
         throw new Error('boom');
       });
 
-      await expect(service.remove(1)).rejects.toThrow(ConflictException);
+      await expect(service.remove(1, admin)).rejects.toThrow(ConflictException);
       expect(em.flush).not.toHaveBeenCalled();
     });
   });
