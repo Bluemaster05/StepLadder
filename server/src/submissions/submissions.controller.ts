@@ -9,7 +9,6 @@ import {
   ParseIntPipe,
   UseInterceptors,
   UploadedFile,
-  MaxFileSizeValidator,
   Query,
   ParseArrayPipe,
   BadRequestException,
@@ -26,10 +25,9 @@ import { CourseRoles } from '../auth/course-roles.decorator';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { type Express } from 'express';
-import { StudentUploadPipe } from './pipes/student-upload.pipe';
-import { memoryStorage } from 'multer';
+import { ZipFilePipe } from '../common/uploads/zip-file.pipe';
+import { ZipUploadInterceptor } from '../common/uploads/zip-upload.interceptor';
 import {
   ApiBody,
   ApiConsumes,
@@ -47,7 +45,7 @@ export class SubmissionsController {
   constructor(private readonly submissionsService: SubmissionsService) {}
 
   @Post()
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  @UseInterceptors(ZipUploadInterceptor)
   @CourseRoles(CourseMembershipRole.STUDENT)
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Create a new submission' })
@@ -91,7 +89,7 @@ export class SubmissionsController {
   create(
     @CurrentUser() user: JwtPayload,
     @Body() createSubmissionDto: CreateSubmissionDto,
-    @UploadedFile(new StudentUploadPipe()) file?: Express.Multer.File,
+    @UploadedFile(new ZipFilePipe()) file?: Express.Multer.File,
   ) {
     return this.submissionsService.create(createSubmissionDto, user, file);
   }

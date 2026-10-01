@@ -73,11 +73,16 @@ export function getLatestAttempt(step: StepDisplayItem): StepAttemptItem | null 
   );
 }
 
+/** Upload limit a new file upload step starts with (matches the server default). */
+export const DEFAULT_STEP_MAX_UPLOAD_MB = 50;
+
 export interface StepEditDraft {
   title: string;
   points: number;
   limitAttempts: boolean;
   max_attempts: number | null;
+  /** File upload steps: largest upload a student may submit, in MB. */
+  max_upload_mb: number;
   step_html: string;
   contentType: StepContentType;
   step_json: JSONContent | null;
@@ -90,6 +95,7 @@ export const DEFAULT_STEP_EDIT_DRAFT: StepEditDraft = {
   points: 10,
   limitAttempts: false,
   max_attempts: 3,
+  max_upload_mb: DEFAULT_STEP_MAX_UPLOAD_MB,
   step_html: '',
   contentType: 'RICH_TEXT',
   step_json: null,
@@ -188,6 +194,12 @@ export interface CreateStepFormState {
   setLimitAttempts: Dispatch<SetStateAction<boolean>>;
   maxAttempts: number;
   setMaxAttempts: Dispatch<SetStateAction<number>>;
+  /** Largest upload a student may submit, in MB (file upload steps only). */
+  maxUploadMb: number;
+  setMaxUploadMb: Dispatch<SetStateAction<number>>;
+  /** Platform-wide upload maximum, or null if it couldn't be loaded. */
+  platformMaxUploadMb: number | null;
+  isFileUpload: boolean;
   submissionTypes: SubmissionTypeResponseDto[];
   gradingTypes: GradingTypeResponseDto[];
   submissionTypeId: number | null;

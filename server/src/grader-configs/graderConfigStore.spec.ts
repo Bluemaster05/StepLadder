@@ -16,7 +16,7 @@ import {
 } from './entities/platform-settings.entity';
 import {
   BUILT_IN_GRADER_CONFIG,
-  DEFAULT_PLATFORM_GRADING_LIMITS,
+  DEFAULT_PLATFORM_LIMITS,
 } from './graderConfigDefaults';
 import { NetworkAccessEnum } from './enums/networkAccess.enum';
 import { Step } from '../steps/entities/step.entity';
@@ -40,7 +40,7 @@ const makeLimits = (
 ): PlatformSettings =>
   Object.assign(new PlatformSettings(), {
     id: PLATFORM_SETTINGS_ID,
-    ...DEFAULT_PLATFORM_GRADING_LIMITS,
+    ...DEFAULT_PLATFORM_LIMITS,
     ...overrides,
   });
 
@@ -116,7 +116,7 @@ describe('graderConfigStore', () => {
 
       expect(em.create).toHaveBeenCalledWith(PlatformSettings, {
         id: PLATFORM_SETTINGS_ID,
-        ...DEFAULT_PLATFORM_GRADING_LIMITS,
+        ...DEFAULT_PLATFORM_LIMITS,
       });
       expect(em.persist).toHaveBeenCalledWith(created);
       expect(em.flush).toHaveBeenCalledTimes(1);

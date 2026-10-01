@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, it, expect } from 'vitest';
-import { GradingFilesPipe } from './grading-files.pipe';
+import { ZipFilePipe } from './zip-file.pipe';
 
 const MB = 1024 * 1024;
 
@@ -15,8 +15,8 @@ function makeFile(overrides: Partial<Express.Multer.File> = {}) {
   return file as Express.Multer.File;
 }
 
-describe('GradingFilesPipe', () => {
-  const pipe = new GradingFilesPipe();
+describe('ZipFilePipe', () => {
+  const pipe = new ZipFilePipe();
 
   it('returns undefined when no file is uploaded', () => {
     expect(pipe.transform(undefined)).toBeUndefined();
@@ -28,27 +28,9 @@ describe('GradingFilesPipe', () => {
     expect(pipe.transform(file)).toBe(file);
   });
 
-  it('accepts a file exactly at the 500MB limit', () => {
-    const file = makeFile({ size: 500 * MB });
+  it('leaves size checks to the upload interceptor and the services', () => {
+    const file = makeFile({ size: 10_000 * MB });
     expect(pipe.transform(file)).toBe(file);
-  });
-
-  it('rejects a file over 500MB', () => {
-    const file = makeFile({ size: 500 * MB + 1 });
-    expect(() => pipe.transform(file)).toThrow(
-      new BadRequestException(
-        'File size exceeds the maximum allowed size of 500MB',
-      ),
-    );
-  });
-
-  it('checks size before type', () => {
-    const file = makeFile({
-      size: 600 * MB,
-      mimetype: 'text/plain',
-      originalname: 'a.txt',
-    });
-    expect(() => pipe.transform(file)).toThrow(/maximum allowed size/);
   });
 
   it.each([

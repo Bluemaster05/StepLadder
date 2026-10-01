@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Min,
 } from 'class-validator';
 import { type Express } from 'express';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
@@ -53,7 +54,8 @@ export class CreateStepDto {
   points!: number;
 
   @ApiPropertyOptional({
-    description: 'The maximum number of attempts for the step (null or omitted for unlimited)',
+    description:
+      'The maximum number of attempts for the step (null or omitted for unlimited)',
     example: 3,
     type: Number,
     nullable: true,
@@ -65,7 +67,8 @@ export class CreateStepDto {
   max_attempts?: number | null;
 
   @ApiPropertyOptional({
-    description: 'The order of the step in the assignment (defaults to next order)',
+    description:
+      'The order of the step in the assignment (defaults to next order)',
     example: 1,
   })
   @Type(() => Number)
@@ -109,6 +112,17 @@ export class CreateStepDto {
   @IsInt()
   @IsOptional()
   unlocked_attempts?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Largest file a student may upload for this step, in MB (default 50). Can be at most the platform maximum.',
+    example: 50,
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  max_upload_mb?: number;
 
   @ApiProperty({
     description: 'The ID of the submission type for the step',

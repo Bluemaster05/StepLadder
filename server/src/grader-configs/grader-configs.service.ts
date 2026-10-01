@@ -332,6 +332,7 @@ export class GraderConfigsService {
     return {
       maxGraderTimeoutSeconds: settings.maxGraderTimeoutSeconds,
       maxGraderMemoryMb: settings.maxGraderMemoryMb,
+      maxUploadMb: settings.maxUploadMb,
       approvedImages: [...APPROVED_GRADER_IMAGES],
     };
   }
@@ -348,6 +349,9 @@ export class GraderConfigsService {
       }),
       ...(dto.maxGraderMemoryMb !== undefined && {
         maxGraderMemoryMb: dto.maxGraderMemoryMb,
+      }),
+      ...(dto.maxUploadMb !== undefined && {
+        maxUploadMb: dto.maxUploadMb,
       }),
     });
     await this.em.flush();

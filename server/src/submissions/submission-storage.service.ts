@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import dirExists from '../common/functions/dirExists';
 import { getSubmissionsDir } from '../common/functions/storagePaths';
+import { moveUploadedFile } from '../common/uploads/moveUploadedFile';
 
 @Injectable()
 export class SubmissionStorageService {
@@ -28,7 +29,7 @@ export class SubmissionStorageService {
       this.basePath,
       `${stepId}_${userId}_${Date.now()}.zip`,
     );
-    await fs.writeFile(filePath, file.buffer);
+    await moveUploadedFile(file, filePath);
     const fileName = path.basename(filePath);
     return fileName;
   }

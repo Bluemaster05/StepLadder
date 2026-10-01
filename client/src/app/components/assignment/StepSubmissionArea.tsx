@@ -512,6 +512,9 @@ export function StepSubmissionArea({
                     ? `Max attempts: ${step.max_attempts}`
                     : 'Unlimited attempts'}
                 </span>
+                {step.maxUploadMb != null && (
+                  <span>Zip file, up to {step.maxUploadMb} MB</span>
+                )}
                 {step.points !== undefined && (
                   <span>Worth: {step.points} points</span>
                 )}

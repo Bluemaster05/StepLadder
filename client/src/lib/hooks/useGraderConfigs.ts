@@ -20,6 +20,7 @@ function limitsToDraft(limits: GraderLimitsDto): PlatformLimitsDraft {
   return {
     maxGraderTimeoutSeconds: String(limits.maxGraderTimeoutSeconds),
     maxGraderMemoryMb: String(limits.maxGraderMemoryMb),
+    maxUploadMb: String(limits.maxUploadMb),
   };
 }
 
@@ -51,6 +52,7 @@ export function useGraderConfigs() {
   const [limitsDraft, setLimitsDraft] = useState<PlatformLimitsDraft>({
     maxGraderTimeoutSeconds: '',
     maxGraderMemoryMb: '',
+    maxUploadMb: '',
   });
   const [busyConfigId, setBusyConfigId] = useState<number | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -127,6 +129,7 @@ export function useGraderConfigs() {
       const res = await updateGraderLimits({
         maxGraderTimeoutSeconds: Number(limitsDraft.maxGraderTimeoutSeconds),
         maxGraderMemoryMb: Number(limitsDraft.maxGraderMemoryMb),
+        maxUploadMb: Number(limitsDraft.maxUploadMb),
       });
       if (res.success) {
         setLimits(res.data);

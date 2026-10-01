@@ -102,6 +102,7 @@ export function summarizeConfig(config: Pick<GraderConfigResponseDto, 'image' | 
 export interface PlatformLimitsDraft {
   maxGraderTimeoutSeconds: string;
   maxGraderMemoryMb: string;
+  maxUploadMb: string;
 }
 
 /** One choice in a step's grader config dropdown. */

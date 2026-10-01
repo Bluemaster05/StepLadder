@@ -14,6 +14,8 @@ import {
 import { isAutogradeActive } from '@/app/components/grading-status/types';
 import { useGradingStatusPolling } from './useGradingStatusPolling';
 
+const BYTES_PER_MB = 1024 * 1024;
+
 /**
  * Per-step submission drafts and submit actions (rich text, plain text, file upload),
  * plus live grading status for attempts that are being autograded.
@@ -91,6 +93,19 @@ export function useStepSubmissions(
   };
 
   const handleFileSelect = (stepId: number, file: File | null) => {
+    // Catch a too-large file before uploading it (the server enforces the same limit)
+    const maxUploadMb = steps.find((s) => s.id === stepId)?.maxUploadMb;
+    if (file && maxUploadMb != null && file.size > maxUploadMb * BYTES_PER_MB) {
+      setCodeFiles((prev) => ({ ...prev, [stepId]: null }));
+      setFeedbacks((prev) => ({
+        ...prev,
+        [stepId]: {
+          success: false,
+          message: `${file.name} is ${(file.size / BYTES_PER_MB).toFixed(1)} MB. This step accepts uploads of at most ${maxUploadMb} MB.`,
+        },
+      }));
+      return;
+    }
     setCodeFiles((prev) => ({ ...prev, [stepId]: file }));
     setFeedbacks((prev) => {
       const next = { ...prev };

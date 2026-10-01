@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
@@ -33,6 +34,8 @@ import {
   IN_PROGRESS_GRADING_STATUSES,
 } from './enums/gradingStatus.enum';
 import { GradingStatusResponseDto } from './dto/grading-status-response.dto';
+import { getPlatformSettings } from '../grader-configs/graderConfigStore';
+import { BYTES_PER_MB } from '../common/uploads/zip-upload.interceptor';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
 
@@ -117,6 +120,17 @@ export class SubmissionsService {
       throw new ConflictException(
         `Submissions cannot be created for steps with grading type NONE`,
       );
+    }
+
+    if (file) {
+      // The upload was already cut off at the platform maximum; this is the step's own cap
+      const platform = await getPlatformSettings(this.em);
+      const limitMb = Math.min(step.maxUploadMb, platform.maxUploadMb);
+      if (file.size > limitMb * BYTES_PER_MB) {
+        throw new PayloadTooLargeException(
+          `This step accepts uploads of at most ${limitMb} MB`,
+        );
+      }
     }
 
     if (

@@ -1,4 +1,4 @@
-import { Collection, type Rel } from '@mikro-orm/core';
+import { Collection, type Opt, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -14,6 +14,7 @@ import { SubmissionType } from '../../submission-type/entities/submission-type.e
 import { Solution } from '../../submissions/entities/solution.entity';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
+import { DEFAULT_STEP_MAX_UPLOAD_MB } from '../../grader-configs/graderConfigDefaults';
 
 @Entity()
 export class Step {
@@ -44,6 +45,10 @@ export class Step {
 
   @Property({ type: 'int', nullable: true })
   unlockedAttempts?: number;
+
+  /** Largest upload a student may submit, in MB. Held to the platform maximum. */
+  @Property({ type: 'integer', default: DEFAULT_STEP_MAX_UPLOAD_MB })
+  maxUploadMb: number & Opt = DEFAULT_STEP_MAX_UPLOAD_MB;
 
   @Property({ onCreate: () => new Date() })
   createdAt?: Date = new Date();

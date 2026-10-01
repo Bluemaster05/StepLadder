@@ -11,6 +11,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { ZipUploadInterceptor } from '../common/uploads/zip-upload.interceptor';
 
 describe('StepsController', () => {
   let controller: StepsController;
@@ -47,7 +48,11 @@ describe('StepsController', () => {
           useValue: mockStepsService,
         },
       ],
-    }).compile();
+    })
+      // Reads uploads; the handlers are called directly here
+      .overrideInterceptor(ZipUploadInterceptor)
+      .useValue({})
+      .compile();
 
     controller = module.get<StepsController>(StepsController);
     stepsService = module.get<StepsService>(StepsService);
@@ -73,10 +78,14 @@ describe('StepsController', () => {
     it('should propagate ConflictException if step requires submission or previous steps are incomplete', async () => {
       const stepId = 42;
       mockStepsService.completeStep.mockRejectedValue(
-        new ConflictException('You must complete previous steps before completing this step'),
+        new ConflictException(
+          'You must complete previous steps before completing this step',
+        ),
       );
 
-      await expect(controller.complete(stepId, mockUser)).rejects.toThrow(ConflictException);
+      await expect(controller.complete(stepId, mockUser)).rejects.toThrow(
+        ConflictException,
+      );
       expect(stepsService.completeStep).toHaveBeenCalledWith(stepId, mockUser);
     });
 
@@ -86,7 +95,9 @@ describe('StepsController', () => {
         new ForbiddenException('Only enrolled students can complete steps'),
       );
 
-      await expect(controller.complete(stepId, mockUser)).rejects.toThrow(ForbiddenException);
+      await expect(controller.complete(stepId, mockUser)).rejects.toThrow(
+        ForbiddenException,
+      );
       expect(stepsService.completeStep).toHaveBeenCalledWith(stepId, mockUser);
     });
 
@@ -96,7 +107,9 @@ describe('StepsController', () => {
         new NotFoundException('Step with id 999 not found'),
       );
 
-      await expect(controller.complete(stepId, mockUser)).rejects.toThrow(NotFoundException);
+      await expect(controller.complete(stepId, mockUser)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(stepsService.completeStep).toHaveBeenCalledWith(stepId, mockUser);
     });
   });
@@ -152,7 +165,11 @@ describe('StepsController', () => {
 
       const result = await controller.create(createDto, mockTeacher, mockFile);
 
-      expect(stepsService.create).toHaveBeenCalledWith(createDto, mockTeacher, mockFile);
+      expect(stepsService.create).toHaveBeenCalledWith(
+        createDto,
+        mockTeacher,
+        mockFile,
+      );
       expect(result).toEqual(mockCreatedStep);
     });
   });
@@ -172,9 +189,19 @@ describe('StepsController', () => {
       const mockUpdatedStep = { id: 1, title: 'Updated Title' };
       mockStepsService.update.mockResolvedValue(mockUpdatedStep);
 
-      const result = await controller.update(stepId, updateDto, mockTeacher, mockFile);
+      const result = await controller.update(
+        stepId,
+        updateDto,
+        mockTeacher,
+        mockFile,
+      );
 
-      expect(stepsService.update).toHaveBeenCalledWith(stepId, updateDto, mockTeacher, mockFile);
+      expect(stepsService.update).toHaveBeenCalledWith(
+        stepId,
+        updateDto,
+        mockTeacher,
+        mockFile,
+      );
       expect(result).toEqual(mockUpdatedStep);
     });
   });
@@ -207,7 +234,10 @@ describe('StepsController', () => {
 
       const result = await controller.getProgress(assignmentId, mockUser);
 
-      expect(stepsService.getStepProgress).toHaveBeenCalledWith(mockUser, assignmentId);
+      expect(stepsService.getStepProgress).toHaveBeenCalledWith(
+        mockUser,
+        assignmentId,
+      );
       expect(result).toEqual(mockProgress);
     });
   });

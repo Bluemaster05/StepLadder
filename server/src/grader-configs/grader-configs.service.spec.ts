@@ -115,6 +115,7 @@ describe('GraderConfigsService', () => {
       id: 1,
       maxGraderTimeoutSeconds: 600,
       maxGraderMemoryMb: 2048,
+      maxUploadMb: 500,
     });
     vi.mocked(getSystemDefaultConfig).mockResolvedValue(defaultConfig);
     vi.mocked(getPlatformSettings).mockResolvedValue(settings);
@@ -423,6 +424,7 @@ describe('GraderConfigsService', () => {
       await expect(service.limits(teacher)).resolves.toEqual({
         maxGraderTimeoutSeconds: 600,
         maxGraderMemoryMb: 2048,
+        maxUploadMb: 500,
         approvedImages: [...APPROVED_GRADER_IMAGES],
       });
     });
@@ -438,8 +440,16 @@ describe('GraderConfigsService', () => {
       expect(settings).toMatchObject({
         maxGraderTimeoutSeconds: 30,
         maxGraderMemoryMb: 1024,
+        maxUploadMb: 500,
       });
       expect(em.flush).toHaveBeenCalledTimes(2);
+    });
+
+    it('updates the upload maximum on its own', async () => {
+      await expect(
+        service.updateLimits(admin, { maxUploadMb: 250 }),
+      ).resolves.toMatchObject({ maxUploadMb: 250, maxGraderMemoryMb: 2048 });
+      expect(settings.maxUploadMb).toBe(250);
     });
   });
 

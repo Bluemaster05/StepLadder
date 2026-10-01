@@ -197,6 +197,12 @@ export class GraderLimitsDto {
   @ApiProperty({ description: 'Most MB of memory a grader config may allow' })
   maxGraderMemoryMb!: number;
 
+  @ApiProperty({
+    description:
+      'Largest upload in MB; also the most a step may allow students',
+  })
+  maxUploadMb!: number;
+
   @ApiProperty({ type: [String] })
   approvedImages!: string[];
 }
@@ -215,4 +221,11 @@ export class UpdateGraderLimitsDto {
   @Min(64)
   @IsOptional()
   maxGraderMemoryMb?: number;
+
+  @ApiPropertyOptional({ example: 500 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  maxUploadMb?: number;
 }

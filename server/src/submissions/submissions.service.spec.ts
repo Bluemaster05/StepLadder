@@ -1,6 +1,7 @@
 import {
   ConflictException,
   NotFoundException,
+  PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -292,6 +293,38 @@ describe('SubmissionsService', () => {
       await expect(service.create({ step_id: 3 }, student)).rejects.toThrow(
         /has not been graded yet/,
       );
+    });
+
+    it("refuses a file over the step's upload limit, before counting an attempt", async () => {
+      stepsFindOne.mockResolvedValue(makeStep({ maxUploadMb: 2 }));
+      const big = stub<Express.Multer.File>({ size: 2 * 1024 * 1024 + 1 });
+
+      await expect(
+        service.create({ step_id: 3 }, student, big),
+      ).rejects.toThrow(
+        new PayloadTooLargeException(
+          'This step accepts uploads of at most 2 MB',
+        ),
+      );
+      expect(saveFile).not.toHaveBeenCalled();
+      expect(createSolution).not.toHaveBeenCalled();
+    });
+
+    it('holds the step to a lowered platform maximum', async () => {
+      stepsFindOne.mockResolvedValue(makeStep({ maxUploadMb: 50 }));
+      em.findOne.mockResolvedValueOnce({ id: 1, maxUploadMb: 10 });
+      const file = stub<Express.Multer.File>({ size: 11 * 1024 * 1024 });
+
+      await expect(
+        service.create({ step_id: 3 }, student, file),
+      ).rejects.toThrow('This step accepts uploads of at most 10 MB');
+    });
+
+    it('keeps a file exactly at the limit', async () => {
+      stepsFindOne.mockResolvedValue(makeStep({ maxUploadMb: 2 }));
+      const file = stub<Express.Multer.File>({ size: 2 * 1024 * 1024 });
+      await service.create({ step_id: 3 }, student, file);
+      expect(saveFile).toHaveBeenCalledWith(file, 3, student.id);
     });
 
     it('refuses steps with grading type NONE', async () => {

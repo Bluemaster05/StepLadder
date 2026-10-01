@@ -92,6 +92,7 @@ function TeacherAssignmentPageContent() {
       onCancelEditStep={editing.handleCancelEditStep}
       onSaveStep={editing.handleSaveStep}
       graderConfigOptions={editing.graderConfigOptions}
+      platformMaxUploadMb={editing.platformMaxUploadMb}
       onOpenCreateStep={() => setIsCreateStepModalOpen(true)}
       createStepModal={
         <CreateStepModalContainer
