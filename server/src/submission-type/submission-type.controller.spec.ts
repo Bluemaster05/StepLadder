@@ -9,7 +9,10 @@ describe('SubmissionTypeController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [SubmissionTypeController],
       providers: [SubmissionTypeService],
-    }).compile();
+    })
+      // Mock the database and any services the test doesn't provide
+      .useMocker(() => ({}))
+      .compile();
 
     controller = module.get<SubmissionTypeController>(SubmissionTypeController);
   });

@@ -22,6 +22,12 @@ import { NetworkAccessEnum } from '../enums/networkAccess.enum';
  */
 @Entity()
 @Index({ properties: ['owner'] })
+// At most one app-wide default
+@Index({
+  name: 'grader_config_single_system_default',
+  expression:
+    'create unique index "grader_config_single_system_default" on "grader_config" ("is_system_default") where is_system_default',
+})
 export class GraderConfig {
   [OptionalProps]?: 'isSystemDefault' | 'createdAt' | 'updatedAt';
 

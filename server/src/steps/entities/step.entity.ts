@@ -29,7 +29,7 @@ export class Step {
   @Property()
   points!: number;
 
-  @Property({ nullable: true })
+  @Property({ type: 'integer', nullable: true })
   max_attempts?: number | null;
 
   @Property()

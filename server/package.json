@@ -32,7 +32,9 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "dotenv -e .env.test -- vitest --ui --coverage --config ./vitest.config.e2e.mts",
     "test:e2e:run": "dotenv -e .env.test -- vitest run --config ./vitest.config.e2e.mts",
-    "test:e2e:ui": "dotenv -e .env.test -- vitest --ui --config ./vitest.config.e2e.mts"
+    "test:e2e:ui": "dotenv -e .env.test -- vitest --ui --config ./vitest.config.e2e.mts",
+    "test:all": "dotenv -e .env.test -- vitest run --coverage --config ./vitest.config.all.mts",
+    "test:all:ui": "dotenv -e .env.test -- vitest --ui --coverage --config ./vitest.config.all.mts"
   },
   "dependencies": {
     "@mikro-orm/cli": "^7.2.0",

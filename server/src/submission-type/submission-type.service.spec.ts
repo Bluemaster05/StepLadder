@@ -7,7 +7,10 @@ describe('SubmissionTypeService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [SubmissionTypeService],
-    }).compile();
+    })
+      // Mock the database and any services the test doesn't provide
+      .useMocker(() => ({}))
+      .compile();
 
     service = module.get<SubmissionTypeService>(SubmissionTypeService);
   });

@@ -9,7 +9,10 @@ describe('GradingTypeController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [GradingTypeController],
       providers: [GradingTypeService],
-    }).compile();
+    })
+      // Mock the database and any services the test doesn't provide
+      .useMocker(() => ({}))
+      .compile();
 
     controller = module.get<GradingTypeController>(GradingTypeController);
   });

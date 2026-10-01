@@ -663,7 +663,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": true,
+          "unique": false,
           "length": null,
           "precision": null,
           "scale": null,
@@ -903,15 +903,13 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "is_system_default"
-          ],
+          "columnNames": [],
           "composite": false,
           "constraint": false,
           "keyName": "grader_config_single_system_default",
           "primary": false,
-          "unique": true,
-          "where": "is_system_default"
+          "unique": false,
+          "expression": "create unique index \"grader_config_single_system_default\" on \"grader_config\" (\"is_system_default\") where is_system_default"
         }
       ],
       "checks": [
@@ -2154,20 +2152,20 @@
         },
         "max_attempts": {
           "name": "max_attempts",
-          "type": "varchar(255)",
+          "type": "int",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": true,
           "unique": false,
-          "length": 255,
+          "length": null,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "string"
+          "mappedType": "integer"
         },
         "order": {
           "name": "order",
