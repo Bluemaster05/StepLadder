@@ -35,14 +35,14 @@ export function AppShell({
   const roleFromPath = pathname.startsWith("/teacher")
     ? "teacher"
     : pathname.startsWith("/ta")
-    ? "ta"
-    : pathname.startsWith("/student")
-    ? "student"
-    : user.role === "teacher"
-    ? "teacher"
-    : user.role === "ta"
-    ? "ta"
-    : "student";
+      ? "ta"
+      : pathname.startsWith("/student")
+        ? "student"
+        : user.role === "teacher"
+          ? "teacher"
+          : user.role === "ta"
+            ? "ta"
+            : "student";
 
   // Dashboard route: Teachers -> /teacher/dashboard; Students & TAs -> /student/dashboard
   const isTeacherUser =
@@ -216,9 +216,8 @@ export function AppShell({
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className={`${styles.coursesArrow} ${
-                  coursesExpanded ? styles.coursesArrowExpanded : ""
-                }`}
+                className={`${styles.coursesArrow} ${coursesExpanded ? styles.coursesArrowExpanded : ""
+                  }`}
                 aria-hidden="true"
               >
                 <polyline points="9 18 15 12 9 6" />

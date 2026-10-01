@@ -18,7 +18,7 @@ export default function DashboardRedirectPage() {
             return;
           }
         }
-      } catch {}
+      } catch { }
       router.replace("/student/dashboard");
     }
 

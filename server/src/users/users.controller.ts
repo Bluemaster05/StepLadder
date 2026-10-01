@@ -20,7 +20,7 @@ import { ErrorResponseDto } from '../common/dto/error-response.dto';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly usersService: UsersService) { }
 
   @Post('teacher')
   @Roles(Role.PLATFORM_ADMIN)

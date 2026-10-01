@@ -15,7 +15,7 @@ import { Solution } from '../submissions/entities/solution.entity';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly em: EntityManager) {}
+  constructor(private readonly em: EntityManager) { }
 
   async create(email: string, password: string, role: Role) {
     const hashedPassword = await argon2.hash(password);
