@@ -157,7 +157,7 @@ export function StepSubmissionArea({
       ((activeStatus === 'GRADED' || (step.grade !== null && step.grade !== undefined)) &&
         hasPassingCondition));
 
-  const showEditor = activeStatus === 'IN_PROGRESS';
+  // const showEditor = activeStatus === 'IN_PROGRESS';
 
   useEffect(() => {
     if (statusFromProgress !== 'GRADED') {
