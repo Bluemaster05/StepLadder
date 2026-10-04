@@ -1411,6 +1411,11 @@ export interface components {
              */
             unlocked_attempts?: number;
             /**
+             * @description Largest file a student may upload for this step, in MB (default 50). Can be at most the platform maximum.
+             * @example 50
+             */
+            max_upload_mb?: number;
+            /**
              * @description The ID of the submission type for the step
              * @example 1
              */
@@ -1498,6 +1503,11 @@ export interface components {
              * @example 3
              */
             unlockedAttempts?: number;
+            /**
+             * @description Largest file a student may upload for this step, in MB
+             * @example 50
+             */
+            maxUploadMb: number;
         };
         UpdateStepDto: {
             /**
@@ -1552,6 +1562,11 @@ export interface components {
              * @example 3
              */
             unlocked_attempts?: number;
+            /**
+             * @description Largest file a student may upload for this step, in MB (default 50). Can be at most the platform maximum.
+             * @example 50
+             */
+            max_upload_mb?: number;
             /**
              * @description The ID of the submission type for the step
              * @example 1
@@ -1677,6 +1692,8 @@ export interface components {
             maxGraderTimeoutSeconds: number;
             /** @description Most MB of memory a grader config may allow */
             maxGraderMemoryMb: number;
+            /** @description Largest upload in MB; also the most a step may allow students */
+            maxUploadMb: number;
             approvedImages: string[];
         };
         UpdateGraderLimitsDto: {
@@ -1684,6 +1701,8 @@ export interface components {
             maxGraderTimeoutSeconds?: number;
             /** @example 2048 */
             maxGraderMemoryMb?: number;
+            /** @example 500 */
+            maxUploadMb?: number;
         };
         CreateGraderConfigDto: {
             /** @example Node tests, 5 minutes */

@@ -3,7 +3,7 @@
 import type { ChangeEvent } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { HtmlViewer } from '@/app/components/html-viewer';
-import type { StepDisplayItem, StepEditDraft } from './types';
+import { getStepSubmissionTypeName, type StepDisplayItem, type StepEditDraft } from './types';
 import { GraderConfigSelect } from '@/app/components/grader-configs/GraderConfigSelect';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
@@ -19,6 +19,8 @@ export interface StepEditFormProps {
   onSave: () => void;
   /** Choices for an autograded step's grading environment. */
   graderConfigOptions?: GraderConfigOption[];
+  /** Platform-wide upload maximum in MB, for the upload limit hint. */
+  platformMaxUploadMb?: number | null;
 }
 
 export function StepEditForm({
@@ -31,8 +33,10 @@ export function StepEditForm({
   onCancel,
   onSave,
   graderConfigOptions = [],
+  platformMaxUploadMb = null,
 }: StepEditFormProps) {
   const isAutograde = step.gradingType?.type === 'AUTOGRADE';
+  const isFileUpload = getStepSubmissionTypeName(step) === 'FileUpload';
   return (
     <div className={styles.stepEditForm}>
       {error && (
@@ -145,6 +149,33 @@ export function StepEditForm({
             )}
           </div>
         </div>
+
+        {isFileUpload && (
+          <div className={styles.editFieldGroup}>
+            <label className={styles.editLabel} htmlFor={`edit-max-upload-${step.id}`}>
+              Max Upload Size (MB)
+            </label>
+            <div className={styles.attemptsToggleWrapper}>
+              <input
+                id={`edit-max-upload-${step.id}`}
+                className={styles.editInput}
+                type="number"
+                min="1"
+                max={platformMaxUploadMb ?? undefined}
+                required
+                value={draft.max_upload_mb}
+                onChange={(e) =>
+                  onDraftChange({ max_upload_mb: Number(e.target.value) })
+                }
+              />
+              {platformMaxUploadMb != null && (
+                <span className={styles.unlimitedAttemptsHint}>
+                  Up to {platformMaxUploadMb} MB
+                </span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className={styles.editFieldGroup}>

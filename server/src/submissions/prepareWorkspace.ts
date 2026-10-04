@@ -1,6 +1,5 @@
-import { promises as fs, createReadStream } from 'fs';
+import { promises as fs } from 'fs';
 import * as path from 'path';
-import * as unzipper from 'unzipper';
 import * as os from 'os';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import {
@@ -13,61 +12,30 @@ export function getJobDir(submissionId: number) {
   return path.join(os.tmpdir(), `submission-${submissionId}`);
 }
 
-/**
- * Unzip `zipPath` into `destDir`. Rejects (instead of crashing the process) if the zip is
- * missing or unreadable: `.pipe()` doesn't forward read-stream errors, and an unhandled
- * stream 'error' event kills Node, so the read stream gets its own listener.
- * Not stream.pipeline(): unzipper's Extract emits 'close' before 'finish', which pipeline()
- * reports as a premature close for many valid zips.
- */
-async function extractZip(zipPath: string, destDir: string) {
-  const read = createReadStream(zipPath);
-  // unzipper's Extract skips entries whose path would land outside destDir (zip slip)
-  const extract = unzipper.Extract({ path: destDir });
-  const readFailed = new Promise<never>((_, reject) => {
-    read.once('error', reject);
-  });
-  read.pipe(extract);
-  // extract.promise() resolves once every file is written, and rejects on a corrupt zip
-  await Promise.race([extract.promise(), readFailed]);
-}
-
-/** Where the job folder is mounted inside the grading container. */
+/** Where the grader works inside the container: a size-capped in-memory folder. */
 export const CONTAINER_WORKSPACE = '/workspace';
+/** The job folder below, mounted read-only. */
+export const CONTAINER_JOB_INPUT = '/grading-input';
+/** The zips, each mounted read-only and unpacked inside the container. */
+export const CONTAINER_GRADER_ZIP = '/grading-files/grader.zip';
+export const CONTAINER_STUDENT_ZIP = '/grading-files/student.zip';
+
+const INPUT_FILE_NAME = 'input.json';
+const TEXT_ANSWER_FILE_NAME = 'answer.txt';
 
 /**
- * A config path (relative to the workspace) as a path on the host. Config paths are
- * validated when saved; this check keeps a bad value from escaping the job folder anyway.
+ * A config path as the grader sees it inside the container. Config paths are validated
+ * when saved; this check keeps a bad value from escaping the workspace anyway.
  */
-export function hostWorkspacePath(jobDir: string, relative: string): string {
-  const resolved = path.resolve(jobDir, relative);
-  const root = path.resolve(jobDir);
-  if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+export function containerWorkspacePath(relative: string): string {
+  const resolved = path.posix.join(CONTAINER_WORKSPACE, relative);
+  if (
+    resolved !== CONTAINER_WORKSPACE &&
+    !resolved.startsWith(`${CONTAINER_WORKSPACE}/`)
+  ) {
     throw new Error(`Config path "${relative}" is outside the workspace`);
   }
   return resolved;
-}
-
-/** A config path as the grader sees it inside the container. */
-export function containerWorkspacePath(relative: string): string {
-  return path.posix.join(CONTAINER_WORKSPACE, relative);
-}
-
-// A zip whose only entry is one folder is unpacked from inside that folder
-async function unwrapSingleFolder(dir: string): Promise<void> {
-  const items = await fs.readdir(dir);
-  if (items.length !== 1) return;
-  const nested = path.join(dir, items[0]);
-  if (!(await fs.stat(nested)).isDirectory()) return;
-  // Move the folder aside first, so a child with the folder's own name (app/app/...)
-  // has somewhere to go
-  const staging = path.join(dir, `.unwrap-${process.pid}-${Date.now()}`);
-  await fs.rename(nested, staging);
-  for (const item of await fs.readdir(staging)) {
-    await fs.rename(path.join(staging, item), path.join(dir, item));
-  }
-  await fs.rmdir(staging);
-  await unwrapSingleFolder(dir);
 }
 
 export interface WorkspaceJob {
@@ -79,47 +47,74 @@ export interface WorkspaceJob {
   config: ResolvedGraderConfig;
 }
 
+/** What the grading container is given: host paths, all mounted read-only. */
+export interface JobFiles {
+  /** Small files written here: the grader's input and any text answer. */
+  jobDir: string;
+  graderZip: string;
+  studentZip: string | null;
+  hasTextAnswer: boolean;
+}
+
+/** Arguments for PREPARE_SCRIPT, which lays the workspace out inside the container. */
+export function prepareScriptArgs(
+  files: JobFiles,
+  config: ResolvedGraderConfig,
+  maxUnzippedBytes: number,
+  maxEntries: number,
+) {
+  return {
+    workspace: CONTAINER_WORKSPACE,
+    maxUnzippedBytes,
+    maxEntries,
+    graderZip: CONTAINER_GRADER_ZIP,
+    studentZip: files.studentZip ? CONTAINER_STUDENT_ZIP : null,
+    graderDir: config.graderDir,
+    studentDir: config.studentDir,
+    unwrapSingleFolder: config.unwrapSingleFolder,
+    textAnswer: files.hasTextAnswer
+      ? {
+          from: path.posix.join(CONTAINER_JOB_INPUT, TEXT_ANSWER_FILE_NAME),
+          to: path.posix.join(config.studentDir, config.textAnswerFileName),
+        }
+      : null,
+    inputFrom: path.posix.join(CONTAINER_JOB_INPUT, INPUT_FILE_NAME),
+    inputFilePath: config.inputFilePath,
+    resultFiles: [config.outputFilePath, config.reportFilePath].filter(
+      (file): file is string => !!file,
+    ),
+  };
+}
+
 /**
- * Lay out the job folder the way the step's grader config describes: the grader's files,
- * the student's work, and the input JSON the grader reads. Any output or report file left
- * behind by the zips is removed, so only the grader can produce results.
+ * Writes the grader's input JSON (and a text answer) to the job folder and finds the zips.
+ * Nothing is unzipped here: that happens inside the container, where a zip bomb can only
+ * use up the container's own capped space.
  */
-export async function prepareWorkspace(job: WorkspaceJob): Promise<string> {
+export async function prepareWorkspace(job: WorkspaceJob): Promise<JobFiles> {
   const { config } = job;
   const jobDir = getJobDir(job.submissionId);
-  const at = (relative: string) => hostWorkspacePath(jobDir, relative);
+  await fs.rm(jobDir, { recursive: true, force: true });
+  await fs.mkdir(jobDir, { recursive: true });
 
-  const studentDir = at(config.studentDir);
-  const graderDir = at(config.graderDir);
-  await fs.mkdir(studentDir, { recursive: true });
-  await fs.mkdir(graderDir, { recursive: true });
-
-  await extractZip(
-    path.join(getGradingFilesDir(), path.basename(job.graderFileName)),
-    graderDir,
+  // basename: stored file names are server-generated, never paths
+  const graderZip = path.join(
+    getGradingFilesDir(),
+    path.basename(job.graderFileName),
   );
-  if (config.unwrapSingleFolder) {
-    await unwrapSingleFolder(graderDir);
+  await fs.access(graderZip);
+
+  let studentZip: string | null = null;
+  if (job.type === SubmissionTypeEnum.FileUpload) {
+    studentZip = path.join(getSubmissionsDir(), path.basename(job.content));
+    await fs.access(studentZip);
   }
 
-  const isText =
+  const hasTextAnswer =
     job.type === SubmissionTypeEnum.PlainText ||
     job.type === SubmissionTypeEnum.RichText;
-  if (isText) {
-    await fs.writeFile(
-      path.join(studentDir, config.textAnswerFileName),
-      job.content,
-    );
-  }
-  if (job.type === SubmissionTypeEnum.FileUpload) {
-    // basename: stored file names are server-generated, never paths
-    await extractZip(
-      path.join(getSubmissionsDir(), path.basename(job.content)),
-      studentDir,
-    );
-    if (config.unwrapSingleFolder) {
-      await unwrapSingleFolder(studentDir);
-    }
+  if (hasTextAnswer) {
+    await fs.writeFile(path.join(jobDir, TEXT_ANSWER_FILE_NAME), job.content);
   }
 
   const input = {
@@ -138,23 +133,17 @@ export async function prepareWorkspace(job: WorkspaceJob): Promise<string> {
       report: config.reportFilePath
         ? containerWorkspacePath(config.reportFilePath)
         : null,
-      textAnswer: isText
+      textAnswer: hasTextAnswer
         ? containerWorkspacePath(
             path.posix.join(config.studentDir, config.textAnswerFileName),
           )
         : null,
     },
   };
-  const inputPath = at(config.inputFilePath);
-  await fs.mkdir(path.dirname(inputPath), { recursive: true });
-  await fs.writeFile(inputPath, JSON.stringify(input, null, 2));
+  await fs.writeFile(
+    path.join(jobDir, INPUT_FILE_NAME),
+    JSON.stringify(input, null, 2),
+  );
 
-  for (const resultFile of [config.outputFilePath, config.reportFilePath]) {
-    if (!resultFile) continue;
-    const resultPath = at(resultFile);
-    await fs.rm(resultPath, { force: true, recursive: true });
-    await fs.mkdir(path.dirname(resultPath), { recursive: true });
-  }
-
-  return jobDir;
+  return { jobDir, graderZip, studentZip, hasTextAnswer };
 }

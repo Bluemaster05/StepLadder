@@ -26,14 +26,14 @@
 #### TA
 
 - View Courses (TA courses and Standard Student Courses) ✅
-- View Student Submissions ❌
-- Check-off Steps ❌
+- View Student Submissions ✅
+- Check-off Steps 🔄
 
 #### Student
 
 - View Courses ✅
 - View Assignments ✅
-- View Grades for Assignments and Steps ❌
+- View Grades for Assignments and Steps ✅
 - Submit Steps ✅ / ❌ (Partially done, not complete)
     
 #### Platform Admin

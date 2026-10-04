@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import dirExists from '../common/functions/dirExists';
 import { getGradingFilesDir } from '../common/functions/storagePaths';
+import { moveUploadedFile } from '../common/uploads/moveUploadedFile';
 
 @Injectable()
 export class StepsGradingStorageService {
@@ -24,7 +25,7 @@ export class StepsGradingStorageService {
     if (await this.fileExists(stepId)) {
       await this.deleteFile(stepId);
     }
-    await fs.writeFile(filePath, file.buffer);
+    await moveUploadedFile(file, filePath);
     const fileName = path.basename(filePath);
     return fileName;
   }

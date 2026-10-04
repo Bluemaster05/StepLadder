@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -32,6 +33,7 @@ import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enu
 import { StepContentTypeEnum } from './enums/stepContentType.enum';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
+import { getPlatformSettings } from '../grader-configs/graderConfigStore';
 @Injectable()
 export class StepsService {
   constructor(
@@ -64,6 +66,7 @@ export class StepsService {
         `Autograde steps require an autograde file to be uploaded`,
       );
     }
+    await this.checkUploadLimit(createStepDto.max_upload_mb);
 
     if (gradingType.type !== GradingTypeEnum.AUTOGRADE && file) {
       throw new ConflictException(
@@ -103,6 +106,9 @@ export class StepsService {
         createStepDto.completion_criterion ??
         StepCompletionCriterionEnum.MANUAL_CHECKOFF,
       unlockedAttempts: createStepDto.unlocked_attempts ?? null,
+      ...(createStepDto.max_upload_mb !== undefined && {
+        maxUploadMb: createStepDto.max_upload_mb,
+      }),
       contentType: createStepDto.content_type ?? StepContentTypeEnum.RICH_TEXT,
       graderConfig,
     });
@@ -121,6 +127,17 @@ export class StepsService {
     }
 
     return await this.findOne(step.id, user);
+  }
+
+  /** A step's upload limit can't be more than the platform allows anyone to upload. */
+  private async checkUploadLimit(maxUploadMb: number | undefined) {
+    if (maxUploadMb === undefined) return;
+    const platform = await getPlatformSettings(this.em);
+    if (maxUploadMb > platform.maxUploadMb) {
+      throw new BadRequestException(
+        `Upload limit can be at most ${platform.maxUploadMb} MB (the platform maximum)`,
+      );
+    }
   }
 
   async findAll(user: JwtPayload, assignmentId: number) {
@@ -255,8 +272,10 @@ export class StepsService {
       title: _title,
       file: _file,
       grader_config_id,
+      max_upload_mb,
       ...scalarFields
     } = updateStepDto;
+    await this.checkUploadLimit(max_upload_mb);
 
     if (grader_config_id !== undefined) {
       await this.em.populate(step, ['assignment.course']);
@@ -277,6 +296,7 @@ export class StepsService {
       ...(content_type !== undefined && {
         contentType: content_type,
       }),
+      ...(max_upload_mb !== undefined && { maxUploadMb: max_upload_mb }),
     });
 
     if (file) {

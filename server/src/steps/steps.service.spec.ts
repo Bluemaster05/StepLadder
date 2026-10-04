@@ -1,4 +1,8 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { StepsService } from './steps.service';
 import { GradingTypeService } from '../grading-type/grading-type.service';
@@ -215,6 +219,36 @@ describe('StepsService', () => {
         'Only autograde steps can have an autograde file uploaded',
       );
     });
+
+    // No settings row in the mock, so the platform defaults (500 MB) apply
+    it('stores an upload limit within the platform maximum', async () => {
+      await service.create({ ...base, max_upload_mb: 500 }, teacher);
+      expect(em.create.mock.calls.find(([e]) => e === Step)?.[1]).toMatchObject(
+        {
+          maxUploadMb: 500,
+        },
+      );
+    });
+
+    it('leaves the upload limit to the entity default when none is given', async () => {
+      await service.create(base, teacher);
+      expect(
+        em.create.mock.calls.find(([e]) => e === Step)?.[1],
+      ).not.toHaveProperty('maxUploadMb');
+    });
+
+    it('refuses an upload limit over the platform maximum', async () => {
+      await expect(
+        service.create({ ...base, max_upload_mb: 501 }, teacher),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Upload limit can be at most 500 MB (the platform maximum)',
+        ),
+      );
+      expect(em.persist).not.toHaveBeenCalledWith(
+        expect.objectContaining({ points: 10 }),
+      );
+    });
   });
 
   describe('update', () => {
@@ -247,6 +281,20 @@ describe('StepsService', () => {
       await expect(
         service.update(30, { grading_type_id: 2 }, teacher, file),
       ).rejects.toThrow('Only autograde steps can have an autograde file');
+    });
+
+    it('changes the upload limit, held to the platform maximum', async () => {
+      em.findOne.mockResolvedValue({ id: 1, maxUploadMb: 100 });
+
+      await service.update(30, { max_upload_mb: 80 }, teacher);
+      expect(step.maxUploadMb).toBe(80);
+
+      await expect(
+        service.update(30, { max_upload_mb: 101 }, teacher),
+      ).rejects.toThrow(
+        'Upload limit can be at most 100 MB (the platform maximum)',
+      );
+      expect(step.maxUploadMb).toBe(80);
     });
 
     it('maps the snake_case fields onto the entity and drops the title', async () => {

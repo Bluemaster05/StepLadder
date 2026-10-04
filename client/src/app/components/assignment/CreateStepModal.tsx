@@ -26,6 +26,10 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
     setLimitAttempts,
     maxAttempts,
     setMaxAttempts,
+    maxUploadMb,
+    setMaxUploadMb,
+    platformMaxUploadMb,
+    isFileUpload,
     submissionTypes,
     gradingTypes,
     submissionTypeId,
@@ -272,6 +276,32 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
               </select>
             </div>
           </div>
+
+          {/* Upload size limit (file upload steps only) */}
+          {isFileUpload && (
+            <div className={styles.fieldGroup}>
+              <label className={styles.label} htmlFor="step-max-upload-input">
+                <span>Max Upload Size (MB)</span>
+              </label>
+              <div className={styles.attemptsToggleWrapper}>
+                <input
+                  id="step-max-upload-input"
+                  className={styles.input}
+                  type="number"
+                  min="1"
+                  max={platformMaxUploadMb ?? undefined}
+                  required
+                  value={maxUploadMb}
+                  onChange={(e) => setMaxUploadMb(Number(e.target.value))}
+                />
+                {platformMaxUploadMb != null && (
+                  <span className={styles.unlimitedAttemptsHint}>
+                    Up to {platformMaxUploadMb} MB
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Optional Autograde File Upload (if AUTOGRADE selected) */}
           {isAutograde && (

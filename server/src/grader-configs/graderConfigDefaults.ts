@@ -1,6 +1,10 @@
 import { NetworkAccessEnum } from './enums/networkAccess.enum';
 
-/** Images a grader config may use. Other languages can be added here later. */
+/**
+ * Images a grader config may use. Other languages can be added here later; each image
+ * needs python3 and coreutils (sleep, timeout, head), which grading uses to unpack the
+ * zips and run the grader inside the container.
+ */
 export const APPROVED_GRADER_IMAGES = ['node:20-bullseye'] as const;
 
 /**
@@ -27,7 +31,11 @@ export const BUILT_IN_GRADER_CONFIG = {
 } as const;
 
 /** Initial platform-wide caps; platform admins can change them. */
-export const DEFAULT_PLATFORM_GRADING_LIMITS = {
+export const DEFAULT_PLATFORM_LIMITS = {
   maxGraderTimeoutSeconds: 600,
   maxGraderMemoryMb: 2048,
+  maxUploadMb: 500,
 } as const;
+
+/** A new step's upload limit; the teacher can change it, up to the platform maximum. */
+export const DEFAULT_STEP_MAX_UPLOAD_MB = 50;

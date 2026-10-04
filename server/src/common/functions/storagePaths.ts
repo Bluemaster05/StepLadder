@@ -23,3 +23,11 @@ export function getSubmissionsDir(): string {
 export function getGradingFilesDir(): string {
   return path.join(getStorageRoot(), 'gradingfiles');
 }
+
+/**
+ * Where uploads are streamed while a request is handled. Under the storage root, so moving
+ * a kept upload into place is a rename on the same disk.
+ */
+export function getUploadTempDir(): string {
+  return path.join(getStorageRoot(), 'upload-tmp');
+}

@@ -18,9 +18,8 @@ import { Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
 import { CourseRoles } from '../auth/course-roles.decorator';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
-import { GradingFilesPipe } from './pipes/grading-files.pipe';
+import { ZipFilePipe } from '../common/uploads/zip-file.pipe';
+import { ZipUploadInterceptor } from '../common/uploads/zip-upload.interceptor';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import {
@@ -78,11 +77,11 @@ export class StepsController {
       'Conflict. A step with the same name already exists for the assignment.',
     type: ErrorResponseDto,
   })
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  @UseInterceptors(ZipUploadInterceptor)
   create(
     @Body() createStepDto: CreateStepDto,
     @CurrentUser() user: JwtPayload,
-    @UploadedFile(new GradingFilesPipe()) file?: Express.Multer.File,
+    @UploadedFile(new ZipFilePipe()) file?: Express.Multer.File,
   ) {
     return this.stepsService.create(createStepDto, user, file);
   }
@@ -161,12 +160,12 @@ export class StepsController {
     description: 'Not Found. The specified step does not exist.',
     type: ErrorResponseDto,
   })
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  @UseInterceptors(ZipUploadInterceptor)
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateStepDto: UpdateStepDto,
     @CurrentUser() user: JwtPayload,
-    @UploadedFile(new GradingFilesPipe()) file?: Express.Multer.File,
+    @UploadedFile(new ZipFilePipe()) file?: Express.Multer.File,
   ) {
     return this.stepsService.update(id, updateStepDto, user, file);
   }

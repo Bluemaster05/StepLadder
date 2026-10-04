@@ -7,17 +7,12 @@ import {
 import { Job, Worker } from 'bullmq';
 import { GradingJobData } from './types/GradingJobData';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
-import {
-  getJobDir,
-  hostWorkspacePath,
-  prepareWorkspace,
-} from './prepareWorkspace';
+import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
 import { getQueuePrefix, getRedisConnection } from './redisConnection';
 import { cleanupWorkspace } from './cleanupWorkspace';
 import { Submission } from './entities/submission.entity';
-import { runContainer } from './dockerRunner';
+import { GradingContainer } from './dockerRunner';
 import * as os from 'os';
-import { promises as fs } from 'fs';
 import { StepCompletionService } from './step-completion.service';
 import { GradingQueueService } from './grading-queue.service';
 import {
@@ -44,6 +39,8 @@ const MAX_RAW_OUTPUT_CHARS = 64 * 1024;
 const MAX_ERROR_DETAIL_CHARS = 16 * 1024;
 // Same cap as each of stdout and stderr
 const MAX_REPORT_BYTES = 256 * 1024;
+// Grader output is parsed whole, so it must fit; anything bigger fails the run
+const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 
 /** What a run found out before it finished; saved on the GradingRun either way. */
@@ -195,6 +192,7 @@ export class GradingWorker
           const totalPoints = submission.solution.step.points;
           const jobDir = getJobDir(submissionId);
           const outcome: RunOutcome = { phase: GradingRunPhaseEnum.PREPARE };
+          let container: GradingContainer | undefined;
 
           try {
             // The step's config as it is now, so a re-run picks up config fixes
@@ -205,8 +203,9 @@ export class GradingWorker
             wrap(run).assign({ configSnapshot: config, image: config.image });
             await em.flush();
 
+            let files: JobFiles;
             try {
-              await prepareWorkspace({
+              files = await prepareWorkspace({
                 submissionId,
                 type,
                 content,
@@ -221,11 +220,15 @@ export class GradingWorker
               );
             }
 
+            container = await GradingContainer.start(files, config);
+            // Unzips inside the container, so a zip bomb can only fill its capped space
+            await container.prepare();
+
             outcome.phase = GradingRunPhaseEnum.RUN;
-            const result = await runContainer(jobDir, config);
+            const result = await container.run();
             Object.assign(outcome, result);
             // Kept whatever happened next: a report is most useful when the run failed
-            Object.assign(outcome, await this.readReport(jobDir, config));
+            Object.assign(outcome, await this.readReport(container, config));
             if (result.timedOut) {
               throw new GradingError(
                 `Grading timed out after ${config.timeoutSeconds} seconds`,
@@ -239,7 +242,7 @@ export class GradingWorker
 
             outcome.phase = GradingRunPhaseEnum.READ_OUTPUT;
             const parsed = await this.readGradingOutput(
-              jobDir,
+              container,
               config,
               outcome,
             );
@@ -263,6 +266,7 @@ export class GradingWorker
             });
             throw err;
           } finally {
+            await container?.remove();
             await cleanupWorkspace(jobDir);
           }
         },
@@ -369,41 +373,39 @@ export class GradingWorker
 
   /** The config's optional report file, capped, if the grader wrote one. */
   private async readReport(
-    jobDir: string,
+    container: GradingContainer,
     config: ResolvedGraderConfig,
   ): Promise<Pick<RunOutcome, 'report' | 'reportTruncated'>> {
     if (!config.reportFilePath) return {};
-    try {
-      const buffer = await fs.readFile(
-        hostWorkspacePath(jobDir, config.reportFilePath),
-      );
-      return {
-        report: buffer.subarray(0, MAX_REPORT_BYTES).toString('utf8'),
-        reportTruncated: buffer.length > MAX_REPORT_BYTES,
-      };
-    } catch {
-      // Optional: the grader didn't write one
-      return {};
-    }
+    // Best effort: after a timeout the container may already be killed, and losing the
+    // report must not hide why the run failed
+    const file = await container
+      .readFile(config.reportFilePath, MAX_REPORT_BYTES)
+      .catch(() => null);
+    // Optional: the grader didn't write one
+    if (!file) return {};
+    return {
+      report: file.content.toString('utf8'),
+      reportTruncated: file.truncated,
+    };
   }
 
   private async readGradingOutput(
-    jobDir: string,
+    container: GradingContainer,
     config: ResolvedGraderConfig,
     outcome: RunOutcome,
   ): Promise<{ score: number; feedbackHtml: string }> {
     const outputName = config.outputFilePath;
-    let raw: string;
-    try {
-      raw = await fs.readFile(
-        hostWorkspacePath(jobDir, config.outputFilePath),
-        'utf-8',
-      );
-    } catch (err) {
-      throw new GradingError(`Grader did not write ${outputName}`, {
-        cause: err,
-      });
+    const file = await container.readFile(outputName, MAX_OUTPUT_BYTES);
+    if (!file) {
+      throw new GradingError(`Grader did not write ${outputName}`);
     }
+    if (file.truncated) {
+      throw new GradingError(
+        `Grader output ${outputName} is larger than ${MAX_OUTPUT_BYTES / 1024 / 1024} MB`,
+      );
+    }
+    const raw = file.content.toString('utf8');
     outcome.rawOutput = raw.slice(0, MAX_RAW_OUTPUT_CHARS);
 
     let parsed: unknown;

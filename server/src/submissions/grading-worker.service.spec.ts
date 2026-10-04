@@ -1,6 +1,4 @@
-import { promises as fs } from 'fs';
 import * as os from 'os';
-import * as path from 'path';
 import type { Job } from 'bullmq';
 import type { EntityManager } from '@mikro-orm/postgresql';
 import {
@@ -10,6 +8,7 @@ import {
   beforeEach,
   afterEach,
   vi,
+  type Mock,
   type MockInstance,
 } from 'vitest';
 import { GradingWorker } from './grading-worker.service';
@@ -27,11 +26,16 @@ import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum
 import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import { GradingError, StaleGradingJobError } from './gradingError';
-import { runContainer, type ContainerResult } from './dockerRunner';
-import { getJobDir, prepareWorkspace } from './prepareWorkspace';
+import {
+  type GradingContainer,
+  type ContainerFile,
+  type ContainerResult,
+} from './dockerRunner';
+import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
 import { cleanupWorkspace } from './cleanupWorkspace';
 import { resolveConfigForStep } from '../grader-configs/graderConfigStore';
 import { createQueuedRun } from '../grading-runs/createQueuedRun';
+import { stub } from '../test-utils/stub';
 
 type Processor = (job: Job<GradingJobData>) => Promise<unknown>;
 type Listener = (...args: unknown[]) => void;
@@ -59,7 +63,14 @@ const h = vi.hoisted(() => {
       return this;
     }
   }
-  return { FakeWorker };
+  const startContainer =
+    vi.fn<
+      (
+        files: JobFiles,
+        config: ResolvedGraderConfig,
+      ) => Promise<GradingContainer>
+    >();
+  return { FakeWorker, startContainer };
 });
 
 vi.mock('bullmq', async (importOriginal) => ({
@@ -75,7 +86,9 @@ vi.mock('@mikro-orm/postgresql', async (importOriginal) => ({
   }),
 }));
 
-vi.mock('./dockerRunner', () => ({ runContainer: vi.fn() }));
+vi.mock('./dockerRunner', () => ({
+  GradingContainer: { start: h.startContainer },
+}));
 vi.mock('./prepareWorkspace', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./prepareWorkspace')>()),
   prepareWorkspace: vi.fn(),
@@ -92,6 +105,49 @@ vi.mock('../grading-runs/createQueuedRun', () => ({
 const STEP_ID = 3;
 const SUBMISSION_ID = 11;
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
+const JOB_DIR = '/tmp/submission-11';
+const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
+const MAX_REPORT_BYTES = 256 * 1024;
+const PREPARE_FAILED =
+  'Could not prepare the grading workspace (the submission or grading file is missing or unreadable)';
+
+const JOB_FILES: JobFiles = {
+  jobDir: JOB_DIR,
+  graderZip: '/data/grading-files/grader-xyz.zip',
+  studentZip: '/data/submissions/upload-abc.zip',
+  hasTextAnswer: false,
+};
+
+/**
+ * Stands in for a started GradingContainer. Files the "grader wrote" live in `files`,
+ * keyed by workspace-relative path; readFile returns null for anything not there.
+ */
+interface FakeContainer {
+  files: Map<string, ContainerFile>;
+  prepare: Mock<() => Promise<void>>;
+  run: Mock<() => Promise<ContainerResult>>;
+  readFile: Mock<
+    (relative: string, maxBytes: number) => Promise<ContainerFile | null>
+  >;
+  remove: Mock<() => Promise<void>>;
+}
+
+function makeFakeContainer(): FakeContainer {
+  const files = new Map<string, ContainerFile>();
+  return {
+    files,
+    prepare: vi.fn(async () => {}),
+    run: vi.fn(() => Promise.resolve(result())),
+    readFile: vi.fn((relative: string) =>
+      Promise.resolve(files.get(relative) ?? null),
+    ),
+    remove: vi.fn(async () => {}),
+  };
+}
+
+function file(content: string | Buffer, truncated = false): ContainerFile {
+  return { content: Buffer.from(content), truncated };
+}
 
 function makeConfig(
   overrides: Partial<ResolvedGraderConfig> = {},
@@ -180,7 +236,7 @@ function makeJob(data: Partial<GradingJobData> = {}): FakeJob {
 }
 
 function asJob(job: FakeJob): Job<GradingJobData> {
-  return job as unknown as Job<GradingJobData>;
+  return stub<Job<GradingJobData>>(job);
 }
 
 type Where = Record<string, unknown>;
@@ -258,7 +314,7 @@ describe('GradingWorker', () => {
   let stepCompletion: { evaluateStepCompletion: ReturnType<typeof vi.fn> };
   let queue: { getJobs: ReturnType<typeof vi.fn> };
   let worker: GradingWorker;
-  let jobDir: string;
+  let container: FakeContainer;
   let config: ResolvedGraderConfig;
   let consoleError: MockInstance<typeof console.error>;
   let consoleWarn: MockInstance<typeof console.warn>;
@@ -266,9 +322,9 @@ describe('GradingWorker', () => {
 
   function createWorker() {
     return new GradingWorker(
-      em as unknown as EntityManager,
-      stepCompletion as unknown as StepCompletionService,
-      { queue } as unknown as GradingQueueService,
+      stub<EntityManager>(em),
+      stub<StepCompletionService>(stepCompletion),
+      stub<GradingQueueService>({ queue }),
     );
   }
 
@@ -290,26 +346,26 @@ describe('GradingWorker', () => {
     return fn;
   }
 
-  /** Make the fake container "write" files into the job folder before finishing. */
+  /** Set what the grader "wrote" in the container and how its run ended. */
   function graderWrites(
-    files: Record<string, string | Buffer>,
+    files: Record<string, string | Buffer | ContainerFile>,
     containerResult: ContainerResult = result(),
   ) {
-    vi.mocked(runContainer).mockImplementation(async (dir) => {
-      for (const [rel, data] of Object.entries(files)) {
-        const target = path.join(dir, rel);
-        await fs.mkdir(path.dirname(target), { recursive: true });
-        await fs.writeFile(target, data);
-      }
-      return containerResult;
-    });
+    container.files.clear();
+    for (const [rel, data] of Object.entries(files)) {
+      container.files.set(
+        rel,
+        typeof data === 'string' || Buffer.isBuffer(data) ? file(data) : data,
+      );
+    }
+    container.run.mockResolvedValue(containerResult);
   }
 
   function output(score: unknown, feedbackHtml: unknown = '<p>ok</p>') {
     return { 'out/out.json': JSON.stringify({ score, feedbackHtml }) };
   }
 
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks();
     h.FakeWorker.instances = [];
     em = new FakeEntityManager();
@@ -317,11 +373,12 @@ describe('GradingWorker', () => {
     queue = { getJobs: vi.fn(async () => []) };
     worker = createWorker();
 
-    jobDir = await fs.mkdtemp(path.join(os.tmpdir(), 'worker-spec-'));
+    container = makeFakeContainer();
     config = makeConfig();
-    vi.mocked(getJobDir).mockReturnValue(jobDir);
+    vi.mocked(getJobDir).mockReturnValue(JOB_DIR);
     vi.mocked(resolveConfigForStep).mockResolvedValue(config);
-    vi.mocked(prepareWorkspace).mockResolvedValue(jobDir);
+    vi.mocked(prepareWorkspace).mockResolvedValue(JOB_FILES);
+    h.startContainer.mockResolvedValue(stub<GradingContainer>(container));
     vi.mocked(cleanupWorkspace).mockResolvedValue(undefined);
     vi.mocked(createQueuedRun).mockImplementation(
       async (_em, submission, trigger) => {
@@ -342,13 +399,12 @@ describe('GradingWorker', () => {
     consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
     consoleError.mockRestore();
     consoleWarn.mockRestore();
     consoleLog.mockRestore();
-    await fs.rm(jobDir, { recursive: true, force: true });
   });
 
   describe('lifecycle', () => {
@@ -432,7 +488,7 @@ describe('GradingWorker', () => {
         expect(submission.status).toBe(status);
         expect(run.status).toBe(GradingStatusEnum.QUEUED);
         expect(em.flush).not.toHaveBeenCalled();
-        expect(runContainer).not.toHaveBeenCalled();
+        expect(h.startContainer).not.toHaveBeenCalled();
       });
 
       it('skips a job whose content does not match the submission', async () => {
@@ -573,7 +629,7 @@ describe('GradingWorker', () => {
           expect(run.errorReason).toBe('earlier failure');
           expect(submission.status).toBe(GradingStatusEnum.QUEUED);
           expect(createQueuedRun).not.toHaveBeenCalled();
-          expect(runContainer).not.toHaveBeenCalled();
+          expect(h.startContainer).not.toHaveBeenCalled();
         },
       );
     });
@@ -593,7 +649,15 @@ describe('GradingWorker', () => {
           totalPoints: 10,
           config,
         });
-        expect(runContainer).toHaveBeenCalledWith(jobDir, config);
+        expect(h.startContainer).toHaveBeenCalledWith(JOB_FILES, config);
+        expect(container.prepare).toHaveBeenCalledTimes(1);
+        expect(container.run).toHaveBeenCalledTimes(1);
+        // No report path configured, so only the output is read
+        expect(container.readFile).toHaveBeenCalledTimes(1);
+        expect(container.readFile).toHaveBeenCalledWith(
+          'out/out.json',
+          MAX_OUTPUT_BYTES,
+        );
 
         expect(submission).toMatchObject({
           grade: 8,
@@ -627,7 +691,58 @@ describe('GradingWorker', () => {
           submission.solution,
           em,
         );
-        expect(cleanupWorkspace).toHaveBeenCalledWith(jobDir);
+        expect(container.remove).toHaveBeenCalledTimes(1);
+        expect(cleanupWorkspace).toHaveBeenCalledWith(JOB_DIR);
+        // The container goes first, then the host folder it had mounted
+        expect(container.remove.mock.invocationCallOrder[0]).toBeLessThan(
+          vi.mocked(cleanupWorkspace).mock.invocationCallOrder[0],
+        );
+      });
+
+      it('runs the steps in order: start, prepare, run, read report, read output', async () => {
+        config = makeConfig({ reportFilePath: 'out/report.md' });
+        vi.mocked(resolveConfigForStep).mockResolvedValue(config);
+        graderWrites({ ...output(5), 'out/report.md': '# Report' });
+
+        await processor()(asJob(makeJob()));
+
+        const order = [
+          vi.mocked(prepareWorkspace).mock.invocationCallOrder[0],
+          h.startContainer.mock.invocationCallOrder[0],
+          container.prepare.mock.invocationCallOrder[0],
+          container.run.mock.invocationCallOrder[0],
+          container.readFile.mock.invocationCallOrder[0],
+          container.readFile.mock.invocationCallOrder[1],
+          container.remove.mock.invocationCallOrder[0],
+          vi.mocked(cleanupWorkspace).mock.invocationCallOrder[0],
+        ];
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+        expect(container.readFile.mock.calls).toEqual([
+          ['out/report.md', MAX_REPORT_BYTES],
+          ['out/out.json', MAX_OUTPUT_BYTES],
+        ]);
+      });
+
+      it('passes the job files for a text answer through to the container', async () => {
+        const textFiles: JobFiles = {
+          ...JOB_FILES,
+          studentZip: null,
+          hasTextAnswer: true,
+        };
+        vi.mocked(prepareWorkspace).mockResolvedValue(textFiles);
+        submission.content = 'my answer';
+
+        await processor()(
+          asJob(
+            makeJob({
+              type: SubmissionTypeEnum.PlainText,
+              content: 'my answer',
+            }),
+          ),
+        );
+
+        expect(h.startContainer).toHaveBeenCalledWith(textFiles, config);
+        expect(submission.status).toBe(GradingStatusEnum.GRADED);
       });
 
       it('caps the score at the step points but keeps the reported score', async () => {
@@ -656,18 +771,24 @@ describe('GradingWorker', () => {
         expect(run.reportTruncated).toBe(false);
       });
 
-      it('caps a large report', async () => {
+      it('stores a truncated report and flags it', async () => {
         config = makeConfig({ reportFilePath: 'report.txt' });
         vi.mocked(resolveConfigForStep).mockResolvedValue(config);
+        // The container caps the read; the worker keeps what came back
         graderWrites({
           ...output(5),
-          'report.txt': Buffer.alloc(256 * 1024 + 5, 'r'),
+          'report.txt': file(Buffer.alloc(MAX_REPORT_BYTES, 'r'), true),
         });
 
         await processor()(asJob(makeJob()));
 
-        expect(run.report).toHaveLength(256 * 1024);
+        expect(container.readFile).toHaveBeenCalledWith(
+          'report.txt',
+          MAX_REPORT_BYTES,
+        );
+        expect(run.report).toHaveLength(MAX_REPORT_BYTES);
         expect(run.reportTruncated).toBe(true);
+        expect(submission.status).toBe(GradingStatusEnum.GRADED);
       });
 
       it('leaves the report empty when the grader did not write one', async () => {
@@ -676,8 +797,24 @@ describe('GradingWorker', () => {
 
         await processor()(asJob(makeJob()));
 
+        expect(container.readFile).toHaveBeenCalledWith(
+          'out/report.md',
+          MAX_REPORT_BYTES,
+        );
         expect(run.report).toBeNull();
+        expect(run.reportTruncated).toBe(false);
         expect(submission.status).toBe(GradingStatusEnum.GRADED);
+      });
+
+      it('accepts output that exactly fills the 2 MB limit', async () => {
+        const json = JSON.stringify({ score: 3, feedbackHtml: '' });
+        const padded = json + ' '.repeat(MAX_OUTPUT_BYTES - json.length);
+        graderWrites({ 'out/out.json': padded });
+
+        await processor()(asJob(makeJob()));
+
+        expect(submission.status).toBe(GradingStatusEnum.GRADED);
+        expect(submission.grade).toBe(3);
       });
 
       it('caps the raw output stored on the run', async () => {
@@ -704,7 +841,12 @@ describe('GradingWorker', () => {
 
     describe('grading failures', () => {
       async function expectFailure(
-        expected: { reason: string; phase: GradingRunPhaseEnum | null },
+        expected: {
+          reason: string;
+          phase: GradingRunPhaseEnum | null;
+          // false when the failure came before a container existed
+          containerStarted?: boolean;
+        },
         thrown?: unknown,
       ) {
         const promise = processor()(asJob(makeJob()));
@@ -730,7 +872,10 @@ describe('GradingWorker', () => {
           submission.solution,
           em,
         );
-        expect(cleanupWorkspace).toHaveBeenCalledWith(jobDir);
+        expect(container.remove).toHaveBeenCalledTimes(
+          expected.containerStarted === false ? 0 : 1,
+        );
+        expect(cleanupWorkspace).toHaveBeenCalledWith(JOB_DIR);
       }
 
       it('reports a timeout during the RUN phase and keeps the output', async () => {
@@ -756,11 +901,45 @@ describe('GradingWorker', () => {
         });
       });
 
+      it('saves the report after a timeout', async () => {
+        config = makeConfig({ reportFilePath: 'report.txt' });
+        vi.mocked(resolveConfigForStep).mockResolvedValue(config);
+        graderWrites(
+          { 'report.txt': 'got as far as test 4' },
+          result({ exitCode: null, timedOut: true }),
+        );
+        await expectFailure({
+          reason: 'Grading timed out after 30 seconds',
+          phase: GradingRunPhaseEnum.RUN,
+        });
+        expect(run.report).toBe('got as far as test 4');
+      });
+
+      it('still reports a timeout when the report cannot be read from a killed container', async () => {
+        // The host killed the container (the grader ignored its own timeout), so reading
+        // the report fails; that must not hide why the run failed
+        config = makeConfig({ reportFilePath: 'report.txt' });
+        vi.mocked(resolveConfigForStep).mockResolvedValue(config);
+        container.run.mockResolvedValue(
+          result({ exitCode: null, timedOut: true }),
+        );
+        container.readFile.mockRejectedValue(
+          new Error('(HTTP code 409) container is not running'),
+        );
+
+        await expectFailure({
+          reason: 'Grading timed out after 30 seconds',
+          phase: GradingRunPhaseEnum.RUN,
+        });
+        expect(run.timedOut).toBe(true);
+        expect(run.report).toBeNull();
+      });
+
       it('reports a non-zero exit code and still saves the report', async () => {
         config = makeConfig({ reportFilePath: 'report.txt' });
         vi.mocked(resolveConfigForStep).mockResolvedValue(config);
         graderWrites(
-          { 'report.txt': 'tests failed: 3' },
+          { 'report.txt': file('tests failed: 3', true) },
           result({ exitCode: 2, stderr: 'boom' }),
         );
         await expectFailure({
@@ -771,7 +950,14 @@ describe('GradingWorker', () => {
           exitCode: 2,
           stderr: 'boom',
           report: 'tests failed: 3',
+          reportTruncated: true,
         });
+        // The output is never read after a failed run
+        expect(container.readFile).toHaveBeenCalledTimes(1);
+        expect(container.readFile).not.toHaveBeenCalledWith(
+          'out/out.json',
+          expect.anything(),
+        );
       });
 
       it('reports a missing output file during READ_OUTPUT', async () => {
@@ -780,8 +966,22 @@ describe('GradingWorker', () => {
           reason: 'Grader did not write out/out.json',
           phase: GradingRunPhaseEnum.READ_OUTPUT,
         });
-        expect(run.errorDetail).toMatch(
-          /^Grader did not write out\/out.json\nCaused by: ENOENT/,
+        expect(run.errorDetail).toBe('Grader did not write out/out.json');
+        expect(run.rawOutput).toBeNull();
+        expect(run.reportedScore).toBeNull();
+      });
+
+      it('reports output larger than 2 MB during READ_OUTPUT without storing it', async () => {
+        graderWrites({
+          'out/out.json': file(Buffer.alloc(MAX_OUTPUT_BYTES, '{'), true),
+        });
+        await expectFailure({
+          reason: 'Grader output out/out.json is larger than 2 MB',
+          phase: GradingRunPhaseEnum.READ_OUTPUT,
+        });
+        expect(container.readFile).toHaveBeenCalledWith(
+          'out/out.json',
+          MAX_OUTPUT_BYTES,
         );
         expect(run.rawOutput).toBeNull();
       });
@@ -823,29 +1023,111 @@ describe('GradingWorker', () => {
           new Error('ENOENT: grader zip missing'),
         );
         await expectFailure({
-          reason:
-            'Could not prepare the grading workspace (the submission or grading file is missing or unreadable)',
+          reason: PREPARE_FAILED,
           phase: GradingRunPhaseEnum.PREPARE,
+          containerStarted: false,
         });
-        expect(run.errorDetail).toContain(
-          'Caused by: ENOENT: grader zip missing',
+        expect(run.errorDetail).toBe(
+          `${PREPARE_FAILED}\nCaused by: ENOENT: grader zip missing`,
         );
-        expect(runContainer).not.toHaveBeenCalled();
+        expect(h.startContainer).not.toHaveBeenCalled();
       });
 
-      it('passes a GradingError from the runner straight through', async () => {
-        const err = new GradingError(
-          'The grader image "x" is no longer approved',
+      it('wraps even a GradingError from prepareWorkspace in the generic PREPARE message', async () => {
+        vi.mocked(prepareWorkspace).mockRejectedValue(
+          new GradingError('Config path "../x" is outside the workspace'),
         );
-        vi.mocked(runContainer).mockRejectedValue(err);
+        await expectFailure({
+          reason: PREPARE_FAILED,
+          phase: GradingRunPhaseEnum.PREPARE,
+          containerStarted: false,
+        });
+        expect(run.errorDetail).toContain(
+          'Caused by: Config path "../x" is outside the workspace',
+        );
+      });
+
+      it('records a start() GradingError in PREPARE; there is no container to remove', async () => {
+        const err = new GradingError(
+          'The grader image "x" is no longer approved; pick another image in the step\'s grader config',
+        );
+        h.startContainer.mockRejectedValue(err);
         await expectFailure(
           {
-            reason: 'The grader image "x" is no longer approved',
-            phase: GradingRunPhaseEnum.RUN,
+            reason: err.message,
+            phase: GradingRunPhaseEnum.PREPARE,
+            containerStarted: false,
           },
           err,
         );
         expect(run.errorDetail).toBe(err.message);
+        expect(container.prepare).not.toHaveBeenCalled();
+        expect(container.run).not.toHaveBeenCalled();
+      });
+
+      it('hides an unexpected start() failure (e.g. Docker unreachable)', async () => {
+        const err = new Error('connect ENOENT /var/run/docker.sock');
+        h.startContainer.mockRejectedValue(err);
+        await expectFailure(
+          {
+            reason: 'An unexpected error occurred while grading',
+            phase: GradingRunPhaseEnum.PREPARE,
+            containerStarted: false,
+          },
+          err,
+        );
+        expect(run.errorDetail).toBe(err.stack);
+      });
+
+      it('records a prepare() GradingError in PREPARE and still removes the container', async () => {
+        const err = new GradingError(
+          'The submission is too large once unzipped (more than 512 MB)',
+        );
+        container.prepare.mockRejectedValue(err);
+        await expectFailure(
+          { reason: err.message, phase: GradingRunPhaseEnum.PREPARE },
+          err,
+        );
+        expect(run.errorDetail).toBe(err.message);
+        expect(container.run).not.toHaveBeenCalled();
+        expect(container.readFile).not.toHaveBeenCalled();
+        expect(run.exitCode).toBeNull();
+        expect(run.stdout).toBeNull();
+      });
+
+      it('hides an unexpected prepare() failure', async () => {
+        const err = new Error('exec create failed');
+        container.prepare.mockRejectedValue(err);
+        await expectFailure(
+          {
+            reason: 'An unexpected error occurred while grading',
+            phase: GradingRunPhaseEnum.PREPARE,
+          },
+          err,
+        );
+      });
+
+      it('passes a GradingError from run() straight through', async () => {
+        const err = new GradingError('Grader container could not run');
+        container.run.mockRejectedValue(err);
+        await expectFailure(
+          { reason: err.message, phase: GradingRunPhaseEnum.RUN },
+          err,
+        );
+        expect(run.errorDetail).toBe(err.message);
+        expect(container.readFile).not.toHaveBeenCalled();
+      });
+
+      it('records an output read failure in READ_OUTPUT as unexpected', async () => {
+        const err = new Error('exec inspect failed');
+        container.readFile.mockRejectedValue(err);
+        await expectFailure(
+          {
+            reason: 'An unexpected error occurred while grading',
+            phase: GradingRunPhaseEnum.READ_OUTPUT,
+          },
+          err,
+        );
       });
 
       it('hides the message of an unexpected error but keeps its stack for staff', async () => {
@@ -855,17 +1137,19 @@ describe('GradingWorker', () => {
           {
             reason: 'An unexpected error occurred while grading',
             phase: GradingRunPhaseEnum.PREPARE,
+            containerStarted: false,
           },
           err,
         );
         expect(run.errorDetail).toBe(err.stack);
         expect(run.configSnapshot ?? null).toBeNull();
+        expect(prepareWorkspace).not.toHaveBeenCalled();
       });
 
       it('uses the message when an unexpected error has no stack', async () => {
         const err = new Error('no stack here');
         err.stack = undefined;
-        vi.mocked(runContainer).mockRejectedValue(err);
+        container.run.mockRejectedValue(err);
         await expectFailure(
           {
             reason: 'An unexpected error occurred while grading',
@@ -877,7 +1161,7 @@ describe('GradingWorker', () => {
       });
 
       it('stringifies a thrown non-Error', async () => {
-        vi.mocked(runContainer).mockRejectedValue('docker went away');
+        container.run.mockRejectedValue('docker went away');
         await expectFailure(
           {
             reason: 'An unexpected error occurred while grading',
@@ -893,7 +1177,7 @@ describe('GradingWorker', () => {
         ['an object cause', { code: 'E1' }, '{"code":"E1"}'],
       ])('describes %s', async (_label, cause, described) => {
         const err = new GradingError('Run failed', { cause });
-        vi.mocked(runContainer).mockRejectedValue(err);
+        container.run.mockRejectedValue(err);
         await expectFailure(
           { reason: 'Run failed', phase: GradingRunPhaseEnum.RUN },
           err,
@@ -905,7 +1189,7 @@ describe('GradingWorker', () => {
         const cause: Record<string, unknown> = {};
         cause.self = cause;
         const err = new GradingError('Run failed', { cause });
-        vi.mocked(runContainer).mockRejectedValue(err);
+        container.run.mockRejectedValue(err);
         await expectFailure(
           { reason: 'Run failed', phase: GradingRunPhaseEnum.RUN },
           err,
@@ -915,7 +1199,7 @@ describe('GradingWorker', () => {
 
       it('caps the stored error detail', async () => {
         const err = new GradingError('x'.repeat(20 * 1024));
-        vi.mocked(runContainer).mockRejectedValue(err);
+        container.run.mockRejectedValue(err);
         await expect(processor()(asJob(makeJob()))).rejects.toBe(err);
         expect(run.errorDetail).toHaveLength(16 * 1024);
       });
@@ -935,7 +1219,7 @@ describe('GradingWorker', () => {
         );
       });
 
-      it('still cleans up when recording the error fails', async () => {
+      it('still removes the container and cleans up when recording the error fails', async () => {
         graderWrites({}, result({ exitCode: 1 }));
         const dbErr = new Error('db down');
         // First flush starts the run, second saves the config snapshot
@@ -945,7 +1229,8 @@ describe('GradingWorker', () => {
           .mockRejectedValueOnce(dbErr);
 
         await expect(processor()(asJob(makeJob()))).rejects.toBe(dbErr);
-        expect(cleanupWorkspace).toHaveBeenCalledWith(jobDir);
+        expect(container.remove).toHaveBeenCalledTimes(1);
+        expect(cleanupWorkspace).toHaveBeenCalledWith(JOB_DIR);
       });
 
       it('rethrows so BullMQ marks the job failed; a retry of the same job is then skipped as stale', async () => {
@@ -964,7 +1249,8 @@ describe('GradingWorker', () => {
         await expect(processor()(asJob(job))).rejects.toBeInstanceOf(
           StaleGradingJobError,
         );
-        expect(runContainer).toHaveBeenCalledTimes(1);
+        expect(h.startContainer).toHaveBeenCalledTimes(1);
+        expect(container.run).toHaveBeenCalledTimes(1);
       });
     });
   });

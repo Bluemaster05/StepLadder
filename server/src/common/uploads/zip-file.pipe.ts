@@ -7,19 +7,15 @@ const ALLOWED_ZIP_MIMES = [
   'multipart/x-zip',
 ];
 
+/**
+ * Accepts only zip uploads. Size is enforced earlier, while the upload streams in
+ * (see ZipUploadInterceptor), and per step by the service that keeps the file.
+ */
 @Injectable()
-export class GradingFilesPipe implements PipeTransform {
+export class ZipFilePipe implements PipeTransform {
   transform(value?: Express.Multer.File) {
-    const MAXSIZE = 500 * 1024 * 1024; // 500MB - greater for prof
-
     if (!value) {
       return undefined;
-    }
-
-    if (value.size > MAXSIZE) {
-      throw new BadRequestException(
-        'File size exceeds the maximum allowed size of 500MB',
-      );
     }
 
     const isZipMime =

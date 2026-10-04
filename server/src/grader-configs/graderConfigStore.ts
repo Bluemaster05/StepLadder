@@ -7,7 +7,7 @@ import {
 } from './entities/platform-settings.entity';
 import {
   BUILT_IN_GRADER_CONFIG,
-  DEFAULT_PLATFORM_GRADING_LIMITS,
+  DEFAULT_PLATFORM_LIMITS,
 } from './graderConfigDefaults';
 import { NetworkAccessEnum } from './enums/networkAccess.enum';
 import { Step } from '../steps/entities/step.entity';
@@ -58,7 +58,7 @@ export async function getSystemDefaultConfig(
   return created;
 }
 
-/** Platform-wide grading caps, created with the built-in values if missing. */
+/** Platform-wide caps, created with the built-in values if missing. */
 export async function getPlatformSettings(
   em: EntityManager,
 ): Promise<PlatformSettings> {
@@ -69,7 +69,7 @@ export async function getPlatformSettings(
 
   const created = em.create(PlatformSettings, {
     id: PLATFORM_SETTINGS_ID,
-    ...DEFAULT_PLATFORM_GRADING_LIMITS,
+    ...DEFAULT_PLATFORM_LIMITS,
   });
   await em.persist(created).flush();
   return created;

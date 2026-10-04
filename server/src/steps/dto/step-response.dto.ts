@@ -28,7 +28,8 @@ export class StepResponseDto {
   })
   points!: number;
   @ApiPropertyOptional({
-    description: 'The maximum number of attempts allowed for the step (null if unlimited)',
+    description:
+      'The maximum number of attempts allowed for the step (null if unlimited)',
     example: 3,
     type: Number,
     nullable: true,
@@ -85,4 +86,9 @@ export class StepResponseDto {
     example: 3,
   })
   unlockedAttempts?: number;
+  @ApiProperty({
+    description: 'Largest file a student may upload for this step, in MB',
+    example: 50,
+  })
+  maxUploadMb!: number;
 }

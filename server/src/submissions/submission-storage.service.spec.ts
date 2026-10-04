@@ -11,8 +11,13 @@ describe('SubmissionStorageService', () => {
   let service: SubmissionStorageService;
   const originalStorageDir = process.env.STORAGE_DIR;
 
-  const upload = (content: string) =>
-    stub<Express.Multer.File>({ buffer: Buffer.from(content) });
+  // Uploads arrive as temp files (see ZipUploadInterceptor)
+  let uploadCount = 0;
+  const upload = async (content: string) => {
+    const tempPath = path.join(root, `upload-${++uploadCount}.upload`);
+    await fs.writeFile(tempPath, content);
+    return stub<Express.Multer.File>({ path: tempPath });
+  };
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'submission-storage-'));
@@ -35,18 +40,21 @@ describe('SubmissionStorageService', () => {
   it('creates the folder on first save and names the file by step, user and time', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(1234);
 
-    const name = await service.saveFile(upload('zip bytes'), 3, 7);
+    const file = await upload('zip bytes');
+    const name = await service.saveFile(file, 3, 7);
 
     expect(name).toBe('3_7_1234.zip');
     await expect(fs.readFile(path.join(dir, name), 'utf8')).resolves.toBe(
       'zip bytes',
     );
+    // Moved, not copied
+    await expect(fs.access(file.path)).rejects.toThrow();
   });
 
   it('keeps earlier attempts when the same student uploads again', async () => {
     vi.spyOn(Date, 'now').mockReturnValueOnce(1).mockReturnValueOnce(2);
-    await service.saveFile(upload('first'), 3, 7);
-    await service.saveFile(upload('second'), 3, 7);
+    await service.saveFile(await upload('first'), 3, 7);
+    await service.saveFile(await upload('second'), 3, 7);
 
     expect((await fs.readdir(dir)).sort()).toEqual(['3_7_1.zip', '3_7_2.zip']);
   });

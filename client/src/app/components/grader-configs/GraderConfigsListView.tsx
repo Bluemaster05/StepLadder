@@ -165,8 +165,8 @@ export function GraderConfigsListView({
             Platform limits (platform admins)
           </h2>
           <p className={styles.panelIntro}>
-            No grader config can ask for more than this. Lowering a limit also holds existing
-            configs to it the next time they run.
+            No grader config can ask for more than this, and no step can accept bigger uploads.
+            Lowering a limit also holds existing configs and steps to it.
           </p>
           <div className={styles.limitsForm}>
             <label className={styles.field}>
@@ -187,6 +187,16 @@ export function GraderConfigsListView({
                 min={64}
                 value={limitsDraft.maxGraderMemoryMb}
                 onChange={(e) => onLimitsDraftChange({ maxGraderMemoryMb: e.target.value })}
+              />
+            </label>
+            <label className={styles.field}>
+              <span className={styles.label}>Max upload size (MB)</span>
+              <input
+                className={styles.input}
+                type="number"
+                min={1}
+                value={limitsDraft.maxUploadMb}
+                onChange={(e) => onLimitsDraftChange({ maxUploadMb: e.target.value })}
               />
             </label>
             <button

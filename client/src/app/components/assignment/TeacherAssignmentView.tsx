@@ -52,6 +52,8 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
 
   /** Grader config choices for autograded steps being edited. */
   graderConfigOptions?: GraderConfigOption[];
+  /** Platform-wide upload maximum in MB, for file upload steps being edited. */
+  platformMaxUploadMb?: number | null;
 }
 
 export function TeacherAssignmentView({
@@ -79,6 +81,7 @@ export function TeacherAssignmentView({
   createStepModal,
   gradingRunsHref,
   graderConfigOptions,
+  platformMaxUploadMb,
 }: TeacherAssignmentViewProps) {
   return (
     <div className={styles.assignmentContainer}>
@@ -145,6 +148,7 @@ export function TeacherAssignmentView({
                     onCancel={onCancelEditStep}
                     onSave={() => onSaveStep(step.id)}
                     graderConfigOptions={graderConfigOptions}
+                    platformMaxUploadMb={platformMaxUploadMb}
                   />
                 ) : (
                   <>

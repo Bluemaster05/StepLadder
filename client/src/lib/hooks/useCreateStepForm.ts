@@ -18,8 +18,11 @@ import {
   type GradingTypeResponseDto,
 } from '@/lib/api/grading-type.api';
 import type { JSONContent } from '@/app/components/rich-text';
-import type { CreateStepFormState } from '@/app/components/assignment/types';
-import { listGraderConfigs } from '@/lib/api/grader-configs.api';
+import {
+  DEFAULT_STEP_MAX_UPLOAD_MB,
+  type CreateStepFormState,
+} from '@/app/components/assignment/types';
+import { getGraderLimits, listGraderConfigs } from '@/lib/api/grader-configs.api';
 import {
   toConfigOptions,
   type GraderConfigOption,
@@ -49,6 +52,8 @@ export function useCreateStepForm({
   const [minScore, setMinScore] = useState<number | null>(0);
   const [limitAttempts, setLimitAttempts] = useState<boolean>(false);
   const [maxAttempts, setMaxAttempts] = useState<number>(3);
+  const [maxUploadMb, setMaxUploadMb] = useState<number>(DEFAULT_STEP_MAX_UPLOAD_MB);
+  const [platformMaxUploadMb, setPlatformMaxUploadMb] = useState<number | null>(null);
 
   const [submissionTypes, setSubmissionTypes] = useState<SubmissionTypeResponseDto[]>([]);
   const [gradingTypes, setGradingTypes] = useState<GradingTypeResponseDto[]>([]);
@@ -80,15 +85,18 @@ export function useCreateStepForm({
 
     async function loadData() {
       try {
-        const [subRes, gradRes, stepsRes, configsRes] = await Promise.all([
+        const [subRes, gradRes, stepsRes, configsRes, limitsRes] = await Promise.all([
           getSubmissionTypes(),
           getGradingTypes(),
           getSteps(assignmentId),
           listGraderConfigs(),
+          // Only used for the upload limit hint; the server still enforces the maximum
+          getGraderLimits().catch(() => null),
         ]);
         if (configsRes.success) {
           setGraderConfigOptions(toConfigOptions(configsRes.data));
         }
+        setPlatformMaxUploadMb(limitsRes?.success ? limitsRes.data.maxUploadMb : null);
 
         let resolvedOrder = 1;
         if (stepsRes.success && stepsRes.data && stepsRes.data.length > 0) {
@@ -102,6 +110,7 @@ export function useCreateStepForm({
         setMinScore(0);
         setLimitAttempts(false);
         setMaxAttempts(3);
+        setMaxUploadMb(DEFAULT_STEP_MAX_UPLOAD_MB);
         setCompletionCriterion('MANUAL_CHECKOFF');
         setUnlockedAttempts(3);
         setContentType('RICH_TEXT');
@@ -167,6 +176,8 @@ export function useCreateStepForm({
 
   const selectedGradingType = gradingTypes.find((g) => g.id === gradingTypeId);
   const isAutograde = selectedGradingType?.type === 'AUTOGRADE';
+  const isFileUpload =
+    submissionTypes.find((s) => s.id === submissionTypeId)?.type === 'FileUpload';
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -209,6 +220,7 @@ export function useCreateStepForm({
       points: Number(points),
       min_score: minScore !== null && !isNaN(minScore) ? Number(minScore) : null,
       max_attempts: limitAttempts ? Number(maxAttempts) : null,
+      max_upload_mb: isFileUpload ? Number(maxUploadMb) : undefined,
       assignment_id: assignmentId,
       submission_type_id: submissionTypeId,
       grading_type_id: gradingTypeId,
@@ -249,6 +261,10 @@ export function useCreateStepForm({
     setLimitAttempts,
     maxAttempts,
     setMaxAttempts,
+    maxUploadMb,
+    setMaxUploadMb,
+    platformMaxUploadMb,
+    isFileUpload,
     submissionTypes,
     gradingTypes,
     submissionTypeId,
