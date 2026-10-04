@@ -28,6 +28,7 @@ import { createQueuedRun } from '../grading-runs/createQueuedRun';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
 import { Step } from '../steps/entities/step.entity';
+import { User } from '../users/entities/user.entity';
 import {
   FINAL_GRADING_STATUSES,
   GradingStatusEnum,
@@ -409,7 +410,7 @@ export class SubmissionsService {
 
   async findAll(user: JwtPayload): Promise<Submission[]> {
     const submissions = await this.visibleSubmissionsQuery(user).getResult();
-    return await this.em.populate(submissions, ['solution']);
+    return await this.em.populate(submissions, ['solution', 'gradedBy']);
   }
 
   async findOne(id: number, user: JwtPayload): Promise<Submission> {
@@ -420,7 +421,7 @@ export class SubmissionsService {
     if (!submission) {
       throw new NotFoundException(`Submission with id ${id} not found`);
     }
-    return await this.em.populate(submission, ['solution']);
+    return await this.em.populate(submission, ['solution', 'gradedBy']);
   }
 
   async update(
@@ -438,11 +439,13 @@ export class SubmissionsService {
       );
     }
     const { grade, feedback_html } = updateSubmissionDto;
+    const grader = await this.em.findOne(User, { id: user.id });
     wrap(submission).assign({
       grade,
       // Grading without feedback keeps whatever feedback is already there
       ...(feedback_html !== undefined && { feedback_html }),
       status: GradingStatusEnum.GRADED,
+      gradedBy: grader ?? null,
       gradingError: null,
       gradingFinishedAt: new Date(),
     });
@@ -453,7 +456,7 @@ export class SubmissionsService {
       submission.solution,
     );
 
-    return submission;
+    return await this.em.populate(submission, ['solution', 'gradedBy']);
   }
 
   async remove(id: number, user: JwtPayload) {
@@ -500,10 +503,12 @@ export class SubmissionsService {
 
     // Approve: set grade to full points and add feedback
     if (checkoffDto.approve) {
+      const grader = await this.em.findOne(User, { id: user.id });
       wrap(submission).assign({
         grade: stepEntity.points,
         feedback_html: checkoffDto.feedback_html ?? '',
         status: GradingStatusEnum.GRADED,
+        gradedBy: grader ?? null,
         gradingError: null,
         gradingFinishedAt: new Date(),
       });
@@ -513,6 +518,7 @@ export class SubmissionsService {
         grade: null,
         feedback_html: '',
         status: GradingStatusEnum.AWAITING_REVIEW,
+        gradedBy: null,
         gradingError: null,
         gradingFinishedAt: null,
       });
@@ -523,7 +529,7 @@ export class SubmissionsService {
       submission.solution,
     );
 
-    return await this.em.populate(submission, ['solution']);
+    return await this.em.populate(submission, ['solution', 'gradedBy']);
   }
 
   /**

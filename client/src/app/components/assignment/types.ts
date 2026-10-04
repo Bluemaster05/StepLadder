@@ -28,6 +28,10 @@ export interface StepAttemptItem {
   grade?: number | null;
   content?: string | null;
   feedbackHtml?: string | null;
+  gradedBy?: {
+    id: number;
+    email: string;
+  } | null;
 }
 
 export type StepSubmissionStatus = 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRADED';

@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
+import { GradedByUserSummaryDto } from '../../submissions/dto/submission-response.dto';
 
 export class StepAttemptDto {
   @ApiProperty({ description: 'Submission ID' })
@@ -72,6 +73,13 @@ export class StepAttemptDto {
     type: String,
   })
   feedbackHtml?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'The user who manually graded the submission, if any',
+    type: () => GradedByUserSummaryDto,
+    nullable: true,
+  })
+  gradedBy?: GradedByUserSummaryDto | null;
 }
 
 export class StepProgressEntryDto {

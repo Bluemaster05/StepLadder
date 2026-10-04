@@ -5,7 +5,9 @@ import Link from "next/link";
 import type { StepResponseDto } from "@/lib/api/steps.api";
 import type { AssignmentResponseDto } from "@/lib/api/assignments.api";
 import type { CourseResponseDto } from "@/lib/api/courses.api";
+import type { SubmissionResponseDto } from "@/lib/api/submissions.api";
 import { SubmissionContentDisplay } from "./SubmissionContentDisplay";
+import { HtmlViewer } from "@/app/components/html-viewer";
 import {
   GRADING_STATUS_LABELS,
   GradingTimelineDetails,
@@ -18,6 +20,7 @@ import {
   type GradeDraft,
   type GradingFilterTab,
   type GradingRolePrefix,
+  type StudentInfo,
   type StudentSubmissionGroup,
 } from "./types";
 import styles from "./StepGradingView.module.css";
@@ -31,6 +34,7 @@ export interface StepGradingViewProps {
   step: StepResponseDto | null;
   loading: boolean;
   studentGroups: StudentSubmissionGroup[];
+  studentMap?: Map<number, StudentInfo>;
   gradeDrafts: Record<number, GradeDraft>;
   savingSubIds: Set<number>;
   saveSuccessIds: Set<number>;
@@ -47,6 +51,27 @@ export interface StepGradingViewProps {
   gradingRunsHref?: string;
 }
 
+function getGraderDisplayName(
+  sub: SubmissionResponseDto,
+  studentMap?: Map<number, StudentInfo>,
+  courseTeacherId?: number | null
+): string {
+  if (sub.gradedBy) {
+    const studentInfo = studentMap?.get(sub.gradedBy.id);
+    if (studentInfo?.name) {
+      return studentInfo.name;
+    }
+    if (sub.gradedBy.email) {
+      const handle = sub.gradedBy.email.split("@")[0] || "Instructor";
+      return handle.charAt(0).toUpperCase() + handle.slice(1);
+    }
+  }
+  if (courseTeacherId && studentMap?.has(courseTeacherId)) {
+    return studentMap.get(courseTeacherId)!.name;
+  }
+  return "Instructor";
+}
+
 export function StepGradingView({
   rolePrefix,
   courseId,
@@ -56,6 +81,7 @@ export function StepGradingView({
   step,
   loading,
   studentGroups,
+  studentMap,
   gradeDrafts,
   savingSubIds,
   saveSuccessIds,
@@ -71,6 +97,9 @@ export function StepGradingView({
 }: StepGradingViewProps) {
   const [filterTab, setFilterTab] = useState<GradingFilterTab>("needs-grading");
   const [expandedHistoryUserIds, setExpandedHistoryUserIds] = useState<Set<number>>(new Set());
+
+  const isNoManualGrading =
+    step?.gradingType?.type === "AUTOGRADE" || step?.gradingType?.type === "NONE";
 
   // Filtered student groups based on status tabs
   const filteredGroups = useMemo(() => {
@@ -287,89 +316,115 @@ export function StepGradingView({
                   />
                 </div>
 
-                {/* Inline Grading Form */}
-                <div className={styles.gradingForm}>
-                  <div className={styles.gradingInputsRow}>
-                    <div className={styles.gradeScoreGroup}>
-                      <label
-                        htmlFor={`grade-${latestSub.id}`}
-                        className={styles.inputLabel}
-                      >
-                        Score:
-                      </label>
-                      <div className={styles.scoreInputWrapper}>
-                        <input
-                          id={`grade-${latestSub.id}`}
-                          type="number"
-                          min="0"
-                          max={stepPoints}
-                          className={styles.scoreInput}
-                          placeholder="Score"
-                          value={draft.grade}
+                {/* Grading Area */}
+                {isNoManualGrading && isGraded ? (
+                  <div className={styles.autogradedResultSummary}>
+                    <div className={styles.resultScoreRow}>
+                      <span className={styles.resultScoreLabel}>Score:</span>
+                      <span className={styles.resultScoreValue}>
+                        <strong>{latestSub.grade ?? 0}</strong> / {stepPoints} pts
+                      </span>
+                    </div>
+                    {latestSub.feedbackHtml && (
+                      <div className={styles.readOnlyFeedbackBox}>
+                        <span className={styles.readOnlyFeedbackLabel}>Feedback / Autograder Output:</span>
+                        <div className={styles.readOnlyFeedbackContent}>
+                          <HtmlViewer html={latestSub.feedbackHtml} />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  /* Inline Grading Form */
+                  <div className={styles.gradingForm}>
+                    <div className={styles.gradingInputsRow}>
+                      <div className={styles.gradeScoreGroup}>
+                        <label
+                          htmlFor={`grade-${latestSub.id}`}
+                          className={styles.inputLabel}
+                        >
+                          Score:
+                        </label>
+                        <div className={styles.scoreInputWrapper}>
+                          <input
+                            id={`grade-${latestSub.id}`}
+                            type="number"
+                            min="0"
+                            max={stepPoints}
+                            className={styles.scoreInput}
+                            placeholder="Score"
+                            value={draft.grade}
+                            onChange={(e) =>
+                              onDraftChange(latestSub.id, "grade", e.target.value)
+                            }
+                          />
+                          <span className={styles.scoreMaxText}>
+                            / {stepPoints} pts
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className={styles.feedbackGroup}>
+                        <label
+                          htmlFor={`feedback-${latestSub.id}`}
+                          className={styles.inputLabel}
+                        >
+                          Feedback Comments:
+                        </label>
+                        <textarea
+                          id={`feedback-${latestSub.id}`}
+                          className={styles.feedbackTextarea}
+                          placeholder="add additional feedback..."
+                          value={draft.feedback}
                           onChange={(e) =>
-                            onDraftChange(latestSub.id, "grade", e.target.value)
+                            onDraftChange(latestSub.id, "feedback", e.target.value)
                           }
                         />
-                        <span className={styles.scoreMaxText}>
-                          / {stepPoints} pts
-                        </span>
                       </div>
                     </div>
 
-                    <div className={styles.feedbackGroup}>
-                      <label
-                        htmlFor={`feedback-${latestSub.id}`}
-                        className={styles.inputLabel}
+                    <div className={styles.gradingActions}>
+                      <button
+                        type="button"
+                        className={styles.saveGradeBtn}
+                        disabled={isSaving || isAutograding}
+                        onClick={() => onSaveGrade(latestSub.id)}
                       >
-                        Feedback Comments:
-                      </label>
-                      <textarea
-                        id={`feedback-${latestSub.id}`}
-                        className={styles.feedbackTextarea}
-                        placeholder="add additional feedback..."
-                        value={draft.feedback}
-                        onChange={(e) =>
-                          onDraftChange(latestSub.id, "feedback", e.target.value)
-                        }
-                      />
+                        {isSaving ? "Submitting..." : "Submit Grade"}
+                      </button>
+
+                      {!isNoManualGrading && isGraded && (
+                        <span className={styles.gradedByNotice}>
+                          Graded by <strong>{getGraderDisplayName(latestSub, studentMap, course?.teacher_id)}</strong>
+                        </span>
+                      )}
+
+                      {isAutograding && (
+                        <span className={styles.autogradingNotice}>
+                          You can grade this once autograding finishes.
+                        </span>
+                      )}
+
+                      {isSaved && (
+                        <span className={styles.saveSuccessNotice}>
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="3"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                          <span>Grade submitted</span>
+                        </span>
+                      )}
                     </div>
                   </div>
-
-                  <div className={styles.gradingActions}>
-                    <button
-                      type="button"
-                      className={styles.saveGradeBtn}
-                      disabled={isSaving || isAutograding}
-                      onClick={() => onSaveGrade(latestSub.id)}
-                    >
-                      {isSaving ? "Submitting..." : "Submit Grade"}
-                    </button>
-
-                    {isAutograding && (
-                      <span className={styles.autogradingNotice}>
-                        You can grade this once autograding finishes.
-                      </span>
-                    )}
-
-                    {isSaved && (
-                      <span className={styles.saveSuccessNotice}>
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="3"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                        <span>Grade submitted</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
+                )}
 
                 {/* Prior Attempts History */}
                 {group.allSubmissions.length > 1 && (
@@ -428,6 +483,11 @@ export function StepGradingView({
                                       ? GRADING_STATUS_LABELS.ERROR
                                       : "Ungraded"}
                                 </span>
+                                {!isNoManualGrading && isSubmissionGraded(priorSub) && (
+                                  <span className={styles.historyGradedBy}>
+                                    Graded by {getGraderDisplayName(priorSub, studentMap, course?.teacher_id)}
+                                  </span>
+                                )}
                               </div>
                               <div className={styles.priorContentSection}>
                                 <SubmissionContentDisplay

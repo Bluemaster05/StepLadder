@@ -58,8 +58,10 @@ export function PastSubmissionModal({
   if (!isOpen || !attempt) return null;
 
   const subType = getStepSubmissionTypeName(step);
-  const isGraded = attempt.status === 'GRADED';
+  const isGraded = attempt.status === 'GRADED' || (attempt.grade !== null && attempt.grade !== undefined);
   const isFailed = attempt.gradingStatus === 'ERROR';
+  const isNoManualGrading =
+    step.gradingType?.type === 'AUTOGRADE' || step.gradingType?.type === 'NONE';
 
   return (
     <div
@@ -138,6 +140,17 @@ export function PastSubmissionModal({
                 : 'Pending grading'}
             </span>
           </div>
+
+          {!isNoManualGrading && isGraded && (
+            <div className={styles.modalMetaItem}>
+              <span className={styles.modalMetaLabel}>Graded by:</span>
+              <span className={styles.modalMetaValue}>
+                {attempt.gradedBy?.email
+                  ? (attempt.gradedBy.email.split('@')[0].charAt(0).toUpperCase() + attempt.gradedBy.email.split('@')[0].slice(1))
+                  : 'Instructor'}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className={styles.modalContentSection}>
@@ -186,7 +199,9 @@ export function PastSubmissionModal({
 
         {attempt.feedbackHtml && (
           <div className={styles.modalFeedbackSection}>
-            <h3 className={styles.modalSectionTitle}>Instructor Feedback</h3>
+            <h3 className={styles.modalSectionTitle}>
+              {isNoManualGrading ? 'Grading Feedback' : 'Instructor Feedback'}
+            </h3>
             <div className={styles.modalFeedbackBox}>
               <HtmlViewer html={attempt.feedbackHtml} />
             </div>

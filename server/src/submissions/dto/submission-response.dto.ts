@@ -2,6 +2,20 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SolutionResponseDto } from './solution-response.dto';
 import { GradingStatusEnum } from '../enums/gradingStatus.enum';
 
+export class GradedByUserSummaryDto {
+  @ApiProperty({
+    description: 'The unique identifier of the grader',
+    example: 1,
+  })
+  id!: number;
+
+  @ApiProperty({
+    description: 'The email of the grader',
+    example: 'grader@example.com',
+  })
+  email!: string;
+}
+
 export class SubmissionResponseDto {
   @ApiProperty({
     description: 'The unique identifier of the submission',
@@ -26,6 +40,13 @@ export class SubmissionResponseDto {
     example: '<p>Your submission was well done.</p>',
   })
   feedbackHtml?: string;
+
+  @ApiPropertyOptional({
+    description: 'The user who manually graded the submission, if any',
+    type: () => GradedByUserSummaryDto,
+    nullable: true,
+  })
+  gradedBy?: GradedByUserSummaryDto | null;
   @ApiProperty({
     description: 'Where the submission is in the grading process',
     enum: GradingStatusEnum,

@@ -7,6 +7,7 @@ import {
   Property,
 } from '@mikro-orm/decorators/legacy';
 import { Solution } from './solution.entity';
+import { User } from '../../users/entities/user.entity';
 import { GradingStatusEnum } from '../enums/gradingStatus.enum';
 
 @Entity()
@@ -41,6 +42,10 @@ export class Submission {
   // When the submission reached GRADED or ERROR.
   @Property({ nullable: true, type: 'datetime' })
   gradingFinishedAt?: Date | null;
+
+  // Who manually graded or checked off the submission (null for autograded)
+  @ManyToOne(() => User, { nullable: true, deleteRule: 'set null' })
+  gradedBy?: Rel<User> | null;
 
   @Property({ onCreate: () => new Date() })
   createdAt?: Date = new Date();

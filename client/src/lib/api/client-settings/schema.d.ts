@@ -1593,6 +1593,18 @@ export interface components {
          * @enum {string}
          */
         GradingStatusEnum: "QUEUED" | "RUNNING" | "AWAITING_REVIEW" | "GRADED" | "ERROR";
+        GradedByUserSummaryDto: {
+            /**
+             * @description The unique identifier of the grader
+             * @example 1
+             */
+            id: number;
+            /**
+             * @description The email of the grader
+             * @example grader@example.com
+             */
+            email: string;
+        };
         StepAttemptDto: {
             /** @description Submission ID */
             id: number;
@@ -1621,6 +1633,8 @@ export interface components {
             content?: string | null;
             /** @description Feedback HTML */
             feedbackHtml?: string | null;
+            /** @description The user who manually graded the submission, if any */
+            gradedBy?: components["schemas"]["GradedByUserSummaryDto"] | null;
         };
         StepProgressEntryDto: {
             /** @description Step ID */
@@ -1905,6 +1919,8 @@ export interface components {
              * @example <p>Your submission was well done.</p>
              */
             feedbackHtml?: string;
+            /** @description The user who manually graded the submission, if any */
+            gradedBy?: components["schemas"]["GradedByUserSummaryDto"] | null;
             /**
              * @description Where the submission is in the grading process
              * @example GRADED

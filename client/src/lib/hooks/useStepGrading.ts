@@ -171,7 +171,14 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
         setSubmissions((prev) =>
           prev.map((s) =>
             s.id === subId
-              ? { ...s, grade: parsedGrade, feedbackHtml: draft.feedback, status: "GRADED", gradingError: null }
+              ? {
+                  ...s,
+                  grade: parsedGrade,
+                  feedbackHtml: draft.feedback,
+                  status: "GRADED",
+                  gradingError: null,
+                  gradedBy: res.data.gradedBy ?? s.gradedBy,
+                }
               : s
           )
         );
@@ -205,7 +212,13 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
         setSubmissions((prev) =>
           prev.map((s) =>
             s.id === subId
-              ? { ...s, grade: step?.points ?? 10, status: "GRADED", gradingError: null }
+              ? {
+                  ...s,
+                  grade: step?.points ?? 10,
+                  status: "GRADED",
+                  gradingError: null,
+                  gradedBy: res.data.gradedBy ?? s.gradedBy,
+                }
               : s
           )
         );
@@ -256,6 +269,7 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
     assignment,
     step,
     loading,
+    studentMap,
     studentGroups,
     gradeDrafts,
     savingSubIds,

@@ -22,6 +22,7 @@ export default function TeacherStepGradingPage() {
       step={grading.step}
       loading={grading.loading}
       studentGroups={grading.studentGroups}
+      studentMap={grading.studentMap}
       gradeDrafts={grading.gradeDrafts}
       savingSubIds={grading.savingSubIds}
       saveSuccessIds={grading.saveSuccessIds}

@@ -339,7 +339,7 @@ export class StepsService {
         step: { $in: stepIds },
         user: { id: user.id },
       },
-      { populate: ['step', 'submissions'] },
+      { populate: ['step', 'submissions', 'submissions.gradedBy'] },
     );
     const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
 
@@ -378,6 +378,7 @@ export class StepsService {
           grade: sub.grade ?? null,
           content: sub.content ?? null,
           feedbackHtml: sub.feedback_html ?? null,
+          gradedBy: sub.gradedBy ? { id: sub.gradedBy.id, email: sub.gradedBy.email } : null,
         };
       });
 

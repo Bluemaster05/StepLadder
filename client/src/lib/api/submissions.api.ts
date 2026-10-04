@@ -3,7 +3,14 @@ import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { getApiErrorMessage } from './errorMessage';
 
-type SubmissionResponseDto = components['schemas']['SubmissionResponseDto'];
+export interface GradedByUserSummaryDto {
+  id: number;
+  email: string;
+}
+
+type SubmissionResponseDto = components['schemas']['SubmissionResponseDto'] & {
+  gradedBy?: GradedByUserSummaryDto | null;
+};
 type CreateSubmissionDto = Omit<components['schemas']['CreateSubmissionDto'], 'file'> & {
   file?: string;
 };

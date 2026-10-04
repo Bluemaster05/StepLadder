@@ -2469,6 +2469,23 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "graded_by_id": {
+          "name": "graded_by_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "grading_error": {
           "name": "grading_error",
           "type": "text",
@@ -2634,6 +2651,18 @@
       ],
       "triggers": [],
       "foreignKeys": {
+        "submission_graded_by_id_foreign": {
+          "columnNames": [
+            "graded_by_id"
+          ],
+          "constraintName": "submission_graded_by_id_foreign",
+          "localTableName": "public.submission",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.user",
+          "deleteRule": "set null"
+        },
         "submission_solution_id_foreign": {
           "columnNames": [
             "solution_id"
