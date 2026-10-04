@@ -90,6 +90,8 @@ function TeacherAssignmentPageContent() {
       onEditHtmlFileUpload={editing.handleEditHtmlFileUpload}
       onCancelEditStep={editing.handleCancelEditStep}
       onSaveStep={editing.handleSaveStep}
+      onDeleteStep={editing.handleDeleteStep}
+      deletingStepId={editing.deletingStepId}
       graderConfigOptions={editing.graderConfigOptions}
       platformMaxUploadMb={editing.platformMaxUploadMb}
       onOpenCreateStep={() => setIsCreateStepModalOpen(true)}

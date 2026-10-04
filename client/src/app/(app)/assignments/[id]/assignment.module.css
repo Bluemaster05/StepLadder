@@ -612,6 +612,40 @@
   margin-top: 8px;
 }
 
+.deleteStepBtn {
+  background-color: transparent;
+  color: var(--color-grading-error, #E1779A);
+  border: 1px solid rgba(225, 119, 154, 0.4);
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.deleteStepBtn:hover:not(:disabled) {
+  background-color: rgba(225, 119, 154, 0.12);
+  border-color: var(--color-grading-error, #E1779A);
+  color: var(--color-grading-error, #E1779A);
+}
+
+.deleteStepBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.editActionsRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
 .saveStepBtn,
 .saveBtn {
   background-color: var(--color-accent);

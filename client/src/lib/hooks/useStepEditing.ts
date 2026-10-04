@@ -8,7 +8,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import { updateStep } from '@/lib/api/steps.api';
+import { updateStep, deleteStep } from '@/lib/api/steps.api';
 import { getGraderLimits, listGraderConfigs } from '@/lib/api/grader-configs.api';
 import { toConfigOptions, type GraderConfigOption } from '@/app/components/grader-configs/types';
 import type { JSONContent } from '@/app/components/rich-text';
@@ -60,6 +60,7 @@ export function useStepEditing(
   const [isEditMode, setIsEditMode] = useState(false);
   const [editDrafts, setEditDrafts] = useState<Record<number, StepEditDraft>>({});
   const [savingStepId, setSavingStepId] = useState<number | null>(null);
+  const [deletingStepId, setDeletingStepId] = useState<number | null>(null);
   const [editErrors, setEditErrors] = useState<Record<number, string | null>>({});
   const [graderConfigOptions, setGraderConfigOptions] = useState<GraderConfigOption[]>([]);
   const [platformMaxUploadMb, setPlatformMaxUploadMb] = useState<number | null>(null);
@@ -253,12 +254,52 @@ export function useStepEditing(
     }
   };
 
+  const handleDeleteStep = async (stepId: number): Promise<boolean> => {
+    try {
+      setDeletingStepId(stepId);
+      setEditErrors((prev) => ({ ...prev, [stepId]: null }));
+
+      const res = await deleteStep(stepId);
+      if (res.success) {
+        setSteps((prev) => prev.filter((s) => s.id !== stepId));
+        setEditDrafts((prev) => {
+          const next = { ...prev };
+          delete next[stepId];
+          return next;
+        });
+        setEditErrors((prev) => {
+          const next = { ...prev };
+          delete next[stepId];
+          return next;
+        });
+        return true;
+      } else {
+        setEditErrors((prev) => ({
+          ...prev,
+          [stepId]: res.error?.message ?? 'Failed to delete step.',
+        }));
+        return false;
+      }
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'An unexpected error occurred while deleting the step.';
+      setEditErrors((prev) => ({
+        ...prev,
+        [stepId]: message,
+      }));
+      return false;
+    } finally {
+      setDeletingStepId(null);
+    }
+  };
+
   return {
     isEditMode,
     editDrafts,
     graderConfigOptions,
     platformMaxUploadMb,
     savingStepId,
+    deletingStepId,
     editErrors,
     toggleEditMode,
     getEditDraft,
@@ -267,5 +308,6 @@ export function useStepEditing(
     handleEditDraftChange,
     handleEditHtmlFileUpload,
     handleSaveStep,
+    handleDeleteStep,
   };
 }

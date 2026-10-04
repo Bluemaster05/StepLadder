@@ -1,10 +1,11 @@
 'use client';
 
-import type { ChangeEvent, ReactNode } from 'react';
+import { useState, type ChangeEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import { AssignmentHeader } from './AssignmentHeader';
 import { TeacherAssignmentControls } from './TeacherAssignmentControls';
+import { ConfirmDeleteStepModal } from './ConfirmDeleteStepModal';
 import {
   StepsSectionHeader,
   StepsLoadingState,
@@ -40,6 +41,8 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   onEditHtmlFileUpload: (stepId: number, e: ChangeEvent<HTMLInputElement>) => void;
   onCancelEditStep: (stepId: number) => void;
   onSaveStep: (stepId: number) => void;
+  onDeleteStep?: (stepId: number) => Promise<boolean> | void;
+  deletingStepId?: number | null;
 
   // Step creation
   onOpenCreateStep: () => void;
@@ -73,12 +76,35 @@ export function TeacherAssignmentView({
   onEditHtmlFileUpload,
   onCancelEditStep,
   onSaveStep,
+  onDeleteStep,
+  deletingStepId,
   onOpenCreateStep,
   createStepModal,
   gradingRunsHref,
   graderConfigOptions,
   platformMaxUploadMb,
 }: TeacherAssignmentViewProps) {
+  const [stepPendingDelete, setStepPendingDelete] = useState<StepDisplayItem | null>(null);
+
+  const handleOpenDeleteConfirm = (step: StepDisplayItem) => {
+    setStepPendingDelete(step);
+  };
+
+  const handleCloseDeleteConfirm = () => {
+    if (!deletingStepId) {
+      setStepPendingDelete(null);
+    }
+  };
+
+  const handleConfirmDeleteStep = async () => {
+    if (!stepPendingDelete || !onDeleteStep) return;
+    const targetId = stepPendingDelete.id;
+    const result = await onDeleteStep(targetId);
+    if (result !== false) {
+      setStepPendingDelete(null);
+    }
+  };
+
   return (
     <div className={styles.assignmentContainer}>
       <AssignmentHeader
@@ -132,10 +158,12 @@ export function TeacherAssignmentView({
                     draft={getEditDraft(step)}
                     error={getEditError(step.id)}
                     isSaving={savingStepId === step.id}
+                    isDeleting={deletingStepId === step.id}
                     onDraftChange={(patch) => onEditDraftChange(step.id, patch)}
                     onHtmlFileUpload={(e) => onEditHtmlFileUpload(step.id, e)}
                     onCancel={() => onCancelEditStep(step.id)}
                     onSave={() => onSaveStep(step.id)}
+                    onDelete={onDeleteStep ? () => handleOpenDeleteConfirm(step) : undefined}
                     graderConfigOptions={graderConfigOptions}
                     platformMaxUploadMb={platformMaxUploadMb}
                   />
@@ -155,6 +183,19 @@ export function TeacherAssignmentView({
 
       {/* Create Step Modal */}
       {createStepModal}
+
+      {/* Confirm Delete Step Modal */}
+      <ConfirmDeleteStepModal
+        isOpen={stepPendingDelete !== null}
+        stepTitle={
+          stepPendingDelete?.title ||
+          (stepPendingDelete ? `Step ${stepPendingDelete.order}` : '')
+        }
+        isDeleting={deletingStepId === stepPendingDelete?.id}
+        error={stepPendingDelete ? getEditError(stepPendingDelete.id) : null}
+        onConfirm={handleConfirmDeleteStep}
+        onClose={handleCloseDeleteConfirm}
+      />
     </div>
   );
 }
