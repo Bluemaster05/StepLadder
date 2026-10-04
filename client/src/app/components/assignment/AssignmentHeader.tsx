@@ -11,6 +11,10 @@ export interface AssignmentHeaderProps {
   showTotalOnly?: boolean;
   /** Role-specific controls rendered before the steps counter (teacher only). */
   controls?: ReactNode;
+  /** Total points earned by the student, if applicable. */
+  pointsEarned?: number;
+  /** Total points possible for the assignment. */
+  totalPoints?: number;
 }
 
 export function AssignmentHeader({
@@ -19,6 +23,8 @@ export function AssignmentHeader({
   totalStepsCount,
   showTotalOnly = false,
   controls,
+  pointsEarned,
+  totalPoints,
 }: AssignmentHeaderProps) {
   return (
     <div className={styles.titleWrapper}>
@@ -39,6 +45,8 @@ export function AssignmentHeader({
           <span className={styles.stepsCountText}>
             {showTotalOnly
               ? `${totalStepsCount} ${totalStepsCount === 1 ? 'total step' : 'total steps'}`
+              : pointsEarned !== undefined && totalPoints !== undefined
+              ? `${pointsEarned}/${totalPoints} ${totalPoints === 1 ? 'point' : 'points'}`
               : `${completedStepsCount ?? 0}/${totalStepsCount} steps complete`}
           </span>
         </div>

@@ -1,17 +1,20 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface StepsSectionHeaderProps {
   /** When provided, renders the "Add Step" button (teacher only). */
   onAddStep?: () => void;
+  /** Content rendered on the opposite end of the Steps heading. */
+  rightContent?: ReactNode;
 }
 
-export function StepsSectionHeader({ onAddStep }: StepsSectionHeaderProps) {
+export function StepsSectionHeader({ onAddStep, rightContent }: StepsSectionHeaderProps) {
   return (
     <div className={styles.stepsSectionHeader}>
       <h2 className={styles.stepsSectionTitle}>Steps</h2>
-      {onAddStep && (
+      {onAddStep ? (
         <button
           type="button"
           className={styles.addStepSecondaryBtn}
@@ -34,7 +37,9 @@ export function StepsSectionHeader({ onAddStep }: StepsSectionHeaderProps) {
           </svg>
           <span>Add Step</span>
         </button>
-      )}
+      ) : rightContent ? (
+        rightContent
+      ) : null}
     </div>
   );
 }

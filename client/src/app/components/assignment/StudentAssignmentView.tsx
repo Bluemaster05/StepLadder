@@ -5,7 +5,13 @@ import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsL
 import { StepCard } from './StepCard';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
-import { countCompletedSteps, isStepLocked, type BaseAssignmentViewProps, type StepDisplayItem } from './types';
+import {
+  calculateTotalPoints,
+  countCompletedSteps,
+  isStepLocked,
+  type BaseAssignmentViewProps,
+  type StepDisplayItem,
+} from './types';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
@@ -23,15 +29,25 @@ export function StudentAssignmentView({
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
+  const completedSteps = countCompletedSteps(steps);
+  const { earned, total } = calculateTotalPoints(steps);
+
   return (
     <div className={styles.assignmentContainer}>
       <AssignmentHeader
         title={assignment?.title ?? 'Assignment'}
-        completedStepsCount={countCompletedSteps(steps)}
+        pointsEarned={earned}
+        totalPoints={total}
         totalStepsCount={steps.length}
       />
 
-      <StepsSectionHeader />
+      <StepsSectionHeader
+        rightContent={
+          <span className={styles.stepsCountText}>
+            {completedSteps}/{steps.length} steps complete
+          </span>
+        }
+      />
 
       <div className={styles.stepsList}>
         {loading ? (

@@ -183,6 +183,24 @@ export function countCompletedSteps(steps: StepDisplayItem[]): number {
   return steps.filter((s) => s.isComplete).length;
 }
 
+export function calculateTotalPoints(steps: StepDisplayItem[]): { earned: number; total: number } {
+  let earned = 0;
+  let total = 0;
+
+  for (const step of steps) {
+    const stepMax = step.points ?? 0;
+    total += stepMax;
+
+    if (step.grade !== null && step.grade !== undefined) {
+      earned += step.grade;
+    } else if (step.isComplete) {
+      earned += stepMax;
+    }
+  }
+
+  return { earned, total };
+}
+
 export function isTipTapJson(content?: string | null): boolean {
   if (!content) return false;
   const trimmed = content.trim();
