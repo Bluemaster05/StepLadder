@@ -11,7 +11,7 @@ import {
   StepsEmptyState,
   AddStepCard,
 } from './StepsListParts';
-import { StepCard, StepGradeButton, StepEditButton } from './StepCard';
+import { StepCard, StepGradeButton } from './StepCard';
 import { StepEditForm } from './StepEditForm';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
@@ -32,15 +32,13 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
 
   // Step editing
   isEditMode: boolean;
-  editingStepId: number | null;
-  editDraft: StepEditDraft;
-  editError: string | null;
+  getEditDraft: (step: StepDisplayItem) => StepEditDraft;
+  getEditError: (stepId: number) => string | null;
   savingStepId: number | null;
   onToggleEditMode: () => void;
-  onStartEditStep: (step: StepDisplayItem) => void;
-  onEditDraftChange: (patch: Partial<StepEditDraft>) => void;
-  onEditHtmlFileUpload: (e: ChangeEvent<HTMLInputElement>) => void;
-  onCancelEditStep: () => void;
+  onEditDraftChange: (stepId: number, patch: Partial<StepEditDraft>) => void;
+  onEditHtmlFileUpload: (stepId: number, e: ChangeEvent<HTMLInputElement>) => void;
+  onCancelEditStep: (stepId: number) => void;
   onSaveStep: (stepId: number) => void;
 
   // Step creation
@@ -67,12 +65,10 @@ export function TeacherAssignmentView({
   isPublishing,
   onTogglePublish,
   isEditMode,
-  editingStepId,
-  editDraft,
-  editError,
+  getEditDraft,
+  getEditError,
   savingStepId,
   onToggleEditMode,
-  onStartEditStep,
   onEditDraftChange,
   onEditHtmlFileUpload,
   onCancelEditStep,
@@ -117,8 +113,6 @@ export function TeacherAssignmentView({
           <StepsEmptyState onCreateFirstStep={onOpenCreateStep} />
         ) : (
           steps.map((step) => {
-            const isEditingThisStep = isEditMode && editingStepId === step.id;
-
             return (
               <StepCard
                 key={step.id}
@@ -129,23 +123,18 @@ export function TeacherAssignmentView({
                 isDimmed={false}
                 onToggle={() => onToggleStep(step)}
                 headerActions={
-                  <>
-                    <StepGradeButton step={step} onGrade={() => onGradeStep(step)} />
-                    {isEditMode && !isEditingThisStep && (
-                      <StepEditButton step={step} onEdit={() => onStartEditStep(step)} />
-                    )}
-                  </>
+                  <StepGradeButton step={step} onGrade={() => onGradeStep(step)} />
                 }
               >
-                {isEditingThisStep ? (
+                {isEditMode ? (
                   <StepEditForm
                     step={step}
-                    draft={editDraft}
-                    error={editError}
+                    draft={getEditDraft(step)}
+                    error={getEditError(step.id)}
                     isSaving={savingStepId === step.id}
-                    onDraftChange={onEditDraftChange}
-                    onHtmlFileUpload={onEditHtmlFileUpload}
-                    onCancel={onCancelEditStep}
+                    onDraftChange={(patch) => onEditDraftChange(step.id, patch)}
+                    onHtmlFileUpload={(e) => onEditHtmlFileUpload(step.id, e)}
+                    onCancel={() => onCancelEditStep(step.id)}
                     onSave={() => onSaveStep(step.id)}
                     graderConfigOptions={graderConfigOptions}
                     platformMaxUploadMb={platformMaxUploadMb}

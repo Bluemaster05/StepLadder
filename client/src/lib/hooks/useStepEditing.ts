@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { updateStep } from '@/lib/api/steps.api';
 import { getGraderLimits, listGraderConfigs } from '@/lib/api/grader-configs.api';
 import { toConfigOptions, type GraderConfigOption } from '@/app/components/grader-configs/types';
@@ -15,24 +22,46 @@ import {
 } from '@/app/components/assignment/types';
 
 /**
- * Teacher-only edit mode and inline step editing for the assignment page.
+ * Initializes a step edit draft from a step display item.
+ */
+export function initDraftFromStep(step: StepDisplayItem): StepEditDraft {
+  const isHtml =
+    step.contentType === 'HTML' ||
+    (!step.contentType && !isTipTapJson(step.step_html));
+  let initialJson: JSONContent | null = null;
+  if (!isHtml && step.step_html) {
+    try {
+      initialJson = JSON.parse(step.step_html.trim());
+    } catch {
+      initialJson = null;
+    }
+  }
+  return {
+    title: step.title || `Step ${step.order}`,
+    points: step.points ?? 10,
+    min_score: step.min_score ?? 0,
+    limitAttempts: step.max_attempts != null,
+    max_attempts: step.max_attempts ?? 3,
+    max_upload_mb: step.maxUploadMb ?? DEFAULT_STEP_MAX_UPLOAD_MB,
+    step_html: step.step_html || '',
+    contentType: isHtml ? 'HTML' : 'RICH_TEXT',
+    step_json: initialJson,
+    graderConfigId: step.graderConfig ?? null,
+  };
+}
+
+/**
+ * Teacher-only edit mode and multi-step inline editing for the assignment page.
  */
 export function useStepEditing(
-  setSteps: Dispatch<SetStateAction<StepDisplayItem[]>>,
-  expandStep: (stepId: number) => void
+  steps: StepDisplayItem[],
+  setSteps: Dispatch<SetStateAction<StepDisplayItem[]>>
 ) {
   const [isEditMode, setIsEditMode] = useState(false);
-
-  // Step Editing State
-  const [editingStepId, setEditingStepId] = useState<number | null>(null);
-  const [editDraft, setEditDraft] = useState<StepEditDraft>(DEFAULT_STEP_EDIT_DRAFT);
+  const [editDrafts, setEditDrafts] = useState<Record<number, StepEditDraft>>({});
   const [savingStepId, setSavingStepId] = useState<number | null>(null);
-  const [editError, setEditError] = useState<string | null>(null);
+  const [editErrors, setEditErrors] = useState<Record<number, string | null>>({});
   const [graderConfigOptions, setGraderConfigOptions] = useState<GraderConfigOption[]>([]);
-  // Only autograded steps have a grader config to save
-  const [editingIsAutograde, setEditingIsAutograde] = useState(false);
-  // Only file upload steps have an upload limit to save
-  const [editingIsFileUpload, setEditingIsFileUpload] = useState(false);
   const [platformMaxUploadMb, setPlatformMaxUploadMb] = useState<number | null>(null);
 
   // Choices for autograded steps' grader config, loaded once edit mode is on
@@ -58,61 +87,58 @@ export function useStepEditing(
   const toggleEditMode = () => {
     setIsEditMode((prev) => {
       const next = !prev;
-      if (!next) {
-        setEditingStepId(null);
+      if (next) {
+        // Entering edit mode: initialize drafts for all steps without changing expansion state
+        const initialDrafts: Record<number, StepEditDraft> = {};
+        for (const s of steps) {
+          initialDrafts[s.id] = initDraftFromStep(s);
+        }
+        setEditDrafts(initialDrafts);
+        setEditErrors({});
+      } else {
+        setEditErrors({});
       }
       return next;
     });
   };
 
-  // Close the edit form when its step is collapsed
-  const handleStepCollapsed = (stepId: number) => {
-    if (editingStepId === stepId) {
-      setEditingStepId(null);
-    }
-  };
+  const getEditDraft = useCallback(
+    (step: StepDisplayItem): StepEditDraft => {
+      return editDrafts[step.id] ?? initDraftFromStep(step);
+    },
+    [editDrafts]
+  );
 
-  const handleEditDraftChange = (patch: Partial<StepEditDraft>) => {
-    setEditDraft((d) => ({ ...d, ...patch }));
-  };
+  const getEditError = useCallback(
+    (stepId: number): string | null => {
+      return editErrors[stepId] ?? null;
+    },
+    [editErrors]
+  );
 
-  const handleStartEditStep = (step: StepDisplayItem) => {
-    expandStep(step.id);
-    setEditingStepId(step.id);
-    setEditingIsAutograde(step.gradingType?.type === 'AUTOGRADE');
-    setEditingIsFileUpload(getStepSubmissionTypeName(step) === 'FileUpload');
-    setEditError(null);
-    const isHtml =
-      step.contentType === 'HTML' ||
-      (!step.contentType && !isTipTapJson(step.step_html));
-    let initialJson: JSONContent | null = null;
-    if (!isHtml && step.step_html) {
-      try {
-        initialJson = JSON.parse(step.step_html.trim());
-      } catch {
-        initialJson = null;
-      }
-    }
-    setEditDraft({
-      title: step.title || `Step ${step.order}`,
-      points: step.points ?? 10,
-      min_score: step.min_score ?? 0,
-      limitAttempts: step.max_attempts != null,
-      max_attempts: step.max_attempts ?? 3,
-      max_upload_mb: step.maxUploadMb ?? DEFAULT_STEP_MAX_UPLOAD_MB,
-      step_html: step.step_html || '',
-      contentType: isHtml ? 'HTML' : 'RICH_TEXT',
-      step_json: initialJson,
-      graderConfigId: step.graderConfig ?? null,
+  const handleEditDraftChange = (stepId: number, patch: Partial<StepEditDraft>) => {
+    setEditDrafts((prev) => {
+      const step = steps.find((s) => s.id === stepId);
+      const currentDraft = prev[stepId] ?? (step ? initDraftFromStep(step) : DEFAULT_STEP_EDIT_DRAFT);
+      return {
+        ...prev,
+        [stepId]: { ...currentDraft, ...patch },
+      };
     });
   };
 
-  const handleCancelEditStep = () => {
-    setEditingStepId(null);
-    setEditError(null);
+  const handleCancelEditStep = (stepId: number) => {
+    const step = steps.find((s) => s.id === stepId);
+    if (step) {
+      setEditDrafts((prev) => ({
+        ...prev,
+        [stepId]: initDraftFromStep(step),
+      }));
+    }
+    setEditErrors((prev) => ({ ...prev, [stepId]: null }));
   };
 
-  const handleEditHtmlFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleEditHtmlFileUpload = (stepId: number, e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -120,7 +146,7 @@ export function useStepEditing(
     reader.onload = (event) => {
       const text = event.target?.result;
       if (typeof text === 'string') {
-        setEditDraft((d) => ({ ...d, step_html: text }));
+        handleEditDraftChange(stepId, { step_html: text });
       }
     };
     reader.readAsText(file);
@@ -128,70 +154,100 @@ export function useStepEditing(
   };
 
   const handleSaveStep = async (stepId: number) => {
-    const isAutogradeStep = editingIsAutograde;
-    const isFileUploadStep = editingIsFileUpload;
+    const step = steps.find((s) => s.id === stepId);
+    if (!step) return;
+
+    const isAutogradeStep = step.gradingType?.type === 'AUTOGRADE';
+    const isFileUploadStep = getStepSubmissionTypeName(step) === 'FileUpload';
+    const draft = editDrafts[stepId] ?? initDraftFromStep(step);
+
     try {
       setSavingStepId(stepId);
-      setEditError(null);
+      setEditErrors((prev) => ({ ...prev, [stepId]: null }));
 
       let finalContent: string;
-      if (editDraft.contentType === 'RICH_TEXT') {
+      if (draft.contentType === 'RICH_TEXT') {
         finalContent = JSON.stringify(
-          editDraft.step_json ?? {
+          draft.step_json ?? {
             type: 'doc',
             content: [{ type: 'paragraph' }],
           }
         );
       } else {
-        finalContent = editDraft.step_html;
+        finalContent = draft.step_html;
       }
 
-      const finalMaxAttempts = editDraft.limitAttempts
-        ? Number(editDraft.max_attempts) || 1
+      const finalMaxAttempts = draft.limitAttempts
+        ? Number(draft.max_attempts) || 1
         : null;
 
       const finalMinScore =
-        editDraft.min_score != null && !isNaN(editDraft.min_score)
-          ? Number(editDraft.min_score)
+        draft.min_score != null && !isNaN(draft.min_score)
+          ? Number(draft.min_score)
           : null;
 
       const res = await updateStep(stepId, {
-        title: editDraft.title.trim() || undefined,
-        points: Number(editDraft.points) || 10,
+        title: draft.title.trim() || undefined,
+        points: Number(draft.points) || 10,
         min_score: finalMinScore,
         max_attempts: finalMaxAttempts,
-        max_upload_mb: isFileUploadStep ? Number(editDraft.max_upload_mb) : undefined,
+        max_upload_mb: isFileUploadStep ? Number(draft.max_upload_mb) : undefined,
         step_html: finalContent,
-        content_type: editDraft.contentType,
-        grader_config_id: isAutogradeStep ? editDraft.graderConfigId : undefined,
+        content_type: draft.contentType,
+        grader_config_id: isAutogradeStep ? draft.graderConfigId : undefined,
       });
 
       if (res.success) {
+        const updatedStepFields = {
+          title: draft.title.trim(),
+          points: Number(draft.points) || 10,
+          min_score: finalMinScore,
+          max_attempts: finalMaxAttempts,
+          step_html: finalContent,
+          contentType: draft.contentType,
+          ...(isAutogradeStep && { graderConfig: draft.graderConfigId }),
+          ...(isFileUploadStep && { maxUploadMb: Number(draft.max_upload_mb) }),
+        };
+
         setSteps((prev) =>
           prev.map((s) => {
             if (s.id === stepId) {
               return {
                 ...s,
-                title: editDraft.title.trim(),
-                points: Number(editDraft.points) || 10,
-                min_score: finalMinScore,
-                max_attempts: finalMaxAttempts,
-                step_html: finalContent,
-                contentType: editDraft.contentType,
-                ...(isAutogradeStep && { graderConfig: editDraft.graderConfigId }),
-                ...(isFileUploadStep && { maxUploadMb: Number(editDraft.max_upload_mb) }),
+                ...updatedStepFields,
               };
             }
             return s;
           })
         );
-        setEditingStepId(null);
+
+        setEditDrafts((prev) => ({
+          ...prev,
+          [stepId]: {
+            ...draft,
+            title: draft.title.trim(),
+            points: Number(draft.points) || 10,
+            min_score: finalMinScore,
+            max_attempts: finalMaxAttempts,
+            step_html: finalContent,
+            contentType: draft.contentType,
+            graderConfigId: isAutogradeStep ? draft.graderConfigId : null,
+            max_upload_mb: isFileUploadStep ? Number(draft.max_upload_mb) : draft.max_upload_mb,
+          },
+        }));
       } else {
-        setEditError(res.error?.message ?? 'Failed to update step.');
+        setEditErrors((prev) => ({
+          ...prev,
+          [stepId]: res.error?.message ?? 'Failed to update step.',
+        }));
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'An unexpected error occurred while saving.';
-      setEditError(message);
+      const message =
+        err instanceof Error ? err.message : 'An unexpected error occurred while saving.';
+      setEditErrors((prev) => ({
+        ...prev,
+        [stepId]: message,
+      }));
     } finally {
       setSavingStepId(null);
     }
@@ -199,15 +255,14 @@ export function useStepEditing(
 
   return {
     isEditMode,
-    editingStepId,
-    editDraft,
+    editDrafts,
     graderConfigOptions,
     platformMaxUploadMb,
     savingStepId,
-    editError,
+    editErrors,
     toggleEditMode,
-    handleStepCollapsed,
-    handleStartEditStep,
+    getEditDraft,
+    getEditError,
     handleCancelEditStep,
     handleEditDraftChange,
     handleEditHtmlFileUpload,

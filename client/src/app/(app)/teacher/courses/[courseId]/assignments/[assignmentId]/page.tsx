@@ -24,10 +24,11 @@ function TeacherAssignmentPageContent() {
     expandedStepIds,
     toggleStep,
     expandStep,
+    expandAllSteps,
     reload,
   } = useAssignmentSteps(assignmentId);
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
-  const editing = useStepEditing(setSteps, expandStep);
+  const editing = useStepEditing(steps, setSteps);
 
   // Create Step Modal State
   const [isCreateStepModalOpen, setIsCreateStepModalOpen] = useState(false);
@@ -74,19 +75,17 @@ function TeacherAssignmentPageContent() {
       steps={steps}
       loading={loading}
       expandedStepIds={expandedStepIds}
-      onToggleStep={(step) => toggleStep(step, true, editing.handleStepCollapsed)}
+      onToggleStep={(step) => toggleStep(step, true)}
       submission={submission}
       onGradeStep={handleGradeStep}
       gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
       isPublishing={isPublishing}
       onTogglePublish={handleTogglePublish}
       isEditMode={editing.isEditMode}
-      editingStepId={editing.editingStepId}
-      editDraft={editing.editDraft}
-      editError={editing.editError}
+      getEditDraft={editing.getEditDraft}
+      getEditError={editing.getEditError}
       savingStepId={editing.savingStepId}
       onToggleEditMode={editing.toggleEditMode}
-      onStartEditStep={editing.handleStartEditStep}
       onEditDraftChange={editing.handleEditDraftChange}
       onEditHtmlFileUpload={editing.handleEditHtmlFileUpload}
       onCancelEditStep={editing.handleCancelEditStep}
