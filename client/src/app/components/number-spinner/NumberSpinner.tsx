@@ -1,0 +1,281 @@
+'use client';
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import styles from './NumberSpinner.module.css';
+
+export interface NumberSpinnerProps {
+  id?: string;
+  name?: string;
+  value: number | null | undefined;
+  onChange: (value: number | null) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  shiftMultiplier?: number;
+  placeholder?: string;
+  required?: boolean;
+  disabled?: boolean;
+  allowNull?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+  autoFocus?: boolean;
+  'aria-label'?: string;
+}
+
+export function NumberSpinner({
+  id,
+  name,
+  value,
+  onChange,
+  min = 0,
+  max,
+  step = 1,
+  shiftMultiplier = 10,
+  placeholder,
+  required = false,
+  disabled = false,
+  allowNull = false,
+  className,
+  style,
+  autoFocus = false,
+  'aria-label': ariaLabel,
+}: NumberSpinnerProps) {
+  // Keep local string representation so user can type freely without cursor jumping
+  const [textValue, setTextValue] = useState<string>(
+    value !== null && value !== undefined ? String(value) : ''
+  );
+
+  // Synchronize when external value changes
+  useEffect(() => {
+    if (value !== null && value !== undefined) {
+      if (max !== undefined && value > max) {
+        onChange(max);
+        setTextValue(String(max));
+      } else if (min !== undefined && value < min) {
+        onChange(min);
+        setTextValue(String(min));
+      } else {
+        setTextValue(String(value));
+      }
+    } else {
+      setTextValue('');
+    }
+  }, [value, min, max, onChange]);
+
+  const holdTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const holdIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const clearHoldTimers = useCallback(() => {
+    if (holdTimeoutRef.current) {
+      clearTimeout(holdTimeoutRef.current);
+      holdTimeoutRef.current = null;
+    }
+    if (holdIntervalRef.current) {
+      clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => clearHoldTimers();
+  }, [clearHoldTimers]);
+
+  const clampValue = useCallback(
+    (val: number): number => {
+      let clamped = val;
+      if (min !== undefined && clamped < min) clamped = min;
+      if (max !== undefined && clamped > max) clamped = max;
+      return clamped;
+    },
+    [min, max]
+  );
+
+  const applyDelta = useCallback(
+    (delta: number) => {
+      if (disabled) return;
+
+      const currentNum =
+        value !== null && value !== undefined
+          ? value
+          : textValue !== '' && !isNaN(Number(textValue))
+          ? Number(textValue)
+          : min !== undefined
+          ? min
+          : 0;
+
+      const nextNum = clampValue(currentNum + delta);
+      setTextValue(String(nextNum));
+      onChange(nextNum);
+    },
+    [disabled, value, textValue, min, clampValue, onChange]
+  );
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    setTextValue(raw);
+
+    if (raw.trim() === '') {
+      if (allowNull) {
+        onChange(null);
+      }
+      return;
+    }
+
+    const parsed = Number(raw);
+    if (!isNaN(parsed)) {
+      onChange(parsed);
+    }
+  };
+
+  const handleBlur = () => {
+    if (textValue.trim() === '') {
+      if (allowNull) {
+        onChange(null);
+        setTextValue('');
+      } else {
+        const fallback = min !== undefined ? min : 0;
+        onChange(fallback);
+        setTextValue(String(fallback));
+      }
+      return;
+    }
+
+    const parsed = Number(textValue);
+    if (isNaN(parsed)) {
+      const fallback = min !== undefined ? min : 0;
+      onChange(fallback);
+      setTextValue(String(fallback));
+    } else {
+      const clamped = clampValue(parsed);
+      onChange(clamped);
+      setTextValue(String(clamped));
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (disabled) return;
+
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const delta = step * (e.shiftKey ? shiftMultiplier : 1);
+      applyDelta(delta);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const delta = step * (e.shiftKey ? shiftMultiplier : 1);
+      applyDelta(-delta);
+    }
+  };
+
+  const startHold = (delta: number) => {
+    if (disabled) return;
+    applyDelta(delta);
+
+    clearHoldTimers();
+    holdTimeoutRef.current = setTimeout(() => {
+      holdIntervalRef.current = setInterval(() => {
+        applyDelta(delta);
+      }, 60);
+    }, 350);
+  };
+
+  const isMinReached =
+    min !== undefined &&
+    value !== null &&
+    value !== undefined &&
+    value <= min;
+
+  const isMaxReached =
+    max !== undefined &&
+    value !== null &&
+    value !== undefined &&
+    value >= max;
+
+  return (
+    <div
+      className={`${styles.spinnerRoot} ${disabled ? styles.disabled : ''} ${className ?? ''}`}
+      style={style}
+      role="group"
+      aria-label={ariaLabel}
+    >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Decrement"
+        disabled={disabled || isMinReached}
+        className={`${styles.stepperButton} ${styles.decrementButton}`}
+        onMouseDown={(e) => {
+          if (e.button === 0) {
+            const delta = step * (e.shiftKey ? shiftMultiplier : 1);
+            startHold(-delta);
+          }
+        }}
+        onMouseUp={clearHoldTimers}
+        onMouseLeave={clearHoldTimers}
+      >
+        <svg
+          className={styles.stepperIcon}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+      </button>
+
+      <input
+        id={id}
+        name={name}
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        className={styles.spinnerInput}
+        placeholder={placeholder}
+        required={required}
+        disabled={disabled}
+        autoFocus={autoFocus}
+        value={textValue}
+        onChange={handleInputChange}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
+        role="spinbutton"
+        aria-valuenow={value !== null && value !== undefined ? value : undefined}
+        aria-valuemin={min}
+        aria-valuemax={max}
+      />
+
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Increment"
+        disabled={disabled || isMaxReached}
+        className={`${styles.stepperButton} ${styles.incrementButton}`}
+        onMouseDown={(e) => {
+          if (e.button === 0) {
+            const delta = step * (e.shiftKey ? shiftMultiplier : 1);
+            startHold(delta);
+          }
+        }}
+        onMouseUp={clearHoldTimers}
+        onMouseLeave={clearHoldTimers}
+      >
+        <svg
+          className={styles.stepperIcon}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+      </button>
+    </div>
+  );
+}

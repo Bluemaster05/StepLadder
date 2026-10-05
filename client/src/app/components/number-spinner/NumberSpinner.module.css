@@ -1,0 +1,131 @@
+/* ========================================================= */
+/* Google MUI Style Number Spinner Field                      */
+/* Strict adherence to DESIGNSPEC.md (CSS variables, 0 radius)*/
+/* ========================================================= */
+
+.spinnerRoot {
+  display: inline-flex;
+  align-items: stretch;
+  position: relative;
+  width: 140px;
+  max-width: 100%;
+  height: 32px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-header-line);
+  border-radius: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.spinnerRoot:hover:not(.disabled) {
+  border-color: var(--color-hover-border);
+}
+
+.spinnerRoot:focus-within:not(.disabled) {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.spinnerRoot.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Stepper buttons on left and right */
+.stepperButton {
+  width: 32px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-surface);
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color: var(--color-text);
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.15s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  line-height: 0;
+}
+
+.decrementButton {
+  border-right: 1px solid var(--color-header-line);
+}
+
+.incrementButton {
+  border-left: 1px solid var(--color-header-line);
+}
+
+.spinnerRoot:focus-within:not(.disabled) .decrementButton {
+  border-right-color: var(--color-accent);
+}
+
+.spinnerRoot:focus-within:not(.disabled) .incrementButton {
+  border-left-color: var(--color-accent);
+}
+
+.stepperButton:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--color-accent);
+}
+
+[data-theme='light'] .stepperButton:hover:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.06);
+}
+
+.stepperButton:active:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-theme='light'] .stepperButton:active:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.12);
+}
+
+.stepperButton:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.stepperIcon {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+/* Middle input field */
+.spinnerInput {
+  flex: 1;
+  min-width: 0;
+  background-color: rgba(0, 0, 0, 0.18);
+  border: none;
+  outline: none;
+  padding: 4px 6px;
+  text-align: center;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+  box-sizing: border-box;
+  -moz-appearance: textfield;
+}
+
+[data-theme='light'] .spinnerInput {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+
+.spinnerInput::-webkit-outer-spin-button,
+.spinnerInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.spinnerInput::placeholder {
+  color: var(--color-subtext);
+  opacity: 0.7;
+}
+
+.spinnerInput:disabled {
+  cursor: not-allowed;
+}

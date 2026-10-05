@@ -5,6 +5,7 @@ import { RichTextEditor } from '@/app/components/rich-text';
 import { HtmlViewer } from '@/app/components/html-viewer';
 import type { CreateStepFormState } from './types';
 import { GraderConfigSelect } from '@/app/components/grader-configs/GraderConfigSelect';
+import { NumberSpinner } from '@/app/components/number-spinner';
 import styles from './CreateStepModal.module.css';
 
 export interface CreateStepModalProps {
@@ -165,14 +166,13 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
               <label className={styles.label} htmlFor="step-points-input">
                 <span>Points<span className={styles.requiredStar}>*</span></span>
               </label>
-              <input
+              <NumberSpinner
                 id="step-points-input"
-                className={styles.input}
-                type="number"
-                min="0"
+                min={0}
                 required
                 value={points}
-                onChange={(e) => setPoints(Number(e.target.value))}
+                onChange={(val) => setPoints(val ?? 0)}
+                aria-label="Step points"
               />
             </div>
 
@@ -180,17 +180,15 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
               <label className={styles.label} htmlFor="step-min-score-input">
                 <span>Minimum score to pass</span>
               </label>
-              <input
+              <NumberSpinner
                 id="step-min-score-input"
-                className={styles.input}
-                type="number"
-                min="0"
+                min={0}
                 max={points}
                 placeholder="0"
-                value={minScore ?? ''}
-                onChange={(e) =>
-                  setMinScore(e.target.value === '' ? null : Number(e.target.value))
-                }
+                allowNull
+                value={minScore}
+                onChange={(val) => setMinScore(val)}
+                aria-label="Minimum score to pass"
               />
             </div>
           </div>
