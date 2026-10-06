@@ -122,6 +122,19 @@ describe('diffSnapshots', () => {
     ]);
   });
 
+  it.each([
+    ['file', 'dir'],
+    ['dir', 'file'],
+    ['file', 'link'],
+  ] as const)('reports a %s replaced by a %s', (before, after) => {
+    expect(
+      diffSnapshots(
+        snapshot([['out/out.json', before, 0, 1]]),
+        snapshot([['out/out.json', after, 0, 1]]),
+      ),
+    ).toEqual([{ path: 'out/out.json', type: after, change: 'modified' }]);
+  });
+
   it('reports a new or deleted folder', () => {
     expect(
       diffSnapshots(
@@ -197,6 +210,17 @@ describe('ActivityLogParser', () => {
       { detail: 'connect unix:/x', result: '0', count: 1 },
     ]);
     expect(summary.totalEvents).toBe(2);
+  });
+
+  it('counts only processes that were actually started', () => {
+    const summary = parse(
+      '1 0.1 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|SIGCHLD) = 42 <0.1>',
+      '1 0.2 clone(child_stack=NULL, flags=SIGCHLD) = -1 EAGAIN (Resource temporarily unavailable) <0.1>',
+      '1 0.3 vfork() = 43 <0.1>',
+    );
+    expect(summary.processesStarted).toBe(2);
+    // Failed attempts are still events in the log
+    expect(summary.totalEvents).toBe(3);
   });
 
   it('keeps only programs that actually started', () => {

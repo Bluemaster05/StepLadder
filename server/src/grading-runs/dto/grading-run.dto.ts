@@ -79,7 +79,8 @@ export class ActivitySummaryDto {
   graderFilesChanged!: string[];
 
   @ApiProperty({
-    description: 'Some lists were cut short; the raw log has everything',
+    description:
+      'Some lists were cut short. The raw log may have more syscall detail; workspace changes come from snapshots, not the log, and a TRUNCATED log is incomplete itself',
   })
   incomplete!: boolean;
 }

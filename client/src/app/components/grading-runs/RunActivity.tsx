@@ -91,7 +91,10 @@ export function RunActivity({ status, summary, bytes, fileUrl }: RunActivityProp
             )}
           />
           {summary.incomplete && (
-            <p className={styles.notice}>Some lists were cut short; the raw log has everything.</p>
+            <p className={styles.notice}>
+              Some lists were cut short. The raw log may have more detail about the calls, but
+              file changes come from before/after snapshots and aren&apos;t in it.
+            </p>
           )}
         </>
       )}

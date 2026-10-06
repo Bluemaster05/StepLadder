@@ -4,6 +4,7 @@ import * as path from 'path';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   activityLogsOfSubmission,
+  ORPHAN_MIN_AGE_MS,
   removeActivityLogs,
   removeOrphanedActivityLogs,
 } from './activityLogFiles';
@@ -95,12 +96,15 @@ describe('activity log files', () => {
   });
 
   describe('removeOrphanedActivityLogs', () => {
-    it('deletes logs no run points at', async () => {
+    // As if the sweep ran a day after the files were written
+    const aDayLater = () => Date.now() + ORPHAN_MIN_AGE_MS + 60_000;
+
+    it('deletes old logs no run points at', async () => {
       await save('run-1.log.gz', 'run-2.log.gz', 'run-3.log.gz');
       em.find.mockResolvedValue([{ activityFileName: 'run-2.log.gz' }]);
 
       await expect(
-        removeOrphanedActivityLogs(asEntityManager(em)),
+        removeOrphanedActivityLogs(asEntityManager(em), aDayLater()),
       ).resolves.toBe(2);
       expect(await remaining()).toEqual(['run-2.log.gz']);
       expect(em.find).toHaveBeenCalledWith(
@@ -116,6 +120,45 @@ describe('activity log files', () => {
         },
         { fields: ['activityFileName'] },
       );
+    });
+
+    it('leaves recent logs alone, since a run may still be saving its row', async () => {
+      await save('run-9.log.gz');
+
+      await expect(
+        removeOrphanedActivityLogs(asEntityManager(em)),
+      ).resolves.toBe(0);
+      expect(await remaining()).toEqual(['run-9.log.gz']);
+      expect(em.find).not.toHaveBeenCalled();
+    });
+
+    it('only sweeps logs older than the minimum age', async () => {
+      await save('old.log.gz', 'new.log.gz');
+      const now = Date.now();
+      const longAgo = new Date(now - ORPHAN_MIN_AGE_MS - 60_000);
+      await fs.utimes(path.join(logs, 'old.log.gz'), longAgo, longAgo);
+
+      await expect(
+        removeOrphanedActivityLogs(asEntityManager(em), now),
+      ).resolves.toBe(1);
+      expect(await remaining()).toEqual(['new.log.gz']);
+    });
+
+    it('ignores anything in the folder that is not a file', async () => {
+      await fs.mkdir(path.join(logs, 'subfolder'), { recursive: true });
+      await expect(
+        removeOrphanedActivityLogs(asEntityManager(em), aDayLater()),
+      ).resolves.toBe(0);
+      expect(await remaining()).toEqual(['subfolder']);
+    });
+
+    it('passes on a folder it cannot read, for the caller to report', async () => {
+      vi.spyOn(fs, 'readdir').mockRejectedValueOnce(
+        Object.assign(new Error('permission denied'), { code: 'EACCES' }),
+      );
+      await expect(
+        removeOrphanedActivityLogs(asEntityManager(em)),
+      ).rejects.toMatchObject({ code: 'EACCES' });
     });
 
     it('does nothing before any log was saved', async () => {

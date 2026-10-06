@@ -156,6 +156,9 @@ export function diffSnapshots(
     earlier.delete(path);
     if (!previous) {
       changes.push({ path, type, change: 'created' });
+    } else if (previous[1] !== type) {
+      // Replaced by something of another kind, e.g. a file swapped for a folder
+      changes.push({ path, type, change: 'modified' });
     } else if (previous[2] !== size || previous[3] !== ctime) {
       // A folder's ctime changes whenever something inside it does; the entries say what
       if (type !== 'dir') {
@@ -207,7 +210,10 @@ export interface ActivitySummary {
   workspaceChanges: WorkspaceChange[];
   /** Workspace changes inside the grader's own folder. */
   graderFilesChanged: string[];
-  /** True when a list hit MAX_SUMMARY_ITEMS or a snapshot hit its limit. */
+  /**
+   * True when a list hit MAX_SUMMARY_ITEMS or a snapshot hit its limit. The raw log may
+   * have more syscall detail; workspace changes come from the snapshots, not the log.
+   */
   incomplete: boolean;
 }
 
@@ -345,7 +351,10 @@ export class ActivityLogParser {
   private record(call: string, rest: string) {
     this.totalEvents++;
     if (PROCESS_START_CALLS.has(call)) {
-      this.processesStarted++;
+      // A failed attempt (e.g. -1 EAGAIN at the process limit) started nothing
+      if (!resultOf(rest).startsWith('-')) {
+        this.processesStarted++;
+      }
       return;
     }
     const category: Category | undefined =

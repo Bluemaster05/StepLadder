@@ -36,27 +36,52 @@ export async function removeActivityLogs(fileNames: string[]): Promise<void> {
 }
 
 /**
+ * Logs newer than this are never swept. A run saves its log before its row points at the
+ * file, so a recent unreferenced log may belong to a run still finishing (on this worker
+ * or another one sharing STORAGE_DIR). Real orphans are just removed a day later.
+ */
+export const ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
+
+function errorCode(err: unknown): string | undefined {
+  return typeof err === 'object' && err !== null && 'code' in err
+    ? String(err.code)
+    : undefined;
+}
+
+/**
  * Delete activity logs no run points at any more. Runs also disappear through database
  * cascades (a deleted user or course), which never reach removeActivityLogs.
  */
 export async function removeOrphanedActivityLogs(
   em: EntityManager,
+  now = Date.now(),
 ): Promise<number> {
+  const dir = getActivityLogsDir();
   let names: string[];
   try {
-    names = await fs.readdir(getActivityLogsDir());
-  } catch {
-    return 0; // No logs saved yet
+    names = await fs.readdir(dir);
+  } catch (err) {
+    // No logs saved yet; anything else (permissions, I/O) is the caller's to report
+    if (errorCode(err) === 'ENOENT') return 0;
+    throw err;
   }
-  if (names.length === 0) return 0;
+
+  const old: string[] = [];
+  for (const name of names) {
+    const stat = await fs.stat(path.join(dir, name)).catch(() => null);
+    if (stat?.isFile() && now - stat.mtimeMs >= ORPHAN_MIN_AGE_MS) {
+      old.push(name);
+    }
+  }
+  if (old.length === 0) return 0;
 
   const runs = await em.find(
     GradingRun,
-    { activityFileName: { $in: names } },
+    { activityFileName: { $in: old } },
     { fields: ['activityFileName'] },
   );
   const kept = new Set(runs.map((run) => run.activityFileName));
-  const orphans = names.filter((name) => !kept.has(name));
+  const orphans = old.filter((name) => !kept.has(name));
   await removeActivityLogs(orphans);
   return orphans.length;
 }

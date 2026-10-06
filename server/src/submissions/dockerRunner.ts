@@ -234,8 +234,11 @@ export class GradingContainer {
       [CONTAINER_WORKSPACE]: scratch,
       '/tmp': scratch,
     };
-    // Root strace traces the grader user: it needs these, the grader never gets them
-    const capabilities = ['CHOWN'];
+    // Only root's platform steps hold these; the grader runs as uid 1000 with none.
+    // CHOWN hands the workspace to the grader; DAC_OVERRIDE lets root still read results
+    // and list the workspace after the grader locks files with chmod. Root strace (traced
+    // runs only) also needs the rest to start and follow the grader as another user.
+    const capabilities = ['CHOWN', 'DAC_OVERRIDE'];
     if (config.recordActivity) {
       tmpfs[AUDIT_DIR] =
         `rw,noexec,nosuid,size=${MAX_ACTIVITY_LOG_MB}m,mode=0700`;
@@ -270,7 +273,6 @@ export class GradingContainer {
         AutoRemove: false,
 
         SecurityOpt: ['no-new-privileges'],
-        // Root in the container only unpacks files and hands them to the grader user
         CapDrop: ['ALL'],
         CapAdd: capabilities,
       },

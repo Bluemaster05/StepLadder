@@ -347,7 +347,8 @@ describe('GradingContainer.start', () => {
         AutoRemove: false,
         SecurityOpt: ['no-new-privileges'],
         CapDrop: ['ALL'],
-        CapAdd: ['CHOWN'],
+        // Root's platform steps only; the uid-1000 grader has no capabilities
+        CapAdd: ['CHOWN', 'DAC_OVERRIDE'],
       },
     });
     expect(h.container.start).toHaveBeenCalledTimes(1);
@@ -924,6 +925,7 @@ describe('GradingContainer.start with the activity log on', () => {
     expect(HostConfig.CapDrop).toEqual(['ALL']);
     expect(HostConfig.CapAdd).toEqual([
       'CHOWN',
+      'DAC_OVERRIDE',
       'SETUID',
       'SETGID',
       'SYS_PTRACE',
@@ -944,7 +946,7 @@ describe('GradingContainer.start with the activity log on', () => {
     );
   });
 
-  it('gives an untraced run no audit folder and only CHOWN', async () => {
+  it('gives an untraced run no audit folder and no tracing capabilities', async () => {
     // recordFileOpens alone does nothing without recordActivity
     await GradingContainer.start(
       makeFiles(),
@@ -953,7 +955,7 @@ describe('GradingContainer.start with the activity log on', () => {
 
     const HostConfig = hostConfig();
     expect(Object.keys(HostConfig.Tmpfs ?? {})).toEqual(['/workspace', '/tmp']);
-    expect(HostConfig.CapAdd).toEqual(['CHOWN']);
+    expect(HostConfig.CapAdd).toEqual(['CHOWN', 'DAC_OVERRIDE']);
     expect(HostConfig.CapDrop).toEqual(['ALL']);
   });
 });
