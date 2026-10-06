@@ -260,7 +260,10 @@ const PROCESS_START_CALLS = new Set(['clone', 'clone3', 'fork', 'vfork']);
 // "1234  12:00:00.123456 name(args) = result <0.000010>", or the resumed half of a call
 const CALL_LINE = /^(\d+)\s+\S+\s+(?:<\.\.\. (\w+) resumed>(.*)|(\w+)\((.*))$/;
 const UNFINISHED = /<unfinished \.\.\.>$/;
-const RESULT = /\)\s+=\s+(-?\w+)(?:\s+(E[A-Z0-9]+))?/;
+// The result at the end of the line: "= 0 <0.1>" or "= -1 ENOENT (No such file...) <0.1>".
+// Anchored, since a quoted argument can itself contain ") = 3" (or a student's ") = 0")
+const RESULT =
+  /\)\s+=\s+(-?\w+)(?:\s+(E[A-Z0-9]+))?(?:\s+\([^)]*\))?(?:\s+<[\d.]+>)?$/;
 const QUOTED = /"((?:[^"\\]|\\.)*)"/g;
 
 function resultOf(rest: string): string {

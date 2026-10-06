@@ -233,6 +233,24 @@ describe('ActivityLogParser', () => {
     ]);
   });
 
+  it('reads the result from the end of the line, not from inside an argument', () => {
+    const summary = parse(
+      '1 0.1 execve("/bin/sh", ["sh", "-c", "test $(wc -l < out.txt) = 3"], 0x1 /* 9 vars */) = 0 <0.0004>',
+    );
+    expect(summary.programs).toEqual([
+      { detail: '/bin/sh', result: '0', count: 1 },
+    ]);
+  });
+
+  it("can't be made to look successful by a file name", () => {
+    const summary = parse(
+      '1 0.1 unlinkat(AT_FDCWD, "x) = 0", 0) = -1 ENOENT (No such file or directory) <0.0001>',
+    );
+    expect(summary.fileOperations).toEqual([
+      { detail: 'unlinkat x) = 0', result: '-1 ENOENT', count: 1 },
+    ]);
+  });
+
   it('counts repeats instead of listing them again', () => {
     const line =
       '7 0.1 unlinkat(AT_FDCWD, "tmp.txt", 0) = -1 ENOENT (No such file or directory) <0.1>';
