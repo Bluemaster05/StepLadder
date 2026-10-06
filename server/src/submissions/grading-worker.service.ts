@@ -11,7 +11,19 @@ import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
 import { getQueuePrefix, getRedisConnection } from './redisConnection';
 import { cleanupWorkspace } from './cleanupWorkspace';
 import { Submission } from './entities/submission.entity';
-import { GradingContainer } from './dockerRunner';
+import { GradingContainer, warmGraderImages } from './dockerRunner';
+import type { ContainerResult } from './dockerRunner';
+import {
+  ActivityStatusEnum,
+  diffSnapshots,
+  parseActivityLogFile,
+  type ActivitySummary,
+  type WorkspaceSnapshot,
+} from './activityLog';
+import { getActivityLogsDir } from '../common/functions/storagePaths';
+import { removeOrphanedActivityLogs } from './activityLogFiles';
+import { promises as fs } from 'fs';
+import * as path from 'path';
 import * as os from 'os';
 import { StepCompletionService } from './step-completion.service';
 import { GradingQueueService } from './grading-queue.service';
@@ -56,6 +68,14 @@ interface RunOutcome {
   reportedScore?: number | null;
   report?: string | null;
   reportTruncated?: boolean;
+  activity?: ActivityRecord;
+}
+
+interface ActivityRecord {
+  status: ActivityStatusEnum;
+  fileName?: string | null;
+  bytes?: number | null;
+  summary?: ActivitySummary | null;
 }
 
 function describeCause(cause: unknown): string {
@@ -98,6 +118,14 @@ export class GradingWorker
   ) {}
 
   async onApplicationBootstrap() {
+    // Not awaited: startup shouldn't wait on a Docker build, and runs build on demand anyway
+    void warmGraderImages().catch((err: unknown) =>
+      console.error('Failed to build grader images:', err),
+    );
+    void removeOrphanedActivityLogs(this.entityManager.fork()).catch(
+      (err: unknown) =>
+        console.error('Failed to clean up old activity logs:', err),
+    );
     try {
       await this.recoverOrphanedSubmissions();
     } catch (err) {
@@ -225,10 +253,25 @@ export class GradingWorker
             await container.prepare();
 
             outcome.phase = GradingRunPhaseEnum.RUN;
+            let before: WorkspaceSnapshot | null = null;
+            if (config.recordActivity) {
+              before = await container.snapshotWorkspace().catch(() => null);
+              // Replaced once the log is saved; stays FAILED if the run never gets there
+              outcome.activity = { status: ActivityStatusEnum.FAILED };
+            }
             const result = await container.run();
             Object.assign(outcome, result);
             // Kept whatever happened next: a report is most useful when the run failed
             Object.assign(outcome, await this.readReport(container, config));
+            if (config.recordActivity) {
+              outcome.activity = await this.saveActivity(
+                container,
+                run,
+                config,
+                before,
+                result,
+              );
+            }
             if (result.timedOut) {
               throw new GradingError(
                 `Grading timed out after ${config.timeoutSeconds} seconds`,
@@ -371,6 +414,49 @@ export class GradingWorker
     return run;
   }
 
+  /**
+   * Save the run's activity log and summarize it. Best effort: a problem here is recorded
+   * on the run but never changes its grade.
+   */
+  private async saveActivity(
+    container: GradingContainer,
+    run: GradingRun,
+    config: ResolvedGraderConfig,
+    before: WorkspaceSnapshot | null,
+    result: ContainerResult,
+  ): Promise<ActivityRecord> {
+    // The log lived in the container's memory, which went with it
+    if (result.hostKilled) {
+      return { status: ActivityStatusEnum.LOST };
+    }
+    const fileName = `run-${run.id}.log.gz`;
+    const destination = path.join(getActivityLogsDir(), fileName);
+    try {
+      const after = await container.snapshotWorkspace();
+      await fs.mkdir(getActivityLogsDir(), { recursive: true });
+      const saved = await container.saveActivityLog(destination);
+      if (saved.status === ActivityStatusEnum.FAILED) {
+        await fs.rm(destination, { force: true });
+        return { status: ActivityStatusEnum.FAILED };
+      }
+
+      const parser = await parseActivityLogFile(destination);
+      const changes = before && after ? diffSnapshots(before, after) : [];
+      const snapshotsIncomplete =
+        !before || !after || before.truncated || after.truncated;
+      return {
+        status: saved.status,
+        fileName,
+        bytes: saved.bytes,
+        summary: parser.summary(changes, config.graderDir, snapshotsIncomplete),
+      };
+    } catch (err) {
+      console.error(`Failed to save the activity log for run ${run.id}:`, err);
+      await fs.rm(destination, { force: true }).catch(() => undefined);
+      return { status: ActivityStatusEnum.FAILED };
+    }
+  }
+
   /** The config's optional report file, capped, if the grader wrote one. */
   private async readReport(
     container: GradingContainer,
@@ -450,6 +536,12 @@ export class GradingWorker
       reportedScore: outcome.reportedScore ?? null,
       report: outcome.report ?? null,
       reportTruncated: outcome.reportTruncated ?? false,
+      ...(outcome.activity && {
+        activityStatus: outcome.activity.status,
+        activityFileName: outcome.activity.fileName ?? null,
+        activityBytes: outcome.activity.bytes ?? null,
+        activitySummary: outcome.activity.summary ?? null,
+      }),
       finishedAt: new Date(),
     });
   }

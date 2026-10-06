@@ -129,6 +129,25 @@ export class GradingRunsController {
     });
   }
 
+  @Get(':id/files/activity')
+  @ApiOperation({
+    summary: "Download this run's activity log (gzipped strace output)",
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiProduces('application/gzip')
+  @ApiResponse({ status: 200, description: 'The gzipped log' })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  async activityFile(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<StreamableFile> {
+    const file = await this.gradingRunsService.activityFile(user, id);
+    return new StreamableFile(createReadStream(file.filePath), {
+      type: 'application/gzip',
+      disposition: `attachment; filename="${file.downloadName}"`,
+    });
+  }
+
   @Get(':id/files/grader')
   @ApiOperation({ summary: 'Download the grading file this run used' })
   @ApiParam({ name: 'id', type: Number })

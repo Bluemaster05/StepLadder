@@ -22,6 +22,7 @@ export default function TaGradingRunPage() {
       rerunError={detail.rerunError}
       submissionFileUrl={detail.submissionFileUrl}
       graderFileUrl={detail.graderFileUrl}
+      activityFileUrl={detail.activityFileUrl}
     />
   );
 }
