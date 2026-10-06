@@ -85,6 +85,8 @@ export function makeConfig(
     command: 'bash teachers/run.sh',
     workingDir: '.',
     unwrapSingleFolder: true,
+    recordActivity: false,
+    recordFileOpens: false,
     ...overrides,
   };
 }

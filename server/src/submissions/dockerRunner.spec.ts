@@ -1,4 +1,7 @@
 import { EventEmitter } from 'events';
+import { promises as fsp } from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import type { Writable } from 'stream';
 import {
   describe,
@@ -16,8 +19,7 @@ import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
 import { GradingError } from './gradingError';
 import { type JobFiles, prepareScriptArgs } from './prepareWorkspace';
 import { PREPARE_SCRIPT } from './prepareScript';
-
-type DoneCallback = (err: Error | null) => void;
+import { ActivityStatusEnum, SNAPSHOT_SCRIPT, traceSet } from './activityLog';
 
 /** The parts of a dockerode Exec that GradingContainer uses. */
 interface FakeExec {
@@ -36,24 +38,29 @@ const h = vi.hoisted(() => {
     kill: vi.fn<() => Promise<void>>(),
     remove: vi.fn<(options: { force: boolean }) => Promise<void>>(),
   };
-  const image = { inspect: vi.fn<() => Promise<unknown>>() };
   const docker = {
-    getImage: vi.fn<(name: string) => typeof image>(() => image),
-    pull: vi.fn<(name: string) => Promise<unknown>>(),
     createContainer:
       vi.fn<
         (options: Docker.ContainerCreateOptions) => Promise<typeof container>
       >(),
     modem: {
-      followProgress: vi.fn<(stream: unknown, done: DoneCallback) => void>(),
       demuxStream:
         vi.fn<
           (stream: EventEmitter, stdout: Writable, stderr: Writable) => void
         >(),
     },
   };
-  return { state, container, image, docker };
+  return { state, container, docker };
 });
+
+// Building platform images is covered in graderImages.spec.ts
+const ensurePlatformImage = vi.hoisted(() =>
+  vi.fn<(docker: unknown, image: { tag: string }) => Promise<void>>(),
+);
+vi.mock('./graderImages', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./graderImages')>()),
+  ensurePlatformImage,
+}));
 
 vi.mock('dockerode', () => ({
   default: class FakeDocker {
@@ -67,9 +74,14 @@ vi.mock('dockerode', () => ({
 import {
   CappedOutput,
   GradingContainer,
+  MAX_SAVED_ACTIVITY_LOG_BYTES,
   MAX_ZIP_ENTRIES,
   PREPARE_TIMEOUT_SECONDS,
+  warmGraderImages,
 } from './dockerRunner';
+import { platformImageFor } from './graderImages';
+
+const PLATFORM_TAG = platformImageFor('node:20-bullseye').tag;
 
 const MAX_STREAM_BYTES = 256 * 1024;
 const LOG_DRAIN_MS = 2000;
@@ -78,7 +90,8 @@ const MB = 1024 * 1024;
 
 /** What one exec does: the output it writes, how its stream ends, and its exit code. */
 interface ExecScript {
-  stdout?: string | Buffer;
+  // A list is written as separate chunks
+  stdout?: string | Buffer | (string | Buffer)[];
   stderr?: string | Buffer;
   // 'never' leaves the stream open, as a grader that hangs would
   ending?: 'end' | 'close' | 'error' | 'never';
@@ -119,6 +132,8 @@ function makeConfig(
     command: 'bash teachers/run.sh',
     workingDir: '.',
     unwrapSingleFolder: true,
+    recordActivity: false,
+    recordFileOpens: false,
     ...overrides,
   };
 }
@@ -131,10 +146,6 @@ function makeFiles(overrides: Partial<JobFiles> = {}): JobFiles {
     hasTextAnswer: false,
     ...overrides,
   };
-}
-
-function statusError(statusCode: unknown, message = 'docker error') {
-  return Object.assign(new Error(message), { statusCode });
 }
 
 /** The options of the nth container.exec call. */
@@ -177,11 +188,7 @@ beforeEach(() => {
   streams = [];
   streamScripts.clear();
 
-  h.image.inspect.mockResolvedValue({ Id: 'sha256:abc' });
-  h.docker.pull.mockResolvedValue('pull-stream');
-  h.docker.modem.followProgress.mockImplementation(
-    (_stream: unknown, done: DoneCallback) => done(null),
-  );
+  ensurePlatformImage.mockResolvedValue(undefined);
   h.docker.createContainer.mockResolvedValue(h.container);
   h.container.start.mockResolvedValue(undefined);
   h.container.remove.mockResolvedValue(undefined);
@@ -215,7 +222,13 @@ beforeEach(() => {
   h.docker.modem.demuxStream.mockImplementation(
     (stream: EventEmitter, stdout: Writable, stderr: Writable) => {
       const script = streamScripts.get(stream) ?? {};
-      if (script.stdout !== undefined) stdout.write(script.stdout);
+      const chunks =
+        script.stdout === undefined
+          ? []
+          : Array.isArray(script.stdout)
+            ? script.stdout
+            : [script.stdout];
+      for (const chunk of chunks) stdout.write(chunk);
       if (script.stderr !== undefined) stderr.write(script.stderr);
       if (script.endAfterMs !== undefined) {
         setTimeout(() => endStream(stream, script), script.endAfterMs);
@@ -313,7 +326,7 @@ describe('GradingContainer.start', () => {
     expect(h.docker.createContainer).toHaveBeenCalledTimes(1);
     const scratch = 'rw,exec,nosuid,size=512m,mode=1777';
     expect(h.docker.createContainer).toHaveBeenCalledWith({
-      Image: 'node:20-bullseye',
+      Image: PLATFORM_TAG,
       Entrypoint: ['sleep'],
       // prepare time + grader time + grace + a minute
       Cmd: [String(PREPARE_TIMEOUT_SECONDS + 30 + TIMEOUT_GRACE_SECONDS + 60)],
@@ -333,6 +346,9 @@ describe('GradingContainer.start', () => {
         PidsLimit: 128,
         AutoRemove: false,
         SecurityOpt: ['no-new-privileges'],
+        CapDrop: ['ALL'],
+        // Root's platform steps only; the uid-1000 grader has no capabilities
+        CapAdd: ['CHOWN', 'DAC_OVERRIDE'],
       },
     });
     expect(h.container.start).toHaveBeenCalledTimes(1);
@@ -400,27 +416,15 @@ describe('GradingContainer.start', () => {
     await expect(attempt).rejects.toThrow(
       'The grader image "evil/image:latest" is no longer approved; pick another image in the step\'s grader config',
     );
-    expect(h.docker.getImage).not.toHaveBeenCalled();
+    expect(ensurePlatformImage).not.toHaveBeenCalled();
     expect(h.docker.createContainer).not.toHaveBeenCalled();
   });
 
-  it('uses an image that is already present without pulling it', async () => {
-    await GradingContainer.start(makeFiles(), makeConfig());
-
-    expect(h.docker.getImage).toHaveBeenCalledWith('node:20-bullseye');
-    expect(h.image.inspect).toHaveBeenCalledTimes(1);
-    expect(h.docker.pull).not.toHaveBeenCalled();
-  });
-
-  it('pulls a missing image and waits for the pull to finish', async () => {
-    h.image.inspect.mockRejectedValue(statusError(404, 'no such image'));
+  it('makes sure the platform image is built before creating the container', async () => {
     const order: string[] = [];
-    h.docker.modem.followProgress.mockImplementation(
-      (stream: unknown, done: DoneCallback) => {
-        order.push(`progress:${String(stream)}`);
-        done(null);
-      },
-    );
+    ensurePlatformImage.mockImplementation(async () => {
+      order.push('ensure');
+    });
     h.docker.createContainer.mockImplementation(() => {
       order.push('create');
       return Promise.resolve(h.container);
@@ -428,52 +432,22 @@ describe('GradingContainer.start', () => {
 
     await GradingContainer.start(makeFiles(), makeConfig());
 
-    expect(h.docker.pull).toHaveBeenCalledWith('node:20-bullseye');
-    expect(order).toEqual(['progress:pull-stream', 'create']);
+    expect(ensurePlatformImage).toHaveBeenCalledWith(
+      h.docker,
+      platformImageFor('node:20-bullseye'),
+    );
+    expect(order).toEqual(['ensure', 'create']);
   });
 
-  it('fails when the pull stream reports an error', async () => {
-    h.image.inspect.mockRejectedValue(statusError(404));
-    const pullError = new Error('pull failed');
-    h.docker.modem.followProgress.mockImplementation(
-      (_stream: unknown, done: DoneCallback) => done(pullError),
-    );
+  it('fails without creating a container when the image cannot be built', async () => {
+    const buildFailure = new Error('Building grader image failed');
+    ensurePlatformImage.mockRejectedValue(buildFailure);
 
     await expect(
       GradingContainer.start(makeFiles(), makeConfig()),
-    ).rejects.toBe(pullError);
+    ).rejects.toBe(buildFailure);
     expect(h.docker.createContainer).not.toHaveBeenCalled();
   });
-
-  it('fails when the pull cannot start', async () => {
-    h.image.inspect.mockRejectedValue(statusError(404));
-    const pullError = new Error('registry down');
-    h.docker.pull.mockRejectedValue(pullError);
-
-    await expect(
-      GradingContainer.start(makeFiles(), makeConfig()),
-    ).rejects.toBe(pullError);
-    expect(h.docker.modem.followProgress).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['a non-404 status', statusError(500, 'daemon broke')],
-    ['a non-numeric status', statusError('404', 'odd status')],
-    ['no status at all', new Error('socket closed')],
-    ['a non-object error', 'plain string failure'],
-    ['null', null],
-  ])(
-    'rethrows an inspect failure with %s instead of pulling',
-    async (_label, failure) => {
-      h.image.inspect.mockRejectedValue(failure);
-
-      await expect(
-        GradingContainer.start(makeFiles(), makeConfig()),
-      ).rejects.toBe(failure);
-      expect(h.docker.pull).not.toHaveBeenCalled();
-      expect(h.docker.createContainer).not.toHaveBeenCalled();
-    },
-  );
 
   it('fails without cleanup when the container cannot be created', async () => {
     const createError = new Error('create failed');
@@ -523,6 +497,8 @@ describe('GradingContainer exec plumbing', () => {
       AttachStderr: true,
       WorkingDir: '/workspace',
       Env: ['HOME=/tmp'],
+      // Platform steps run as root
+      User: 'root',
     });
     const exec = await createdExec();
     expect(exec.start).toHaveBeenCalledWith({ hijack: true, stdin: false });
@@ -594,7 +570,10 @@ describe('GradingContainer.prepare', () => {
       '-c',
       PREPARE_SCRIPT,
       JSON.stringify(
-        prepareScriptArgs(files, config, 256 * MB, MAX_ZIP_ENTRIES),
+        prepareScriptArgs(files, config, 256 * MB, MAX_ZIP_ENTRIES, {
+          uid: 1000,
+          gid: 1000,
+        }),
       ),
     ]);
     expect(execOptions().WorkingDir).toBe('/workspace');
@@ -743,6 +722,8 @@ describe('GradingContainer.run', () => {
       'node teachers/grade.js',
     ]);
     expect(execOptions().WorkingDir).toBe('/workspace/teachers');
+    // Never as root
+    expect(execOptions().User).toBe('1000:1000');
   });
 
   it('runs in the workspace itself for working dir "."', async () => {
@@ -777,6 +758,7 @@ describe('GradingContainer.run', () => {
       stderr: 'warning\n',
       stdoutTruncated: false,
       stderrTruncated: false,
+      hostKilled: false,
     });
   });
 
@@ -788,6 +770,8 @@ describe('GradingContainer.run', () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.timedOut).toBe(false);
+    // Untraced runs never look for an activity log
+    expect(h.container.exec).toHaveBeenCalledTimes(1);
   });
 
   it('reports a missing exit code as null without calling it a timeout', async () => {
@@ -896,6 +880,7 @@ describe('GradingContainer.run', () => {
       stderr: 'err so far',
       stdoutTruncated: false,
       stderrTruncated: false,
+      hostKilled: true,
     });
     const exec = await createdExec();
     expect(exec.inspect).not.toHaveBeenCalled();
@@ -920,6 +905,498 @@ describe('GradingContainer.run', () => {
     const result = await pending;
     expect(result.timedOut).toBe(true);
     expect(result.exitCode).toBeNull();
+  });
+});
+
+describe('GradingContainer.start with the activity log on', () => {
+  it('adds a root-only /audit folder and the tracing capabilities', async () => {
+    await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ recordActivity: true }),
+    );
+
+    const scratch = 'rw,exec,nosuid,size=512m,mode=1777';
+    const HostConfig = hostConfig();
+    expect(HostConfig.Tmpfs).toEqual({
+      '/workspace': scratch,
+      '/tmp': scratch,
+      '/audit': 'rw,noexec,nosuid,size=64m,mode=0700',
+    });
+    expect(HostConfig.CapDrop).toEqual(['ALL']);
+    expect(HostConfig.CapAdd).toEqual([
+      'CHOWN',
+      'DAC_OVERRIDE',
+      'SETUID',
+      'SETGID',
+      'SYS_PTRACE',
+    ]);
+    // Everything else stays as locked down as an untraced run
+    expect(HostConfig.SecurityOpt).toEqual(['no-new-privileges']);
+    expect(HostConfig.ReadonlyRootfs).toBe(true);
+  });
+
+  it('keeps the audit folder size fixed regardless of the memory limit', async () => {
+    await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ recordActivity: true, memoryMb: 2048 }),
+    );
+
+    expect(hostConfig().Tmpfs?.['/audit']).toBe(
+      'rw,noexec,nosuid,size=64m,mode=0700',
+    );
+  });
+
+  it('gives an untraced run no audit folder and no tracing capabilities', async () => {
+    // recordFileOpens alone does nothing without recordActivity
+    await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ recordActivity: false, recordFileOpens: true }),
+    );
+
+    const HostConfig = hostConfig();
+    expect(Object.keys(HostConfig.Tmpfs ?? {})).toEqual(['/workspace', '/tmp']);
+    expect(HostConfig.CapAdd).toEqual(['CHOWN', 'DAC_OVERRIDE']);
+    expect(HostConfig.CapDrop).toEqual(['ALL']);
+  });
+});
+
+describe('GradingContainer.run with the activity log on', () => {
+  function tracedCommand(recordFileOpens: boolean, command: string) {
+    return [
+      'strace',
+      '-f',
+      '-tt',
+      '-T',
+      '--seccomp-bpf',
+      '-e',
+      `trace=${traceSet(recordFileOpens)}`,
+      '-s',
+      '256',
+      '-u',
+      'node',
+      '-o',
+      '/audit/activity.log',
+      '--',
+      'timeout',
+      '--kill-after=5',
+      '45',
+      'bash',
+      '-c',
+      command,
+    ];
+  }
+
+  it('runs the command under strace as root, which starts it as the grader user', async () => {
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      makeConfig({
+        recordActivity: true,
+        timeoutSeconds: 45,
+        command: 'node teachers/grade.js',
+        workingDir: 'teachers',
+      }),
+    );
+    scriptExecs({ exitCode: 0 });
+
+    await grading.run();
+
+    expect(execOptions().Cmd).toEqual(
+      tracedCommand(false, 'node teachers/grade.js'),
+    );
+    expect(execOptions().User).toBe('root');
+    expect(execOptions().WorkingDir).toBe('/workspace/teachers');
+    // A clean exit never needs to check that the log exists
+    expect(h.container.exec).toHaveBeenCalledTimes(1);
+  });
+
+  it('traces file opens too when the config asks for them', async () => {
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      makeConfig({
+        recordActivity: true,
+        recordFileOpens: true,
+        timeoutSeconds: 45,
+      }),
+    );
+    scriptExecs({ exitCode: 0 });
+
+    await grading.run();
+
+    expect(execOptions().Cmd).toEqual(
+      tracedCommand(true, 'bash teachers/run.sh'),
+    );
+    expect(traceSet(true)).not.toBe(traceSet(false));
+    expect(traceSet(true)).toContain('openat');
+    expect(traceSet(false)).not.toContain('openat');
+  });
+
+  it('fails without blaming the grader when strace could not start', async () => {
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ recordActivity: true }),
+    );
+    scriptExecs(
+      {
+        stderr:
+          'strace: test_ptrace_get_syscall_info: PTRACE_TRACEME: Operation not permitted\n',
+        exitCode: 1,
+      },
+      // test -s: the log is missing or empty
+      { exitCode: 1 },
+    );
+
+    const err: unknown = await grading.run().catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(GradingError);
+    expect(err).toHaveProperty(
+      'message',
+      'The activity log could not be started, so the grader did not run',
+    );
+    expect(err).toHaveProperty(
+      'cause.message',
+      'strace: test_ptrace_get_syscall_info: PTRACE_TRACEME: Operation not permitted\n',
+    );
+    expect(h.container.exec).toHaveBeenCalledTimes(2);
+    expect(execOptions(1)).toMatchObject({
+      Cmd: ['test', '-s', '/audit/activity.log'],
+      User: 'root',
+      WorkingDir: '/workspace',
+    });
+  });
+
+  it('passes a failing exit code through when the log was written', async () => {
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ recordActivity: true }),
+    );
+    scriptExecs({ stderr: 'tests failed', exitCode: 1 }, { exitCode: 0 });
+
+    const result = await grading.run();
+
+    expect(result).toMatchObject({
+      exitCode: 1,
+      timedOut: false,
+      stderr: 'tests failed',
+      hostKilled: false,
+    });
+    expect(h.container.exec).toHaveBeenCalledTimes(2);
+  });
+
+  it('still reports a coreutils timeout (124) as a timeout when the log exists', async () => {
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ recordActivity: true }),
+    );
+    scriptExecs({ exitCode: 124 }, { exitCode: 0 });
+
+    const result = await grading.run();
+
+    expect(result).toMatchObject({
+      exitCode: null,
+      timedOut: true,
+      hostKilled: false,
+    });
+  });
+
+  it('does not look for the log when the host killed the container', async () => {
+    vi.useFakeTimers();
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ recordActivity: true }),
+    );
+    scriptExecs({ ending: 'never', endOnKill: true });
+
+    const pending = grading.run();
+    await vi.advanceTimersByTimeAsync((30 + TIMEOUT_GRACE_SECONDS) * 1000);
+    const result = await pending;
+
+    expect(result).toMatchObject({
+      exitCode: null,
+      timedOut: true,
+      hostKilled: true,
+    });
+    expect(h.container.exec).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('GradingContainer.snapshotWorkspace', () => {
+  it('lists the workspace with the snapshot script and parses the result', async () => {
+    const grading = await GradingContainer.start(makeFiles(), makeConfig());
+    const listing = {
+      truncated: false,
+      entries: [
+        ['teachers', 'dir', 4096, 1],
+        ['teachers/grade.js', 'file', 120, 2],
+      ],
+    };
+    scriptExecs({ stdout: JSON.stringify(listing), exitCode: 0 });
+
+    const snapshot = await grading.snapshotWorkspace();
+
+    expect(snapshot).toEqual(listing);
+    expect(execOptions()).toMatchObject({
+      Cmd: ['python3', '-c', SNAPSHOT_SCRIPT, '/workspace', '20000'],
+      User: 'root',
+      WorkingDir: '/workspace',
+    });
+  });
+
+  it('keeps the truncated flag from the script', async () => {
+    const grading = await GradingContainer.start(makeFiles(), makeConfig());
+    scriptExecs({
+      stdout: JSON.stringify({ truncated: true, entries: [] }),
+      exitCode: 0,
+    });
+
+    await expect(grading.snapshotWorkspace()).resolves.toEqual({
+      truncated: true,
+      entries: [],
+    });
+  });
+
+  it('returns null when the script fails', async () => {
+    const grading = await GradingContainer.start(makeFiles(), makeConfig());
+    scriptExecs({
+      stdout: JSON.stringify({ truncated: false, entries: [] }),
+      stderr: 'python3: not found',
+      exitCode: 127,
+    });
+
+    await expect(grading.snapshotWorkspace()).resolves.toBeNull();
+  });
+
+  it('returns null when the listing is larger than 16 MB', async () => {
+    const grading = await GradingContainer.start(makeFiles(), makeConfig());
+    scriptExecs({ stdout: Buffer.alloc(16 * MB + 1, ' '), exitCode: 0 });
+
+    await expect(grading.snapshotWorkspace()).resolves.toBeNull();
+  });
+
+  it('returns null when the output is not the JSON the script writes', async () => {
+    const grading = await GradingContainer.start(makeFiles(), makeConfig());
+    scriptExecs({ stdout: 'Traceback (most recent call last)', exitCode: 0 });
+
+    await expect(grading.snapshotWorkspace()).resolves.toBeNull();
+  });
+
+  it('returns null when the exec times out and the container is killed', async () => {
+    vi.useFakeTimers();
+    const grading = await GradingContainer.start(makeFiles(), makeConfig());
+    scriptExecs({ ending: 'never', endOnKill: true });
+
+    const pending = grading.snapshotWorkspace();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    await expect(pending).resolves.toBeNull();
+    expect(h.container.kill).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('GradingContainer.saveActivityLog', () => {
+  const FULL_LOG_BYTES = 64 * MB - 64 * 1024;
+  let dir: string;
+  let destination: string;
+
+  beforeEach(async () => {
+    dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'activity-log-spec-'));
+    destination = path.join(dir, 'run-1.log.gz');
+  });
+
+  afterEach(async () => {
+    await fsp.rm(dir, { recursive: true, force: true });
+  });
+
+  async function startTraced() {
+    return GradingContainer.start(
+      makeFiles(),
+      makeConfig({ recordActivity: true }),
+    );
+  }
+
+  it('streams the gzipped log to the destination and calls it RECORDED', async () => {
+    const grading = await startTraced();
+    scriptExecs(
+      { stdout: '12345\n', exitCode: 0 },
+      { stdout: 'gzipped bytes', exitCode: 0 },
+    );
+
+    const saved = await grading.saveActivityLog(destination);
+
+    expect(saved).toEqual({
+      status: ActivityStatusEnum.RECORDED,
+      bytes: 'gzipped bytes'.length,
+    });
+    await expect(fsp.readFile(destination, 'utf8')).resolves.toBe(
+      'gzipped bytes',
+    );
+    expect(execOptions(0)).toMatchObject({
+      Cmd: ['stat', '-c', '%s', '/audit/activity.log'],
+      User: 'root',
+    });
+    expect(execOptions(1)).toMatchObject({
+      Cmd: ['gzip', '-c', '/audit/activity.log'],
+      User: 'root',
+    });
+  });
+
+  it('is FAILED without creating the file when there is no log to stat', async () => {
+    const grading = await startTraced();
+    scriptExecs({
+      stderr: "stat: cannot statx '/audit/activity.log': No such file",
+      exitCode: 1,
+    });
+
+    await expect(grading.saveActivityLog(destination)).resolves.toEqual({
+      status: ActivityStatusEnum.FAILED,
+      bytes: 0,
+    });
+    expect(h.container.exec).toHaveBeenCalledTimes(1);
+    await expect(fsp.access(destination)).rejects.toThrow();
+  });
+
+  it('is FAILED, without crashing, when the destination file cannot be written', async () => {
+    const grading = await startTraced();
+    scriptExecs(
+      { stdout: '100\n', exitCode: 0 },
+      { stdout: 'gzipped bytes', exitCode: 0 },
+    );
+
+    // A missing folder makes the open fail, the same path a full disk takes
+    const unwritable = path.join(dir, 'missing', 'run-1.log.gz');
+    const saved = await grading.saveActivityLog(unwritable);
+
+    expect(saved.status).toBe(ActivityStatusEnum.FAILED);
+  });
+
+  it.each(['', 'not a number\n'])(
+    'is FAILED when the log size reads as %j',
+    async (stdout) => {
+      const grading = await startTraced();
+      scriptExecs({ stdout, exitCode: 0 });
+
+      await expect(grading.saveActivityLog(destination)).resolves.toEqual({
+        status: ActivityStatusEnum.FAILED,
+        bytes: 0,
+      });
+      // Nothing is copied when the log's size isn't known
+      expect(h.container.exec).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('is FAILED when gzip fails, reporting what was written', async () => {
+    const grading = await startTraced();
+    scriptExecs(
+      { stdout: '100\n', exitCode: 0 },
+      { stdout: 'part', stderr: 'gzip: read error', exitCode: 1 },
+    );
+
+    await expect(grading.saveActivityLog(destination)).resolves.toEqual({
+      status: ActivityStatusEnum.FAILED,
+      bytes: 4,
+    });
+    // The partial file is left for the caller to delete
+    await expect(fsp.readFile(destination, 'utf8')).resolves.toBe('part');
+  });
+
+  it('is TRUNCATED when the raw log filled its folder', async () => {
+    const grading = await startTraced();
+    scriptExecs(
+      { stdout: `${FULL_LOG_BYTES}\n`, exitCode: 0 },
+      { stdout: 'gz', exitCode: 0 },
+    );
+
+    await expect(grading.saveActivityLog(destination)).resolves.toEqual({
+      status: ActivityStatusEnum.TRUNCATED,
+      bytes: 2,
+    });
+  });
+
+  it('is RECORDED for a raw log just under the full mark', async () => {
+    const grading = await startTraced();
+    scriptExecs(
+      { stdout: `${FULL_LOG_BYTES - 1}\n`, exitCode: 0 },
+      { stdout: 'gz', exitCode: 0 },
+    );
+
+    await expect(grading.saveActivityLog(destination)).resolves.toMatchObject({
+      status: ActivityStatusEnum.RECORDED,
+    });
+  });
+
+  it('keeps a saved log of exactly the cap as RECORDED', async () => {
+    const grading = await startTraced();
+    scriptExecs(
+      { stdout: '100\n', exitCode: 0 },
+      {
+        stdout: Buffer.alloc(MAX_SAVED_ACTIVITY_LOG_BYTES, 1),
+        exitCode: 0,
+      },
+    );
+
+    await expect(grading.saveActivityLog(destination)).resolves.toEqual({
+      status: ActivityStatusEnum.RECORDED,
+      bytes: MAX_SAVED_ACTIVITY_LOG_BYTES,
+    });
+  });
+
+  it('stops at 20 MB on disk and calls the log TRUNCATED', async () => {
+    const grading = await startTraced();
+    scriptExecs(
+      { stdout: '100\n', exitCode: 0 },
+      {
+        stdout: Buffer.alloc(MAX_SAVED_ACTIVITY_LOG_BYTES + 10, 1),
+        exitCode: 0,
+      },
+    );
+
+    const saved = await grading.saveActivityLog(destination);
+
+    expect(saved).toEqual({
+      status: ActivityStatusEnum.TRUNCATED,
+      bytes: MAX_SAVED_ACTIVITY_LOG_BYTES,
+    });
+    const stat = await fsp.stat(destination);
+    expect(stat.size).toBe(MAX_SAVED_ACTIVITY_LOG_BYTES);
+  });
+
+  it('drops chunks that arrive once the file is full', async () => {
+    const grading = await startTraced();
+    scriptExecs(
+      { stdout: '100\n', exitCode: 0 },
+      {
+        stdout: [
+          Buffer.alloc(MAX_SAVED_ACTIVITY_LOG_BYTES, 1),
+          Buffer.from('more'),
+          Buffer.from('still more'),
+        ],
+        exitCode: 0,
+      },
+    );
+
+    const saved = await grading.saveActivityLog(destination);
+
+    expect(saved).toEqual({
+      status: ActivityStatusEnum.TRUNCATED,
+      bytes: MAX_SAVED_ACTIVITY_LOG_BYTES,
+    });
+    const stat = await fsp.stat(destination);
+    expect(stat.size).toBe(MAX_SAVED_ACTIVITY_LOG_BYTES);
+  });
+
+  it('is FAILED when the gzip exec times out and the container is killed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const grading = await startTraced();
+    scriptExecs(
+      { stdout: '100\n', exitCode: 0 },
+      { stdout: 'partial', ending: 'never', endOnKill: true },
+    );
+
+    const pending = grading.saveActivityLog(destination);
+    await vi.advanceTimersByTimeAsync(120_000);
+    const saved = await pending;
+
+    expect(saved.status).toBe(ActivityStatusEnum.FAILED);
+    expect(h.container.kill).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1028,5 +1505,20 @@ describe('GradingContainer.remove', () => {
       'Failed to remove grading container:',
       removeError,
     );
+  });
+});
+
+describe('warmGraderImages', () => {
+  it('makes sure every approved image is built', async () => {
+    await warmGraderImages();
+    expect(ensurePlatformImage).toHaveBeenCalledWith(
+      h.docker,
+      platformImageFor('node:20-bullseye'),
+    );
+  });
+
+  it('passes on a build failure for the caller to log', async () => {
+    ensurePlatformImage.mockRejectedValue(new Error('no network'));
+    await expect(warmGraderImages()).rejects.toThrow('no network');
   });
 });

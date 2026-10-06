@@ -107,6 +107,14 @@ def main():
             os.remove(target)
         os.makedirs(os.path.dirname(target), exist_ok=True)
 
+    # The grader runs as an unprivileged user, so it gets the whole workspace
+    if args["owner"]:
+        uid, gid = args["owner"]["uid"], args["owner"]["gid"]
+        os.lchown(workspace, uid, gid)
+        for directory, subdirs, files in os.walk(workspace):
+            for name in subdirs + files:
+                os.lchown(os.path.join(directory, name), uid, gid)
+
 
 try:
     main()

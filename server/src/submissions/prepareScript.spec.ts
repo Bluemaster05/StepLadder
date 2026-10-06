@@ -90,6 +90,8 @@ describe.skipIf(!python)(
         config,
         options.maxUnzippedBytes ?? 10 * 1024 * 1024,
         options.maxEntries ?? 1000,
+        // Handing files to the grader user needs root and Linux; covered by the Docker smoke test
+        null,
       );
       const hostArgs = {
         ...args,

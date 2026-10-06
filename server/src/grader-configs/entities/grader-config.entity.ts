@@ -1,4 +1,4 @@
-import { OptionalProps, type Rel } from '@mikro-orm/core';
+import { type Opt, OptionalProps, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -97,6 +97,14 @@ export class GraderConfig {
   // A zip whose only entry is one folder is unpacked from inside that folder
   @Property({ type: 'boolean' })
   unwrapSingleFolder!: boolean;
+
+  /** Trace what each run's grader command does (processes, network, file changes). */
+  @Property({ type: 'boolean', default: false })
+  recordActivity: boolean & Opt = false;
+
+  /** Also trace every file opened. Much slower on graders that load many files. */
+  @Property({ type: 'boolean', default: false })
+  recordFileOpens: boolean & Opt = false;
 
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();

@@ -103,6 +103,7 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
     onRerun,
     submissionFileUrl: run?.submissionFileAvailable ? gradingRunFileUrl(run.id, 'submission') : null,
     graderFileUrl: run?.graderFileAvailable ? gradingRunFileUrl(run.id, 'grader') : null,
+    activityFileUrl: run?.activityFileAvailable ? gradingRunFileUrl(run.id, 'activity') : null,
     gradingPageHref: run
       ? `/${role}/courses/${run.courseId}/assignments/${run.assignmentId}/grading/${run.stepId}`
       : null,

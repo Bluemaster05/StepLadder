@@ -36,6 +36,8 @@ export interface ResolvedGraderConfig {
   command: string;
   workingDir: string;
   unwrapSingleFolder: boolean;
+  recordActivity: boolean;
+  recordFileOpens: boolean;
 }
 
 /** The app-wide default config, created with the built-in values if it doesn't exist yet. */
@@ -101,6 +103,8 @@ export function resolveGraderConfig(
     command: config.command,
     workingDir: config.workingDir,
     unwrapSingleFolder: config.unwrapSingleFolder,
+    recordActivity: config.recordActivity,
+    recordFileOpens: config.recordActivity && config.recordFileOpens,
   };
 }
 

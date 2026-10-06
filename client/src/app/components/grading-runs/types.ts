@@ -1,4 +1,8 @@
 import type {
+  ActivityEntryDto,
+  ActivityStatus,
+  ActivitySummaryDto,
+  WorkspaceChangeDto,
   GradingRunListItemDto,
   GradingRunPhase,
   GradingRunTrigger,
@@ -8,7 +12,16 @@ import type {
 import type { GradingStatus } from '@/app/components/grading-status/types';
 import { formatDuration } from '@/app/components/grading-status/types';
 
-export type { GradingRunListItemDto, GradingRunPhase, GradingRunTrigger, GradingStatus };
+export type {
+  ActivityEntryDto,
+  ActivityStatus,
+  ActivitySummaryDto,
+  WorkspaceChangeDto,
+  GradingRunListItemDto,
+  GradingRunPhase,
+  GradingRunTrigger,
+  GradingStatus,
+};
 
 export type GradingRunsRole = 'teacher' | 'ta';
 
@@ -66,6 +79,27 @@ export const RUN_PHASE_LABELS: Record<GradingRunPhase, string> = {
   RUN: 'Running the grader',
   READ_OUTPUT: 'Reading out/out.json',
 };
+
+export const ACTIVITY_STATUS_LABELS: Record<ActivityStatus, string> = {
+  NOT_REQUESTED: 'Not recorded',
+  RECORDED: 'Recorded',
+  TRUNCATED: 'Recorded, but cut short at the size limit',
+  LOST: 'Lost: the container was stopped before the log could be saved',
+  FAILED: 'Could not be recorded',
+};
+
+/** One activity entry as a line: detail, the result when it isn't "0", and ×N when repeated. */
+export function formatActivityEntry(entry: ActivityEntryDto): string {
+  const result = entry.result && entry.result !== '0' ? ` = ${entry.result}` : '';
+  const count = entry.count > 1 ? ` ×${entry.count}` : '';
+  return `${entry.detail}${result}${count}`;
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export const RUN_RANGE_LABELS: Record<RunTimeRange, string> = {
   '1h': 'Last hour',

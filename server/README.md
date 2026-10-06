@@ -61,6 +61,12 @@ $ yarn run start:worker:prod
 Without a worker running, submissions stay `QUEUED` until one starts. Both processes read and
 write uploads under `STORAGE_DIR` (default `./storage`), so point them at the same folder.
 
+Graders run in a platform image (`node:20-bullseye` plus `strace`, defined in
+`src/submissions/graderImages.ts`). The worker builds it on startup if it's missing, which takes
+about a minute and needs internet access the first time; changing the Dockerfile there makes
+the next run build a new image. Saved activity logs (for grader configs with the activity log
+on) are kept under `STORAGE_DIR/activity-logs` and deleted with their runs.
+
 ## Run tests
 
 ```bash

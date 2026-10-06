@@ -13,6 +13,10 @@ import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
 import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
 import type { ResolvedGraderConfig } from '../../grader-configs/graderConfigStore';
+import {
+  ActivityStatusEnum,
+  type ActivitySummary,
+} from '../../submissions/activityLog';
 
 /**
  * One execution of the autograder for a submission. A submission can have several:
@@ -31,7 +35,8 @@ export class GradingRun {
     | 'timedOut'
     | 'stdoutTruncated'
     | 'stderrTruncated'
-    | 'reportTruncated';
+    | 'reportTruncated'
+    | 'activityStatus';
 
   @PrimaryKey()
   id!: number;
@@ -130,4 +135,21 @@ export class GradingRun {
 
   @Property({ type: 'boolean', default: false })
   reportTruncated: boolean = false;
+
+  // Activity log, when the config records one. The log itself is a file in storage
+  @Enum({
+    items: () => ActivityStatusEnum,
+    default: ActivityStatusEnum.NOT_REQUESTED,
+  })
+  activityStatus: ActivityStatusEnum = ActivityStatusEnum.NOT_REQUESTED;
+
+  @Property({ nullable: true, type: 'text' })
+  activityFileName?: string | null;
+
+  // Size of the saved (gzipped) log
+  @Property({ nullable: true, type: 'integer' })
+  activityBytes?: number | null;
+
+  @Property({ type: 'json', nullable: true })
+  activitySummary?: ActivitySummary | null;
 }

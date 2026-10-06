@@ -126,6 +126,8 @@ export class GraderConfigsService {
       command: config.command,
       workingDir: config.workingDir,
       unwrapSingleFolder: config.unwrapSingleFolder,
+      recordActivity: config.recordActivity,
+      recordFileOpens: config.recordFileOpens,
       updatedAt: config.updatedAt.toISOString(),
     };
   }
@@ -229,6 +231,10 @@ export class GraderConfigsService {
       textAnswerFileName: values.textAnswerFileName.trim(),
       command: values.command.trim(),
       workingDir: normalizeWorkspacePath(values.workingDir),
+      recordActivity: values.recordActivity ?? false,
+      // File opens are part of the activity log, so they need it on
+      recordFileOpens:
+        (values.recordActivity ?? false) && (values.recordFileOpens ?? false),
     };
   }
 
@@ -265,6 +271,8 @@ export class GraderConfigsService {
       command: config.command,
       workingDir: config.workingDir,
       unwrapSingleFolder: config.unwrapSingleFolder,
+      recordActivity: config.recordActivity,
+      recordFileOpens: config.recordFileOpens,
     };
     return values;
   }

@@ -285,6 +285,41 @@ describe('GraderConfigsService', () => {
       expect(result.name).toBe('Spaced');
     });
 
+    it('leaves the activity log off unless asked', async () => {
+      await service.create(teacher, validValues());
+      expect(em.create).toHaveBeenCalledWith(
+        GraderConfig,
+        expect.objectContaining({
+          recordActivity: false,
+          recordFileOpens: false,
+        }),
+      );
+    });
+
+    it('turns on the activity log and file opens together', async () => {
+      const result = await service.create(teacher, {
+        ...validValues(),
+        recordActivity: true,
+        recordFileOpens: true,
+      });
+      expect(result).toMatchObject({
+        recordActivity: true,
+        recordFileOpens: true,
+      });
+    });
+
+    it('ignores file opens without the activity log', async () => {
+      await service.create(teacher, {
+        ...validValues(),
+        recordActivity: false,
+        recordFileOpens: true,
+      });
+      expect(em.create).toHaveBeenCalledWith(
+        GraderConfig,
+        expect.objectContaining({ recordFileOpens: false }),
+      );
+    });
+
     it('collects every problem, including a blank name and the platform caps, into one 400', async () => {
       const err = await service
         .create(teacher, {
@@ -329,6 +364,27 @@ describe('GraderConfigsService', () => {
       expect(result.name).toBe('Renamed');
     });
 
+    it('keeps the activity log settings when other fields change', async () => {
+      const config = makeConfig({
+        recordActivity: true,
+        recordFileOpens: true,
+      });
+      em.findOne.mockResolvedValue(config);
+
+      await service.update(20, teacher, { name: 'Renamed' });
+      expect(config).toMatchObject({
+        recordActivity: true,
+        recordFileOpens: true,
+      });
+
+      // Turning the log off turns file opens off with it
+      await service.update(20, teacher, { recordActivity: false });
+      expect(config).toMatchObject({
+        recordActivity: false,
+        recordFileOpens: false,
+      });
+    });
+
     it('rejects an invalid merged value without saving', async () => {
       em.findOne.mockResolvedValue(makeConfig());
       await expect(
@@ -370,6 +426,17 @@ describe('GraderConfigsService', () => {
         }),
       );
       expect(result.isSystemDefault).toBe(false);
+    });
+
+    it('copies the activity log settings', async () => {
+      em.findOne.mockResolvedValue(
+        Object.assign(defaultConfig, { recordActivity: true }),
+      );
+      await service.duplicate(1, otherTeacher);
+      expect(em.create).toHaveBeenCalledWith(
+        GraderConfig,
+        expect.objectContaining({ recordActivity: true }),
+      );
     });
 
     it('keeps the copied name within the 80 character column', async () => {

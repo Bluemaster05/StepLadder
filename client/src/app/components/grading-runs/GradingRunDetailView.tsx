@@ -6,6 +6,7 @@ import { formatDuration, useNow } from '@/app/components/grading-status';
 import { RunStatusPill } from './RunStatusPill';
 import { RunLogViewer } from './RunLogViewer';
 import { RunDownloads } from './RunDownloads';
+import { RunActivity } from './RunActivity';
 import {
   RUN_PHASE_LABELS,
   RUN_STATUS_LABELS,
@@ -30,6 +31,7 @@ export interface GradingRunDetailViewProps {
   rerunError: string | null;
   submissionFileUrl: string | null;
   graderFileUrl: string | null;
+  activityFileUrl: string | null;
 }
 
 export function GradingRunDetailView({
@@ -44,6 +46,7 @@ export function GradingRunDetailView({
   rerunError,
   submissionFileUrl,
   graderFileUrl,
+  activityFileUrl,
 }: GradingRunDetailViewProps) {
   const now = useNow(run !== null && isRunActive(run.status));
 
@@ -253,6 +256,14 @@ export function GradingRunDetailView({
               {run.configSnapshot.requestedMemoryMb > run.configSnapshot.memoryMb &&
                 ` (config asked for ${run.configSnapshot.requestedMemoryMb} MB; capped by the platform limit)`}
             </dd>
+            <dt>Activity log</dt>
+            <dd>
+              {run.configSnapshot.recordActivity
+                ? run.configSnapshot.recordFileOpens
+                  ? 'On, including files opened'
+                  : 'On'
+                : 'Off'}
+            </dd>
             <dt>Command</dt>
             <dd className={styles.mono}>
               {run.configSnapshot.command} (from /workspace/{run.configSnapshot.workingDir === '.' ? '' : run.configSnapshot.workingDir})
@@ -360,6 +371,20 @@ export function GradingRunDetailView({
           />
         )}
       </section>
+
+      {run.activityStatus !== 'NOT_REQUESTED' && (
+        <section className={styles.section} aria-labelledby="activity-title">
+          <h2 id="activity-title" className={styles.sectionTitle}>
+            Activity
+          </h2>
+          <RunActivity
+            status={run.activityStatus}
+            summary={run.activitySummary}
+            bytes={run.activityBytes}
+            fileUrl={activityFileUrl}
+          />
+        </section>
+      )}
 
       <section className={styles.section} aria-labelledby="runs-title">
         <h2 id="runs-title" className={styles.sectionTitle}>

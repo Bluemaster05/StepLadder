@@ -53,11 +53,15 @@ describe('prepareScriptArgs', () => {
   };
 
   it('points the script at the container mounts, never at host paths', () => {
-    const args = prepareScriptArgs(files, makeConfig(), 1024, 10);
+    const args = prepareScriptArgs(files, makeConfig(), 1024, 10, {
+      uid: 1000,
+      gid: 1000,
+    });
     expect(args).toEqual({
       workspace: CONTAINER_WORKSPACE,
       maxUnzippedBytes: 1024,
       maxEntries: 10,
+      owner: { uid: 1000, gid: 1000 },
       graderZip: CONTAINER_GRADER_ZIP,
       studentZip: CONTAINER_STUDENT_ZIP,
       graderDir: 'teachers',
@@ -77,6 +81,7 @@ describe('prepareScriptArgs', () => {
       makeConfig({ reportFilePath: 'out/report.txt' }),
       1024,
       10,
+      null,
     );
     expect(args.studentZip).toBeNull();
     expect(args.textAnswer).toEqual({

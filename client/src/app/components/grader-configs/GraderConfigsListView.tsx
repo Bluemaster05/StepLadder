@@ -100,6 +100,7 @@ export function GraderConfigsListView({
                     {config.networkAccess === 'FULL' && (
                       <span className={`${styles.tag} ${styles.tagWarning}`}>Internet access</span>
                     )}
+                    {config.recordActivity && <span className={styles.tag}>Activity log</span>}
                   </span>
                   <span className={styles.configMeta}>{summarizeConfig(config)}</span>
                   <span className={styles.configMeta}>

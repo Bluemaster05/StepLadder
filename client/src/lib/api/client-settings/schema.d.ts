@@ -700,6 +700,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grading-runs/{id}/files/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download this run's activity log (gzipped strace output) */
+        get: operations["GradingRunsController_activityFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grading-runs/{id}/files/grader": {
         parameters: {
             query?: never;
@@ -1698,6 +1715,8 @@ export interface components {
             command: string;
             workingDir: string;
             unwrapSingleFolder: boolean;
+            recordActivity: boolean;
+            recordFileOpens: boolean;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -1781,6 +1800,16 @@ export interface components {
             workingDir: string;
             /** @description Unpack a zip whose only entry is one folder from inside that folder */
             unwrapSingleFolder: boolean;
+            /**
+             * @description Record an activity log for each run: programs started, network calls, and files created, changed or deleted
+             * @default false
+             */
+            recordActivity: boolean;
+            /**
+             * @description Also record every file opened (needs recordActivity). Much slower on graders that load many files.
+             * @default false
+             */
+            recordFileOpens: boolean;
         };
         GraderConfigUsageStepDto: {
             stepId: number;
@@ -1853,6 +1882,16 @@ export interface components {
             workingDir?: string;
             /** @description Unpack a zip whose only entry is one folder from inside that folder */
             unwrapSingleFolder?: boolean;
+            /**
+             * @description Record an activity log for each run: programs started, network calls, and files created, changed or deleted
+             * @default false
+             */
+            recordActivity: boolean;
+            /**
+             * @description Also record every file opened (needs recordActivity). Much slower on graders that load many files.
+             * @default false
+             */
+            recordFileOpens: boolean;
         };
         CreateSubmissionDto: {
             /**
@@ -2167,6 +2206,48 @@ export interface components {
             requeued: number;
             skipped: components["schemas"]["RerunSkippedDto"][];
         };
+        /**
+         * @description Whether an activity log was recorded. NOT_REQUESTED when the config does not record one, or the grader never started
+         * @enum {string}
+         */
+        ActivityStatusEnum: "NOT_REQUESTED" | "RECORDED" | "TRUNCATED" | "LOST" | "FAILED";
+        ActivityEntryDto: {
+            /** @description What happened, e.g. a program path or "connect 10.0.0.1:80" */
+            detail: string;
+            /** @description The call result, e.g. "0" or "-1 ENOENT" */
+            result: string;
+            count: number;
+        };
+        WorkspaceChangeDto: {
+            /** @description Path inside the workspace */
+            path: string;
+            /** @enum {string} */
+            type: "file" | "dir" | "link";
+            /** @enum {string} */
+            change: "created" | "modified" | "deleted";
+        };
+        ActivitySummaryDto: {
+            /** @description Calls in the log */
+            totalEvents: number;
+            /** @description Processes and threads started */
+            processesStarted: number;
+            /** @description Programs run */
+            programs: components["schemas"]["ActivityEntryDto"][];
+            network: components["schemas"]["ActivityEntryDto"][];
+            /** @description Deletes, renames, new folders, links */
+            fileOperations: components["schemas"]["ActivityEntryDto"][];
+            permissionChanges: components["schemas"]["ActivityEntryDto"][];
+            /** @description ptrace, mount, unshare, bpf and similar */
+            securityCalls: components["schemas"]["ActivityEntryDto"][];
+            /** @description Files opened; only when the config records file opens */
+            fileOpens: components["schemas"]["ActivityEntryDto"][];
+            /** @description Workspace files created, changed or deleted during the run */
+            workspaceChanges: components["schemas"]["WorkspaceChangeDto"][];
+            /** @description Changed files inside the grader's own folder */
+            graderFilesChanged: string[];
+            /** @description Some lists were cut short; the raw log has everything */
+            incomplete: boolean;
+        };
         GraderConfigSnapshotDto: {
             /** @description Id of the config (it may since have changed or been deleted) */
             configId: number | null;
@@ -2189,6 +2270,8 @@ export interface components {
             command: string;
             workingDir: string;
             unwrapSingleFolder: boolean;
+            recordActivity: boolean;
+            recordFileOpens: boolean;
         };
         GradingRunSiblingDto: {
             id: number;
@@ -2262,6 +2345,13 @@ export interface components {
             /** @description Contents of the config's report file, if the grader wrote one */
             report: string | null;
             reportTruncated: boolean;
+            /** @description Whether an activity log was recorded. NOT_REQUESTED when the config does not record one, or the grader never started */
+            activityStatus: components["schemas"]["ActivityStatusEnum"];
+            /** @description The saved log can be downloaded from files/activity */
+            activityFileAvailable: boolean;
+            /** @description Size of the saved, gzipped log */
+            activityBytes: number | null;
+            activitySummary: components["schemas"]["ActivitySummaryDto"] | null;
             /** @description The grader config this run used. Only for the course teacher and platform admins; null for TAs and for runs from before configs. */
             configSnapshot: components["schemas"]["GraderConfigSnapshotDto"] | null;
             /** @description Re-running is allowed: this is the submission's latest run and it failed */
@@ -4810,6 +4900,34 @@ export interface operations {
                 };
                 content: {
                     "application/zip": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_activityFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gzipped log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/gzip": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };
