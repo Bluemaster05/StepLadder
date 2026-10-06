@@ -28,6 +28,8 @@ export const BUILT_IN_GRADER_CONFIG = {
   command: 'bash teachers/run.sh',
   workingDir: '.',
   unwrapSingleFolder: true,
+  recordActivity: false,
+  recordFileOpens: false,
 } as const;
 
 /** Initial platform-wide caps; platform admins can change them. */

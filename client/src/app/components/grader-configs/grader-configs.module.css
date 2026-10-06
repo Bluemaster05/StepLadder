@@ -316,6 +316,15 @@
   cursor: pointer;
 }
 
+.checkboxHint {
+  margin-left: 21px;
+}
+
+.checkboxNested {
+  margin-left: 21px;
+  margin-top: 6px;
+}
+
 .formActions {
   display: flex;
   flex-wrap: wrap;

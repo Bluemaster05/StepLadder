@@ -31,3 +31,8 @@ export function getGradingFilesDir(): string {
 export function getUploadTempDir(): string {
   return path.join(getStorageRoot(), 'upload-tmp');
 }
+
+/** Saved activity logs, one gzipped file per grading run. */
+export function getActivityLogsDir(): string {
+  return path.join(getStorageRoot(), 'activity-logs');
+}

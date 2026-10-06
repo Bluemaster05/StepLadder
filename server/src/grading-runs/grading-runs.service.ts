@@ -15,6 +15,7 @@ import { Submission } from '../submissions/entities/submission.entity';
 import { SubmissionsService } from '../submissions/submissions.service';
 import { GradingQueueService } from '../submissions/grading-queue.service';
 import {
+  getActivityLogsDir,
   getGradingFilesDir,
   getSubmissionsDir,
 } from '../common/functions/storagePaths';
@@ -419,6 +420,12 @@ export class GradingRunsService {
       stderrTruncated: run.stderrTruncated,
       report: run.report ?? null,
       reportTruncated: run.reportTruncated,
+      activityStatus: run.activityStatus,
+      activityFileAvailable: run.activityFileName
+        ? await fileExists(this.activityPath(run.activityFileName))
+        : false,
+      activityBytes: run.activityBytes ?? null,
+      activitySummary: run.activitySummary ?? null,
       // TAs don't see grader configs
       configSnapshot:
         user.role === Role.PLATFORM_ADMIN || row.course_teacher_id === user.id
@@ -445,6 +452,27 @@ export class GradingRunsService {
 
   private graderPath(fileName: string) {
     return path.join(getGradingFilesDir(), path.basename(fileName));
+  }
+
+  private activityPath(fileName: string) {
+    return path.join(getActivityLogsDir(), path.basename(fileName));
+  }
+
+  /** Path and download name of the run's gzipped activity log. */
+  async activityFile(
+    user: JwtPayload,
+    runId: number,
+  ): Promise<{ filePath: string; downloadName: string }> {
+    await this.findVisibleRun(user, runId);
+    const run = await this.em.findOneOrFail(GradingRun, { id: runId });
+    if (!run.activityFileName) {
+      throw new NotFoundException('This run has no activity log');
+    }
+    const filePath = this.activityPath(run.activityFileName);
+    if (!(await fileExists(filePath))) {
+      throw new NotFoundException('The activity log is no longer stored');
+    }
+    return { filePath, downloadName: `activity-run-${run.id}.log.gz` };
   }
 
   /** Path and download name of the zip the student submitted for this run. */

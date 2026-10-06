@@ -5,6 +5,84 @@ import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
 import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
 import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
+import { ActivityStatusEnum } from '../../submissions/activityLog';
+
+/** Something the activity log saw, with how often. */
+export class ActivityEntryDto {
+  @ApiProperty({
+    description: 'What happened, e.g. a program path or "connect 10.0.0.1:80"',
+  })
+  detail!: string;
+
+  @ApiProperty({ description: 'The call result, e.g. "0" or "-1 ENOENT"' })
+  result!: string;
+
+  @ApiProperty()
+  count!: number;
+}
+
+export class WorkspaceChangeDto {
+  @ApiProperty({ description: 'Path inside the workspace' })
+  path!: string;
+
+  @ApiProperty({ enum: ['file', 'dir', 'link'] })
+  type!: 'file' | 'dir' | 'link';
+
+  @ApiProperty({ enum: ['created', 'modified', 'deleted'] })
+  change!: 'created' | 'modified' | 'deleted';
+}
+
+export class ActivitySummaryDto {
+  @ApiProperty({ description: 'Calls in the log' })
+  totalEvents!: number;
+
+  @ApiProperty({ description: 'Processes and threads started' })
+  processesStarted!: number;
+
+  @ApiProperty({ type: [ActivityEntryDto], description: 'Programs run' })
+  programs!: ActivityEntryDto[];
+
+  @ApiProperty({ type: [ActivityEntryDto] })
+  network!: ActivityEntryDto[];
+
+  @ApiProperty({
+    type: [ActivityEntryDto],
+    description: 'Deletes, renames, new folders, links',
+  })
+  fileOperations!: ActivityEntryDto[];
+
+  @ApiProperty({ type: [ActivityEntryDto] })
+  permissionChanges!: ActivityEntryDto[];
+
+  @ApiProperty({
+    type: [ActivityEntryDto],
+    description: 'ptrace, mount, unshare, bpf and similar',
+  })
+  securityCalls!: ActivityEntryDto[];
+
+  @ApiProperty({
+    type: [ActivityEntryDto],
+    description: 'Files opened; only when the config records file opens',
+  })
+  fileOpens!: ActivityEntryDto[];
+
+  @ApiProperty({
+    type: [WorkspaceChangeDto],
+    description: 'Workspace files created, changed or deleted during the run',
+  })
+  workspaceChanges!: WorkspaceChangeDto[];
+
+  @ApiProperty({
+    type: [String],
+    description: "Changed files inside the grader's own folder",
+  })
+  graderFilesChanged!: string[];
+
+  @ApiProperty({
+    description: 'Some lists were cut short; the raw log has everything',
+  })
+  incomplete!: boolean;
+}
 
 /** One row of the runs table. No logs; see GradingRunDetailDto. */
 export class GradingRunListItemDto {
@@ -239,6 +317,8 @@ export class GraderConfigSnapshotDto {
   @ApiProperty() command!: string;
   @ApiProperty() workingDir!: string;
   @ApiProperty() unwrapSingleFolder!: boolean;
+  @ApiProperty() recordActivity!: boolean;
+  @ApiProperty() recordFileOpens!: boolean;
 }
 
 export class GradingRunDetailDto extends GradingRunListItemDto {
@@ -316,6 +396,29 @@ export class GradingRunDetailDto extends GradingRunListItemDto {
 
   @ApiProperty()
   reportTruncated!: boolean;
+
+  @ApiProperty({
+    enum: ActivityStatusEnum,
+    enumName: 'ActivityStatusEnum',
+    description:
+      'Whether an activity log was recorded. NOT_REQUESTED when the config does not record one, or the grader never started',
+  })
+  activityStatus!: ActivityStatusEnum;
+
+  @ApiProperty({
+    description: 'The saved log can be downloaded from files/activity',
+  })
+  activityFileAvailable!: boolean;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Size of the saved, gzipped log',
+  })
+  activityBytes!: number | null;
+
+  @ApiProperty({ type: ActivitySummaryDto, nullable: true })
+  activitySummary!: ActivitySummaryDto | null;
 
   @ApiProperty({
     type: GraderConfigSnapshotDto,

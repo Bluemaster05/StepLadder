@@ -32,6 +32,8 @@ export interface GraderConfigDraft {
   command: string;
   workingDir: string;
   unwrapSingleFolder: boolean;
+  recordActivity: boolean;
+  recordFileOpens: boolean;
 }
 
 export function draftFromConfig(config: GraderConfigResponseDto, name = config.name): GraderConfigDraft {
@@ -51,6 +53,8 @@ export function draftFromConfig(config: GraderConfigResponseDto, name = config.n
     command: config.command,
     workingDir: config.workingDir,
     unwrapSingleFolder: config.unwrapSingleFolder,
+    recordActivity: config.recordActivity,
+    recordFileOpens: config.recordFileOpens,
   };
 }
 
@@ -71,6 +75,9 @@ export function draftToBody(draft: GraderConfigDraft): CreateGraderConfigDto {
     command: draft.command.trim(),
     workingDir: draft.workingDir.trim() || '.',
     unwrapSingleFolder: draft.unwrapSingleFolder,
+    recordActivity: draft.recordActivity,
+    // Only takes effect with the activity log on; the server forces it off otherwise
+    recordFileOpens: draft.recordActivity && draft.recordFileOpens,
   };
 }
 

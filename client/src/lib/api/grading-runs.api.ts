@@ -11,6 +11,10 @@ type GradingHealthDto = components['schemas']['GradingHealthDto'];
 type RerunFailedResponseDto = components['schemas']['RerunFailedResponseDto'];
 type GradingRunTrigger = components['schemas']['GradingRunTriggerEnum'];
 type GradingRunPhase = components['schemas']['GradingRunPhaseEnum'];
+type ActivityStatus = components['schemas']['ActivityStatusEnum'];
+type ActivitySummaryDto = components['schemas']['ActivitySummaryDto'];
+type ActivityEntryDto = components['schemas']['ActivityEntryDto'];
+type WorkspaceChangeDto = components['schemas']['WorkspaceChangeDto'];
 
 type GradingRunsListQuery = NonNullable<
   operations['GradingRunsController_list']['parameters']['query']
@@ -31,6 +35,10 @@ export type {
   RerunFailedResponseDto,
   GradingRunTrigger,
   GradingRunPhase,
+  ActivityStatus,
+  ActivitySummaryDto,
+  ActivityEntryDto,
+  WorkspaceChangeDto,
   GradingRunsListQuery,
   GradingRunsFilterQuery,
   GradingRunsScopeQuery,
@@ -91,6 +99,6 @@ export async function rerunFailedRuns(stepId: number): Promise<ApiResponse<Rerun
 }
 
 /** Link that downloads a file a run used. The browser sends the session cookie. */
-export function gradingRunFileUrl(id: number, file: 'submission' | 'grader'): string {
+export function gradingRunFileUrl(id: number, file: 'submission' | 'grader' | 'activity'): string {
   return apiUrl(`/api/grading-runs/${id}/files/${file}`);
 }

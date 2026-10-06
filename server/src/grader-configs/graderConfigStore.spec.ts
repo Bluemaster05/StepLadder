@@ -152,7 +152,27 @@ describe('graderConfigStore', () => {
         command: 'node grade.js',
         workingDir: 'teachers',
         unwrapSingleFolder: false,
+        recordActivity: false,
+        recordFileOpens: false,
       });
+    });
+
+    it('carries the activity log settings', () => {
+      expect(
+        resolveGraderConfig(
+          makeConfig({ recordActivity: true, recordFileOpens: true }),
+          makeLimits(),
+        ),
+      ).toMatchObject({ recordActivity: true, recordFileOpens: true });
+    });
+
+    it('never records file opens without the activity log', () => {
+      expect(
+        resolveGraderConfig(
+          makeConfig({ recordActivity: false, recordFileOpens: true }),
+          makeLimits(),
+        ).recordFileOpens,
+      ).toBe(false);
     });
 
     it('clamps timeout and memory to the platform caps and keeps what was requested', () => {

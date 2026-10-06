@@ -1,11 +1,16 @@
 import * as os from 'os';
+import * as path from 'path';
+import { promises as fsp } from 'fs';
+import { gzipSync } from 'zlib';
 import type { Job } from 'bullmq';
 import type { EntityManager } from '@mikro-orm/postgresql';
 import {
   describe,
   it,
   expect,
+  beforeAll,
   beforeEach,
+  afterAll,
   afterEach,
   vi,
   type Mock,
@@ -30,7 +35,10 @@ import {
   type GradingContainer,
   type ContainerFile,
   type ContainerResult,
+  type SavedActivityLog,
 } from './dockerRunner';
+import { ActivityStatusEnum, type WorkspaceSnapshot } from './activityLog';
+import { removeOrphanedActivityLogs } from './activityLogFiles';
 import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
 import { cleanupWorkspace } from './cleanupWorkspace';
 import { resolveConfigForStep } from '../grader-configs/graderConfigStore';
@@ -70,7 +78,8 @@ const h = vi.hoisted(() => {
         config: ResolvedGraderConfig,
       ) => Promise<GradingContainer>
     >();
-  return { FakeWorker, startContainer };
+  const warmGraderImages = vi.fn<() => Promise<void>>(() => Promise.resolve());
+  return { FakeWorker, startContainer, warmGraderImages };
 });
 
 vi.mock('bullmq', async (importOriginal) => ({
@@ -88,6 +97,7 @@ vi.mock('@mikro-orm/postgresql', async (importOriginal) => ({
 
 vi.mock('./dockerRunner', () => ({
   GradingContainer: { start: h.startContainer },
+  warmGraderImages: h.warmGraderImages,
 }));
 vi.mock('./prepareWorkspace', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./prepareWorkspace')>()),
@@ -100,6 +110,10 @@ vi.mock('../grader-configs/graderConfigStore', () => ({
 }));
 vi.mock('../grading-runs/createQueuedRun', () => ({
   createQueuedRun: vi.fn(),
+}));
+// Sweeping old logs is covered with the file helpers; here it only has to be started
+vi.mock('./activityLogFiles', () => ({
+  removeOrphanedActivityLogs: vi.fn(),
 }));
 
 const STEP_ID = 3;
@@ -130,6 +144,26 @@ interface FakeContainer {
     (relative: string, maxBytes: number) => Promise<ContainerFile | null>
   >;
   remove: Mock<() => Promise<void>>;
+  snapshotWorkspace: Mock<() => Promise<WorkspaceSnapshot | null>>;
+  saveActivityLog: Mock<(destination: string) => Promise<SavedActivityLog>>;
+}
+
+// strace -f lines the real parser understands: a program run, a process start, a delete
+const SAMPLE_LOG = [
+  '101  12:00:00.000001 execve("/usr/local/bin/node", ["node", "teachers/grade.js"], 0x7ffd /* 3 vars */) = 0 <0.000200>',
+  '101  12:00:00.000002 clone(child_stack=NULL, flags=CLONE_CHILD_SETTID|SIGCHLD) = 102 <0.000050>',
+  '102  12:00:00.000003 unlinkat(AT_FDCWD, "teachers/secret.txt", 0) = 0 <0.000010>',
+  '+++ exited with 0 +++',
+].join('\n');
+const SAMPLE_GZ = gzipSync(Buffer.from(SAMPLE_LOG));
+
+/** Writes the gzipped sample log where the worker asked, as the real container would. */
+async function saveSampleLog(
+  destination: string,
+  status: ActivityStatusEnum = ActivityStatusEnum.RECORDED,
+): Promise<SavedActivityLog> {
+  await fsp.writeFile(destination, SAMPLE_GZ);
+  return { status, bytes: SAMPLE_GZ.length };
 }
 
 function makeFakeContainer(): FakeContainer {
@@ -142,6 +176,13 @@ function makeFakeContainer(): FakeContainer {
       Promise.resolve(files.get(relative) ?? null),
     ),
     remove: vi.fn(async () => {}),
+    snapshotWorkspace: vi.fn(() =>
+      Promise.resolve<WorkspaceSnapshot | null>({
+        truncated: false,
+        entries: [],
+      }),
+    ),
+    saveActivityLog: vi.fn((destination: string) => saveSampleLog(destination)),
   };
 }
 
@@ -171,6 +212,8 @@ function makeConfig(
     command: 'bash teachers/run.sh',
     workingDir: '.',
     unwrapSingleFolder: true,
+    recordActivity: false,
+    recordFileOpens: false,
     ...overrides,
   };
 }
@@ -206,6 +249,7 @@ function result(overrides: Partial<ContainerResult> = {}): ContainerResult {
     stderr: '',
     stdoutTruncated: false,
     stderrTruncated: false,
+    hostKilled: false,
     ...overrides,
   };
 }
@@ -319,6 +363,18 @@ describe('GradingWorker', () => {
   let consoleError: MockInstance<typeof console.error>;
   let consoleWarn: MockInstance<typeof console.warn>;
   let consoleLog: MockInstance<typeof console.log>;
+  // STORAGE_DIR for every test, so saved activity logs land somewhere disposable
+  let storageDir: string;
+
+  beforeAll(async () => {
+    storageDir = await fsp.mkdtemp(
+      path.join(os.tmpdir(), 'grading-worker-spec-'),
+    );
+  });
+
+  afterAll(async () => {
+    await fsp.rm(storageDir, { recursive: true, force: true });
+  });
 
   function createWorker() {
     return new GradingWorker(
@@ -393,6 +449,8 @@ describe('GradingWorker', () => {
       },
     );
     graderWrites(output(8));
+    vi.mocked(removeOrphanedActivityLogs).mockResolvedValue(0);
+    vi.stubEnv('STORAGE_DIR', storageDir);
 
     consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -1253,6 +1311,374 @@ describe('GradingWorker', () => {
         expect(container.run).toHaveBeenCalledTimes(1);
       });
     });
+
+    describe('activity log', () => {
+      const BEFORE: WorkspaceSnapshot = {
+        truncated: false,
+        entries: [
+          ['teachers', 'dir', 4096, 1],
+          ['teachers/grade.js', 'file', 100, 1],
+          ['teachers/secret.txt', 'file', 10, 1],
+          ['student', 'dir', 4096, 1],
+          ['student/main.js', 'file', 50, 1],
+        ],
+      };
+      const AFTER: WorkspaceSnapshot = {
+        truncated: false,
+        entries: [
+          // A folder's ctime moves with its contents; it isn't listed itself
+          ['teachers', 'dir', 4096, 2],
+          ['teachers/grade.js', 'file', 120, 2],
+          ['student', 'dir', 4096, 1],
+          ['student/main.js', 'file', 50, 1],
+          ['out', 'dir', 4096, 2],
+          ['out/out.json', 'file', 40, 2],
+        ],
+      };
+
+      function logsDir() {
+        return path.join(storageDir, 'activity-logs');
+      }
+
+      function savedLogPath(runId = 100) {
+        return path.join(logsDir(), `run-${runId}.log.gz`);
+      }
+
+      async function exists(file: string) {
+        return fsp.access(file).then(
+          () => true,
+          () => false,
+        );
+      }
+
+      function recordActivity(overrides: Partial<ResolvedGraderConfig> = {}) {
+        config = makeConfig({ recordActivity: true, ...overrides });
+        vi.mocked(resolveConfigForStep).mockResolvedValue(config);
+      }
+
+      beforeEach(async () => {
+        await fsp.rm(logsDir(), { recursive: true, force: true });
+      });
+
+      it('collects nothing when the config does not record activity', async () => {
+        await processor()(asJob(makeJob()));
+
+        expect(container.snapshotWorkspace).not.toHaveBeenCalled();
+        expect(container.saveActivityLog).not.toHaveBeenCalled();
+        expect(run.status).toBe(GradingStatusEnum.GRADED);
+        // The entity default is kept, and nothing else is written
+        expect(run.activityStatus).toBe(ActivityStatusEnum.NOT_REQUESTED);
+        expect(run.activityFileName).toBeUndefined();
+        expect(run.activityBytes).toBeUndefined();
+        expect(run.activitySummary).toBeUndefined();
+        expect(await exists(logsDir())).toBe(false);
+      });
+
+      it('leaves NOT_REQUESTED on a failed untraced run too', async () => {
+        graderWrites({}, result({ exitCode: 1 }));
+        await expect(processor()(asJob(makeJob()))).rejects.toThrow(
+          'Grader exited with code 1',
+        );
+        expect(run.activityStatus).toBe(ActivityStatusEnum.NOT_REQUESTED);
+        expect(run.activityFileName).toBeUndefined();
+      });
+
+      it('saves the log, records its size and summarizes it with the workspace changes', async () => {
+        recordActivity();
+        container.snapshotWorkspace
+          .mockResolvedValueOnce(BEFORE)
+          .mockResolvedValueOnce(AFTER);
+
+        await processor()(asJob(makeJob()));
+
+        expect(container.snapshotWorkspace).toHaveBeenCalledTimes(2);
+        expect(container.saveActivityLog).toHaveBeenCalledWith(savedLogPath());
+        // Snapshot, run, snapshot, then save
+        const order = [
+          container.snapshotWorkspace.mock.invocationCallOrder[0],
+          container.run.mock.invocationCallOrder[0],
+          container.snapshotWorkspace.mock.invocationCallOrder[1],
+          container.saveActivityLog.mock.invocationCallOrder[0],
+        ];
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+
+        expect(run).toMatchObject({
+          status: GradingStatusEnum.GRADED,
+          finalScore: 8,
+          activityStatus: ActivityStatusEnum.RECORDED,
+          activityFileName: 'run-100.log.gz',
+          activityBytes: SAMPLE_GZ.length,
+        });
+        expect(run.activitySummary).toEqual({
+          totalEvents: 3,
+          processesStarted: 1,
+          programs: [{ detail: '/usr/local/bin/node', result: '0', count: 1 }],
+          network: [],
+          fileOperations: [
+            {
+              detail: 'unlinkat teachers/secret.txt',
+              result: '0',
+              count: 1,
+            },
+          ],
+          permissionChanges: [],
+          securityCalls: [],
+          fileOpens: [],
+          workspaceChanges: [
+            { path: 'out', type: 'dir', change: 'created' },
+            { path: 'out/out.json', type: 'file', change: 'created' },
+            { path: 'teachers/grade.js', type: 'file', change: 'modified' },
+            { path: 'teachers/secret.txt', type: 'file', change: 'deleted' },
+          ],
+          graderFilesChanged: ['teachers/grade.js', 'teachers/secret.txt'],
+          incomplete: false,
+        });
+        // The log stays in storage for download
+        await expect(fsp.readFile(savedLogPath())).resolves.toEqual(SAMPLE_GZ);
+        expect(submission.status).toBe(GradingStatusEnum.GRADED);
+        expect(submission.grade).toBe(8);
+      });
+
+      it('keeps a TRUNCATED log with its summary', async () => {
+        recordActivity();
+        container.saveActivityLog.mockImplementation((destination) =>
+          saveSampleLog(destination, ActivityStatusEnum.TRUNCATED),
+        );
+
+        await processor()(asJob(makeJob()));
+
+        expect(run).toMatchObject({
+          activityStatus: ActivityStatusEnum.TRUNCATED,
+          activityFileName: 'run-100.log.gz',
+          activityBytes: SAMPLE_GZ.length,
+        });
+        expect(run.activitySummary?.totalEvents).toBe(3);
+        expect(await exists(savedLogPath())).toBe(true);
+      });
+
+      it('singles out no grader files when the grader folder is the whole workspace', async () => {
+        recordActivity({ graderDir: '.' });
+        container.snapshotWorkspace
+          .mockResolvedValueOnce(BEFORE)
+          .mockResolvedValueOnce(AFTER);
+
+        await processor()(asJob(makeJob()));
+
+        expect(run.activitySummary?.workspaceChanges).toHaveLength(4);
+        expect(run.activitySummary?.graderFilesChanged).toEqual([]);
+      });
+
+      it.each([
+        ['the first snapshot fails', null, AFTER],
+        ['the second snapshot fails', BEFORE, null],
+        ['a snapshot hit its limit', BEFORE, { ...AFTER, truncated: true }],
+      ])(
+        'marks the summary incomplete when %s',
+        async (_label, before, after) => {
+          recordActivity();
+          container.snapshotWorkspace
+            .mockResolvedValueOnce(before)
+            .mockResolvedValueOnce(after);
+
+          await processor()(asJob(makeJob()));
+
+          expect(run.activityStatus).toBe(ActivityStatusEnum.RECORDED);
+          expect(run.activitySummary?.incomplete).toBe(true);
+          if (!before || !after) {
+            expect(run.activitySummary?.workspaceChanges).toEqual([]);
+          }
+        },
+      );
+
+      it('treats a first snapshot that throws like a missing one', async () => {
+        recordActivity();
+        container.snapshotWorkspace
+          .mockRejectedValueOnce(new Error('exec create failed'))
+          .mockResolvedValueOnce(AFTER);
+
+        await processor()(asJob(makeJob()));
+
+        expect(run.status).toBe(GradingStatusEnum.GRADED);
+        expect(run.activityStatus).toBe(ActivityStatusEnum.RECORDED);
+        expect(run.activitySummary).toMatchObject({
+          workspaceChanges: [],
+          incomplete: true,
+        });
+      });
+
+      it('saves the log for a run that failed and keeps the failure', async () => {
+        recordActivity();
+        graderWrites({}, result({ exitCode: 3 }));
+
+        await expect(processor()(asJob(makeJob()))).rejects.toThrow(
+          'Grader exited with code 3',
+        );
+
+        expect(run.status).toBe(GradingStatusEnum.ERROR);
+        expect(run.activityStatus).toBe(ActivityStatusEnum.RECORDED);
+        expect(run.activityFileName).toBe('run-100.log.gz');
+        expect(await exists(savedLogPath())).toBe(true);
+      });
+
+      it('saves the log after a coreutils timeout', async () => {
+        recordActivity();
+        graderWrites({}, result({ exitCode: null, timedOut: true }));
+
+        await expect(processor()(asJob(makeJob()))).rejects.toThrow(
+          'Grading timed out after 30 seconds',
+        );
+
+        expect(run.activityStatus).toBe(ActivityStatusEnum.RECORDED);
+      });
+
+      it('marks the log LOST when the host killed the container', async () => {
+        recordActivity();
+        graderWrites(
+          {},
+          result({ exitCode: null, timedOut: true, hostKilled: true }),
+        );
+
+        await expect(processor()(asJob(makeJob()))).rejects.toThrow(
+          'Grading timed out after 30 seconds',
+        );
+
+        expect(run.activityStatus).toBe(ActivityStatusEnum.LOST);
+        expect(run.activityFileName).toBeNull();
+        expect(run.activityBytes).toBeNull();
+        expect(run.activitySummary).toBeNull();
+        // Only the snapshot before the run; nothing is left to read afterwards
+        expect(container.snapshotWorkspace).toHaveBeenCalledTimes(1);
+        expect(container.saveActivityLog).not.toHaveBeenCalled();
+        expect(run.errorReason).toBe('Grading timed out after 30 seconds');
+      });
+
+      it('marks the log FAILED and deletes the partial file when saving fails', async () => {
+        recordActivity();
+        container.saveActivityLog.mockImplementation(async (destination) => {
+          await fsp.writeFile(destination, 'half a gzip');
+          return { status: ActivityStatusEnum.FAILED, bytes: 11 };
+        });
+
+        await processor()(asJob(makeJob()));
+
+        expect(run).toMatchObject({
+          status: GradingStatusEnum.GRADED,
+          finalScore: 8,
+          activityStatus: ActivityStatusEnum.FAILED,
+          activityFileName: null,
+          activityBytes: null,
+          activitySummary: null,
+        });
+        expect(await exists(savedLogPath())).toBe(false);
+        expect(submission.status).toBe(GradingStatusEnum.GRADED);
+        expect(submission.grade).toBe(8);
+      });
+
+      it('marks the log FAILED, logs, and deletes the file when saving throws', async () => {
+        recordActivity();
+        const err = new Error('(HTTP code 409) container is not running');
+        container.saveActivityLog.mockImplementation(async (destination) => {
+          await fsp.writeFile(destination, 'partial');
+          throw err;
+        });
+
+        await processor()(asJob(makeJob()));
+
+        expect(run.activityStatus).toBe(ActivityStatusEnum.FAILED);
+        expect(run.activityFileName).toBeNull();
+        expect(consoleError).toHaveBeenCalledWith(
+          'Failed to save the activity log for run 100:',
+          err,
+        );
+        expect(await exists(savedLogPath())).toBe(false);
+        // The grade is untouched
+        expect(run.status).toBe(GradingStatusEnum.GRADED);
+        expect(run.errorReason).toBeNull();
+        expect(submission).toMatchObject({
+          status: GradingStatusEnum.GRADED,
+          grade: 8,
+          gradingError: null,
+        });
+      });
+
+      it('marks the log FAILED when the second snapshot throws', async () => {
+        recordActivity();
+        container.snapshotWorkspace
+          .mockResolvedValueOnce(BEFORE)
+          .mockRejectedValueOnce(new Error('exec failed'));
+
+        await processor()(asJob(makeJob()));
+
+        expect(run.activityStatus).toBe(ActivityStatusEnum.FAILED);
+        expect(container.saveActivityLog).not.toHaveBeenCalled();
+        expect(run.status).toBe(GradingStatusEnum.GRADED);
+      });
+
+      it('marks the log FAILED when the logs folder cannot be created', async () => {
+        recordActivity();
+        // A file where the folder should be
+        await fsp.writeFile(logsDir(), 'not a folder');
+        try {
+          await processor()(asJob(makeJob()));
+        } finally {
+          await fsp.rm(logsDir(), { force: true });
+        }
+
+        expect(run.activityStatus).toBe(ActivityStatusEnum.FAILED);
+        expect(container.saveActivityLog).not.toHaveBeenCalled();
+        expect(run.status).toBe(GradingStatusEnum.GRADED);
+      });
+
+      it('keeps FAILED when run() throws after the activity log was set up', async () => {
+        recordActivity();
+        const err = new GradingError(
+          'The activity log could not be started, so the grader did not run',
+        );
+        container.run.mockRejectedValue(err);
+
+        await expect(processor()(asJob(makeJob()))).rejects.toBe(err);
+
+        expect(run).toMatchObject({
+          status: GradingStatusEnum.ERROR,
+          errorReason: err.message,
+          phase: GradingRunPhaseEnum.RUN,
+          activityStatus: ActivityStatusEnum.FAILED,
+          activityFileName: null,
+          activityBytes: null,
+          activitySummary: null,
+        });
+        expect(container.snapshotWorkspace).toHaveBeenCalledTimes(1);
+        expect(container.saveActivityLog).not.toHaveBeenCalled();
+      });
+
+      it('leaves NOT_REQUESTED when the run never got past prepare', async () => {
+        recordActivity();
+        const err = new GradingError('The submission is not a valid zip file');
+        container.prepare.mockRejectedValue(err);
+
+        await expect(processor()(asJob(makeJob()))).rejects.toBe(err);
+
+        expect(run.activityStatus).toBe(ActivityStatusEnum.NOT_REQUESTED);
+        expect(run.activityFileName).toBeUndefined();
+        expect(container.snapshotWorkspace).not.toHaveBeenCalled();
+        expect(container.saveActivityLog).not.toHaveBeenCalled();
+      });
+
+      it('uses the retry run id for the file name of a crash retry', async () => {
+        recordActivity();
+        run.status = GradingStatusEnum.RUNNING;
+
+        await processor()(asJob(makeJob()));
+
+        const retry = em.runs[1];
+        expect(retry.activityFileName).toBe(`run-${retry.id}.log.gz`);
+        expect(container.saveActivityLog).toHaveBeenCalledWith(
+          savedLogPath(retry.id),
+        );
+        // The crashed run is closed without an activity log of its own
+        expect(run.activityStatus).toBe(ActivityStatusEnum.NOT_REQUESTED);
+      });
+    });
   });
 
   describe('failed event', () => {
@@ -1321,6 +1747,65 @@ describe('GradingWorker', () => {
       expect(consoleError).toHaveBeenCalledWith(
         `Failed to mark submission ${SUBMISSION_ID} as errored:`,
         dbErr,
+      );
+    });
+  });
+
+  describe('building grader images on bootstrap', () => {
+    it('starts building the images without waiting for them', async () => {
+      let finishBuild: () => void = () => undefined;
+      h.warmGraderImages.mockReturnValueOnce(
+        new Promise<void>((resolve) => (finishBuild = resolve)),
+      );
+
+      // Resolves even though the build is still going
+      await worker.onApplicationBootstrap();
+
+      expect(h.warmGraderImages).toHaveBeenCalledTimes(1);
+      finishBuild();
+    });
+
+    it('logs a failed build instead of failing startup', async () => {
+      const error = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      h.warmGraderImages.mockRejectedValueOnce(new Error('no network'));
+
+      await worker.onApplicationBootstrap();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(error).toHaveBeenCalledWith(
+        'Failed to build grader images:',
+        expect.objectContaining({ message: 'no network' }),
+      );
+    });
+  });
+
+  describe('cleaning up old activity logs on bootstrap', () => {
+    it('starts removing orphaned logs with a forked EntityManager, without waiting', async () => {
+      let finishCleanup: (removed: number) => void = () => undefined;
+      vi.mocked(removeOrphanedActivityLogs).mockReturnValueOnce(
+        new Promise<number>((resolve) => (finishCleanup = resolve)),
+      );
+
+      await worker.onApplicationBootstrap();
+
+      expect(removeOrphanedActivityLogs).toHaveBeenCalledTimes(1);
+      expect(removeOrphanedActivityLogs).toHaveBeenCalledWith(em);
+      expect(em.fork).toHaveBeenCalled();
+      finishCleanup(0);
+    });
+
+    it('logs a failed cleanup instead of failing startup', async () => {
+      const err = new Error('EACCES: permission denied');
+      vi.mocked(removeOrphanedActivityLogs).mockRejectedValueOnce(err);
+
+      await expect(worker.onApplicationBootstrap()).resolves.toBeUndefined();
+      await flushPromises();
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to clean up old activity logs:',
+        err,
       );
     });
   });

@@ -62,11 +62,14 @@ export function prepareScriptArgs(
   config: ResolvedGraderConfig,
   maxUnzippedBytes: number,
   maxEntries: number,
+  // Who the workspace is handed to once it's laid out: the user the grader runs as
+  owner: { uid: number; gid: number } | null,
 ) {
   return {
     workspace: CONTAINER_WORKSPACE,
     maxUnzippedBytes,
     maxEntries,
+    owner,
     graderZip: CONTAINER_GRADER_ZIP,
     studentZip: files.studentZip ? CONTAINER_STUDENT_ZIP : null,
     graderDir: config.graderDir,

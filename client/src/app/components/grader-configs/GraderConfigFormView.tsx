@@ -333,6 +333,36 @@ export function GraderConfigFormView({
                 />
                 If a zip holds a single folder, unpack it from inside that folder
               </label>
+              <div className={`${styles.field} ${styles.fieldWide}`}>
+                <label className={styles.checkboxOption}>
+                  <input
+                    type="checkbox"
+                    checked={draft.recordActivity}
+                    onChange={(e) => onChange({ recordActivity: e.target.checked })}
+                    disabled={readOnly}
+                  />
+                  Record activity log
+                </label>
+                <span className={`${styles.hint} ${styles.checkboxHint}`}>
+                  Records which programs the grader runs, network attempts, and files created,
+                  changed or deleted, for every run of steps using this config. Students aren&apos;t
+                  told.
+                </span>
+                <div className={`${styles.field} ${styles.checkboxNested}`}>
+                  <label className={styles.checkboxOption}>
+                    <input
+                      type="checkbox"
+                      checked={draft.recordActivity && draft.recordFileOpens}
+                      onChange={(e) => onChange({ recordFileOpens: e.target.checked })}
+                      disabled={readOnly || !draft.recordActivity}
+                    />
+                    Also record every file opened
+                  </label>
+                  <span className={`${styles.hint} ${styles.checkboxHint}`}>
+                    Much slower for graders that load many files.
+                  </span>
+                </div>
+              </div>
             </div>
           </section>
 

@@ -139,6 +139,24 @@ export class CreateGraderConfigDto {
   })
   @IsBoolean()
   unwrapSingleFolder!: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Record an activity log for each run: programs started, network calls, and files created, changed or deleted',
+    default: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  recordActivity?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Also record every file opened (needs recordActivity). Much slower on graders that load many files.',
+    default: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  recordFileOpens?: boolean;
 }
 
 export class UpdateGraderConfigDto extends PartialType(CreateGraderConfigDto) {}
@@ -178,6 +196,8 @@ export class GraderConfigResponseDto {
   @ApiProperty() command!: string;
   @ApiProperty() workingDir!: string;
   @ApiProperty() unwrapSingleFolder!: boolean;
+  @ApiProperty() recordActivity!: boolean;
+  @ApiProperty() recordFileOpens!: boolean;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
 }
 

@@ -35,6 +35,10 @@ import {
 } from './enums/gradingStatus.enum';
 import { GradingStatusResponseDto } from './dto/grading-status-response.dto';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
+import {
+  activityLogsOfSubmission,
+  removeActivityLogs,
+} from './activityLogFiles';
 import { BYTES_PER_MB } from '../common/uploads/zip-upload.interceptor';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
@@ -456,9 +460,12 @@ export class SubmissionsService {
 
   async remove(id: number, user: JwtPayload) {
     const submission = await this.findOne(id, user);
+    // Its runs go with it (database cascade), so their activity logs should too
+    const activityLogs = await activityLogsOfSubmission(this.em, submission.id);
     try {
       this.em.remove(submission);
       await this.em.flush();
+      await removeActivityLogs(activityLogs);
       return submission;
     } catch {
       throw new ConflictException(

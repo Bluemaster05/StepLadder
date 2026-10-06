@@ -1,0 +1,83 @@
+14    18:05:59.906432 execve("/bin/bash", ["bash", "-c", "node -e \"require(\\\"net\\\").connect(80,\\\"10.1.2.3\\\").on(\\\"error\\\",()=>{})\" & ls >/dev/null & wait; rm teachers/secret.txt; mv_target=x; mkdir made; chmod 700 made; ln -s made link1; exit 3"], 0x7fff4cdce428 /* 7 vars */) = 0 <0.001168>
+14    18:05:59.910602 socket(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0) = 3 <0.000148>
+14    18:05:59.911085 connect(3, {sa_family=AF_UNIX, sun_path="/var/run/nscd/socket"}, 110) = -1 ENOENT (No such file or directory) <0.000274>
+14    18:05:59.911660 socket(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0) = 3 <0.000258>
+14    18:05:59.912300 connect(3, {sa_family=AF_UNIX, sun_path="/var/run/nscd/socket"}, 110) = -1 ENOENT (No such file or directory) <0.000176>
+14    18:05:59.913460 getpeername(0, 0x7fff572de600, [16]) = -1 ENOTSOCK (Socket operation on non-socket) <0.000112>
+14    18:05:59.913941 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7a4a8a325a10) = 15 <0.000521>
+14    18:05:59.914655 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7a4a8a325a10) = 16 <0.000519>
+14    18:05:59.915432 wait4(-1,  <unfinished ...>
+15    18:05:59.925024 execve("/usr/local/bin/node", ["node", "-e", "require(\"net\").connect(80,\"10.1.2.3\").on(\"error\",()=>{})"], 0x6067003f94b0 /* 9 vars */ <unfinished ...>
+16    18:05:59.925120 execve("/bin/ls", ["ls"], 0x6067003f94b0 /* 9 vars */ <unfinished ...>
+15    18:05:59.925666 <... execve resumed>) = 0 <0.000570>
+16    18:05:59.925936 <... execve resumed>) = 0 <0.000786>
+16    18:05:59.927456 exit_group(0)     = ?
+16    18:05:59.927859 +++ exited with 0 +++
+14    18:05:59.927962 <... wait4 resumed>[{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 16 <0.012478>
+14    18:05:59.928125 wait4(-1,  <unfinished ...>
+15    18:05:59.932098 clone(child_stack=0x7ee626ce9eb0, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, parent_tid=[17], tls=0x7ee626cea700, child_tidptr=0x7ee626cea9d0) = 17 <0.000431>
+15    18:05:59.934257 clone(child_stack=0x7ee6264e8eb0, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, parent_tid=[18], tls=0x7ee6264e9700, child_tidptr=0x7ee6264e99d0) = 18 <0.000608>
+15    18:05:59.935166 clone(child_stack=0x7ee625ce7eb0, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, parent_tid=[19], tls=0x7ee625ce8700, child_tidptr=0x7ee625ce89d0) = 19 <0.000362>
+15    18:05:59.935736 clone(child_stack=0x7ee6254e6eb0, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, parent_tid=[20], tls=0x7ee6254e7700, child_tidptr=0x7ee6254e79d0) = 20 <0.000286>
+15    18:05:59.936345 clone(child_stack=0x7ee624ce5eb0, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, parent_tid=[21], tls=0x7ee624ce6700, child_tidptr=0x7ee624ce69d0) = 21 <0.000523>
+15    18:05:59.952087 clone(child_stack=0x7ee624443eb0, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, parent_tid=[22], tls=0x7ee624444700, child_tidptr=0x7ee6244449d0) = 22 <0.000388>
+15    18:05:59.963198 socket(AF_INET, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, IPPROTO_IP) = 18 <0.000166>
+15    18:05:59.963600 connect(18, {sa_family=AF_INET, sin_port=htons(80), sin_addr=inet_addr("10.1.2.3")}, 16) = -1 ENETUNREACH (Network is unreachable) <0.000119>
+15    18:05:59.963963 getsockname(18, {sa_family=AF_INET, sin_port=htons(0), sin_addr=inet_addr("0.0.0.0")}, [128->16]) = 0 <0.000074>
+21    18:05:59.968155 exit(0)           = ?
+20    18:05:59.968430 exit(0 <unfinished ...>
+19    18:05:59.968482 exit(0 <unfinished ...>
+21    18:05:59.968570 +++ exited with 0 +++
+20    18:05:59.968678 <... exit resumed>) = ?
+19    18:05:59.968735 <... exit resumed>) = ?
+18    18:05:59.968781 exit(0 <unfinished ...>
+20    18:05:59.968837 +++ exited with 0 +++
+19    18:05:59.968853 +++ exited with 0 +++
+18    18:05:59.969066 <... exit resumed>) = ?
+18    18:05:59.969236 +++ exited with 0 +++
+17    18:05:59.969346 exit(0)           = ?
+17    18:05:59.969721 +++ exited with 0 +++
+15    18:05:59.970381 exit_group(0)     = ?
+22    18:05:59.970691 +++ exited with 0 +++
+15    18:05:59.972990 +++ exited with 0 +++
+14    18:05:59.973107 <... wait4 resumed>[{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 15 <0.044963>
+14    18:05:59.973636 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=16, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+14    18:05:59.973799 wait4(-1, 0x7fff572dc550, WNOHANG, NULL) = -1 ECHILD (No child processes) <0.000120>
+14    18:05:59.974553 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7a4a8a325a10) = 23 <0.000587>
+14    18:05:59.975295 wait4(-1,  <unfinished ...>
+23    18:05:59.976805 execve("/bin/rm", ["rm", "teachers/secret.txt"], 0x6067003f94b0 /* 9 vars */) = 0 <0.000786>
+23    18:05:59.978062 unlinkat(AT_FDCWD, "teachers/secret.txt", 0) = 0 <0.000112>
+23    18:05:59.978327 exit_group(0)     = ?
+23    18:05:59.978602 +++ exited with 0 +++
+14    18:05:59.978832 <... wait4 resumed>[{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 23 <0.003498>
+14    18:05:59.978977 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=23, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+14    18:05:59.979076 wait4(-1, 0x7fff572dccd0, WNOHANG, NULL) = -1 ECHILD (No child processes) <0.000098>
+14    18:05:59.979362 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7a4a8a325a10) = 24 <0.000336>
+14    18:05:59.979853 wait4(-1,  <unfinished ...>
+24    18:05:59.981386 execve("/bin/mkdir", ["mkdir", "made"], 0x6067003f94b0 /* 9 vars */) = 0 <0.000501>
+24    18:05:59.982858 mkdir("made", 0777) = 0 <0.000159>
+24    18:05:59.983225 exit_group(0)     = ?
+24    18:05:59.983632 +++ exited with 0 +++
+14    18:05:59.983675 <... wait4 resumed>[{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 24 <0.003783>
+14    18:05:59.983871 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=24, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+14    18:05:59.984065 wait4(-1, 0x7fff572dcfd0, WNOHANG, NULL) = -1 ECHILD (No child processes) <0.000251>
+14    18:05:59.984652 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7a4a8a325a10) = 25 <0.000430>
+14    18:05:59.985305 wait4(-1,  <unfinished ...>
+25    18:05:59.986488 execve("/bin/chmod", ["chmod", "700", "made"], 0x6067003f94b0 /* 9 vars */) = 0 <0.000486>
+25    18:05:59.987445 fchmodat(AT_FDCWD, "made", 0700) = 0 <0.000101>
+25    18:05:59.987710 exit_group(0)     = ?
+25    18:05:59.988002 +++ exited with 0 +++
+14    18:05:59.988083 <... wait4 resumed>[{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 25 <0.002758>
+14    18:05:59.988263 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=25, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+14    18:05:59.988373 wait4(-1, 0x7fff572dd150, WNOHANG, NULL) = -1 ECHILD (No child processes) <0.000070>
+14    18:05:59.988755 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7a4a8a325a10) = 26 <0.000311>
+14    18:05:59.989183 wait4(-1,  <unfinished ...>
+26    18:05:59.990466 execve("/bin/ln", ["ln", "-s", "made", "link1"], 0x6067003f94b0 /* 9 vars */) = 0 <0.000523>
+26    18:05:59.991363 symlinkat("made", AT_FDCWD, "link1") = 0 <0.000105>
+26    18:05:59.991658 exit_group(0)     = ?
+26    18:05:59.991927 +++ exited with 0 +++
+14    18:05:59.992011 <... wait4 resumed>[{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 26 <0.002801>
+14    18:05:59.992162 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=26, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+14    18:05:59.992316 wait4(-1, 0x7fff572dd2d0, WNOHANG, NULL) = -1 ECHILD (No child processes) <0.000087>
+14    18:05:59.992593 exit_group(3)     = ?
+14    18:05:59.993380 +++ exited with 3 +++
