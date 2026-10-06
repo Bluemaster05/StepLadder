@@ -354,7 +354,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.18);
+  background-color: var(--color-create-assignment-bg, rgba(0, 0, 0, 0.18));
   border: 1px solid transparent;
   border-radius: 0;
   color: var(--color-subtext);
@@ -362,14 +362,18 @@
   transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
+[data-theme='light'] .createAssignmentSquare {
+  background-color: var(--color-create-assignment-bg, #d8d5de);
+}
+
 .createAssignmentSquare:hover {
   border-color: var(--color-hover-border);
   color: var(--color-text);
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: var(--color-create-assignment-hover, rgba(255, 255, 255, 0.04));
 }
 
 [data-theme='light'] .createAssignmentSquare:hover {
-  background-color: #D9E4E2;
+  background-color: var(--color-create-assignment-hover, #AB89F1);
 }
 
 /* ========================================================= */

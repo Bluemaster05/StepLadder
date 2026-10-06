@@ -7,21 +7,23 @@
   --color-bg: #F8F6F4;
   --color-text: #272C31;
   --color-subtext: #656A70;
-  --color-accent: #8AE6D2;
+  --color-accent: #AB89F1;
   --color-surface: #ECE9E5;        /* card / container background */
   --color-sidebar-bg: #ECE9E5;
-  --color-sidebar-hover: #D9E4E2;
+  --color-sidebar-hover: #d8d5de;
+  --color-create-assignment-bg: #d8d5de;
+  --color-create-assignment-hover: #AB89F1;
   --color-header-line: #BEBAB5;
   --color-hover-border: #656A70;
   --color-text-on-accent: #181D22;
   --color-progress-track: #181D22;
 
-  --color-status-complete: #8AE6D2;
+  --color-status-complete: #AB89F1;
   --color-status-incomplete: #F3D6AB;
   --color-status-overdue: #EDCBE2;
   --color-status-not-started: #E48A64;
 
-  --color-role-student: #8AE6D2;
+  --color-role-student: #AB89F1;
   --color-role-ta: #F3D6AB;
   --color-role-teacher: #E48A64;
 
@@ -38,8 +40,10 @@
   --color-subtext: #A2A2A2;
   --color-accent: #AB89F1;
   --color-surface: #272C31;        /* card / container background */
-  --color-sidebar-bg: #272C31;     /* requested #272C31 */
+  --color-sidebar-bg: #272C31;     
   --color-sidebar-hover: #21262A;
+  --color-create-assignment-bg: rgba(0, 0, 0, 0.18);
+  --color-create-assignment-hover: rgba(255, 255, 255, 0.04);
   --color-header-line: #F8F4F4;
   --color-hover-border: #F8F4F4;
   --color-text-on-accent: #181D22;
