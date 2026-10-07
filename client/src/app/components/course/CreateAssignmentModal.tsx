@@ -52,6 +52,53 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
     }
   };
 
+  const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    if (!val) {
+      setDueDate('');
+      return;
+    }
+
+    const prevDate = dueDate ? dueDate.split('T')[0] : '';
+    const [newDate, newTime] = val.split('T');
+
+    // Default to 11:59pm (23:59) when a date is selected and time was not set or defaulted to 00:00
+    if (newDate && (!newTime || (newDate !== prevDate && newTime === '00:00'))) {
+      setDueDate(`${newDate}T23:59`);
+    } else {
+      setDueDate(val);
+    }
+  };
+
+  const openDatePicker = () => {
+    if (!dateInputRef.current) return;
+
+    if (!dueDate) {
+      const now = new Date();
+      const pad = (n: number) => n.toString().padStart(2, '0');
+      const defaultVal = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T23:59`;
+      dateInputRef.current.value = defaultVal;
+      setDueDate(defaultVal);
+    } else {
+      const [datePart, timePart] = dueDate.split('T');
+      if (datePart && (!timePart || timePart === '00:00')) {
+        const updated = `${datePart}T23:59`;
+        dateInputRef.current.value = updated;
+        setDueDate(updated);
+      }
+    }
+
+    if (typeof dateInputRef.current.showPicker === 'function') {
+      try {
+        dateInputRef.current.showPicker();
+      } catch {
+        dateInputRef.current.focus();
+      }
+    } else {
+      dateInputRef.current.focus();
+    }
+  };
+
   return (
     <div
       className={styles.backdrop}
@@ -115,15 +162,7 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
                 <button
                   type="button"
                   className={styles.datePickerButton}
-                  onClick={() => {
-                    if (dateInputRef.current) {
-                      if (typeof dateInputRef.current.showPicker === 'function') {
-                        dateInputRef.current.showPicker();
-                      } else {
-                        dateInputRef.current.focus();
-                      }
-                    }
-                  }}
+                  onClick={openDatePicker}
                 >
                   <svg
                     width="16"
@@ -150,26 +189,18 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
                   type="datetime-local"
                   className={styles.hiddenDateInput}
                   value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
+                  onChange={handleDateChange}
                 />
 
                 {dueDate ? (
                   <div
                     className={styles.dateDisplay}
-                    onClick={() => {
-                      if (dateInputRef.current) {
-                        if (typeof dateInputRef.current.showPicker === 'function') {
-                          dateInputRef.current.showPicker();
-                        } else {
-                          dateInputRef.current.focus();
-                        }
-                      }
-                    }}
+                    onClick={openDatePicker}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
-                        dateInputRef.current?.showPicker?.();
+                        openDatePicker();
                       }
                     }}
                     title="Click to modify date"

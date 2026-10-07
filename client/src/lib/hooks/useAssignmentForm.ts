@@ -94,7 +94,11 @@ export function useAssignmentForm({
     setIsSubmitting(true);
 
     try {
-      const formattedDueDate = new Date(dueDate).toISOString();
+      let dateToSubmit = dueDate.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateToSubmit)) {
+        dateToSubmit = `${dateToSubmit}T23:59`;
+      }
+      const formattedDueDate = new Date(dateToSubmit).toISOString();
 
       if (isEditMode && assignmentId) {
         const updateRes = await updateAssignment(assignmentId, {
