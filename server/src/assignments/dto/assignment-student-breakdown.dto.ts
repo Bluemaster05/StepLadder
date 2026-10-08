@@ -75,4 +75,16 @@ export class AssignmentStudentBreakdownDto {
     nullable: true,
   })
   awaitingCheckoffStepId?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Total points earned by the student on this assignment',
+    example: 40,
+  })
+  pointsEarned?: number;
+
+  @ApiPropertyOptional({
+    description: 'Total points possible for this assignment',
+    example: 40,
+  })
+  totalPoints?: number;
 }

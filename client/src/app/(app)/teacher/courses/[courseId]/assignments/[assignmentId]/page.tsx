@@ -79,6 +79,7 @@ function TeacherAssignmentPageContent() {
       submission={submission}
       onGradeStep={handleGradeStep}
       gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
+      gradeOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grade-overview` : undefined}
       isPublishing={isPublishing}
       onTogglePublish={handleTogglePublish}
       isEditMode={editing.isEditMode}

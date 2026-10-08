@@ -1,0 +1,224 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getCourseById, type CourseResponseDto } from '@/lib/api/courses.api';
+import {
+  getAssignmentById,
+  getAssignmentStudentBreakdown,
+  getStudentAssignmentSteps,
+  type AssignmentResponseDto,
+} from '@/lib/api/assignments.api';
+import { getSteps, type StepResponseDto } from '@/lib/api/steps.api';
+import {
+  formatStudentDisplayName,
+  type StepProgressStatus,
+  type StudentOverviewItem,
+  type StudentStepProgressItem,
+} from '@/app/components/grade-overview/types';
+
+export function useGradeOverview(courseId: number, assignmentId: number) {
+  const [course, setCourse] = useState<CourseResponseDto | null>(null);
+  const [assignment, setAssignment] = useState<AssignmentResponseDto | null>(null);
+  const [steps, setSteps] = useState<StepResponseDto[]>([]);
+  const [students, setStudents] = useState<StudentOverviewItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Expanded student and step tracking
+  const [expandedStudentIds, setExpandedStudentIds] = useState<Set<number>>(new Set());
+  const [expandedStepIds, setExpandedStepIds] = useState<Set<string>>(new Set());
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Total possible points for assignment
+  const totalPossiblePoints = useMemo(() => {
+    return steps.reduce((sum, s) => sum + (s.points ?? 0), 0);
+  }, [steps]);
+
+  // Main loader
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [courseRes, assignRes, stepsRes, breakdownRes] = await Promise.all([
+        getCourseById(courseId),
+        getAssignmentById(assignmentId),
+        getSteps(assignmentId),
+        getAssignmentStudentBreakdown(assignmentId),
+      ]);
+
+      if (courseRes.success && courseRes.data) {
+        setCourse(courseRes.data);
+      }
+      if (assignRes.success && assignRes.data) {
+        setAssignment(assignRes.data);
+      }
+
+      let totalPoints = 0;
+      if (stepsRes.success && stepsRes.data) {
+        setSteps(stepsRes.data);
+        totalPoints = stepsRes.data.reduce((sum, s) => sum + (s.points ?? 0), 0);
+      }
+
+      if (breakdownRes.success && breakdownRes.data) {
+        const studentItems: StudentOverviewItem[] = breakdownRes.data.map((b) => ({
+          id: b.student.id,
+          name: formatStudentDisplayName(b.student.email),
+          email: b.student.email,
+          completedSteps: b.completedSteps,
+          totalSteps: b.totalSteps,
+          progressPercent: b.progressPercent,
+          isComplete: b.isComplete,
+          pointsEarned: b.pointsEarned ?? 0,
+          totalPoints: b.totalPoints ?? totalPoints,
+        }));
+        setStudents(studentItems);
+      } else {
+        setStudents([]);
+      }
+    } catch {
+      setStudents([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [courseId, assignmentId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Lazy-load steps for a student when their row is expanded
+  const loadStudentSteps = useCallback(
+    async (studentId: number) => {
+      // Mark student as loading steps
+      setStudents((prev) =>
+        prev.map((s) => (s.id === studentId ? { ...s, isLoadingSteps: true } : s))
+      );
+
+      try {
+        const res = await getStudentAssignmentSteps(assignmentId, studentId);
+        if (res.success && res.data) {
+          const loadedSteps: StudentStepProgressItem[] = res.data.steps.map(
+            (st, index) => {
+              let status: StepProgressStatus = 'Not started';
+              if (st.isComplete) {
+                status = 'Completed';
+              } else if (
+                st.isCurrent ||
+                (st.isUnlocked && (st.attempts > 0 || index === 0))
+              ) {
+                status = 'In progress';
+              } else {
+                status = 'Not started';
+              }
+
+              return {
+                id: st.id,
+                order: st.order,
+                title: st.title || `Step ${st.order}`,
+                points: st.points,
+                score: st.score ?? (st.isComplete ? st.points : 0),
+                status,
+                isComplete: st.isComplete,
+                isUnlocked: st.isUnlocked,
+                isCurrent: st.isCurrent,
+                attemptsCount: st.attempts,
+                maxAttempts: st.max_attempts,
+                gradingType: st.gradingType?.type,
+                submissions: (st.submissions || []).map((sub) => ({
+                  id: sub.id,
+                  content: sub.content ?? null,
+                  grade: sub.grade ?? null,
+                  feedbackHtml: sub.feedback_html ?? null,
+                  status: sub.status,
+                  gradingError: sub.gradingError ?? null,
+                  gradedBy: sub.gradedBy ?? null,
+                  createdAt: String(sub.createdAt),
+                  updatedAt: String(sub.updatedAt),
+                })),
+              };
+            }
+          );
+
+          setStudents((prev) =>
+            prev.map((s) =>
+              s.id === studentId
+                ? {
+                    ...s,
+                    steps: loadedSteps,
+                    pointsEarned: res.data?.pointsEarned ?? s.pointsEarned,
+                    totalPoints: res.data?.totalPoints ?? s.totalPoints,
+                    isLoadingSteps: false,
+                  }
+                : s
+            )
+          );
+        } else {
+          setStudents((prev) =>
+            prev.map((s) =>
+              s.id === studentId ? { ...s, steps: [], isLoadingSteps: false } : s
+            )
+          );
+        }
+      } catch {
+        setStudents((prev) =>
+          prev.map((s) =>
+            s.id === studentId ? { ...s, isLoadingSteps: false } : s
+          )
+        );
+      }
+    },
+    [assignmentId]
+  );
+
+  // Toggle student expanded
+  const handleToggleStudent = useCallback(
+    (studentId: number) => {
+      setExpandedStudentIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(studentId)) {
+          next.delete(studentId);
+        } else {
+          next.add(studentId);
+          // If steps haven't been loaded yet, load them
+          const target = students.find((s) => s.id === studentId);
+          if (target && !target.steps && !target.isLoadingSteps) {
+            loadStudentSteps(studentId);
+          }
+        }
+        return next;
+      });
+    },
+    [students, loadStudentSteps]
+  );
+
+  // Toggle step expanded inside student
+  const handleToggleStep = useCallback(
+    (studentId: number, stepId: number) => {
+      const key = `${studentId}_${stepId}`;
+      setExpandedStepIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(key)) {
+          next.delete(key);
+        } else {
+          next.add(key);
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  return {
+    course,
+    assignment,
+    steps,
+    students,
+    loading,
+    totalPossiblePoints,
+    expandedStudentIds,
+    expandedStepIds,
+    searchQuery,
+    setSearchQuery,
+    onToggleStudent: handleToggleStudent,
+    onToggleStep: handleToggleStep,
+    reload: loadData,
+  };
+}

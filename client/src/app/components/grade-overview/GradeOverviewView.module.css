@@ -1,0 +1,473 @@
+/* ========================================================= */
+/* Grade Overview Page Styles                                */
+/* Conforms strictly to the visual mockup & color palette    */
+/* ========================================================= */
+
+.container {
+  margin-left: 50px;
+  margin-right: max(65px, 8vw);
+  padding-top: 40px;
+  padding-bottom: 80px;
+}
+
+/* Title Wrapper */
+.titleWrapper {
+  margin-bottom: 32px;
+}
+
+.title {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 400;
+  color: var(--color-text, #F8F4F4);
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+}
+
+.subtitle {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-subtext, #A2A2A2);
+  margin-top: 8px;
+  line-height: 1.4;
+}
+
+/* Overview List (No side borders!) */
+.overviewList {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+}
+
+/* Student Row Container */
+.studentRowContainer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* Student Main Row */
+.studentRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  border-bottom: 1px solid rgba(248, 244, 244, 0.2);
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  width: 100%;
+  text-align: left;
+  border-radius: 0;
+  outline: none;
+  transition: opacity 0.15s ease;
+}
+
+.studentRow:hover {
+  opacity: 0.85;
+}
+
+.studentRow:focus-visible {
+  outline: 1px dotted var(--color-text, #F8F4F4);
+}
+
+/* NO darker background when expanded */
+.studentRowExpanded {
+  background: transparent;
+}
+
+.studentNameCol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.studentName {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-text, #F8F4F4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.studentScoreCol {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Points container: NO border, NO background, greyish white text */
+.studentPoints {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-text, #F8F4F4);
+  letter-spacing: -0.2px;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.studentChevron {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text, #F8F4F4);
+  transition: transform 0.2s ease;
+}
+
+.studentChevronExpanded {
+  transform: rotate(90deg);
+}
+
+/* Steps container: Indented on the left like the picture, NO darker background */
+.stepsContainer {
+  display: flex;
+  flex-direction: column;
+  padding-left: 48px;
+  background: transparent;
+}
+
+.stepsLoading {
+  padding: 14px 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext, #A2A2A2);
+  font-style: italic;
+  border-bottom: 1px solid rgba(248, 244, 244, 0.2);
+}
+
+.stepsEmpty {
+  padding: 14px 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext, #A2A2A2);
+  border-bottom: 1px solid rgba(248, 244, 244, 0.2);
+}
+
+/* Step Row Container */
+.stepRowContainer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* Step Row: Line starts directly at indented margin, goes to right edge */
+.stepRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  border-bottom: 1px solid rgba(248, 244, 244, 0.2);
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  width: 100%;
+  text-align: left;
+  border-radius: 0;
+  outline: none;
+  transition: opacity 0.15s ease;
+}
+
+.stepRow:hover {
+  opacity: 0.85;
+}
+
+.stepRow:focus-visible {
+  outline: 1px dotted var(--color-text, #F8F4F4);
+}
+
+/* NO darker background when expanded */
+.stepRowExpanded {
+  background: transparent;
+}
+
+.stepNameCol {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stepName {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-text, #F8F4F4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stepRightCol {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Status Badge: Dot + Label */
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  min-width: 90px;
+}
+
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.statusCompleted {
+  color: #d8b4fe;
+}
+.statusDotCompleted {
+  background-color: #a855f7;
+  box-shadow: 0 0 6px rgba(168, 85, 247, 0.4);
+}
+
+.statusInProgress {
+  color: #fdba74;
+}
+.statusDotInProgress {
+  background-color: #f97316;
+  box-shadow: 0 0 6px rgba(249, 115, 22, 0.4);
+}
+
+.statusNotStarted {
+  color: var(--color-subtext, #A2A2A2);
+}
+.statusDotNotStarted {
+  background-color: #6b7280;
+}
+
+/* Step Score: NO border, NO background, greyish white text */
+.stepScore {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text, #F8F4F4);
+  min-width: 44px;
+  text-align: right;
+  letter-spacing: -0.2px;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.stepChevron {
+  width: 14px;
+  height: 14px;
+  color: var(--color-text, #F8F4F4);
+  transition: transform 0.2s ease;
+}
+
+.stepChevronExpanded {
+  transform: rotate(90deg);
+}
+
+/* Step Submissions Area: NO darker background */
+.stepSubmissionsArea {
+  padding: 16px 0 20px 24px;
+  background: transparent;
+  border-bottom: 1px solid rgba(248, 244, 244, 0.15);
+}
+
+.stepSubmissionsEmpty {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext, #A2A2A2);
+  padding: 8px 0;
+}
+
+/* Attempts List */
+.attemptsList {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Individual Attempt Card: NO dark container background */
+.attemptCard {
+  background: transparent;
+  border: none;
+  padding: 10px 0;
+  border-bottom: 1px dashed rgba(248, 244, 244, 0.1);
+}
+
+.attemptCard:last-child {
+  border-bottom: none;
+}
+
+.attemptHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.attemptMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.attemptNumber {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text, #F8F4F4);
+}
+
+.submittedTime {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext, #A2A2A2);
+}
+
+.attemptHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Graded score: clean grayish white, NO border, NO background */
+.attemptPoints {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-text, #F8F4F4);
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.statusNoticeError {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: #ff4d4d;
+}
+
+.statusNoticeMuted {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext, #A2A2A2);
+}
+
+/* Content Section */
+.contentSection {
+  margin-bottom: 12px;
+}
+
+.contentLabel {
+  display: block;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-subtext, #A2A2A2);
+  margin-bottom: 6px;
+}
+
+/* Feedback Comments Section: Fits content height, responsive, slightly light grey in dark mode / slightly grey in light mode */
+.feedbackSection {
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  margin-top: 10px;
+}
+
+.feedbackLabel {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-subtext, #A2A2A2);
+  margin-bottom: 6px;
+}
+
+.feedbackContent {
+  background-color: var(--color-surface, #272C31);
+  color: var(--color-text, #F8F4F4);
+  padding: 8px 12px;
+  border: 1px solid rgba(248, 244, 244, 0.12);
+  border-radius: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  height: auto;
+  min-height: auto;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.feedbackContent p {
+  margin: 0;
+}
+
+.feedbackContent p + p {
+  margin-top: 6px;
+}
+
+.feedbackContent ul,
+.feedbackContent ol {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+:global([data-theme='dark']) .feedbackContent {
+  background-color: #272C31;
+  color: #F8F4F4;
+  border-color: rgba(248, 244, 244, 0.12);
+}
+
+:global([data-theme='light']) .feedbackContent {
+  background-color: #ECE9E5;
+  color: #272C31;
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+.gradedByNotice {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  color: var(--color-subtext, #A2A2A2);
+  margin-top: 6px;
+}
+
+/* Loading & Empty States */
+.loadingState,
+.emptyState {
+  padding: 48px 0;
+  text-align: center;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--color-subtext, #A2A2A2);
+}

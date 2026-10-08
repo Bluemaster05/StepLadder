@@ -51,6 +51,9 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   /** Link to this assignment's grading runs, if there is one. */
   gradingRunsHref?: string;
 
+  /** Link to this assignment's grade overview page. */
+  gradeOverviewHref?: string;
+
   /** Grader config choices for autograded steps being edited. */
   graderConfigOptions?: GraderConfigOption[];
   /** Platform-wide upload maximum in MB, for file upload steps being edited. */
@@ -81,6 +84,7 @@ export function TeacherAssignmentView({
   onOpenCreateStep,
   createStepModal,
   gradingRunsHref,
+  gradeOverviewHref,
   graderConfigOptions,
   platformMaxUploadMb,
 }: TeacherAssignmentViewProps) {
@@ -116,6 +120,15 @@ export function TeacherAssignmentView({
             {gradingRunsHref && (
               <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
                 Grading runs
+              </Link>
+            )}
+            {gradeOverviewHref && (
+              <Link
+                href={gradeOverviewHref}
+                className={styles.gradingRunsLink}
+                title="View student grade and progress overview"
+              >
+                Grade Overview
               </Link>
             )}
             <TeacherAssignmentControls

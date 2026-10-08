@@ -32,6 +32,7 @@ function TaAssignmentPageContent() {
       submission={submission}
       onGradeStep={handleGradeStep}
       gradingRunsHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
+      gradeOverviewHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grade-overview` : undefined}
     />
   );
 }

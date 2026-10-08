@@ -4,6 +4,8 @@ import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.e
 import { GradingTypeResponseDto } from '../../grading-type/dto/grading-type-response.dto';
 import { SubmissionTypeResponseDto } from '../../submission-type/dto/submission-type-response.dto';
 import { StudentSummaryDto } from './assignment-student-breakdown.dto';
+import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
+import { GradedByUserSummaryDto } from '../../submissions/dto/submission-response.dto';
 
 export class StudentStepSubmissionDto {
   @ApiProperty({
@@ -31,6 +33,27 @@ export class StudentStepSubmissionDto {
     example: '<p>Good job!</p>',
   })
   feedback_html?: string;
+
+  @ApiPropertyOptional({
+    description: 'Grading status of the submission',
+    enum: GradingStatusEnum,
+    enumName: 'GradingStatusEnum',
+  })
+  status?: GradingStatusEnum;
+
+  @ApiPropertyOptional({
+    description: 'Why grading failed. Only set when status is ERROR.',
+    nullable: true,
+    type: String,
+  })
+  gradingError?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'The user who manually graded the submission, if any',
+    type: () => GradedByUserSummaryDto,
+    nullable: true,
+  })
+  gradedBy?: GradedByUserSummaryDto | null;
 
   @ApiProperty({ description: 'When the submission was created' })
   createdAt!: Date;
@@ -111,6 +134,18 @@ export class StudentStepDetailDto {
   })
   hasAwaitingCheckoff!: boolean;
 
+  @ApiPropertyOptional({
+    description: 'Title of the step',
+    example: 'Step 1: Introduction',
+  })
+  title?: string;
+
+  @ApiPropertyOptional({
+    description: 'Score earned by the student on this step',
+    example: 10,
+  })
+  score?: number;
+
   @ApiProperty({
     description: 'Submissions made by the student for this step',
     type: [StudentStepSubmissionDto],
@@ -145,6 +180,18 @@ export class StudentAssignmentProgressResponseDto {
 
   @ApiProperty({ description: 'Progress percentage (0 - 100)', example: 40 })
   progressPercent!: number;
+
+  @ApiPropertyOptional({
+    description: 'Total points earned by the student on this assignment',
+    example: 40,
+  })
+  pointsEarned?: number;
+
+  @ApiPropertyOptional({
+    description: 'Total points possible for this assignment',
+    example: 40,
+  })
+  totalPoints?: number;
 
   @ApiProperty({
     description: 'Whether the assignment is complete for the student',

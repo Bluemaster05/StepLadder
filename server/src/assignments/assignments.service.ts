@@ -249,8 +249,13 @@ export class AssignmentsService {
       let firstIncompleteStep: Step | null = null;
       let hasStepAwaitingCheckoff = false;
       let awaitingCheckoffStepId: number | null = null;
+      let pointsEarned = 0;
+      let totalPoints = 0;
 
       for (const step of steps) {
+        const stepMaxPoints = step.points ?? 0;
+        totalPoints += stepMaxPoints;
+
         const solution = solutionMap.get(step.id);
         const isComplete = solution?.isComplete ?? false;
 
@@ -260,15 +265,29 @@ export class AssignmentsService {
           firstIncompleteStep = step;
         }
 
+        const subs = solution ? solution.submissions.getItems() : [];
+        const gradedSubs = subs.filter(
+          (sub) => sub.grade !== null && sub.grade !== undefined,
+        );
+        if (gradedSubs.length > 0) {
+          gradedSubs.sort(
+            (a, b) =>
+              (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+          );
+          pointsEarned += gradedSubs[0].grade ?? 0;
+        } else if (isComplete) {
+          pointsEarned += stepMaxPoints;
+        }
+
         const isCheckoffStep =
           step.completionCriterion ===
             StepCompletionCriterionEnum.MANUAL_CHECKOFF ||
           step.gradingType?.type === GradingTypeEnum.CHECKOFF;
 
         if (isCheckoffStep && !isComplete && solution) {
-          const hasUngraded = solution.submissions
-            .getItems()
-            .some((sub) => sub.grade === null || sub.grade === undefined);
+          const hasUngraded = subs.some(
+            (sub) => sub.grade === null || sub.grade === undefined,
+          );
           if (hasUngraded && !hasStepAwaitingCheckoff) {
             hasStepAwaitingCheckoff = true;
             awaitingCheckoffStepId = step.id;
@@ -297,6 +316,8 @@ export class AssignmentsService {
         currentStepId: isComplete ? null : (firstIncompleteStep?.id ?? null),
         hasStepAwaitingCheckoff,
         awaitingCheckoffStepId,
+        pointsEarned,
+        totalPoints,
       };
     });
   }
@@ -341,7 +362,7 @@ export class AssignmentsService {
               step: { $in: stepIds },
               user: { id: studentId },
             },
-            { populate: ['step', 'submissions'] },
+            { populate: ['step', 'submissions', 'submissions.gradedBy'] },
           )
         : [];
     const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
@@ -396,6 +417,16 @@ export class AssignmentsService {
           (sub) => sub.grade === null || sub.grade === undefined,
         );
 
+      const gradedSubs = submissions.filter(
+        (sub) => sub.grade !== null && sub.grade !== undefined,
+      );
+      const score =
+        gradedSubs.length > 0
+          ? (gradedSubs[0].grade ?? 0)
+          : isComplete
+            ? (step.points ?? 0)
+            : 0;
+
       return {
         id: step.id,
         order: step.order,
@@ -417,11 +448,17 @@ export class AssignmentsService {
         isUnlocked,
         attempts: solution?.attempts ?? submissions.length,
         hasAwaitingCheckoff,
+        score,
         submissions: submissions.map((sub) => ({
           id: sub.id,
           content: sub.content,
           grade: sub.grade,
           feedback_html: sub.feedback_html,
+          status: sub.status,
+          gradingError: sub.gradingError,
+          gradedBy: sub.gradedBy
+            ? { id: sub.gradedBy.id, email: sub.gradedBy.email }
+            : null,
           createdAt: sub.createdAt!,
           updatedAt: sub.updatedAt!,
         })),
@@ -430,6 +467,12 @@ export class AssignmentsService {
 
     const activeStep =
       !allComplete && currentStepIndex >= 0 ? steps[currentStepIndex] : null;
+
+    const totalPoints = steps.reduce((sum, s) => sum + (s.points ?? 0), 0);
+    const pointsEarned = stepDetails.reduce(
+      (sum, s) => sum + (s.score ?? 0),
+      0,
+    );
 
     return {
       student: {
@@ -443,6 +486,8 @@ export class AssignmentsService {
       totalSteps,
       completedSteps,
       progressPercent,
+      pointsEarned,
+      totalPoints,
       isComplete: allComplete,
       currentStepId: activeStep?.id ?? null,
       currentStepOrder: activeStep?.order ?? null,

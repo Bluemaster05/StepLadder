@@ -17,6 +17,8 @@ export interface TaAssignmentViewProps extends BaseAssignmentViewProps {
   onGradeStep: (step: StepDisplayItem) => void;
   /** Link to this assignment's grading runs, if there is one. */
   gradingRunsHref?: string;
+  /** Link to this assignment's grade overview page. */
+  gradeOverviewHref?: string;
 }
 
 export function TaAssignmentView({
@@ -28,6 +30,7 @@ export function TaAssignmentView({
   submission,
   onGradeStep,
   gradingRunsHref,
+  gradeOverviewHref,
 }: TaAssignmentViewProps) {
   return (
     <div className={styles.assignmentContainer}>
@@ -40,6 +43,15 @@ export function TaAssignmentView({
             {gradingRunsHref && (
               <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
                 Grading runs
+              </Link>
+            )}
+            {gradeOverviewHref && (
+              <Link
+                href={gradeOverviewHref}
+                className={styles.gradingRunsLink}
+                title="View student grade and progress overview"
+              >
+                Grade Overview
               </Link>
             )}
             <span

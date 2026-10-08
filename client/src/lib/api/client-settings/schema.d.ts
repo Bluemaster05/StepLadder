@@ -1175,6 +1175,16 @@ export interface components {
              * @example 12
              */
             awaitingCheckoffStepId?: Record<string, never> | null;
+            /**
+             * @description Total points earned by the student on this assignment
+             * @example 40
+             */
+            pointsEarned?: number;
+            /**
+             * @description Total points possible for this assignment
+             * @example 40
+             */
+            totalPoints?: number;
         };
         GradingTypeResponseDto: {
             /**
@@ -1200,6 +1210,23 @@ export interface components {
              */
             type: "RichText" | "PlainText" | "FileUpload" | "None";
         };
+        /**
+         * @description Grading status of the submission
+         * @enum {string}
+         */
+        GradingStatusEnum: "QUEUED" | "RUNNING" | "AWAITING_REVIEW" | "GRADED" | "ERROR";
+        GradedByUserSummaryDto: {
+            /**
+             * @description The unique identifier of the grader
+             * @example 1
+             */
+            id: number;
+            /**
+             * @description The email of the grader
+             * @example grader@example.com
+             */
+            email: string;
+        };
         StudentStepSubmissionDto: {
             /**
              * @description The unique identifier of the submission
@@ -1221,6 +1248,12 @@ export interface components {
              * @example <p>Good job!</p>
              */
             feedback_html?: string;
+            /** @description Grading status of the submission */
+            status?: components["schemas"]["GradingStatusEnum"];
+            /** @description Why grading failed. Only set when status is ERROR. */
+            gradingError?: string | null;
+            /** @description The user who manually graded the submission, if any */
+            gradedBy?: components["schemas"]["GradedByUserSummaryDto"] | null;
             /**
              * Format: date-time
              * @description When the submission was created
@@ -1291,6 +1324,16 @@ export interface components {
              * @example false
              */
             hasAwaitingCheckoff: boolean;
+            /**
+             * @description Title of the step
+             * @example Step 1: Introduction
+             */
+            title?: string;
+            /**
+             * @description Score earned by the student on this step
+             * @example 10
+             */
+            score?: number;
             /** @description Submissions made by the student for this step */
             submissions: components["schemas"]["StudentStepSubmissionDto"][];
         };
@@ -1327,6 +1370,16 @@ export interface components {
              * @example 40
              */
             progressPercent: number;
+            /**
+             * @description Total points earned by the student on this assignment
+             * @example 40
+             */
+            pointsEarned?: number;
+            /**
+             * @description Total points possible for this assignment
+             * @example 40
+             */
+            totalPoints?: number;
             /**
              * @description Whether the assignment is complete for the student
              * @example false
@@ -1604,23 +1657,6 @@ export interface components {
              * @description The file for the step, if applicable. This should be a zip file containing any necessary grading files.
              */
             file?: string;
-        };
-        /**
-         * @description Grading status of the latest attempt, or null if nothing has been submitted
-         * @enum {string}
-         */
-        GradingStatusEnum: "QUEUED" | "RUNNING" | "AWAITING_REVIEW" | "GRADED" | "ERROR";
-        GradedByUserSummaryDto: {
-            /**
-             * @description The unique identifier of the grader
-             * @example 1
-             */
-            id: number;
-            /**
-             * @description The email of the grader
-             * @example grader@example.com
-             */
-            email: string;
         };
         StepAttemptDto: {
             /** @description Submission ID */
@@ -2245,7 +2281,7 @@ export interface components {
             workspaceChanges: components["schemas"]["WorkspaceChangeDto"][];
             /** @description Changed files inside the grader's own folder */
             graderFilesChanged: string[];
-            /** @description Some lists were cut short; the raw log has everything */
+            /** @description Some lists were cut short. The raw log may have more syscall detail; workspace changes come from snapshots, not the log, and a TRUNCATED log is incomplete itself */
             incomplete: boolean;
         };
         GraderConfigSnapshotDto: {
