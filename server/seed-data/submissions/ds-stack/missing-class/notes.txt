@@ -1,0 +1,1 @@
+I wrote functions instead of a class, I hope that's ok.

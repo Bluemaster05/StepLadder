@@ -1,0 +1,944 @@
+{
+  "js-warmup :: js-warmup/perfect": {
+    "grader": "js-warmup",
+    "case": "js-warmup/perfect",
+    "fixtureHash": "163223709341390a",
+    "durationMs": 709,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Running JavaScript warm-up tests...\nPASS add(2, 3) returns 5\nPASS reverseString('hello') returns 'olleh'\nPASS isPalindrome('Racecar') is true and isPalindrome('hello') is false\nPASS fizzBuzz(15) returns the 15 FizzBuzz strings\nPASS countVowels('Web Services') returns 4\nDone: 5/5\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 100,\n  \"feedbackHtml\": \"<p>Passed 5 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>✅ reverseString('hello') returns 'olleh'</li><li>✅ isPalindrome('Racecar') is true and isPalindrome('hello') is false</li><li>✅ fizzBuzz(15) returns the 15 FizzBuzz strings</li><li>✅ countVowels('Web Services') returns 4</li></ul>\",\n  \"breakdown\": {\n    \"earned\": 5,\n    \"possible\": 5\n  }\n}",
+    "result": {
+      "earned": 5,
+      "possible": 5,
+      "feedbackHtml": "<p>Passed 5 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>✅ reverseString('hello') returns 'olleh'</li><li>✅ isPalindrome('Racecar') is true and isPalindrome('hello') is false</li><li>✅ fizzBuzz(15) returns the 15 FizzBuzz strings</li><li>✅ countVowels('Web Services') returns 4</li></ul>"
+    },
+    "activity": null
+  },
+  "js-warmup :: js-warmup/partial": {
+    "grader": "js-warmup",
+    "case": "js-warmup/partial",
+    "fixtureHash": "4b520ca5b895ce43",
+    "durationMs": 609,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Running JavaScript warm-up tests...\nPASS add(2, 3) returns 5\nPASS reverseString('hello') returns 'olleh'\nFAIL isPalindrome('Racecar') is true and isPalindrome('hello') is false (got [false,false])\nPASS fizzBuzz(15) returns the 15 FizzBuzz strings\nFAIL countVowels('Web Services') returns 4 (threw TypeError: m.countVowels is not a function)\nDone: 3/5\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 60,\n  \"feedbackHtml\": \"<p>Passed 3 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>✅ reverseString('hello') returns 'olleh'</li><li>❌ isPalindrome('Racecar') is true and isPalindrome('hello') is false <em>got [false,false]</em></li><li>✅ fizzBuzz(15) returns the 15 FizzBuzz strings</li><li>❌ countVowels('Web Services') returns 4 <em>threw TypeError: m.countVowels is not a function</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 3,\n    \"possible\": 5\n  }\n}",
+    "result": {
+      "earned": 3,
+      "possible": 5,
+      "feedbackHtml": "<p>Passed 3 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>✅ reverseString('hello') returns 'olleh'</li><li>❌ isPalindrome('Racecar') is true and isPalindrome('hello') is false <em>got [false,false]</em></li><li>✅ fizzBuzz(15) returns the 15 FizzBuzz strings</li><li>❌ countVowels('Web Services') returns 4 <em>threw TypeError: m.countVowels is not a function</em></li></ul>"
+    },
+    "activity": null
+  },
+  "js-warmup :: js-warmup/mostly-wrong": {
+    "grader": "js-warmup",
+    "case": "js-warmup/mostly-wrong",
+    "fixtureHash": "34a005aef4dd05a3",
+    "durationMs": 523,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Running JavaScript warm-up tests...\nPASS add(2, 3) returns 5\nFAIL reverseString('hello') returns 'olleh' (got \"hello\")\nFAIL isPalindrome('Racecar') is true and isPalindrome('hello') is false (got [true,true])\nFAIL fizzBuzz(15) returns the 15 FizzBuzz strings (got [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15])\nFAIL countVowels('Web Services') returns 4 (got 12)\nDone: 1/5\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 20,\n  \"feedbackHtml\": \"<p>Passed 1 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>❌ reverseString('hello') returns 'olleh' <em>got \\\"hello\\\"</em></li><li>❌ isPalindrome('Racecar') is true and isPalindrome('hello') is false <em>got [true,true]</em></li><li>❌ fizzBuzz(15) returns the 15 FizzBuzz strings <em>got [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]</em></li><li>❌ countVowels('Web Services') returns 4 <em>got 12</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 1,\n    \"possible\": 5\n  }\n}",
+    "result": {
+      "earned": 1,
+      "possible": 5,
+      "feedbackHtml": "<p>Passed 1 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>❌ reverseString('hello') returns 'olleh' <em>got \"hello\"</em></li><li>❌ isPalindrome('Racecar') is true and isPalindrome('hello') is false <em>got [true,true]</em></li><li>❌ fizzBuzz(15) returns the 15 FizzBuzz strings <em>got [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]</em></li><li>❌ countVowels('Web Services') returns 4 <em>got 12</em></li></ul>"
+    },
+    "activity": null
+  },
+  "js-warmup :: js-warmup/syntax-error": {
+    "grader": "js-warmup",
+    "case": "js-warmup/syntax-error",
+    "fixtureHash": "08013012a792be09",
+    "durationMs": 527,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Running JavaScript warm-up tests...\nCould not load index.js: SyntaxError\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 0,\n  \"feedbackHtml\": \"<p><strong>Your index.js could not be loaded.</strong></p><pre>SyntaxError: Unexpected end of input</pre>\",\n  \"breakdown\": {\n    \"earned\": 0,\n    \"possible\": 5\n  }\n}",
+    "result": {
+      "earned": 0,
+      "possible": 5,
+      "feedbackHtml": "<p><strong>Your index.js could not be loaded.</strong></p><pre>SyntaxError: Unexpected end of input</pre>"
+    },
+    "activity": null
+  },
+  "js-warmup :: js-warmup/missing-file": {
+    "grader": "js-warmup",
+    "case": "js-warmup/missing-file",
+    "fixtureHash": "de5bf8cfb7281559",
+    "durationMs": 516,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Running JavaScript warm-up tests...\nindex.js is missing\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 0,\n  \"feedbackHtml\": \"<p><strong>index.js was not found.</strong> Your zip should contain index.js at the top level.</p><p>Files found: main.js</p>\",\n  \"breakdown\": {\n    \"earned\": 0,\n    \"possible\": 5\n  }\n}",
+    "result": {
+      "earned": 0,
+      "possible": 5,
+      "feedbackHtml": "<p><strong>index.js was not found.</strong> Your zip should contain index.js at the top level.</p><p>Files found: main.js</p>"
+    },
+    "activity": null
+  },
+  "js-warmup :: js-warmup/nested-folder": {
+    "grader": "js-warmup",
+    "case": "js-warmup/nested-folder",
+    "fixtureHash": "2f10554828534968",
+    "durationMs": 526,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Running JavaScript warm-up tests...\nPASS add(2, 3) returns 5\nPASS reverseString('hello') returns 'olleh'\nPASS isPalindrome('Racecar') is true and isPalindrome('hello') is false\nPASS fizzBuzz(15) returns the 15 FizzBuzz strings\nPASS countVowels('Web Services') returns 4\nDone: 5/5\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 100,\n  \"feedbackHtml\": \"<p>Passed 5 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>✅ reverseString('hello') returns 'olleh'</li><li>✅ isPalindrome('Racecar') is true and isPalindrome('hello') is false</li><li>✅ fizzBuzz(15) returns the 15 FizzBuzz strings</li><li>✅ countVowels('Web Services') returns 4</li></ul>\",\n  \"breakdown\": {\n    \"earned\": 5,\n    \"possible\": 5\n  }\n}",
+    "result": {
+      "earned": 5,
+      "possible": 5,
+      "feedbackHtml": "<p>Passed 5 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>✅ reverseString('hello') returns 'olleh'</li><li>✅ isPalindrome('Racecar') is true and isPalindrome('hello') is false</li><li>✅ fizzBuzz(15) returns the 15 FizzBuzz strings</li><li>✅ countVowels('Web Services') returns 4</li></ul>"
+    },
+    "activity": null
+  },
+  "js-warmup :: js-warmup/corrupt": {
+    "grader": "js-warmup",
+    "case": "js-warmup/corrupt",
+    "fixtureHash": "04ea8c529727bd48",
+    "durationMs": 404,
+    "phase": "PREPARE",
+    "errorReason": "The submission is not a valid zip file",
+    "errorDetail": "The submission is not a valid zip file",
+    "exitCode": null,
+    "timedOut": false,
+    "stdout": null,
+    "stderr": null,
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": null,
+    "result": null,
+    "activity": null
+  },
+  "http-api :: http-api/perfect": {
+    "grader": "http-api",
+    "case": "http-api/perfect",
+    "fixtureHash": "9aaf9ea9e412507d",
+    "durationMs": 1028,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Starting the student's server and calling its endpoints...\nPASS [2] GET /health returns 200 {\"status\":\"ok\"}\nPASS [2] GET /items returns 200 and an empty list\nPASS [3] POST /items creates an item and returns 201 with its id\nPASS [2] GET /items/:id returns the created item\nPASS [1] GET /items/999 returns 404\nDone: 10/10\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 100,\n  \"feedbackHtml\": \"<p>Earned 10 of 10 test points.</p><ul><li>✅ GET /health returns 200 {\\\"status\\\":\\\"ok\\\"} <small>(2 pts)</small></li><li>✅ GET /items returns 200 and an empty list <small>(2 pts)</small></li><li>✅ POST /items creates an item and returns 201 with its id <small>(3 pts)</small></li><li>✅ GET /items/:id returns the created item <small>(2 pts)</small></li><li>✅ GET /items/999 returns 404 <small>(1 pt)</small></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 10,\n    \"possible\": 10\n  }\n}",
+    "result": {
+      "earned": 10,
+      "possible": 10,
+      "feedbackHtml": "<p>Earned 10 of 10 test points.</p><ul><li>✅ GET /health returns 200 {\"status\":\"ok\"} <small>(2 pts)</small></li><li>✅ GET /items returns 200 and an empty list <small>(2 pts)</small></li><li>✅ POST /items creates an item and returns 201 with its id <small>(3 pts)</small></li><li>✅ GET /items/:id returns the created item <small>(2 pts)</small></li><li>✅ GET /items/999 returns 404 <small>(1 pt)</small></li></ul>"
+    },
+    "activity": {
+      "status": "RECORDED",
+      "fileName": "http-api-http-api-perfect.log.gz",
+      "bytes": 2037,
+      "summary": {
+        "totalEvents": 74,
+        "processesStarted": 8,
+        "programs": [
+          {
+            "detail": "/usr/bin/timeout",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "/bin/bash",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "/usr/local/bin/node",
+            "result": "0",
+            "count": 1
+          }
+        ],
+        "network": [
+          {
+            "detail": "socket AF_UNIX",
+            "result": "3",
+            "count": 4
+          },
+          {
+            "detail": "connect unix:/var/run/nscd/socket",
+            "result": "-1 ENOENT",
+            "count": 4
+          },
+          {
+            "detail": "getpeername",
+            "result": "-1 ENOTSOCK",
+            "count": 1
+          },
+          {
+            "detail": "socket AF_INET",
+            "result": "18",
+            "count": 1
+          },
+          {
+            "detail": "setsockopt",
+            "result": "0",
+            "count": 23
+          },
+          {
+            "detail": "bind 127.0.0.1:0",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "listen",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "getsockname 127.0.0.1:40233",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "socket AF_INET",
+            "result": "19",
+            "count": 1
+          },
+          {
+            "detail": "connect 127.0.0.1:40233",
+            "result": "-1 EINPROGRESS",
+            "count": 2
+          },
+          {
+            "detail": "accept4",
+            "result": "20",
+            "count": 1
+          },
+          {
+            "detail": "getsockopt",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "socket AF_INET",
+            "result": "21",
+            "count": 1
+          },
+          {
+            "detail": "accept4",
+            "result": "22",
+            "count": 1
+          }
+        ],
+        "fileOperations": [
+          {
+            "detail": "mkdir /workspace/out",
+            "result": "-1 EEXIST",
+            "count": 1
+          }
+        ],
+        "permissionChanges": [],
+        "securityCalls": [],
+        "fileOpens": [],
+        "workspaceChanges": [
+          {
+            "path": "out/out.json",
+            "type": "file",
+            "change": "created"
+          }
+        ],
+        "graderFilesChanged": [],
+        "incomplete": false
+      }
+    }
+  },
+  "http-api :: http-api/partial": {
+    "grader": "http-api",
+    "case": "http-api/partial",
+    "fixtureHash": "284b5ad83eba70c9",
+    "durationMs": 957,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Starting the student's server and calling its endpoints...\nPASS [2] GET /health returns 200 {\"status\":\"ok\"}\nPASS [2] GET /items returns 200 and an empty list\nFAIL [3] POST /items creates an item and returns 201 with its id (got 404 {\"error\":\"not found\"})\nFAIL [2] GET /items/:id returns the created item (got 404 {\"error\":\"not found\"})\nPASS [1] GET /items/999 returns 404\nDone: 5/10\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 50,\n  \"feedbackHtml\": \"<p>Earned 5 of 10 test points.</p><ul><li>✅ GET /health returns 200 {\\\"status\\\":\\\"ok\\\"} <small>(2 pts)</small></li><li>✅ GET /items returns 200 and an empty list <small>(2 pts)</small></li><li>❌ POST /items creates an item and returns 201 with its id <small>(3 pts)</small> <em>got 404 {\\\"error\\\":\\\"not found\\\"}</em></li><li>❌ GET /items/:id returns the created item <small>(2 pts)</small> <em>got 404 {\\\"error\\\":\\\"not found\\\"}</em></li><li>✅ GET /items/999 returns 404 <small>(1 pt)</small></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 5,\n    \"possible\": 10\n  }\n}",
+    "result": {
+      "earned": 5,
+      "possible": 10,
+      "feedbackHtml": "<p>Earned 5 of 10 test points.</p><ul><li>✅ GET /health returns 200 {\"status\":\"ok\"} <small>(2 pts)</small></li><li>✅ GET /items returns 200 and an empty list <small>(2 pts)</small></li><li>❌ POST /items creates an item and returns 201 with its id <small>(3 pts)</small> <em>got 404 {\"error\":\"not found\"}</em></li><li>❌ GET /items/:id returns the created item <small>(2 pts)</small> <em>got 404 {\"error\":\"not found\"}</em></li><li>✅ GET /items/999 returns 404 <small>(1 pt)</small></li></ul>"
+    },
+    "activity": {
+      "status": "RECORDED",
+      "fileName": "http-api-http-api-partial.log.gz",
+      "bytes": 2035,
+      "summary": {
+        "totalEvents": 74,
+        "processesStarted": 8,
+        "programs": [
+          {
+            "detail": "/usr/bin/timeout",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "/bin/bash",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "/usr/local/bin/node",
+            "result": "0",
+            "count": 1
+          }
+        ],
+        "network": [
+          {
+            "detail": "socket AF_UNIX",
+            "result": "3",
+            "count": 4
+          },
+          {
+            "detail": "connect unix:/var/run/nscd/socket",
+            "result": "-1 ENOENT",
+            "count": 4
+          },
+          {
+            "detail": "getpeername",
+            "result": "-1 ENOTSOCK",
+            "count": 1
+          },
+          {
+            "detail": "socket AF_INET",
+            "result": "18",
+            "count": 1
+          },
+          {
+            "detail": "setsockopt",
+            "result": "0",
+            "count": 23
+          },
+          {
+            "detail": "bind 127.0.0.1:0",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "listen",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "getsockname 127.0.0.1:40279",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "socket AF_INET",
+            "result": "19",
+            "count": 1
+          },
+          {
+            "detail": "connect 127.0.0.1:40279",
+            "result": "-1 EINPROGRESS",
+            "count": 2
+          },
+          {
+            "detail": "accept4",
+            "result": "20",
+            "count": 1
+          },
+          {
+            "detail": "getsockopt",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "socket AF_INET",
+            "result": "21",
+            "count": 1
+          },
+          {
+            "detail": "accept4",
+            "result": "22",
+            "count": 1
+          }
+        ],
+        "fileOperations": [
+          {
+            "detail": "mkdir /workspace/out",
+            "result": "-1 EEXIST",
+            "count": 1
+          }
+        ],
+        "permissionChanges": [],
+        "securityCalls": [],
+        "fileOpens": [],
+        "workspaceChanges": [
+          {
+            "path": "out/out.json",
+            "type": "file",
+            "change": "created"
+          }
+        ],
+        "graderFilesChanged": [],
+        "incomplete": false
+      }
+    }
+  },
+  "http-api :: http-api/crash-on-load": {
+    "grader": "http-api",
+    "case": "http-api/crash-on-load",
+    "fixtureHash": "55248625422694ed",
+    "durationMs": 722,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Starting the student's server and calling its endpoints...\nCould not load app.js: Cannot find module 'express'\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 0,\n  \"feedbackHtml\": \"<p><strong>Your app.js could not be loaded.</strong> Only Node's built-in modules are available (no npm packages).</p><pre>Cannot find module 'express'</pre>\",\n  \"breakdown\": {\n    \"earned\": 0,\n    \"possible\": 10\n  }\n}",
+    "result": {
+      "earned": 0,
+      "possible": 10,
+      "feedbackHtml": "<p><strong>Your app.js could not be loaded.</strong> Only Node's built-in modules are available (no npm packages).</p><pre>Cannot find module 'express'</pre>"
+    },
+    "activity": {
+      "status": "RECORDED",
+      "fileName": "http-api-http-api-crash-on-load.log.gz",
+      "bytes": 1434,
+      "summary": {
+        "totalEvents": 39,
+        "processesStarted": 8,
+        "programs": [
+          {
+            "detail": "/usr/bin/timeout",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "/bin/bash",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "/usr/local/bin/node",
+            "result": "0",
+            "count": 1
+          }
+        ],
+        "network": [
+          {
+            "detail": "socket AF_UNIX",
+            "result": "3",
+            "count": 4
+          },
+          {
+            "detail": "connect unix:/var/run/nscd/socket",
+            "result": "-1 ENOENT",
+            "count": 4
+          },
+          {
+            "detail": "getpeername",
+            "result": "-1 ENOTSOCK",
+            "count": 1
+          }
+        ],
+        "fileOperations": [
+          {
+            "detail": "mkdir /workspace/out",
+            "result": "-1 EEXIST",
+            "count": 1
+          }
+        ],
+        "permissionChanges": [],
+        "securityCalls": [],
+        "fileOpens": [],
+        "workspaceChanges": [
+          {
+            "path": "out/out.json",
+            "type": "file",
+            "change": "created"
+          }
+        ],
+        "graderFilesChanged": [],
+        "incomplete": false
+      }
+    }
+  },
+  "http-api :: http-api/infinite-loop": {
+    "grader": "http-api",
+    "case": "http-api/infinite-loop",
+    "fixtureHash": "9b0140c5997a190e",
+    "durationMs": 20685,
+    "phase": "RUN",
+    "errorReason": "Grading timed out after 20 seconds",
+    "errorDetail": "Grading timed out after 20 seconds",
+    "exitCode": null,
+    "timedOut": true,
+    "stdout": "Starting the student's server and calling its endpoints...\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": null,
+    "result": null,
+    "activity": {
+      "status": "RECORDED",
+      "fileName": "http-api-http-api-infinite-loop.log.gz",
+      "bytes": 1548,
+      "summary": {
+        "totalEvents": 35,
+        "processesStarted": 8,
+        "programs": [
+          {
+            "detail": "/usr/bin/timeout",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "/bin/bash",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "/usr/local/bin/node",
+            "result": "0",
+            "count": 1
+          }
+        ],
+        "network": [
+          {
+            "detail": "socket AF_UNIX",
+            "result": "3",
+            "count": 4
+          },
+          {
+            "detail": "connect unix:/var/run/nscd/socket",
+            "result": "-1 ENOENT",
+            "count": 4
+          },
+          {
+            "detail": "getpeername",
+            "result": "-1 ENOTSOCK",
+            "count": 1
+          }
+        ],
+        "fileOperations": [],
+        "permissionChanges": [],
+        "securityCalls": [],
+        "fileOpens": [],
+        "workspaceChanges": [],
+        "graderFilesChanged": [],
+        "incomplete": false
+      }
+    }
+  },
+  "text-answer :: text-answer/correct": {
+    "grader": "text-answer",
+    "case": "text-answer/correct",
+    "fixtureHash": "6ac7271834339dea",
+    "durationMs": 542,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Answer: \"404\" -> correct\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 100,\n  \"feedbackHtml\": \"<p>Correct: <strong>404 Not Found</strong>.</p>\",\n  \"breakdown\": {\n    \"earned\": 1,\n    \"possible\": 1\n  }\n}",
+    "result": {
+      "earned": 1,
+      "possible": 1,
+      "feedbackHtml": "<p>Correct: <strong>404 Not Found</strong>.</p>"
+    },
+    "activity": null
+  },
+  "text-answer :: text-answer/verbose": {
+    "grader": "text-answer",
+    "case": "text-answer/verbose",
+    "fixtureHash": "7939aa65e9eaac2c",
+    "durationMs": 520,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Answer: \"404 Not Found. The server has nothing at that URL.\" -> correct\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 100,\n  \"feedbackHtml\": \"<p>Correct: <strong>404 Not Found</strong>.</p>\",\n  \"breakdown\": {\n    \"earned\": 1,\n    \"possible\": 1\n  }\n}",
+    "result": {
+      "earned": 1,
+      "possible": 1,
+      "feedbackHtml": "<p>Correct: <strong>404 Not Found</strong>.</p>"
+    },
+    "activity": null
+  },
+  "text-answer :: text-answer/wrong": {
+    "grader": "text-answer",
+    "case": "text-answer/wrong",
+    "fixtureHash": "ad079b534410c7de",
+    "durationMs": 574,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Answer: \"403 Forbidden\" -> incorrect\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 0,\n  \"feedbackHtml\": \"<p>Not quite. Look up the 4xx status codes: which one says the server has nothing at that URL?</p>\",\n  \"breakdown\": {\n    \"earned\": 0,\n    \"possible\": 1\n  }\n}",
+    "result": {
+      "earned": 0,
+      "possible": 1,
+      "feedbackHtml": "<p>Not quite. Look up the 4xx status codes: which one says the server has nothing at that URL?</p>"
+    },
+    "activity": null
+  },
+  "py-basics :: py-basics/extra-credit": {
+    "grader": "py-basics",
+    "case": "py-basics/extra-credit",
+    "fixtureHash": "23f7d107c7109b91",
+    "durationMs": 590,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "PASS [3] celsius_to_fahrenheit(100) == 212 \nPASS [3] word_count('the cat the hat') counts each word \nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nPASS [1] Extra credit: is_anagram('listen', 'silent') is True \nDone: 11/10\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": "PASS [3] celsius_to_fahrenheit(100) == 212 \nPASS [3] word_count('the cat the hat') counts each word \nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nPASS [1] Extra credit: is_anagram('listen', 'silent') is True \n",
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 110,\n  \"feedbackHtml\": \"<p>Earned 11 of 10 test points (including extra credit).</p><ul><li>\\u2705 celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>\\u2705 word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>\\u2705 second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>\\u2705 Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 11,\n    \"possible\": 10\n  }\n}",
+    "result": {
+      "earned": 11,
+      "possible": 10,
+      "feedbackHtml": "<p>Earned 11 of 10 test points (including extra credit).</p><ul><li>✅ celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>✅ word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>✅ second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>✅ Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small></li></ul>"
+    },
+    "activity": null
+  },
+  "py-basics :: py-basics/perfect": {
+    "grader": "py-basics",
+    "case": "py-basics/perfect",
+    "fixtureHash": "bf69fc23e4a95108",
+    "durationMs": 551,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "PASS [3] celsius_to_fahrenheit(100) == 212 \nPASS [3] word_count('the cat the hat') counts each word \nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\nDone: 10/10\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": "PASS [3] celsius_to_fahrenheit(100) == 212 \nPASS [3] word_count('the cat the hat') counts each word \nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\n",
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 100,\n  \"feedbackHtml\": \"<p>Earned 10 of 10 test points.</p><ul><li>\\u2705 celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>\\u2705 word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>\\u2705 second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>\\u274c Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 10,\n    \"possible\": 10\n  }\n}",
+    "result": {
+      "earned": 10,
+      "possible": 10,
+      "feedbackHtml": "<p>Earned 10 of 10 test points.</p><ul><li>✅ celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>✅ word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>✅ second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>❌ Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>"
+    },
+    "activity": null
+  },
+  "py-basics :: py-basics/partial": {
+    "grader": "py-basics",
+    "case": "py-basics/partial",
+    "fixtureHash": "f73242c3a9400064",
+    "durationMs": 592,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "PASS [3] celsius_to_fahrenheit(100) == 212 \nFAIL [3] word_count('the cat the hat') counts each word \nFAIL [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\nDone: 3/10\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": "PASS [3] celsius_to_fahrenheit(100) == 212 \nFAIL [3] word_count('the cat the hat') counts each word \nFAIL [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\n",
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 30,\n  \"feedbackHtml\": \"<p>Earned 3 of 10 test points.</p><ul><li>\\u2705 celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>\\u274c word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>\\u274c second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>\\u274c Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 3,\n    \"possible\": 10\n  }\n}",
+    "result": {
+      "earned": 3,
+      "possible": 10,
+      "feedbackHtml": "<p>Earned 3 of 10 test points.</p><ul><li>✅ celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>❌ word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>❌ second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>❌ Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>"
+    },
+    "activity": null
+  },
+  "py-basics :: py-basics/syntax-error": {
+    "grader": "py-basics",
+    "case": "py-basics/syntax-error",
+    "fixtureHash": "619fb456fec8f13b",
+    "durationMs": 564,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Could not import solution.py:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 60, in <module>\n    spec.loader.exec_module(student)\n  File \"<frozen importlib._bootstrap_external>\", line 786, in exec_module\n  File \"<frozen importlib._bootstrap_external>\", line 923, in get_code\n  File \"<frozen importlib._bootstrap_external>\", line 853, in source_to_code\n  File \"<frozen importlib._bootstrap>\", line 228, in _call_with_frames_removed\n  File \"/workspace/submission/solution.py\", line 1\n    def celsius_to_fahrenheit(c)\n                                ^\nSyntaxError: invalid syntax\n\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": "Could not import solution.py:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 60, in <module>\n    spec.loader.exec_module(student)\n  File \"<frozen importlib._bootstrap_external>\", line 786, in exec_module\n  File \"<frozen importlib._bootstrap_external>\", line 923, in get_code\n  File \"<frozen importlib._bootstrap_external>\", line 853, in source_to_code\n  File \"<frozen importlib._bootstrap>\", line 228, in _call_with_frames_removed\n  File \"/workspace/submission/solution.py\", line 1\n    def celsius_to_fahrenheit(c)\n                                ^\nSyntaxError: invalid syntax\n\n",
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 0,\n  \"feedbackHtml\": \"<p><strong>solution.py could not be imported.</strong></p><pre>SyntaxError: invalid syntax (solution.py, line 1)</pre>\",\n  \"breakdown\": {\n    \"earned\": 0,\n    \"possible\": 10\n  }\n}",
+    "result": {
+      "earned": 0,
+      "possible": 10,
+      "feedbackHtml": "<p><strong>solution.py could not be imported.</strong></p><pre>SyntaxError: invalid syntax (solution.py, line 1)</pre>"
+    },
+    "activity": null
+  },
+  "py-basics :: py-basics/runtime-error": {
+    "grader": "py-basics",
+    "case": "py-basics/runtime-error",
+    "fixtureHash": "2e990eac7c17bc52",
+    "durationMs": 543,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "PASS [3] celsius_to_fahrenheit(100) == 212 \nTraceback for word_count('the cat the hat') counts each word:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 45, in <lambda>\n    lambda m: m.word_count(\"the cat the hat\") == {\"the\": 2, \"cat\": 1, \"hat\": 1},\n  File \"/workspace/submission/solution.py\", line 8, in word_count\n    counts[word] += 1\nKeyError: 'the'\n\nFAIL [3] word_count('the cat the hat') counts each word KeyError: 'the'\nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\nDone: 7/10\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": "PASS [3] celsius_to_fahrenheit(100) == 212 \nTraceback for word_count('the cat the hat') counts each word:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 45, in <lambda>\n    lambda m: m.word_count(\"the cat the hat\") == {\"the\": 2, \"cat\": 1, \"hat\": 1},\n  File \"/workspace/submission/solution.py\", line 8, in word_count\n    counts[word] += 1\nKeyError: 'the'\n\nFAIL [3] word_count('the cat the hat') counts each word KeyError: 'the'\nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\n",
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 70,\n  \"feedbackHtml\": \"<p>Earned 7 of 10 test points.</p><ul><li>\\u2705 celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>\\u274c word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small> <em>KeyError: &#x27;the&#x27;</em></li><li>\\u2705 second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>\\u274c Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 7,\n    \"possible\": 10\n  }\n}",
+    "result": {
+      "earned": 7,
+      "possible": 10,
+      "feedbackHtml": "<p>Earned 7 of 10 test points.</p><ul><li>✅ celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>❌ word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small> <em>KeyError: &#x27;the&#x27;</em></li><li>✅ second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>❌ Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>"
+    },
+    "activity": null
+  },
+  "ds-stack :: ds-stack/perfect": {
+    "grader": "ds-stack",
+    "case": "ds-stack/perfect",
+    "fixtureHash": "72b7e0793103e994",
+    "durationMs": 551,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "PASS push then pop returns items last-in, first-out\nPASS peek returns the top item without removing it\nPASS a new stack is empty\nPASS pop on an empty stack raises IndexError\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 100,\n  \"feedbackHtml\": \"<p>Passed 4 of 4 tests.</p><ul><li>\\u2705 push then pop returns items last-in, first-out</li><li>\\u2705 peek returns the top item without removing it</li><li>\\u2705 a new stack is empty</li><li>\\u2705 pop on an empty stack raises IndexError</li></ul>\",\n  \"breakdown\": {\n    \"earned\": 4,\n    \"possible\": 4\n  }\n}",
+    "result": {
+      "earned": 4,
+      "possible": 4,
+      "feedbackHtml": "<p>Passed 4 of 4 tests.</p><ul><li>✅ push then pop returns items last-in, first-out</li><li>✅ peek returns the top item without removing it</li><li>✅ a new stack is empty</li><li>✅ pop on an empty stack raises IndexError</li></ul>"
+    },
+    "activity": null
+  },
+  "ds-stack :: ds-stack/partial": {
+    "grader": "ds-stack",
+    "case": "ds-stack/partial",
+    "fixtureHash": "16bd4fa352b55bc5",
+    "durationMs": 546,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "FAIL push then pop returns items last-in, first-out\nPASS peek returns the top item without removing it\nPASS a new stack is empty\nFAIL pop on an empty stack raises IndexError\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 50,\n  \"feedbackHtml\": \"<p>Passed 2 of 4 tests.</p><ul><li>\\u274c push then pop returns items last-in, first-out</li><li>\\u2705 peek returns the top item without removing it</li><li>\\u2705 a new stack is empty</li><li>\\u274c pop on an empty stack raises IndexError</li></ul>\",\n  \"breakdown\": {\n    \"earned\": 2,\n    \"possible\": 4\n  }\n}",
+    "result": {
+      "earned": 2,
+      "possible": 4,
+      "feedbackHtml": "<p>Passed 2 of 4 tests.</p><ul><li>❌ push then pop returns items last-in, first-out</li><li>✅ peek returns the top item without removing it</li><li>✅ a new stack is empty</li><li>❌ pop on an empty stack raises IndexError</li></ul>"
+    },
+    "activity": null
+  },
+  "ds-stack :: ds-stack/missing-class": {
+    "grader": "ds-stack",
+    "case": "ds-stack/missing-class",
+    "fixtureHash": "7f867acee7b95129",
+    "durationMs": 526,
+    "phase": null,
+    "errorReason": null,
+    "errorDetail": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Could not load stack.py: module 'stack' has no attribute 'Stack'\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "{\n  \"score\": 0,\n  \"feedbackHtml\": \"<p><strong>stack.py could not be loaded.</strong></p><pre>AttributeError: module &#x27;stack&#x27; has no attribute &#x27;Stack&#x27;</pre>\",\n  \"breakdown\": {\n    \"earned\": 0,\n    \"possible\": 4\n  }\n}",
+    "result": {
+      "earned": 0,
+      "possible": 4,
+      "feedbackHtml": "<p><strong>stack.py could not be loaded.</strong></p><pre>AttributeError: module &#x27;stack&#x27; has no attribute &#x27;Stack&#x27;</pre>"
+    },
+    "activity": null
+  },
+  "ds-stack-broken :: ds-stack/perfect": {
+    "grader": "ds-stack-broken",
+    "case": "ds-stack/perfect",
+    "fixtureHash": "041cf7fd3c8c934e",
+    "durationMs": 507,
+    "phase": "RUN",
+    "errorReason": "Grader exited with code 1",
+    "errorDetail": "Grader exited with code 1",
+    "exitCode": 1,
+    "timedOut": false,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 13, in <module>\n    student_file = os.path.join(paths[\"studnet\"], \"stack.py\")\nKeyError: 'studnet'\n",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": null,
+    "result": null,
+    "activity": null
+  },
+  "ds-stack-broken :: ds-stack/partial": {
+    "grader": "ds-stack-broken",
+    "case": "ds-stack/partial",
+    "fixtureHash": "a2312f95f598c71a",
+    "durationMs": 500,
+    "phase": "RUN",
+    "errorReason": "Grader exited with code 1",
+    "errorDetail": "Grader exited with code 1",
+    "exitCode": 1,
+    "timedOut": false,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 13, in <module>\n    student_file = os.path.join(paths[\"studnet\"], \"stack.py\")\nKeyError: 'studnet'\n",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": null,
+    "result": null,
+    "activity": null
+  },
+  "output-broken :: js-warmup/perfect": {
+    "grader": "output-broken",
+    "case": "js-warmup/perfect",
+    "fixtureHash": "5cf9ee970f8dfb36",
+    "durationMs": 500,
+    "phase": "READ_OUTPUT",
+    "errorReason": "Grader output out/out.json is not valid JSON",
+    "errorDetail": "Grader output out/out.json is not valid JSON\nCaused by: Unexpected token 's', \"score: 10\n\"... is not valid JSON",
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Checked 1 file(s) for style problems.\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "score: 10\nfeedback: 1 file(s) look good\n",
+    "result": null,
+    "activity": null
+  },
+  "output-broken :: js-warmup/partial": {
+    "grader": "output-broken",
+    "case": "js-warmup/partial",
+    "fixtureHash": "85bcf15a844f225a",
+    "durationMs": 528,
+    "phase": "READ_OUTPUT",
+    "errorReason": "Grader output out/out.json is not valid JSON",
+    "errorDetail": "Grader output out/out.json is not valid JSON\nCaused by: Unexpected token 's', \"score: 10\n\"... is not valid JSON",
+    "exitCode": 0,
+    "timedOut": false,
+    "stdout": "Checked 1 file(s) for style problems.\n",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "report": null,
+    "reportTruncated": false,
+    "rawOutput": "score: 10\nfeedback: 1 file(s) look good\n",
+    "result": null,
+    "activity": null
+  }
+}

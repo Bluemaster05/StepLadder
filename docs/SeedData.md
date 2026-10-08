@@ -1,0 +1,233 @@
+# Seed Data
+
+The dev database seed creates teachers, courses, students, assignments and graded work,
+so every screen and grading case can be tried without setting anything up by hand. This
+page says how to seed, and **which account to log in as to see each case**.
+
+Every account's password is **`password`**.
+
+## Seeding
+
+Run these from `server/`. Each one wipes the dev database and seeds it again:
+
+| Command | Profile |
+| --- | --- |
+| `yarn db:seed:fresh` | `medium` (the default), or whatever `SEED_PROFILE` in `.env` says |
+| `yarn db:seed:fresh:small` | `small` |
+| `yarn db:seed:fresh:medium` | `medium` |
+| `yarn db:seed:fresh:large` | `large` |
+
+You can also set `SEED_PROFILE=small|medium|large` in `server/.env` and use
+`yarn db:seed:fresh` or `yarn db:seed`.
+
+| Profile | What you get | Use it for |
+| --- | --- | --- |
+| `small` | Dakota's **Web Services** course with 6 students and a TA, plus an empty and a minimal course. Every grading case appears at least once. | Quick resets, demos of one feature |
+| `medium` | `small`, plus three more teachers (Rivera, Chen, Okafor), a teacher with no courses, a past semester, a future semester, about 36 users and 9 courses. | Everyday development (default) |
+| `large` | `medium`, plus 150 generated students (`student001@` to `student150@`) spread across every current course, and 9 extra past-semester courses with randomized work. About 186 users, 18 courses and 1,700 submissions. | Long lists, rosters, dashboards, performance |
+
+The large profile's random work is the same every time you seed: it uses a fixed seed.
+
+### Grading without Docker
+
+Seeded submissions already have their results: scores, feedback, stdout/stderr, reports,
+activity logs and the full grading-run history. **You don't need the worker, Redis or
+Docker to see them.** These results are real: they were produced by running each
+grader and submission through the app's grading container (see
+[Changing the fixtures](#changing-the-fixtures)).
+
+The grader and submission zips are also written to storage, so live actions work too:
+re-running a failed submission, downloading files, or submitting new work (these need
+the worker and Docker, as usual).
+
+### Files the seed writes
+
+- `server/storage/gradingfiles/seed-*.zip`, `storage/submissions/seed-*.zip` and
+  `storage/activity-logs/seed-*.log.gz` back the seeded steps, submissions and runs.
+  Re-seeding deletes the old `seed-*` files first. Your own uploads are left alone.
+- `server/storage/seed-zips/` has every grader and student upload as a plain zip (or
+  `.txt` for text answers), ready to upload by hand:
+  - `graders/<grader>.zip`: upload as a step's grading file
+  - `submissions/<grader>/<case>.zip` or `.txt`: submit as a student
+
+  `yarn seed:zips` rebuilds this folder without touching the database.
+
+## Accounts
+
+### Staff
+
+| Account | Role | Courses |
+| --- | --- | --- |
+| `platformadmin@example.com` | Platform admin | None. Sees everything and edits the app-default grader config and platform limits. |
+| `dakota@example.com` | Teacher | Web Services (Fall 2026), Web Services (Fall 2025, past), Empty Course, Minimal Course |
+| `rivera@example.com` | Teacher *(medium+)* | Intro to Programming, Data Structures |
+| `chen@example.com` | Teacher *(medium+)* | Software Engineering, Senior Project (Winter 2027, future) |
+| `okafor@example.com` | Teacher *(medium+)* | Database Systems (set up, nothing published yet) |
+| `newteacher@example.com` | Teacher *(medium+)* | None: the empty state for a brand-new teacher |
+
+### Students and TAs
+
+TA is a per-course role: the same account can be a TA in one course and a student in
+another.
+
+| Account | Profile | Courses (role) | What it shows |
+| --- | --- | --- | --- |
+| `student@example.com` | small | Web Services | Part-way through: improved from 6 to 10 on the warm-up, waiting on a reflection grade and a check-off |
+| `ta@example.com` | small | Web Services (**TA**), Intro to Programming (student) | TA view and check-off queue; also a student elsewhere |
+| `alice@example.com` | small | Web Services, Intro to Programming | Top student: full marks, 110% extra credit capped to 10/10, check-offs approved and pending |
+| `ben@example.com` | small | Web Services, Software Engineering | Partial credit and retries; **out of attempts** on the warm-up; below the minimum score on Function Drills |
+| `carla@example.com` | small | Web Services | Failing work: syntax error, wrong file name, crash on load, wrong answers; **just meets the minimum score** on Function Drills |
+| `dev@example.com` | small | Web Services | **Grading errors**: a corrupt zip (then a good resubmission), and a server that never starts (**timeout**) |
+| `emma@example.com` | small | Web Services | Enrolled but has not started anything |
+| `frank@example.com` | medium | Web Services, Software Engineering | Mostly waiting on staff: check-offs and a design doc awaiting review |
+| `grace@example.com` | medium | Web Services | Steady full marks |
+| `henry@example.com` | medium | Web Services | Reflection hand-graded **6/10**, so the next sequential step stays locked |
+| `isla@example.com` | medium | Web Services | Only read the intro step |
+| `jack@example.com` | medium | Web Services | Has not started |
+| `olivia@`, `peter@`, `quinn@example.com` | medium | Web Services Fall 2025 (past) | A finished past semester |
+| `kai@example.com` | medium | Intro to Programming, Data Structures | Error, then **re-run by the teacher** to a full score |
+| `lena@example.com` | medium | Data Structures (**TA**), Intro to Programming (student) | Partial credit (3 then 7 of 10) as a student; TA in another course |
+| `mason@example.com` | medium | Intro to Programming, Data Structures | Syntax error then perfect; a re-run to 10/20, then a perfect resubmission |
+| `nora@example.com` | medium | Intro to Programming, Data Structures | Stacks Lab **error still waiting for a re-run** (the fixed grader gives 20/20) |
+| `omar@example.com` | medium | Intro to Programming | One syntax error, 0 points |
+| `priya@example.com` | medium | Intro to Programming | Has not started |
+| `sam@example.com` | medium | Data Structures, Software Engineering | Stacks Lab **error still waiting for a re-run** (the fixed grader gives 10/20) |
+| `tara@example.com` | medium | Data Structures | Missing class (0), then partial credit (10/20) |
+| `wes@example.com` | medium | Intro to Programming (**TA**), Software Engineering (**TA**) | TA in two courses, not a student anywhere |
+| `rosa@example.com` | medium | Software Engineering, Senior Project | Everything approved; style check **output error**; enrolled in a future course |
+| `uma@example.com` | medium | Software Engineering, Senior Project | Design doc graded **14/20**, resubmitted and awaiting review |
+| `victor@example.com` | medium | Software Engineering | Check-off waiting; wrong file graded **0** with "please resubmit" |
+| `xavier@`, `yara@`, `zane@example.com` | medium | Database Systems | Enrolled in a course with only hidden drafts and an assignment with no steps |
+| `student001@` … `student150@example.com` | large | Spread across courses | Random but realistic work, for volume |
+
+## Where to find each case
+
+### Autograding results
+
+| Case | Log in as | Where |
+| --- | --- | --- |
+| Full score | `alice`, `grace` | Web Services → JavaScript Warm-up / REST API Basics |
+| Partial credit | `ben` (6/10, 10/20), `lena` (3, then 7 of 10), `tara` (10/20) | Warm-up, REST API Basics, Python Basics, Stacks Lab |
+| Zero, student code crashed | `carla` (syntax error; `express` not installed), `omar` | Warm-up, REST API Basics, Python Basics |
+| Zero, wrong file name in the zip | `carla` (`main.js` instead of `index.js`) | Warm-up |
+| Score above the step's points, capped | `alice` (grader reports 11, step is worth 10) | Intro to Programming → Python Basics |
+| Submission zipped inside a folder (unwrapped) | `dev`, 2nd attempt | Warm-up |
+| Plain-text answer, right and wrong | `alice`, `ben`, `carla` | Warm-up → step 3 |
+| Grader report file (staff only) | `rivera` | Python Basics runs (the "Python grader (report)" config) |
+| Activity log (staff only) | `dakota` | REST API Basics runs (the "Web API grader" config) |
+
+### Grading errors
+
+| Error | Phase | Log in as | Where |
+| --- | --- | --- | --- |
+| "The submission is not a valid zip file" | PREPARE | `dev` / `dakota` | Warm-up, attempt 1 |
+| "Grading timed out after 20 seconds" | RUN | `dev` / `dakota` | REST API Basics |
+| "Grader exited with code 1" (teacher's grader bug) | RUN | `nora`, `sam` / `rivera` | Data Structures → Stacks Lab |
+| "Grader output out/out.json is not valid JSON" | READ_OUTPUT | `rosa`, `uma` / `chen` | Software Engineering → Code Style Check |
+| Teacher never uploaded a grader: submitting is refused | n/a | `alice` (or anyone in Intro) | Intro to Programming → Loops Practice |
+
+### Grading-run history
+
+| Case | Log in as | Where |
+| --- | --- | --- |
+| Error, then re-run by the teacher (run 1 SUBMISSION error, run 2 REGRADE graded) | `rivera` (or `kai`, `mason`) | Stacks Lab. Run 1 used the old, broken grader file, so it is flagged as run with an older grader. |
+| Errors still waiting for a re-run | `rivera` | Stacks Lab: Nora and Sam. Re-run them and the fixed grader passes them (needs the worker and Docker). |
+| A timeout to re-run | `dakota` | REST API Basics: Dev. Re-running it times out again after 20 seconds. |
+
+### Manual grading and check-offs
+
+| Case | Log in as | Where |
+| --- | --- | --- |
+| Check-off awaiting review (TA queue) | `ta`, `dakota` | Web Services → Checkoff Lab, REST API Basics step 3 |
+| Check-off approved, by a TA or by the teacher | `alice` | Checkoff Lab steps 1 and 2 |
+| Rich-text, plain-text and file-upload check-offs | `alice`, `ben`, `student` | Checkoff Lab (one step of each type) |
+| Hand-graded below full points (step stays incomplete) | `henry` (6/10), `uma` (14/20), `victor` (0/20) | REST API Basics step 2; Team Charter step 2 |
+| Re-submitted after a low grade, awaiting review | `uma` | Software Engineering → Team Charter step 2 |
+| TA review queue across two courses | `wes` | Intro to Programming, Software Engineering |
+
+### Steps, progression and attempts
+
+| Case | Log in as | Where |
+| --- | --- | --- |
+| "Read only" step with nothing to submit (mark done) | `alice`, `isla` | Warm-up step 1, Function Drills step 2, Python Basics step 1 |
+| Sequential: next step locked until this one is complete | `ben`, `henry` | REST API Basics, Checkoff Lab |
+| Free order: any step, any order | anyone | JavaScript Warm-up, Python Basics |
+| Out of attempts | `ben` (3 of 3), `carla` (2 of 2 on the quiz) | Warm-up steps 2 and 3 |
+| Unlimited attempts | `ben` | REST API Basics step 1 |
+| Minimum score not met, attempt left | `ben` (2/10, needs 6) | Web Services → Function Drills |
+| Minimum score met exactly | `carla` (6/10) | Function Drills |
+| Rich-text (TipTap) step instructions | anyone | REST API Basics step 2, Python Basics step 1 |
+| Step with a smaller upload limit (5 MB) | `alice` | Checkoff Lab step 3 |
+
+### Courses and assignments
+
+| Case | Log in as | Where |
+| --- | --- | --- |
+| Hidden (draft) assignment: teacher sees it, students don't | `dakota` vs `student` | Web Services → Final Project (draft) |
+| Past due vs due soon vs no due date | anyone in Web Services | Warm-up (3 weeks ago), REST API Basics (in 5 days), Database Systems → Course Overview |
+| Course with no members | `dakota` | Empty Course |
+| Course with only a title (no semester, year or number) | `dakota` | Minimal Course |
+| Past semester | `dakota`, `olivia` | Web Services, Fall 2025 |
+| Future semester, nothing published | `chen`, `rosa` | Senior Project, Winter 2027 |
+| Published assignment with no steps | `xavier` / `okafor` | Database Systems → Course Overview |
+| Teacher with no courses | `newteacher` | n/a |
+| Cross-teacher student (two teachers' courses) | `alice`, `ben`, `sam` | n/a |
+| Grader configs owned by a teacher | `dakota` (Web API grader), `rivera` (Python grader) | Grader config settings |
+
+## Try it live
+
+These need the API, the worker, Redis and Docker running.
+
+1. **Re-run errors after a grader fix.** Log in as `rivera` and re-run Nora's and Sam's
+   Stacks Lab submissions (or use "re-run failed"). They grade 20/20 and 10/20.
+2. **Fix a broken grader.** Log in as `chen`, replace Code Style Check's grading file with
+   `storage/seed-zips/graders/js-warmup.zip`, then re-run Rosa's and Uma's submissions.
+3. **Upload a missing grader.** Log in as `rivera` and give Intro to Programming → Loops
+   Practice the grader `graders/py-basics.zip`. Then submit
+   `submissions/py-basics/partial.zip` as `priya`.
+4. **Submit any case yourself.** As `emma`, upload anything from
+   `storage/seed-zips/submissions/js-warmup/` to the warm-up (e.g. `corrupt.zip` for an
+   unpacking error) or `http-api/infinite-loop.zip` to REST API Basics for a timeout.
+
+## The fixtures
+
+Everything lives in `server/seed-data/`:
+
+```
+seed-data/
+  graders/<grader>/          grader source, zipped per step
+  submissions/<group>/<case>/  student files, zipped per submission
+  recorded/results.json      what each (grader, case) pair did when run for real
+  recorded/activity/         activity logs from those runs
+```
+
+| Grader | Config | Checks | Cases (tests passed) |
+| --- | --- | --- | --- |
+| `js-warmup` | App default | Five functions in `index.js`, one test each | perfect (5/5), partial (3/5), mostly-wrong (1/5), syntax-error (0), missing-file (0), nested-folder (5/5), corrupt (unpack error) |
+| `http-api` | Web API grader (20 s, activity log) | `app.js` handler served on localhost; weighted endpoint tests | perfect (10/10), partial (5/10), crash-on-load (0), infinite-loop (timeout) |
+| `text-answer` | App default | Plain-text answer contains 404 | correct, verbose (correct), wrong |
+| `py-basics` | Python grader (report) | Weighted tests on `solution.py` plus 1 extra-credit point | extra-credit (11/10, capped), perfect, partial (3/10), syntax-error (0), runtime-error (7/10) |
+| `ds-stack` | Python grader (report) | `Stack` class | perfect (4/4), partial (2/4), missing-class (0) |
+| `ds-stack-broken` | Python grader (report) | Same, with a typo | always exits 1 |
+| `output-broken` | App default | Writes plain text to `out/out.json` | always an output error |
+
+The `manual/` cases (`project-site`, `design-doc`) are uploads for check-offs and hand
+grading; nothing grades them automatically.
+
+Seed graders write `breakdown: { earned, possible }` to `out.json` next to `score`, so
+the seeder can rescale a recorded result to any step's points. The app ignores the
+extra field.
+
+### Changing the fixtures
+
+1. Edit or add files under `seed-data/graders/` or `seed-data/submissions/`. Register new
+   ones in `server/src/seeders/support/fixtures.ts` (`GRADERS`, `CASES`, and `RECORDINGS`
+   for each grader and case pair the seed uses).
+2. Run `yarn seed:record` (needs Docker). This grades every recording in the real
+   grading container and rewrites `seed-data/recorded/`. To record only some, pass part
+   of the key: `yarn seed:record http-api`.
+3. Commit `seed-data/recorded/` along with your changes. `src/seeders/support/fixtures.spec.ts`
+   fails if a recording is missing or was made from older files.
+
+Who gets what lives in `server/src/seeders/scenarios/`: `webServices.ts` (small and up),
+`otherTeachers.ts` (medium and up) and `filler.ts` (large).

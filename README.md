@@ -32,6 +32,8 @@
      yarn db:seed:fresh
      ```
 
+     This uses the `medium` profile. Use `yarn db:seed:fresh:small` or `yarn db:seed:fresh:large` for less or more data. Every account's password is `password`. [docs/SeedData.md](docs/SeedData.md) lists the accounts and which one to log in as for each case.
+
    - **Fresh DB without seed data:**
 
      ```bash
