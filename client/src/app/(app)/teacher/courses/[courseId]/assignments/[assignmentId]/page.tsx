@@ -78,6 +78,7 @@ function TeacherAssignmentPageContent() {
       onToggleStep={(step) => toggleStep(step, true)}
       submission={submission}
       onGradeStep={handleGradeStep}
+      graderHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
       gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
       gradeOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grade-overview` : undefined}
       isPublishing={isPublishing}

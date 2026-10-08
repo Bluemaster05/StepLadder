@@ -6,9 +6,11 @@ import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 export interface AssignmentHeaderProps {
   title: string;
   completedStepsCount?: number;
-  totalStepsCount: number;
+  totalStepsCount?: number;
   /** When true, displays "{totalStepsCount} total steps" instead of completion progress. */
   showTotalOnly?: boolean;
+  /** When true, hides the step count display completely. */
+  hideStepsCount?: boolean;
   /** Role-specific controls rendered before the steps counter (teacher only). */
   controls?: ReactNode;
   /** Total points earned by the student, if applicable. */
@@ -22,10 +24,30 @@ export function AssignmentHeader({
   completedStepsCount,
   totalStepsCount,
   showTotalOnly = false,
+  hideStepsCount = false,
   controls,
   pointsEarned,
   totalPoints,
 }: AssignmentHeaderProps) {
+  const renderStepsCount = () => {
+    if (hideStepsCount) return null;
+    if (pointsEarned !== undefined && totalPoints !== undefined) {
+      return (
+        <span className={styles.stepsCountText}>
+          {`${pointsEarned}/${totalPoints} ${totalPoints === 1 ? 'point' : 'points'}`}
+        </span>
+      );
+    }
+    if (!showTotalOnly && completedStepsCount !== undefined && totalStepsCount !== undefined) {
+      return (
+        <span className={styles.stepsCountText}>
+          {`${completedStepsCount}/${totalStepsCount} steps complete`}
+        </span>
+      );
+    }
+    return null;
+  };
+
   return (
     <div className={styles.titleWrapper}>
       <div className={styles.titleRow}>
@@ -41,14 +63,7 @@ export function AssignmentHeader({
 
         <div className={styles.titleMetaRight}>
           {controls}
-
-          <span className={styles.stepsCountText}>
-            {showTotalOnly
-              ? `${totalStepsCount} ${totalStepsCount === 1 ? 'total step' : 'total steps'}`
-              : pointsEarned !== undefined && totalPoints !== undefined
-              ? `${pointsEarned}/${totalPoints} ${totalPoints === 1 ? 'point' : 'points'}`
-              : `${completedStepsCount ?? 0}/${totalStepsCount} steps complete`}
-          </span>
+          {renderStepsCount()}
         </div>
       </div>
     </div>

@@ -14,7 +14,9 @@ import {
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface TaAssignmentViewProps extends BaseAssignmentViewProps {
-  onGradeStep: (step: StepDisplayItem) => void;
+  onGradeStep?: (step: StepDisplayItem) => void;
+  /** Link to this assignment's unified grader page. */
+  graderHref?: string;
   /** Link to this assignment's grading runs, if there is one. */
   gradingRunsHref?: string;
   /** Link to this assignment's grade overview page. */
@@ -28,7 +30,8 @@ export function TaAssignmentView({
   expandedStepIds,
   onToggleStep,
   submission,
-  onGradeStep,
+  onGradeStep: _onGradeStep,
+  graderHref,
   gradingRunsHref,
   gradeOverviewHref,
 }: TaAssignmentViewProps) {
@@ -36,10 +39,17 @@ export function TaAssignmentView({
     <div className={styles.assignmentContainer}>
       <AssignmentHeader
         title={assignment?.title ?? 'Assignment'}
-        totalStepsCount={steps.length}
-        showTotalOnly={true}
         controls={
           <div className={styles.taControls}>
+            {graderHref && (
+              <Link
+                href={graderHref}
+                className={styles.gradingRunsLink}
+                title="Grade assignment submissions"
+              >
+                Grader
+              </Link>
+            )}
             {gradingRunsHref && (
               <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
                 Grading runs
@@ -54,43 +64,6 @@ export function TaAssignmentView({
                 Grade Overview
               </Link>
             )}
-            <span
-              className={`${styles.publicationBadge} ${
-                assignment?.visableToStudents ? styles.publicationBadgePublished : ''
-              }`}
-            >
-              {assignment?.visableToStudents ? (
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              ) : (
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              )}
-              <span>{assignment?.visableToStudents ? 'Published' : 'Unpublished'}</span>
-            </span>
           </div>
         }
       />
@@ -112,7 +85,6 @@ export function TaAssignmentView({
               allowExpandWhenLocked={true}
               isDimmed={false}
               onToggle={() => onToggleStep(step)}
-              headerActions={<StepGradeButton step={step} onGrade={() => onGradeStep(step)} />}
             >
               <StepInstructions step={step} />
               <StepSubmissionArea step={step} submission={submission} />

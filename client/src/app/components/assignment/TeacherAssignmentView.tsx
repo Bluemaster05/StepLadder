@@ -25,8 +25,6 @@ import {
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
-  onGradeStep: (step: StepDisplayItem) => void;
-
   // Publishing
   isPublishing: boolean;
   onTogglePublish: () => void;
@@ -48,11 +46,16 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   onOpenCreateStep: () => void;
   createStepModal: ReactNode;
 
+  /** Link to this assignment's unified grader page. */
+  graderHref?: string;
+
   /** Link to this assignment's grading runs, if there is one. */
   gradingRunsHref?: string;
 
   /** Link to this assignment's grade overview page. */
   gradeOverviewHref?: string;
+
+  onGradeStep?: (step: StepDisplayItem) => void;
 
   /** Grader config choices for autograded steps being edited. */
   graderConfigOptions?: GraderConfigOption[];
@@ -67,7 +70,7 @@ export function TeacherAssignmentView({
   expandedStepIds,
   onToggleStep,
   submission,
-  onGradeStep,
+  onGradeStep: _onGradeStep,
   isPublishing,
   onTogglePublish,
   isEditMode,
@@ -83,6 +86,7 @@ export function TeacherAssignmentView({
   deletingStepId,
   onOpenCreateStep,
   createStepModal,
+  graderHref,
   gradingRunsHref,
   gradeOverviewHref,
   graderConfigOptions,
@@ -113,10 +117,17 @@ export function TeacherAssignmentView({
     <div className={styles.assignmentContainer}>
       <AssignmentHeader
         title={assignment?.title ?? 'Assignment'}
-        totalStepsCount={steps.length}
-        showTotalOnly={true}
         controls={
           <>
+            {graderHref && (
+              <Link
+                href={graderHref}
+                className={styles.gradingRunsLink}
+                title="Grade assignment submissions"
+              >
+                Grader
+              </Link>
+            )}
             {gradingRunsHref && (
               <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
                 Grading runs
@@ -132,11 +143,7 @@ export function TeacherAssignmentView({
               </Link>
             )}
             <TeacherAssignmentControls
-              assignmentTitle={assignment?.title}
-              isPublished={assignment?.visableToStudents}
-              isPublishing={isPublishing}
               isEditMode={isEditMode}
-              onTogglePublish={onTogglePublish}
               onToggleEditMode={onToggleEditMode}
             />
           </>
@@ -161,9 +168,6 @@ export function TeacherAssignmentView({
                 allowExpandWhenLocked={true}
                 isDimmed={false}
                 onToggle={() => onToggleStep(step)}
-                headerActions={
-                  <StepGradeButton step={step} onGrade={() => onGradeStep(step)} />
-                }
               >
                 {isEditMode ? (
                   <StepEditForm
