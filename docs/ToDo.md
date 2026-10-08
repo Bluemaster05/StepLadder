@@ -15,6 +15,9 @@
 
 -- light mode color fix (shinny)
 -- edit mode for each step
+-- "Progress Overview" RENAME for grade overview INSIDE assignment page, "Grade Overview" for ALL grade/students inside student (shinny)
+-- viewing students - change header to be "All Students" w/ class name as subtext (shinny)
+-- viewing individual grades should be INSIDE the students (shinny)
 -- change dashboard view for ta and teacher
 -- get rid of the no submission required box
 -- submitting step for grading behavior weird
