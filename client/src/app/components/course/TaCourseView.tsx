@@ -35,11 +35,24 @@ export function TaCourseView({
         <p className={styles.courseSubtitle}>{sequenceSubtitle}</p>
       </div>
 
-      {/* TA Summary Card: Needs Grading */}
+      {/* TA Summary Cards */}
       <div
         className={styles.teacherGrid}
-        style={{ gridTemplateColumns: 'minmax(0, 320px)', marginBottom: '32px' }}
+        style={{ marginBottom: '32px' }}
       >
+        <Link
+          href={`/ta/courses/${courseId}/students`}
+          className={`${styles.teacherCard} ${styles.studentsSummaryCard}`}
+          aria-label="View enrolled students"
+        >
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardTitle}>Students</h2>
+          </div>
+          <div className={styles.summaryCardFooter}>
+            <span>View course roster &amp; grades</span>
+          </div>
+        </Link>
+
         <div className={`${styles.teacherCard} ${styles.gradingCard}`}>
           <h2 className={styles.cardTitle}>Needs grading</h2>
           <div className={styles.gradingCount}>{needsGradingCount}</div>

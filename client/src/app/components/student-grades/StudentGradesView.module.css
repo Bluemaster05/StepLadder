@@ -1,0 +1,15 @@
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-subtext, #a2a2a2);
+  text-decoration: none;
+  margin-bottom: 24px;
+  transition: color 0.15s ease;
+}
+
+.backLink:hover {
+  color: var(--color-text, #f8f4f4);
+}

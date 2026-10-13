@@ -216,6 +216,17 @@
   border-color: var(--color-hover-border);
 }
 
+.studentCardClickable {
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+}
+
+.studentCardClickable:hover {
+  border-color: var(--color-hover-border);
+  background-color: var(--color-hover-bg, rgba(255, 255, 255, 0.04));
+}
+
 .studentCardLeft {
   display: flex;
   align-items: center;
@@ -236,6 +247,23 @@
   font-weight: 500;
   color: var(--color-text);
   line-height: 1.2;
+}
+
+.studentNameLink {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text);
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  display: inline-block;
+  transition: color 0.15s ease, text-decoration 0.15s ease;
+}
+
+.studentNameLink:hover {
+  color: var(--color-accent, #3b82f6);
+  text-decoration: underline;
 }
 
 .studentEmail {

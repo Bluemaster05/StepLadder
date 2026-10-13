@@ -2,21 +2,24 @@
 
 import { useEffect, useState, useMemo, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { StudentMemberItem, StudentRoleFilter } from "./types";
 import styles from "@/app/(app)/teacher/courses/[courseId]/students/students.module.css";
 
 export interface TeacherStudentsViewProps {
+  rolePrefix?: "teacher" | "ta";
   courseId: number;
   courseTitle: string;
   sequenceSubtitle: string;
   students: StudentMemberItem[];
   loading: boolean;
-  onOpenAddStudents: () => void;
-  onToggleTaRole: (student: StudentMemberItem) => void;
-  addStudentsModal: ReactNode;
+  onOpenAddStudents?: () => void;
+  onToggleTaRole?: (student: StudentMemberItem) => void;
+  addStudentsModal?: ReactNode;
 }
 
 export function TeacherStudentsView({
+  rolePrefix = "teacher",
   courseId,
   courseTitle,
   sequenceSubtitle,
@@ -26,6 +29,7 @@ export function TeacherStudentsView({
   onToggleTaRole,
   addStudentsModal,
 }: TeacherStudentsViewProps) {
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<StudentRoleFilter>("all");
 
@@ -47,7 +51,7 @@ export function TeacherStudentsView({
   function handleToggleTaRole(student: StudentMemberItem) {
     setActiveMenuStudentId(null);
     setMenuPosition(null);
-    onToggleTaRole(student);
+    onToggleTaRole?.(student);
   }
 
   // Filtered students list based on search and role filter
@@ -84,7 +88,7 @@ export function TeacherStudentsView({
     <div className={styles.container}>
       {/* Back Link to Course */}
       <Link
-        href={`/teacher/courses/${courseId}`}
+        href={`/${rolePrefix}/courses/${courseId}`}
         className={styles.backLink}
         aria-label="Back to course dashboard"
       >
@@ -143,29 +147,31 @@ export function TeacherStudentsView({
           </div>
         </div>
 
-        <div className={styles.toolbarRight}>
-          <button
-            type="button"
-            className={styles.addStudentsButton}
-            onClick={onOpenAddStudents}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+        {rolePrefix === "teacher" && onOpenAddStudents && (
+          <div className={styles.toolbarRight}>
+            <button
+              type="button"
+              className={styles.addStudentsButton}
+              onClick={onOpenAddStudents}
             >
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            <span>Add students</span>
-          </button>
-        </div>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>Add students</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Filter Tabs */}
@@ -215,66 +221,106 @@ export function TeacherStudentsView({
         </div>
       ) : (
         <div className={styles.studentsList}>
-          {filteredStudents.map((student) => (
-            <div key={student.id} className={styles.studentCard}>
-              <div className={styles.studentCardLeft}>
-                <div className={styles.studentInfo}>
-                  <span className={styles.studentName}>{student.name}</span>
-                  <span className={styles.studentEmail}>{student.email}</span>
+          {filteredStudents.map((student) => {
+            const isTa = student.role === "ta";
+            const targetStudentId = student.userId || student.id;
+            const gradesHref = `/${rolePrefix}/courses/${courseId}/students/${targetStudentId}/grades`;
+
+            return (
+              <div
+                key={student.id}
+                className={`${styles.studentCard} ${!isTa ? styles.studentCardClickable : ""}`}
+                onClick={
+                  !isTa
+                    ? (e) => {
+                        // Do not trigger card navigation if clicking the 3-dot options menu
+                        const target = e.target as HTMLElement | null;
+                        if (
+                          target?.closest(`.${styles.menuButton}`) ||
+                          target?.closest(`.${styles.menuDropdown}`)
+                        ) {
+                          return;
+                        }
+                        router.push(gradesHref);
+                      }
+                    : undefined
+                }
+              >
+                <div className={styles.studentCardLeft}>
+                  <div className={styles.studentInfo}>
+                    {!isTa ? (
+                      <Link
+                        href={gradesHref}
+                        className={styles.studentNameLink}
+                        title={`View ${student.name}'s grade overview`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                        }}
+                      >
+                        {student.name}
+                      </Link>
+                    ) : (
+                      <span className={styles.studentName}>{student.name}</span>
+                    )}
+                    <span className={styles.studentEmail}>{student.email}</span>
+                  </div>
+                </div>
+
+                <div className={styles.studentCardRight}>
+                  <div className={styles.studentRoleRow}>
+                    <span
+                      className={`${styles.roleDot} ${
+                        student.role === "ta"
+                          ? styles.roleDotTa
+                          : styles.roleDotStudent
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>[{student.role}]</span>
+                  </div>
+
+                  {/* 3-Dot Options Button (only for teachers) */}
+                  {rolePrefix === "teacher" && onToggleTaRole && (
+                    <button
+                      type="button"
+                      className={styles.menuButton}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (activeMenuStudentId === student.id) {
+                          setActiveMenuStudentId(null);
+                          setMenuPosition(null);
+                        } else {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const leftPos = Math.min(
+                            rect.right - 220,
+                            window.innerWidth - 240
+                          );
+                          setActiveMenuStudentId(student.id);
+                          setMenuPosition({
+                            top: rect.bottom + 6,
+                            left: Math.max(leftPos, 16),
+                          });
+                        }
+                      }}
+                      aria-label={`Options for ${student.name}`}
+                    >
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                      >
+                        <circle cx="12" cy="5" r="2" />
+                        <circle cx="12" cy="12" r="2" />
+                        <circle cx="12" cy="19" r="2" />
+                      </svg>
+                    </button>
+                  )}
                 </div>
               </div>
-
-              <div className={styles.studentCardRight}>
-                <div className={styles.studentRoleRow}>
-                  <span
-                    className={`${styles.roleDot} ${
-                      student.role === "ta"
-                        ? styles.roleDotTa
-                        : styles.roleDotStudent
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>[{student.role}]</span>
-                </div>
-
-                {/* 3-Dot Options Button */}
-                <button
-                  type="button"
-                  className={styles.menuButton}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (activeMenuStudentId === student.id) {
-                      setActiveMenuStudentId(null);
-                      setMenuPosition(null);
-                    } else {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const leftPos = Math.min(
-                        rect.right - 220,
-                        window.innerWidth - 240
-                      );
-                      setActiveMenuStudentId(student.id);
-                      setMenuPosition({
-                        top: rect.bottom + 6,
-                        left: Math.max(leftPos, 16),
-                      });
-                    }
-                  }}
-                  aria-label={`Options for ${student.name}`}
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <circle cx="12" cy="5" r="2" />
-                    <circle cx="12" cy="12" r="2" />
-                    <circle cx="12" cy="19" r="2" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

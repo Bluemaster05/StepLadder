@@ -190,16 +190,36 @@ export function AppShell({
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
                 {pathname.includes("/students") ? (
-                  <>
-                    <Link
-                      href={`/${roleFromPath}/courses/${activeCourseId}`}
-                      className={styles.breadcrumbLink}
-                    >
-                      {currentCourse?.title ?? "Course"}
-                    </Link>
-                    <span className={styles.breadcrumbSeparator}> &gt; </span>
-                    <span className={styles.breadcrumbCurrent}>Students</span>
-                  </>
+                  pathname.includes("/grades") ? (
+                    <>
+                      <Link
+                        href={`/${roleFromPath}/courses/${activeCourseId}`}
+                        className={styles.breadcrumbLink}
+                      >
+                        {currentCourse?.title ?? "Course"}
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <Link
+                        href={`/${roleFromPath}/courses/${activeCourseId}/students`}
+                        className={styles.breadcrumbLink}
+                      >
+                        Students
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbCurrent}>Grade Overview</span>
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        href={`/${roleFromPath}/courses/${activeCourseId}`}
+                        className={styles.breadcrumbLink}
+                      >
+                        {currentCourse?.title ?? "Course"}
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbCurrent}>Students</span>
+                    </>
+                  )
                 ) : (
                   <span className={styles.breadcrumbCurrent}>
                     {currentCourse?.title ?? "Course"}

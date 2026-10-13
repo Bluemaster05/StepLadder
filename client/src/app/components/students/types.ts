@@ -30,7 +30,7 @@ export function toStudentMemberItem(m: MembershipResponseDto): StudentMemberItem
     m.role === "TEACHING_ASSISTANT" ? "ta" : "student";
   return {
     id: m.id,
-    userId: m.user?.id ?? 0,
+    userId: m.user?.id ?? m.id,
     name: formattedName,
     email,
     role: roleType,
