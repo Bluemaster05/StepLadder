@@ -1,6 +1,7 @@
 
 ## Project Walkthrough Notes & Changes to Make
 
+- **deploy to virtual machine!**
 
 - be able to create a course
 - point value system inside step creation modal - make clearer
