@@ -508,7 +508,7 @@ describe('GraderConfigsController (e2e)', () => {
       await send(student, 'post', `/api/submissions/${submission.id}/regrade`)
     ).expect(403);
     await (
-      await send(student, 'post', '/api/grading-runs/rerun-failed', { stepId })
+      await send(student, 'post', '/api/grading-runs/rerun-latest', { stepId })
     ).expect(403);
     await (
       await send(ta, 'post', `/api/submissions/${submission.id}/regrade`)

@@ -9,8 +9,12 @@ import path from 'path';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
-import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
+import {
+  FINAL_GRADING_STATUSES,
+  GradingStatusEnum,
+} from '../submissions/enums/gradingStatus.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Submission } from '../submissions/entities/submission.entity';
 import { SubmissionsService } from '../submissions/submissions.service';
 import { GradingQueueService } from '../submissions/grading-queue.service';
@@ -33,7 +37,8 @@ import {
   GradingRunListItemDto,
   GradingRunListResponseDto,
   GradingRunsSummaryDto,
-  RerunFailedResponseDto,
+  RerunRunResponseDto,
+  RerunLatestResponseDto,
 } from './dto/grading-run.dto';
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -375,7 +380,13 @@ export class GradingRunsService {
     const run = await this.em.findOneOrFail(
       GradingRun,
       { id: runId },
-      { populate: ['requestedBy', 'submission.solution.step.submissionType'] },
+      {
+        populate: [
+          'requestedBy',
+          'submission.solution.step.submissionType',
+          'submission.solution.step.gradingType',
+        ],
+      },
     );
     const submission = run.submission;
     const submissionType = submission.solution.step.submissionType.type;
@@ -432,9 +443,9 @@ export class GradingRunsService {
           ? (run.configSnapshot ?? null)
           : null,
       canRerun:
-        run.status === GradingStatusEnum.ERROR &&
-        submission.status === GradingStatusEnum.ERROR &&
-        siblings[0]?.id === run.id,
+        submission.solution.step.gradingType.type ===
+          GradingTypeEnum.AUTOGRADE &&
+        FINAL_GRADING_STATUSES.includes(submission.status),
       submissionRuns: siblings.map((s) => ({
         id: s.id,
         runNumber: s.runNumber,
@@ -525,11 +536,30 @@ export class GradingRunsService {
     };
   }
 
-  /** Queue every failed submission on a step for grading again, e.g. after fixing the grader. */
-  async rerunFailed(
+  /** Grade a run's submission again as a new run, e.g. after changing the grader. */
+  async rerunRun(
+    user: JwtPayload,
+    runId: number,
+  ): Promise<RerunRunResponseDto> {
+    const row = await this.findVisibleRun(user, runId);
+    const submission = await this.em.findOneOrFail(Submission, {
+      id: row.submission_id,
+    });
+    const run = await this.submissionsService.requeueSubmission(
+      submission,
+      user,
+    );
+    return { runId: run.id };
+  }
+
+  /**
+   * Queue each student's latest submission on a step for grading again, e.g. after
+   * fixing the grader, so everyone's score reflects it. Older attempts are left alone.
+   */
+  async rerunLatest(
     user: JwtPayload,
     stepId: number,
-  ): Promise<RerunFailedResponseDto> {
+  ): Promise<RerunLatestResponseDto> {
     await this.requireStaff(user);
     const access = this.accessWhere(user);
     const visible = await this.em.execute<{ id: number }[]>(
@@ -543,14 +573,28 @@ export class GradingRunsService {
       throw new NotFoundException(`Step with id ${stepId} not found`);
     }
 
-    const failed = await this.em.find(Submission, {
-      solution: { step: stepId },
-      status: GradingStatusEnum.ERROR,
-    });
-    const result: RerunFailedResponseDto = { requeued: 0, skipped: [] };
-    for (const submission of failed) {
+    // Whatever its status: a latest submission still being graded is reported as
+    // skipped rather than silently passed over
+    const latest = await this.em.execute<{ id: number }[]>(
+      `select distinct on (s."solution_id") s."id"
+        from "submission" s
+        join "solution" sol on sol."id" = s."solution_id"
+        where sol."step_id" = ?
+        order by s."solution_id", s."id" desc`,
+      [stepId],
+    );
+    const submissions =
+      latest.length === 0
+        ? []
+        : await this.em.find(
+            Submission,
+            { id: { $in: latest.map((row) => row.id) } },
+            { orderBy: { id: 'asc' } },
+          );
+    const result: RerunLatestResponseDto = { requeued: 0, skipped: [] };
+    for (const submission of submissions) {
       try {
-        await this.submissionsService.requeueFailedSubmission(submission, user);
+        await this.submissionsService.requeueSubmission(submission, user);
         result.requeued += 1;
       } catch (err) {
         result.skipped.push({

@@ -29,8 +29,9 @@ import {
   GradingRunDetailDto,
   GradingRunListResponseDto,
   GradingRunsSummaryDto,
-  RerunFailedDto,
-  RerunFailedResponseDto,
+  RerunRunResponseDto,
+  RerunLatestDto,
+  RerunLatestResponseDto,
 } from './dto/grading-run.dto';
 
 // Access is checked in the service: teachers and TAs see runs in their own courses only
@@ -81,20 +82,44 @@ export class GradingRunsController {
     return this.gradingRunsService.health(user, query);
   }
 
-  @Post('rerun-failed')
+  @Post('rerun-latest')
   @ApiOperation({
-    summary: 'Re-run grading for every failed submission on a step',
+    summary: "Re-run grading for each student's latest submission on a step",
     description:
-      'For after fixing a grader. Students are not charged extra attempts.',
+      "For after fixing or changing a grader, to bring everyone's score up to date. Uses the current grader; students are not charged extra attempts. Latest submissions still being graded are listed as skipped.",
   })
-  @ApiResponse({ status: 201, type: RerunFailedResponseDto })
+  @ApiResponse({ status: 201, type: RerunLatestResponseDto })
   @ApiResponse({ status: 403, type: ErrorResponseDto })
   @ApiResponse({ status: 404, type: ErrorResponseDto })
-  rerunFailed(
+  rerunLatest(
     @CurrentUser() user: JwtPayload,
-    @Body() body: RerunFailedDto,
-  ): Promise<RerunFailedResponseDto> {
-    return this.gradingRunsService.rerunFailed(user, body.stepId);
+    @Body() body: RerunLatestDto,
+  ): Promise<RerunLatestResponseDto> {
+    return this.gradingRunsService.rerunLatest(user, body.stepId);
+  }
+
+  @Post(':id/rerun')
+  @ApiOperation({
+    summary: "Grade this run's submission again with the current grader",
+    description:
+      'Creates a new run for the same submission. The student is not charged an extra attempt.',
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiResponse({ status: 201, type: RerunRunResponseDto })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  @ApiResponse({
+    status: 409,
+    description:
+      'The step is not autograded, or the submission is still being graded',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({ status: 503, type: ErrorResponseDto })
+  rerunRun(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<RerunRunResponseDto> {
+    return this.gradingRunsService.rerunRun(user, id);
   }
 
   @Get(':id')

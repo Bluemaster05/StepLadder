@@ -228,20 +228,25 @@ export class SubmissionsService {
   }
 
   /**
-   * Re-run the autograder for a submission whose grading failed.
+   * Re-run the autograder for a finished submission, e.g. after the grader changed.
    * The student's attempt count is not changed.
    */
   async regrade(id: number, user: JwtPayload) {
     const submission = await this.findOne(id, user);
-    await this.requeueFailedSubmission(submission, user);
+    await this.requeueSubmission(submission, user);
     return await this.findOne(submission.id, user);
   }
 
   /**
-   * Queue a new grading run for a submission whose grading failed. The caller must
-   * already have checked that `user` is staff for the submission's course.
+   * Queue a new grading run for a submission that is graded or whose grading failed,
+   * using the step's current grader. The student's attempt count is not changed, and
+   * the old grade stays until the new run replaces it. The caller must already have
+   * checked that `user` is staff for the submission's course.
    */
-  async requeueFailedSubmission(submission: Submission, user: JwtPayload) {
+  async requeueSubmission(
+    submission: Submission,
+    user: JwtPayload,
+  ): Promise<GradingRun> {
     await this.em.populate(submission, [
       'solution.step.gradingType',
       'solution.step.submissionType',
@@ -253,9 +258,9 @@ export class SubmissionsService {
         `Only submissions for autograded steps can be re-run`,
       );
     }
-    if (submission.status !== GradingStatusEnum.ERROR) {
+    if (!FINAL_GRADING_STATUSES.includes(submission.status)) {
       throw new ConflictException(
-        `Only submissions whose grading failed can be re-run (current status: ${submission.status})`,
+        `Only graded or failed submissions can be re-run (current status: ${submission.status})`,
       );
     }
 
@@ -266,28 +271,44 @@ export class SubmissionsService {
       gradingStartedAt: submission.gradingStartedAt,
       gradingFinishedAt: submission.gradingFinishedAt,
     };
-    wrap(submission).assign({
+    const queued = {
       status: GradingStatusEnum.QUEUED,
       gradingError: null,
       gradingQueuedAt: new Date(),
       gradingStartedAt: null,
       gradingFinishedAt: null,
-    });
-    const run = await createQueuedRun(
-      this.em,
-      submission,
-      GradingRunTriggerEnum.REGRADE,
-      { graderFileName: step.gradingFileName, requestedByUserId: user.id },
+    };
+    // Claim the submission in one statement, so two re-runs requested at the same time
+    // can't both queue it: only the first still finds it graded or failed
+    const claimed = await this.em.nativeUpdate(
+      Submission,
+      { id: submission.id, status: { $in: FINAL_GRADING_STATUSES } },
+      queued,
     );
-    await this.em.flush();
+    if (claimed === 0) {
+      throw new ConflictException(
+        'This submission was just queued for grading again by someone else',
+      );
+    }
+    wrap(submission).assign(queued);
 
+    let run: GradingRun | undefined;
     try {
+      run = await createQueuedRun(
+        this.em,
+        submission,
+        GradingRunTriggerEnum.REGRADE,
+        { graderFileName: step.gradingFileName, requestedByUserId: user.id },
+      );
+      await this.em.flush();
       await this.enqueueGrading(submission, step, run);
     } catch (err) {
       console.error('Failed to queue re-grade job:', err);
-      this.em.remove(run);
+      if (run) this.em.remove(run);
       wrap(submission).assign(previous);
       await this.em.flush();
+      // The claim was written outside the unit of work, so undo it the same way
+      await this.em.nativeUpdate(Submission, { id: submission.id }, previous);
       if (err instanceof ConflictException) {
         throw err;
       }
@@ -295,6 +316,7 @@ export class SubmissionsService {
         'Grading is currently unavailable. Please try again later.',
       );
     }
+    return run;
   }
 
   /**

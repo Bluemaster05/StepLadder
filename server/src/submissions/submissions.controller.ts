@@ -187,9 +187,9 @@ export class SubmissionsController {
 
   @Post(':id/regrade')
   @ApiOperation({
-    summary: 'Re-run the autograder for a submission whose grading failed',
+    summary: 'Re-run the autograder for a graded or failed submission',
     description:
-      'Only allowed when the status is ERROR. Queues a new grading job; the student is not charged another attempt.',
+      'Only allowed when the status is GRADED or ERROR. Queues a new grading job with the current grader; the student is not charged another attempt.',
   })
   @ApiResponse({
     status: 201,
@@ -215,7 +215,7 @@ export class SubmissionsController {
   @ApiResponse({
     status: 409,
     description:
-      'Conflict. The step is not autograded, or the submission is not in the ERROR status.',
+      'Conflict. The step is not autograded, or the submission is still being graded.',
     type: ErrorResponseDto,
   })
   @ApiResponse({

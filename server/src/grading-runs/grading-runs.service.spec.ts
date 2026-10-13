@@ -19,6 +19,7 @@ import { SubmissionsService } from '../submissions/submissions.service';
 import { GradingQueueService } from '../submissions/grading-queue.service';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/enums/role.enum';
@@ -83,7 +84,7 @@ describe('GradingRunsService', () => {
     execute: ReturnType<typeof vi.fn>;
   };
   let getWorkers: ReturnType<typeof vi.fn>;
-  let requeueFailedSubmission: ReturnType<typeof vi.fn>;
+  let requeueSubmission: ReturnType<typeof vi.fn>;
   let access: MockInstance<typeof fs.access>;
   let service: GradingRunsService;
 
@@ -104,10 +105,10 @@ describe('GradingRunsService', () => {
       execute: vi.fn().mockResolvedValue([]),
     });
     getWorkers = vi.fn().mockResolvedValue([{}, {}]);
-    requeueFailedSubmission = vi.fn().mockResolvedValue(undefined);
+    requeueSubmission = vi.fn().mockResolvedValue({ id: 77 });
     service = new GradingRunsService(
       asEntityManager(em),
-      stub<SubmissionsService>({ requeueFailedSubmission }),
+      stub<SubmissionsService>({ requeueSubmission }),
       stub<GradingQueueService>({
         queue: stub<GradingQueueService['queue']>({ getWorkers }),
       }),
@@ -470,7 +471,12 @@ describe('GradingRunsService', () => {
           id: 30,
           status: GradingStatusEnum.ERROR,
           content: '30_7_1.zip',
-          solution: { step: { submissionType: { type } } },
+          solution: {
+            step: {
+              submissionType: { type },
+              gradingType: { type: GradingTypeEnum.AUTOGRADE },
+            },
+          },
           ...submissionOverrides,
         }),
         ...overrides,
@@ -561,8 +567,6 @@ describe('GradingRunsService', () => {
         configSnapshot: null,
         graderFileAvailable: false,
         submissionFileAvailable: false,
-        // No sibling list means this is not the latest run
-        canRerun: false,
       });
     });
 
@@ -600,33 +604,48 @@ describe('GradingRunsService', () => {
       expect((await service.detail(teacher, 10)).submissionText).toBe('');
     });
 
-    it('only offers a rerun for the latest run of a still-failed submission', async () => {
-      em.find.mockResolvedValue(siblings(10));
+    it('offers a rerun for any run whose submission is finished on an autograded step', async () => {
+      const detailFor = async (
+        overrides: Partial<GradingRun>,
+        submissionOverrides: Partial<Submission>,
+      ) => {
+        em.execute.mockResolvedValueOnce([makeRow()]);
+        em.findOneOrFail.mockResolvedValueOnce(
+          makeRun(SubmissionTypeEnum.None, overrides, submissionOverrides),
+        );
+        return (await service.detail(teacher, 10)).canRerun;
+      };
+      // An older run of the submission still re-runs the submission
+      em.find.mockResolvedValue(siblings(11, 10));
 
-      em.execute.mockResolvedValueOnce([makeRow()]);
-      em.findOneOrFail.mockResolvedValueOnce(
-        makeRun(
-          SubmissionTypeEnum.None,
+      expect(await detailFor({}, { status: GradingStatusEnum.GRADED })).toBe(
+        true,
+      );
+      expect(
+        await detailFor(
+          { status: GradingStatusEnum.GRADED },
+          { status: GradingStatusEnum.ERROR },
+        ),
+      ).toBe(true);
+      expect(await detailFor({}, { status: GradingStatusEnum.QUEUED })).toBe(
+        false,
+      );
+      expect(await detailFor({}, { status: GradingStatusEnum.RUNNING })).toBe(
+        false,
+      );
+      const manualStep = {
+        submissionType: { type: SubmissionTypeEnum.None },
+        gradingType: { type: GradingTypeEnum.CHECKOFF },
+      };
+      expect(
+        await detailFor(
           {},
           {
             status: GradingStatusEnum.GRADED,
+            solution: stub<Submission['solution']>({ step: stub(manualStep) }),
           },
         ),
-      );
-      expect((await service.detail(teacher, 10)).canRerun).toBe(false);
-
-      em.execute.mockResolvedValueOnce([makeRow()]);
-      em.findOneOrFail.mockResolvedValueOnce(
-        makeRun(SubmissionTypeEnum.None, {
-          status: GradingStatusEnum.GRADED,
-        }),
-      );
-      expect((await service.detail(teacher, 10)).canRerun).toBe(false);
-
-      em.find.mockResolvedValue(siblings(11, 10));
-      em.execute.mockResolvedValueOnce([makeRow()]);
-      em.findOneOrFail.mockResolvedValueOnce(makeRun(SubmissionTypeEnum.None));
-      expect((await service.detail(teacher, 10)).canRerun).toBe(false);
+      ).toBe(false);
     });
   });
 
@@ -708,12 +727,36 @@ describe('GradingRunsService', () => {
     });
   });
 
-  describe('rerunFailed', () => {
-    const failed = (id: number) =>
-      Object.assign(new Submission(), { id, status: GradingStatusEnum.ERROR });
+  describe('rerunRun', () => {
+    it('404s a run the user cannot see', async () => {
+      await expect(service.rerunRun(teacher, 10)).rejects.toThrow(
+        new NotFoundException('Grading run with id 10 not found'),
+      );
+      expect(requeueSubmission).not.toHaveBeenCalled();
+    });
+
+    it("requeues the run's submission and returns the new run", async () => {
+      em.execute.mockResolvedValueOnce([makeRow()]);
+      const submission = Object.assign(new Submission(), {
+        id: 30,
+        status: GradingStatusEnum.GRADED,
+      });
+      em.findOneOrFail.mockResolvedValue(submission);
+
+      await expect(service.rerunRun(teacher, 10)).resolves.toEqual({
+        runId: 77,
+      });
+      expect(em.findOneOrFail).toHaveBeenCalledWith(Submission, { id: 30 });
+      expect(requeueSubmission).toHaveBeenCalledWith(submission, teacher);
+    });
+  });
+
+  describe('rerunLatest', () => {
+    const sub = (id: number, status = GradingStatusEnum.GRADED) =>
+      Object.assign(new Submission(), { id, status });
 
     it('404s a step outside the user’s courses', async () => {
-      await expect(service.rerunFailed(teacher, 3)).rejects.toThrow(
+      await expect(service.rerunLatest(teacher, 3)).rejects.toThrow(
         new NotFoundException('Step with id 3 not found'),
       );
       expect(executed(0).params).toEqual([
@@ -725,28 +768,50 @@ describe('GradingRunsService', () => {
       expect(em.find).not.toHaveBeenCalled();
     });
 
-    it('requeues each failed submission and reports the ones it skipped', async () => {
-      em.execute.mockResolvedValueOnce([{ id: 3 }]);
-      const subs = [failed(30), failed(31), failed(32)];
+    it("requeues each student's latest submission and reports the ones it skipped", async () => {
+      em.execute
+        .mockResolvedValueOnce([{ id: 3 }])
+        .mockResolvedValueOnce([{ id: 34 }, { id: 31 }, { id: 36 }]);
+      const subs = [sub(31), sub(34, GradingStatusEnum.QUEUED), sub(36)];
       em.find.mockResolvedValue(subs);
-      requeueFailedSubmission
-        .mockResolvedValueOnce(undefined)
-        .mockRejectedValueOnce(new Error('Step has no grading file'))
+      requeueSubmission
+        .mockResolvedValueOnce({ id: 1 })
+        .mockRejectedValueOnce(
+          new Error('Only graded or failed submissions can be re-run'),
+        )
         .mockRejectedValueOnce('queue down');
 
-      await expect(service.rerunFailed(admin, 3)).resolves.toEqual({
+      await expect(service.rerunLatest(admin, 3)).resolves.toEqual({
         requeued: 1,
         skipped: [
-          { submissionId: 31, reason: 'Step has no grading file' },
-          { submissionId: 32, reason: 'queue down' },
+          {
+            submissionId: 34,
+            reason: 'Only graded or failed submissions can be re-run',
+          },
+          { submissionId: 36, reason: 'queue down' },
         ],
       });
       expect(executed(0).params).toEqual([3]);
-      expect(em.find).toHaveBeenCalledWith(Submission, {
-        solution: { step: 3 },
-        status: GradingStatusEnum.ERROR,
+      const { sql, params } = executed(1);
+      expect(sql).toContain('distinct on (s."solution_id")');
+      expect(sql).toContain('order by s."solution_id", s."id" desc');
+      expect(params).toEqual([3]);
+      expect(em.find).toHaveBeenCalledWith(
+        Submission,
+        { id: { $in: [34, 31, 36] } },
+        { orderBy: { id: 'asc' } },
+      );
+      expect(requeueSubmission).toHaveBeenCalledWith(subs[0], admin);
+    });
+
+    it('queues nothing when the step has no submissions', async () => {
+      em.execute.mockResolvedValueOnce([{ id: 3 }]).mockResolvedValueOnce([]);
+
+      await expect(service.rerunLatest(admin, 3)).resolves.toEqual({
+        requeued: 0,
+        skipped: [],
       });
-      expect(requeueFailedSubmission).toHaveBeenCalledWith(subs[0], admin);
+      expect(em.find).not.toHaveBeenCalled();
     });
   });
 });

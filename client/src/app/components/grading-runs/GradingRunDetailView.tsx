@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import type { GradingRunDetailDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
@@ -49,6 +50,8 @@ export function GradingRunDetailView({
   activityFileUrl,
 }: GradingRunDetailViewProps) {
   const now = useNow(run !== null && isRunActive(run.status));
+  // UI-only: re-running a graded submission replaces its grade, so it asks first
+  const [confirmingRerun, setConfirmingRerun] = useState(false);
 
   const header = (
     <>
@@ -86,6 +89,8 @@ export function GradingRunDetailView({
   // Backfilled runs predate logging: no worker, no output, no grader version
   const hasNoRecordedOutput =
     !isRunActive(run.status) && run.workerId === null && run.stdout === null && run.stderr === null;
+  // The latest run's status is the submission's
+  const submissionGraded = run.submissionRuns[0]?.status === 'GRADED';
 
   return (
     <div className={styles.container}>
@@ -111,16 +116,34 @@ export function GradingRunDetailView({
           submission
         </span>
         <div className={styles.detailActions}>
-          {run.canRerun && (
-            <button
-              type="button"
-              className={`${styles.button} ${styles.buttonPrimary}`}
-              onClick={onRerun}
-              disabled={isRerunning}
-            >
-              {isRerunning ? 'Re-queuing...' : 'Re-run grading'}
-            </button>
-          )}
+          {run.canRerun &&
+            (confirmingRerun ? (
+              <>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonPrimary}`}
+                  onClick={() => {
+                    setConfirmingRerun(false);
+                    onRerun();
+                  }}
+                >
+                  Re-run and replace the grade
+                </button>
+                <button type="button" className={styles.button} onClick={() => setConfirmingRerun(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonPrimary}`}
+                onClick={submissionGraded ? () => setConfirmingRerun(true) : onRerun}
+                disabled={isRerunning}
+                title="Grade this submission again with the step's current grader. The student's attempts are not used up."
+              >
+                {isRerunning ? 'Re-queuing...' : 'Re-run grading'}
+              </button>
+            ))}
           {gradingPageHref && (
             <Link href={gradingPageHref} className={styles.button}>
               Open grading page

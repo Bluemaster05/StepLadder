@@ -13,6 +13,7 @@ type MockedMethods =
   | 'remove'
   | 'getReference'
   | 'count'
+  | 'nativeUpdate'
   | 'createQueryBuilder'
   | 'fork'
   | 'transactional';
@@ -32,6 +33,7 @@ export type MockEntityManager = {
  * - flush resolves to undefined
  * - create returns the data object it was given
  * - fork returns the same mock
+ * - nativeUpdate resolves to 1 (one row changed)
  * - transactional runs the callback with the mock
  */
 export function createMockEntityManager(): MockEntityManager {
@@ -46,6 +48,7 @@ export function createMockEntityManager(): MockEntityManager {
   em.remove = vi.fn(() => em);
   em.getReference = vi.fn((_entity: unknown, id: unknown) => ({ id }));
   em.count = vi.fn().mockResolvedValue(0);
+  em.nativeUpdate = vi.fn().mockResolvedValue(1);
   em.createQueryBuilder = vi.fn();
   em.fork = vi.fn(() => em);
   em.transactional = vi.fn(

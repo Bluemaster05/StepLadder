@@ -333,6 +333,10 @@ export class GradingWorker
             errorDetailOf(err),
           );
         }
+        // Its run will never be picked up, so don't leave it QUEUED forever
+        if (job?.data.runId && err instanceof StaleGradingJobError) {
+          void this.closeSkippedRun(job.data.runId, err.message);
+        }
       });
       this.worker.on('completed', (job) =>
         console.log(`Job ${job.id} completed`),
@@ -652,6 +656,28 @@ export class GradingWorker
         'Error evaluating step completion after grading error:',
         err,
       );
+    }
+  }
+
+  /**
+   * Close the run of a job that was skipped as stale, if it is still QUEUED. Runs that
+   * already finished, or that another job took over, are left as they are.
+   */
+  private async closeSkippedRun(runId: number, detail: string) {
+    try {
+      await this.entityManager.fork().nativeUpdate(
+        GradingRun,
+        { id: runId, status: GradingStatusEnum.QUEUED },
+        {
+          status: GradingStatusEnum.ERROR,
+          finishedAt: new Date(),
+          errorReason:
+            'This run was skipped because its submission had moved on',
+          errorDetail: detail,
+        },
+      );
+    } catch (err) {
+      console.error(`Failed to close skipped run ${runId}:`, err);
     }
   }
 

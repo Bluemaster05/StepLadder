@@ -546,8 +546,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Re-run the autograder for a submission whose grading failed
-         * @description Only allowed when the status is ERROR. Queues a new grading job; the student is not charged another attempt.
+         * Re-run the autograder for a graded or failed submission
+         * @description Only allowed when the status is GRADED or ERROR. Queues a new grading job with the current grader; the student is not charged another attempt.
          */
         post: operations["SubmissionsController_regrade"];
         delete?: never;
@@ -646,7 +646,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/grading-runs/rerun-failed": {
+    "/api/grading-runs/rerun-latest": {
         parameters: {
             query?: never;
             header?: never;
@@ -656,10 +656,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Re-run grading for every failed submission on a step
-         * @description For after fixing a grader. Students are not charged extra attempts.
+         * Re-run grading for each student's latest submission on a step
+         * @description For after fixing or changing a grader, to bring everyone's score up to date. Uses the current grader; students are not charged extra attempts. Latest submissions still being graded are listed as skipped.
          */
-        post: operations["GradingRunsController_rerunFailed"];
+        post: operations["GradingRunsController_rerunLatest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grading-runs/{id}/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grade this run's submission again with the current grader
+         * @description Creates a new run for the same submission. The student is not charged an extra attempt.
+         */
+        post: operations["GradingRunsController_rerunRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2226,9 +2246,9 @@ export interface components {
             /** Format: date-time */
             serverTime: string;
         };
-        RerunFailedDto: {
+        RerunLatestDto: {
             /**
-             * @description Re-run every submission on this step whose grading failed
+             * @description Step whose students' latest submissions to grade again
              * @example 2
              */
             stepId: number;
@@ -2237,10 +2257,14 @@ export interface components {
             submissionId: number;
             reason: string;
         };
-        RerunFailedResponseDto: {
+        RerunLatestResponseDto: {
             /** @description Submissions queued for grading again */
             requeued: number;
             skipped: components["schemas"]["RerunSkippedDto"][];
+        };
+        RerunRunResponseDto: {
+            /** @description The new run, now queued */
+            runId: number;
         };
         /**
          * @description Whether an activity log was recorded. NOT_REQUESTED when the config does not record one, or the grader never started
@@ -2390,7 +2414,7 @@ export interface components {
             activitySummary: components["schemas"]["ActivitySummaryDto"] | null;
             /** @description The grader config this run used. Only for the course teacher and platform admins; null for TAs and for runs from before configs. */
             configSnapshot: components["schemas"]["GraderConfigSnapshotDto"] | null;
-            /** @description Re-running is allowed: this is the submission's latest run and it failed */
+            /** @description Re-running is allowed: the step is autograded and the run's submission is graded or failed (not being graded) */
             canRerun: boolean;
             /** @description All runs of this submission, newest first */
             submissionRuns: components["schemas"]["GradingRunSiblingDto"][];
@@ -4481,7 +4505,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Conflict. The step is not autograded, or the submission is not in the ERROR status. */
+            /** @description Conflict. The step is not autograded, or the submission is still being graded. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4836,7 +4860,7 @@ export interface operations {
             };
         };
     };
-    GradingRunsController_rerunFailed: {
+    GradingRunsController_rerunLatest: {
         parameters: {
             query?: never;
             header?: never;
@@ -4845,7 +4869,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RerunFailedDto"];
+                "application/json": components["schemas"]["RerunLatestDto"];
             };
         };
         responses: {
@@ -4854,7 +4878,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RerunFailedResponseDto"];
+                    "application/json": components["schemas"]["RerunLatestResponseDto"];
                 };
             };
             403: {
@@ -4866,6 +4890,60 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_rerunRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RerunRunResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The step is not autograded, or the submission is still being graded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

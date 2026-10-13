@@ -23,6 +23,7 @@ import { GradingRun } from '../src/grading-runs/entities/grading-run.entity';
 import { Submission } from '../src/submissions/entities/submission.entity';
 import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../src/grading-runs/enums/gradingRunTrigger.enum';
+import { RerunLatestResponseDto } from '../src/grading-runs/dto/grading-run.dto';
 import { GradingRunPhaseEnum } from '../src/grading-runs/enums/gradingRunPhase.enum';
 
 type Agent = ReturnType<typeof request.agent>;
@@ -366,19 +367,33 @@ describe('GradingRunsController (e2e)', () => {
     await ta.get(`/api/grading-runs/${studentRunId}/files/grader`).expect(200);
   });
 
-  it('re-runs every failed submission on a step as new REGRADE runs', async () => {
+  /** The teacher's own submission from earlier, which stays queued (no worker runs here). */
+  const staffSubmissionId = async () =>
+    (
+      await orm.em.fork().findOneOrFail(Submission, {
+        solution: { step: stepId, user: { email: emails.teacher } },
+      })
+    ).id;
+
+  it("re-runs each student's latest submission on a step as new REGRADE runs", async () => {
     await student
-      .post('/api/grading-runs/rerun-failed')
+      .post('/api/grading-runs/rerun-latest')
       .set('X-CSRF-Token', await csrf(student))
       .send({ stepId })
       .expect(403);
 
     const res = await teacher
-      .post('/api/grading-runs/rerun-failed')
+      .post('/api/grading-runs/rerun-latest')
       .set('X-CSRF-Token', await csrf(teacher))
       .send({ stepId })
       .expect(201);
-    expect(res.body).toEqual({ requeued: 1, skipped: [] });
+    // The failed student submission is queued; the still-queued staff one is skipped
+    const body = res.body as RerunLatestResponseDto;
+    expect(body.requeued).toBe(1);
+    expect(body.skipped.map((s) => s.submissionId)).toEqual([
+      await staffSubmissionId(),
+    ]);
+    expect(body.skipped[0].reason).toContain('current status: QUEUED');
 
     const em = orm.em.fork();
     const runs = await em.find(
@@ -392,12 +407,85 @@ describe('GradingRunsController (e2e)', () => {
     ]);
     expect(runs[1].requestedBy?.email).toBe(emails.teacher);
 
-    // The failed run is no longer the latest, so it can't be re-run again
+    // The submission is being graded again, so it can't be re-run until that finishes
     const detail = await teacher
       .get(`/api/grading-runs/${studentRunId}`)
       .expect(200);
     expect(detail.body.canRerun).toBe(false);
     expect(detail.body.submissionRuns).toHaveLength(2);
+  });
+
+  /** Mark the student's submission and its latest run as graded. */
+  const markGraded = async (grade: number) => {
+    const em = orm.em.fork();
+    const submission = await em.findOneOrFail(Submission, studentSubmissionId, {
+      populate: ['solution'],
+    });
+    em.assign(submission, { status: GradingStatusEnum.GRADED, grade });
+    const latest = await em.findOneOrFail(
+      GradingRun,
+      { submission: studentSubmissionId },
+      { orderBy: { runNumber: 'desc' } },
+    );
+    em.assign(latest, { status: GradingStatusEnum.GRADED, finalScore: grade });
+    await em.flush();
+    return submission.solution.attempts;
+  };
+
+  it('re-runs a single run as a new run of the same submission', async () => {
+    const attempts = await markGraded(6);
+
+    await student
+      .post(`/api/grading-runs/${studentRunId}/rerun`)
+      .set('X-CSRF-Token', await csrf(student))
+      .expect(403);
+
+    const detail = await teacher
+      .get(`/api/grading-runs/${studentRunId}`)
+      .expect(200);
+    expect((detail.body as { canRerun: boolean }).canRerun).toBe(true);
+
+    // Two staff press re-run at the same moment: only one of them queues it
+    const [teacherToken, taToken] = [await csrf(teacher), await csrf(ta)];
+    const responses = await Promise.all([
+      teacher
+        .post(`/api/grading-runs/${studentRunId}/rerun`)
+        .set('X-CSRF-Token', teacherToken),
+      ta
+        .post(`/api/grading-runs/${studentRunId}/rerun`)
+        .set('X-CSRF-Token', taToken),
+    ]);
+    expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+    const winner = responses.find((r) => r.status === 201);
+    const newRun = await orm.em
+      .fork()
+      .findOneOrFail(GradingRun, (winner?.body as { runId: number }).runId, {
+        populate: ['submission'],
+      });
+    expect(newRun).toMatchObject({
+      runNumber: 3,
+      trigger: GradingRunTriggerEnum.REGRADE,
+      status: GradingStatusEnum.QUEUED,
+    });
+    expect(newRun.submission.id).toBe(studentSubmissionId);
+    expect(
+      await orm.em
+        .fork()
+        .count(GradingRun, { submission: studentSubmissionId }),
+    ).toBe(3);
+
+    // Already queued again
+    await teacher
+      .post(`/api/grading-runs/${studentRunId}/rerun`)
+      .set('X-CSRF-Token', await csrf(teacher))
+      .expect(409);
+
+    const submission = await orm.em
+      .fork()
+      .findOneOrFail(Submission, studentSubmissionId, {
+        populate: ['solution'],
+      });
+    expect(submission.solution.attempts).toBe(attempts);
   });
 
   it('records a REGRADE run from the single-submission re-run endpoint', async () => {
@@ -414,7 +502,45 @@ describe('GradingRunsController (e2e)', () => {
     const runs = await orm.em
       .fork()
       .find(GradingRun, { submission: studentSubmissionId });
-    expect(runs).toHaveLength(3);
+    expect(runs).toHaveLength(4);
+  });
+
+  it("leaves older attempts alone and keeps the latest's grade until it is re-graded", async () => {
+    await markGraded(5);
+    const newerSubmissionId = await submitZip(student);
+    const em = orm.em.fork();
+    const newer = await em.findOneOrFail(Submission, newerSubmissionId, {
+      populate: ['solution'],
+    });
+    em.assign(newer, { status: GradingStatusEnum.GRADED, grade: 8 });
+    await em.flush();
+    const attempts = newer.solution.attempts;
+
+    const res = await ta
+      .post('/api/grading-runs/rerun-latest')
+      .set('X-CSRF-Token', await csrf(ta))
+      .send({ stepId })
+      .expect(201);
+    const body = res.body as RerunLatestResponseDto;
+    expect(body.requeued).toBe(1);
+    expect(body.skipped.map((s) => s.submissionId)).toEqual([
+      await staffSubmissionId(),
+    ]);
+
+    const runCount = (submission: number) =>
+      orm.em.fork().count(GradingRun, { submission });
+    expect(await runCount(studentSubmissionId)).toBe(4);
+    expect(await runCount(newerSubmissionId)).toBe(2);
+
+    const after = await orm.em
+      .fork()
+      .findOneOrFail(Submission, newerSubmissionId, {
+        populate: ['solution'],
+      });
+    expect(after.status).toBe(GradingStatusEnum.QUEUED);
+    // The old grade stays until the new run replaces it
+    expect(after.grade).toBe(8);
+    expect(after.solution.attempts).toBe(attempts);
   });
 
   it('removes runs with their submission', async () => {
