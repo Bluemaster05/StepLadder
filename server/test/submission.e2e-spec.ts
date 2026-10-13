@@ -316,7 +316,7 @@ describe('SubmissionsController (e2e)', () => {
       .expect(409);
   });
 
-  it('should only allow re-running grading for failed submissions', async () => {
+  it('should not re-run grading while the submission is still being graded', async () => {
     await teacherAgent
       .post(`/api/submissions/${fileSubmissionId}/regrade`)
       .set('X-CSRF-Token', await getCsrfToken(teacherAgent))

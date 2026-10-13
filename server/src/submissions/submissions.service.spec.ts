@@ -345,7 +345,7 @@ describe('SubmissionsService', () => {
     });
   });
 
-  describe('requeueFailedSubmission', () => {
+  describe('requeueSubmission', () => {
     const failed = () =>
       Object.assign(new Submission(), {
         id: 5,
@@ -361,7 +361,17 @@ describe('SubmissionsService', () => {
     it('requeues a failed submission as a REGRADE run', async () => {
       const submission = failed();
 
-      await service.requeueFailedSubmission(submission, admin);
+      await service.requeueSubmission(submission, admin);
+
+      // Claimed in one conditional update, so only one concurrent re-run wins
+      expect(em.nativeUpdate).toHaveBeenCalledWith(
+        Submission,
+        {
+          id: 5,
+          status: { $in: [GradingStatusEnum.GRADED, GradingStatusEnum.ERROR] },
+        },
+        expect.objectContaining({ status: GradingStatusEnum.QUEUED }),
+      );
 
       expect(submission).toMatchObject({
         status: GradingStatusEnum.QUEUED,
@@ -387,17 +397,54 @@ describe('SubmissionsService', () => {
       queueAdd.mockRejectedValue(new Error('down'));
 
       await expect(
-        service.requeueFailedSubmission(submission, admin),
+        service.requeueSubmission(submission, admin),
       ).rejects.toThrow(ServiceUnavailableException);
 
       expect(em.remove).toHaveBeenCalledWith(run);
-      expect(submission).toMatchObject({
+      const restored = {
         status: GradingStatusEnum.ERROR,
         gradingError: 'boom',
         gradingQueuedAt: before.gradingQueuedAt,
         gradingStartedAt: before.gradingStartedAt,
         gradingFinishedAt: before.gradingFinishedAt,
-      });
+      };
+      expect(submission).toMatchObject(restored);
+      // The claim is undone in the database too
+      expect(em.nativeUpdate).toHaveBeenLastCalledWith(
+        Submission,
+        { id: 5 },
+        restored,
+      );
+    });
+
+    it('refuses when another re-run claimed the submission first', async () => {
+      const submission = failed();
+      em.nativeUpdate.mockResolvedValueOnce(0);
+
+      await expect(
+        service.requeueSubmission(submission, admin),
+      ).rejects.toThrow(
+        'This submission was just queued for grading again by someone else',
+      );
+      expect(createQueuedRun).not.toHaveBeenCalled();
+      expect(queueAdd).not.toHaveBeenCalled();
+      expect(submission.status).toBe(GradingStatusEnum.ERROR);
+    });
+
+    it('undoes the claim when the run cannot be recorded', async () => {
+      const submission = failed();
+      vi.mocked(createQueuedRun).mockRejectedValueOnce(new Error('db hiccup'));
+
+      await expect(
+        service.requeueSubmission(submission, admin),
+      ).rejects.toThrow(ServiceUnavailableException);
+      expect(em.remove).not.toHaveBeenCalled();
+      expect(submission.status).toBe(GradingStatusEnum.ERROR);
+      expect(em.nativeUpdate).toHaveBeenLastCalledWith(
+        Submission,
+        { id: 5 },
+        expect.objectContaining({ status: GradingStatusEnum.ERROR }),
+      );
     });
 
     it('restores the state and rethrows a conflict when the grader file is gone', async () => {
@@ -405,7 +452,7 @@ describe('SubmissionsService', () => {
       submission.solution.step.gradingFileName = undefined;
 
       await expect(
-        service.requeueFailedSubmission(submission, admin),
+        service.requeueSubmission(submission, admin),
       ).rejects.toThrow(ConflictException);
       expect(submission.status).toBe(GradingStatusEnum.ERROR);
       expect(queueAdd).not.toHaveBeenCalled();
@@ -415,17 +462,44 @@ describe('SubmissionsService', () => {
       const submission = failed();
       submission.solution.step.gradingType.type = GradingTypeEnum.CHECKOFF;
       await expect(
-        service.requeueFailedSubmission(submission, admin),
+        service.requeueSubmission(submission, admin),
       ).rejects.toThrow(/autograded steps/);
     });
 
-    it('only re-runs submissions whose grading failed', async () => {
+    it('re-runs a graded submission and keeps its grade until the new run finishes', async () => {
       const submission = Object.assign(failed(), {
         status: GradingStatusEnum.GRADED,
+        gradingError: null,
+        grade: 7,
+        feedback_html: '<p>ok</p>',
       });
+
+      await expect(service.requeueSubmission(submission, admin)).resolves.toBe(
+        run,
+      );
+
+      expect(submission).toMatchObject({
+        status: GradingStatusEnum.QUEUED,
+        grade: 7,
+        feedback_html: '<p>ok</p>',
+      });
+      expect(createQueuedRun).toHaveBeenCalledWith(
+        asEntityManager(em),
+        submission,
+        GradingRunTriggerEnum.REGRADE,
+        { graderFileName: 'grader.zip', requestedByUserId: admin.id },
+      );
+    });
+
+    it.each([
+      GradingStatusEnum.QUEUED,
+      GradingStatusEnum.RUNNING,
+      GradingStatusEnum.AWAITING_REVIEW,
+    ])('does not re-run a submission that is %s', async (status) => {
+      const submission = Object.assign(failed(), { status });
       await expect(
-        service.requeueFailedSubmission(submission, admin),
-      ).rejects.toThrow(/current status: GRADED/);
+        service.requeueSubmission(submission, admin),
+      ).rejects.toThrow(`current status: ${status}`);
       expect(createQueuedRun).not.toHaveBeenCalled();
     });
   });

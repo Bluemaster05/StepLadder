@@ -8,7 +8,7 @@ type GradingRunListResponseDto = components['schemas']['GradingRunListResponseDt
 type GradingRunDetailDto = components['schemas']['GradingRunDetailDto'];
 type GradingRunsSummaryDto = components['schemas']['GradingRunsSummaryDto'];
 type GradingHealthDto = components['schemas']['GradingHealthDto'];
-type RerunFailedResponseDto = components['schemas']['RerunFailedResponseDto'];
+type RerunLatestResponseDto = components['schemas']['RerunLatestResponseDto'];
 type GradingRunTrigger = components['schemas']['GradingRunTriggerEnum'];
 type GradingRunPhase = components['schemas']['GradingRunPhaseEnum'];
 type ActivityStatus = components['schemas']['ActivityStatusEnum'];
@@ -32,7 +32,7 @@ export type {
   GradingRunDetailDto,
   GradingRunsSummaryDto,
   GradingHealthDto,
-  RerunFailedResponseDto,
+  RerunLatestResponseDto,
   GradingRunTrigger,
   GradingRunPhase,
   ActivityStatus,
@@ -90,12 +90,22 @@ export async function getGradingRun(id: number): Promise<ApiResponse<GradingRunD
   return { success: true, data, error: null };
 }
 
-export async function rerunFailedRuns(stepId: number): Promise<ApiResponse<RerunFailedResponseDto>> {
-  const { data, error } = await client.POST('/api/grading-runs/rerun-failed', {
+/** Grade each student's latest submission on a step again with its current grader. */
+export async function rerunLatest(stepId: number): Promise<ApiResponse<RerunLatestResponseDto>> {
+  const { data, error } = await client.POST('/api/grading-runs/rerun-latest', {
     body: { stepId },
   });
-  if (error || !data) return failure(error, 'Failed to re-run failed submissions');
+  if (error || !data) return failure(error, 'Failed to re-run submissions');
   return { success: true, data, error: null };
+}
+
+/** Grade a run's submission again as a new run. Resolves to the new run's id. */
+export async function rerunGradingRun(id: number): Promise<ApiResponse<number>> {
+  const { data, error } = await client.POST('/api/grading-runs/{id}/rerun', {
+    params: { path: { id } },
+  });
+  if (error || !data) return failure(error, 'Failed to re-run grading');
+  return { success: true, data: data.runId, error: null };
 }
 
 /** Link that downloads a file a run used. The browser sends the session cookie. */

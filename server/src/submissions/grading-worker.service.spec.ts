@@ -335,6 +335,20 @@ class FakeEntityManager {
     return null;
   });
 
+  // Only what closeSkippedRun needs: runs by id, optionally with one exact status
+  nativeUpdate = vi.fn(
+    (entity: unknown, where: Where, data: Partial<GradingRun>) => {
+      if (entity !== GradingRun) return Promise.resolve(0);
+      const matching = this.runs.filter(
+        (r) =>
+          r.id === where.id &&
+          (where.status === undefined || r.status === where.status),
+      );
+      matching.forEach((r) => Object.assign(r, data));
+      return Promise.resolve(matching.length);
+    },
+  );
+
   addSubmission(submission: Submission) {
     this.submissions.push(submission);
     return submission;
@@ -1722,11 +1736,55 @@ describe('GradingWorker', () => {
       expect(em.flush).not.toHaveBeenCalled();
     });
 
-    it('ignores stale jobs', async () => {
+    it('leaves the submission of a stale job alone', async () => {
       handler('failed')(makeJob(), new StaleGradingJobError('stale'));
       await flushPromises();
       expect(em.findOne).not.toHaveBeenCalled();
       expect(submission.status).toBe(GradingStatusEnum.RUNNING);
+    });
+
+    it("closes a stale job's run if it is still queued, so it can't linger", async () => {
+      run.status = GradingStatusEnum.QUEUED;
+      handler('failed')(makeJob(), new StaleGradingJobError('moved on'));
+      await flushPromises();
+
+      expect(em.nativeUpdate).toHaveBeenCalledWith(
+        GradingRun,
+        { id: 100, status: GradingStatusEnum.QUEUED },
+        expect.objectContaining({ status: GradingStatusEnum.ERROR }),
+      );
+      expect(run).toMatchObject({
+        status: GradingStatusEnum.ERROR,
+        errorReason: 'This run was skipped because its submission had moved on',
+        errorDetail: 'moved on',
+      });
+      expect(run.finishedAt).toBeInstanceOf(Date);
+    });
+
+    it("leaves a stale job's run alone once it is no longer queued", async () => {
+      handler('failed')(makeJob(), new StaleGradingJobError('moved on'));
+      await flushPromises();
+      expect(run.status).toBe(GradingStatusEnum.RUNNING);
+    });
+
+    it('does not close any run for a stale job queued before runs existed', async () => {
+      handler('failed')(
+        makeJob({ runId: undefined }),
+        new StaleGradingJobError('stale'),
+      );
+      await flushPromises();
+      expect(em.nativeUpdate).not.toHaveBeenCalled();
+    });
+
+    it('logs instead of throwing when a skipped run cannot be closed', async () => {
+      const dbErr = new Error('db down');
+      em.nativeUpdate.mockRejectedValueOnce(dbErr);
+      handler('failed')(makeJob(), new StaleGradingJobError('stale'));
+      await flushPromises();
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to close skipped run 100:',
+        dbErr,
+      );
     });
 
     it('ignores a failure without a job', async () => {
