@@ -24,6 +24,8 @@ export interface GradeOverviewViewProps {
   onSearchQueryChange?: (query: string) => void;
 }
 
+export type ProgressOverviewViewProps = GradeOverviewViewProps;
+
 export function GradeOverviewView({
   rolePrefix,
   courseId,
@@ -40,9 +42,9 @@ export function GradeOverviewView({
 }: GradeOverviewViewProps) {
   return (
     <div className={styles.container}>
-      {/* Title: Grade Overview with assignment title below in smaller, greyer font */}
+      {/* Title: Progress Overview with assignment title below in smaller, greyer font */}
       <div className={styles.titleWrapper}>
-        <h1 className={styles.title}>Grade Overview</h1>
+        <h1 className={styles.title}>Progress Overview</h1>
         {assignmentTitle && (
           <p className={styles.subtitle}>{assignmentTitle}</p>
         )}
@@ -50,7 +52,7 @@ export function GradeOverviewView({
 
       {/* Students List */}
       {loading ? (
-        <div className={styles.loadingState}>Loading student grade overview...</div>
+        <div className={styles.loadingState}>Loading student progress overview...</div>
       ) : students.length === 0 ? (
         <div className={styles.emptyState}>No students enrolled in this course.</div>
       ) : (
@@ -73,3 +75,5 @@ export function GradeOverviewView({
     </div>
   );
 }
+
+export const ProgressOverviewView = GradeOverviewView;

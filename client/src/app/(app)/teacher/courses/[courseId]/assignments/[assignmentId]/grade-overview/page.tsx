@@ -1,40 +1,20 @@
 'use client';
 
-import { useParams } from 'next/navigation';
-import { useGradeOverview } from '@/lib/hooks/useGradeOverview';
-import { GradeOverviewView } from '@/app/components/grade-overview';
+import { useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import TeacherProgressOverviewPage from '../progress-overview/page';
 
-export default function TeacherGradeOverviewPage() {
+export default function TeacherGradeOverviewRedirect() {
+  const router = useRouter();
   const params = useParams();
-  const courseId = params?.courseId ? Number(params.courseId) : 1;
-  const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
 
-  const {
-    course,
-    assignment,
-    students,
-    loading,
-    totalPossiblePoints,
-    expandedStudentIds,
-    expandedStepIds,
-    onToggleStudent,
-    onToggleStep,
-  } = useGradeOverview(courseId, assignmentId);
+  useEffect(() => {
+    if (params?.courseId && params?.assignmentId) {
+      router.replace(
+        `/teacher/courses/${params.courseId}/assignments/${params.assignmentId}/progress-overview`
+      );
+    }
+  }, [router, params]);
 
-  return (
-    <GradeOverviewView
-      rolePrefix="teacher"
-      courseId={courseId}
-      assignmentId={assignmentId}
-      assignmentTitle={assignment?.title ?? 'Assignment'}
-      courseTitle={course?.title ?? 'Course'}
-      totalPossiblePoints={totalPossiblePoints}
-      students={students}
-      loading={loading}
-      expandedStudentIds={expandedStudentIds}
-      expandedStepIds={expandedStepIds}
-      onToggleStudent={onToggleStudent}
-      onToggleStep={onToggleStep}
-    />
-  );
+  return <TeacherProgressOverviewPage />;
 }

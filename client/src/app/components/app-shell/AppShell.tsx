@@ -145,7 +145,7 @@ export function AppShell({
                     <span className={styles.breadcrumbSeparator}> &gt; </span>
                     <span className={styles.breadcrumbCurrent}>Grader</span>
                   </>
-                ) : pathname.includes("/grade-overview") ? (
+                ) : pathname.includes("/progress-overview") || pathname.includes("/grade-overview") ? (
                   <>
                     <Link
                       href={
@@ -158,7 +158,7 @@ export function AppShell({
                       {currentAssignmentInfo?.title ?? "Assignment"}
                     </Link>
                     <span className={styles.breadcrumbSeparator}> &gt; </span>
-                    <span className={styles.breadcrumbCurrent}>Grade Overview</span>
+                    <span className={styles.breadcrumbCurrent}>Progress Overview</span>
                   </>
                 ) : pathname.includes("/grading") ? (
                   <>

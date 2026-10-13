@@ -122,6 +122,8 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
                 attemptsCount: st.attempts,
                 maxAttempts: st.max_attempts,
                 gradingType: st.gradingType?.type,
+                submissionType: st.submissionType?.type,
+                completionCriterion: st.completionCriterion,
                 submissions: (st.submissions || []).map((sub) => ({
                   id: sub.id,
                   content: sub.content ?? null,
@@ -222,3 +224,5 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
     reload: loadData,
   };
 }
+
+export const useProgressOverview = useGradeOverview;

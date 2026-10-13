@@ -33,7 +33,8 @@ function TaAssignmentPageContent() {
       onGradeStep={handleGradeStep}
       graderHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
       gradingRunsHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
-      gradeOverviewHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grade-overview` : undefined}
+      progressOverviewHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
+      gradeOverviewHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
     />
   );
 }

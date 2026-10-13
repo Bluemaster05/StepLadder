@@ -1,40 +1,20 @@
 'use client';
 
-import { useParams } from 'next/navigation';
-import { useGradeOverview } from '@/lib/hooks/useGradeOverview';
-import { GradeOverviewView } from '@/app/components/grade-overview';
+import { useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import TaProgressOverviewPage from '../progress-overview/page';
 
-export default function TaGradeOverviewPage() {
+export default function TaGradeOverviewRedirect() {
+  const router = useRouter();
   const params = useParams();
-  const courseId = params?.courseId ? Number(params.courseId) : 1;
-  const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
 
-  const {
-    course,
-    assignment,
-    students,
-    loading,
-    totalPossiblePoints,
-    expandedStudentIds,
-    expandedStepIds,
-    onToggleStudent,
-    onToggleStep,
-  } = useGradeOverview(courseId, assignmentId);
+  useEffect(() => {
+    if (params?.courseId && params?.assignmentId) {
+      router.replace(
+        `/ta/courses/${params.courseId}/assignments/${params.assignmentId}/progress-overview`
+      );
+    }
+  }, [router, params]);
 
-  return (
-    <GradeOverviewView
-      rolePrefix="ta"
-      courseId={courseId}
-      assignmentId={assignmentId}
-      assignmentTitle={assignment?.title ?? 'Assignment'}
-      courseTitle={course?.title ?? 'Course'}
-      totalPossiblePoints={totalPossiblePoints}
-      students={students}
-      loading={loading}
-      expandedStudentIds={expandedStudentIds}
-      expandedStepIds={expandedStepIds}
-      onToggleStudent={onToggleStudent}
-      onToggleStep={onToggleStep}
-    />
-  );
+  return <TaProgressOverviewPage />;
 }

@@ -52,8 +52,9 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   /** Link to this assignment's grading runs, if there is one. */
   gradingRunsHref?: string;
 
-  /** Link to this assignment's grade overview page. */
+  /** Link to this assignment's progress overview page. */
   gradeOverviewHref?: string;
+  progressOverviewHref?: string;
 
   onGradeStep?: (step: StepDisplayItem) => void;
 
@@ -89,6 +90,7 @@ export function TeacherAssignmentView({
   graderHref,
   gradingRunsHref,
   gradeOverviewHref,
+  progressOverviewHref,
   graderConfigOptions,
   platformMaxUploadMb,
 }: TeacherAssignmentViewProps) {
@@ -113,6 +115,8 @@ export function TeacherAssignmentView({
     }
   };
 
+  const effectiveProgressOverviewHref = progressOverviewHref || gradeOverviewHref;
+
   return (
     <div className={styles.assignmentContainer}>
       <AssignmentHeader
@@ -133,13 +137,13 @@ export function TeacherAssignmentView({
                 Grading runs
               </Link>
             )}
-            {gradeOverviewHref && (
+            {effectiveProgressOverviewHref && (
               <Link
-                href={gradeOverviewHref}
+                href={effectiveProgressOverviewHref}
                 className={styles.gradingRunsLink}
-                title="View student grade and progress overview"
+                title="View student progress overview"
               >
-                Grade Overview
+                Progress Overview
               </Link>
             )}
             <TeacherAssignmentControls

@@ -7,5 +7,5 @@ export { StepProgressRow } from './StepProgressRow';
 export type { StepProgressRowProps } from './StepProgressRow';
 export { StudentGradeRow } from './StudentGradeRow';
 export type { StudentGradeRowProps } from './StudentGradeRow';
-export { GradeOverviewView } from './GradeOverviewView';
-export type { GradeOverviewViewProps } from './GradeOverviewView';
+export { GradeOverviewView, ProgressOverviewView } from './GradeOverviewView';
+export type { GradeOverviewViewProps, ProgressOverviewViewProps } from './GradeOverviewView';

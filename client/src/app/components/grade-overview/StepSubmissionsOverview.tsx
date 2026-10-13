@@ -41,15 +41,20 @@ function FeedbackCommentsDisplay({ content }: { content: string }) {
   const trimmed = content.trim();
 
   // If content is a serialized TipTap JSON doc
+  let parsedDoc: Record<string, unknown> | null = null;
   if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
     try {
       const parsed = JSON.parse(trimmed);
       if (parsed && typeof parsed === 'object' && parsed.type === 'doc') {
-        return <RichTextViewer content={parsed} />;
+        parsedDoc = parsed as Record<string, unknown>;
       }
     } catch {
       // Not JSON doc
     }
+  }
+
+  if (parsedDoc) {
+    return <RichTextViewer content={parsedDoc} />;
   }
 
   // If content contains HTML tags (e.g., <p>, <div>, <br>, <strong>, etc.)
@@ -86,7 +91,13 @@ export function StepSubmissionsOverview({
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
   );
 
-  const isGradable = step.gradingType !== 'NONE';
+  const isReadOnly =
+    step.submissionType?.toLowerCase() === 'none' ||
+    step.gradingType === 'NONE' ||
+    step.gradingType?.toLowerCase() === 'none';
+
+  const isManualCheckoff = step.gradingType === 'CHECKOFF' && !isReadOnly;
+  const isAutograde = step.gradingType === 'AUTOGRADE' && !isReadOnly;
 
   return (
     <div className={styles.stepSubmissionsArea}>
@@ -96,6 +107,17 @@ export function StepSubmissionsOverview({
           const isGraded = sub.grade !== undefined && sub.grade !== null;
           const isAutograding = sub.status === 'QUEUED' || sub.status === 'RUNNING';
           const isError = sub.status === 'ERROR';
+
+          const isDummyCompletedFeedback =
+            sub.feedbackHtml?.trim() === '<p>Completed</p>' ||
+            sub.feedbackHtml?.trim() === 'Completed';
+
+          const hasFeedbackContent =
+            Boolean(sub.feedbackHtml && sub.feedbackHtml.trim().length > 0) &&
+            !isDummyCompletedFeedback;
+
+          const showFeedbackComments = isManualCheckoff && hasFeedbackContent;
+          const showAutograderOutput = isAutograde && hasFeedbackContent;
 
           return (
             <div key={sub.id} className={styles.attemptCard}>
@@ -137,18 +159,28 @@ export function StepSubmissionsOverview({
                 />
               </div>
 
-              {/* Feedback Comments: ONLY if step is gradable and feedbackHtml exists. Responsive height, slightly grey bg */}
-              {isGradable && sub.feedbackHtml && sub.feedbackHtml.trim().length > 0 && (
+              {/* Feedback Comments: ONLY for manual checkoff steps. Read-only / no manual check off steps must not have Feedback Comments */}
+              {showFeedbackComments && (
                 <div className={styles.feedbackSection}>
                   <div className={styles.feedbackLabel}>Feedback Comments</div>
                   <div className={styles.feedbackContent}>
-                    <FeedbackCommentsDisplay content={sub.feedbackHtml} />
+                    <FeedbackCommentsDisplay content={sub.feedbackHtml!} />
+                  </div>
+                </div>
+              )}
+
+              {/* Autograder Output: for autograded steps */}
+              {showAutograderOutput && (
+                <div className={styles.feedbackSection}>
+                  <div className={styles.feedbackLabel}>Autograder Output</div>
+                  <div className={styles.feedbackContent}>
+                    <FeedbackCommentsDisplay content={sub.feedbackHtml!} />
                   </div>
                 </div>
               )}
 
               {/* Grader info notice */}
-              {sub.gradedBy && (
+              {!isReadOnly && isManualCheckoff && sub.gradedBy && (
                 <div className={styles.gradedByNotice}>
                   Graded by <strong>{sub.gradedBy.email.split('@')[0]}</strong>
                 </div>

@@ -1,6 +1,7 @@
 export type StepProgressStatus = 'Completed' | 'In progress' | 'Not started';
 
 export type GradeOverviewRolePrefix = 'teacher' | 'ta';
+export type ProgressOverviewRolePrefix = GradeOverviewRolePrefix;
 
 export interface StudentStepSubmissionItem {
   id: number;
@@ -30,6 +31,8 @@ export interface StudentStepProgressItem {
   attemptsCount: number;
   maxAttempts?: number | null;
   gradingType?: string;
+  submissionType?: string;
+  completionCriterion?: string;
   submissions: StudentStepSubmissionItem[];
 }
 
