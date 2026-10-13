@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import {
   getGradingRun,
   gradingRunFileUrl,
+  rerunGradingRun,
   type GradingRunDetailDto,
 } from '@/lib/api/grading-runs.api';
-import { regradeSubmission } from '@/lib/api/submissions.api';
 import { isRunActive, type GradingRunsRole } from '@/app/components/grading-runs/types';
 
 const ACTIVE_POLL_MS = 2000;
@@ -76,17 +76,12 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
     setIsRerunning(true);
     setRerunError(null);
     try {
-      const res = await regradeSubmission(run.submissionId);
+      const res = await rerunGradingRun(run.id);
       if (!res.success) {
         setRerunError(res.error.message);
         return;
       }
-      // The new run is now the submission's latest
-      const refreshed = await getGradingRun(run.id);
-      const newest = refreshed.success ? refreshed.data.submissionRuns[0] : null;
-      if (newest && newest.id !== run.id) {
-        router.push(`/${role}/grading-runs/${newest.id}`);
-      }
+      router.push(`/${role}/grading-runs/${res.data}`);
     } catch {
       setRerunError('Could not reach the server. Try again in a moment.');
     } finally {

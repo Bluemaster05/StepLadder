@@ -34,7 +34,7 @@ function TeacherAssignmentGradingRunsPageContent() {
       onLoadMore={page.loadMore}
       lastUpdatedAt={page.lastUpdatedAt}
       runHref={page.runHref}
-      onRerunFailedStep={page.onRerunFailedStep}
+      onRerunLatest={page.onRerunLatest}
       rerunningStepId={page.rerunningStepId}
       rerunMessage={page.rerunMessage}
     />

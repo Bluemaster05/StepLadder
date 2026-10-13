@@ -231,6 +231,11 @@ button.counter:hover,
   flex-wrap: wrap;
 }
 
+/* Bulk re-run for the step picked in the filters */
+.stepRerun {
+  margin-bottom: 16px;
+}
+
 /* ---------- Buttons ---------- */
 
 .button {

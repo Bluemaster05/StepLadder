@@ -47,7 +47,7 @@ export interface GradingRunsViewProps {
   onLoadMore: () => void;
   lastUpdatedAt: number | null;
   runHref: (runId: number) => string;
-  onRerunFailedStep: (stepId: number) => void;
+  onRerunLatest: (stepId: number) => void;
   rerunningStepId: number | null;
   rerunMessage: string | null;
 }
@@ -112,7 +112,7 @@ export function GradingRunsView({
   onLoadMore,
   lastUpdatedAt,
   runHref,
-  onRerunFailedStep,
+  onRerunLatest,
   rerunningStepId,
   rerunMessage,
 }: GradingRunsViewProps) {
@@ -146,6 +146,12 @@ export function GradingRunsView({
     filters.student !== '' ||
     !filters.includeStaff ||
     (!fixedScope && (filters.courseId !== null || filters.assignmentId !== null));
+
+  const selectedStepId = filters.stepId;
+  const selectedStepLabel =
+    selectedStepId === null
+      ? null
+      : (filterOptions.steps.find((o) => o.id === selectedStepId)?.label ?? 'This step');
 
   const counts = summary?.counts;
   const counters: { status: GradingStatus; label: string; value: number | undefined }[] = [
@@ -215,7 +221,6 @@ export function GradingRunsView({
           <div className={styles.failingList}>
             {summary.failingSteps.map((step) => {
               const rate = Math.round((step.failedRuns / step.totalRuns) * 100);
-              const confirming = confirmStepId === step.stepId;
               return (
                 <div key={step.stepId} className={styles.failingRow}>
                   <div className={styles.failingText}>
@@ -241,44 +246,11 @@ export function GradingRunsView({
                     >
                       Show failed runs
                     </button>
-                    {confirming ? (
-                      <>
-                        <button
-                          type="button"
-                          className={`${styles.button} ${styles.buttonPrimary}`}
-                          disabled={rerunningStepId === step.stepId}
-                          onClick={() => {
-                            setConfirmStepId(null);
-                            onRerunFailedStep(step.stepId);
-                          }}
-                        >
-                          Re-run every failed submission
-                        </button>
-                        <button type="button" className={styles.button} onClick={() => setConfirmStepId(null)}>
-                          Cancel
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        className={styles.button}
-                        disabled={rerunningStepId === step.stepId}
-                        onClick={() => setConfirmStepId(step.stepId)}
-                        title="After fixing the grader, grade every failed submission on this step again"
-                      >
-                        {rerunningStepId === step.stepId ? 'Re-queuing...' : 'Re-run failed'}
-                      </button>
-                    )}
                   </div>
                 </div>
               );
             })}
           </div>
-          {rerunMessage && (
-            <p className={styles.notice} role="status">
-              {rerunMessage}
-            </p>
-          )}
         </section>
       )}
 
@@ -436,6 +408,55 @@ export function GradingRunsView({
             </button>
           )}
         </div>
+
+        {selectedStepId !== null && (
+          <div className={styles.stepRerun}>
+            <div className={styles.failingRow}>
+              <div className={styles.failingText}>
+                <span className={styles.failingWhere}>{selectedStepLabel}</span>
+                <span className={styles.failingError}>
+                  Grade each student&apos;s latest submission again with the current grader.
+                  Attempts are not used up, and the new result replaces the old grade.
+                </span>
+              </div>
+              <div className={styles.failingActions}>
+                {confirmStepId === selectedStepId ? (
+                  <>
+                    <button
+                      type="button"
+                      className={`${styles.button} ${styles.buttonPrimary}`}
+                      disabled={rerunningStepId === selectedStepId}
+                      onClick={() => {
+                        setConfirmStepId(null);
+                        onRerunLatest(selectedStepId);
+                      }}
+                    >
+                      Re-run each student&apos;s latest submission
+                    </button>
+                    <button type="button" className={styles.button} onClick={() => setConfirmStepId(null)}>
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.button}
+                    disabled={rerunningStepId === selectedStepId}
+                    onClick={() => setConfirmStepId(selectedStepId)}
+                    title="Grade each student's latest submission again, e.g. to bring everyone's score up to a fixed grader"
+                  >
+                    {rerunningStepId === selectedStepId ? 'Re-queuing...' : 'Re-run latest'}
+                  </button>
+                )}
+              </div>
+            </div>
+            {rerunMessage && (
+              <p className={styles.notice} role="status">
+                {rerunMessage}
+              </p>
+            )}
+          </div>
+        )}
 
         {loading && runs.length === 0 ? (
           <div className={styles.loadingState}>Loading grading runs...</div>

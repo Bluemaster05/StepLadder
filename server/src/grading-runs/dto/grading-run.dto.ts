@@ -431,7 +431,7 @@ export class GradingRunDetailDto extends GradingRunListItemDto {
 
   @ApiProperty({
     description:
-      "Re-running is allowed: this is the submission's latest run and it failed",
+      "Re-running is allowed: the step is autograded and the run's submission is graded or failed (not being graded)",
   })
   canRerun!: boolean;
 
@@ -442,9 +442,9 @@ export class GradingRunDetailDto extends GradingRunListItemDto {
   submissionRuns!: GradingRunSiblingDto[];
 }
 
-export class RerunFailedDto {
+export class RerunLatestDto {
   @ApiProperty({
-    description: 'Re-run every submission on this step whose grading failed',
+    description: "Step whose students' latest submissions to grade again",
     example: 2,
   })
   @Type(() => Number)
@@ -458,10 +458,15 @@ export class RerunSkippedDto {
   @ApiProperty() reason!: string;
 }
 
-export class RerunFailedResponseDto {
+export class RerunLatestResponseDto {
   @ApiProperty({ description: 'Submissions queued for grading again' })
   requeued!: number;
 
   @ApiProperty({ type: [RerunSkippedDto] })
   skipped!: RerunSkippedDto[];
+}
+
+export class RerunRunResponseDto {
+  @ApiProperty({ description: 'The new run, now queued' })
+  runId!: number;
 }

@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { getCourses, getCourseById } from '@/lib/api/courses.api';
 import { getAssignments, getAssignmentById } from '@/lib/api/assignments.api';
 import { getSteps } from '@/lib/api/steps.api';
-import { rerunFailedRuns } from '@/lib/api/grading-runs.api';
+import { rerunLatest } from '@/lib/api/grading-runs.api';
 import { toShellCourse } from '@/app/components/app-shell/types';
 import {
   filtersFromSearchParams,
@@ -27,8 +27,8 @@ interface OptionsFor {
 
 /**
  * Container logic for the grading runs pages: filters live in the URL, the course /
- * assignment / step dropdowns load as the user narrows down, and failed submissions on a
- * step can be re-run in bulk. `fixed` pins the course and assignment for the assignment view.
+ * assignment / step dropdowns load as the user narrows down, and each student's latest
+ * submission on a step can be re-run in bulk. `fixed` pins the course and assignment for the assignment view.
  */
 export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope = {}) {
   const router = useRouter();
@@ -151,12 +151,12 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
   const [rerunMessage, setRerunMessage] = useState<string | null>(null);
   const { refresh } = data;
 
-  const onRerunFailedStep = useCallback(
+  const onRerunLatest = useCallback(
     async (stepId: number) => {
       setRerunningStepId(stepId);
       setRerunMessage(null);
       try {
-        const res = await rerunFailedRuns(stepId);
+        const res = await rerunLatest(stepId);
         if (res.success) {
           const { requeued, skipped } = res.data;
           setRerunMessage(
@@ -187,7 +187,7 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
     scopeTitles,
     rerunningStepId,
     rerunMessage,
-    onRerunFailedStep,
+    onRerunLatest,
     runHref,
   };
 }
