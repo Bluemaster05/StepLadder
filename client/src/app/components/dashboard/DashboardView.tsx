@@ -1,5 +1,4 @@
-"use client";
-
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type {
   CourseItem,
@@ -8,6 +7,7 @@ import type {
   RecentSubmission,
   SubmissionStatus,
 } from "./types";
+import { AddCourseLink } from "./AddCourseLink";
 import styles from "@/app/(app)/dashboard/dashboard.module.css";
 
 export interface DashboardViewProps {
@@ -15,6 +15,8 @@ export interface DashboardViewProps {
   courses: CourseItem[];
   inProgress: InProgressAssignment | null;
   recentSubmission: RecentSubmission;
+  onAddCourse?: () => void;
+  createCourseModal?: ReactNode;
 }
 
 export function DashboardView({
@@ -22,6 +24,8 @@ export function DashboardView({
   courses,
   inProgress,
   recentSubmission,
+  onAddCourse,
+  createCourseModal,
 }: DashboardViewProps) {
   function getRoleDotClass(role: DashboardRole) {
     if (role === "teacher") return styles.roleDotTeacher;
@@ -48,7 +52,10 @@ export function DashboardView({
       <div className={styles.contentGrid}>
         {/* Left Column: Courses Section */}
         <section className={styles.sectionColumn} aria-label="Courses section">
-          <h2 className={styles.sectionHeading}>Courses</h2>
+          <div className={styles.sectionHeader}>
+            <h2 className={styles.sectionHeadingInHeader}>Courses</h2>
+            {onAddCourse && <AddCourseLink onAddCourse={onAddCourse} />}
+          </div>
           <div className={styles.coursesList}>
             {courses.length === 0 ? (
               <div className={styles.emptyCourses}>No courses yet</div>
@@ -150,6 +157,8 @@ export function DashboardView({
           </section>
         </div>
       </div>
+      {createCourseModal}
     </div>
   );
 }
+

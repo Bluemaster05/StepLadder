@@ -56,6 +56,44 @@
   margin-bottom: 20px;
 }
 
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  gap: 16px;
+}
+
+.sectionHeadingInHeader {
+  font-size: 18px;
+  font-weight: 300;
+  color: var(--color-text);
+  line-height: 1.2;
+  margin-bottom: 0;
+}
+
+.addCourseSecondaryBtn {
+  background: transparent;
+  color: var(--color-subtext);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.15s ease;
+}
+
+.addCourseSecondaryBtn:hover {
+  color: var(--color-subtext);
+  text-decoration: underline;
+}
+
+
 .coursesList {
   display: flex;
   flex-direction: column;

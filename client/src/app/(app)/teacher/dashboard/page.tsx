@@ -18,6 +18,7 @@ import {
   type InProgressAssignment,
   type RecentSubmission,
 } from "@/app/components/dashboard";
+import { CreateCourseModalContainer } from "./CreateCourseModalContainer";
 
 const ROLE = "teacher";
 
@@ -30,6 +31,8 @@ export default function TeacherDashboardPage() {
   const [recentSubmission, setRecentSubmission] = useState<RecentSubmission>(
     createPlaceholderRecentSubmission(ROLE)
   );
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function loadTeacherDashboardData() {
@@ -87,7 +90,7 @@ export default function TeacherDashboardPage() {
     }
 
     loadTeacherDashboardData();
-  }, []);
+  }, [reloadKey]);
 
   return (
     <DashboardView
@@ -95,6 +98,16 @@ export default function TeacherDashboardPage() {
       courses={courses}
       inProgress={inProgress}
       recentSubmission={recentSubmission}
+      onAddCourse={() => setIsCreateModalOpen(true)}
+      createCourseModal={
+        <CreateCourseModalContainer
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          onCourseCreated={() => setReloadKey((k) => k + 1)}
+        />
+      }
     />
   );
 }
+
+

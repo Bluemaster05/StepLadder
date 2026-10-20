@@ -3,3 +3,4 @@ export * from './TeacherCourseView';
 export * from './StudentCourseView';
 export * from './TaCourseView';
 export * from './CreateAssignmentModal';
+export * from './CreateCourseModal';

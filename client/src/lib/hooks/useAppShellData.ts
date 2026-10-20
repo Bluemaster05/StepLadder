@@ -24,7 +24,7 @@ export function useAppShellData(pathname: string) {
   const [user, setUser] = useState<ShellUser>(DEFAULT_SHELL_USER);
 
   useEffect(() => {
-    async function loadUserAndCourses() {
+    async function loadUser() {
       try {
         const res = await getProfile();
         if (res.success && res.data) {
@@ -33,16 +33,34 @@ export function useAppShellData(pathname: string) {
       } catch {
         // Fallback to initial display
       }
+    }
 
+    async function loadUserCourses() {
       try {
         const coursesRes = await getCourses();
         if (coursesRes.success && coursesRes.data && coursesRes.data.length > 0) {
           setUserCourses(coursesRes.data.map(toShellCourse));
+        } else {
+          setUserCourses([]);
         }
-      } catch { }
+      } catch {
+        setUserCourses([]);
+      }
     }
-    loadUserAndCourses();
+
+    loadUser();
+    loadUserCourses();
+
+    const handleCoursesUpdated = () => {
+      loadUserCourses();
+    };
+
+    window.addEventListener("courses-updated", handleCoursesUpdated);
+    return () => {
+      window.removeEventListener("courses-updated", handleCoursesUpdated);
+    };
   }, []);
+
 
   async function handleLogout() {
     try {

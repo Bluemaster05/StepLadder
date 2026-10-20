@@ -3,7 +3,7 @@
 
 - **deploy to virtual machine!**
 
-- be able to create a course
+- ✅ be able to create a course 
 - point value system inside step creation modal - make clearer
 - file type submission for steps, for example .png's, zips; seperate code & file upload for type of submissions
 - sending an email once all steps have been graded => southern has a mail exchange sender application we can use

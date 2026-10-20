@@ -142,3 +142,19 @@ export interface AssignmentFormState {
   errorMessage: string | null;
   handleSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
 }
+
+/** State and actions the Create Course modal renders from (see useCreateCourseForm). */
+export interface CourseFormState {
+  title: string;
+  setTitle: Dispatch<SetStateAction<string>>;
+  sequenceNumber: string;
+  setSequenceNumber: Dispatch<SetStateAction<string>>;
+  semester: string;
+  setSemester: Dispatch<SetStateAction<string>>;
+  year: string;
+  setYear: Dispatch<SetStateAction<string>>;
+  isSubmitting: boolean;
+  errorMessage: string | null;
+  handleSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
+}
+

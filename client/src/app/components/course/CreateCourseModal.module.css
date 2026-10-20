@@ -1,0 +1,296 @@
+/* ========================================================= */
+/* Create Course Pop-up Modal Styles                         */
+/* Strict adherence to DESIGNSPEC.md (CSS variables, 0 radius)*/
+/* Accent color: #8AE6D2 in light mode, #AB89F1 in dark mode */
+/* ========================================================= */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow-y: auto;
+}
+
+.modalContainer {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  position: relative;
+  padding: 40px 44px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Close button (top right) */
+.closeButton {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+  border-radius: 0;
+}
+
+.closeButton:hover {
+  color: var(--color-text);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Title row with horizontal underline */
+.titleRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 32px;
+  padding-right: 32px;
+}
+
+.titleInputWrapper {
+  display: inline-flex;
+  align-items: baseline;
+  flex-shrink: 0;
+}
+
+.titleInput {
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 400;
+  color: var(--color-text);
+  padding: 0;
+  margin: 0;
+  min-width: 240px;
+  letter-spacing: -0.5px;
+}
+
+.titleInput::placeholder {
+  color: var(--color-subtext);
+  opacity: 0.7;
+}
+
+.titleLine {
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-header-line);
+  margin-left: 16px;
+  transition: background-color 0.2s ease;
+}
+
+.titleRow:focus-within .titleLine {
+  background-color: var(--color-accent);
+}
+
+/* Fields Layout */
+.fieldsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 32px;
+}
+
+.fieldsRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fieldLabel {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.optionalTag {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-subtext);
+}
+
+.input {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-header-line);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  padding: 10px 14px;
+  outline: none;
+  width: 100%;
+  transition: border-color 0.15s ease;
+}
+
+.input::placeholder {
+  color: var(--color-subtext);
+  opacity: 0.6;
+}
+
+.input:focus {
+  border-color: var(--color-accent);
+}
+
+/* Custom styled select matching app aesthetic */
+.selectWrapper {
+  position: relative;
+  width: 100%;
+}
+
+.selectInput {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-header-line);
+  border-radius: 0;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  padding: 10px 36px 10px 14px;
+  outline: none;
+  width: 100%;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  transition: border-color 0.15s ease;
+}
+
+.selectInput:focus {
+  border-color: var(--color-accent);
+}
+
+.selectInput option {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.selectArrow {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--color-subtext);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fieldHelp {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 11px;
+  color: var(--color-subtext);
+  line-height: 1.3;
+}
+
+/* Error message banner */
+.errorMessage {
+  background-color: rgba(225, 119, 154, 0.15);
+  border-left: 3px solid #E1779A;
+  color: var(--color-text);
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  padding: 10px 14px;
+  margin-bottom: 24px;
+}
+
+/* Modal Actions (Cancel & Create) */
+.modalActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.cancelButton {
+  background: transparent;
+  color: var(--color-subtext);
+  border: 1px solid var(--color-subtext);
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  padding: 9px 20px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cancelButton:hover {
+  color: var(--color-text);
+  border-color: var(--color-text);
+}
+
+.createButton {
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 24px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.createButton:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.createButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .modalContainer {
+    padding: 28px 20px;
+  }
+
+  .titleInput {
+    font-size: 22px;
+    min-width: 160px;
+  }
+
+  .titleLine {
+    margin-left: 10px;
+  }
+
+  .fieldsRow {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
