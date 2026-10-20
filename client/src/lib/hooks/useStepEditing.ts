@@ -55,9 +55,10 @@ export function initDraftFromStep(step: StepDisplayItem): StepEditDraft {
  */
 export function useStepEditing(
   steps: StepDisplayItem[],
-  setSteps: Dispatch<SetStateAction<StepDisplayItem[]>>
+  setSteps: Dispatch<SetStateAction<StepDisplayItem[]>>,
+  expandStep?: (stepId: number) => void
 ) {
-  const [isEditMode, setIsEditMode] = useState(false);
+  const [editingStepIds, setEditingStepIds] = useState<Set<number>>(new Set());
   const [editDrafts, setEditDrafts] = useState<Record<number, StepEditDraft>>({});
   const [savingStepId, setSavingStepId] = useState<number | null>(null);
   const [deletingStepId, setDeletingStepId] = useState<number | null>(null);
@@ -65,9 +66,9 @@ export function useStepEditing(
   const [graderConfigOptions, setGraderConfigOptions] = useState<GraderConfigOption[]>([]);
   const [platformMaxUploadMb, setPlatformMaxUploadMb] = useState<number | null>(null);
 
-  // Choices for autograded steps' grader config, loaded once edit mode is on
+  // Choices for autograded steps' grader config, loaded once any step enters edit mode
   useEffect(() => {
-    if (!isEditMode) return;
+    if (editingStepIds.size === 0) return;
     let cancelled = false;
     listGraderConfigs()
       .then((res) => {
@@ -83,23 +84,62 @@ export function useStepEditing(
     return () => {
       cancelled = true;
     };
-  }, [isEditMode]);
+  }, [editingStepIds.size]);
+
+  const isStepEditing = useCallback(
+    (stepId: number) => editingStepIds.has(stepId),
+    [editingStepIds]
+  );
+
+  const toggleEditStep = useCallback(
+    (stepId: number) => {
+      setEditingStepIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(stepId)) {
+          // Exiting edit mode for this step: reset draft and clear error
+          const step = steps.find((s) => s.id === stepId);
+          if (step) {
+            setEditDrafts((d) => ({ ...d, [stepId]: initDraftFromStep(step) }));
+          }
+          setEditErrors((e) => ({ ...e, [stepId]: null }));
+          next.delete(stepId);
+        } else {
+          // Entering edit mode for this step: initialize draft and ensure step is expanded
+          const step = steps.find((s) => s.id === stepId);
+          if (step) {
+            setEditDrafts((d) => ({
+              ...d,
+              [stepId]: d[stepId] ?? initDraftFromStep(step),
+            }));
+          }
+          setEditErrors((e) => ({ ...e, [stepId]: null }));
+          next.add(stepId);
+          expandStep?.(stepId);
+        }
+        return next;
+      });
+    },
+    [steps, expandStep]
+  );
+
+  const exitAllEditing = useCallback(() => {
+    setEditingStepIds(new Set());
+    setEditErrors({});
+  }, []);
 
   const toggleEditMode = () => {
-    setIsEditMode((prev) => {
-      const next = !prev;
-      if (next) {
-        // Entering edit mode: initialize drafts for all steps without changing expansion state
-        const initialDrafts: Record<number, StepEditDraft> = {};
-        for (const s of steps) {
-          initialDrafts[s.id] = initDraftFromStep(s);
-        }
-        setEditDrafts(initialDrafts);
+    setEditingStepIds((prev) => {
+      if (prev.size > 0) {
         setEditErrors({});
-      } else {
-        setEditErrors({});
+        return new Set();
       }
-      return next;
+      const initialDrafts: Record<number, StepEditDraft> = {};
+      for (const s of steps) {
+        initialDrafts[s.id] = initDraftFromStep(s);
+      }
+      setEditDrafts(initialDrafts);
+      setEditErrors({});
+      return new Set(steps.map((s) => s.id));
     });
   };
 
@@ -137,7 +177,13 @@ export function useStepEditing(
       }));
     }
     setEditErrors((prev) => ({ ...prev, [stepId]: null }));
+    setEditingStepIds((prev) => {
+      const next = new Set(prev);
+      next.delete(stepId);
+      return next;
+    });
   };
+
 
   const handleEditHtmlFileUpload = (stepId: number, e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -154,13 +200,24 @@ export function useStepEditing(
     e.target.value = '';
   };
 
-  const handleSaveStep = async (stepId: number) => {
+  const handleSaveStep = async (stepId: number, options?: { publish?: boolean }) => {
     const step = steps.find((s) => s.id === stepId);
     if (!step) return;
 
     const isAutogradeStep = step.gradingType?.type === 'AUTOGRADE';
     const isFileUploadStep = getStepSubmissionTypeName(step) === 'FileUpload';
     const draft = editDrafts[stepId] ?? initDraftFromStep(step);
+
+    const isCurrentlyDraft = Boolean(step.isDraft);
+    const targetIsDraft = options?.publish !== undefined ? !options.publish : isCurrentlyDraft;
+
+    // Validation when publishing or saving a published step:
+    if (!targetIsDraft) {
+      if (!draft.title.trim()) {
+        setEditErrors((prev) => ({ ...prev, [stepId]: 'Step Title is required.' }));
+        return;
+      }
+    }
 
     try {
       setSavingStepId(stepId);
@@ -187,8 +244,11 @@ export function useStepEditing(
           ? Number(draft.min_score)
           : null;
 
+      const trimmedTitle = draft.title.trim();
+      const effectiveTitle = trimmedTitle || (targetIsDraft ? `Step ${step.order}` : undefined);
+
       const res = await updateStep(stepId, {
-        title: draft.title.trim() || undefined,
+        title: effectiveTitle,
         points: Number(draft.points) || 10,
         min_score: finalMinScore,
         max_attempts: finalMaxAttempts,
@@ -196,11 +256,13 @@ export function useStepEditing(
         step_html: finalContent,
         content_type: draft.contentType,
         grader_config_id: isAutogradeStep ? draft.graderConfigId : undefined,
+        is_draft: targetIsDraft,
       });
 
       if (res.success) {
         const updatedStepFields = {
-          title: draft.title.trim(),
+          title: effectiveTitle,
+          isDraft: targetIsDraft,
           points: Number(draft.points) || 10,
           min_score: finalMinScore,
           max_attempts: finalMaxAttempts,
@@ -226,7 +288,7 @@ export function useStepEditing(
           ...prev,
           [stepId]: {
             ...draft,
-            title: draft.title.trim(),
+            title: effectiveTitle || draft.title,
             points: Number(draft.points) || 10,
             min_score: finalMinScore,
             max_attempts: finalMaxAttempts,
@@ -236,6 +298,12 @@ export function useStepEditing(
             max_upload_mb: isFileUploadStep ? Number(draft.max_upload_mb) : draft.max_upload_mb,
           },
         }));
+
+        setEditingStepIds((prev) => {
+          const next = new Set(prev);
+          next.delete(stepId);
+          return next;
+        });
       } else {
         setEditErrors((prev) => ({
           ...prev,
@@ -254,6 +322,9 @@ export function useStepEditing(
     }
   };
 
+  const handlePublishStep = (stepId: number) => handleSaveStep(stepId, { publish: true });
+  const handleSaveDraftStep = (stepId: number) => handleSaveStep(stepId, { publish: false });
+
   const handleDeleteStep = async (stepId: number): Promise<boolean> => {
     try {
       setDeletingStepId(stepId);
@@ -270,6 +341,11 @@ export function useStepEditing(
         setEditErrors((prev) => {
           const next = { ...prev };
           delete next[stepId];
+          return next;
+        });
+        setEditingStepIds((prev) => {
+          const next = new Set(prev);
+          next.delete(stepId);
           return next;
         });
         return true;
@@ -294,7 +370,11 @@ export function useStepEditing(
   };
 
   return {
-    isEditMode,
+    isEditMode: editingStepIds.size > 0,
+    editingStepIds,
+    isStepEditing,
+    toggleEditStep,
+    exitAllEditing,
     editDrafts,
     graderConfigOptions,
     platformMaxUploadMb,
@@ -308,6 +388,9 @@ export function useStepEditing(
     handleEditDraftChange,
     handleEditHtmlFileUpload,
     handleSaveStep,
+    handlePublishStep,
+    handleSaveDraftStep,
     handleDeleteStep,
   };
 }
+

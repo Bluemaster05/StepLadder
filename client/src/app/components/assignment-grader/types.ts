@@ -67,6 +67,16 @@ export function createGradeDrafts(submissions: SubmissionResponseDto[]): Record<
   return drafts;
 }
 
+export function extractId(val: unknown): number {
+  if (typeof val === 'number') return val;
+  if (typeof val === 'object' && val !== null && 'id' in val) {
+    const idVal = (val as { id: unknown }).id;
+    return typeof idVal === 'number' ? idVal : Number(idVal);
+  }
+  const parsed = Number(val);
+  return isNaN(parsed) ? 0 : parsed;
+}
+
 export function groupAssignmentSubmissions(
   submissions: SubmissionResponseDto[],
   steps: StepResponseDto[],
@@ -79,9 +89,9 @@ export function groupAssignmentSubmissions(
   const groupMap = new Map<string, SubmissionResponseDto[]>();
 
   submissions.forEach((sub) => {
-    const sId = Number(sub.solution?.step);
-    const uId = Number(sub.solution?.user);
-    if (!stepMap.has(sId) || !uId) return;
+    const sId = extractId(sub.solution?.step);
+    const uId = extractId(sub.solution?.user);
+    if (!sId || !uId || !stepMap.has(sId)) return;
 
     const key = `${sId}_${uId}`;
     const existing = groupMap.get(key) || [];

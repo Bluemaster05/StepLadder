@@ -4,7 +4,6 @@ import { useState, type ChangeEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import { AssignmentHeader } from './AssignmentHeader';
-import { TeacherAssignmentControls } from './TeacherAssignmentControls';
 import { ConfirmDeleteStepModal } from './ConfirmDeleteStepModal';
 import {
   StepsSectionHeader,
@@ -12,7 +11,7 @@ import {
   StepsEmptyState,
   AddStepCard,
 } from './StepsListParts';
-import { StepCard, StepGradeButton } from './StepCard';
+import { StepCard, StepEditButton } from './StepCard';
 import { StepEditForm } from './StepEditForm';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
@@ -30,15 +29,19 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   onTogglePublish: () => void;
 
   // Step editing
-  isEditMode: boolean;
+  isStepEditing?: (stepId: number) => boolean;
+  onToggleEditStep?: (stepId: number) => void;
+  isEditMode?: boolean;
+  onToggleEditMode?: () => void;
   getEditDraft: (step: StepDisplayItem) => StepEditDraft;
   getEditError: (stepId: number) => string | null;
   savingStepId: number | null;
-  onToggleEditMode: () => void;
   onEditDraftChange: (stepId: number, patch: Partial<StepEditDraft>) => void;
   onEditHtmlFileUpload: (stepId: number, e: ChangeEvent<HTMLInputElement>) => void;
   onCancelEditStep: (stepId: number) => void;
   onSaveStep: (stepId: number) => void;
+  onPublishStep?: (stepId: number) => void;
+  onSaveDraftStep?: (stepId: number) => void;
   onDeleteStep?: (stepId: number) => Promise<boolean> | void;
   deletingStepId?: number | null;
 
@@ -71,18 +74,18 @@ export function TeacherAssignmentView({
   expandedStepIds,
   onToggleStep,
   submission,
-  onGradeStep: _onGradeStep,
-  isPublishing,
-  onTogglePublish,
-  isEditMode,
+  isStepEditing,
+  onToggleEditStep,
+  isEditMode = false,
   getEditDraft,
   getEditError,
   savingStepId,
-  onToggleEditMode,
   onEditDraftChange,
   onEditHtmlFileUpload,
   onCancelEditStep,
   onSaveStep,
+  onPublishStep,
+  onSaveDraftStep,
   onDeleteStep,
   deletingStepId,
   onOpenCreateStep,
@@ -146,10 +149,6 @@ export function TeacherAssignmentView({
                 Progress Overview
               </Link>
             )}
-            <TeacherAssignmentControls
-              isEditMode={isEditMode}
-              onToggleEditMode={onToggleEditMode}
-            />
           </>
         }
       />
@@ -163,17 +162,27 @@ export function TeacherAssignmentView({
           <StepsEmptyState onCreateFirstStep={onOpenCreateStep} />
         ) : (
           steps.map((step) => {
+            const isEditing = isStepEditing ? isStepEditing(step.id) : isEditMode;
             return (
               <StepCard
                 key={step.id}
                 step={step}
                 isExpanded={expandedStepIds.has(step.id)}
-                isLocked={isStepLocked(assignment, step, isEditMode)}
+                isLocked={isStepLocked(assignment, step, isEditing)}
                 allowExpandWhenLocked={true}
                 isDimmed={false}
                 onToggle={() => onToggleStep(step)}
+                headerActions={
+                  onToggleEditStep ? (
+                    <StepEditButton
+                      step={step}
+                      isEditing={isEditing}
+                      onEdit={() => onToggleEditStep(step.id)}
+                    />
+                  ) : null
+                }
               >
-                {isEditMode ? (
+                {isEditing ? (
                   <StepEditForm
                     step={step}
                     draft={getEditDraft(step)}
@@ -184,6 +193,8 @@ export function TeacherAssignmentView({
                     onHtmlFileUpload={(e) => onEditHtmlFileUpload(step.id, e)}
                     onCancel={() => onCancelEditStep(step.id)}
                     onSave={() => onSaveStep(step.id)}
+                    onPublish={onPublishStep ? () => onPublishStep(step.id) : undefined}
+                    onSaveDraft={onSaveDraftStep ? () => onSaveDraftStep(step.id) : undefined}
                     onDelete={onDeleteStep ? () => handleOpenDeleteConfirm(step) : undefined}
                     graderConfigOptions={graderConfigOptions}
                     platformMaxUploadMb={platformMaxUploadMb}

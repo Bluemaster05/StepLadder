@@ -93,6 +93,7 @@ export function StepCard({
 
           <span className={styles.stepName}>
             {step.title || `Step ${step.order}`}
+            {step.isDraft && <span className={styles.stepDraftBadge}> (Draft)</span>}
           </span>
         </div>
 
@@ -179,20 +180,21 @@ export function StepGradeButton({ step, onGrade }: StepGradeButtonProps) {
 
 export interface StepEditButtonProps {
   step: StepDisplayItem;
+  isEditing?: boolean;
   onEdit: () => void;
 }
 
-export function StepEditButton({ step, onEdit }: StepEditButtonProps) {
+export function StepEditButton({ step, isEditing = false, onEdit }: StepEditButtonProps) {
   return (
     <button
       type="button"
-      className={styles.stepEditBtn}
+      className={`${styles.stepEditBtn} ${isEditing ? styles.stepEditBtnActive : ''}`}
       onClick={(e) => {
         e.stopPropagation();
         onEdit();
       }}
-      aria-label={`Edit ${step.title || `Step ${step.order}`}`}
-      title="Edit step details"
+      aria-label={`${isEditing ? 'Cancel editing' : 'Edit'} ${step.title || `Step ${step.order}`}`}
+      title={isEditing ? 'Exit editing this step' : 'Edit step details'}
     >
       <svg
         width="15"
@@ -208,7 +210,9 @@ export function StepEditButton({ step, onEdit }: StepEditButtonProps) {
         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
       </svg>
-      <span>Edit</span>
+      <span>{isEditing ? 'Exit Editing' : 'Edit'}</span>
     </button>
   );
 }
+
+

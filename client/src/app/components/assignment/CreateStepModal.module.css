@@ -499,6 +499,32 @@
   cursor: not-allowed;
 }
 
+.saveAsDraftBtn {
+  background: transparent;
+  color: var(--color-subtext);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: underline;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.saveAsDraftBtn:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.saveAsDraftBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 @media (max-width: 640px) {
   .modalContainer {
     padding: 24px 20px;

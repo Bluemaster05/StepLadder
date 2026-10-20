@@ -62,6 +62,7 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
     handleHtmlFileUpload,
     clearHtmlFile,
     handleSubmit,
+    handleSaveAsDraft,
   } = form;
 
   const htmlFileInputRef = useRef<HTMLInputElement>(null);
@@ -540,8 +541,16 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
             </div>
           )}
 
-          {/* Actions (Cancel & Create) */}
+          {/* Actions (Save as draft, Cancel & Create) */}
           <div className={styles.modalActions}>
+            <button
+              type="button"
+              className={styles.saveAsDraftBtn}
+              onClick={handleSaveAsDraft}
+              disabled={isSubmitting}
+            >
+              Save as draft
+            </button>
             <button
               type="button"
               className={styles.cancelButton}

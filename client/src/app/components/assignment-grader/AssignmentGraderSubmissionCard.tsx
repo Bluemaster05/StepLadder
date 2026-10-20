@@ -82,6 +82,10 @@ export function AssignmentGraderSubmissionCard({
   const maxAttempts = step.max_attempts;
   const currentAttempt = latestSub.solution?.attempts ?? 1;
 
+  const parsedDraftGrade = draft.grade.trim() === '' ? NaN : Number(draft.grade);
+  const isScoreChanged = !isNaN(parsedDraftGrade) && parsedDraftGrade !== latestSub.grade;
+  const isSaveDisabled = isSaving || isAutograding || (isGraded && !isScoreChanged);
+
   return (
     <div className={styles.submissionCard}>
       {/* Card Header */}
@@ -211,10 +215,10 @@ export function AssignmentGraderSubmissionCard({
             <button
               type="button"
               className={styles.saveGradeBtn}
-              disabled={isSaving || isAutograding}
+              disabled={isSaveDisabled}
               onClick={() => onSaveGrade(latestSub.id)}
             >
-              {isSaving ? 'Submitting...' : 'Submit Grade'}
+              {isSaving ? (isGraded ? 'Saving...' : 'Submitting...') : isGraded ? 'Change Grade' : 'Submit Grade'}
             </button>
 
             {!isNoManualGrading && isGraded && (
@@ -294,8 +298,8 @@ export function AssignmentGraderSubmissionCard({
                         {priorSub.grade !== undefined && priorSub.grade !== null
                           ? `Grade: ${priorSub.grade} / ${stepPoints} pts`
                           : priorSub.status === 'ERROR'
-                          ? GRADING_STATUS_LABELS.ERROR
-                          : 'Ungraded'}
+                            ? GRADING_STATUS_LABELS.ERROR
+                            : 'Ungraded'}
                       </span>
                       {!isNoManualGrading && isSubmissionGraded(priorSub) && (
                         <span className={styles.historyGradedBy}>

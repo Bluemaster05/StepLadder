@@ -375,6 +375,13 @@
   align-items: center;
 }
 
+.stepDraftBadge {
+  color: var(--color-subtext);
+  font-weight: 400;
+  margin-left: 6px;
+  font-size: 14px;
+}
+
 .chevron {
   color: var(--color-subtext);
   flex-shrink: 0;
@@ -695,6 +702,33 @@
 .cancelBtn:hover {
   color: var(--color-text);
   border-color: var(--color-accent);
+}
+
+.saveDraftStepBtn {
+  background-color: transparent;
+  color: var(--color-subtext);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: underline;
+  transition: all 0.15s ease;
+}
+
+.saveDraftStepBtn:hover:not(:disabled) {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+
+.saveDraftStepBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .editErrorText,

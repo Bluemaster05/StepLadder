@@ -80,10 +80,9 @@ export function useCreateStepForm({
   useEffect(() => {
     if (!isOpen) return;
 
-    setErrorMessage(null);
-    setIsSubmitting(false);
-
     async function loadData() {
+      setErrorMessage(null);
+      setIsSubmitting(false);
       try {
         const [subRes, gradRes, stepsRes, configsRes, limitsRes] = await Promise.all([
           getSubmissionTypes(),
@@ -249,6 +248,68 @@ export function useCreateStepForm({
     }
   };
 
+  const handleSaveAsDraft = async () => {
+    setErrorMessage(null);
+
+    const trimmedTitle = title.trim();
+    const effectiveTitle = trimmedTitle || `Step ${order}`;
+
+    // Determine instructions step_html string
+    let finalStepHtml = '';
+    if (contentType === 'RICH_TEXT') {
+      if (richTextJson && richTextJson.content && richTextJson.content.length > 0) {
+        finalStepHtml = JSON.stringify(richTextJson);
+      }
+    } else {
+      finalStepHtml = htmlContent;
+    }
+
+    // Default submission type if not selected
+    const effectiveSubmissionTypeId =
+      submissionTypeId ??
+      (submissionTypes.length > 0 ? submissionTypes[0].id : undefined);
+
+    // Default grading type if not selected
+    const effectiveGradingTypeId =
+      gradingTypeId ??
+      (gradingTypes.length > 0 ? gradingTypes[0].id : undefined);
+
+    const payload: CreateStepDto = {
+      title: effectiveTitle,
+      order: Number(order) || 1,
+      points: Number(points) || 10,
+      min_score: minScore !== null && !isNaN(minScore) ? Number(minScore) : null,
+      max_attempts: limitAttempts ? Number(maxAttempts) : null,
+      max_upload_mb: isFileUpload ? Number(maxUploadMb) : undefined,
+      assignment_id: assignmentId,
+      submission_type_id: effectiveSubmissionTypeId,
+      grading_type_id: effectiveGradingTypeId,
+      step_html: finalStepHtml || undefined,
+      content_type: contentType,
+      completion_criterion: completionCriterion,
+      unlocked_attempts:
+        completionCriterion === 'ATTEMPT_THRESHOLD' ? Number(unlockedAttempts) : undefined,
+      grader_config_id: isAutograde ? graderConfigId : undefined,
+      is_draft: true,
+    };
+
+    try {
+      setIsSubmitting(true);
+      const res = await createStep(payload, autogradeFile ?? undefined);
+
+      if (res.success && res.data) {
+        onStepCreated?.(res.data);
+        onClose();
+      } else {
+        setErrorMessage(res.error?.message || 'Failed to save step as draft.');
+      }
+    } catch {
+      setErrorMessage('An unexpected error occurred while saving the draft.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return {
     title,
     setTitle,
@@ -296,5 +357,6 @@ export function useCreateStepForm({
     handleHtmlFileUpload,
     clearHtmlFile,
     handleSubmit,
+    handleSaveAsDraft,
   };
 }

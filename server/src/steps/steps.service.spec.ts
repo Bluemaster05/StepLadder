@@ -297,7 +297,7 @@ describe('StepsService', () => {
       expect(step.maxUploadMb).toBe(80);
     });
 
-    it('maps the snake_case fields onto the entity and drops the title', async () => {
+    it('maps the snake_case fields onto the entity and sets the title', async () => {
       await service.update(
         30,
         {
@@ -305,20 +305,20 @@ describe('StepsService', () => {
           completion_criterion: StepCompletionCriterionEnum.ATTEMPT_THRESHOLD,
           unlocked_attempts: 3,
           content_type: StepContentTypeEnum.HTML,
-          title: 'ignored',
+          title: 'Updated Step Title',
           submission_type_id: 1,
         },
         teacher,
       );
 
       expect(step).toMatchObject({
+        title: 'Updated Step Title',
         points: 20,
         completionCriterion: StepCompletionCriterionEnum.ATTEMPT_THRESHOLD,
         unlockedAttempts: 3,
         contentType: StepContentTypeEnum.HTML,
         submissionType: fileUpload,
       });
-      expect(step).not.toHaveProperty('title');
       expect(step).not.toHaveProperty('completion_criterion');
     });
 

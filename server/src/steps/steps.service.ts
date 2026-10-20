@@ -50,18 +50,40 @@ export class StepsService {
     user: JwtPayload,
     file?: Express.Multer.File,
   ) {
-    const gradingType = await this.gradingTypesService.findOne(
-      createStepDto.grading_type_id,
-    );
-    const submissionType = await this.submissionTypesService.findOne(
-      createStepDto.submission_type_id,
-    );
+    const isDraft = createStepDto.is_draft === true;
+
     const assignment = await this.assignmentsService.findOne(
       createStepDto.assignment_id,
       user,
     );
 
-    if (gradingType.type === GradingTypeEnum.AUTOGRADE && !file) {
+    let gradingType;
+    if (createStepDto.grading_type_id) {
+      gradingType = await this.gradingTypesService.findOne(
+        createStepDto.grading_type_id,
+      );
+    } else {
+      const allGradingTypes = await this.gradingTypesService.findAll();
+      gradingType =
+        allGradingTypes.find((g) => g.type === GradingTypeEnum.CHECKOFF) ??
+        allGradingTypes.find((g) => g.type === GradingTypeEnum.NONE) ??
+        allGradingTypes[0];
+    }
+
+    let submissionType;
+    if (createStepDto.submission_type_id) {
+      submissionType = await this.submissionTypesService.findOne(
+        createStepDto.submission_type_id,
+      );
+    } else {
+      const allSubmissionTypes = await this.submissionTypesService.findAll();
+      submissionType =
+        allSubmissionTypes.find((s) => s.type === SubmissionTypeEnum.FileUpload) ??
+        allSubmissionTypes.find((s) => s.type === SubmissionTypeEnum.RichText) ??
+        allSubmissionTypes[0];
+    }
+
+    if (!isDraft && gradingType.type === GradingTypeEnum.AUTOGRADE && !file) {
       throw new ConflictException(
         `Autograde steps require an autograde file to be uploaded`,
       );
@@ -76,7 +98,7 @@ export class StepsService {
 
     // Only the course teacher's configs (or the default) can be used
     const graderConfig =
-      createStepDto.grader_config_id !== undefined
+      createStepDto.grader_config_id !== undefined && createStepDto.grader_config_id !== null
         ? await this.graderConfigsService.resolveForStep(
             createStepDto.grader_config_id,
             assignment.course.teacher.id,
@@ -94,8 +116,10 @@ export class StepsService {
     }
 
     const step = this.em.create(Step, {
+      title: createStepDto.title?.trim() || `Step ${order}`,
+      isDraft,
       step_html: createStepDto.step_html,
-      points: createStepDto.points,
+      points: createStepDto.points ?? 10,
       gradingType,
       submissionType,
       assignment,
@@ -178,7 +202,7 @@ export class StepsService {
       .andWhere({
         $or: [
           { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-          { 'a.visableToStudents': true },
+          { 'a.visableToStudents': true, 's.isDraft': false },
         ],
       })
       .orderBy({ order: QueryOrder.ASC });
@@ -208,7 +232,7 @@ export class StepsService {
         .andWhere({
           $or: [
             { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-            { 'a.visableToStudents': true },
+            { 'a.visableToStudents': true, 's.isDraft': false },
           ],
         });
       step = await qb.getSingleResult();
@@ -228,26 +252,33 @@ export class StepsService {
   ) {
     const step = await this.findOne(id, user);
 
+    const willBeDraft =
+      updateStepDto.is_draft !== undefined ? updateStepDto.is_draft : step.isDraft;
+
+    let targetGradingType = step.gradingType;
     if (updateStepDto.grading_type_id) {
-      const gradingType = await this.gradingTypesService.findOne(
+      targetGradingType = await this.gradingTypesService.findOne(
         updateStepDto.grading_type_id,
       );
-      if (
-        gradingType.type === GradingTypeEnum.AUTOGRADE &&
-        !file &&
-        !step.gradingFileName
-      ) {
-        throw new ConflictException(
-          `Autograde steps require an autograde file`,
-        );
-      }
-      if (gradingType.type !== GradingTypeEnum.AUTOGRADE && file) {
-        throw new ConflictException(
-          `Only autograde steps can have an autograde file`,
-        );
-      }
-      wrap(step).assign({ gradingType });
+      wrap(step).assign({ gradingType: targetGradingType });
     }
+
+    if (
+      !willBeDraft &&
+      targetGradingType.type === GradingTypeEnum.AUTOGRADE &&
+      !file &&
+      !step.gradingFileName
+    ) {
+      throw new ConflictException(
+        `Autograde steps require an autograde file`,
+      );
+    }
+    if (targetGradingType.type !== GradingTypeEnum.AUTOGRADE && file) {
+      throw new ConflictException(
+        `Only autograde steps can have an autograde file`,
+      );
+    }
+
     if (updateStepDto.submission_type_id) {
       const submissionType = await this.submissionTypesService.findOne(
         updateStepDto.submission_type_id,
@@ -270,6 +301,7 @@ export class StepsService {
       unlocked_attempts,
       content_type,
       title: _title,
+      is_draft: _is_draft,
       file: _file,
       grader_config_id,
       max_upload_mb,
@@ -287,6 +319,8 @@ export class StepsService {
     }
     wrap(step).assign({
       ...scalarFields,
+      ...(updateStepDto.title !== undefined && { title: updateStepDto.title?.trim() }),
+      ...(updateStepDto.is_draft !== undefined && { isDraft: updateStepDto.is_draft }),
       ...(completion_criterion !== undefined && {
         completionCriterion: completion_criterion,
       }),
@@ -328,7 +362,7 @@ export class StepsService {
     // Get all steps for this assignment
     const steps = await this.em.find(
       Step,
-      { assignment: { id: assignmentId } },
+      { assignment: { id: assignmentId }, isDraft: false },
       { orderBy: { order: 'ASC' } },
     );
 
@@ -412,11 +446,11 @@ export class StepsService {
       // A step is unlocked if:
       // - Assignment is FREE mode, or
       // - It's the first step, or
-      // - All previous steps are complete
+      // - All previous steps are complete (previous step was unlocked and complete)
       const isUnlocked =
         assignment.stepProgressionMode === StepProgressionModeEnum.FREE ||
         i === 0 ||
-        (i > 0 && (progressEntries[i - 1]?.isComplete ?? false));
+        Boolean(progressEntries[i - 1]?.isUnlocked && progressEntries[i - 1]?.isComplete);
 
       if (!isComplete) {
         allComplete = false;
@@ -628,27 +662,30 @@ export class StepsService {
     }
 
     const fullPoints = step.points ?? 0;
-    const existingSubmission = solution.id
-      ? await this.em.findOne(
-          Submission,
-          { solution: { id: solution.id } },
-          { orderBy: { createdAt: QueryOrder.DESC } },
-        )
-      : null;
 
-    if (existingSubmission) {
-      if (existingSubmission.grade === null || existingSubmission.grade === undefined) {
-        existingSubmission.grade = fullPoints;
+    if (!isNoSubmission) {
+      const existingSubmission = solution.id
+        ? await this.em.findOne(
+            Submission,
+            { solution: { id: solution.id } },
+            { orderBy: { createdAt: QueryOrder.DESC } },
+          )
+        : null;
+
+      if (existingSubmission) {
+        if (existingSubmission.grade === null || existingSubmission.grade === undefined) {
+          existingSubmission.grade = fullPoints;
+        }
+      } else {
+        const submission = this.em.create(Submission, {
+          solution,
+          content: 'Completed',
+          grade: fullPoints,
+          feedback_html: '<p>Completed</p>',
+          status: GradingStatusEnum.GRADED,
+        });
+        this.em.persist(submission);
       }
-    } else {
-      const submission = this.em.create(Submission, {
-        solution,
-        content: 'Completed',
-        grade: fullPoints,
-        feedback_html: '<p>Completed</p>',
-        status: GradingStatusEnum.GRADED
-      });
-      this.em.persist(submission);
     }
 
     await this.em.flush();

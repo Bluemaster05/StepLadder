@@ -38,6 +38,7 @@ export type StepSubmissionStatus = 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRA
 
 export interface StepDisplayItem extends StepResponseDto {
   title?: string;
+  isDraft?: boolean;
   isComplete: boolean;
   isUnlocked: boolean;
   attemptsMade: number;
@@ -288,4 +289,5 @@ export interface CreateStepFormState {
   handleHtmlFileUpload: (e: ChangeEvent<HTMLInputElement>) => void;
   clearHtmlFile: () => void;
   handleSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
+  handleSaveAsDraft: () => Promise<void>;
 }

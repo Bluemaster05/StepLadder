@@ -16,9 +16,24 @@ function appendStepFields(formData: FormData, data: object) {
   });
 }
 
-type StepResponseDto = components['schemas']['StepResponseDto'];
-type CreateStepDto = components['schemas']['CreateStepDto'];
-type UpdateStepDto = components['schemas']['UpdateStepDto'];
+type StepResponseDto = components['schemas']['StepResponseDto'] & {
+  title?: string;
+  isDraft?: boolean;
+};
+type CreateStepDto = Omit<
+  components['schemas']['CreateStepDto'],
+  'title' | 'points' | 'submission_type_id' | 'grading_type_id'
+> & {
+  title?: string;
+  points?: number;
+  submission_type_id?: number;
+  grading_type_id?: number;
+  is_draft?: boolean;
+};
+type UpdateStepDto = components['schemas']['UpdateStepDto'] & {
+  title?: string;
+  is_draft?: boolean;
+};
 type StepProgressInfoDto = components['schemas']['StepProgressInfoDto'];
 type StepProgressEntryDto = components['schemas']['StepProgressEntryDto'];
 type StepAttemptDto = components['schemas']['StepAttemptDto'];
@@ -48,7 +63,7 @@ export async function createStep(data: CreateStepDto, file?: File): Promise<ApiR
   }
 
   const { data: res, error } = await client.POST('/api/steps', {
-    body: formData as unknown as CreateStepDto,
+    body: formData as unknown as components['schemas']['CreateStepDto'],
     query: {},
   });
   if (error || !res) {
@@ -141,7 +156,7 @@ export async function updateStep(id: number, data: UpdateStepDto, file?: File): 
 
   const { data: res, error } = await client.PATCH('/api/steps/{id}', {
     params: { path: { id } },
-    body: formData as unknown as UpdateStepDto,
+    body: formData as unknown as components['schemas']['UpdateStepDto'],
     query: {},
   });
   if (error || !res) {

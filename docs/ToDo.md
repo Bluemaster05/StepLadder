@@ -14,31 +14,32 @@
 
 
 
--- light mode color fix (shinny)
--- edit mode for each step
--- "Progress Overview" RENAME for grade overview INSIDE assignment page, "Grade Overview" for ALL grade/students inside student (shinny)
--- viewing students - change header to be "All Students" w/ class name as subtext (shinny)
--- viewing individual grades should be INSIDE the students (shinny)
--- change dashboard view for ta and teacher
--- get rid of the no submission required box
--- submitting step for grading behavior weird
--- viewing attempts in grading overview - should be most recent at the top
--- add student modal should not show alr enrolled students
--- what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.."
--- no endpoint for removing student from course?
--- platform admin dashboard
--- move line to be middle of text in assignment
+- light mode color fix (shinny)
+- ✅ edit mode for each step
+- ✅ "Progress Overview" RENAME for grade overview INSIDE assignment page, "Grade Overview" for ALL grade/students inside student (shinny)
+- **bug**: when a student user reattempts a step and submits it, the view automatically give student full credit even when previous attempt wasn't full credit
+- viewing students - change header to be "All Students" w/ class name as subtext (shinny)
+- ✅ viewing individual grades should be INSIDE the students (shinny)
+- change dashboard view for ta and teacher
+- get rid of the no submission required box
+- submitting step for grading behavior weird
+- viewing attempts in grading overview - should be most recent at the top
+- add student modal should not show alr enrolled students
+- what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.."
+- no endpoint for removing student from course?
+- platform admin dashboard
+- move line to be middle of text in assignment
 -- replace "create assignment box" to metrics card
--- overdue flag/due in __ days card for users
--- button consistency
--- change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed..
--- add animation for opening next step
--- redesign create step modal lwk
--- fix student/ta/teacher dashboard for mobile
--- the line in the middle of create assignment modal is off
--- separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable
--- when you click to create new step, i want to exit editing mode if it's on
--- change sidebar grading runs to "all grading runs"
+- overdue flag/due in __ days card for users
+- button consistency
+- change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed..
+- add animation for opening next step
+- redesign create step modal lwk
+- fix student/ta/teacher dashboard for mobile
+- the line in the middle of create assignment modal is off
+- separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable
+- when you click to create new step, i want to exit editing mode if it's on
+- change sidebar grading runs to "all grading runs"
 
 
 #### Teacher

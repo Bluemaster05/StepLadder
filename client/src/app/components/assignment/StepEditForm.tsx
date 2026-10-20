@@ -18,6 +18,8 @@ export interface StepEditFormProps {
   onHtmlFileUpload: (e: ChangeEvent<HTMLInputElement>) => void;
   onCancel: () => void;
   onSave: () => void;
+  onPublish?: () => void;
+  onSaveDraft?: () => void;
   onDelete?: () => void;
   /** Choices for an autograded step's grading environment. */
   graderConfigOptions?: GraderConfigOption[];
@@ -35,6 +37,8 @@ export function StepEditForm({
   onHtmlFileUpload,
   onCancel,
   onSave,
+  onPublish,
+  onSaveDraft,
   onDelete,
   graderConfigOptions = [],
   platformMaxUploadMb = null,
@@ -332,6 +336,16 @@ export function StepEditForm({
         )}
 
         <div className={styles.editActionsRight}>
+          {onSaveDraft && (
+            <button
+              type="button"
+              className={styles.saveDraftStepBtn}
+              onClick={onSaveDraft}
+              disabled={isSaving || isDeleting}
+            >
+              {isSaving ? 'Saving...' : 'Save as draft'}
+            </button>
+          )}
           <button
             type="button"
             className={styles.cancelStepBtn}
@@ -343,10 +357,16 @@ export function StepEditForm({
           <button
             type="button"
             className={styles.saveStepBtn}
-            onClick={onSave}
+            onClick={step.isDraft ? (onPublish ?? onSave) : onSave}
             disabled={isSaving || isDeleting}
           >
-            {isSaving ? 'Saving...' : 'Save Step'}
+            {isSaving
+              ? step.isDraft
+                ? 'Publishing...'
+                : 'Saving...'
+              : step.isDraft
+              ? 'Publish'
+              : 'Save Step'}
           </button>
         </div>
       </div>

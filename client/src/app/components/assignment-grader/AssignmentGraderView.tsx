@@ -209,7 +209,12 @@ export function AssignmentGraderView({
               item={item}
               studentMap={studentMap}
               courseTeacherId={course?.teacher_id}
-              draft={gradeDrafts[item.latestSubmission.id] || { grade: '', feedback: '' }}
+              draft={
+                gradeDrafts[item.latestSubmission.id] || {
+                  grade: isSubmissionGraded(item.latestSubmission) ? String(item.latestSubmission.grade) : '',
+                  feedback: item.latestSubmission.feedbackHtml || '',
+                }
+              }
               isSaving={savingSubIds.has(item.latestSubmission.id)}
               isSaved={saveSuccessIds.has(item.latestSubmission.id)}
               timeline={gradingTimelines[item.latestSubmission.id]}
@@ -235,7 +240,12 @@ export function AssignmentGraderView({
                     item={item}
                     studentMap={studentMap}
                     courseTeacherId={course?.teacher_id}
-                    draft={gradeDrafts[item.latestSubmission.id] || { grade: '', feedback: '' }}
+                    draft={
+                      gradeDrafts[item.latestSubmission.id] || {
+                        grade: isSubmissionGraded(item.latestSubmission) ? String(item.latestSubmission.grade) : '',
+                        feedback: item.latestSubmission.feedbackHtml || '',
+                      }
+                    }
                     isSaving={savingSubIds.has(item.latestSubmission.id)}
                     isSaved={saveSuccessIds.has(item.latestSubmission.id)}
                     timeline={gradingTimelines[item.latestSubmission.id]}

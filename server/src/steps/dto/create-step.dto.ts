@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNumber,
@@ -21,12 +22,26 @@ function toNullableNumber({ value }: { value: unknown }) {
 }
 
 export class CreateStepDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'The title of the step',
     example: 'Step 1: Introduction',
   })
   @IsString()
-  title!: string;
+  @IsOptional()
+  title?: string;
+
+  @ApiPropertyOptional({
+    description: 'Whether this step is saved as a draft',
+    example: false,
+  })
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return undefined;
+  })
+  @IsBoolean()
+  @IsOptional()
+  is_draft?: boolean;
 
   @ApiPropertyOptional({
     description: 'The HTML or Rich Text content of the step',
@@ -45,13 +60,14 @@ export class CreateStepDto {
   @IsOptional()
   content_type?: StepContentTypeEnum;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'The points for the step',
     example: 10,
   })
   @Type(() => Number)
   @IsNumber()
-  points!: number;
+  @IsOptional()
+  points?: number;
 
   @ApiPropertyOptional({
     description:
@@ -135,23 +151,25 @@ export class CreateStepDto {
   @IsOptional()
   max_upload_mb?: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'The ID of the submission type for the step',
     example: 1,
   })
   @Type(() => Number)
   @IsPositive()
   @IsNumber()
-  submission_type_id!: number;
+  @IsOptional()
+  submission_type_id?: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'The ID of the grading type for the step',
     example: 1,
   })
   @Type(() => Number)
   @IsPositive()
   @IsNumber()
-  grading_type_id!: number;
+  @IsOptional()
+  grading_type_id?: number;
 
   @ApiProperty({
     description: 'The ID of the assignment for the step',

@@ -12,6 +12,16 @@ export class StepResponseDto {
   })
   id!: number;
   @ApiPropertyOptional({
+    description: 'The title of the step',
+    example: 'Step 1: Introduction',
+  })
+  title?: string;
+  @ApiProperty({
+    description: 'Whether the step is saved as a draft',
+    example: false,
+  })
+  isDraft!: boolean;
+  @ApiPropertyOptional({
     description: 'The HTML or Rich Text content of the step',
     example: '<p>This is a sample step.</p>',
   })

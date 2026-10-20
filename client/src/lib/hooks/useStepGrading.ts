@@ -16,6 +16,7 @@ import {
   buildStudentMap,
   createGradeDrafts,
   groupSubmissionsByStudent,
+  extractId,
   type GradeDraft,
   type StudentInfo,
 } from "@/app/components/grading/types";
@@ -44,7 +45,6 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
 
   const loadStepGradingData = useCallback(async () => {
     try {
-      setLoading(true);
 
       const [courseRes, assignRes, stepRes, membersRes, subsRes] =
         await Promise.all([
@@ -72,7 +72,7 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
       // Filter submissions for this specific step
       if (subsRes.success && subsRes.data) {
         const stepSubs = subsRes.data.filter(
-          (s) => s.solution && Number(s.solution.step) === stepId
+          (s) => s.solution && extractId(s.solution.step) === stepId
         );
         setSubmissions(stepSubs);
 
@@ -89,6 +89,7 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
   }, [courseId, assignmentId, stepId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadStepGradingData();
   }, [loadStepGradingData]);
 
@@ -167,17 +168,31 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
       });
 
       if (res.success && res.data) {
+        const updatedSub = res.data;
         // Update local submissions list
         setSubmissions((prev) =>
           prev.map((s) =>
             s.id === subId
               ? {
                   ...s,
+                  ...updatedSub,
                   grade: parsedGrade,
                   feedbackHtml: draft.feedback,
                   status: "GRADED",
                   gradingError: null,
-                  gradedBy: res.data.gradedBy ?? s.gradedBy,
+                  gradedBy: updatedSub.gradedBy ?? s.gradedBy,
+                  solution: s.solution
+                    ? {
+                        ...s.solution,
+                        ...(updatedSub.solution ?? {}),
+                        step:
+                          extractId(updatedSub.solution?.step) ||
+                          extractId(s.solution.step),
+                        user:
+                          extractId(updatedSub.solution?.user) ||
+                          extractId(s.solution.user),
+                      }
+                    : updatedSub.solution,
                 }
               : s
           )

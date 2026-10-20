@@ -16,6 +16,7 @@ import {
   buildStudentMap,
   createGradeDrafts,
   groupAssignmentSubmissions,
+  extractId,
   type GradeDraft,
   type GraderFilterTab,
   type NeedsGradingSortOption,
@@ -74,7 +75,7 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
 
       if (subsRes.success && subsRes.data) {
         const assignmentSubs = subsRes.data.filter(
-          (s) => s.solution && stepIds.has(Number(s.solution.step))
+          (s) => s.solution && stepIds.has(extractId(s.solution.step))
         );
         setSubmissions(assignmentSubs);
         setGradeDrafts(createGradeDrafts(assignmentSubs));
@@ -187,7 +188,25 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
         if (res.success && res.data) {
           const updatedSub = res.data;
           setSubmissions((prev) =>
-            prev.map((s) => (s.id === subId ? updatedSub : s))
+            prev.map((s) => {
+              if (s.id !== subId) return s;
+              return {
+                ...s,
+                ...updatedSub,
+                solution: s.solution
+                  ? {
+                      ...s.solution,
+                      ...(updatedSub.solution ?? {}),
+                      step:
+                        extractId(updatedSub.solution?.step) ||
+                        extractId(s.solution.step),
+                      user:
+                        extractId(updatedSub.solution?.user) ||
+                        extractId(s.solution.user),
+                    }
+                  : updatedSub.solution,
+              };
+            })
           );
           setSaveSuccessIds((prev) => new Set(prev).add(subId));
           setTimeout(() => {
@@ -206,7 +225,7 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
         });
       }
     },
-    [gradeDrafts]
+    [gradeDrafts, submissions]
   );
 
   const handleRegrade = useCallback(

@@ -64,6 +64,16 @@ export function createGradeDrafts(submissions: SubmissionResponseDto[]): Record<
   return drafts;
 }
 
+export function extractId(val: unknown): number {
+  if (typeof val === "number") return val;
+  if (typeof val === "object" && val !== null && "id" in val) {
+    const idVal = (val as { id: unknown }).id;
+    return typeof idVal === "number" ? idVal : Number(idVal);
+  }
+  const parsed = Number(val);
+  return isNaN(parsed) ? 0 : parsed;
+}
+
 // Group submissions by student, newest submission first
 export function groupSubmissionsByStudent(
   submissions: SubmissionResponseDto[],
@@ -72,7 +82,7 @@ export function groupSubmissionsByStudent(
   const groupMap = new Map<number, SubmissionResponseDto[]>();
 
   submissions.forEach((sub) => {
-    const uId = sub.solution?.user ?? 0;
+    const uId = extractId(sub.solution?.user);
     const existing = groupMap.get(uId) || [];
     existing.push(sub);
     groupMap.set(uId, existing);

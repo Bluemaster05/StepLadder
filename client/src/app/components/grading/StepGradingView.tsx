@@ -239,6 +239,10 @@ export function StepGradingView({
               feedback: latestSub.feedbackHtml || "",
             };
 
+            const parsedDraftGrade = draft.grade.trim() === "" ? NaN : Number(draft.grade);
+            const isScoreChanged = !isNaN(parsedDraftGrade) && parsedDraftGrade !== latestSub.grade;
+            const isSaveDisabled = isSaving || isAutograding || (isGraded && !isScoreChanged);
+
             const submittedDate = latestSub.createdAt
               ? new Date(latestSub.createdAt).toLocaleString("en-US", {
                 month: "short",
@@ -387,10 +391,10 @@ export function StepGradingView({
                       <button
                         type="button"
                         className={styles.saveGradeBtn}
-                        disabled={isSaving || isAutograding}
+                        disabled={isSaveDisabled}
                         onClick={() => onSaveGrade(latestSub.id)}
                       >
-                        {isSaving ? "Submitting..." : "Submit Grade"}
+                        {isSaving ? (isGraded ? "Saving..." : "Submitting...") : isGraded ? "Change Grade" : "Submit Grade"}
                       </button>
 
                       {!isNoManualGrading && isGraded && (

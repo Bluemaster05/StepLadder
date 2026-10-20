@@ -21,6 +21,12 @@ export class Step {
   @PrimaryKey()
   id!: number;
 
+  @Property({ nullable: true })
+  title?: string;
+
+  @Property({ default: false })
+  isDraft: boolean & Opt = false;
+
   @Enum(() => StepContentTypeEnum)
   contentType?: StepContentTypeEnum = StepContentTypeEnum.RICH_TEXT;
 
