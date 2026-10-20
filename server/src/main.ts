@@ -11,7 +11,10 @@ async function bootstrap() {
   app.use(cookieParser());
   app.use(helmet());
   app.enableCors({
-    origin: ['http://localhost:3000'],
+    // Comma-separated list of client origins allowed to send credentialed requests
+    origin: (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
+      .split(',')
+      .map((origin) => origin.trim()),
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     credentials: true,
   });
@@ -44,11 +47,14 @@ async function bootstrap() {
       'api-key',
     )
     .build();
-  const document = () => SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document, {
-    jsonDocumentUrl:
-      process.env.NODE_ENV === 'develop' ? '/api-json' : undefined,
-  });
+  // API docs are for development only; production doesn't publish them
+  if (process.env.NODE_ENV !== 'production') {
+    const document = () => SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api', app, document, {
+      jsonDocumentUrl:
+        process.env.NODE_ENV === 'develop' ? '/api-json' : undefined,
+    });
+  }
 
   await app.listen(process.env.PORT ?? 4000);
 }

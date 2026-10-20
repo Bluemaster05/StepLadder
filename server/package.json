@@ -11,7 +11,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main",
+    "start:prod": "node dist/src/main",
     "start:worker": "nest start --path tsconfig.worker.json --entryFile src/worker",
     "start:worker:dev": "nest start --watch --path tsconfig.worker.json --entryFile src/worker",
     "start:worker:prod": "node dist/src/worker",
@@ -112,7 +112,7 @@
     "preferTs": true,
     "configPaths": [
       "./src/mikro-orm.config.ts",
-      "./dist/mikro-orm.config.js"
+      "./dist/src/mikro-orm.config.js"
     ]
   },
   "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"

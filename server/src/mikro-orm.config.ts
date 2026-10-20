@@ -38,5 +38,11 @@ export default defineConfig({
     GraderConfig,
     PlatformSettings,
   ],
-  debug: process.env.NODE_ENV !== 'test',
+  migrations: {
+    // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node
+    path: 'dist/src/migrations',
+    pathTs: 'src/migrations',
+  },
+  // Logs every query, so only in development
+  debug: process.env.NODE_ENV === 'develop',
 });

@@ -54,6 +54,13 @@ describe('csrf.config', () => {
     });
   });
 
+  it('marks the cookie secure in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.resetModules();
+    await vi.importActual('./csrf.config');
+    expect(options().cookieOptions?.secure).toBe(true);
+  });
+
   describe('getSecret', () => {
     it('returns CSRF_SECRET', () => {
       vi.stubEnv('CSRF_SECRET', 'super-secret');
