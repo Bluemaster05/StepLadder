@@ -32,6 +32,9 @@
   --color-grading-running: #2F6FD6;
   --color-grading-graded: #23866F;
   --color-grading-error: #B8436A;
+
+  /* Warning level in the platform logs */
+  --color-log-warn: #B7791F;
 }
 
 [data-theme='dark'] {
@@ -62,6 +65,8 @@
   --color-grading-running: #6AA5F7;
   --color-grading-graded: #AB89F1;
   --color-grading-error: #E1779A;
+
+  --color-log-warn: #E48A64;
 }
 
 * {

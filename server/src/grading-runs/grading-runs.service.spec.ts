@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import path from 'path';
 import {
@@ -98,7 +98,7 @@ describe('GradingRunsService', () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(now);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     access = vi.spyOn(fs, 'access').mockResolvedValue(undefined);
 
     em = Object.assign(createMockEntityManager(), {
@@ -448,9 +448,9 @@ describe('GradingRunsService', () => {
         running: 0,
         oldestQueuedAt: null,
       });
-      expect(console.error).toHaveBeenCalledWith(
-        'Could not read grading workers from Redis:',
-        err,
+      expect(Logger.prototype.error).toHaveBeenCalledWith(
+        'Could not read grading workers from Redis',
+        err.stack,
       );
     });
   });

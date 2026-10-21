@@ -1,0 +1,189 @@
+'use client';
+
+import Link from 'next/link';
+import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
+import { RunLogViewer } from '@/app/components/grading-runs/RunLogViewer';
+import { formatDateTime } from '@/app/components/grading-runs/types';
+import { LogLevelPill, StatusCodePill } from './LogPills';
+import {
+  LOG_SOURCE_LABELS,
+  formatBody,
+  formatJson,
+  formatRequestDuration,
+  roleLabel,
+  type RequestLogDetailDto,
+} from './types';
+import styles from './admin-logs.module.css';
+
+export interface RequestLogDetailViewProps {
+  request: RequestLogDetailDto | null;
+  loading: boolean;
+  error: string | null;
+  backHref: string;
+  gradingRunHref: (runId: number) => string;
+}
+
+export function RequestLogDetailView({
+  request,
+  loading,
+  error,
+  backHref,
+  gradingRunHref,
+}: RequestLogDetailViewProps) {
+  return (
+    <div className={runStyles.container}>
+      <Link href={backHref} className={runStyles.backLink}>
+        <span aria-hidden="true">←</span> Logs
+      </Link>
+
+      {error && (
+        <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
+          {error}
+        </div>
+      )}
+      {loading && !request && <div className={runStyles.loadingState}>Loading request...</div>}
+
+      {request && (
+        <>
+          <div className={runStyles.titleWrapper}>
+            <div className={runStyles.titleRow}>
+              <h1 className={`${runStyles.title} ${styles.monoTitle}`}>
+                {request.method} {request.path}
+              </h1>
+              <div className={runStyles.titleLine} aria-hidden="true" />
+            </div>
+          </div>
+
+          <div className={runStyles.detailHeader}>
+            <StatusCodePill statusCode={request.statusCode} />
+            <span>{request.userEmail ?? 'Not signed in'}</span>
+            <span className={`${runStyles.notice} ${runStyles.noMargin}`}>
+              {formatDateTime(request.createdAt)} · {formatRequestDuration(request.durationMs)}
+            </span>
+          </div>
+
+          <div className={runStyles.grid}>
+            <section className={runStyles.panel} aria-labelledby="request-who-title">
+              <h2 id="request-who-title" className={runStyles.sectionTitle}>
+                Request
+              </h2>
+              <dl className={runStyles.facts}>
+                <dt>Route</dt>
+                <dd className={runStyles.mono}>{request.route ?? 'No route matched'}</dd>
+                <dt>User</dt>
+                <dd>
+                  {request.userEmail
+                    ? `${request.userEmail} (${roleLabel(request.userRole) ?? 'unknown role'}, user ${request.userId ?? 'since deleted'})`
+                    : 'Not signed in'}
+                </dd>
+                <dt>IP address</dt>
+                <dd className={runStyles.mono}>{request.ip ?? '–'}</dd>
+                <dt>Browser</dt>
+                <dd>{request.userAgent ?? '–'}</dd>
+                <dt>Request ID</dt>
+                <dd className={runStyles.mono}>{request.requestId}</dd>
+              </dl>
+            </section>
+
+            <section className={runStyles.panel} aria-labelledby="request-result-title">
+              <h2 id="request-result-title" className={runStyles.sectionTitle}>
+                Result
+              </h2>
+              <dl className={runStyles.facts}>
+                <dt>Status</dt>
+                <dd>{request.statusCode}</dd>
+                <dt>Duration</dt>
+                <dd>{formatRequestDuration(request.durationMs)}</dd>
+                {request.errorMessage && (
+                  <>
+                    <dt>Failed with</dt>
+                    <dd className={runStyles.errorText}>
+                      {request.errorName}: {request.errorMessage}
+                    </dd>
+                  </>
+                )}
+                <dt>Logged</dt>
+                <dd>
+                  {request.errorCount} error{request.errorCount === 1 ? '' : 's'}, {request.warnCount}{' '}
+                  warning{request.warnCount === 1 ? '' : 's'}
+                </dd>
+              </dl>
+            </section>
+          </div>
+
+          <section className={runStyles.section} aria-labelledby="request-data-title">
+            <h2 id="request-data-title" className={runStyles.sectionTitle}>
+              Request and response
+            </h2>
+            <RunLogViewer
+              initialKey={request.responseBody ? 'response' : 'request'}
+              tabs={[
+                {
+                  key: 'request',
+                  label: 'Request body',
+                  content: formatBody(request.requestBody),
+                  emptyText: 'No request body.',
+                },
+                {
+                  key: 'response',
+                  label: 'Response body',
+                  content: formatBody(request.responseBody),
+                  emptyText: 'No response body.',
+                },
+                {
+                  key: 'headers',
+                  label: 'Headers',
+                  content: formatJson(request.requestHeaders),
+                  emptyText: 'No headers were recorded.',
+                },
+                {
+                  key: 'query',
+                  label: 'Query',
+                  content: formatJson(request.query),
+                  emptyText: 'No query parameters.',
+                },
+              ]}
+            />
+            <p className={runStyles.notice}>
+              Passwords, tokens and cookies are removed before saving, and bodies are cut off after 16 KB.
+            </p>
+          </section>
+
+          <section className={runStyles.section} aria-labelledby="request-logs-title">
+            <h2 id="request-logs-title" className={runStyles.sectionTitle}>
+              Errors and warnings from this request
+            </h2>
+            {request.logs.length === 0 ? (
+              <div className={runStyles.emptyState}>Nothing was logged while this request ran.</div>
+            ) : (
+              <div className={styles.timeline}>
+                {request.logs.map((log) => (
+                  <article key={log.id} className={styles.timelineItem}>
+                    <div className={styles.timelineHeader}>
+                      <LogLevelPill level={log.level} />
+                      <span>{LOG_SOURCE_LABELS[log.source]}</span>
+                      {log.context && <span className={runStyles.mono}>{log.context}</span>}
+                      <span className={runStyles.cellSub}>{formatDateTime(log.createdAt)}</span>
+                      {log.gradingRunId !== null && (
+                        <Link href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
+                          Grading run #{log.gradingRunId}
+                        </Link>
+                      )}
+                    </div>
+                    <div className={styles.logMessage}>{log.message}</div>
+                    {log.stack && (
+                      <details className={styles.stack}>
+                        <summary>Stack trace</summary>
+                        <pre className={runStyles.logPre}>{log.stack}</pre>
+                      </details>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

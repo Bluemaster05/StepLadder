@@ -19,6 +19,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { RolesGuard } from './auth/roles.guard';
 import { CourseAccessService } from './auth/course-access.service';
+import { LoggingModule } from './logging/logging.module';
+import { RequestLoggingMiddleware } from './logging/requestLogging.middleware';
 
 @Module({
   imports: [
@@ -34,6 +36,7 @@ import { CourseAccessService } from './auth/course-access.service';
     GradingRunsModule,
     GraderConfigsModule,
     AuthModule,
+    LoggingModule,
   ],
   controllers: [AppController],
   providers: [
@@ -51,9 +54,11 @@ import { CourseAccessService } from './auth/course-access.service';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
+    // First, so requests the CSRF check or auth reject are still logged
+    consumer.apply(RequestLoggingMiddleware).forRoutes('{*path}');
     consumer
       .apply(doubleCsrfProtection)
       .exclude('auth/login', 'auth/register', 'auth/csrf-token', 'auth/refresh')
-      .forRoutes('*');
+      .forRoutes('{*path}');
   }
 }

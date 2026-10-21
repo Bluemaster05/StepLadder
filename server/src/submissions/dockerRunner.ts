@@ -1,4 +1,6 @@
 import Docker from 'dockerode';
+import { Logger } from '@nestjs/common';
+import { stackOf } from '../logging/stackOf';
 import * as os from 'os';
 import { createWriteStream, type WriteStream } from 'fs';
 import { Writable } from 'stream';
@@ -30,6 +32,7 @@ import {
   type WorkspaceSnapshot,
 } from './activityLog';
 
+const logger = new Logger('DockerRunner');
 const isWindows = os.platform() === 'win32';
 
 const docker = isWindows
@@ -498,7 +501,7 @@ export class GradingContainer {
 
   async remove(): Promise<void> {
     await this.container.remove({ force: true }).catch((err: unknown) => {
-      console.error('Failed to remove grading container:', err);
+      logger.error('Failed to remove grading container', stackOf(err));
     });
   }
 
@@ -528,7 +531,7 @@ export class GradingContainer {
       stream.on('end', resolve);
       stream.on('close', resolve);
       stream.on('error', (err) => {
-        console.error('Grading exec stream error:', err);
+        logger.error('Grading exec stream error', stackOf(err));
         resolve();
       });
     });
