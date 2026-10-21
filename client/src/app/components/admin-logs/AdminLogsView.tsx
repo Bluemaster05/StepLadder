@@ -46,6 +46,9 @@ export interface AdminLogsViewProps {
   loadingMore: boolean;
   onLoadMore: () => void;
   onRefresh: () => void;
+  /** New rows are added at the top every few seconds. */
+  live: boolean;
+  onLiveChange: (live: boolean) => void;
   lastUpdatedAt: number | null;
   requestHref: (id: number) => string;
   gradingRunHref: (runId: number) => string;
@@ -402,6 +405,8 @@ export function AdminLogsView({
   loadingMore,
   onLoadMore,
   onRefresh,
+  live,
+  onLiveChange,
   lastUpdatedAt,
   requestHref,
   gradingRunHref,
@@ -519,9 +524,20 @@ export function AdminLogsView({
             ))}
           </select>
         </label>
-        <button type="button" className={runStyles.button} onClick={onRefresh}>
-          Refresh
-        </button>
+        <label className={runStyles.checkboxField}>
+          <input type="checkbox" checked={live} onChange={(e) => onLiveChange(e.target.checked)} />
+          Live updates
+        </label>
+        {live ? (
+          <span className={`${runStyles.pill} ${runStyles.pillRunning}`} role="status">
+            <span className={runStyles.pillDot} aria-hidden="true" />
+            Live
+          </span>
+        ) : (
+          <button type="button" className={runStyles.button} onClick={onRefresh}>
+            Refresh
+          </button>
+        )}
         {anyFilter && (
           <button
             type="button"

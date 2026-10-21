@@ -19,6 +19,8 @@ function AdminLogsPageContent() {
       loadingMore={page.loadingMore}
       onLoadMore={page.loadMore}
       onRefresh={page.refresh}
+      live={page.live}
+      onLiveChange={page.onLiveChange}
       lastUpdatedAt={page.lastUpdatedAt}
       requestHref={page.requestHref}
       gradingRunHref={page.gradingRunHref}

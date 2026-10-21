@@ -24,6 +24,9 @@ import {
 
 export const ADMIN_LOGS_PATH = '/teacher/logs';
 const PAGE_SIZE = 50;
+// Live mode checks for new rows this often, and fetches up to the API's page limit each time
+const LIVE_POLL_MS = 3000;
+const LIVE_PAGE_SIZE = 100;
 
 interface LogsData {
   // Which filters this data was loaded for; loading is "data is for other filters"
@@ -43,9 +46,28 @@ function toDraft(settings: LoggingSettingsDto): LoggingSettingsDraft {
 }
 
 /**
+ * Rows never change once written, so a poll only adds what is newer than the top row.
+ * If a whole page is new there may be more in between, so the fresh page replaces the list
+ * instead of leaving a gap.
+ */
+function withNewer<T extends { id: number }>(
+  shown: T[],
+  nextCursor: number | null,
+  page: { items: T[]; nextCursor: number | null }
+): { items: T[]; nextCursor: number | null } {
+  const topId = shown[0]?.id ?? 0;
+  const newer = page.items.filter((item) => item.id > topId);
+  if (shown.length === 0 || (newer.length === page.items.length && page.nextCursor !== null)) {
+    return page;
+  }
+  return { items: [...newer, ...shown], nextCursor };
+}
+
+/**
  * Container logic for the platform admin logs page: filters live in the URL, the
  * current tab's list loads (and pages) for them, a log row expands to its stack, and
- * the logging settings are edited in a modal. Only the tab on screen is fetched.
+ * the logging settings are edited in a modal. Only the tab on screen is fetched. In live
+ * mode new rows are added at the top every few seconds while the browser tab is visible.
  */
 export function useAdminLogsPage() {
   const router = useRouter();
@@ -156,6 +178,81 @@ export function useAdminLogsPage() {
 
   const refresh = useCallback(() => setRefreshToken((t) => t + 1), []);
 
+  // --- Live mode ---
+  const [live, setLive] = useState(false);
+
+  useEffect(() => {
+    if (!live) return;
+    const current: AdminLogsFilters = JSON.parse(filtersKey);
+    let cancelled = false;
+    let inFlight = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void poll(), LIVE_POLL_MS);
+    };
+
+    const poll = async () => {
+      if (inFlight) return;
+      if (document.hidden) {
+        schedule();
+        return;
+      }
+      inFlight = true;
+      const now = Date.now();
+      try {
+        if (current.tab === 'requests') {
+          const res = await listRequestLogs({ ...toRequestLogsQuery(current, now), limit: LIVE_PAGE_SIZE });
+          if (!cancelled && res.success) {
+            setData((prev) => {
+              if (!prev || prev.key !== filtersKey) return prev;
+              const merged = withNewer(prev.requests, prev.nextCursor, res.data);
+              return {
+                ...prev,
+                requests: merged.items,
+                nextCursor: merged.nextCursor,
+                error: null,
+                loadedAt: Date.now(),
+              };
+            });
+          }
+        } else {
+          const res = await listAppLogs({ ...toAppLogsQuery(current, now), limit: LIVE_PAGE_SIZE });
+          if (!cancelled && res.success) {
+            setData((prev) => {
+              if (!prev || prev.key !== filtersKey) return prev;
+              const merged = withNewer(prev.logs, prev.nextCursor, res.data);
+              return {
+                ...prev,
+                logs: merged.items,
+                nextCursor: merged.nextCursor,
+                error: null,
+                loadedAt: Date.now(),
+              };
+            });
+          }
+        }
+      } catch {
+        // The API is restarting or unreachable; the next poll tries again
+      } finally {
+        inFlight = false;
+      }
+      if (!cancelled) schedule();
+    };
+
+    const onVisible = () => {
+      if (!document.hidden) void poll();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    schedule();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [live, filtersKey]);
+
   // --- An expanded log row ---
   const [expandedLog, setExpandedLog] = useState<ExpandedLog | null>(null);
 
@@ -255,6 +352,8 @@ export function useAdminLogsPage() {
     loadingMore,
     loadMore,
     refresh,
+    live,
+    onLiveChange: setLive,
     lastUpdatedAt: data?.loadedAt ?? null,
     requestHref,
     gradingRunHref,
