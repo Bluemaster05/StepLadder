@@ -11,6 +11,8 @@ import { LoggingSettingsService } from './loggingSettings.service';
 import { redactHeaders, redactValue, serializeBody } from './redact';
 
 export const REQUEST_ID_HEADER = 'X-Request-Id';
+// Stored for requests the client gave up on before the response was sent (nginx's convention)
+export const CLIENT_CLOSED_REQUEST = 499;
 
 // Passport sets user after this middleware runs, by the time the request finishes
 type RequestWithUser = Request & { user?: unknown };
@@ -65,8 +67,8 @@ function requestBodyOf(req: Request): string | null {
 
 /**
  * Gives every API request an id and a log context, and saves it to the request log
- * when it finishes, if the platform's request log mode keeps it. Runs before CSRF and
- * auth, so requests they reject are recorded too.
+ * when it finishes or the client leaves, if the platform's request log mode keeps it.
+ * Runs before CSRF and auth, so requests they reject are recorded too.
  */
 @Injectable()
 export class RequestLoggingMiddleware implements NestMiddleware {
@@ -88,7 +90,8 @@ export class RequestLoggingMiddleware implements NestMiddleware {
       audit: {},
     };
     res.setHeader(REQUEST_ID_HEADER, requestId);
-    res.once('finish', () => {
+    // 'close' also fires when the client disconnects first, which 'finish' never does
+    res.once('close', () => {
       this.record(req, res, context, path, startedAt).catch((err: unknown) =>
         process.stderr.write(
           `Could not record request ${requestId}: ${String(err)}\n`,
@@ -108,7 +111,11 @@ export class RequestLoggingMiddleware implements NestMiddleware {
     const { requestId } = context;
     if (!requestId) return;
     const durationMs = Date.now() - startedAt.getTime();
-    const failed = res.statusCode >= 500 || context.errorCount > 0;
+    // An abandoned request is recorded as soon as the client leaves, so errors its handler
+    // logs afterwards aren't counted on the row (they still carry its request id)
+    const aborted = !res.writableFinished;
+    const statusCode = aborted ? CLIENT_CLOSED_REQUEST : res.statusCode;
+    const failed = aborted || statusCode >= 500 || context.errorCount > 0;
     if (!failed) {
       if (req.method === 'OPTIONS') return;
       if (
@@ -135,7 +142,7 @@ export class RequestLoggingMiddleware implements NestMiddleware {
         query && typeof query === 'object' && Object.keys(query).length > 0
           ? { ...query }
           : null,
-      statusCode: res.statusCode,
+      statusCode,
       durationMs,
       user: user?.id ?? null,
       userEmail: user?.email ?? null,
