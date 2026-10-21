@@ -856,6 +856,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/logs/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recorded API requests, newest first (platform admins only)
+         * @description Which requests are recorded depends on the request log mode. Paginate with nextCursor.
+         */
+        get: operations["AdminLogsController_listRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/logs/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One recorded request with its headers, bodies and the logs it produced (platform admins only) */
+        get: operations["AdminLogsController_findRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/logs/app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List errors and warnings from the API and grading workers, newest first (platform admins only) */
+        get: operations["AdminLogsController_listAppLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/logs/app/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One log with its stack trace (platform admins only) */
+        get: operations["AdminLogsController_findAppLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/logs/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Request log mode and log retention (platform admins only) */
+        get: operations["AdminLogsController_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the request log mode or log retention (platform admins only) */
+        patch: operations["AdminLogsController_updateSettings"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2470,6 +2559,147 @@ export interface components {
              * @example abc123def456ghi789jkl012mno345pqr678stu901vwx234yz567
              */
             token: string;
+        };
+        /** @enum {string} */
+        Role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
+        RequestLogListItemDto: {
+            id: number;
+            requestId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @example POST */
+            method: string;
+            /** @example /api/submissions */
+            path: string;
+            /** @example /api/submissions/:id */
+            route: string | null;
+            statusCode: number;
+            durationMs: number;
+            userId: number | null;
+            userEmail: string | null;
+            userRole: components["schemas"]["Role"] | null;
+            errorName: string | null;
+            errorMessage: string | null;
+            /** @description Errors logged while the request ran */
+            errorCount: number;
+            /** @description Warnings logged while the request ran */
+            warnCount: number;
+        };
+        RequestLogListResponseDto: {
+            items: components["schemas"]["RequestLogListItemDto"][];
+            /** @description Pass as cursor to get the next page; null on the last page */
+            nextCursor: number | null;
+        };
+        /** @enum {string} */
+        LogLevelEnum: "FATAL" | "ERROR" | "WARN" | "INFO" | "DEBUG";
+        /** @enum {string} */
+        LogSourceEnum: "API" | "WORKER";
+        AppLogDetailDto: {
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            level: components["schemas"]["LogLevelEnum"];
+            source: components["schemas"]["LogSourceEnum"];
+            /** @example GradingWorker */
+            context: string | null;
+            message: string;
+            /** @description Whether the log has a stack trace */
+            hasStack: boolean;
+            requestId: string | null;
+            /** @description The request line, e.g. "POST /api/submissions" */
+            request: string | null;
+            gradingRunId: number | null;
+            submissionId: number | null;
+            /** @description hostname:pid of the process that logged it */
+            processId: string;
+            stack: string | null;
+            /** @description Anything else passed to the logger */
+            meta: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Whether the request this log came from is in the request log */
+            requestRecorded: boolean;
+        };
+        RequestLogDetailDto: {
+            id: number;
+            requestId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @example POST */
+            method: string;
+            /** @example /api/submissions */
+            path: string;
+            /** @example /api/submissions/:id */
+            route: string | null;
+            statusCode: number;
+            durationMs: number;
+            userId: number | null;
+            userEmail: string | null;
+            userRole: components["schemas"]["Role"] | null;
+            errorName: string | null;
+            errorMessage: string | null;
+            /** @description Errors logged while the request ran */
+            errorCount: number;
+            /** @description Warnings logged while the request ran */
+            warnCount: number;
+            query: {
+                [key: string]: unknown;
+            } | null;
+            ip: string | null;
+            userAgent: string | null;
+            /** @description Secret headers and cookies are redacted */
+            requestHeaders: {
+                [key: string]: string;
+            } | null;
+            /** @description Redacted and capped. Uploads show only the file name and size */
+            requestBody: string | null;
+            /** @description Redacted and capped */
+            responseBody: string | null;
+            /** @description Logs from this request, oldest first, including logs from grading jobs it queued */
+            logs: components["schemas"]["AppLogDetailDto"][];
+        };
+        AppLogListItemDto: {
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            level: components["schemas"]["LogLevelEnum"];
+            source: components["schemas"]["LogSourceEnum"];
+            /** @example GradingWorker */
+            context: string | null;
+            message: string;
+            /** @description Whether the log has a stack trace */
+            hasStack: boolean;
+            requestId: string | null;
+            /** @description The request line, e.g. "POST /api/submissions" */
+            request: string | null;
+            gradingRunId: number | null;
+            submissionId: number | null;
+            /** @description hostname:pid of the process that logged it */
+            processId: string;
+        };
+        AppLogListResponseDto: {
+            items: components["schemas"]["AppLogListItemDto"][];
+            /** @description Pass as cursor to get the next page; null on the last page */
+            nextCursor: number | null;
+        };
+        /**
+         * @description ERRORS keeps requests that failed with a 5xx or logged an error; ALL keeps every request
+         * @enum {string}
+         */
+        RequestLogModeEnum: "ERRORS" | "ALL";
+        LoggingSettingsDto: {
+            /** @description ERRORS keeps requests that failed with a 5xx or logged an error; ALL keeps every request */
+            requestLogMode: components["schemas"]["RequestLogModeEnum"];
+            /**
+             * @description Logs and request log rows older than this are deleted
+             * @example 30
+             */
+            logRetentionDays: number;
+        };
+        UpdateLoggingSettingsDto: {
+            requestLogMode?: components["schemas"]["RequestLogModeEnum"];
+            /** @example 30 */
+            logRetentionDays?: number;
         };
     };
     responses: never;
@@ -5272,6 +5502,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CSRFTokenResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_listRequests: {
+        parameters: {
+            query?: {
+                /** @description Only entries at or after this time */
+                from?: string;
+                /** @description Only entries before this time */
+                to?: string;
+                /** @description nextCursor from the previous page */
+                cursor?: number;
+                /** @description Page size (1-100, default 50) */
+                limit?: number;
+                status?: "2xx" | "3xx" | "4xx" | "5xx";
+                method?: string;
+                /** @description Only requests whose path contains this text */
+                path?: string;
+                /** @description Only requests whose user's email contains this text */
+                user?: string;
+                /** @description Only requests that logged an error or warning */
+                hasLogs?: boolean;
+                /** @description The X-Request-Id of one request */
+                requestId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestLogListResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_findRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestLogDetailDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_listAppLogs: {
+        parameters: {
+            query?: {
+                /** @description Only entries at or after this time */
+                from?: string;
+                /** @description Only entries before this time */
+                to?: string;
+                /** @description nextCursor from the previous page */
+                cursor?: number;
+                /** @description Page size (1-100, default 50) */
+                limit?: number;
+                level?: components["schemas"]["LogLevelEnum"];
+                source?: components["schemas"]["LogSourceEnum"];
+                /** @description Only logs whose message or context contains this text */
+                search?: string;
+                /** @description Only logs from this request */
+                requestId?: string;
+                /** @description Only logs from this grading run */
+                gradingRunId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLogListResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_findAppLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLogDetailDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggingSettingsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLoggingSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggingSettingsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

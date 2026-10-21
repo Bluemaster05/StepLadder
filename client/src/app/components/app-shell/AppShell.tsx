@@ -69,6 +69,10 @@ export function AppShell({
   const graderConfigsHref = isTeacherUser ? "/teacher/grader-configs" : null;
   const isGraderConfigs = pathname.startsWith("/teacher/grader-configs");
   const runIdMatch = pathname.match(/\/grading-runs\/(\d+)/);
+  // Logs are for platform admins only
+  const logsHref = user.role === "platform_admin" ? "/teacher/logs" : null;
+  const isLogs = pathname.startsWith("/teacher/logs");
+  const requestLogIdMatch = pathname.match(/\/logs\/requests\/(\d+)/);
 
   const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
   const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
@@ -234,7 +238,19 @@ export function AppShell({
                   Dashboard
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
-                {isGraderConfigs && graderConfigsHref ? (
+                {isLogs && logsHref ? (
+                  requestLogIdMatch ? (
+                    <>
+                      <Link href={logsHref} className={styles.breadcrumbLink}>
+                        Logs
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbCurrent}>Request #{requestLogIdMatch[1]}</span>
+                    </>
+                  ) : (
+                    <span className={styles.breadcrumbCurrent}>Logs</span>
+                  )
+                ) : isGraderConfigs && graderConfigsHref ? (
                   pathname === graderConfigsHref ? (
                     <span className={styles.breadcrumbCurrent}>Grader configs</span>
                   ) : (
@@ -310,6 +326,15 @@ export function AppShell({
               className={`${styles.navItem} ${isGraderConfigs ? styles.navItemActive : ""}`}
             >
               Grader configs
+            </Link>
+          )}
+          {logsHref && (
+            <Link
+              href={logsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isLogs ? styles.navItemActive : ""}`}
+            >
+              Logs
             </Link>
           )}
           <div className={styles.coursesGroup}>

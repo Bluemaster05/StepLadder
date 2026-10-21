@@ -1,0 +1,260 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import {
+  getAppLog,
+  getLoggingSettings,
+  listAppLogs,
+  listRequestLogs,
+  updateLoggingSettings,
+  type AppLogListItemDto,
+  type LoggingSettingsDto,
+  type RequestLogListItemDto,
+} from '@/lib/api/admin-logs.api';
+import {
+  logFiltersFromSearchParams,
+  logFiltersToSearchParams,
+  toAppLogsQuery,
+  toRequestLogsQuery,
+  type AdminLogsFilters,
+  type ExpandedLog,
+  type LoggingSettingsDraft,
+} from '@/app/components/admin-logs/types';
+
+export const ADMIN_LOGS_PATH = '/teacher/logs';
+const PAGE_SIZE = 50;
+
+interface LogsData {
+  // Which filters this data was loaded for; loading is "data is for other filters"
+  key: string;
+  requests: RequestLogListItemDto[];
+  logs: AppLogListItemDto[];
+  nextCursor: number | null;
+  error: string | null;
+  loadedAt: number;
+}
+
+function toDraft(settings: LoggingSettingsDto): LoggingSettingsDraft {
+  return {
+    requestLogMode: settings.requestLogMode,
+    logRetentionDays: String(settings.logRetentionDays),
+  };
+}
+
+/**
+ * Container logic for the platform admin logs page: filters live in the URL, the
+ * current tab's list loads (and pages) for them, a log row expands to its stack, and
+ * the logging settings are edited in place. Only the tab on screen is fetched.
+ */
+export function useAdminLogsPage() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const filters = logFiltersFromSearchParams(new URLSearchParams(searchParams.toString()));
+  const filtersKey = JSON.stringify(filters);
+
+  const onFiltersChange = useCallback(
+    (next: AdminLogsFilters) => {
+      const query = logFiltersToSearchParams(next).toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [router, pathname]
+  );
+
+  // --- The list for the current tab ---
+  const [data, setData] = useState<LogsData | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
+
+  useEffect(() => {
+    const current: AdminLogsFilters = JSON.parse(filtersKey);
+    let cancelled = false;
+    const now = Date.now();
+    const load = async () => {
+      try {
+        if (current.tab === 'requests') {
+          const res = await listRequestLogs({ ...toRequestLogsQuery(current, now), limit: PAGE_SIZE });
+          if (cancelled) return;
+          setData({
+            key: filtersKey,
+            requests: res.success ? res.data.items : [],
+            logs: [],
+            nextCursor: res.success ? res.data.nextCursor : null,
+            error: res.success ? null : res.error.message,
+            loadedAt: Date.now(),
+          });
+        } else {
+          const res = await listAppLogs({ ...toAppLogsQuery(current, now), limit: PAGE_SIZE });
+          if (cancelled) return;
+          setData({
+            key: filtersKey,
+            requests: [],
+            logs: res.success ? res.data.items : [],
+            nextCursor: res.success ? res.data.nextCursor : null,
+            error: res.success ? null : res.error.message,
+            loadedAt: Date.now(),
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setData({
+            key: filtersKey,
+            requests: [],
+            logs: [],
+            nextCursor: null,
+            error: 'Could not reach the server. Try again in a moment.',
+            loadedAt: Date.now(),
+          });
+        }
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [filtersKey, refreshToken]);
+
+  const isCurrent = data?.key === filtersKey;
+  const nextCursor = isCurrent ? data.nextCursor : null;
+
+  const loadMore = useCallback(async () => {
+    if (nextCursor === null) return;
+    const current: AdminLogsFilters = JSON.parse(filtersKey);
+    const now = Date.now();
+    setLoadingMore(true);
+    try {
+      if (current.tab === 'requests') {
+        const res = await listRequestLogs({
+          ...toRequestLogsQuery(current, now),
+          cursor: nextCursor,
+          limit: PAGE_SIZE,
+        });
+        if (res.success) {
+          setData((prev) =>
+            prev && prev.key === filtersKey
+              ? { ...prev, requests: [...prev.requests, ...res.data.items], nextCursor: res.data.nextCursor }
+              : prev
+          );
+        }
+      } else {
+        const res = await listAppLogs({ ...toAppLogsQuery(current, now), cursor: nextCursor, limit: PAGE_SIZE });
+        if (res.success) {
+          setData((prev) =>
+            prev && prev.key === filtersKey
+              ? { ...prev, logs: [...prev.logs, ...res.data.items], nextCursor: res.data.nextCursor }
+              : prev
+          );
+        }
+      }
+    } catch {
+      // Leave the button in place so it can be tried again
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [filtersKey, nextCursor]);
+
+  const refresh = useCallback(() => setRefreshToken((t) => t + 1), []);
+
+  // --- An expanded log row ---
+  const [expandedLog, setExpandedLog] = useState<ExpandedLog | null>(null);
+
+  const onToggleLog = useCallback(
+    (id: number) => {
+      if (expandedLog?.id === id) {
+        setExpandedLog(null);
+        return;
+      }
+      setExpandedLog({ id, detail: null, error: null });
+      getAppLog(id)
+        .then((res) =>
+          setExpandedLog((prev) =>
+            prev?.id === id
+              ? { id, detail: res.success ? res.data : null, error: res.success ? null : res.error.message }
+              : prev
+          )
+        )
+        .catch(() =>
+          setExpandedLog((prev) =>
+            prev?.id === id ? { id, detail: null, error: 'Could not reach the server.' } : prev
+          )
+        );
+    },
+    [expandedLog]
+  );
+
+  // --- Settings ---
+  const [settings, setSettings] = useState<LoggingSettingsDto | null>(null);
+  const [settingsDraft, setSettingsDraft] = useState<LoggingSettingsDraft | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getLoggingSettings()
+      .then((res) => {
+        if (cancelled || !res.success) return;
+        setSettings(res.data);
+        setSettingsDraft(toDraft(res.data));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const onSaveSettings = useCallback(async () => {
+    if (!settingsDraft) return;
+    const days = Number(settingsDraft.logRetentionDays);
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      setSettingsMessage('Keep logs for a whole number of days, from 1 to 365.');
+      return;
+    }
+    setSavingSettings(true);
+    setSettingsMessage(null);
+    try {
+      const res = await updateLoggingSettings({
+        requestLogMode: settingsDraft.requestLogMode,
+        logRetentionDays: days,
+      });
+      if (res.success) {
+        setSettings(res.data);
+        setSettingsDraft(toDraft(res.data));
+        setSettingsMessage('Saved.');
+      } else {
+        setSettingsMessage(res.error.message);
+      }
+    } catch {
+      setSettingsMessage('Could not reach the server. Try again in a moment.');
+    } finally {
+      setSavingSettings(false);
+    }
+  }, [settingsDraft]);
+
+  const requestHref = useCallback((id: number) => `${ADMIN_LOGS_PATH}/requests/${id}`, []);
+  const gradingRunHref = useCallback((runId: number) => `/teacher/grading-runs/${runId}`, []);
+
+  return {
+    filters,
+    onFiltersChange,
+    requests: isCurrent ? data.requests : [],
+    logs: isCurrent ? data.logs : [],
+    loading: !isCurrent,
+    error: data?.error ?? null,
+    hasMore: nextCursor !== null,
+    loadingMore,
+    loadMore,
+    refresh,
+    lastUpdatedAt: data?.loadedAt ?? null,
+    requestHref,
+    gradingRunHref,
+    expandedLog,
+    onToggleLog,
+    settings,
+    settingsDraft,
+    onSettingsDraftChange: setSettingsDraft,
+    onSaveSettings,
+    savingSettings,
+    settingsMessage,
+  };
+}
