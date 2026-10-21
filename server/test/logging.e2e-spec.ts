@@ -352,6 +352,32 @@ describe('Logging (e2e)', () => {
     expect(job?.data.requestId).toBe(requestId);
   });
 
+  it('saves a batch even when Postgres rejects one of its rows', async () => {
+    const writer = ctx.app.get(LogWriter);
+    const base = {
+      createdAt: new Date(),
+      level: LogLevelEnum.ERROR,
+      source: LogSourceEnum.API,
+      processId: 'test:1',
+    };
+    writer.writeAppLog({ ...base, message: 'batch neighbour' });
+    writer.writeAppLog({ ...base, message: 'has a NUL\u0000 in it' });
+    writer.writeAppLog({
+      ...base,
+      message: 'NUL in its meta',
+      meta: { params: ['a\u0000b'] },
+    });
+    await writer.flush();
+
+    const em = ctx.orm.em.fork();
+    expect(await em.count(AppLog, { message: 'batch neighbour' })).toBe(1);
+    expect(await em.count(AppLog, { message: 'has a NUL in it' })).toBe(1);
+    const metaRow = await em.findOneOrFail(AppLog, {
+      message: 'NUL in its meta',
+    });
+    expect(metaRow.meta).toEqual({ params: ['ab'] });
+  });
+
   it('deletes logs older than the retention', async () => {
     const em = ctx.orm.em.fork();
     const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);

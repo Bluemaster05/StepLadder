@@ -1,6 +1,6 @@
 import { type EntityManager } from '@mikro-orm/postgresql';
 import { type MockInstance } from 'vitest';
-import { LogWriter, withoutNul } from './logWriter.service';
+import { isRowError, LogWriter, withoutNul } from './logWriter.service';
 import { AppLog } from './entities/app-log.entity';
 import { LogLevelEnum } from './enums/logLevel.enum';
 import { LogSourceEnum } from './enums/logSource.enum';
@@ -56,20 +56,54 @@ describe('LogWriter', () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it('falls back to one insert per row, so a bad row only loses itself', async () => {
-    insertMany.mockRejectedValueOnce(new Error('batch rejected'));
+  it('falls back to one insert per row when a row was rejected, so it only loses itself', async () => {
+    insertMany.mockRejectedValueOnce(dbError('22021', 'invalid byte sequence'));
     insert.mockImplementation((_entity: unknown, data: { message: string }) =>
       data.message === 'bad'
-        ? Promise.reject(new Error('row rejected'))
+        ? Promise.reject(dbError('23503', 'row rejected'))
         : Promise.resolve(1),
     );
-    writer.writeAppLog(row('good'));
+    writer.writeAppLog(row('good\u0000'));
     writer.writeAppLog(row('bad'));
     writer.writeAppLog(row('also good'));
     await writer.flush();
 
     expect(insert).toHaveBeenCalledTimes(3);
+    // NULs are removed from the retried rows
+    expect(insert).toHaveBeenCalledWith(
+      AppLog,
+      expect.objectContaining({ message: 'good' }),
+    );
     expect(stderr).toHaveBeenCalledTimes(1);
     expect(String(stderr.mock.calls[0][0])).toContain('row rejected');
   });
+
+  it('reports a connection failure once instead of retrying each row', async () => {
+    insertMany.mockRejectedValueOnce(new Error('Connection terminated'));
+    writer.writeAppLog(row('one'));
+    writer.writeAppLog(row('two'));
+    await writer.flush();
+
+    expect(insert).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledTimes(1);
+    expect(String(stderr.mock.calls[0][0])).toContain(
+      'Could not save 2 log rows',
+    );
+  });
 });
+
+describe('isRowError', () => {
+  it('is true only for data and integrity errors', () => {
+    expect(isRowError(dbError('22P05', 'unsupported Unicode escape'))).toBe(
+      true,
+    );
+    expect(isRowError(dbError('23505', 'duplicate key'))).toBe(true);
+    expect(isRowError(dbError('08P01', 'invalid message format'))).toBe(true);
+    expect(isRowError(dbError('08006', 'connection failure'))).toBe(false);
+    expect(isRowError(new Error('timeout'))).toBe(false);
+  });
+});
+
+function dbError(code: string, message: string) {
+  return Object.assign(new Error(message), { code });
+}
