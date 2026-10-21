@@ -25,6 +25,9 @@ function AdminLogsPageContent() {
       expandedLog={page.expandedLog}
       onToggleLog={page.onToggleLog}
       settings={page.settings}
+      settingsOpen={page.settingsOpen}
+      onOpenSettings={page.onOpenSettings}
+      onCloseSettings={page.onCloseSettings}
       settingsDraft={page.settingsDraft}
       onSettingsDraftChange={page.onSettingsDraftChange}
       onSaveSettings={page.onSaveSettings}

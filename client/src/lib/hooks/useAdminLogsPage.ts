@@ -45,7 +45,7 @@ function toDraft(settings: LoggingSettingsDto): LoggingSettingsDraft {
 /**
  * Container logic for the platform admin logs page: filters live in the URL, the
  * current tab's list loads (and pages) for them, a log row expands to its stack, and
- * the logging settings are edited in place. Only the tab on screen is fetched.
+ * the logging settings are edited in a modal. Only the tab on screen is fetched.
  */
 export function useAdminLogsPage() {
   const router = useRouter();
@@ -188,6 +188,16 @@ export function useAdminLogsPage() {
   const [settingsDraft, setSettingsDraft] = useState<LoggingSettingsDraft | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Each opening starts from what is saved, not from an abandoned edit
+  const onOpenSettings = useCallback(() => {
+    if (settings) setSettingsDraft(toDraft(settings));
+    setSettingsMessage(null);
+    setSettingsOpen(true);
+  }, [settings]);
+
+  const onCloseSettings = useCallback(() => setSettingsOpen(false), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -220,7 +230,7 @@ export function useAdminLogsPage() {
       if (res.success) {
         setSettings(res.data);
         setSettingsDraft(toDraft(res.data));
-        setSettingsMessage('Saved.');
+        setSettingsOpen(false);
       } else {
         setSettingsMessage(res.error.message);
       }
@@ -251,6 +261,9 @@ export function useAdminLogsPage() {
     expandedLog,
     onToggleLog,
     settings,
+    settingsOpen,
+    onOpenSettings,
+    onCloseSettings,
     settingsDraft,
     onSettingsDraftChange: setSettingsDraft,
     onSaveSettings,

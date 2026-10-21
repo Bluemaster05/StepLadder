@@ -18,7 +18,6 @@ import {
   LOG_SOURCE_LABELS,
   LOG_SOURCE_OPTIONS,
   METHOD_OPTIONS,
-  REQUEST_LOG_MODE_LABELS,
   STATUS_CLASS_OPTIONS,
   formatRequestDuration,
   roleLabel,
@@ -30,12 +29,11 @@ import {
   type LoggingSettingsDto,
   type LogsTab,
   type RequestLogListItemDto,
-  type RequestLogMode,
 } from './types';
+import { LoggingSettingsModal } from './LoggingSettingsModal';
 import styles from './admin-logs.module.css';
 
 const SEARCH_DEBOUNCE_MS = 400;
-const MODES: RequestLogMode[] = ['ERRORS', 'ALL'];
 
 export interface AdminLogsViewProps {
   filters: AdminLogsFilters;
@@ -54,6 +52,9 @@ export interface AdminLogsViewProps {
   expandedLog: ExpandedLog | null;
   onToggleLog: (id: number) => void;
   settings: LoggingSettingsDto | null;
+  settingsOpen: boolean;
+  onOpenSettings: () => void;
+  onCloseSettings: () => void;
   settingsDraft: LoggingSettingsDraft | null;
   onSettingsDraftChange: (next: LoggingSettingsDraft) => void;
   onSaveSettings: () => void;
@@ -76,89 +77,6 @@ function useDebouncedText(value: string, onCommit: (text: string) => void) {
     return () => clearTimeout(id);
   }, [draft, value, onCommit]);
   return [draft, setDraft] as const;
-}
-
-function SettingsPanel({
-  settings,
-  draft,
-  onDraftChange,
-  onSave,
-  saving,
-  message,
-}: {
-  settings: LoggingSettingsDto | null;
-  draft: LoggingSettingsDraft | null;
-  onDraftChange: (next: LoggingSettingsDraft) => void;
-  onSave: () => void;
-  saving: boolean;
-  message: string | null;
-}) {
-  if (!settings || !draft) return null;
-  const dirty =
-    draft.requestLogMode !== settings.requestLogMode ||
-    draft.logRetentionDays !== String(settings.logRetentionDays);
-
-  return (
-    <section className={`${runStyles.panel} ${runStyles.section}`} aria-labelledby="log-settings-title">
-      <h2 id="log-settings-title" className={runStyles.sectionTitle}>
-        Settings
-      </h2>
-      <form
-        className={styles.settingsForm}
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSave();
-        }}
-      >
-        <label className={runStyles.field}>
-          Requests to keep
-          <select
-            className={runStyles.select}
-            value={draft.requestLogMode}
-            onChange={(e) =>
-              onDraftChange({
-                ...draft,
-                requestLogMode: MODES.find((m) => m === e.target.value) ?? draft.requestLogMode,
-              })
-            }
-          >
-            {MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {REQUEST_LOG_MODE_LABELS[mode]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={runStyles.field}>
-          Keep logs for (days)
-          <input
-            type="number"
-            min={1}
-            max={365}
-            className={runStyles.input}
-            value={draft.logRetentionDays}
-            onChange={(e) => onDraftChange({ ...draft, logRetentionDays: e.target.value })}
-          />
-        </label>
-        <button
-          type="submit"
-          className={`${runStyles.button} ${runStyles.buttonPrimary}`}
-          disabled={!dirty || saving}
-        >
-          {saving ? 'Saving...' : 'Save'}
-        </button>
-      </form>
-      <p className={runStyles.notice}>
-        Errors and warnings from the API and grading workers are always kept. Recording every request
-        also stores each request and response body (secrets removed), so the log grows much faster.
-      </p>
-      {message && (
-        <p className={runStyles.notice} role="status">
-          {message}
-        </p>
-      )}
-    </section>
-  );
 }
 
 function RequestFilters({
@@ -490,6 +408,9 @@ export function AdminLogsView({
   expandedLog,
   onToggleLog,
   settings,
+  settingsOpen,
+  onOpenSettings,
+  onCloseSettings,
   settingsDraft,
   onSettingsDraftChange,
   onSaveSettings,
@@ -522,17 +443,29 @@ export function AdminLogsView({
         <div className={runStyles.titleRow}>
           <h1 className={runStyles.title}>Logs</h1>
           <div className={runStyles.titleLine} aria-hidden="true" />
+          <button
+            type="button"
+            className={runStyles.button}
+            onClick={onOpenSettings}
+            disabled={!settings}
+          >
+            Settings
+          </button>
         </div>
         <p className={runStyles.subtitle}>
           Errors from the API and grading workers, and the requests they came from.
+          {settings &&
+            ` Recording ${settings.requestLogMode === 'ALL' ? 'every request' : 'failed requests only'}, kept for ${settings.logRetentionDays} day${settings.logRetentionDays === 1 ? '' : 's'}.`}
         </p>
       </div>
 
-      <SettingsPanel
+      <LoggingSettingsModal
+        isOpen={settingsOpen}
         settings={settings}
         draft={settingsDraft}
         onDraftChange={onSettingsDraftChange}
         onSave={onSaveSettings}
+        onClose={onCloseSettings}
         saving={savingSettings}
         message={settingsMessage}
       />
