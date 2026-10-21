@@ -175,7 +175,9 @@ describe('UsersService', () => {
       em.findAll.mockResolvedValue(users);
 
       await expect(service.findAll()).resolves.toBe(users);
-      expect(em.findAll).toHaveBeenCalledWith(User);
+      expect(em.findAll).toHaveBeenCalledWith(User, {
+        orderBy: { email: 'asc' },
+      });
     });
 
     it('returns an empty list when there are no users', async () => {

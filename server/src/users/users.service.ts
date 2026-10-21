@@ -7,12 +7,21 @@ import {
 import { CreateTeacherDto } from './dto/create-teacher.dto';
 import {
   EntityManager,
+  FilterQuery,
   UniqueConstraintViolationException,
 } from '@mikro-orm/postgresql';
 import { User } from './entities/user.entity';
 import * as argon2 from 'argon2';
 import { hasRole, normalizeRoles, Role } from './enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
+import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
+
+const DEFAULT_PAGE_SIZE = 25;
+
+// For $ilike: match the text literally, anywhere
+function containing(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
 
 @Injectable()
 export class UsersService {
@@ -90,7 +99,51 @@ export class UsersService {
   }
 
   async findAll() {
-    return await this.em.findAll(User);
+    return await this.em.findAll(User, { orderBy: { email: 'asc' } });
+  }
+
+  /**
+   * One page of users in email order, for the admin Users page. Counts cover every user
+   * matching the search, so the role tabs can show them without loading everyone.
+   */
+  async findPage(query: UsersQueryDto): Promise<UserListResponseDto> {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+    const search = query.search?.trim();
+    const matching: FilterQuery<User> = search
+      ? { email: { $ilike: containing(search) } }
+      : {};
+    const withRole = (role: Role): FilterQuery<User> => ({
+      $and: [matching, { roles: { $contains: [role] } }],
+    });
+
+    const [items, all, students, teachers, admins] = await Promise.all([
+      this.em.find(User, query.role ? withRole(query.role) : matching, {
+        // id breaks ties so pages never overlap
+        orderBy: { email: 'asc', id: 'asc' },
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      }),
+      this.em.count(User, matching),
+      this.em.count(User, withRole(Role.STUDENT)),
+      this.em.count(User, withRole(Role.TEACHER)),
+      this.em.count(User, withRole(Role.PLATFORM_ADMIN)),
+    ]);
+
+    const counts = {
+      all,
+      STUDENT: students,
+      TEACHER: teachers,
+      PLATFORM_ADMIN: admins,
+    };
+    const total = counts[query.role ?? 'all'];
+    return {
+      items,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      counts,
+    };
   }
 
   async findOne(id: number) {
