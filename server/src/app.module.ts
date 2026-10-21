@@ -55,10 +55,10 @@ import { RequestLoggingMiddleware } from './logging/requestLogging.middleware';
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     // First, so requests the CSRF check or auth reject are still logged
-    consumer.apply(RequestLoggingMiddleware).forRoutes('*');
+    consumer.apply(RequestLoggingMiddleware).forRoutes('{*path}');
     consumer
       .apply(doubleCsrfProtection)
       .exclude('auth/login', 'auth/register', 'auth/csrf-token', 'auth/refresh')
-      .forRoutes('*');
+      .forRoutes('{*path}');
   }
 }
