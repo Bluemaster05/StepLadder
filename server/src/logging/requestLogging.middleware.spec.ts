@@ -1,17 +1,20 @@
 import { EventEmitter } from 'events';
 import type { NextFunction, Request, Response } from 'express';
 import {
+  ABORT_GRACE_MS,
   CLIENT_CLOSED_REQUEST,
   RequestLoggingMiddleware,
+  SLOW_ABORT_MS,
 } from './requestLogging.middleware';
 import { RequestLogModeEnum } from './enums/requestLogMode.enum';
+import { currentLogContext } from './logContext';
 import { type LoggingSettingsService } from './loggingSettings.service';
 import { type LogWriter } from './logWriter.service';
 
-function fakeRequest(): Request {
+function fakeRequest(method = 'POST', url = '/api/submissions?x=1'): Request {
   return {
-    method: 'POST',
-    originalUrl: '/api/submissions?x=1',
+    method,
+    originalUrl: url,
     query: {},
     headers: {},
     body: { content: 'answer' },
@@ -36,27 +39,74 @@ describe('RequestLoggingMiddleware', () => {
     requestLogMode: () => Promise.resolve(RequestLogModeEnum.ERRORS),
   } as unknown as LoggingSettingsService;
   const middleware = new RequestLoggingMiddleware(settings, writer);
-  const next: NextFunction = vi.fn();
 
-  beforeEach(() => writeRequestLog.mockClear());
+  beforeEach(() => {
+    writeRequestLog.mockClear();
+    vi.useFakeTimers();
+  });
 
-  it('records a request the client abandoned, as 499, even in ERRORS mode', async () => {
-    const res = fakeResponse(false);
-    middleware.use(fakeRequest(), res, next);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Runs a request in ERRORS mode that ends (or is abandoned) after `waitMs`. */
+  async function run(options: {
+    req?: Request;
+    finished: boolean;
+    waitMs?: number;
+  }) {
+    const res = fakeResponse(options.finished);
+    const next: NextFunction = () => undefined;
+    middleware.use(options.req ?? fakeRequest(), res, next);
+    await vi.advanceTimersByTimeAsync(options.waitMs ?? 0);
     res.emit('close');
-    await vi.waitFor(() => expect(writeRequestLog).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(ABORT_GRACE_MS);
+  }
+
+  it('skips a successful request', async () => {
+    await run({ finished: true });
+    expect(writeRequestLog).not.toHaveBeenCalled();
+  });
+
+  it('skips a request abandoned quickly, like a reload', async () => {
+    await run({ finished: false, waitMs: 500 });
+    expect(writeRequestLog).not.toHaveBeenCalled();
+  });
+
+  it('records an abandoned request whose handler logs an error just after, as 499', async () => {
+    let context: ReturnType<typeof currentLogContext>;
+    // Abandoned quickly, but the handler errors during the grace period
+    const res = fakeResponse(false);
+    middleware.use(fakeRequest(), res, () => {
+      context = currentLogContext();
+    });
+    res.emit('close');
+    await vi.advanceTimersByTimeAsync(ABORT_GRACE_MS / 2);
+    if (context) context.errorCount++;
+    await vi.advanceTimersByTimeAsync(ABORT_GRACE_MS);
+
+    expect(writeRequestLog).toHaveBeenCalledTimes(1);
     expect(writeRequestLog.mock.calls[0][0]).toMatchObject({
-      method: 'POST',
       path: '/api/submissions',
+      statusCode: CLIENT_CLOSED_REQUEST,
+      errorCount: 1,
+    });
+  });
+
+  it('records a request the client gave up on after a long wait', async () => {
+    await run({ finished: false, waitMs: SLOW_ABORT_MS });
+    expect(writeRequestLog).toHaveBeenCalledTimes(1);
+    expect(writeRequestLog.mock.calls[0][0]).toMatchObject({
       statusCode: CLIENT_CLOSED_REQUEST,
     });
   });
 
-  it('skips a successful request in ERRORS mode', async () => {
-    const res = fakeResponse(true);
-    middleware.use(fakeRequest(), res, next);
-    res.emit('close');
-    await new Promise((resolve) => setTimeout(resolve, 0));
+  it("doesn't record abandoned reads of the logs themselves", async () => {
+    await run({
+      req: fakeRequest('GET', '/api/admin/logs/requests?limit=100'),
+      finished: false,
+      waitMs: SLOW_ABORT_MS,
+    });
     expect(writeRequestLog).not.toHaveBeenCalled();
   });
 });

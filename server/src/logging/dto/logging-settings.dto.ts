@@ -10,7 +10,7 @@ export class LoggingSettingsDto {
     enum: RequestLogModeEnum,
     enumName: 'RequestLogModeEnum',
     description:
-      'ERRORS keeps requests that failed with a 5xx, logged an error, or were abandoned by the client (stored as 499); ALL keeps every request',
+      'ERRORS keeps requests that failed with a 5xx, logged an error, or that the client gave up on after 10 seconds or more (stored as 499); ALL keeps every request',
   })
   requestLogMode!: RequestLogModeEnum;
 

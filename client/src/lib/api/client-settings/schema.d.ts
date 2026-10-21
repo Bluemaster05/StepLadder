@@ -2683,12 +2683,12 @@ export interface components {
             nextCursor: number | null;
         };
         /**
-         * @description ERRORS keeps requests that failed with a 5xx, logged an error, or were abandoned by the client (stored as 499); ALL keeps every request
+         * @description ERRORS keeps requests that failed with a 5xx, logged an error, or that the client gave up on after 10 seconds or more (stored as 499); ALL keeps every request
          * @enum {string}
          */
         RequestLogModeEnum: "ERRORS" | "ALL";
         LoggingSettingsDto: {
-            /** @description ERRORS keeps requests that failed with a 5xx, logged an error, or were abandoned by the client (stored as 499); ALL keeps every request */
+            /** @description ERRORS keeps requests that failed with a 5xx, logged an error, or that the client gave up on after 10 seconds or more (stored as 499); ALL keeps every request */
             requestLogMode: components["schemas"]["RequestLogModeEnum"];
             /**
              * @description Logs and request log rows older than this are deleted

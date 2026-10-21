@@ -13,6 +13,10 @@ import { redactHeaders, redactValue, serializeBody } from './redact';
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 // Stored for requests the client gave up on before the response was sent (nginx's convention)
 export const CLIENT_CLOSED_REQUEST = 499;
+// How long an abandoned request's handler gets to log an error before the row is decided
+export const ABORT_GRACE_MS = 2000;
+// An abandoned request counts as failed when the client had waited at least this long
+export const SLOW_ABORT_MS = 10_000;
 
 // Passport sets user after this middleware runs, by the time the request finishes
 type RequestWithUser = Request & { user?: unknown };
@@ -20,6 +24,9 @@ type RequestWithUser = Request & { user?: unknown };
 // Reading the logs would otherwise fill them in ALL mode. Only reads are skipped,
 // so changes to the log settings are recorded, and failed reads still are
 const QUIET_GET_PREFIXES = ['/api/admin/logs'];
+
+const delay = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function isJwtPayload(user: unknown): user is JwtPayload {
   return (
@@ -111,19 +118,22 @@ export class RequestLoggingMiddleware implements NestMiddleware {
     const { requestId } = context;
     if (!requestId) return;
     const durationMs = Date.now() - startedAt.getTime();
-    // An abandoned request is recorded as soon as the client leaves, so errors its handler
-    // logs afterwards aren't counted on the row (they still carry its request id)
     const aborted = !res.writableFinished;
+    if (aborted) {
+      // The handler may still be running: give it a moment, so an error it logs just
+      // after the client left still counts (later ones still carry the request id)
+      await delay(ABORT_GRACE_MS);
+    }
+    const quiet =
+      req.method === 'GET' &&
+      QUIET_GET_PREFIXES.some((prefix) => path.startsWith(prefix));
     const statusCode = aborted ? CLIENT_CLOSED_REQUEST : res.statusCode;
-    const failed = aborted || statusCode >= 500 || context.errorCount > 0;
+    // Reloads and closed tabs abandon requests all the time, so that alone isn't a
+    // failure, unless the client waited long enough that it gave up on a slow request
+    const slowAbort = aborted && !quiet && durationMs >= SLOW_ABORT_MS;
+    const failed = statusCode >= 500 || context.errorCount > 0 || slowAbort;
     if (!failed) {
-      if (req.method === 'OPTIONS') return;
-      if (
-        req.method === 'GET' &&
-        QUIET_GET_PREFIXES.some((prefix) => path.startsWith(prefix))
-      ) {
-        return;
-      }
+      if (req.method === 'OPTIONS' || quiet) return;
       if ((await this.settings.requestLogMode()) !== RequestLogModeEnum.ALL) {
         return;
       }

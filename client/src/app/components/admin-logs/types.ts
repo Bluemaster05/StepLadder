@@ -78,7 +78,7 @@ export const LOG_SOURCE_LABELS: Record<LogSource, string> = {
 };
 
 export const REQUEST_LOG_MODE_LABELS: Record<RequestLogMode, string> = {
-  ERRORS: 'Failed requests only (5xx, an error was logged, or abandoned)',
+  ERRORS: 'Failed requests only (5xx, an error was logged, or the client gave up after 10s)',
   ALL: 'Every request',
 };
 
