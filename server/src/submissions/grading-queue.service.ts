@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { GradingJobData } from './types/GradingJobData';
 import { getQueuePrefix, getRedisConnection } from './redisConnection';
+import { stackOf } from '../logging/stackOf';
 
 @Injectable()
 export class GradingQueueService implements OnModuleDestroy {
@@ -20,7 +21,7 @@ export class GradingQueueService implements OnModuleDestroy {
 
     // Without this listener, a dropped connection (e.g. ECONNRESET) crashes the process
     this.queue.on('error', (err) =>
-      this.logger.error('Queue error', err.stack ?? err.message),
+      this.logger.error('Queue error', stackOf(err)),
     );
   }
 

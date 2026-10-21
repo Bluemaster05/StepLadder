@@ -25,6 +25,15 @@ describe('parseLogArgs', () => {
     });
   });
 
+  it("ignores the undefined stack Nest passes when there wasn't one", () => {
+    expect(parseLogArgs(['Failed', undefined, 'Ctx'])).toEqual({
+      message: 'Failed',
+      stack: undefined,
+      context: 'Ctx',
+      params: [],
+    });
+  });
+
   it('keeps the default context when none is passed', () => {
     expect(parseLogArgs(['Just a message'], 'Default')).toEqual({
       message: 'Just a message',

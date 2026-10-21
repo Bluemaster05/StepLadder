@@ -11,6 +11,7 @@ import {
   getRedisConnection,
 } from '../submissions/redisConnection';
 import { pruneOldLogs } from './logRetention';
+import { stackOf } from './stackOf';
 
 const QUEUE_NAME = 'log-retention';
 const PRUNE_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -34,7 +35,7 @@ export class LogRetentionService
     const prefix = getQueuePrefix();
     this.queue = new Queue(QUEUE_NAME, { connection, prefix });
     this.queue.on('error', (err) =>
-      this.logger.error('Log retention queue error', err.stack),
+      this.logger.error('Log retention queue error', stackOf(err)),
     );
     this.worker = new Worker(
       QUEUE_NAME,
@@ -49,10 +50,10 @@ export class LogRetentionService
       { connection, prefix },
     );
     this.worker.on('error', (err) =>
-      this.logger.error('Log retention worker error', err.stack),
+      this.logger.error('Log retention worker error', stackOf(err)),
     );
     this.worker.on('failed', (_job, err) =>
-      this.logger.error('Could not delete old logs', err.stack),
+      this.logger.error('Could not delete old logs', stackOf(err)),
     );
     // Runs once now, then every PRUNE_EVERY_MS
     await this.queue.upsertJobScheduler(

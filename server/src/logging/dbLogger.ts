@@ -22,7 +22,10 @@ export function parseLogArgs(
   context?: string;
   params: unknown[];
 } {
-  const rest = [...args];
+  // Nest pads a missing stack with undefined (logger.error(msg) arrives as [msg, undefined, context]),
+  // so undefined extras mean "not passed"
+  const [head, ...tail] = args;
+  const rest = [head, ...tail.filter((arg) => arg !== undefined)];
   let context = defaultContext;
   // Logger instances append their context as the last argument
   const last = rest.at(-1);
