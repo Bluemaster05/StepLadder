@@ -46,21 +46,24 @@ function toDraft(settings: LoggingSettingsDto): LoggingSettingsDraft {
 }
 
 /**
- * Rows never change once written, so a poll only adds what is newer than the top row.
- * If a whole page is new there may be more in between, so the fresh page replaces the list
- * instead of leaving a gap.
+ * Rows never change once written, so a poll only adds rows that aren't shown yet. Ids are
+ * handed out before a batch commits, so a row can turn up after rows with higher ids (the
+ * worker and the API save separately); it is slotted in by id rather than skipped. If no
+ * fetched row is shown yet there may be more in between, so the fresh page replaces the
+ * list instead of leaving a gap.
  */
 function withNewer<T extends { id: number }>(
   shown: T[],
   nextCursor: number | null,
   page: { items: T[]; nextCursor: number | null }
 ): { items: T[]; nextCursor: number | null } {
-  const topId = shown[0]?.id ?? 0;
-  const newer = page.items.filter((item) => item.id > topId);
-  if (shown.length === 0 || (newer.length === page.items.length && page.nextCursor !== null)) {
+  const shownIds = new Set(shown.map((item) => item.id));
+  const unseen = page.items.filter((item) => !shownIds.has(item.id));
+  if (shown.length === 0 || (unseen.length === page.items.length && page.nextCursor !== null)) {
     return page;
   }
-  return { items: [...newer, ...shown], nextCursor };
+  if (unseen.length === 0) return { items: shown, nextCursor };
+  return { items: [...unseen, ...shown].sort((a, b) => b.id - a.id), nextCursor };
 }
 
 /**
