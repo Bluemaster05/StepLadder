@@ -1,0 +1,72 @@
+import type { Role, UserResponseDto } from "@/lib/api/users.api";
+
+export type { Role };
+
+/** The role sets an account may have; the server refuses any other combination. */
+export type AccountType = "STUDENT" | "TEACHER" | "PLATFORM_ADMIN" | "TEACHER_ADMIN";
+
+export const ACCOUNT_TYPES: { type: AccountType; label: string; roles: Role[] }[] = [
+  { type: "STUDENT", label: "Student", roles: ["STUDENT"] },
+  { type: "TEACHER", label: "Teacher", roles: ["TEACHER"] },
+  { type: "PLATFORM_ADMIN", label: "Platform admin", roles: ["PLATFORM_ADMIN"] },
+  {
+    type: "TEACHER_ADMIN",
+    label: "Teacher and platform admin",
+    roles: ["TEACHER", "PLATFORM_ADMIN"],
+  },
+];
+
+export function rolesForAccountType(type: AccountType): Role[] {
+  return ACCOUNT_TYPES.find((t) => t.type === type)?.roles ?? ["STUDENT"];
+}
+
+export function accountTypeLabel(type: AccountType): string {
+  return ACCOUNT_TYPES.find((t) => t.type === type)?.label ?? type;
+}
+
+function accountTypeOf(roles: Role[]): AccountType {
+  if (roles.includes("TEACHER") && roles.includes("PLATFORM_ADMIN")) return "TEACHER_ADMIN";
+  if (roles.includes("PLATFORM_ADMIN")) return "PLATFORM_ADMIN";
+  if (roles.includes("TEACHER")) return "TEACHER";
+  return "STUDENT";
+}
+
+export interface UserItem {
+  id: number;
+  name: string;
+  email: string;
+  roles: Role[];
+  accountType: AccountType;
+  /** The signed-in admin: they can't delete themselves or drop their own admin role */
+  isCurrentUser: boolean;
+}
+
+export function toUserItem(user: UserResponseDto, currentUserId: number | null): UserItem {
+  const handle = user.email.split("@")[0] || "User";
+  return {
+    id: user.id,
+    name: handle.charAt(0).toUpperCase() + handle.slice(1),
+    email: user.email,
+    roles: user.roles,
+    accountType: accountTypeOf(user.roles),
+    isCurrentUser: user.id === currentUserId,
+  };
+}
+
+/** Filter tabs: a teacher who is also an admin shows under both Teachers and Platform admins. */
+export type UserRoleFilter = "all" | Role;
+
+/** Users matching the search, in total and per role (from the server, not just the loaded page) */
+export type UserCounts = Record<UserRoleFilter, number>;
+
+export interface CreateUserFormState {
+  email: string;
+  setEmail: (value: string) => void;
+  password: string;
+  setPassword: (value: string) => void;
+  accountType: AccountType;
+  setAccountType: (value: AccountType) => void;
+  submitting: boolean;
+  errorMessage: string | null;
+  onSubmit: () => void;
+}

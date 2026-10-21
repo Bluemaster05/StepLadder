@@ -20,6 +20,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get all users */
+        get: operations["UsersController_findAll"];
+        put?: never;
+        /** Create a user with the given account roles */
+        post: operations["UsersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/teacher": {
         parameters: {
             query?: never;
@@ -37,15 +55,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/users": {
+    "/api/users/search": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get all users */
-        get: operations["UsersController_findAll"];
+        /** Search users a page at a time, with counts per role */
+        get: operations["UsersController_search"];
         put?: never;
         post?: never;
         delete?: never;
@@ -966,28 +984,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        CreateTeacherDto: {
+        /**
+         * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
+         * @enum {string}
+         */
+        Role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
+        CreateUserDto: {
             /**
-             * @description The email address of the new teacher
-             * @example teacher@example.com
+             * @description The email address of the new user
+             * @example user@example.com
              */
             email: string;
             /**
-             * @description The password of the new teacher (minimum 6 characters)
+             * @description The password of the new user (minimum 6 characters)
              * @example password123
              */
             password: string;
             /**
-             * @description Also make the new teacher a platform admin
-             * @default false
+             * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
+             * @example [
+             *       "TEACHER"
+             *     ]
              */
-            platformAdmin: boolean;
+            roles: components["schemas"]["Role"][];
         };
-        /**
-         * @description The account roles. A teacher may also be a platform admin; otherwise there is one role.
-         * @enum {string}
-         */
-        Role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
         UserResponseDto: {
             /**
              * @description The unique identifier of the user
@@ -1030,6 +1050,38 @@ export interface components {
              * @example Resource not found
              */
             error: string;
+        };
+        CreateTeacherDto: {
+            /**
+             * @description The email address of the new teacher
+             * @example teacher@example.com
+             */
+            email: string;
+            /**
+             * @description The password of the new teacher (minimum 6 characters)
+             * @example password123
+             */
+            password: string;
+            /**
+             * @description Also make the new teacher a platform admin
+             * @default false
+             */
+            platformAdmin: boolean;
+        };
+        UserRoleCountsDto: {
+            all: number;
+            STUDENT: number;
+            TEACHER: number;
+            PLATFORM_ADMIN: number;
+        };
+        UserListResponseDto: {
+            items: components["schemas"]["UserResponseDto"][];
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            /** @description Pages for this search and role (at least 1, even with no users) */
+            totalPages: number;
+            counts: components["schemas"]["UserRoleCountsDto"];
         };
         UpdateUserRolesDto: {
             /**
@@ -2759,6 +2811,104 @@ export interface operations {
             };
         };
     };
+    UsersController_findAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"][];
+                };
+            };
+            /** @description Unauthorized. Authentication is required to view users. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers and platform admins can view users. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserDto"];
+            };
+        };
+        responses: {
+            /** @description User created successfully */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. Invalid input, or roles other than one role or TEACHER and PLATFORM_ADMIN together. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can create users. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. User with this email already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     UsersController_createTeacher: {
         parameters: {
             query?: never;
@@ -2819,25 +2969,43 @@ export interface operations {
             };
         };
     };
-    UsersController_findAll: {
+    UsersController_search: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only users whose email contains this */
+                search?: string;
+                /** @description Only users with this role (a teacher who is also an admin matches both) */
+                role?: components["schemas"]["Role"];
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Users per page (1-100, default 25) */
+                pageSize?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description List of users */
+            /** @description One page of users in email order */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserResponseDto"][];
+                    "application/json": components["schemas"]["UserListResponseDto"];
                 };
             };
-            /** @description Unauthorized. Authentication is required to view users. */
+            /** @description Bad Request. Invalid query. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -2846,7 +3014,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Forbidden. Only teachers can view users. */
+            /** @description Forbidden. Only platform admins can search users. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2887,7 +3055,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Forbidden. Only teachers can view a user. */
+            /** @description Forbidden. Only teachers and platform admins can view a user. */
             403: {
                 headers: {
                     [name: string]: unknown;

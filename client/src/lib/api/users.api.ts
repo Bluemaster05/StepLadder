@@ -1,9 +1,17 @@
 import { client } from './client-settings/client';
-import type { components } from './client-settings/schema';
+import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
+import { getApiErrorMessage } from './errorMessage';
 
 type UserResponseDto = components['schemas']['UserResponseDto'];
 type UserListResponse = components['schemas']['UserResponseDto'][];
+type CreateUserDto = components['schemas']['CreateUserDto'];
+type Role = components['schemas']['Role'];
+type UserListResponseDto = components['schemas']['UserListResponseDto'];
+type UserRoleCountsDto = components['schemas']['UserRoleCountsDto'];
+type UsersQuery = NonNullable<operations['UsersController_search']['parameters']['query']>;
+
+export type { UserResponseDto, CreateUserDto, Role, UserListResponseDto, UserRoleCountsDto, UsersQuery };
 
 export async function getUsers(): Promise<ApiResponse<UserListResponse>> {
   const { data, error } = await client.GET('/api/users');
@@ -54,7 +62,7 @@ export async function deleteUser(id: number): Promise<ApiResponse<void>> {
       success: false,
       data: null,
       error: {
-        message: error.error ?? 'Failed to delete user',
+        message: getApiErrorMessage(error, 'Failed to delete user'),
         code: error.statusCode.toString(),
       },
     };
@@ -64,4 +72,58 @@ export async function deleteUser(id: number): Promise<ApiResponse<void>> {
     data: void 0,
     error: null,
   };
+}
+
+/** One page of users in email order, with counts per role. Platform admins only. */
+export async function searchUsers(query: UsersQuery): Promise<ApiResponse<UserListResponseDto>> {
+  const { data, error } = await client.GET('/api/users/search', { params: { query } });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: getApiErrorMessage(error, 'Failed to load users'),
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return { success: true, data, error: null };
+}
+
+/** Platform admins only. */
+export async function createUser(body: CreateUserDto): Promise<ApiResponse<UserResponseDto>> {
+  const { data, error } = await client.POST('/api/users', { body });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: getApiErrorMessage(error, 'Failed to create user'),
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return { success: true, data, error: null };
+}
+
+/** Platform admins only. */
+export async function updateUserRoles(
+  id: number,
+  roles: Role[]
+): Promise<ApiResponse<UserResponseDto>> {
+  const { data, error } = await client.PATCH('/api/users/{id}/roles', {
+    params: { path: { id } },
+    body: { roles },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: getApiErrorMessage(error, 'Failed to change roles'),
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return { success: true, data, error: null };
 }
