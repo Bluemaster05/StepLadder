@@ -1,8 +1,10 @@
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { stackOf } from '../logging/stackOf';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { promises as fs } from 'fs';
 import path from 'path';
@@ -137,6 +139,8 @@ async function fileExists(filePath: string): Promise<boolean> {
  */
 @Injectable()
 export class GradingRunsService {
+  private readonly logger = new Logger(GradingRunsService.name);
+
   constructor(
     private readonly em: EntityManager,
     private readonly submissionsService: SubmissionsService,
@@ -345,7 +349,10 @@ export class GradingRunsService {
       workersOnline = (await this.gradingQueueService.queue.getWorkers())
         .length;
     } catch (err) {
-      console.error('Could not read grading workers from Redis:', err);
+      this.logger.error(
+        'Could not read grading workers from Redis',
+        stackOf(err),
+      );
     }
 
     const oldest = row?.oldest_queued_at;

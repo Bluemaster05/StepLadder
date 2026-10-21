@@ -7,4 +7,6 @@ export interface GradingJobData {
   submissionId: number;
   // The GradingRun this job records into. Missing on jobs queued before runs existed.
   runId?: number;
+  // X-Request-Id of the API request that queued it, so the worker's logs link back to it
+  requestId?: string;
 }

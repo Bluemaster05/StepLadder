@@ -15,6 +15,8 @@ import { RefreshToken } from './auth/entities/refresh-token.entity';
 import { GradingRun } from './grading-runs/entities/grading-run.entity';
 import { GraderConfig } from './grader-configs/entities/grader-config.entity';
 import { PlatformSettings } from './grader-configs/entities/platform-settings.entity';
+import { AppLog } from './logging/entities/app-log.entity';
+import { RequestLog } from './logging/entities/request-log.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -37,6 +39,8 @@ export default defineConfig({
     GradingRun,
     GraderConfig,
     PlatformSettings,
+    AppLog,
+    RequestLog,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

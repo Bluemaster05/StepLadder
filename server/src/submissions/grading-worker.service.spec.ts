@@ -3,6 +3,7 @@ import * as path from 'path';
 import { promises as fsp } from 'fs';
 import { gzipSync } from 'zlib';
 import type { Job } from 'bullmq';
+import { Logger } from '@nestjs/common';
 import type { EntityManager } from '@mikro-orm/postgresql';
 import {
   describe,
@@ -374,9 +375,9 @@ describe('GradingWorker', () => {
   let worker: GradingWorker;
   let container: FakeContainer;
   let config: ResolvedGraderConfig;
-  let consoleError: MockInstance<typeof console.error>;
-  let consoleWarn: MockInstance<typeof console.warn>;
-  let consoleLog: MockInstance<typeof console.log>;
+  let loggerError: MockInstance<Logger['error']>;
+  let loggerWarn: MockInstance<Logger['warn']>;
+  let loggerLog: MockInstance<Logger['log']>;
   // STORAGE_DIR for every test, so saved activity logs land somewhere disposable
   let storageDir: string;
 
@@ -466,17 +467,21 @@ describe('GradingWorker', () => {
     vi.mocked(removeOrphanedActivityLogs).mockResolvedValue(0);
     vi.stubEnv('STORAGE_DIR', storageDir);
 
-    consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
+    loggerError = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => {});
+    loggerWarn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    loggerLog = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
-    consoleError.mockRestore();
-    consoleWarn.mockRestore();
-    consoleLog.mockRestore();
+    loggerError.mockRestore();
+    loggerWarn.mockRestore();
+    loggerLog.mockRestore();
   });
 
   describe('lifecycle', () => {
@@ -502,9 +507,9 @@ describe('GradingWorker', () => {
       const err = new Error('bad redis options');
       h.FakeWorker.failNextConstruction = err;
       expect(() => worker.onModuleInit()).toThrow(err);
-      expect(consoleError).toHaveBeenCalledWith(
-        'Failed to initialize GradingWorker:',
-        err,
+      expect(loggerError).toHaveBeenCalledWith(
+        'Failed to initialize GradingWorker',
+        err.stack,
       );
     });
 
@@ -523,8 +528,8 @@ describe('GradingWorker', () => {
       const err = new Error('connection lost');
       handler('error')(err);
       handler('completed')({ id: 'job-9' });
-      expect(consoleError).toHaveBeenCalledWith('Worker error:', err);
-      expect(consoleLog).toHaveBeenCalledWith('Job job-9 completed');
+      expect(loggerError).toHaveBeenCalledWith('Worker error', err.stack);
+      expect(loggerLog).toHaveBeenCalledWith('Job job-9 completed');
     });
   });
 
@@ -904,9 +909,9 @@ describe('GradingWorker', () => {
         await expect(processor()(asJob(makeJob()))).resolves.toBeUndefined();
 
         expect(submission.status).toBe(GradingStatusEnum.GRADED);
-        expect(consoleError).toHaveBeenCalledWith(
-          'Error evaluating step completion after auto-grade:',
-          err,
+        expect(loggerError).toHaveBeenCalledWith(
+          'Error evaluating step completion after auto-grade',
+          err.stack,
         );
       });
     });
@@ -1285,9 +1290,9 @@ describe('GradingWorker', () => {
           'Grader exited with code 1',
         );
         expect(submission.status).toBe(GradingStatusEnum.ERROR);
-        expect(consoleError).toHaveBeenCalledWith(
-          'Error evaluating step completion after grading error:',
-          err,
+        expect(loggerError).toHaveBeenCalledWith(
+          'Error evaluating step completion after grading error',
+          err.stack,
         );
       });
 
@@ -1600,9 +1605,9 @@ describe('GradingWorker', () => {
 
         expect(run.activityStatus).toBe(ActivityStatusEnum.FAILED);
         expect(run.activityFileName).toBeNull();
-        expect(consoleError).toHaveBeenCalledWith(
-          'Failed to save the activity log for run 100:',
-          err,
+        expect(loggerError).toHaveBeenCalledWith(
+          'Failed to save the activity log for run 100',
+          err.stack,
         );
         expect(await exists(savedLogPath())).toBe(false);
         // The grade is untouched
@@ -1707,12 +1712,25 @@ describe('GradingWorker', () => {
       worker.onModuleInit();
     });
 
+    it('logs expected grading failures as warnings, not errors', async () => {
+      handler('failed')(
+        makeJob(),
+        new GradingError('Grader exited with code 1'),
+      );
+      await flushPromises();
+
+      expect(loggerWarn).toHaveBeenCalledWith(
+        'Job job-1 failed: Grader exited with code 1',
+      );
+      expect(loggerError).not.toHaveBeenCalled();
+    });
+
     it('marks an unfinished submission and its open run as errored', async () => {
       const err = new Error('job stalled more than allowable limit');
       handler('failed')(makeJob(), err);
       await flushPromises();
 
-      expect(consoleError).toHaveBeenCalledWith('Job job-1 failed:', err);
+      expect(loggerError).toHaveBeenCalledWith('Job job-1 failed', err.stack);
       expect(submission.status).toBe(GradingStatusEnum.ERROR);
       expect(submission.gradingError).toBe(
         'Grading job failed before it could finish',
@@ -1781,18 +1799,18 @@ describe('GradingWorker', () => {
       em.nativeUpdate.mockRejectedValueOnce(dbErr);
       handler('failed')(makeJob(), new StaleGradingJobError('stale'));
       await flushPromises();
-      expect(consoleError).toHaveBeenCalledWith(
-        'Failed to close skipped run 100:',
-        dbErr,
+      expect(loggerError).toHaveBeenCalledWith(
+        'Failed to close skipped run 100',
+        dbErr.stack,
       );
     });
 
     it('ignores a failure without a job', async () => {
       handler('failed')(undefined, new Error('lost'));
       await flushPromises();
-      expect(consoleError).toHaveBeenCalledWith(
-        'Job undefined failed:',
-        expect.any(Error),
+      expect(loggerError).toHaveBeenCalledWith(
+        'A grading job failed',
+        expect.any(String),
       );
       expect(em.findOne).not.toHaveBeenCalled();
     });
@@ -1802,9 +1820,9 @@ describe('GradingWorker', () => {
       em.findOne.mockRejectedValueOnce(dbErr);
       handler('failed')(makeJob(), new Error('stalled'));
       await flushPromises();
-      expect(consoleError).toHaveBeenCalledWith(
-        `Failed to mark submission ${SUBMISSION_ID} as errored:`,
-        dbErr,
+      expect(loggerError).toHaveBeenCalledWith(
+        `Failed to mark submission ${SUBMISSION_ID} as errored`,
+        dbErr.stack,
       );
     });
   });
@@ -1824,17 +1842,15 @@ describe('GradingWorker', () => {
     });
 
     it('logs a failed build instead of failing startup', async () => {
-      const error = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => undefined);
+      const error = loggerError;
       h.warmGraderImages.mockRejectedValueOnce(new Error('no network'));
 
       await worker.onApplicationBootstrap();
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(error).toHaveBeenCalledWith(
-        'Failed to build grader images:',
-        expect.objectContaining({ message: 'no network' }),
+        'Failed to build grader images',
+        expect.stringContaining('no network'),
       );
     });
   });
@@ -1861,9 +1877,9 @@ describe('GradingWorker', () => {
       await expect(worker.onApplicationBootstrap()).resolves.toBeUndefined();
       await flushPromises();
 
-      expect(consoleError).toHaveBeenCalledWith(
-        'Failed to clean up old activity logs:',
-        err,
+      expect(loggerError).toHaveBeenCalledWith(
+        'Failed to clean up old activity logs',
+        err.stack,
       );
     });
   });
@@ -1924,10 +1940,10 @@ describe('GradingWorker', () => {
       );
       expect(queued.status).toBe(GradingStatusEnum.RUNNING);
       expect(queuedRun.status).toBe(GradingStatusEnum.RUNNING);
-      expect(consoleWarn).toHaveBeenCalledWith(
+      expect(loggerWarn).toHaveBeenCalledWith(
         'Submission 1 was QUEUED with no grading job; marking it as errored',
       );
-      expect(consoleWarn).toHaveBeenCalledTimes(1);
+      expect(loggerWarn).toHaveBeenCalledTimes(1);
     });
 
     it('logs instead of failing startup when recovery fails', async () => {
@@ -1935,9 +1951,9 @@ describe('GradingWorker', () => {
       const err = new Error('redis offline');
       queue.getJobs.mockRejectedValue(err);
       await expect(worker.onApplicationBootstrap()).resolves.toBeUndefined();
-      expect(consoleError).toHaveBeenCalledWith(
-        'Failed to recover orphaned grading submissions:',
-        err,
+      expect(loggerError).toHaveBeenCalledWith(
+        'Failed to recover orphaned grading submissions',
+        err.stack,
       );
     });
   });

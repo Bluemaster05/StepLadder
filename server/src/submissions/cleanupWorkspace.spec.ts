@@ -1,4 +1,5 @@
 import { promises as fs } from 'fs';
+import { Logger } from '@nestjs/common';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -36,8 +37,8 @@ describe('cleanupWorkspace', () => {
   it('logs instead of throwing when removal fails', async () => {
     const failure = new Error('EBUSY');
     const rm = vi.spyOn(fs, 'rm').mockRejectedValue(failure);
-    const consoleError = vi
-      .spyOn(console, 'error')
+    const loggerError = vi
+      .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
 
     await expect(cleanupWorkspace('/some/job/dir')).resolves.toBeUndefined();
@@ -46,9 +47,9 @@ describe('cleanupWorkspace', () => {
       recursive: true,
       force: true,
     });
-    expect(consoleError).toHaveBeenCalledWith(
-      'Failed to cleanup workspace at /some/job/dir:',
-      failure,
+    expect(loggerError).toHaveBeenCalledWith(
+      'Failed to cleanup workspace at /some/job/dir',
+      failure.stack,
     );
   });
 });

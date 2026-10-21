@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   PayloadTooLargeException,
   ServiceUnavailableException,
@@ -18,6 +19,7 @@ import { SubmissionStorageService } from './submission-storage.service';
 import { SolutionService } from './solution.service';
 import { CoursesService } from '../courses/courses.service';
 import { Role } from '../users/enums/role.enum';
+import { stackOf } from '../logging/stackOf';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsService } from '../assignments/assignments.service';
@@ -48,6 +50,8 @@ export const MAX_STATUS_IDS_PER_REQUEST = 100;
 
 @Injectable()
 export class SubmissionsService {
+  private readonly logger = new Logger(SubmissionsService.name);
+
   constructor(
     private readonly em: EntityManager,
     private readonly usersService: UsersService,
@@ -192,7 +196,7 @@ export class SubmissionsService {
       } catch (err) {
         // Roll back so the student isn't left with an ungraded submission
         // that blocks every future attempt.
-        console.error('Failed to queue grading job:', err);
+        this.logger.error('Failed to queue grading job', stackOf(err));
         solution.attempts -= 1;
         this.em.remove(run);
         this.em.remove(submission);
@@ -222,6 +226,7 @@ export class SubmissionsService {
       instructorCodeName: step.gradingFileName,
       submissionId: submission.id,
       runId: run.id,
+      requestId: run.requestId ?? undefined,
     });
     run.jobId = job.id ?? null;
     await this.em.flush();
@@ -303,7 +308,7 @@ export class SubmissionsService {
       await this.em.flush();
       await this.enqueueGrading(submission, step, run);
     } catch (err) {
-      console.error('Failed to queue re-grade job:', err);
+      this.logger.error('Failed to queue re-grade job', stackOf(err));
       if (run) this.em.remove(run);
       wrap(submission).assign(previous);
       await this.em.flush();
@@ -629,7 +634,8 @@ export class SubmissionsService {
 
     const attemptsCount = solution.attempts;
     const reachedMaxAttempts =
-      stepEntity.max_attempts != null && attemptsCount >= stepEntity.max_attempts;
+      stepEntity.max_attempts != null &&
+      attemptsCount >= stepEntity.max_attempts;
 
     const highestGrade =
       gradedSubmissions.length > 0
@@ -646,7 +652,8 @@ export class SubmissionsService {
     // If step has a min_score configured:
     // It is ONLY complete if student meets min_score OR reaches max_attempts (with a graded submission)
     if (stepEntity.min_score != null && stepEntity.min_score > 0) {
-      isComplete = meetsMinScore || (reachedMaxAttempts && gradedSubmissions.length > 0);
+      isComplete =
+        meetsMinScore || (reachedMaxAttempts && gradedSubmissions.length > 0);
     } else {
       switch (criterion) {
         case StepCompletionCriterionEnum.MANUAL_CHECKOFF:
