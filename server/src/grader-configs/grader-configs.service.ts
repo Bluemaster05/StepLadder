@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
-import { Role } from '../users/enums/role.enum';
+import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
 import { User } from '../users/entities/user.entity';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { GraderConfig } from './entities/grader-config.entity';
@@ -37,7 +37,7 @@ export class GraderConfigsService {
   constructor(private readonly em: EntityManager) {}
 
   private requireAuthor(user: JwtPayload) {
-    if (user.role !== Role.TEACHER && user.role !== Role.PLATFORM_ADMIN) {
+    if (!hasAnyRole(user, Role.TEACHER, Role.PLATFORM_ADMIN)) {
       throw new ForbiddenException(
         'Only teachers can view and manage grader configs',
       );
@@ -45,7 +45,7 @@ export class GraderConfigsService {
   }
 
   private isAdmin(user: JwtPayload) {
-    return user.role === Role.PLATFORM_ADMIN;
+    return hasRole(user, Role.PLATFORM_ADMIN);
   }
 
   private canEdit(config: GraderConfig, user: JwtPayload) {

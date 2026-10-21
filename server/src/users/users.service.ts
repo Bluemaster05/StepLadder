@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -10,14 +11,15 @@ import {
 } from '@mikro-orm/postgresql';
 import { User } from './entities/user.entity';
 import * as argon2 from 'argon2';
-import { Role } from './enums/role.enum';
+import { hasRole, normalizeRoles, Role } from './enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly em: EntityManager) { }
+  constructor(private readonly em: EntityManager) {}
 
-  async create(email: string, password: string, role: Role) {
+  async create(email: string, password: string, roles: Role[]) {
+    const allowedRoles = this.allowedRoles(roles);
     const hashedPassword = await argon2.hash(password);
 
     const existingUser = await this.em.findOne(User, { email });
@@ -27,7 +29,7 @@ export class UsersService {
 
     const user = this.em.create(User, {
       email,
-      role,
+      roles: allowedRoles,
       hashedPassword,
     });
 
@@ -48,8 +50,43 @@ export class UsersService {
     return await this.create(
       createTeacherDto.email,
       createTeacherDto.password,
-      Role.TEACHER,
+      createTeacherDto.platformAdmin
+        ? [Role.TEACHER, Role.PLATFORM_ADMIN]
+        : [Role.TEACHER],
     );
+  }
+
+  async updateRoles(id: number, roles: Role[], currentUser: JwtPayload) {
+    const allowedRoles = this.allowedRoles(roles);
+    // An admin taking away their own admin role could leave nobody able to manage users
+    if (id === currentUser.id && !allowedRoles.includes(Role.PLATFORM_ADMIN)) {
+      throw new ConflictException(
+        'You cannot remove your own platform admin role',
+      );
+    }
+    const user = await this.findOne(id);
+    if (
+      hasRole(user, Role.STUDENT) !== allowedRoles.includes(Role.STUDENT) &&
+      (await user.courseMemberships.loadCount()) > 0
+    ) {
+      throw new ConflictException(
+        'Remove this user from their courses before changing whether they are a student',
+      );
+    }
+    user.roles = allowedRoles;
+    await this.em.flush();
+    return user;
+  }
+
+  /** The roles in stored form; refuses any combination other than teacher plus admin. */
+  private allowedRoles(roles: Role[]): Role[] {
+    const allowed = normalizeRoles(roles);
+    if (!allowed) {
+      throw new BadRequestException(
+        'A user has one role, except that a teacher may also be a platform admin',
+      );
+    }
+    return allowed;
   }
 
   async findAll() {

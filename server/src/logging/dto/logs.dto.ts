@@ -105,8 +105,8 @@ export class RequestLogListItemDto {
   @ApiProperty({ type: String, nullable: true })
   userEmail!: string | null;
 
-  @ApiProperty({ enum: Role, enumName: 'Role', nullable: true })
-  userRole!: Role | null;
+  @ApiProperty({ enum: Role, enumName: 'Role', isArray: true, nullable: true })
+  userRoles!: Role[] | null;
 
   @ApiProperty({ type: String, nullable: true })
   errorName!: string | null;

@@ -50,22 +50,22 @@ describe('GraderConfigsService', () => {
   const teacher: JwtPayload = {
     id: 5,
     email: 'teacher@test.local',
-    role: Role.TEACHER,
+    roles: [Role.TEACHER],
   };
   const otherTeacher: JwtPayload = {
     id: 6,
     email: 'other@test.local',
-    role: Role.TEACHER,
+    roles: [Role.TEACHER],
   };
   const admin: JwtPayload = {
     id: 1,
     email: 'admin@test.local',
-    role: Role.PLATFORM_ADMIN,
+    roles: [Role.PLATFORM_ADMIN],
   };
   const student: JwtPayload = {
     id: 9,
     email: 'student@test.local',
-    role: Role.STUDENT,
+    roles: [Role.STUDENT],
   };
 
   const validValues = (): CreateGraderConfigDto => ({

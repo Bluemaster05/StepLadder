@@ -15,7 +15,7 @@ import { CourseMembership } from './entities/course-membership.entity';
 import { CourseMembershipRole } from './enums/course-membership-role.enum';
 import { CourseRole } from './enums/course-role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
-import { Role } from '../users/enums/role.enum';
+import { hasRole, Role } from '../users/enums/role.enum';
 import { User } from '../users/entities/user.entity';
 
 @Injectable()
@@ -58,7 +58,7 @@ export class CoursesService {
     id: number,
     user: JwtPayload,
   ): Promise<{ course: Course; role?: CourseRole }> {
-    if (user.role === Role.TEACHER) {
+    if (hasRole(user, Role.TEACHER)) {
       const course = await this.em.findOne(
         Course,
         { id, teacher: { id: user.id } },
@@ -70,7 +70,7 @@ export class CoursesService {
       return { course, role: CourseRole.TEACHER };
     }
 
-    if (user.role === Role.PLATFORM_ADMIN) {
+    if (hasRole(user, Role.PLATFORM_ADMIN)) {
       throw new NotFoundException(`Course with id ${id} not found`);
     }
 
@@ -107,7 +107,7 @@ export class CoursesService {
   }
 
   async findAll(user: JwtPayload): Promise<CourseResponseDto[]> {
-    if (user.role === Role.TEACHER) {
+    if (hasRole(user, Role.TEACHER)) {
       const courses = await this.em.find(
         Course,
         { teacher: { id: user.id } },
@@ -116,7 +116,7 @@ export class CoursesService {
       return courses.map((course) => this.toDto(course, CourseRole.TEACHER));
     }
 
-    if (user.role === Role.PLATFORM_ADMIN) {
+    if (hasRole(user, Role.PLATFORM_ADMIN)) {
       return [];
     }
 
@@ -183,7 +183,7 @@ export class CoursesService {
       createCourseMember.userId,
     );
 
-    if (UserEntity.role === Role.PLATFORM_ADMIN) {
+    if (hasRole(UserEntity, Role.PLATFORM_ADMIN)) {
       throw new ConflictException(
         'Platform admins cannot be assigned to course memberships',
       );

@@ -24,11 +24,17 @@ import { TEST_PASSWORD, uniqueEmail } from './auth';
 let hashedPassword: Promise<string> | undefined;
 const testPasswordHash = () => (hashedPassword ??= argon2.hash(TEST_PASSWORD));
 
-export async function seedUser(em: EntityManager, role: Role, label?: string) {
+/** A user with one role, or with several (only TEACHER and PLATFORM_ADMIN together are allowed). */
+export async function seedUser(
+  em: EntityManager,
+  role: Role | Role[],
+  label?: string,
+) {
+  const roles = Array.isArray(role) ? role : [role];
   const user = em.create(User, {
-    email: uniqueEmail(label ?? role.toLowerCase()),
+    email: uniqueEmail(label ?? roles.join('-').toLowerCase()),
     hashedPassword: await testPasswordHash(),
-    role,
+    roles,
   });
   await em.persist(user).flush();
   return user;

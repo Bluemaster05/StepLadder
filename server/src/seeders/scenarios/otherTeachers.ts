@@ -371,9 +371,16 @@ export async function seedChen(b: SeedBuilder): Promise<Course[]> {
   return [se, senior];
 }
 
-/** Prof. Okafor: a course that is set up but not started, and a teacher with nothing. */
+/**
+ * Prof. Okafor: a course that is set up but not started, and a teacher with nothing.
+ * Okafor is also a platform admin, the one combination of account roles allowed.
+ */
 export async function seedOkafor(b: SeedBuilder): Promise<Course[]> {
-  const okafor = b.user('okafor@example.com', Role.TEACHER);
+  const okafor = b.user(
+    'okafor@example.com',
+    Role.TEACHER,
+    Role.PLATFORM_ADMIN,
+  );
   b.user('newteacher@example.com', Role.TEACHER);
   const students = b.students(
     'xavier@example.com',

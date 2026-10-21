@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   EntityManager,
   UniqueConstraintViolationException,
@@ -28,7 +32,7 @@ describe('UsersService', () => {
     Object.assign(new User(), {
       id: 1,
       email: 'student@example.com',
-      role: Role.STUDENT,
+      roles: [Role.STUDENT],
       hashedPassword: 'old-hash',
       ...overrides,
     });
@@ -56,11 +60,9 @@ describe('UsersService', () => {
     it('hashes the password, persists and returns the new user', async () => {
       em.findOne.mockResolvedValue(null);
 
-      const result = await service.create(
-        'new@example.com',
-        'secret123',
+      const result = await service.create('new@example.com', 'secret123', [
         Role.STUDENT,
-      );
+      ]);
 
       expect(argon2.hash).toHaveBeenCalledWith('secret123');
       expect(em.findOne).toHaveBeenCalledWith(User, {
@@ -68,20 +70,20 @@ describe('UsersService', () => {
       });
       expect(em.create).toHaveBeenCalledWith(User, {
         email: 'new@example.com',
-        role: Role.STUDENT,
+        roles: [Role.STUDENT],
         hashedPassword: 'hashed-pw',
       });
       expect(em.persist).toHaveBeenCalledWith(result);
       expect(em.flush).toHaveBeenCalledTimes(1);
       expect(result).toEqual({
         email: 'new@example.com',
-        role: Role.STUDENT,
+        roles: [Role.STUDENT],
         hashedPassword: 'hashed-pw',
       });
     });
 
     it('never stores the plain-text password', async () => {
-      await service.create('new@example.com', 'secret123', Role.STUDENT);
+      await service.create('new@example.com', 'secret123', [Role.STUDENT]);
       expect(JSON.stringify(em.create.mock.calls)).not.toContain('secret123');
     });
 
@@ -89,7 +91,7 @@ describe('UsersService', () => {
       em.findOne.mockResolvedValue(makeUser({ email: 'dup@example.com' }));
 
       await expect(
-        service.create('dup@example.com', 'secret123', Role.STUDENT),
+        service.create('dup@example.com', 'secret123', [Role.STUDENT]),
       ).rejects.toThrow(
         new ConflictException('User with email dup@example.com already exists'),
       );
@@ -103,7 +105,7 @@ describe('UsersService', () => {
         new UniqueConstraintViolationException(new Error('duplicate key')),
       );
       await expect(
-        service.create('race@example.com', 'secret123', Role.STUDENT),
+        service.create('race@example.com', 'secret123', [Role.STUDENT]),
       ).rejects.toThrow(
         new ConflictException(
           'User with email race@example.com already exists',
@@ -114,8 +116,18 @@ describe('UsersService', () => {
     it('propagates flush errors', async () => {
       em.flush.mockRejectedValue(new Error('db down'));
       await expect(
-        service.create('new@example.com', 'secret123', Role.STUDENT),
+        service.create('new@example.com', 'secret123', [Role.STUDENT]),
       ).rejects.toThrow('db down');
+    });
+
+    it('refuses any role combination other than teacher and admin', async () => {
+      await expect(
+        service.create('new@example.com', 'secret123', [
+          Role.STUDENT,
+          Role.PLATFORM_ADMIN,
+        ]),
+      ).rejects.toThrow(BadRequestException);
+      expect(em.create).not.toHaveBeenCalled();
     });
   });
 
@@ -128,10 +140,25 @@ describe('UsersService', () => {
 
       expect(em.create).toHaveBeenCalledWith(User, {
         email: 't@example.com',
-        role: Role.TEACHER,
+        roles: [Role.TEACHER],
         hashedPassword: 'hashed-pw',
       });
-      expect(result).toMatchObject({ role: Role.TEACHER });
+      expect(result).toMatchObject({ roles: [Role.TEACHER] });
+    });
+
+    it('also makes the teacher a platform admin when asked', async () => {
+      await service.createTeacher({
+        email: 't@example.com',
+        password: 'secret123',
+        platformAdmin: true,
+      });
+
+      expect(em.create).toHaveBeenCalledWith(
+        User,
+        expect.objectContaining({
+          roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+        }),
+      );
     });
 
     it('throws Conflict when the teacher email is taken', async () => {
@@ -193,11 +220,93 @@ describe('UsersService', () => {
     });
   });
 
+  describe('updateRoles', () => {
+    const admin = {
+      id: 100,
+      email: 'admin@example.com',
+      roles: [Role.PLATFORM_ADMIN],
+    };
+    const withMemberships = (user: User, count: number) => {
+      vi.spyOn(user.courseMemberships, 'loadCount').mockResolvedValue(count);
+      return user;
+    };
+
+    it('makes a teacher a platform admin too, stored in enum order', async () => {
+      const user = withMemberships(makeUser({ roles: [Role.TEACHER] }), 0);
+      em.findOne.mockResolvedValue(user);
+
+      const result = await service.updateRoles(
+        1,
+        [Role.PLATFORM_ADMIN, Role.TEACHER],
+        admin,
+      );
+
+      expect(result.roles).toEqual([Role.TEACHER, Role.PLATFORM_ADMIN]);
+      expect(em.flush).toHaveBeenCalled();
+    });
+
+    it('refuses a disallowed combination before loading the user', async () => {
+      await expect(
+        service.updateRoles(1, [Role.STUDENT, Role.TEACHER], admin),
+      ).rejects.toThrow(BadRequestException);
+      expect(em.findOne).not.toHaveBeenCalled();
+    });
+
+    it('will not let an admin remove their own admin role', async () => {
+      await expect(
+        service.updateRoles(100, [Role.TEACHER], admin),
+      ).rejects.toThrow(
+        new ConflictException('You cannot remove your own platform admin role'),
+      );
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('lets an admin who teaches keep admin while changing their own roles', async () => {
+      const self = withMemberships(
+        makeUser({ id: 100, roles: [Role.PLATFORM_ADMIN] }),
+        0,
+      );
+      em.findOne.mockResolvedValue(self);
+
+      await expect(
+        service.updateRoles(100, [Role.TEACHER, Role.PLATFORM_ADMIN], admin),
+      ).resolves.toMatchObject({
+        roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+      });
+    });
+
+    it('refuses to turn a student who is in courses into staff', async () => {
+      em.findOne.mockResolvedValue(withMemberships(makeUser(), 2));
+
+      await expect(
+        service.updateRoles(1, [Role.TEACHER], admin),
+      ).rejects.toThrow(ConflictException);
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('does not count memberships when the student role is unchanged', async () => {
+      const user = makeUser({ roles: [Role.TEACHER] });
+      const loadCount = vi.spyOn(user.courseMemberships, 'loadCount');
+      em.findOne.mockResolvedValue(user);
+
+      await service.updateRoles(1, [Role.TEACHER, Role.PLATFORM_ADMIN], admin);
+
+      expect(loadCount).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFound for an unknown user', async () => {
+      em.findOne.mockResolvedValue(null);
+      await expect(
+        service.updateRoles(5, [Role.TEACHER], admin),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
   describe('remove', () => {
     const admin = {
       id: 100,
       email: 'admin@example.com',
-      role: Role.PLATFORM_ADMIN,
+      roles: [Role.PLATFORM_ADMIN],
     };
 
     it('will not let an admin delete their own account', async () => {

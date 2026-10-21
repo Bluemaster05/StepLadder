@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { JwtStrategy } from './Jwt.strategy';
+import { Role } from '../users/enums/role.enum';
 
 type Extractor = (req: Request | undefined) => string | null;
 
@@ -48,22 +49,47 @@ describe('JwtStrategy', () => {
   describe('validate', () => {
     it('maps the JWT payload to the request user', () => {
       expect(
+        strategy.validate({
+          sub: 7,
+          email: 'a@b.com',
+          roles: ['TEACHER', 'PLATFORM_ADMIN'],
+        }),
+      ).toEqual({
+        id: 7,
+        email: 'a@b.com',
+        roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+      });
+    });
+
+    it('reads the single role of a token issued before multiple roles', () => {
+      expect(
         strategy.validate({ sub: 7, email: 'a@b.com', role: 'TEACHER' }),
-      ).toEqual({ id: 7, email: 'a@b.com', role: 'TEACHER' });
+      ).toEqual({ id: 7, email: 'a@b.com', roles: [Role.TEACHER] });
+    });
+
+    it('drops values that are not roles', () => {
+      expect(
+        strategy.validate({
+          sub: 7,
+          email: 'a@b.com',
+          roles: ['TEACHER', 'ROOT', 5],
+        }).roles,
+      ).toEqual([Role.TEACHER]);
+      expect(strategy.validate({ sub: 7, email: 'a@b.com' }).roles).toEqual([]);
     });
 
     it('drops extra claims', () => {
       const payload = {
         sub: 1,
         email: 'x@y.com',
-        role: 'STUDENT',
+        roles: ['STUDENT'],
         iat: 1,
         exp: 2,
       };
       expect(strategy.validate(payload)).toEqual({
         id: 1,
         email: 'x@y.com',
-        role: 'STUDENT',
+        roles: [Role.STUDENT],
       });
     });
   });

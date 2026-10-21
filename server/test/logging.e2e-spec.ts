@@ -199,7 +199,7 @@ describe('Logging (e2e)', () => {
       expect(meRow.user?.id).toBe(teacherUser.id);
       expect(meRow).toMatchObject({
         userEmail: teacherUser.email,
-        userRole: Role.TEACHER,
+        userRoles: [Role.TEACHER],
       });
       expect(meRow.requestHeaders?.cookie).toBe(REDACTED);
       expect(meRow.responseBody).toContain(teacherUser.email);

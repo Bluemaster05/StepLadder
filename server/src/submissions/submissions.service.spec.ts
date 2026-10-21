@@ -59,12 +59,12 @@ describe('SubmissionsService', () => {
   const student: JwtPayload = {
     id: 7,
     email: 'student@test.local',
-    role: Role.STUDENT,
+    roles: [Role.STUDENT],
   };
   const admin: JwtPayload = {
     id: 1,
     email: 'admin@test.local',
-    role: Role.PLATFORM_ADMIN,
+    roles: [Role.PLATFORM_ADMIN],
   };
 
   let em: ReturnType<typeof createMockEntityManager> & {
@@ -666,7 +666,7 @@ describe('SubmissionsService', () => {
     const teacher: JwtPayload = {
       id: 2,
       email: 'teacher@test.local',
-      role: Role.TEACHER,
+      roles: [Role.TEACHER],
     };
 
     beforeEach(() => {

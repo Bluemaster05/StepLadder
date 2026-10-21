@@ -5,10 +5,12 @@ import {
   Body,
   Param,
   Delete,
+  Patch,
   ParseIntPipe,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
+import { UpdateUserRolesDto } from './dto/update-user-roles.dto';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { UserResponseDto } from './dto/user-response.dto';
 import { Roles } from '../auth/roles.decorator';
@@ -19,7 +21,7 @@ import { type JwtPayload } from '../common/types/JwtPayload.interface';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) { }
+  constructor(private readonly usersService: UsersService) {}
 
   @Post('teacher')
   @Roles(Role.PLATFORM_ADMIN)
@@ -101,6 +103,58 @@ export class UsersController {
   })
   async findOne(@Param('id', ParseIntPipe) id: number) {
     return await this.usersService.findOne(id);
+  }
+
+  @Patch(':id/roles')
+  @Roles(Role.PLATFORM_ADMIN)
+  @ApiOperation({ summary: "Set a user's account roles" })
+  @ApiParam({
+    name: 'id',
+    description: 'The ID of the user to update',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'The updated user',
+    type: UserResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Bad Request. The roles must be one role, or TEACHER and PLATFORM_ADMIN together.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only platform admins can change roles.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified user does not exist.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Conflict. Admins cannot remove their own admin role, and a user in courses cannot stop or start being a student.',
+    type: ErrorResponseDto,
+  })
+  async updateRoles(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateUserRolesDto: UpdateUserRolesDto,
+    @CurrentUser() currentUser: JwtPayload,
+  ) {
+    return await this.usersService.updateRoles(
+      id,
+      updateUserRolesDto.roles,
+      currentUser,
+    );
   }
 
   @Delete(':id')

@@ -2,7 +2,7 @@ import { Injectable, NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
-import { Role } from '../users/enums/role.enum';
+import { isRole } from '../users/enums/role.enum';
 import { LogSourceEnum } from './enums/logSource.enum';
 import { RequestLogModeEnum } from './enums/requestLogMode.enum';
 import { type LogContext, runWithLogContext } from './logContext';
@@ -48,10 +48,6 @@ function routePathOf(req: Request): string | null {
     typeof route.path === 'string'
     ? route.path
     : null;
-}
-
-function isRole(value: unknown): value is Role {
-  return Object.values(Role).some((role) => role === value);
 }
 
 /** The body as it arrived. Uploads keep only the file's name, type and size. */
@@ -156,7 +152,8 @@ export class RequestLoggingMiddleware implements NestMiddleware {
       durationMs,
       user: user?.id ?? null,
       userEmail: user?.email ?? null,
-      userRole: user && isRole(user.role) ? user.role : null,
+      userRoles:
+        user && Array.isArray(user.roles) ? user.roles.filter(isRole) : null,
       ip: req.ip ?? null,
       userAgent: req.get('user-agent') ?? null,
       requestHeaders: redactHeaders(req.headers),

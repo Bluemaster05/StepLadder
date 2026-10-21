@@ -28,7 +28,7 @@ describe('AuthService', () => {
   const user = Object.assign(new User(), {
     id: 5,
     email: 'teacher@example.com',
-    role: Role.TEACHER,
+    roles: [Role.TEACHER],
     hashedPassword: '$argon2id$real-hash',
   });
 
@@ -159,7 +159,7 @@ describe('AuthService', () => {
       expect(mockJwtService.sign).toHaveBeenCalledWith({
         sub: 5,
         email: 'teacher@example.com',
-        role: Role.TEACHER,
+        roles: [Role.TEACHER],
       });
     });
 

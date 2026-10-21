@@ -57,12 +57,12 @@ describe('Users access rules (e2e)', () => {
         201,
       );
 
-      expect(res.body).toMatchObject({ email, role: Role.TEACHER });
+      expect(res.body).toMatchObject({ email, roles: [Role.TEACHER] });
       expect(res.body).not.toHaveProperty('hashedPassword');
 
       const newTeacher = await loginAs(app, email);
       const profile = await newTeacher.get('/api/auth/profile').expect(200);
-      expect(profile.body.role).toBe(Role.TEACHER);
+      expect(profile.body.roles).toEqual([Role.TEACHER]);
     });
 
     it('refuses an email that is already taken', async () => {
@@ -90,7 +90,7 @@ describe('Users access rules (e2e)', () => {
         {
           email: uniqueEmail('extra'),
           password: TEST_PASSWORD,
-          role: Role.PLATFORM_ADMIN,
+          roles: [Role.PLATFORM_ADMIN],
         },
         400,
       );

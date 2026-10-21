@@ -38,7 +38,7 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly usersService: UsersService,
     private readonly refreshTokensService: RefreshTokensService,
-  ) { }
+  ) {}
 
   @Public()
   @Post('register')
@@ -67,7 +67,7 @@ export class AuthController {
     const user = await this.usersService.create(
       registerDto.email,
       registerDto.password,
-      Role.STUDENT,
+      [Role.STUDENT],
     );
     return user;
   }
