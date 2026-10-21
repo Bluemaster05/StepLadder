@@ -2,6 +2,7 @@ import { StreamableFile } from '@nestjs/common';
 import { Readable } from 'stream';
 import {
   MAX_BODY_CHARS,
+  MAX_JSON_TEXT_CHARS,
   REDACTED,
   redactHeaders,
   redactValue,
@@ -90,6 +91,16 @@ describe('serializeBody', () => {
     );
     expect(serializeBody('plain text, not JSON')).toBe('plain text, not JSON');
     expect(serializeBody('"just a string"')).toBe('"just a string"');
+  });
+
+  it("doesn't parse text too big to be worth it, just caps it", () => {
+    const huge = `{"password":"p","pad":"${'x'.repeat(MAX_JSON_TEXT_CHARS)}"}`;
+    const parse = vi.spyOn(JSON, 'parse');
+    const stored = serializeBody(huge);
+    expect(parse).not.toHaveBeenCalled();
+    parse.mockRestore();
+    expect(stored?.startsWith('{"password":"p"')).toBe(true);
+    expect(stored).toContain('more characters]');
   });
 
   it("doesn't throw on bodies JSON can't represent", () => {

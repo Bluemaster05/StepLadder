@@ -3,6 +3,8 @@ import { StreamableFile } from '@nestjs/common';
 export const REDACTED = '[redacted]';
 // Per body, so one row stays small however big the request or response was
 export const MAX_BODY_CHARS = 16 * 1024;
+// Larger text bodies aren't parsed as JSON for redaction, just capped
+export const MAX_JSON_TEXT_CHARS = 256 * 1024;
 const MAX_DEPTH = 8;
 
 // Keys whose values are secrets wherever they appear: headers, query, bodies
@@ -63,6 +65,12 @@ export function redactHeaders(
  * body; other text has no keys to go by, so it is stored as it was, capped.
  */
 function serializeText(text: string): string {
+  // Parsing is only worth it for text that could be a JSON object or array, and isn't so
+  // big that parsing it (to keep 16 KB) would hold up the event loop
+  const start = text.trimStart()[0];
+  if ((start !== '{' && start !== '[') || text.length > MAX_JSON_TEXT_CHARS) {
+    return truncate(text);
+  }
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed !== null && typeof parsed === 'object') {
