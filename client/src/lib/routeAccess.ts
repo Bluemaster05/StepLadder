@@ -1,0 +1,55 @@
+/** The account-wide role in the access token. Course roles (TA or student) aren't in it. */
+export type AccountRole = 'STUDENT' | 'TEACHER' | 'PLATFORM_ADMIN';
+
+const ACCOUNT_ROLES: AccountRole[] = ['STUDENT', 'TEACHER', 'PLATFORM_ADMIN'];
+
+/**
+ * Which account roles may open each section, most specific first. Teachers only ever see
+ * courses they teach, and only student accounts can be a student or TA in a course, so
+ * /student and /ta are for student accounts; the API still checks the course role.
+ */
+const ROUTE_ROLES: { prefix: string; roles: AccountRole[] }[] = [
+  { prefix: '/teacher/logs', roles: ['PLATFORM_ADMIN'] },
+  { prefix: '/teacher', roles: ['TEACHER', 'PLATFORM_ADMIN'] },
+  { prefix: '/student', roles: ['STUDENT'] },
+  { prefix: '/ta', roles: ['STUDENT'] },
+];
+
+/** Sections any signed-in user can open; these pages work out the role themselves. */
+const SHARED_PREFIXES = ['/dashboard', '/courses', '/assignments'];
+
+function isUnder(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+/** Whether `pathname` is a page for signed-in users at all. */
+export function isSignedInRoute(pathname: string): boolean {
+  return (
+    SHARED_PREFIXES.some((prefix) => isUnder(pathname, prefix)) ||
+    ROUTE_ROLES.some(({ prefix }) => isUnder(pathname, prefix))
+  );
+}
+
+/** The roles that may open `pathname`, or null when any signed-in user may. */
+export function rolesForRoute(pathname: string): AccountRole[] | null {
+  return ROUTE_ROLES.find(({ prefix }) => isUnder(pathname, prefix))?.roles ?? null;
+}
+
+/**
+ * The role in an access token, read without checking its signature. That is enough to
+ * decide which pages to show: the API verifies the token on every call, so a forged
+ * token gets nothing but 403s. Null when there is no token or it can't be read.
+ */
+export function roleFromAccessToken(token: string | undefined): AccountRole | null {
+  const payload = token?.split('.')[1];
+  if (!payload) return null;
+  try {
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const claims: unknown = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+    if (typeof claims !== 'object' || claims === null || !('role' in claims)) return null;
+    const { role } = claims;
+    return ACCOUNT_ROLES.find((r) => r === role) ?? null;
+  } catch {
+    return null;
+  }
+}
