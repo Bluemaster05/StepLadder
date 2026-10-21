@@ -41,7 +41,7 @@ export function useAddStudents({
       if (res.success && res.data) {
         // Filter users whose platform role is STUDENT
         const students = res.data
-          .filter((u) => u.role === "STUDENT")
+          .filter((u) => u.roles.includes("STUDENT"))
           .map((u) => {
             const email = u.email || "";
             const handle = email.split("@")[0] || "Student";

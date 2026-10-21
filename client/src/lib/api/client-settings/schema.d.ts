@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set a user's account roles */
+        patch: operations["UsersController_updateRoles"];
+        trace?: never;
+    };
     "/api/courses": {
         parameters: {
             query?: never;
@@ -960,7 +977,17 @@ export interface components {
              * @example password123
              */
             password: string;
+            /**
+             * @description Also make the new teacher a platform admin
+             * @default false
+             */
+            platformAdmin: boolean;
         };
+        /**
+         * @description The account roles. A teacher may also be a platform admin; otherwise there is one role.
+         * @enum {string}
+         */
+        Role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
         UserResponseDto: {
             /**
              * @description The unique identifier of the user
@@ -972,11 +999,8 @@ export interface components {
              * @example user@example.com
              */
             email: string;
-            /**
-             * @description The role of the user
-             * @enum {string}
-             */
-            role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
+            /** @description The account roles. A teacher may also be a platform admin; otherwise there is one role. */
+            roles: components["schemas"]["Role"][];
             /**
              * Format: date-time
              * @description The date and time when the user was created
@@ -1006,6 +1030,16 @@ export interface components {
              * @example Resource not found
              */
             error: string;
+        };
+        UpdateUserRolesDto: {
+            /**
+             * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
+             * @example [
+             *       "TEACHER",
+             *       "PLATFORM_ADMIN"
+             *     ]
+             */
+            roles: components["schemas"]["Role"][];
         };
         CreateCourseDto: {
             /**
@@ -2560,8 +2594,6 @@ export interface components {
              */
             token: string;
         };
-        /** @enum {string} */
-        Role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
         RequestLogListItemDto: {
             id: number;
             requestId: string;
@@ -2577,7 +2609,7 @@ export interface components {
             durationMs: number;
             userId: number | null;
             userEmail: string | null;
-            userRole: components["schemas"]["Role"] | null;
+            userRoles: components["schemas"]["Role"][] | null;
             errorName: string | null;
             errorMessage: string | null;
             /** @description Errors logged while the request ran */
@@ -2635,7 +2667,7 @@ export interface components {
             durationMs: number;
             userId: number | null;
             userEmail: string | null;
-            userRole: components["schemas"]["Role"] | null;
+            userRoles: components["schemas"]["Role"][] | null;
             errorName: string | null;
             errorMessage: string | null;
             /** @description Errors logged while the request ran */
@@ -2924,6 +2956,78 @@ export interface operations {
                 };
             };
             /** @description Conflict. Admins cannot delete their own account, or the user still has data that blocks deletion. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_updateRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the user to update */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserRolesDto"];
+            };
+        };
+        responses: {
+            /** @description The updated user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. The roles must be one role, or TEACHER and PLATFORM_ADMIN together. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can change roles. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Admins cannot remove their own admin role, and a user in courses cannot stop or start being a student. */
             409: {
                 headers: {
                     [name: string]: unknown;

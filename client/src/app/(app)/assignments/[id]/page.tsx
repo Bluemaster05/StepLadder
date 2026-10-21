@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { getAssignmentById } from "@/lib/api/assignments.api";
 import { getProfile } from "@/lib/api/auth.api";
+import { isStaffAccount } from "@/lib/routeAccess";
 
 export default function LegacyAssignmentRedirectPage() {
   const params = useParams();
@@ -27,13 +28,8 @@ export default function LegacyAssignmentRedirectPage() {
           }
         }
 
-        if (profileRes.success && profileRes.data?.role) {
-          const role = profileRes.data.role.toUpperCase();
-          if (role === "TEACHER" || role === "PLATFORM_ADMIN") {
-            rolePrefix = "teacher";
-          } else if (role === "TEACHING_ASSISTANT") {
-            rolePrefix = "ta";
-          }
+        if (profileRes.success && profileRes.data && isStaffAccount(profileRes.data.roles)) {
+          rolePrefix = "teacher";
         }
       } catch {}
 

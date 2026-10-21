@@ -19,7 +19,7 @@ export function useRequirePlatformAdmin(): boolean {
     getProfile()
       .then((res) => {
         if (cancelled) return;
-        if (res.success && res.data?.role === 'PLATFORM_ADMIN') {
+        if (res.success && res.data?.roles.includes('PLATFORM_ADMIN')) {
           setAllowed(true);
         } else {
           router.replace('/not-found');

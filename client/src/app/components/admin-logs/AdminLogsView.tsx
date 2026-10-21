@@ -20,7 +20,7 @@ import {
   METHOD_OPTIONS,
   STATUS_CLASS_OPTIONS,
   formatRequestDuration,
-  roleLabel,
+  rolesLabel,
   shortRequestId,
   type AdminLogsFilters,
   type AppLogListItemDto,
@@ -255,7 +255,7 @@ function RequestsTable({
               </td>
               <td>
                 <span className={runStyles.cellMain}>{req.userEmail ?? 'Not signed in'}</span>
-                {req.userRole && <span className={runStyles.cellSub}>{roleLabel(req.userRole)}</span>}
+                {req.userRoles && req.userRoles.length > 0 && <span className={runStyles.cellSub}>{rolesLabel(req.userRoles)}</span>}
               </td>
               <td>
                 <span className={runStyles.cellMain}>{formatRelativeTime(req.createdAt, now)}</span>

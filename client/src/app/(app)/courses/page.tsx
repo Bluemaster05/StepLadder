@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getCourses } from "@/lib/api/courses.api";
 import { getProfile } from "@/lib/api/auth.api";
+import { isStaffAccount } from "@/lib/routeAccess";
 
 export default function CoursesRedirectPage() {
   const router = useRouter();
@@ -13,13 +14,8 @@ export default function CoursesRedirectPage() {
       let rolePrefix = "student";
       try {
         const profileRes = await getProfile();
-        if (profileRes.success && profileRes.data) {
-          const role = (profileRes.data.role || "").toUpperCase();
-          if (role === "TEACHER" || role === "PLATFORM_ADMIN") {
-            rolePrefix = "teacher";
-          } else if (role === "TEACHING_ASSISTANT") {
-            rolePrefix = "ta";
-          }
+        if (profileRes.success && profileRes.data && isStaffAccount(profileRes.data.roles)) {
+          rolePrefix = "teacher";
         }
       } catch {}
 

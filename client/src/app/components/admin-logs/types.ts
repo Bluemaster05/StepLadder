@@ -194,8 +194,10 @@ const ROLE_LABELS: Record<string, string> = {
   PLATFORM_ADMIN: 'Platform admin',
 };
 
-export function roleLabel(role: string | null): string | null {
-  return role === null ? null : (ROLE_LABELS[role] ?? role);
+export function rolesLabel(roles: string[] | null): string | null {
+  return roles === null || roles.length === 0
+    ? null
+    : roles.map((role) => ROLE_LABELS[role] ?? role).join(' and ');
 }
 
 export function shortRequestId(requestId: string): string {
