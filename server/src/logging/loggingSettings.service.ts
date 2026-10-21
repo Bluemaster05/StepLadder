@@ -12,20 +12,25 @@ const MODE_CACHE_MS = 10_000;
 
 @Injectable()
 export class LoggingSettingsService {
-  private cachedMode?: { mode: RequestLogModeEnum; expiresAt: number };
+  // The lookup itself is cached, so requests that miss together share one query
+  private cachedMode?: { mode: Promise<RequestLogModeEnum>; expiresAt: number };
 
   constructor(private readonly em: EntityManager) {}
 
-  async requestLogMode(): Promise<RequestLogModeEnum> {
+  requestLogMode(): Promise<RequestLogModeEnum> {
     if (this.cachedMode && this.cachedMode.expiresAt > Date.now()) {
       return this.cachedMode.mode;
     }
-    const settings = await getPlatformSettings(this.em.fork());
-    this.cachedMode = {
-      mode: settings.requestLogMode,
-      expiresAt: Date.now() + MODE_CACHE_MS,
-    };
-    return settings.requestLogMode;
+    const mode = getPlatformSettings(this.em.fork()).then(
+      (settings) => settings.requestLogMode,
+    );
+    const entry = { mode, expiresAt: Date.now() + MODE_CACHE_MS };
+    this.cachedMode = entry;
+    // Don't keep a failed lookup: the next request tries again
+    mode.catch(() => {
+      if (this.cachedMode === entry) this.cachedMode = undefined;
+    });
+    return mode;
   }
 
   async get(): Promise<LoggingSettingsDto> {
