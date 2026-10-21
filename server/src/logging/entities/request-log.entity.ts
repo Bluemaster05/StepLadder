@@ -13,7 +13,8 @@ import { Role } from '../../users/enums/role.enum';
 /**
  * One API request, as the request log recorded it. Which requests are kept depends on
  * the platform's request log mode. Secrets in headers and bodies are already redacted
- * and bodies are capped, so rows are safe to show platform admins as they are.
+ * by key (plain-text bodies that aren't JSON have no keys, so they are stored as sent)
+ * and bodies are capped.
  */
 @Entity()
 @Index({ properties: ['createdAt'] })

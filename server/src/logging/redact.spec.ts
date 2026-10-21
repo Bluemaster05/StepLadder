@@ -84,6 +84,14 @@ describe('serializeBody', () => {
     expect(big).toContain('more characters]');
   });
 
+  it('redacts JSON that arrived as text, and keeps other text as sent', () => {
+    expect(serializeBody('{"password":"p","ok":1}')).toBe(
+      `{"password":"${REDACTED}","ok":1}`,
+    );
+    expect(serializeBody('plain text, not JSON')).toBe('plain text, not JSON');
+    expect(serializeBody('"just a string"')).toBe('"just a string"');
+  });
+
   it("doesn't throw on bodies JSON can't represent", () => {
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;

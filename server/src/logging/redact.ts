@@ -58,12 +58,28 @@ export function redactHeaders(
   return result;
 }
 
+/**
+ * A body that arrived (or was returned) as text. JSON text is redacted like any other
+ * body; other text has no keys to go by, so it is stored as it was, capped.
+ */
+function serializeText(text: string): string {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed !== null && typeof parsed === 'object') {
+      return truncate(JSON.stringify(redactValue(parsed)));
+    }
+  } catch {
+    // Not JSON
+  }
+  return truncate(text);
+}
+
 /** A request or response body as stored text: redacted, capped, null when there was none. */
 export function serializeBody(body: unknown): string | null {
   if (body === undefined || body === null || body === '') return null;
   if (body instanceof StreamableFile) return '[file download]';
   if (Buffer.isBuffer(body)) return `[binary, ${body.length} bytes]`;
-  if (typeof body === 'string') return truncate(body);
+  if (typeof body === 'string') return serializeText(body);
   try {
     return truncate(JSON.stringify(redactValue(body)));
   } catch {
