@@ -25,7 +25,6 @@ import { GradingRunTriggerEnum } from '../../grading-runs/enums/gradingRunTrigge
 import { GraderConfig } from '../../grader-configs/entities/grader-config.entity';
 import {
   getPlatformSettings,
-  getSystemDefaultConfig,
   resolveGraderConfig,
 } from '../../grader-configs/graderConfigStore';
 import {
@@ -49,6 +48,7 @@ import {
   type RecordedRun,
   type SeedConfigKey,
 } from './fixtures';
+import { seedBase } from '../scenarios/base';
 
 /** Every seeded account uses this password. */
 export const SEED_PASSWORD = 'password';
@@ -136,11 +136,8 @@ export class SeedBuilder {
   readonly now = new Date();
   private passwordHash!: string;
   private readonly users = new Map<string, User>();
-  private readonly submissionTypes = new Map<
-    SubmissionTypeEnum,
-    SubmissionType
-  >();
-  private readonly gradingTypes = new Map<GradingTypeEnum, GradingType>();
+  private submissionTypes!: Map<SubmissionTypeEnum, SubmissionType>;
+  private gradingTypes!: Map<GradingTypeEnum, GradingType>;
   private readonly configs = new Map<string, GraderConfig>();
   private defaultConfig!: GraderConfig;
   private readonly stepMeta = new Map<Step, StepMeta>();
@@ -162,16 +159,10 @@ export class SeedBuilder {
 
   async init() {
     this.passwordHash = await argon2.hash(SEED_PASSWORD);
-    for (const type of Object.values(SubmissionTypeEnum)) {
-      const entity = this.em.create(SubmissionType, { type });
-      this.submissionTypes.set(type, entity);
-    }
-    for (const type of Object.values(GradingTypeEnum)) {
-      const entity = this.em.create(GradingType, { type });
-      this.gradingTypes.set(type, entity);
-    }
-    this.defaultConfig = await getSystemDefaultConfig(this.em);
-    await getPlatformSettings(this.em);
+    const base = await seedBase(this.em);
+    this.submissionTypes = base.submissionTypes;
+    this.gradingTypes = base.gradingTypes;
+    this.defaultConfig = base.defaultConfig;
     await this.clearSeedFiles();
   }
 

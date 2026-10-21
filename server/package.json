@@ -23,6 +23,8 @@
     "db:populate": "ts-node -r tsconfig-paths/register src/scripts/db-populate.ts",
     "db:seed": "mikro-orm seeder:run",
     "db:seed:fresh": "mikro-orm schema:fresh --seed --run",
+    "db:seed:base": "dotenv -v SEED_PROFILE=base -- mikro-orm seeder:run",
+    "db:seed:fresh:base": "dotenv -v SEED_PROFILE=base -- mikro-orm schema:fresh --seed --run",
     "db:seed:fresh:small": "dotenv -v SEED_PROFILE=small -- mikro-orm schema:fresh --seed --run",
     "db:seed:fresh:medium": "dotenv -v SEED_PROFILE=medium -- mikro-orm schema:fresh --seed --run",
     "db:seed:fresh:large": "dotenv -v SEED_PROFILE=large -- mikro-orm schema:fresh --seed --run",
