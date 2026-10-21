@@ -1,10 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, Type, ValidationPipe } from '@nestjs/common';
 import { App } from 'supertest/types';
 import cookieParser from 'cookie-parser';
 import { MikroORM } from '@mikro-orm/core';
 import { AppModule } from '../../src/app.module';
 import { GradingQueueService } from '../../src/submissions/grading-queue.service';
+import { DbLogger } from '../../src/logging/dbLogger';
+import { LogSourceEnum } from '../../src/logging/enums/logSource.enum';
+import { LogWriter } from '../../src/logging/logWriter.service';
 
 export interface TestApp {
   app: INestApplication<App>;
@@ -12,13 +15,18 @@ export interface TestApp {
   close: () => Promise<void>;
 }
 
-// Boots the app the same way main.ts does and gives each test file an empty database
-export async function createTestApp(): Promise<TestApp> {
+// Boots the app the same way main.ts does and gives each test file an empty database.
+// `controllers` adds test-only routes, e.g. one that throws
+export async function createTestApp(
+  options: { controllers?: Type[] } = {},
+): Promise<TestApp> {
   const moduleFixture: TestingModule = await Test.createTestingModule({
     imports: [AppModule],
+    controllers: options.controllers ?? [],
   }).compile();
 
   const app = moduleFixture.createNestApplication<INestApplication<App>>();
+  app.useLogger(new DbLogger(LogSourceEnum.API));
   app.use(cookieParser());
   app.useGlobalPipes(
     new ValidationPipe({
@@ -36,6 +44,8 @@ export async function createTestApp(): Promise<TestApp> {
   const close = async () => {
     // No worker runs in tests, so clear any grading jobs the file queued
     await app.get(GradingQueueService).queue.obliterate({ force: true });
+    // Save pending logs while the database is still open
+    await app.get(LogWriter).flush();
     await orm.close(true);
     await app.close();
   };
