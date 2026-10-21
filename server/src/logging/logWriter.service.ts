@@ -3,7 +3,7 @@ import {
   OnApplicationShutdown,
   OnModuleInit,
 } from '@nestjs/common';
-import { type RequiredEntityData } from '@mikro-orm/core';
+import { type EntityClass, type RequiredEntityData } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { AppLog } from './entities/app-log.entity';
 import { RequestLog } from './entities/request-log.entity';
@@ -85,20 +85,53 @@ export class LogWriter implements OnModuleInit, OnApplicationShutdown {
 
   private async save(appLogs: AppLogRow[], requestLogs: RequestLogRow[]) {
     const em = this.em.fork();
-    try {
-      if (requestLogs.length > 0) await em.insertMany(RequestLog, requestLogs);
-    } catch (err) {
-      reportSaveFailure(requestLogs.length, 'request log', err);
-    }
-    try {
-      if (appLogs.length > 0) await em.insertMany(AppLog, appLogs);
-    } catch (err) {
-      reportSaveFailure(appLogs.length, 'log', err);
-    }
+    await insertAll(em, RequestLog, requestLogs.map(withoutNul), 'request log');
+    await insertAll(em, AppLog, appLogs.map(withoutNul), 'log');
   }
 }
 
-function reportSaveFailure(count: number, what: string, err: unknown) {
-  const reason = err instanceof Error ? err.message : String(err);
-  process.stderr.write(`Could not save ${count} ${what} rows: ${reason}\n`);
+/**
+ * Postgres rejects NUL characters in text and jsonb, and they can arrive in a request
+ * body or a log message. Dropping them keeps one odd row from failing its batch.
+ */
+export function withoutNul<T>(value: T): T {
+  return stripNul(value) as T;
+}
+
+function stripNul(value: unknown): unknown {
+  if (typeof value === 'string') return value.replaceAll('\u0000', '');
+  if (Array.isArray(value)) return value.map(stripNul);
+  if (value === null || typeof value !== 'object' || value instanceof Date) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [stripNul(key), stripNul(item)]),
+  );
+}
+
+/**
+ * Insert rows in one statement. If that fails, insert them one at a time, so a row the
+ * database still rejects only loses itself and not the rest of the batch.
+ */
+async function insertAll<T extends object>(
+  em: EntityManager,
+  entity: EntityClass<T>,
+  rows: RequiredEntityData<T>[],
+  what: string,
+) {
+  if (rows.length === 0) return;
+  try {
+    await em.insertMany(entity, rows);
+    return;
+  } catch {
+    // Find the bad rows below
+  }
+  for (const row of rows) {
+    try {
+      await em.insert(entity, row);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      process.stderr.write(`Could not save a ${what} row: ${reason}\n`);
+    }
+  }
 }
