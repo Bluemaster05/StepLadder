@@ -17,6 +17,7 @@ export interface AppShellProps {
   userCourses: ShellCourse[];
   currentAssignmentInfo: CurrentAssignmentInfo | null;
   onLogout: () => void;
+  appVersion: string;
   children: ReactNode;
 }
 
@@ -26,6 +27,7 @@ export function AppShell({
   userCourses,
   currentAssignmentInfo,
   onLogout,
+  appVersion,
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -397,6 +399,7 @@ export function AppShell({
               </svg>
             </button>
           </div>
+          <p className={styles.appVersion}>v{appVersion}</p>
         </div>
       </aside>
 

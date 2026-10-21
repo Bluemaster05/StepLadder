@@ -198,6 +198,7 @@
 
 /* Sidebar Footer */
 .sidebarFooter {
+  position: relative;
   display: flex;
   flex-direction: column;
   padding-bottom: 24px;
@@ -257,6 +258,15 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Sits in the footer's bottom padding so it doesn't shift the content above it */
+.appVersion {
+  position: absolute;
+  left: 20px;
+  bottom: 6px;
+  font-size: 11px;
+  color: var(--color-subtext);
 }
 
 .sidebarLogout {
