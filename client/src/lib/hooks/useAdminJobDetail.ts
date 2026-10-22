@@ -1,0 +1,147 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  getJob,
+  listJobRuns,
+  runJobNow,
+  updateJob,
+  type JobRunDto,
+  type PlatformJobDto,
+  type UpdatePlatformJobDto,
+} from '@/lib/api/admin-jobs.api';
+import type { JobRelatedLink } from '@/app/components/jobs/types';
+import { ADMIN_JOBS_PATH, IDLE_POLL_MS, RUNNING_POLL_MS } from './useAdminJobsPage';
+
+const PAGE_SIZE = 20;
+const UNREACHABLE = 'Could not reach the server. Try again in a moment.';
+
+// Settings that live on other pages but change what a job does
+const RELATED_LINKS: Record<string, JobRelatedLink> = {
+  'prune-old-logs': {
+    href: '/teacher/logs',
+    label: 'How long logs are kept is set in the Logs page settings',
+  },
+};
+
+interface RunsPage {
+  /** The job and page these runs are for */
+  key: string;
+  runs: JobRunDto[];
+  totalPages: number;
+}
+
+/** One platform job: its schedule, Run now, and its runs a page at a time. */
+export function useAdminJobDetail(key: string) {
+  const [job, setJob] = useState<{ key: string; job: PlatformJobDto | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [runsPage, setRunsPage] = useState<RunsPage | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Bumped to load the job and runs again now
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const currentJob = job?.key === key ? job.job : null;
+  const running = Boolean(currentJob?.runningSince);
+  const runsKey = JSON.stringify({ key, page });
+
+  useEffect(() => {
+    let cancelled = false;
+    getJob(key)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.success) {
+          setJob({ key, job: res.data });
+          setError(null);
+        } else {
+          setJob({ key, job: null });
+          setError(res.error.message);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError(UNREACHABLE);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [key, reloadToken]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listJobRuns(key, { page, pageSize: PAGE_SIZE })
+      .then((res) => {
+        if (cancelled || !res.success) return;
+        setRunsPage({ key: runsKey, runs: res.data.items, totalPages: res.data.totalPages });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [key, page, runsKey, reloadToken]);
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setReloadToken((t) => t + 1),
+      running ? RUNNING_POLL_MS : IDLE_POLL_MS
+    );
+    return () => clearTimeout(timer);
+  }, [running, reloadToken]);
+
+  const onRunNow = useCallback(async () => {
+    setStarting(true);
+    try {
+      const res = await runJobNow(key);
+      setActionError(res.success ? null : res.error.message);
+      // The new run is on the first page
+      if (res.success) setPage(1);
+    } catch {
+      setActionError(UNREACHABLE);
+    } finally {
+      setStarting(false);
+      setReloadToken((t) => t + 1);
+    }
+  }, [key]);
+
+  const save = useCallback(
+    async (body: UpdatePlatformJobDto) => {
+      setSaving(true);
+      try {
+        const res = await updateJob(key, body);
+        if (res.success) {
+          setJob({ key, job: res.data });
+          setActionError(null);
+        } else {
+          setActionError(res.error.message);
+        }
+      } catch {
+        setActionError(UNREACHABLE);
+      } finally {
+        setSaving(false);
+      }
+    },
+    [key]
+  );
+
+  const runsCurrent = runsPage?.key === runsKey;
+  return {
+    job: currentJob,
+    loading: job?.key !== key,
+    error,
+    actionError,
+    runs: runsCurrent ? runsPage.runs : [],
+    runsLoading: !runsCurrent,
+    page,
+    totalPages: runsCurrent ? runsPage.totalPages : 1,
+    onPreviousPage: () => setPage((p) => Math.max(1, p - 1)),
+    onNextPage: () => setPage((p) => p + 1),
+    starting,
+    onRunNow,
+    saving,
+    onEnabledChange: (enabled: boolean) => save({ enabled }),
+    onScheduleChange: (everyMinutes: number) => save({ everyMinutes }),
+    relatedLink: RELATED_LINKS[key] ?? null,
+    backHref: ADMIN_JOBS_PATH,
+  };
+}

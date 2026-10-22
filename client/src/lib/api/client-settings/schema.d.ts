@@ -980,6 +980,78 @@ export interface paths {
         patch: operations["AdminLogsController_updateSettings"];
         trace?: never;
     };
+    "/api/admin/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every platform job with its schedule and last run (platform admins only) */
+        get: operations["AdminJobsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jobs/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One platform job (platform admins only) */
+        get: operations["AdminJobsController_find"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Turn a job's schedule on or off, or change how often it runs (platform admins only) */
+        patch: operations["AdminJobsController_update"];
+        trace?: never;
+    };
+    "/api/admin/jobs/{key}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A job's runs, newest first (platform admins only) */
+        get: operations["AdminJobsController_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jobs/{key}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a job now (platform admins only)
+         * @description Returns once the run has started. Its status is RUNNING until it finishes.
+         */
+        post: operations["AdminJobsController_runNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2826,6 +2898,61 @@ export interface components {
             requestLogMode?: components["schemas"]["RequestLogModeEnum"];
             /** @example 30 */
             logRetentionDays?: number;
+        };
+        /** @enum {string} */
+        JobRunTriggerEnum: "SCHEDULED" | "MANUAL";
+        /** @enum {string} */
+        JobRunStatusEnum: "RUNNING" | "SUCCEEDED" | "FAILED";
+        JobRunDto: {
+            id: number;
+            jobKey: string;
+            trigger: components["schemas"]["JobRunTriggerEnum"];
+            status: components["schemas"]["JobRunStatusEnum"];
+            /** @description The admin who pressed Run now */
+            triggeredByEmail: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description What the job did, e.g. { "appLogs": 12 } */
+            result: {
+                [key: string]: number;
+            } | null;
+            error: string | null;
+            /** @description hostname:pid of the API process that ran it */
+            processId: string;
+        };
+        PlatformJobDto: {
+            /** @example prune-old-logs */
+            key: string;
+            name: string;
+            description: string;
+            /** @description Whether it runs on its schedule */
+            enabled: boolean;
+            everyMinutes: number;
+            defaultEveryMinutes: number;
+            /** Format: date-time */
+            nextRunAt: string;
+            /**
+             * Format: date-time
+             * @description When the run in progress started; null when not running
+             */
+            runningSince: string | null;
+            lastRun: components["schemas"]["JobRunDto"] | null;
+        };
+        JobRunListResponseDto: {
+            items: components["schemas"]["JobRunDto"][];
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            /** @description At least 1, even with no runs */
+            totalPages: number;
+        };
+        UpdatePlatformJobDto: {
+            /** @description Whether it runs on its schedule */
+            enabled?: boolean;
+            /** @description How often it runs, in minutes (15-43200) */
+            everyMinutes?: number;
         };
     };
     responses: never;
@@ -6033,6 +6160,199 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminJobsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformJobDto"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminJobsController_find: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformJobDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminJobsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlatformJobDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformJobDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminJobsController_runs: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Runs per page (1-100, default 20) */
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRunListResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminJobsController_runNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRunDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The job is already running */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -8,6 +8,7 @@ import { GradingQueueService } from '../../src/submissions/grading-queue.service
 import { DbLogger } from '../../src/logging/dbLogger';
 import { LogSourceEnum } from '../../src/logging/enums/logSource.enum';
 import { LogWriter } from '../../src/logging/logWriter.service';
+import { JobRunner } from '../../src/jobs/jobRunner.service';
 
 export interface TestApp {
   app: INestApplication<App>;
@@ -40,6 +41,8 @@ export async function createTestApp(
 
   const orm: MikroORM = app.get<MikroORM>(MikroORM);
   await orm.schema.refresh();
+  // The refresh dropped the job rows the runner added at startup
+  await app.get(JobRunner).syncJobs();
 
   const close = async () => {
     // No worker runs in tests, so clear any grading jobs the file queued

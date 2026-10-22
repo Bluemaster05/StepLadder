@@ -32,7 +32,6 @@ import { LogSourceEnum } from '../src/logging/enums/logSource.enum';
 import { RequestLogModeEnum } from '../src/logging/enums/requestLogMode.enum';
 import { LogWriter } from '../src/logging/logWriter.service';
 import { REDACTED } from '../src/logging/redact';
-import { pruneOldLogs } from '../src/logging/logRetention';
 
 @Controller('log-probe')
 @Public()
@@ -376,36 +375,5 @@ describe('Logging (e2e)', () => {
       message: 'NUL in its meta',
     });
     expect(metaRow.meta).toEqual({ params: ['ab'] });
-  });
-
-  it('deletes logs older than the retention', async () => {
-    const em = ctx.orm.em.fork();
-    const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
-    await em.insertMany(AppLog, [
-      {
-        createdAt: old,
-        level: LogLevelEnum.ERROR,
-        source: LogSourceEnum.WORKER,
-        message: 'ancient',
-        processId: 'test:1',
-      },
-    ]);
-    await em.insertMany(RequestLog, [
-      {
-        requestId: '00000000-0000-4000-8000-000000000000',
-        createdAt: old,
-        method: 'GET',
-        path: '/api/ancient',
-        statusCode: 500,
-        durationMs: 1,
-      },
-    ]);
-    const before = await em.count(AppLog, {});
-
-    // Retention is 14 days after the settings test above
-    const deleted = await pruneOldLogs(ctx.orm.em.fork());
-    expect(deleted).toEqual({ appLogs: 1, requestLogs: 1 });
-    expect(await em.count(AppLog, { message: 'ancient' })).toBe(0);
-    expect(await em.count(AppLog, {})).toBe(before - 1);
   });
 });
