@@ -44,12 +44,22 @@ export class CreateStepDto {
   is_draft?: boolean;
 
   @ApiPropertyOptional({
-    description: 'The HTML or Rich Text content of the step',
+    description:
+      'The HTML page for the step, used when content_type is HTML. Scripts and other unsafe markup are removed.',
     example: '<p>This is the introduction step.</p>',
   })
   @IsString()
   @IsOptional()
   step_html?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'The serialized TipTap document for the step, used when content_type is RICH_TEXT',
+    example: '{"type":"doc","content":[]}',
+  })
+  @IsString()
+  @IsOptional()
+  step_rich_text?: string;
 
   @ApiPropertyOptional({
     description: 'The content format of the step (HTML or RICH_TEXT)',

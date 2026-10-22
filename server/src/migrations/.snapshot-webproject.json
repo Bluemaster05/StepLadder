@@ -3180,6 +3180,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "step_rich_text": {
+          "name": "step_rich_text",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "submission_type_id": {
           "name": "submission_type_id",
           "type": "int",

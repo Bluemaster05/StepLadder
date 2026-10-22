@@ -97,7 +97,9 @@ export function HtmlViewer({
           ref={iframeRef}
           srcDoc={html}
           title={title}
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+          // No allow-scripts: with allow-same-origin a script could reach the app.
+          // Same-origin stays so the frame can be sized to its content.
+          sandbox="allow-same-origin allow-popups"
           className={styles.iframe}
           onLoad={handleIframeLoad}
         />

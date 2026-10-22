@@ -22,10 +22,20 @@ export class StepResponseDto {
   })
   isDraft!: boolean;
   @ApiPropertyOptional({
-    description: 'The HTML or Rich Text content of the step',
+    description: 'The HTML page for the step, used when contentType is HTML',
     example: '<p>This is a sample step.</p>',
+    type: String,
+    nullable: true,
   })
-  step_html?: string;
+  step_html?: string | null;
+  @ApiPropertyOptional({
+    description:
+      'The serialized TipTap document for the step, used when contentType is RICH_TEXT',
+    example: '{"type":"doc","content":[]}',
+    type: String,
+    nullable: true,
+  })
+  step_rich_text?: string | null;
   @ApiPropertyOptional({
     description: 'The format of the step content (HTML or RICH_TEXT)',
     example: StepContentTypeEnum.RICH_TEXT,

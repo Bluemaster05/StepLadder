@@ -37,8 +37,6 @@ export interface StepAttemptItem {
 export type StepSubmissionStatus = 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRADED';
 
 export interface StepDisplayItem extends StepResponseDto {
-  title?: string;
-  isDraft?: boolean;
   isComplete: boolean;
   isUnlocked: boolean;
   attemptsMade: number;

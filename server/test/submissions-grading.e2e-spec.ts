@@ -230,6 +230,17 @@ describe('Submission grading and check-off (e2e)', () => {
       expect(await isComplete(checkoffStep, classmateUser)).toBe(false);
     });
 
+    it('strips scripts from check-off feedback', async () => {
+      const submission = await submit(checkoffStep, classmateUser);
+      const res = await checkoff(
+        ta,
+        submission.id,
+        { approve: true, feedback_html: '<b>Ok</b><script>steal()</script>' },
+        201,
+      );
+      expect(res.body.feedback_html).toBe('<b>Ok</b>');
+    });
+
     it('refuses a submission that does not exist', async () => {
       await checkoff(teacher, 99999, { approve: true }, 404);
     });
@@ -283,6 +294,21 @@ describe('Submission grading and check-off (e2e)', () => {
 
       const res = await grade(teacher, submission.id, { grade: 4 }, 200);
       expect(res.body).toMatchObject({ grade: 4, feedback_html: '<p>Hi</p>' });
+    });
+
+    it('strips scripts and event handlers from feedback', async () => {
+      const submission = await submit(fullPointsStep, classmateUser);
+      const res = await grade(
+        teacher,
+        submission.id,
+        {
+          grade: 2,
+          feedback_html:
+            '<p onclick="steal()">Good</p><script>steal()</script><img src="x" onerror="steal()">',
+        },
+        200,
+      );
+      expect(res.body.feedback_html).toBe('<p>Good</p><img src="x">');
     });
 
     it('refuses to grade while autograding is running', async () => {

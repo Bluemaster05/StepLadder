@@ -45,6 +45,7 @@ import {
   removeActivityLogs,
 } from './activityLogFiles';
 import { BYTES_PER_MB } from '../common/uploads/zip-upload.interceptor';
+import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
 
@@ -474,7 +475,9 @@ export class SubmissionsService {
     wrap(submission).assign({
       grade,
       // Grading without feedback keeps whatever feedback is already there
-      ...(feedback_html !== undefined && { feedback_html }),
+      ...(feedback_html !== undefined && {
+        feedback_html: sanitizeFeedbackHtml(feedback_html),
+      }),
       status: GradingStatusEnum.GRADED,
       gradedBy: grader ?? null,
       gradingError: null,
@@ -540,7 +543,7 @@ export class SubmissionsService {
       const grader = await this.em.findOne(User, { id: user.id });
       wrap(submission).assign({
         grade: stepEntity.points,
-        feedback_html: checkoffDto.feedback_html ?? '',
+        feedback_html: sanitizeFeedbackHtml(checkoffDto.feedback_html ?? ''),
         status: GradingStatusEnum.GRADED,
         gradedBy: grader ?? null,
         gradingError: null,

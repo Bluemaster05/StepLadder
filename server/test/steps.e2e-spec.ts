@@ -370,4 +370,125 @@ describe('StepsController (e2e)', () => {
     const res = await agent.get(`/api/steps/${stepId}`).expect(200);
     expect(res.body.id).toBe(stepId);
   });
+
+  describe('step content', () => {
+    const richText = JSON.stringify({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: '<b>&' }] },
+      ],
+    });
+
+    async function createManualStep(
+      fields: Record<string, string>,
+      status: number,
+    ) {
+      const csrfToken = await getCsrfToken(teacherAgent);
+      const req = teacherAgent
+        .post('/api/steps')
+        .set('X-CSRF-Token', csrfToken)
+        .field('title', 'Content Step')
+        .field('submission_type_id', submissionTypeIds[1])
+        .field('grading_type_id', gradingTypeIds[1]) // MANUAL
+        .field('assignment_id', assignmentId);
+      for (const [name, value] of Object.entries(fields))
+        req.field(name, value);
+      return req.expect(status);
+    }
+
+    it('strips scripts from an HTML step page but keeps its styles', async () => {
+      const res = await createManualStep(
+        {
+          content_type: 'HTML',
+          step_html:
+            '<!DOCTYPE html><html><head><style>p{color:red}</style><script>steal()</script></head>' +
+            '<body><p onclick="steal()">Hi</p><a href="javascript:steal()">x</a></body></html>',
+        },
+        201,
+      );
+
+      expect(res.body.contentType).toBe('HTML');
+      expect(res.body.step_html).toBe(
+        '<!DOCTYPE html>\n<html><head><style>p{color:red}</style></head>' +
+          '<body><p>Hi</p><a>x</a></body></html>',
+      );
+    });
+
+    it('keeps rich text in its own field, unchanged', async () => {
+      const res = await createManualStep(
+        {
+          content_type: 'RICH_TEXT',
+          step_rich_text: richText,
+        },
+        201,
+      );
+
+      expect(res.body.contentType).toBe('RICH_TEXT');
+      expect(res.body.step_rich_text).toBe(richText);
+      expect(res.body.step_html ?? null).toBeNull();
+    });
+
+    it('sanitizes HTML sent in an update', async () => {
+      const created = await createManualStep({ content_type: 'HTML' }, 201);
+      const csrfToken = await getCsrfToken(teacherAgent);
+      const res = await teacherAgent
+        .patch(`/api/steps/${created.body.id}`)
+        .set('X-CSRF-Token', csrfToken)
+        .field('step_html', '<p>New</p><iframe src="https://evil"></iframe>')
+        .expect(200);
+      expect(res.body.step_html).toBe('<p>New</p>');
+    });
+
+    it('rejects rich text that is not a TipTap document', async () => {
+      await createManualStep(
+        {
+          content_type: 'RICH_TEXT',
+          step_rich_text: '<p>not json</p>',
+        },
+        400,
+      );
+    });
+
+    it('treats a step sent with only step_html as an HTML step', async () => {
+      const res = await createManualStep({ step_html: '<p>Hi</p>' }, 201);
+      expect(res.body.contentType).toBe('HTML');
+      expect(res.body.step_html).toBe('<p>Hi</p>');
+    });
+
+    it('rejects a field that does not match content_type', async () => {
+      await createManualStep(
+        { content_type: 'HTML', step_rich_text: richText },
+        400,
+      );
+      await createManualStep(
+        { content_type: 'RICH_TEXT', step_html: '<p>Hi</p>' },
+        400,
+      );
+    });
+
+    it('clears the old field when a step changes content type', async () => {
+      const created = await createManualStep(
+        { content_type: 'HTML', step_html: '<p>Old</p>' },
+        201,
+      );
+      const csrfToken = await getCsrfToken(teacherAgent);
+      const res = await teacherAgent
+        .patch(`/api/steps/${created.body.id}`)
+        .set('X-CSRF-Token', csrfToken)
+        .field('content_type', 'RICH_TEXT')
+        .field('step_rich_text', richText)
+        .expect(200);
+      expect(res.body.contentType).toBe('RICH_TEXT');
+      expect(res.body.step_rich_text).toBe(richText);
+      expect(res.body.step_html ?? null).toBeNull();
+    });
+
+    it('stores empty rich text as no instructions', async () => {
+      const res = await createManualStep(
+        { content_type: 'RICH_TEXT', step_rich_text: '' },
+        201,
+      );
+      expect(res.body.step_rich_text ?? null).toBeNull();
+    });
+  });
 });
