@@ -18,7 +18,7 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionStorageService } from './submission-storage.service';
 import { SolutionService } from './solution.service';
 import { CoursesService } from '../courses/courses.service';
-import { hasRole, Role } from '../users/enums/role.enum';
+import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { stackOf } from '../logging/stackOf';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { GradingQueueService } from './grading-queue.service';
@@ -87,7 +87,7 @@ export class SubmissionsService {
     if (
       assignment &&
       assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL &&
-      !hasRole(userPayload, Role.PLATFORM_ADMIN)
+      !isAdminOnly(userPayload)
     ) {
       const isUnlocked = await this.stepsService.isStepUnlocked(
         userPayload,
@@ -101,10 +101,7 @@ export class SubmissionsService {
       }
     }
 
-    if (
-      !hasRole(userPayload, Role.PLATFORM_ADMIN) &&
-      step.max_attempts != null
-    ) {
+    if (!isAdminOnly(userPayload) && step.max_attempts != null) {
       const usedAttempts = solution?.attempts ?? 0;
       if (usedAttempts >= step.max_attempts) {
         // Shown to the student as-is
@@ -117,7 +114,7 @@ export class SubmissionsService {
       }
     }
 
-    if (solution && !hasRole(userPayload, Role.PLATFORM_ADMIN)) {
+    if (solution && !isAdminOnly(userPayload)) {
       const pendingSubmission = await this.em.findOne(Submission, {
         solution: solution.id,
         status: { $in: IN_PROGRESS_GRADING_STATUSES },

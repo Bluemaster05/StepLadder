@@ -43,3 +43,12 @@ export function hasRole(user: HasRoles, role: Role): boolean {
 export function hasAnyRole(user: HasRoles, ...roles: Role[]): boolean {
   return roles.some((role) => user.roles.includes(role));
 }
+
+/**
+ * A platform admin who doesn't teach. Admin-only rules (no course content, the submit
+ * exemptions) use this, so a teacher who is also an admin is treated as a teacher in
+ * their own courses.
+ */
+export function isAdminOnly(user: HasRoles): boolean {
+  return hasRole(user, Role.PLATFORM_ADMIN) && !hasRole(user, Role.TEACHER);
+}
