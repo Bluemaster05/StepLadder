@@ -11,6 +11,7 @@ import {
   UniqueConstraintViolationException,
 } from '@mikro-orm/postgresql';
 import { User } from './entities/user.entity';
+import { Course } from '../courses/entities/course.entity';
 import * as argon2 from 'argon2';
 import { hasRole, normalizeRoles, Role } from './enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
@@ -80,6 +81,16 @@ export class UsersService {
     ) {
       throw new ConflictException(
         'Remove this user from their courses before changing whether they are a student',
+      );
+    }
+    // Their courses would be left without a teacher who can open them
+    if (
+      hasRole(user, Role.TEACHER) &&
+      !allowedRoles.includes(Role.TEACHER) &&
+      (await this.em.count(Course, { teacher: id })) > 0
+    ) {
+      throw new ConflictException(
+        "Give this teacher's courses to another teacher before removing their teacher role",
       );
     }
     user.roles = allowedRoles;

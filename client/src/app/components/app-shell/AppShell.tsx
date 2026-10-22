@@ -45,10 +45,7 @@ export function AppShell({
           : "student";
 
   // Staff pages (grading runs, grader configs) are for teachers and platform admins
-  const isTeacherUser =
-    pathname.startsWith("/teacher") ||
-    user.roles.includes("teacher") ||
-    user.roles.includes("platform_admin");
+  const isTeacherUser = pathname.startsWith("/teacher") || user.isStaff;
   // Admins who don't teach have no courses: their own dashboard, and no Courses menu
   const isAdminOnly =
     user.roles.includes("platform_admin") && !user.roles.includes("teacher");

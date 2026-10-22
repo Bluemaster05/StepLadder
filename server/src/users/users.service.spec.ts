@@ -12,6 +12,7 @@ import * as argon2 from 'argon2';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { UsersService } from './users.service';
 import { User } from './entities/user.entity';
+import { Course } from '../courses/entities/course.entity';
 import { Role } from './enums/role.enum';
 import {
   asEntityManager,
@@ -284,6 +285,37 @@ describe('UsersService', () => {
         service.updateRoles(1, [Role.TEACHER], admin),
       ).rejects.toThrow(ConflictException);
       expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it("refuses to remove a teacher's role while they still own courses", async () => {
+      em.findOne.mockResolvedValue(
+        withMemberships(makeUser({ roles: [Role.TEACHER] }), 0),
+      );
+      em.count.mockResolvedValue(2);
+
+      await expect(
+        service.updateRoles(1, [Role.PLATFORM_ADMIN], admin),
+      ).rejects.toThrow(
+        new ConflictException(
+          "Give this teacher's courses to another teacher before removing their teacher role",
+        ),
+      );
+      expect(em.count).toHaveBeenCalledWith(Course, { teacher: 1 });
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('lets a teacher with no courses stop being a teacher', async () => {
+      em.findOne.mockResolvedValue(
+        withMemberships(
+          makeUser({ roles: [Role.TEACHER, Role.PLATFORM_ADMIN] }),
+          0,
+        ),
+      );
+      em.count.mockResolvedValue(0);
+
+      await expect(
+        service.updateRoles(1, [Role.PLATFORM_ADMIN], admin),
+      ).resolves.toMatchObject({ roles: [Role.PLATFORM_ADMIN] });
     });
 
     it('does not count memberships when the student role is unchanged', async () => {

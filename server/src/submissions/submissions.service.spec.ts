@@ -269,6 +269,25 @@ describe('SubmissionsService', () => {
       );
     });
 
+    it('holds a teacher who is also an admin to the same limits as a teacher', async () => {
+      const teacherAdmin: JwtPayload = {
+        id: 8,
+        email: 'ta@test.local',
+        roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+      };
+      assignmentsFindOne.mockResolvedValue(
+        makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
+      );
+      isStepUnlocked.mockResolvedValue(true);
+      stepsFindOne.mockResolvedValue(makeStep({ max_attempts: 1 }));
+      findSolution.mockResolvedValue(makeSolution({ attempts: 1 }));
+
+      await expect(
+        service.create({ step_id: 3, content: 'x' }, teacherAdmin),
+      ).rejects.toThrow("You've used all 1 attempt for this step.");
+      expect(isStepUnlocked).toHaveBeenCalled();
+    });
+
     it.each([
       [0, 0, 'This step does not accept submissions.'],
       [1, 1, "You've used all 1 attempt for this step."],
