@@ -17,6 +17,7 @@ export interface AppShellProps {
   userCourses: ShellCourse[];
   currentAssignmentInfo: CurrentAssignmentInfo | null;
   onLogout: () => void;
+  appVersion: string;
   children: ReactNode;
 }
 
@@ -26,6 +27,7 @@ export function AppShell({
   userCourses,
   currentAssignmentInfo,
   onLogout,
+  appVersion,
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -38,18 +40,22 @@ export function AppShell({
       ? "ta"
       : pathname.startsWith("/student")
         ? "student"
-        : user.role === "teacher"
+        : user.roles.includes("teacher")
           ? "teacher"
-          : user.role === "ta"
-            ? "ta"
-            : "student";
+          : "student";
 
-  // Dashboard route: Teachers -> /teacher/dashboard; Students & TAs -> /student/dashboard
-  const isTeacherUser =
-    pathname.startsWith("/teacher") ||
-    user.role === "teacher" ||
-    user.role === "platform_admin";
-  const dashboardHref = isTeacherUser ? "/teacher/dashboard" : "/student/dashboard";
+  // Staff pages (grading runs, grader configs) are for teachers and platform admins
+  const isTeacherUser = pathname.startsWith("/teacher") || user.isStaff;
+  // Admins who don't teach have no courses: their own dashboard, and no Courses menu
+  const isAdminOnly =
+    user.roles.includes("platform_admin") && !user.roles.includes("teacher");
+  // Teachers (including teacher admins) -> /teacher/dashboard; admins -> /admin/dashboard;
+  // students & TAs -> /student/dashboard
+  const dashboardHref = isAdminOnly
+    ? "/admin/dashboard"
+    : isTeacherUser
+      ? "/teacher/dashboard"
+      : "/student/dashboard";
 
   // Breadcrumb segments & active course/assignment detection
   const isDashboard =
@@ -67,6 +73,13 @@ export function AppShell({
   const graderConfigsHref = isTeacherUser ? "/teacher/grader-configs" : null;
   const isGraderConfigs = pathname.startsWith("/teacher/grader-configs");
   const runIdMatch = pathname.match(/\/grading-runs\/(\d+)/);
+  // Logs are for platform admins only
+  const logsHref = user.roles.includes("platform_admin") ? "/teacher/logs" : null;
+  const isLogs = pathname.startsWith("/teacher/logs");
+  const requestLogIdMatch = pathname.match(/\/logs\/requests\/(\d+)/);
+  // So is managing user accounts
+  const usersHref = user.roles.includes("platform_admin") ? "/teacher/users" : null;
+  const isUsers = pathname.startsWith("/teacher/users");
 
   const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
   const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
@@ -232,7 +245,21 @@ export function AppShell({
                   Dashboard
                 </Link>
                 <span className={styles.breadcrumbSeparator}> &gt; </span>
-                {isGraderConfigs && graderConfigsHref ? (
+                {isLogs && logsHref ? (
+                  requestLogIdMatch ? (
+                    <>
+                      <Link href={logsHref} className={styles.breadcrumbLink}>
+                        Logs
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbCurrent}>Request #{requestLogIdMatch[1]}</span>
+                    </>
+                  ) : (
+                    <span className={styles.breadcrumbCurrent}>Logs</span>
+                  )
+                ) : isUsers && usersHref ? (
+                  <span className={styles.breadcrumbCurrent}>Users</span>
+                ) : isGraderConfigs && graderConfigsHref ? (
                   pathname === graderConfigsHref ? (
                     <span className={styles.breadcrumbCurrent}>Grader configs</span>
                   ) : (
@@ -310,54 +337,74 @@ export function AppShell({
               Grader configs
             </Link>
           )}
-          <div className={styles.coursesGroup}>
-            <button
-              type="button"
-              onClick={() => setCoursesExpanded(!coursesExpanded)}
-              className={`${styles.navItem} ${styles.navItemButton}`}
-              aria-expanded={coursesExpanded}
+          {logsHref && (
+            <Link
+              href={logsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isLogs ? styles.navItemActive : ""}`}
             >
-              <span>Courses</span>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={`${styles.coursesArrow} ${coursesExpanded ? styles.coursesArrowExpanded : ""
-                  }`}
-                aria-hidden="true"
+              Logs
+            </Link>
+          )}
+          {usersHref && (
+            <Link
+              href={usersHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isUsers ? styles.navItemActive : ""}`}
+            >
+              Users
+            </Link>
+          )}
+          {!isAdminOnly && (
+            <div className={styles.coursesGroup}>
+              <button
+                type="button"
+                onClick={() => setCoursesExpanded(!coursesExpanded)}
+                className={`${styles.navItem} ${styles.navItemButton}`}
+                aria-expanded={coursesExpanded}
               >
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </button>
-            {coursesExpanded && (
-              <div className={styles.coursesSubList}>
-                {userCourses.length === 0 ? (
-                  <div className={styles.noCoursesItem}>No courses yet</div>
-                ) : (
-                  userCourses.map((course) => {
-                    const isActive = course.id === effectiveCourseId;
-                    const courseRole = course.role || roleFromPath;
-                    return (
-                      <Link
-                        key={course.id}
-                        href={`/${courseRole}/courses/${course.id}`}
-                        onClick={() => setMobileOpen(false)}
-                        className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""
-                          }`}
-                      >
-                        {course.title}
-                      </Link>
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
+                <span>Courses</span>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={`${styles.coursesArrow} ${coursesExpanded ? styles.coursesArrowExpanded : ""
+                    }`}
+                  aria-hidden="true"
+                >
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+              {coursesExpanded && (
+                <div className={styles.coursesSubList}>
+                  {userCourses.length === 0 ? (
+                    <div className={styles.noCoursesItem}>No courses yet</div>
+                  ) : (
+                    userCourses.map((course) => {
+                      const isActive = course.id === effectiveCourseId;
+                      const courseRole = course.role || roleFromPath;
+                      return (
+                        <Link
+                          key={course.id}
+                          href={`/${courseRole}/courses/${course.id}`}
+                          onClick={() => setMobileOpen(false)}
+                          className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""
+                            }`}
+                        >
+                          {course.title}
+                        </Link>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </nav>
 
         {/* Sidebar Footer per Section 9 */}
@@ -371,7 +418,7 @@ export function AppShell({
               <div className={styles.avatar} aria-hidden="true" />
               <div className={styles.userMeta}>
                 <p className={styles.userName}>{user.name}</p>
-                <p className={styles.userRole}>[{user.role}]</p>
+                <p className={styles.userRole} title={user.roles.join(", ")}>[{user.roles.join(", ")}]</p>
               </div>
             </div>
             <button
@@ -397,6 +444,7 @@ export function AppShell({
               </svg>
             </button>
           </div>
+          <p className={styles.appVersion}>v{appVersion}</p>
         </div>
       </aside>
 

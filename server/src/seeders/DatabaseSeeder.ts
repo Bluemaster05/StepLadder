@@ -4,20 +4,30 @@ import { Role } from '../users/enums/role.enum';
 import { seedWebServices } from './scenarios/webServices';
 import { seedChen, seedOkafor, seedRivera } from './scenarios/otherTeachers';
 import { seedFiller } from './scenarios/filler';
+import { seedBase } from './scenarios/base';
 import { exportSeedZips, loadRecordedResults } from './support/fixtures';
 import { includes, seedProfileFromEnv } from './support/profile';
 import { SeedBuilder } from './support/SeedBuilder';
 
 /**
- * Seeds the dev database. SEED_PROFILE picks how much (small | medium | large, default
- * medium); docs/SeedData.md lists the accounts and what each one shows.
+ * Seeds the database. SEED_PROFILE picks how much (base | small | medium | large,
+ * default medium); docs/SeedData.md lists the accounts and what each one shows.
  *
  *   SEED_PROFILE=small yarn db:seed:fresh
+ *   SEED_PROFILE=base yarn db:seed   (reference data only, keeps existing rows)
  */
 export class DatabaseSeeder extends Seeder {
   async run(em: EntityManager) {
     const profile = seedProfileFromEnv();
     console.log(`Seeding with the "${profile}" profile...`);
+
+    if (profile === 'base') {
+      await seedBase(em);
+      console.log(
+        'Seeded submission types, grading types and grader defaults.',
+      );
+      return;
+    }
 
     const b = new SeedBuilder(em, await loadRecordedResults());
     await b.init();

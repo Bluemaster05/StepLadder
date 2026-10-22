@@ -13,16 +13,22 @@ Run these from `server/`. Each one wipes the dev database and seeds it again:
 | Command | Profile |
 | --- | --- |
 | `yarn db:seed:fresh` | `medium` (the default), or whatever `SEED_PROFILE` in `.env` says |
+| `yarn db:seed:fresh:base` | `base` |
 | `yarn db:seed:fresh:small` | `small` |
 | `yarn db:seed:fresh:medium` | `medium` |
 | `yarn db:seed:fresh:large` | `large` |
 
-You can also set `SEED_PROFILE=small|medium|large` in `server/.env` and use
+You can also set `SEED_PROFILE=base|small|medium|large` in `server/.env` and use
 `yarn db:seed:fresh` or `yarn db:seed`.
+
+`yarn db:seed:base` seeds the `base` profile **without** wiping the database. It only
+adds reference rows that are missing, so it is safe to run on a database with real data
+(for example after deploying to a new environment).
 
 | Profile | What you get | Use it for |
 | --- | --- | --- |
-| `small` | Dakota's **Web Services** course with 6 students and a TA, plus an empty and a minimal course. Every grading case appears at least once. | Quick resets, demos of one feature |
+| `base` | Only the reference data the app needs to work: one row per submission type and grading type, the app-default grader config and the platform limits. No users or courses. | A new or production database; register accounts yourself |
+| `small` | `base`, plus Dakota's **Web Services** course with 6 students and a TA, plus an empty and a minimal course. Every grading case appears at least once. | Quick resets, demos of one feature |
 | `medium` | `small`, plus three more teachers (Rivera, Chen, Okafor), a teacher with no courses, a past semester, a future semester, about 36 users and 9 courses. | Everyday development (default) |
 | `large` | `medium`, plus 150 generated students (`student001@` to `student150@`) spread across every current course, and 9 extra past-semester courses with randomized work. About 186 users, 18 courses and 1,700 submissions. | Long lists, rosters, dashboards, performance |
 
@@ -62,7 +68,7 @@ the worker and Docker, as usual).
 | `dakota@example.com` | Teacher | Web Services (Fall 2026), Web Services (Fall 2025, past), Empty Course, Minimal Course |
 | `rivera@example.com` | Teacher *(medium+)* | Intro to Programming, Data Structures |
 | `chen@example.com` | Teacher *(medium+)* | Software Engineering, Senior Project (Winter 2027, future) |
-| `okafor@example.com` | Teacher *(medium+)* | Database Systems (set up, nothing published yet) |
+| `okafor@example.com` | Teacher and platform admin *(medium+)* | Database Systems (set up, nothing published yet). Has the teacher view of their own course plus the admin pages (logs, all grading runs, app-default grader config). |
 | `newteacher@example.com` | Teacher *(medium+)* | None: the empty state for a brand-new teacher |
 
 ### Students and TAs

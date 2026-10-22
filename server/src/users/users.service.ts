@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -6,18 +7,29 @@ import {
 import { CreateTeacherDto } from './dto/create-teacher.dto';
 import {
   EntityManager,
+  FilterQuery,
   UniqueConstraintViolationException,
 } from '@mikro-orm/postgresql';
 import { User } from './entities/user.entity';
+import { Course } from '../courses/entities/course.entity';
 import * as argon2 from 'argon2';
-import { Role } from './enums/role.enum';
+import { hasRole, normalizeRoles, Role } from './enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
+import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
+
+const DEFAULT_PAGE_SIZE = 25;
+
+// For $ilike: match the text literally, anywhere
+function containing(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly em: EntityManager) { }
+  constructor(private readonly em: EntityManager) {}
 
-  async create(email: string, password: string, role: Role) {
+  async create(email: string, password: string, roles: Role[]) {
+    const allowedRoles = this.allowedRoles(roles);
     const hashedPassword = await argon2.hash(password);
 
     const existingUser = await this.em.findOne(User, { email });
@@ -27,7 +39,7 @@ export class UsersService {
 
     const user = this.em.create(User, {
       email,
-      role,
+      roles: allowedRoles,
       hashedPassword,
     });
 
@@ -48,12 +60,101 @@ export class UsersService {
     return await this.create(
       createTeacherDto.email,
       createTeacherDto.password,
-      Role.TEACHER,
+      createTeacherDto.platformAdmin
+        ? [Role.TEACHER, Role.PLATFORM_ADMIN]
+        : [Role.TEACHER],
     );
   }
 
+  async updateRoles(id: number, roles: Role[], currentUser: JwtPayload) {
+    const allowedRoles = this.allowedRoles(roles);
+    // An admin taking away their own admin role could leave nobody able to manage users
+    if (id === currentUser.id && !allowedRoles.includes(Role.PLATFORM_ADMIN)) {
+      throw new ConflictException(
+        'You cannot remove your own platform admin role',
+      );
+    }
+    const user = await this.findOne(id);
+    if (
+      hasRole(user, Role.STUDENT) !== allowedRoles.includes(Role.STUDENT) &&
+      (await user.courseMemberships.loadCount()) > 0
+    ) {
+      throw new ConflictException(
+        'Remove this user from their courses before changing whether they are a student',
+      );
+    }
+    // Their courses would be left without a teacher who can open them
+    if (
+      hasRole(user, Role.TEACHER) &&
+      !allowedRoles.includes(Role.TEACHER) &&
+      (await this.em.count(Course, { teacher: id })) > 0
+    ) {
+      throw new ConflictException(
+        "Give this teacher's courses to another teacher before removing their teacher role",
+      );
+    }
+    user.roles = allowedRoles;
+    await this.em.flush();
+    return user;
+  }
+
+  /** The roles in stored form; refuses any combination other than teacher plus admin. */
+  private allowedRoles(roles: Role[]): Role[] {
+    const allowed = normalizeRoles(roles);
+    if (!allowed) {
+      throw new BadRequestException(
+        'A user has one role, except that a teacher may also be a platform admin',
+      );
+    }
+    return allowed;
+  }
+
   async findAll() {
-    return await this.em.findAll(User);
+    return await this.em.findAll(User, { orderBy: { email: 'asc' } });
+  }
+
+  /**
+   * One page of users in email order, for the admin Users page. Counts cover every user
+   * matching the search, so the role tabs can show them without loading everyone.
+   */
+  async findPage(query: UsersQueryDto): Promise<UserListResponseDto> {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+    const search = query.search?.trim();
+    const matching: FilterQuery<User> = search
+      ? { email: { $ilike: containing(search) } }
+      : {};
+    const withRole = (role: Role): FilterQuery<User> => ({
+      $and: [matching, { roles: { $contains: [role] } }],
+    });
+
+    const [items, all, students, teachers, admins] = await Promise.all([
+      this.em.find(User, query.role ? withRole(query.role) : matching, {
+        // id breaks ties so pages never overlap
+        orderBy: { email: 'asc', id: 'asc' },
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      }),
+      this.em.count(User, matching),
+      this.em.count(User, withRole(Role.STUDENT)),
+      this.em.count(User, withRole(Role.TEACHER)),
+      this.em.count(User, withRole(Role.PLATFORM_ADMIN)),
+    ]);
+
+    const counts = {
+      all,
+      STUDENT: students,
+      TEACHER: teachers,
+      PLATFORM_ADMIN: admins,
+    };
+    const total = counts[query.role ?? 'all'];
+    return {
+      items,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      counts,
+    };
   }
 
   async findOne(id: number) {

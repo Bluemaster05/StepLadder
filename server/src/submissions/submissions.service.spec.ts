@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  Logger,
   NotFoundException,
   PayloadTooLargeException,
   ServiceUnavailableException,
@@ -58,12 +59,12 @@ describe('SubmissionsService', () => {
   const student: JwtPayload = {
     id: 7,
     email: 'student@test.local',
-    role: Role.STUDENT,
+    roles: [Role.STUDENT],
   };
   const admin: JwtPayload = {
     id: 1,
     email: 'admin@test.local',
-    role: Role.PLATFORM_ADMIN,
+    roles: [Role.PLATFORM_ADMIN],
   };
 
   let em: ReturnType<typeof createMockEntityManager> & {
@@ -110,7 +111,7 @@ describe('SubmissionsService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
     em = Object.assign(createMockEntityManager(), {
       populate: vi.fn(async (entity: unknown) => entity),
@@ -266,6 +267,25 @@ describe('SubmissionsService', () => {
         Submission,
         expect.anything(),
       );
+    });
+
+    it('holds a teacher who is also an admin to the same limits as a teacher', async () => {
+      const teacherAdmin: JwtPayload = {
+        id: 8,
+        email: 'ta@test.local',
+        roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+      };
+      assignmentsFindOne.mockResolvedValue(
+        makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
+      );
+      isStepUnlocked.mockResolvedValue(true);
+      stepsFindOne.mockResolvedValue(makeStep({ max_attempts: 1 }));
+      findSolution.mockResolvedValue(makeSolution({ attempts: 1 }));
+
+      await expect(
+        service.create({ step_id: 3, content: 'x' }, teacherAdmin),
+      ).rejects.toThrow("You've used all 1 attempt for this step.");
+      expect(isStepUnlocked).toHaveBeenCalled();
     });
 
     it.each([
@@ -665,7 +685,7 @@ describe('SubmissionsService', () => {
     const teacher: JwtPayload = {
       id: 2,
       email: 'teacher@test.local',
-      role: Role.TEACHER,
+      roles: [Role.TEACHER],
     };
 
     beforeEach(() => {

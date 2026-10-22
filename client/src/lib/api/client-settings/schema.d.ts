@@ -20,6 +20,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get all users */
+        get: operations["UsersController_findAll"];
+        put?: never;
+        /** Create a user with the given account roles */
+        post: operations["UsersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/teacher": {
         parameters: {
             query?: never;
@@ -37,15 +55,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/users": {
+    "/api/users/search": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get all users */
-        get: operations["UsersController_findAll"];
+        /** Search users a page at a time, with counts per role */
+        get: operations["UsersController_search"];
         put?: never;
         post?: never;
         delete?: never;
@@ -70,6 +88,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/users/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set a user's account roles */
+        patch: operations["UsersController_updateRoles"];
         trace?: never;
     };
     "/api/courses": {
@@ -856,21 +891,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/logs/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recorded API requests, newest first (platform admins only)
+         * @description Which requests are recorded depends on the request log mode. Paginate with nextCursor.
+         */
+        get: operations["AdminLogsController_listRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/logs/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One recorded request with its headers, bodies and the logs it produced (platform admins only) */
+        get: operations["AdminLogsController_findRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/logs/app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List errors and warnings from the API and grading workers, newest first (platform admins only) */
+        get: operations["AdminLogsController_listAppLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/logs/app/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One log with its stack trace (platform admins only) */
+        get: operations["AdminLogsController_findAppLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/logs/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Request log mode and log retention (platform admins only) */
+        get: operations["AdminLogsController_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the request log mode or log retention (platform admins only) */
+        patch: operations["AdminLogsController_updateSettings"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        CreateTeacherDto: {
+        /**
+         * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
+         * @enum {string}
+         */
+        Role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
+        CreateUserDto: {
             /**
-             * @description The email address of the new teacher
-             * @example teacher@example.com
+             * @description The email address of the new user
+             * @example user@example.com
              */
             email: string;
             /**
-             * @description The password of the new teacher (minimum 6 characters)
+             * @description The password of the new user (minimum 6 characters)
              * @example password123
              */
             password: string;
+            /**
+             * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
+             * @example [
+             *       "TEACHER"
+             *     ]
+             */
+            roles: components["schemas"]["Role"][];
         };
         UserResponseDto: {
             /**
@@ -883,11 +1019,8 @@ export interface components {
              * @example user@example.com
              */
             email: string;
-            /**
-             * @description The role of the user
-             * @enum {string}
-             */
-            role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
+            /** @description The account roles. A teacher may also be a platform admin; otherwise there is one role. */
+            roles: components["schemas"]["Role"][];
             /**
              * Format: date-time
              * @description The date and time when the user was created
@@ -917,6 +1050,48 @@ export interface components {
              * @example Resource not found
              */
             error: string;
+        };
+        CreateTeacherDto: {
+            /**
+             * @description The email address of the new teacher
+             * @example teacher@example.com
+             */
+            email: string;
+            /**
+             * @description The password of the new teacher (minimum 6 characters)
+             * @example password123
+             */
+            password: string;
+            /**
+             * @description Also make the new teacher a platform admin
+             * @default false
+             */
+            platformAdmin: boolean;
+        };
+        UserRoleCountsDto: {
+            all: number;
+            STUDENT: number;
+            TEACHER: number;
+            PLATFORM_ADMIN: number;
+        };
+        UserListResponseDto: {
+            items: components["schemas"]["UserResponseDto"][];
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            /** @description Pages for this search and role (at least 1, even with no users) */
+            totalPages: number;
+            counts: components["schemas"]["UserRoleCountsDto"];
+        };
+        UpdateUserRolesDto: {
+            /**
+             * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
+             * @example [
+             *       "TEACHER",
+             *       "PLATFORM_ADMIN"
+             *     ]
+             */
+            roles: components["schemas"]["Role"][];
         };
         CreateCourseDto: {
             /**
@@ -2471,6 +2646,145 @@ export interface components {
              */
             token: string;
         };
+        RequestLogListItemDto: {
+            id: number;
+            requestId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @example POST */
+            method: string;
+            /** @example /api/submissions */
+            path: string;
+            /** @example /api/submissions/:id */
+            route: string | null;
+            statusCode: number;
+            durationMs: number;
+            userId: number | null;
+            userEmail: string | null;
+            userRoles: components["schemas"]["Role"][] | null;
+            errorName: string | null;
+            errorMessage: string | null;
+            /** @description Errors logged while the request ran */
+            errorCount: number;
+            /** @description Warnings logged while the request ran */
+            warnCount: number;
+        };
+        RequestLogListResponseDto: {
+            items: components["schemas"]["RequestLogListItemDto"][];
+            /** @description Pass as cursor to get the next page; null on the last page */
+            nextCursor: number | null;
+        };
+        /** @enum {string} */
+        LogLevelEnum: "FATAL" | "ERROR" | "WARN" | "INFO" | "DEBUG";
+        /** @enum {string} */
+        LogSourceEnum: "API" | "WORKER";
+        AppLogDetailDto: {
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            level: components["schemas"]["LogLevelEnum"];
+            source: components["schemas"]["LogSourceEnum"];
+            /** @example GradingWorker */
+            context: string | null;
+            message: string;
+            /** @description Whether the log has a stack trace */
+            hasStack: boolean;
+            requestId: string | null;
+            /** @description The request line, e.g. "POST /api/submissions" */
+            request: string | null;
+            gradingRunId: number | null;
+            submissionId: number | null;
+            /** @description hostname:pid of the process that logged it */
+            processId: string;
+            stack: string | null;
+            /** @description Anything else passed to the logger */
+            meta: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Whether the request this log came from is in the request log */
+            requestRecorded: boolean;
+        };
+        RequestLogDetailDto: {
+            id: number;
+            requestId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @example POST */
+            method: string;
+            /** @example /api/submissions */
+            path: string;
+            /** @example /api/submissions/:id */
+            route: string | null;
+            statusCode: number;
+            durationMs: number;
+            userId: number | null;
+            userEmail: string | null;
+            userRoles: components["schemas"]["Role"][] | null;
+            errorName: string | null;
+            errorMessage: string | null;
+            /** @description Errors logged while the request ran */
+            errorCount: number;
+            /** @description Warnings logged while the request ran */
+            warnCount: number;
+            query: {
+                [key: string]: unknown;
+            } | null;
+            ip: string | null;
+            userAgent: string | null;
+            /** @description Secret headers and cookies are redacted */
+            requestHeaders: {
+                [key: string]: string;
+            } | null;
+            /** @description Redacted and capped. Uploads show only the file name and size */
+            requestBody: string | null;
+            /** @description Redacted and capped */
+            responseBody: string | null;
+            /** @description Logs from this request, oldest first, including logs from grading jobs it queued */
+            logs: components["schemas"]["AppLogDetailDto"][];
+        };
+        AppLogListItemDto: {
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            level: components["schemas"]["LogLevelEnum"];
+            source: components["schemas"]["LogSourceEnum"];
+            /** @example GradingWorker */
+            context: string | null;
+            message: string;
+            /** @description Whether the log has a stack trace */
+            hasStack: boolean;
+            requestId: string | null;
+            /** @description The request line, e.g. "POST /api/submissions" */
+            request: string | null;
+            gradingRunId: number | null;
+            submissionId: number | null;
+            /** @description hostname:pid of the process that logged it */
+            processId: string;
+        };
+        AppLogListResponseDto: {
+            items: components["schemas"]["AppLogListItemDto"][];
+            /** @description Pass as cursor to get the next page; null on the last page */
+            nextCursor: number | null;
+        };
+        /**
+         * @description ERRORS keeps requests that failed with a 5xx, logged an error, or that the client gave up on after 10 seconds or more (stored as 499); ALL keeps every request
+         * @enum {string}
+         */
+        RequestLogModeEnum: "ERRORS" | "ALL";
+        LoggingSettingsDto: {
+            /** @description ERRORS keeps requests that failed with a 5xx, logged an error, or that the client gave up on after 10 seconds or more (stored as 499); ALL keeps every request */
+            requestLogMode: components["schemas"]["RequestLogModeEnum"];
+            /**
+             * @description Logs and request log rows older than this are deleted
+             * @example 30
+             */
+            logRetentionDays: number;
+        };
+        UpdateLoggingSettingsDto: {
+            requestLogMode?: components["schemas"]["RequestLogModeEnum"];
+            /** @example 30 */
+            logRetentionDays?: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -2494,6 +2808,104 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    UsersController_findAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"][];
+                };
+            };
+            /** @description Unauthorized. Authentication is required to view users. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers and platform admins can view users. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserDto"];
+            };
+        };
+        responses: {
+            /** @description User created successfully */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. Invalid input, or roles other than one role or TEACHER and PLATFORM_ADMIN together. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can create users. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. User with this email already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
             };
         };
     };
@@ -2557,25 +2969,43 @@ export interface operations {
             };
         };
     };
-    UsersController_findAll: {
+    UsersController_search: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only users whose email contains this */
+                search?: string;
+                /** @description Only users with this role (a teacher who is also an admin matches both) */
+                role?: components["schemas"]["Role"];
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Users per page (1-100, default 25) */
+                pageSize?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description List of users */
+            /** @description One page of users in email order */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserResponseDto"][];
+                    "application/json": components["schemas"]["UserListResponseDto"];
                 };
             };
-            /** @description Unauthorized. Authentication is required to view users. */
+            /** @description Bad Request. Invalid query. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -2584,7 +3014,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Forbidden. Only teachers can view users. */
+            /** @description Forbidden. Only platform admins can search users. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2625,7 +3055,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Forbidden. Only teachers can view a user. */
+            /** @description Forbidden. Only teachers and platform admins can view a user. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2694,6 +3124,78 @@ export interface operations {
                 };
             };
             /** @description Conflict. Admins cannot delete their own account, or the user still has data that blocks deletion. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_updateRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the user to update */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserRolesDto"];
+            };
+        };
+        responses: {
+            /** @description The updated user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. The roles must be one role, or TEACHER and PLATFORM_ADMIN together. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can change roles. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Admins cannot remove their own admin role, and a user in courses cannot stop or start being a student. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5272,6 +5774,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CSRFTokenResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_listRequests: {
+        parameters: {
+            query?: {
+                /** @description Only entries at or after this time */
+                from?: string;
+                /** @description Only entries before this time */
+                to?: string;
+                /** @description nextCursor from the previous page */
+                cursor?: number;
+                /** @description Page size (1-100, default 50) */
+                limit?: number;
+                status?: "2xx" | "3xx" | "4xx" | "5xx";
+                method?: string;
+                /** @description Only requests whose path contains this text */
+                path?: string;
+                /** @description Only requests whose user's email contains this text */
+                user?: string;
+                /** @description Only requests that logged an error or warning */
+                hasLogs?: boolean;
+                /** @description The X-Request-Id of one request */
+                requestId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestLogListResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_findRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestLogDetailDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_listAppLogs: {
+        parameters: {
+            query?: {
+                /** @description Only entries at or after this time */
+                from?: string;
+                /** @description Only entries before this time */
+                to?: string;
+                /** @description nextCursor from the previous page */
+                cursor?: number;
+                /** @description Page size (1-100, default 50) */
+                limit?: number;
+                level?: components["schemas"]["LogLevelEnum"];
+                source?: components["schemas"]["LogSourceEnum"];
+                /** @description Only logs whose message or context contains this text */
+                search?: string;
+                /** @description Only logs from this request */
+                requestId?: string;
+                /** @description Only logs from this grading run */
+                gradingRunId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLogListResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_findAppLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLogDetailDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggingSettingsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLogsController_updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLoggingSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggingSettingsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

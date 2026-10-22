@@ -72,21 +72,21 @@ describe('CoursesController (e2e)', () => {
     const teacher = em.create(User, {
       email: teacherEmail,
       hashedPassword: await argon2.hash(teacherPassword),
-      role: Role.TEACHER,
+      roles: [Role.TEACHER],
     });
 
     // Manually add teacher 2
     const teacher2 = em.create(User, {
       email: teacher2Email,
       hashedPassword: await argon2.hash(teacher2Password),
-      role: Role.TEACHER,
+      roles: [Role.TEACHER],
     });
 
     // Manually add platform admin
     const admin = em.create(User, {
       email: adminEmail,
       hashedPassword: await argon2.hash(adminPassword),
-      role: Role.PLATFORM_ADMIN,
+      roles: [Role.PLATFORM_ADMIN],
     });
 
     em.persist([teacher, teacher2, admin]);
@@ -390,7 +390,7 @@ describe('CoursesController (e2e)', () => {
         .expect(201);
 
       expect(res.body.email).toBe(newTeacherEmail);
-      expect(res.body.role).toBe(Role.TEACHER);
+      expect(res.body.roles).toEqual([Role.TEACHER]);
       expect(res.body).not.toHaveProperty('hashedPassword');
     });
 

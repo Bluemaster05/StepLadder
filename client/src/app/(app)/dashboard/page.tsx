@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getProfile } from "@/lib/api/auth.api";
+import { dashboardPathFor } from "@/lib/routeAccess";
 
 export default function DashboardRedirectPage() {
   const router = useRouter();
@@ -12,11 +13,8 @@ export default function DashboardRedirectPage() {
       try {
         const res = await getProfile();
         if (res.success && res.data) {
-          const role = (res.data.role || "").toUpperCase();
-          if (role === "TEACHER" || role === "PLATFORM_ADMIN") {
-            router.replace("/teacher/dashboard");
-            return;
-          }
+          router.replace(dashboardPathFor(res.data.roles));
+          return;
         }
       } catch { }
       router.replace("/student/dashboard");

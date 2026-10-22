@@ -20,7 +20,12 @@ import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { Submission } from '../submissions/entities/submission.entity';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
-import { Role } from '../users/enums/role.enum';
+import {
+  hasAnyRole,
+  hasRole,
+  isAdminOnly,
+  Role,
+} from '../users/enums/role.enum';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import {
@@ -177,11 +182,7 @@ export class StepsService {
         role: CourseMembershipRole.TEACHING_ASSISTANT,
       })) > 0;
 
-    if (
-      user.role === Role.TEACHER ||
-      user.role === Role.PLATFORM_ADMIN ||
-      isTa
-    ) {
+    if (hasAnyRole(user, Role.TEACHER, Role.PLATFORM_ADMIN) || isTa) {
       return await this.em.find(
         Step,
         { assignment: { id: assignmentId } },
@@ -215,7 +216,7 @@ export class StepsService {
 
   async findOne(id: number, user: JwtPayload) {
     let step: Step | null = null;
-    if (user.role === Role.TEACHER) {
+    if (hasRole(user, Role.TEACHER)) {
       const qb = this.em
         .createQueryBuilder(Step, 's')
         .join('s.assignment', 'a')
@@ -412,7 +413,9 @@ export class StepsService {
           grade: sub.grade ?? null,
           content: sub.content ?? null,
           feedbackHtml: sub.feedback_html ?? null,
-          gradedBy: sub.gradedBy ? { id: sub.gradedBy.id, email: sub.gradedBy.email } : null,
+          gradedBy: sub.gradedBy
+            ? { id: sub.gradedBy.id, email: sub.gradedBy.email }
+            : null,
         };
       });
 
@@ -600,10 +603,10 @@ export class StepsService {
     let meetsPassingScore = true;
     if (step.min_score != null && step.min_score > 0) {
       const highestOrLatestGraded = solution
-        ? await this.em.findOne(
-            Submission,
-            { solution: { id: solution.id }, grade: { $gte: step.min_score } },
-          )
+        ? await this.em.findOne(Submission, {
+            solution: { id: solution.id },
+            grade: { $gte: step.min_score },
+          })
         : null;
       meetsPassingScore = highestOrLatestGraded !== null;
     }
@@ -629,7 +632,7 @@ export class StepsService {
         role: CourseMembershipRole.STUDENT,
       })) > 0;
 
-    if (!isStudent && user.role !== Role.PLATFORM_ADMIN) {
+    if (!isStudent && !isAdminOnly(user)) {
       throw new ForbiddenException(`Only enrolled students can complete steps`);
     }
 
@@ -673,7 +676,10 @@ export class StepsService {
         : null;
 
       if (existingSubmission) {
-        if (existingSubmission.grade === null || existingSubmission.grade === undefined) {
+        if (
+          existingSubmission.grade === null ||
+          existingSubmission.grade === undefined
+        ) {
           existingSubmission.grade = fullPoints;
         }
       } else {

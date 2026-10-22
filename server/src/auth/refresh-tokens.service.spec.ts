@@ -34,7 +34,7 @@ describe('RefreshTokensService', () => {
   const user = Object.assign(new User(), {
     id: 42,
     email: 'u@example.com',
-    role: Role.STUDENT,
+    roles: [Role.STUDENT],
   });
 
   const makeToken = (overrides: Partial<RefreshToken> = {}): RefreshToken =>

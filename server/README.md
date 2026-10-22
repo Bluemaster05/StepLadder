@@ -67,6 +67,22 @@ about a minute and needs internet access the first time; changing the Dockerfile
 the next run build a new image. Saved activity logs (for grader configs with the activity log
 on) are kept under `STORAGE_DIR/activity-logs` and deleted with their runs.
 
+## Create staff accounts
+
+Students sign up themselves. Teachers and platform admins are created from the command line
+(a platform admin can also create teachers through `POST /api/users/teacher`):
+
+```bash
+# teacher
+$ yarn create:teacher <email> <password>
+
+# platform admin
+$ yarn create:admin <email> <password>
+
+# teacher who is also a platform admin (the only allowed combination of roles)
+$ yarn create:admin <email> <password> --teacher
+```
+
 ## Run tests
 
 ```bash

@@ -60,7 +60,7 @@ describe('UsersController (e2e)', () => {
     const teacher = em.create(User, {
       email: teacherEmail,
       hashedPassword: await argon2.hash(teacherPassword),
-      role: Role.TEACHER,
+      roles: [Role.TEACHER],
     });
     em.persist(teacher);
     await em.flush();
@@ -117,7 +117,7 @@ describe('UsersController (e2e)', () => {
         expect(res.body).toEqual(
           expect.objectContaining({
             email,
-            role: 'STUDENT',
+            roles: ['STUDENT'],
           }),
         );
       });
@@ -134,7 +134,7 @@ describe('UsersController (e2e)', () => {
         expect(user).toEqual(
           expect.objectContaining({
             email,
-            role: 'STUDENT',
+            roles: ['STUDENT'],
           }),
         );
       });

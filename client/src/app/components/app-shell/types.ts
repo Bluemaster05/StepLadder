@@ -1,5 +1,6 @@
 import type { components } from "@/lib/api/client-settings/schema";
 import type { CourseResponseDto } from "@/lib/api/courses.api";
+import { isStaffAccount } from "@/lib/routeAccess";
 
 type UserResponse = components["schemas"]["UserResponseDto"];
 
@@ -7,7 +8,10 @@ export type ShellRole = "student" | "ta" | "teacher";
 
 export interface ShellUser {
   name: string;
-  role: string;
+  /** Account roles, lowercased (e.g. "teacher", "platform_admin") */
+  roles: string[];
+  /** Teacher or platform admin: gets the teacher dashboard, grading runs and grader configs */
+  isStaff: boolean;
 }
 
 export interface ShellCourse {
@@ -25,7 +29,8 @@ export interface CurrentAssignmentInfo {
 
 export const DEFAULT_SHELL_USER: ShellUser = {
   name: "Student Name",
-  role: "student",
+  roles: ["student"],
+  isStaff: false,
 };
 
 export function toShellUser(profile: UserResponse): ShellUser {
@@ -33,10 +38,10 @@ export function toShellUser(profile: UserResponse): ShellUser {
   const handle = email.split("@")[0] || "Student";
   const formattedName =
     handle.charAt(0).toUpperCase() + handle.slice(1);
-  const roleText = profile.role.toLowerCase();
   return {
     name: formattedName,
-    role: roleText,
+    roles: profile.roles.map((role) => role.toLowerCase()),
+    isStaff: isStaffAccount(profile.roles),
   };
 }
 

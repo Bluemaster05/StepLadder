@@ -9,7 +9,7 @@ const { doubleCsrfProtection, generateCsrfToken } = doubleCsrf({
   cookieName: '__csrf',
   cookieOptions: {
     sameSite: 'strict',
-    secure: false,
+    secure: process.env.NODE_ENV === 'production',
     httpOnly: false,
     path: '/',
   },

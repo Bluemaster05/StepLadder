@@ -1,4 +1,5 @@
 import { promises as fs } from 'fs';
+import { Logger } from '@nestjs/common';
 import * as os from 'os';
 import * as path from 'path';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -84,14 +85,14 @@ describe('activity log files', () => {
 
   it('logs a failed delete instead of throwing', async () => {
     const error = vi
-      .spyOn(console, 'error')
+      .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
     vi.spyOn(fs, 'rm').mockRejectedValueOnce(new Error('busy'));
 
     await expect(removeActivityLogs(['run-1.log.gz'])).resolves.toBeUndefined();
     expect(error).toHaveBeenCalledWith(
-      'Failed to delete activity log run-1.log.gz:',
-      expect.objectContaining({ message: 'busy' }),
+      'Failed to delete activity log run-1.log.gz',
+      expect.stringContaining('busy'),
     );
   });
 

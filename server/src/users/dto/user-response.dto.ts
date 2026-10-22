@@ -13,10 +13,13 @@ export class UserResponseDto {
   })
   email!: string;
   @ApiProperty({
-    description: 'The role of the user',
+    description:
+      'The account roles. A teacher may also be a platform admin; otherwise there is one role.',
     enum: Role,
+    enumName: 'Role',
+    isArray: true,
   })
-  role!: Role;
+  roles!: Role[];
   @ApiProperty({
     description: 'The date and time when the user was created',
     example: '2023-01-01T00:00:00.000Z',

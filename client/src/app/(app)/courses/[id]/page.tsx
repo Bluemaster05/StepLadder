@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { getCourseById } from "@/lib/api/courses.api";
 import { getProfile } from "@/lib/api/auth.api";
+import { isStaffAccount } from "@/lib/routeAccess";
 
 export default function CourseIdRedirectPage() {
   const params = useParams();
@@ -25,13 +26,8 @@ export default function CourseIdRedirectPage() {
           if (courseRole === "TEACHER") rolePrefix = "teacher";
           else if (courseRole === "TEACHING_ASSISTANT") rolePrefix = "ta";
           else if (courseRole === "STUDENT") rolePrefix = "student";
-        } else if (profileRes.success && profileRes.data?.role) {
-          const userRole = profileRes.data.role.toUpperCase();
-          if (userRole === "TEACHER" || userRole === "PLATFORM_ADMIN") {
-            rolePrefix = "teacher";
-          } else if (userRole === "TEACHING_ASSISTANT") {
-            rolePrefix = "ta";
-          }
+        } else if (profileRes.success && profileRes.data && isStaffAccount(profileRes.data.roles)) {
+          rolePrefix = "teacher";
         }
       } catch {}
 

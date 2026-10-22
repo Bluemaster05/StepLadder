@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import path from 'path';
 import {
@@ -69,15 +69,19 @@ describe('GradingRunsService', () => {
   const teacher: JwtPayload = {
     id: 5,
     email: 'teacher@test.local',
-    role: Role.TEACHER,
+    roles: [Role.TEACHER],
   };
   const admin: JwtPayload = {
     id: 1,
     email: 'admin@test.local',
-    role: Role.PLATFORM_ADMIN,
+    roles: [Role.PLATFORM_ADMIN],
   };
   // TAs are students platform-wide with a TA membership in some course
-  const ta: JwtPayload = { id: 8, email: 'ta@test.local', role: Role.STUDENT };
+  const ta: JwtPayload = {
+    id: 8,
+    email: 'ta@test.local',
+    roles: [Role.STUDENT],
+  };
   const now = new Date('2026-09-30T12:01:00.000Z');
 
   let em: ReturnType<typeof createMockEntityManager> & {
@@ -98,7 +102,7 @@ describe('GradingRunsService', () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(now);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     access = vi.spyOn(fs, 'access').mockResolvedValue(undefined);
 
     em = Object.assign(createMockEntityManager(), {
@@ -448,9 +452,9 @@ describe('GradingRunsService', () => {
         running: 0,
         oldestQueuedAt: null,
       });
-      expect(console.error).toHaveBeenCalledWith(
-        'Could not read grading workers from Redis:',
-        err,
+      expect(Logger.prototype.error).toHaveBeenCalledWith(
+        'Could not read grading workers from Redis',
+        err.stack,
       );
     });
   });

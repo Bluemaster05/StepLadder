@@ -11,7 +11,7 @@ import { Assignment } from './entities/assignment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { CoursesService } from '../courses/courses.service';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
-import { Role } from '../users/enums/role.enum';
+import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
@@ -53,7 +53,7 @@ export class AssignmentsService {
   }
 
   async findAll(currentUser: JwtPayload, courseId?: number) {
-    if (currentUser.role === Role.PLATFORM_ADMIN) {
+    if (isAdminOnly(currentUser)) {
       return [];
     }
 
@@ -62,7 +62,7 @@ export class AssignmentsService {
       .joinAndSelect('a.course', 'c')
       .leftJoin('c.memberships', 'cm', { user: currentUser.id });
 
-    if (currentUser.role === Role.TEACHER) {
+    if (hasRole(currentUser, Role.TEACHER)) {
       qb.where({ 'c.teacher': currentUser.id });
     } else {
       qb.where({
@@ -86,7 +86,7 @@ export class AssignmentsService {
   }
 
   async findOne(id: number, currentUser: JwtPayload) {
-    if (currentUser.role === Role.PLATFORM_ADMIN) {
+    if (isAdminOnly(currentUser)) {
       throw new NotFoundException(`Assignment with id ${id} not found`);
     }
 
@@ -96,7 +96,7 @@ export class AssignmentsService {
       .leftJoin('c.memberships', 'cm', { user: currentUser.id })
       .where({ 'a.id': id });
 
-    if (currentUser.role === Role.TEACHER) {
+    if (hasRole(currentUser, Role.TEACHER)) {
       qb.andWhere({ 'c.teacher': currentUser.id });
     } else {
       qb.andWhere({
@@ -163,7 +163,7 @@ export class AssignmentsService {
     id: number,
     currentUser: JwtPayload,
   ): Promise<Assignment> {
-    if (currentUser.role === Role.PLATFORM_ADMIN) {
+    if (isAdminOnly(currentUser)) {
       throw new NotFoundException(`Assignment with id ${id} not found`);
     }
 
@@ -177,7 +177,7 @@ export class AssignmentsService {
       throw new NotFoundException(`Assignment with id ${id} not found`);
     }
 
-    if (currentUser.role === Role.TEACHER) {
+    if (hasRole(currentUser, Role.TEACHER)) {
       if (assignment.course.teacher.id !== currentUser.id) {
         throw new ForbiddenException(
           'You do not have permission to view this assignment',

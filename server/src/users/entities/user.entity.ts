@@ -1,5 +1,6 @@
 import { Cascade, Collection, Opt } from '@mikro-orm/core';
 import {
+  Check,
   Entity,
   Enum,
   OneToMany,
@@ -8,11 +9,19 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { CourseMembership } from '../../courses/entities/course-membership.entity';
 import { Submission } from '../../submissions/entities/submission.entity';
-import { Role } from '../enums/role.enum';
+import { ALLOWED_ROLE_SETS, Role } from '../enums/role.enum';
 import { Solution } from '../../submissions/entities/solution.entity';
 import { RefreshToken } from '../../auth/entities/refresh-token.entity';
 
+const allowedRoleSetsSql = ALLOWED_ROLE_SETS.map(
+  (set) => `array[${set.map((role) => `'${role}'`).join(', ')}]::text[]`,
+).join(', ');
+
 @Entity()
+@Check({
+  name: 'user_roles_allowed_check',
+  expression: `"roles" in (${allowedRoleSetsSql})`,
+})
 export class User {
   @PrimaryKey()
   id!: number;
@@ -23,8 +32,9 @@ export class User {
   @Property({ length: 255, hidden: true })
   hashedPassword!: string;
 
-  @Enum(() => Role)
-  role: Role & Opt = Role.STUDENT;
+  // Always one of ALLOWED_ROLE_SETS, in enum order
+  @Enum({ items: () => Role, array: true })
+  roles: Role[] & Opt = [Role.STUDENT];
 
   @Property({ onCreate: () => new Date() })
   createdAt: Date & Opt = new Date();

@@ -20,13 +20,13 @@ describe('StepsController', () => {
   const mockUser: JwtPayload = {
     id: 1,
     email: 'student@example.com',
-    role: Role.STUDENT,
+    roles: [Role.STUDENT],
   };
 
   const mockTeacher: JwtPayload = {
     id: 2,
     email: 'teacher@example.com',
-    role: Role.TEACHER,
+    roles: [Role.TEACHER],
   };
 
   const mockStepsService = {

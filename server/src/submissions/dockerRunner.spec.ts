@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events';
+import { Logger } from '@nestjs/common';
 import { promises as fsp } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -180,7 +181,7 @@ function endStream(stream: EventEmitter, script: ExecScript) {
   }
 }
 
-let consoleError: MockInstance<typeof console.error>;
+let loggerError: MockInstance<Logger['error']>;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -238,12 +239,14 @@ beforeEach(() => {
     },
   );
 
-  consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  loggerError = vi
+    .spyOn(Logger.prototype, 'error')
+    .mockImplementation(() => {});
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  consoleError.mockRestore();
+  loggerError.mockRestore();
 });
 
 it('creates the Docker client for this platform when the module loads', () => {
@@ -477,9 +480,9 @@ describe('GradingContainer.start', () => {
     await expect(
       GradingContainer.start(makeFiles(), makeConfig()),
     ).rejects.toBe(startError);
-    expect(consoleError).toHaveBeenCalledWith(
-      'Failed to remove grading container:',
-      expect.objectContaining({ message: 'remove failed' }),
+    expect(loggerError).toHaveBeenCalledWith(
+      'Failed to remove grading container',
+      expect.stringContaining('remove failed'),
     );
   });
 });
@@ -525,9 +528,9 @@ describe('GradingContainer exec plumbing', () => {
 
     const result = await grading.run();
 
-    expect(consoleError).toHaveBeenCalledWith(
-      'Grading exec stream error:',
-      expect.objectContaining({ message: 'exec stream broke' }),
+    expect(loggerError).toHaveBeenCalledWith(
+      'Grading exec stream error',
+      expect.stringContaining('exec stream broke'),
     );
     expect(result.exitCode).toBe(3);
     expect(result.timedOut).toBe(false);
@@ -1492,7 +1495,7 @@ describe('GradingContainer.remove', () => {
     await grading.remove();
 
     expect(h.container.remove).toHaveBeenCalledWith({ force: true });
-    expect(consoleError).not.toHaveBeenCalled();
+    expect(loggerError).not.toHaveBeenCalled();
   });
 
   it('logs instead of throwing when removal fails', async () => {
@@ -1501,9 +1504,9 @@ describe('GradingContainer.remove', () => {
     h.container.remove.mockRejectedValue(removeError);
 
     await expect(grading.remove()).resolves.toBeUndefined();
-    expect(consoleError).toHaveBeenCalledWith(
-      'Failed to remove grading container:',
-      removeError,
+    expect(loggerError).toHaveBeenCalledWith(
+      'Failed to remove grading container',
+      removeError.stack,
     );
   });
 });

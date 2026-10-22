@@ -40,12 +40,25 @@ describe('RolesGuard', () => {
   const handler = () => undefined;
   class FakeController {}
 
-  const student: JwtPayload = { id: 1, email: 's@x.com', role: Role.STUDENT };
-  const teacher: JwtPayload = { id: 2, email: 't@x.com', role: Role.TEACHER };
+  const student: JwtPayload = {
+    id: 1,
+    email: 's@x.com',
+    roles: [Role.STUDENT],
+  };
+  const teacher: JwtPayload = {
+    id: 2,
+    email: 't@x.com',
+    roles: [Role.TEACHER],
+  };
   const admin: JwtPayload = {
     id: 3,
     email: 'a@x.com',
-    role: Role.PLATFORM_ADMIN,
+    roles: [Role.PLATFORM_ADMIN],
+  };
+  const teacherAdmin: JwtPayload = {
+    id: 4,
+    email: 'ta@x.com',
+    roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
   };
 
   function makeContext(req: FakeRequest): ExecutionContext {
@@ -130,6 +143,24 @@ describe('RolesGuard', () => {
       await expect(
         guard.canActivate(makeContext({ user: admin })),
       ).resolves.toBe(true);
+    });
+
+    it('allows a teacher who is also an admin on teacher-only and admin-only routes', async () => {
+      metadata[ROLES_KEY] = [Role.TEACHER];
+      await expect(
+        guard.canActivate(makeContext({ user: teacherAdmin })),
+      ).resolves.toBe(true);
+      metadata[ROLES_KEY] = [Role.PLATFORM_ADMIN];
+      await expect(
+        guard.canActivate(makeContext({ user: teacherAdmin })),
+      ).resolves.toBe(true);
+    });
+
+    it('denies a teacher who is also an admin when neither role is listed', async () => {
+      metadata[ROLES_KEY] = [Role.STUDENT];
+      await expect(
+        guard.canActivate(makeContext({ user: teacherAdmin })),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('denies a platform admin when only other roles are listed (no implicit superuser)', async () => {
@@ -311,6 +342,19 @@ describe('RolesGuard', () => {
       expect(
         mockCourseAccessService.userHasRoleForCourse,
       ).not.toHaveBeenCalled();
+    });
+
+    it('checks course ownership for a teacher who is also an admin', async () => {
+      mockCourseAccessService.resolveCourseIdFromRequest.mockResolvedValue(10);
+      mockCourseAccessService.userOwnsCourse.mockResolvedValue(false);
+
+      await expect(
+        guard.canActivate(makeContext(courseReq(teacherAdmin))),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockCourseAccessService.userOwnsCourse).toHaveBeenCalledWith(
+        4,
+        10,
+      );
     });
 
     it('allows a TA with the required course role', async () => {

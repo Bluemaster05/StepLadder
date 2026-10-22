@@ -3,6 +3,10 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import { getActivityLogsDir } from '../common/functions/storagePaths';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
+import { Logger } from '@nestjs/common';
+import { stackOf } from '../logging/stackOf';
+
+const logger = new Logger('ActivityLogFiles');
 
 /** The saved activity logs of a submission's runs, for deleting with it. */
 export async function activityLogsOfSubmission(
@@ -29,7 +33,7 @@ export async function removeActivityLogs(fileNames: string[]): Promise<void> {
           force: true,
         })
         .catch((err: unknown) =>
-          console.error(`Failed to delete activity log ${name}:`, err),
+          logger.error(`Failed to delete activity log ${name}`, stackOf(err)),
         ),
     ),
   );

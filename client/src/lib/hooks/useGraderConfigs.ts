@@ -31,7 +31,7 @@ export function useIsPlatformAdmin(): boolean {
     let cancelled = false;
     getProfile()
       .then((res) => {
-        if (!cancelled && res.success && res.data) setIsAdmin(res.data.role === 'PLATFORM_ADMIN');
+        if (!cancelled && res.success && res.data) setIsAdmin(res.data.roles.includes('PLATFORM_ADMIN'));
       })
       .catch(() => undefined);
     return () => {

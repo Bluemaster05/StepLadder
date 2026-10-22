@@ -10,7 +10,7 @@ describe('CoursesController', () => {
   const user: JwtPayload = {
     id: 5,
     email: 'teacher@test.local',
-    role: Role.TEACHER,
+    roles: [Role.TEACHER],
   };
   const result = { ok: true };
 

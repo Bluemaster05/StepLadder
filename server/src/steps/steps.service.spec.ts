@@ -44,17 +44,17 @@ describe('StepsService', () => {
   const teacher: JwtPayload = {
     id: 2,
     email: 't@test.local',
-    role: Role.TEACHER,
+    roles: [Role.TEACHER],
   };
   const student: JwtPayload = {
     id: 7,
     email: 's@test.local',
-    role: Role.STUDENT,
+    roles: [Role.STUDENT],
   };
   const admin: JwtPayload = {
     id: 1,
     email: 'a@test.local',
-    role: Role.PLATFORM_ADMIN,
+    roles: [Role.PLATFORM_ADMIN],
   };
 
   const gradingTypes = {
@@ -491,6 +491,18 @@ describe('StepsService', () => {
       expect(em.create).toHaveBeenCalledWith(
         Solution,
         expect.objectContaining({ attempts: 1, isComplete: true }),
+      );
+    });
+
+    it('does not let a teacher who is also an admin complete steps without being enrolled', async () => {
+      vi.spyOn(service, 'findOne').mockResolvedValue(readOnly());
+      const teacherAdmin: JwtPayload = {
+        id: 4,
+        email: 'ta@test.local',
+        roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+      };
+      await expect(service.completeStep(30, teacherAdmin)).rejects.toThrow(
+        ForbiddenException,
       );
     });
 

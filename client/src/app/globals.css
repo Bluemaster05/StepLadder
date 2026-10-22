@@ -26,12 +26,16 @@
   --color-role-student: #AB89F1;
   --color-role-ta: #F3D6AB;
   --color-role-teacher: #E48A64;
+  --color-role-admin: #2F6FD6;
 
   /* Autograding run states (grading runs views) */
   --color-grading-queued: #6B7075;
   --color-grading-running: #2F6FD6;
   --color-grading-graded: #23866F;
   --color-grading-error: #B8436A;
+
+  /* Warning level in the platform logs */
+  --color-log-warn: #B7791F;
 }
 
 [data-theme='dark'] {
@@ -57,11 +61,14 @@
   --color-role-student: #AB89F1;
   --color-role-ta: #E48A64;
   --color-role-teacher: #8AE6D2;
+  --color-role-admin: #6AA5F7;
 
   --color-grading-queued: #A2A2A2;
   --color-grading-running: #6AA5F7;
   --color-grading-graded: #AB89F1;
   --color-grading-error: #E1779A;
+
+  --color-log-warn: #E48A64;
 }
 
 * {
