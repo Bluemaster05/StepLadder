@@ -106,12 +106,12 @@ describe('GradingRunsController (e2e)', () => {
     const teacherUser = em.create(User, {
       email: emails.teacher,
       hashedPassword: hashed,
-      role: Role.TEACHER,
+      roles: [Role.TEACHER],
     });
     const otherTeacherUser = em.create(User, {
       email: emails.otherTeacher,
       hashedPassword: hashed,
-      role: Role.TEACHER,
+      roles: [Role.TEACHER],
     });
     const course = em.create(Course, {
       title: 'Runs Course',

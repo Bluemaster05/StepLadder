@@ -69,15 +69,19 @@ describe('GradingRunsService', () => {
   const teacher: JwtPayload = {
     id: 5,
     email: 'teacher@test.local',
-    role: Role.TEACHER,
+    roles: [Role.TEACHER],
   };
   const admin: JwtPayload = {
     id: 1,
     email: 'admin@test.local',
-    role: Role.PLATFORM_ADMIN,
+    roles: [Role.PLATFORM_ADMIN],
   };
   // TAs are students platform-wide with a TA membership in some course
-  const ta: JwtPayload = { id: 8, email: 'ta@test.local', role: Role.STUDENT };
+  const ta: JwtPayload = {
+    id: 8,
+    email: 'ta@test.local',
+    roles: [Role.STUDENT],
+  };
   const now = new Date('2026-09-30T12:01:00.000Z');
 
   let em: ReturnType<typeof createMockEntityManager> & {

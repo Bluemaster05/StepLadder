@@ -9,7 +9,7 @@ import { EntityManager } from '@mikro-orm/postgresql';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
-import { Role } from '../users/enums/role.enum';
+import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import {
   FINAL_GRADING_STATUSES,
@@ -149,7 +149,7 @@ export class GradingRunsService {
 
   /** Teachers and platform admins, or anyone who TAs at least one course. */
   private async requireStaff(user: JwtPayload) {
-    if (user.role === Role.TEACHER || user.role === Role.PLATFORM_ADMIN) {
+    if (hasAnyRole(user, Role.TEACHER, Role.PLATFORM_ADMIN)) {
       return;
     }
     const rows = await this.em.execute<{ n: number }[]>(
@@ -165,7 +165,7 @@ export class GradingRunsService {
 
   /** Courses the user may see runs for. Uses table alias c. */
   private accessWhere(user: JwtPayload): SqlWhere {
-    if (user.role === Role.PLATFORM_ADMIN) {
+    if (hasRole(user, Role.PLATFORM_ADMIN)) {
       return { sql: 'true', params: [] };
     }
     return {
@@ -446,7 +446,7 @@ export class GradingRunsService {
       activitySummary: run.activitySummary ?? null,
       // TAs don't see grader configs
       configSnapshot:
-        user.role === Role.PLATFORM_ADMIN || row.course_teacher_id === user.id
+        hasRole(user, Role.PLATFORM_ADMIN) || row.course_teacher_id === user.id
           ? (run.configSnapshot ?? null)
           : null,
       canRerun:

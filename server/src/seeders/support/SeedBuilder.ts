@@ -188,12 +188,12 @@ export class SeedBuilder {
 
   // --- People and courses --------------------------------------------------------
 
-  user(email: string, role: Role = Role.STUDENT): User {
+  user(email: string, ...roles: Role[]): User {
     const existing = this.users.get(email);
     if (existing) return existing;
     const user = this.em.create(User, {
       email,
-      role,
+      roles: roles.length > 0 ? roles : [Role.STUDENT],
       hashedPassword: this.passwordHash,
     });
     this.users.set(email, user);

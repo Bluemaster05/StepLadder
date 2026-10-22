@@ -18,7 +18,7 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionStorageService } from './submission-storage.service';
 import { SolutionService } from './solution.service';
 import { CoursesService } from '../courses/courses.service';
-import { Role } from '../users/enums/role.enum';
+import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { stackOf } from '../logging/stackOf';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { GradingQueueService } from './grading-queue.service';
@@ -87,7 +87,7 @@ export class SubmissionsService {
     if (
       assignment &&
       assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL &&
-      userPayload.role !== Role.PLATFORM_ADMIN
+      !isAdminOnly(userPayload)
     ) {
       const isUnlocked = await this.stepsService.isStepUnlocked(
         userPayload,
@@ -101,7 +101,7 @@ export class SubmissionsService {
       }
     }
 
-    if (userPayload.role !== Role.PLATFORM_ADMIN && step.max_attempts != null) {
+    if (!isAdminOnly(userPayload) && step.max_attempts != null) {
       const usedAttempts = solution?.attempts ?? 0;
       if (usedAttempts >= step.max_attempts) {
         // Shown to the student as-is
@@ -114,7 +114,7 @@ export class SubmissionsService {
       }
     }
 
-    if (solution && userPayload.role !== Role.PLATFORM_ADMIN) {
+    if (solution && !isAdminOnly(userPayload)) {
       const pendingSubmission = await this.em.findOne(Submission, {
         solution: solution.id,
         status: { $in: IN_PROGRESS_GRADING_STATUSES },
@@ -336,10 +336,10 @@ export class SubmissionsService {
       .join('st.assignment', 'a')
       .join('a.course', 'c');
 
-    if (user.role === Role.PLATFORM_ADMIN) {
+    if (hasRole(user, Role.PLATFORM_ADMIN)) {
       return qb;
     }
-    if (user.role === Role.TEACHER) {
+    if (hasRole(user, Role.TEACHER)) {
       return qb.where({ 'c.teacher': user.id });
     }
     return qb
@@ -428,7 +428,7 @@ export class SubmissionsService {
       .join('st.assignment', 'a')
       .join('a.course', 'c');
 
-    if (user.role === Role.TEACHER) {
+    if (hasRole(user, Role.TEACHER)) {
       return qb.where({ 'c.teacher': user.id });
     }
     return qb.join('c.memberships', 'cm', { user: user.id }).where({

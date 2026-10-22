@@ -40,17 +40,12 @@ export function AppShell({
       ? "ta"
       : pathname.startsWith("/student")
         ? "student"
-        : user.role === "teacher"
+        : user.roles.includes("teacher")
           ? "teacher"
-          : user.role === "ta"
-            ? "ta"
-            : "student";
+          : "student";
 
   // Dashboard route: Teachers -> /teacher/dashboard; Students & TAs -> /student/dashboard
-  const isTeacherUser =
-    pathname.startsWith("/teacher") ||
-    user.role === "teacher" ||
-    user.role === "platform_admin";
+  const isTeacherUser = pathname.startsWith("/teacher") || user.isStaff;
   const dashboardHref = isTeacherUser ? "/teacher/dashboard" : "/student/dashboard";
 
   // Breadcrumb segments & active course/assignment detection
@@ -70,7 +65,7 @@ export function AppShell({
   const isGraderConfigs = pathname.startsWith("/teacher/grader-configs");
   const runIdMatch = pathname.match(/\/grading-runs\/(\d+)/);
   // Logs are for platform admins only
-  const logsHref = user.role === "platform_admin" ? "/teacher/logs" : null;
+  const logsHref = user.roles.includes("platform_admin") ? "/teacher/logs" : null;
   const isLogs = pathname.startsWith("/teacher/logs");
   const requestLogIdMatch = pathname.match(/\/logs\/requests\/(\d+)/);
 
@@ -398,7 +393,7 @@ export function AppShell({
               <div className={styles.avatar} aria-hidden="true" />
               <div className={styles.userMeta}>
                 <p className={styles.userName}>{user.name}</p>
-                <p className={styles.userRole}>[{user.role}]</p>
+                <p className={styles.userRole} title={user.roles.join(", ")}>[{user.roles.join(", ")}]</p>
               </div>
             </div>
             <button

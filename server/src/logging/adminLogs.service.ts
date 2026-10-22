@@ -84,7 +84,7 @@ function toRequestLogListItem(log: RequestLog): RequestLogListItemDto {
     durationMs: log.durationMs,
     userId: log.user?.id ?? null,
     userEmail: log.userEmail ?? null,
-    userRole: log.userRole ?? null,
+    userRoles: log.userRoles ?? null,
     errorName: log.errorName ?? null,
     errorMessage: log.errorMessage ?? null,
     errorCount: log.errorCount,

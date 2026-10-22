@@ -61,8 +61,8 @@ export class RequestLog {
   @Property({ nullable: true, type: 'text' })
   userEmail?: string | null;
 
-  @Enum({ items: () => Role, nullable: true })
-  userRole?: Role | null;
+  @Enum({ items: () => Role, array: true, nullable: true })
+  userRoles?: Role[] | null;
 
   @Property({ nullable: true, type: 'text' })
   ip?: string | null;

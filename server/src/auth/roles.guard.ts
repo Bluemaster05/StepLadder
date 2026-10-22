@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { Reflector } from '@nestjs/core';
-import { Role } from '../users/enums/role.enum';
+import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
 import { COURSE_ROLES_KEY } from './course-roles.decorator';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { CourseAccessService } from './course-access.service';
@@ -43,7 +43,7 @@ export class RolesGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
-    if (requiredRoles?.includes(user.role)) {
+    if (requiredRoles && hasAnyRole(user, ...requiredRoles)) {
       return true;
     }
 
@@ -65,7 +65,7 @@ export class RolesGuard implements CanActivate {
         );
       }
 
-      if (user.role === Role.TEACHER) {
+      if (hasRole(user, Role.TEACHER)) {
         const isOwner = await this.courseAccessService.userOwnsCourse(
           user.id,
           courseId,

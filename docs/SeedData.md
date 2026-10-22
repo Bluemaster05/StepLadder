@@ -68,7 +68,7 @@ the worker and Docker, as usual).
 | `dakota@example.com` | Teacher | Web Services (Fall 2026), Web Services (Fall 2025, past), Empty Course, Minimal Course |
 | `rivera@example.com` | Teacher *(medium+)* | Intro to Programming, Data Structures |
 | `chen@example.com` | Teacher *(medium+)* | Software Engineering, Senior Project (Winter 2027, future) |
-| `okafor@example.com` | Teacher *(medium+)* | Database Systems (set up, nothing published yet) |
+| `okafor@example.com` | Teacher and platform admin *(medium+)* | Database Systems (set up, nothing published yet). Has the teacher view of their own course plus the admin pages (logs, all grading runs, app-default grader config). |
 | `newteacher@example.com` | Teacher *(medium+)* | None: the empty state for a brand-new teacher |
 
 ### Students and TAs

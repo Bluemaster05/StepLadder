@@ -31,6 +31,7 @@
     "seed:record": "ts-node -r tsconfig-paths/register src/scripts/record-seed-results.ts",
     "seed:zips": "ts-node -r tsconfig-paths/register src/scripts/build-seed-zips.ts",
     "create:teacher": "ts-node -r tsconfig-paths/register src/scripts/create-teacher.ts",
+    "create:admin": "ts-node -r tsconfig-paths/register src/scripts/create-admin.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "vitest --coverage --ui",
     "test:run": "vitest run",

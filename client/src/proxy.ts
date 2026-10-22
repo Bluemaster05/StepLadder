@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { isSignedInRoute, roleFromAccessToken, rolesForRoute } from './lib/routeAccess';
+import { isSignedInRoute, rolesForRoute, rolesFromAccessToken } from './lib/routeAccess';
 
 // Proxy middleware for handling requests before they reach the route handlers
 // Opt out system: We will protect all routes by default, and only allow access to those who explicitly opt out
@@ -21,12 +21,13 @@ export default function proxy(request: NextRequest) {
     if (!isSignedInRoute(pathname)) {
       return NextResponse.redirect(new URL('/not-found', request.url));
     }
-    // Role sections (/teacher, /student, /ta, admin pages) only open for their roles.
-    // With only a refresh token the role isn't known until the page refreshes the
-    // access token, so it is let through; the API checks the role on every call.
+    // Role sections (/teacher, /student, /ta, admin pages) only open for their roles;
+    // an account with several roles may open a section any of them may.
+    // With only a refresh token the roles aren't known until the page refreshes the
+    // access token, so it is let through; the API checks the roles on every call.
     const allowedRoles = rolesForRoute(pathname);
-    const role = roleFromAccessToken(accessToken);
-    if (allowedRoles && role && !allowedRoles.includes(role)) {
+    const roles = rolesFromAccessToken(accessToken);
+    if (allowedRoles && roles && !roles.some((role) => allowedRoles.includes(role))) {
       return NextResponse.redirect(new URL('/not-found', request.url));
     }
     return NextResponse.next();

@@ -10,7 +10,7 @@ import {
   formatBody,
   formatJson,
   formatRequestDuration,
-  roleLabel,
+  rolesLabel,
   type RequestLogDetailDto,
 } from './types';
 import styles from './admin-logs.module.css';
@@ -73,7 +73,7 @@ export function RequestLogDetailView({
                 <dt>User</dt>
                 <dd>
                   {request.userEmail
-                    ? `${request.userEmail} (${roleLabel(request.userRole) ?? 'unknown role'}, user ${request.userId ?? 'since deleted'})`
+                    ? `${request.userEmail} (${rolesLabel(request.userRoles) ?? 'unknown role'}, user ${request.userId ?? 'since deleted'})`
                     : 'Not signed in'}
                 </dd>
                 <dt>IP address</dt>

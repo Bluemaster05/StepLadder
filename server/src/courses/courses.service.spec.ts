@@ -36,17 +36,17 @@ describe('CoursesService', () => {
   const teacher: JwtPayload = {
     id: 5,
     email: 'teacher@test.local',
-    role: Role.TEACHER,
+    roles: [Role.TEACHER],
   };
   const student: JwtPayload = {
     id: 7,
     email: 'student@test.local',
-    role: Role.STUDENT,
+    roles: [Role.STUDENT],
   };
   const admin: JwtPayload = {
     id: 1,
     email: 'admin@test.local',
-    role: Role.PLATFORM_ADMIN,
+    roles: [Role.PLATFORM_ADMIN],
   };
   const createdAt = new Date('2026-08-01T00:00:00.000Z');
 
@@ -328,7 +328,7 @@ describe('CoursesService', () => {
       const course = makeCourse();
       const user = Object.assign(new User(), {
         id: student.id,
-        role: Role.STUDENT,
+        roles: [Role.STUDENT],
       });
       em.findOne.mockResolvedValueOnce(course).mockResolvedValueOnce(null);
       usersFindOne.mockResolvedValue(user);
@@ -349,7 +349,7 @@ describe('CoursesService', () => {
     it('refuses to enroll a platform admin', async () => {
       em.findOne.mockResolvedValueOnce(makeCourse());
       usersFindOne.mockResolvedValue(
-        Object.assign(new User(), { id: 1, role: Role.PLATFORM_ADMIN }),
+        Object.assign(new User(), { id: 1, roles: [Role.PLATFORM_ADMIN] }),
       );
       await expect(service.addMember(3, dto, teacher)).rejects.toThrow(
         'Platform admins cannot be assigned to course memberships',
@@ -362,7 +362,7 @@ describe('CoursesService', () => {
         .mockResolvedValueOnce(makeCourse())
         .mockResolvedValueOnce(makeMembership(CourseMembershipRole.STUDENT));
       usersFindOne.mockResolvedValue(
-        Object.assign(new User(), { id: student.id, role: Role.STUDENT }),
+        Object.assign(new User(), { id: student.id, roles: [Role.STUDENT] }),
       );
       await expect(service.addMember(3, dto, teacher)).rejects.toThrow(
         ConflictException,

@@ -64,7 +64,7 @@ describe('AuthController (e2e)', () => {
         expect(res.body).toEqual(
           expect.objectContaining({
             email,
-            role: 'STUDENT',
+            roles: ['STUDENT'],
           }),
         );
         expect(res.body.id).toEqual(expect.any(Number));
@@ -223,7 +223,7 @@ describe('AuthController (e2e)', () => {
         expect(res.body).toEqual(
           expect.objectContaining({
             email,
-            role: 'STUDENT',
+            roles: ['STUDENT'],
           }),
         );
       });

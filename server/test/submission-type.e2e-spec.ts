@@ -55,7 +55,7 @@ describe('SubmissionTypeController (e2e)', () => {
     const teacher = em.create(User, {
       email: teacherEmail,
       hashedPassword: await argon2.hash(teacherPassword),
-      role: Role.TEACHER,
+      roles: [Role.TEACHER],
     });
 
     em.persist(teacher);
@@ -113,12 +113,12 @@ describe('SubmissionTypeController (e2e)', () => {
 
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body.length).toBe(4);
-    expect(res.body.some((st) => st.type === SubmissionTypeEnum.FileUpload)).toBe(
-      true,
-    );
-    expect(res.body.some((st) => st.type === SubmissionTypeEnum.PlainText)).toBe(
-      true,
-    );
+    expect(
+      res.body.some((st) => st.type === SubmissionTypeEnum.FileUpload),
+    ).toBe(true);
+    expect(
+      res.body.some((st) => st.type === SubmissionTypeEnum.PlainText),
+    ).toBe(true);
     expect(res.body.some((st) => st.type === SubmissionTypeEnum.RichText)).toBe(
       true,
     );
