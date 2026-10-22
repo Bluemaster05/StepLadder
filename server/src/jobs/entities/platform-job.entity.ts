@@ -8,7 +8,7 @@ import { Entity, PrimaryKey, Property } from '@mikro-orm/decorators/legacy';
  */
 @Entity()
 export class PlatformJob {
-  [OptionalProps]?: 'enabled' | 'runningSince' | 'updatedAt';
+  [OptionalProps]?: 'enabled' | 'runningSince' | 'heartbeatAt' | 'updatedAt';
 
   // JobDefinition.key
   @PrimaryKey({ type: 'text' })
@@ -28,6 +28,10 @@ export class PlatformJob {
   // When the run in progress started; null when it isn't running
   @Property({ type: 'datetime', nullable: true })
   runningSince?: Date | null = null;
+
+  // Refreshed every minute while it runs. A claim whose heartbeat stops is released
+  @Property({ type: 'datetime', nullable: true })
+  heartbeatAt?: Date | null = null;
 
   @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();

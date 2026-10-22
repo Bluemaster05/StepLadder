@@ -23,7 +23,7 @@ import jobStyles from './jobs.module.css';
 export interface JobDetailViewProps {
   job: PlatformJobDto | null;
   loading: boolean;
-  /** Why loading the job failed */
+  /** Why loading the job, or the last refresh of it, failed */
   error: string | null;
   /** Why the last Run now or schedule change failed */
   actionError: string | null;
@@ -136,6 +136,11 @@ export function JobDetailView({
         </div>
       </div>
 
+      {error && (
+        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
+          Couldn&apos;t refresh this job: {error}
+        </div>
+      )}
       {actionError && (
         <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
           {actionError}

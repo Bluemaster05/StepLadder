@@ -10,11 +10,11 @@ import {
   type PlatformJobDto,
   type UpdatePlatformJobDto,
 } from '@/lib/api/admin-jobs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import type { JobRelatedLink } from '@/app/components/jobs/types';
 import { ADMIN_JOBS_PATH, IDLE_POLL_MS, RUNNING_POLL_MS } from './useAdminJobsPage';
 
 const PAGE_SIZE = 20;
-const UNREACHABLE = 'Could not reach the server. Try again in a moment.';
 
 // Settings that live on other pages but change what a job does
 const RELATED_LINKS: Record<string, JobRelatedLink> = {
@@ -55,13 +55,17 @@ export function useAdminJobDetail(key: string) {
         if (res.success) {
           setJob({ key, job: res.data });
           setError(null);
-        } else {
-          setJob({ key, job: null });
-          setError(res.error.message);
+          return;
         }
+        // A failed refresh keeps showing the job; only a missing job or a failed first load clears it
+        const notFound = res.error.code === '404';
+        setJob((prev) => (notFound || prev?.key !== key ? { key, job: null } : prev));
+        setError(res.error.message);
       })
       .catch(() => {
-        if (!cancelled) setError(UNREACHABLE);
+        if (cancelled) return;
+        setJob((prev) => (prev?.key === key ? prev : { key, job: null }));
+        setError(SERVER_UNREACHABLE_MESSAGE);
       });
     return () => {
       cancelled = true;
@@ -73,6 +77,11 @@ export function useAdminJobDetail(key: string) {
     listJobRuns(key, { page, pageSize: PAGE_SIZE })
       .then((res) => {
         if (cancelled || !res.success) return;
+        // Old runs were deleted while on a later page: go to the last page there is
+        if (page > res.data.totalPages) {
+          setPage(res.data.totalPages);
+          return;
+        }
         setRunsPage({ key: runsKey, runs: res.data.items, totalPages: res.data.totalPages });
       })
       .catch(() => undefined);
@@ -97,7 +106,7 @@ export function useAdminJobDetail(key: string) {
       // The new run is on the first page
       if (res.success) setPage(1);
     } catch {
-      setActionError(UNREACHABLE);
+      setActionError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setStarting(false);
       setReloadToken((t) => t + 1);
@@ -116,7 +125,7 @@ export function useAdminJobDetail(key: string) {
           setActionError(res.error.message);
         }
       } catch {
-        setActionError(UNREACHABLE);
+        setActionError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setSaving(false);
       }

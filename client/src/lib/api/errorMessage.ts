@@ -1,3 +1,6 @@
+/** For when a request never got a response, e.g. the API is down or the network dropped. */
+export const SERVER_UNREACHABLE_MESSAGE = 'Could not reach the server. Try again in a moment.';
+
 /** Error body the API returns (see ErrorResponseDto on the server). */
 interface ApiErrorBody {
   // string | string[] at runtime; the generated schema can't express the union

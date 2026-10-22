@@ -71,6 +71,7 @@ describe('Platform jobs (e2e)', () => {
       everyMinutes: pruneJob.defaultEveryMinutes,
       nextRunAt: new Date(Date.now() + DAY_MS),
       runningSince: null,
+      heartbeatAt: null,
     });
   });
 
@@ -204,6 +205,28 @@ describe('Platform jobs (e2e)', () => {
       expect(idsOf(second.body)).toEqual([all[0].id]);
     });
 
+    it('keeps the next run a running job will set when its schedule changes', async () => {
+      const release = blockRun();
+      await runner.runNow(KEY, {
+        id: adminUser.id,
+        email: adminUser.email,
+        roles: adminUser.roles,
+      });
+      await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ everyMinutes: 60 })
+        .expect(200);
+      release();
+      await runner.whenIdle();
+
+      const [run] = await runs();
+      // Finishing the run counts the new schedule from its end
+      expect((await row()).nextRunAt.getTime()).toBe(
+        run.finishedAt!.getTime() + 60 * MINUTE_MS,
+      );
+    });
+
     it('changes the schedule, counting from the last run', async () => {
       await runner.runNow(KEY, {
         id: adminUser.id,
@@ -261,15 +284,24 @@ describe('Platform jobs (e2e)', () => {
       expect(await runs()).toHaveLength(1);
     });
 
-    it('frees a job whose process stopped mid-run', async () => {
-      const claimedAt = new Date(Date.now() - STALE_CLAIM_MS - MINUTE_MS);
-      await setRow({ runningSince: claimedAt, nextRunAt: claimedAt });
+    // A run another process started, whose heartbeat last beat at `heartbeatAt`
+    const seedClaim = async (heartbeatAt: Date) => {
+      const claimedAt = new Date(Date.now() - 3 * STALE_CLAIM_MS);
+      await setRow({
+        runningSince: claimedAt,
+        heartbeatAt,
+        nextRunAt: claimedAt,
+      });
       await ctx.orm.em.fork().insert(JobRun, {
         jobKey: KEY,
         trigger: JobRunTriggerEnum.SCHEDULED,
         startedAt: claimedAt,
-        processId: 'gone:1',
+        processId: 'other:1',
       });
+    };
+
+    it('frees a job whose process stopped mid-run', async () => {
+      await seedClaim(new Date(Date.now() - STALE_CLAIM_MS - MINUTE_MS));
 
       await runner.runDueJobs();
       const [stale, next] = await runs();
@@ -278,6 +310,42 @@ describe('Platform jobs (e2e)', () => {
       // Still overdue, so it runs again straight away
       expect(next.status).toBe(JobRunStatusEnum.SUCCEEDED);
     });
+
+    it('leaves a long run alone while its heartbeat keeps going', async () => {
+      await seedClaim(new Date());
+
+      await runner.runDueJobs();
+      const [run, ...others] = await runs();
+      expect(run.status).toBe(JobRunStatusEnum.RUNNING);
+      expect(others).toHaveLength(0);
+    });
+
+    it('frees a stopped run on Run now, even with scheduled jobs off', async () => {
+      await seedClaim(new Date(Date.now() - STALE_CLAIM_MS - MINUTE_MS));
+
+      await admin
+        .post(`/api/admin/jobs/${KEY}/run`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .expect(202);
+      await runner.whenIdle();
+      const [stale, next] = await runs();
+      expect(stale.status).toBe(JobRunStatusEnum.FAILED);
+      expect(next).toMatchObject({
+        trigger: JobRunTriggerEnum.MANUAL,
+        status: JobRunStatusEnum.SUCCEEDED,
+      });
+    });
+  });
+
+  it('adds the job rows on first use when startup could not', async () => {
+    await ctx.orm.em.fork().nativeDelete(PlatformJob, {});
+    // As if the startup sync had failed
+    Object.assign(runner, { synced: false });
+
+    const res = await admin.get('/api/admin/jobs').expect(200);
+    expect((res.body as PlatformJobDto[]).map((job) => job.key)).toEqual([KEY]);
+    // Put back what beforeEach expects
+    await setRow({ nextRunAt: new Date(Date.now() + DAY_MS) });
   });
 
   it('deletes logs and job runs older than the log retention', async () => {

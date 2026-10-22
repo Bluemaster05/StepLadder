@@ -13,7 +13,6 @@ import {
   UpdatePlatformJobDto,
 } from './dto/jobs.dto';
 
-const MINUTE_MS = 60 * 1000;
 const DEFAULT_PAGE_SIZE = 20;
 
 export function toJobRunDto(run: JobRun): JobRunDto {
@@ -40,16 +39,23 @@ export class AdminJobsService {
   ) {}
 
   async list(): Promise<PlatformJobDto[]> {
-    const em = this.em.fork();
-    const jobs: PlatformJobDto[] = [];
-    for (const job of this.runner.definitions) {
-      jobs.push(await this.toDto(em, job));
-    }
-    return jobs;
+    await this.runner.ensureJobRows();
+    const rows = await this.em.fork().find(PlatformJob, {
+      key: { $in: this.runner.definitions.map((job) => job.key) },
+    });
+    const rowByKey = new Map(rows.map((row) => [row.key, row]));
+    // Each lookup is a single indexed query, so they run side by side
+    return Promise.all(
+      this.runner.definitions.map((job) =>
+        this.toDto(job, rowByKey.get(job.key)),
+      ),
+    );
   }
 
-  find(key: string): Promise<PlatformJobDto> {
-    return this.toDto(this.em.fork(), this.runner.definition(key));
+  async find(key: string): Promise<PlatformJobDto> {
+    const job = this.runner.definition(key);
+    await this.runner.ensureJobRows();
+    return this.toDto(job);
   }
 
   async runs(
@@ -81,25 +87,30 @@ export class AdminJobsService {
     dto: UpdatePlatformJobDto,
   ): Promise<PlatformJobDto> {
     const job = this.runner.definition(key);
+    await this.runner.ensureJobRows();
     const em = this.em.fork();
     const row = await em.findOneOrFail(PlatformJob, { key });
-    if (dto.enabled !== undefined) row.enabled = dto.enabled;
+    if (dto.enabled !== undefined && dto.enabled !== row.enabled) {
+      await em.nativeUpdate(PlatformJob, { key }, { enabled: dto.enabled });
+    }
     if (
       dto.everyMinutes !== undefined &&
       dto.everyMinutes !== row.everyMinutes
     ) {
-      row.everyMinutes = dto.everyMinutes;
-      // Count from the last run, so shortening an overdue schedule runs it on the next check
-      const last = await em.findOne(
-        JobRun,
-        { jobKey: key, finishedAt: { $ne: null } },
-        { orderBy: { finishedAt: 'desc' } },
+      // One statement, so a run finishing meanwhile can't be overwritten with an older
+      // next run. Counts from the last run, so shortening an overdue schedule runs it on
+      // the next check. While it runs, finishing the run sets the next run instead
+      await em.execute(
+        `update "platform_job" set "every_minutes" = ?, "updated_at" = now(),
+          "next_run_at" = case when "running_since" is null
+            then coalesce((select max("finished_at") from "job_run" where "job_key" = ?), now())
+              + ? * interval '1 minute'
+            else "next_run_at" end
+          where "key" = ?`,
+        [dto.everyMinutes, key, dto.everyMinutes, key],
       );
-      const from = last?.finishedAt ?? new Date();
-      row.nextRunAt = new Date(from.getTime() + dto.everyMinutes * MINUTE_MS);
     }
-    await em.flush();
-    return this.toDto(em, job, row);
+    return this.toDto(job);
   }
 
   runNow(key: string, user: JwtPayload): Promise<JobRun> {
@@ -107,10 +118,10 @@ export class AdminJobsService {
   }
 
   private async toDto(
-    em: EntityManager,
     job: JobDefinition,
     row?: PlatformJob,
   ): Promise<PlatformJobDto> {
+    const em = this.em.fork();
     const current =
       row ?? (await em.findOneOrFail(PlatformJob, { key: job.key }));
     const lastRun = await em.findOne(

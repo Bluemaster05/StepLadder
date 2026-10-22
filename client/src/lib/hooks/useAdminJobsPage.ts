@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { listJobs, runJobNow, type PlatformJobDto } from '@/lib/api/admin-jobs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 
 export const ADMIN_JOBS_PATH = '/teacher/jobs';
 // While a job runs, check often so the page shows when it finishes
 export const RUNNING_POLL_MS = 3000;
 // Otherwise often enough to notice scheduled runs
 export const IDLE_POLL_MS = 60_000;
-
-const UNREACHABLE = 'Could not reach the server. Try again in a moment.';
 
 export function jobHref(key: string): string {
   return `${ADMIN_JOBS_PATH}/${encodeURIComponent(key)}`;
@@ -39,7 +38,7 @@ export function useAdminJobsPage() {
         }
       })
       .catch(() => {
-        if (!cancelled) setError(UNREACHABLE);
+        if (!cancelled) setError(SERVER_UNREACHABLE_MESSAGE);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -63,7 +62,7 @@ export function useAdminJobsPage() {
       const res = await runJobNow(key);
       setError(res.success ? null : res.error.message);
     } catch {
-      setError(UNREACHABLE);
+      setError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setStartingKey(null);
       setReloadToken((t) => t + 1);

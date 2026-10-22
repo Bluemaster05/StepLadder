@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { type EntityManager } from '@mikro-orm/postgresql';
 import { JobRunner, scheduledJobsEnabled } from './jobRunner.service';
 import { type JobDefinition } from './jobDefinition';
@@ -58,6 +58,19 @@ describe('JobRunner.tick', () => {
     await expect(runner.tick()).resolves.toBeUndefined();
     await runner.tick();
     expect(runDueJobs).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts nothing once shutdown begins', async () => {
+    process.env.SCHEDULED_JOBS = 'on';
+    const runner = new JobRunner(em, [job]);
+    const runDueJobs = vi.spyOn(runner, 'runDueJobs');
+    await runner.beforeApplicationShutdown();
+
+    await runner.tick();
+    expect(runDueJobs).not.toHaveBeenCalled();
+    await expect(
+      runner.runNow('probe', { id: 1, email: 'a@b.c', roles: [] }),
+    ).rejects.toThrow(ServiceUnavailableException);
   });
 
   it('finds jobs by key', () => {
