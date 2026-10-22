@@ -20,7 +20,12 @@ import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { Submission } from '../submissions/entities/submission.entity';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
-import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
+import {
+  hasAnyRole,
+  hasRole,
+  isAdminOnly,
+  Role,
+} from '../users/enums/role.enum';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import {
@@ -593,7 +598,7 @@ export class StepsService {
         role: CourseMembershipRole.STUDENT,
       })) > 0;
 
-    if (!isStudent && !hasRole(user, Role.PLATFORM_ADMIN)) {
+    if (!isStudent && !isAdminOnly(user)) {
       throw new ForbiddenException(`Only enrolled students can complete steps`);
     }
 

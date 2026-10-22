@@ -45,10 +45,7 @@ export function AppShell({
           : "student";
 
   // Dashboard route: Teachers -> /teacher/dashboard; Students & TAs -> /student/dashboard
-  const isTeacherUser =
-    pathname.startsWith("/teacher") ||
-    user.roles.includes("teacher") ||
-    user.roles.includes("platform_admin");
+  const isTeacherUser = pathname.startsWith("/teacher") || user.isStaff;
   const dashboardHref = isTeacherUser ? "/teacher/dashboard" : "/student/dashboard";
 
   // Breadcrumb segments & active course/assignment detection

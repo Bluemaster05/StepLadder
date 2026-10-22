@@ -11,7 +11,7 @@ import { Assignment } from './entities/assignment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { CoursesService } from '../courses/courses.service';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
-import { hasRole, Role } from '../users/enums/role.enum';
+import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
@@ -24,11 +24,6 @@ import {
   StudentAssignmentProgressResponseDto,
   StudentStepDetailDto,
 } from './dto/student-assignment-progress.dto';
-
-// Platform admins don't see course content. One who also teaches still sees their own courses.
-function isAdminOnly(user: JwtPayload): boolean {
-  return hasRole(user, Role.PLATFORM_ADMIN) && !hasRole(user, Role.TEACHER);
-}
 
 @Injectable()
 export class AssignmentsService {

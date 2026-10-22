@@ -494,6 +494,18 @@ describe('StepsService', () => {
       );
     });
 
+    it('does not let a teacher who is also an admin complete steps without being enrolled', async () => {
+      vi.spyOn(service, 'findOne').mockResolvedValue(readOnly());
+      const teacherAdmin: JwtPayload = {
+        id: 4,
+        email: 'ta@test.local',
+        roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+      };
+      await expect(service.completeStep(30, teacherAdmin)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
     it('treats a step with no submission type as read-only even when it is graded', async () => {
       vi.spyOn(service, 'findOne').mockResolvedValue(
         makeStep({ submissionType: noSubmission }),
