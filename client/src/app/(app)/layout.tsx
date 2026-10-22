@@ -19,6 +19,7 @@ export default function AppLayout({
       userCourses={userCourses}
       currentAssignmentInfo={currentAssignmentInfo}
       onLogout={onLogout}
+      appVersion={process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"}
     >
       {children}
     </AppShell>

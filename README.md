@@ -63,3 +63,25 @@ yarn next dev
 ---
 
 The app should now be running on `http://localhost:3000`.
+
+## Production
+
+Serve the client and API from one origin (e.g. nginx proxying `/api` to the API on `:4000` and everything else to Next.js on `:3000`) so the `SameSite=strict` cookies are sent.
+
+1. In `server/.env`, set `NODE_ENV=production`, `CORS_ORIGIN` to the site's origin, and `STORAGE_DIR` to an absolute path.
+2. Build the server and apply migrations (never `schema:fresh` or the seeders in production):
+
+   ```bash
+   cd server
+   yarn install && yarn build
+   yarn mikro-orm migration:up
+   ```
+
+3. Build the client. `NEXT_PUBLIC_API_URL` is inlined at build time: leave it empty for a same-origin `/api`, or set the API's origin.
+
+   ```bash
+   cd client
+   yarn install && NEXT_PUBLIC_API_URL= yarn build
+   ```
+
+4. Run the API (`yarn start:prod`), the grading worker (`yarn start:worker:prod`, needs access to the Docker socket) and the client (`yarn start`).

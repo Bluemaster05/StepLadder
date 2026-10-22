@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { stackOf } from '../logging/stackOf';
 import { promises as fs } from 'fs';
 import path from 'path';
 import dirExists from '../common/functions/dirExists';
@@ -8,13 +9,17 @@ import { moveUploadedFile } from '../common/uploads/moveUploadedFile';
 @Injectable()
 export class StepsGradingStorageService {
   private readonly basePath = getGradingFilesDir();
+  private readonly logger = new Logger(StepsGradingStorageService.name);
 
   async createBasePathIfNotExists() {
     if (!(await dirExists(this.basePath))) {
       try {
         await fs.mkdir(this.basePath, { recursive: true });
       } catch (err) {
-        console.error(`Error creating base path for grading files: ${err}`);
+        this.logger.error(
+          'Error creating base path for grading files',
+          stackOf(err),
+        );
       }
     }
   }

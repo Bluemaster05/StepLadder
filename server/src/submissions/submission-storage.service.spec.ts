@@ -1,4 +1,5 @@
 import { promises as fs } from 'fs';
+import { Logger } from '@nestjs/common';
 import os from 'os';
 import path from 'path';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -61,14 +62,15 @@ describe('SubmissionStorageService', () => {
 
   it('logs and carries on when the folder cannot be created', async () => {
     const error = vi
-      .spyOn(console, 'error')
+      .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
     vi.spyOn(fs, 'mkdir').mockRejectedValueOnce(new Error('EACCES'));
 
     await service.createBasePathIfNotExists();
 
     expect(error).toHaveBeenCalledWith(
-      expect.stringContaining('Error creating base path for submissions'),
+      'Error creating base path for submissions',
+      expect.stringContaining('EACCES'),
     );
   });
 });

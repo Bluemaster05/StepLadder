@@ -11,7 +11,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main",
+    "start:prod": "node dist/src/main",
     "start:worker": "nest start --path tsconfig.worker.json --entryFile src/worker",
     "start:worker:dev": "nest start --watch --path tsconfig.worker.json --entryFile src/worker",
     "start:worker:prod": "node dist/src/worker",
@@ -23,12 +23,15 @@
     "db:populate": "ts-node -r tsconfig-paths/register src/scripts/db-populate.ts",
     "db:seed": "mikro-orm seeder:run",
     "db:seed:fresh": "mikro-orm schema:fresh --seed --run",
+    "db:seed:base": "dotenv -v SEED_PROFILE=base -- mikro-orm seeder:run",
+    "db:seed:fresh:base": "dotenv -v SEED_PROFILE=base -- mikro-orm schema:fresh --seed --run",
     "db:seed:fresh:small": "dotenv -v SEED_PROFILE=small -- mikro-orm schema:fresh --seed --run",
     "db:seed:fresh:medium": "dotenv -v SEED_PROFILE=medium -- mikro-orm schema:fresh --seed --run",
     "db:seed:fresh:large": "dotenv -v SEED_PROFILE=large -- mikro-orm schema:fresh --seed --run",
     "seed:record": "ts-node -r tsconfig-paths/register src/scripts/record-seed-results.ts",
     "seed:zips": "ts-node -r tsconfig-paths/register src/scripts/build-seed-zips.ts",
     "create:teacher": "ts-node -r tsconfig-paths/register src/scripts/create-teacher.ts",
+    "create:admin": "ts-node -r tsconfig-paths/register src/scripts/create-admin.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "vitest --coverage --ui",
     "test:run": "vitest run",
@@ -112,7 +115,7 @@
     "preferTs": true,
     "configPaths": [
       "./src/mikro-orm.config.ts",
-      "./dist/mikro-orm.config.js"
+      "./dist/src/mikro-orm.config.js"
     ]
   },
   "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"

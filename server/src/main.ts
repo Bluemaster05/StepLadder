@@ -4,14 +4,21 @@ import helmet from 'helmet';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import { DbLogger } from './logging/dbLogger';
+import { LogSourceEnum } from './logging/enums/logSource.enum';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // Logs from startup are held until the database logger takes over
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.useLogger(new DbLogger(LogSourceEnum.API));
 
   app.use(cookieParser());
   app.use(helmet());
   app.enableCors({
-    origin: ['http://localhost:3000'],
+    // Comma-separated list of client origins allowed to send credentialed requests
+    origin: (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
+      .split(',')
+      .map((origin) => origin.trim()),
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     credentials: true,
   });
@@ -44,11 +51,14 @@ async function bootstrap() {
       'api-key',
     )
     .build();
-  const document = () => SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document, {
-    jsonDocumentUrl:
-      process.env.NODE_ENV === 'develop' ? '/api-json' : undefined,
-  });
+  // API docs are for development only; production doesn't publish them
+  if (process.env.NODE_ENV !== 'production') {
+    const document = () => SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api', app, document, {
+      jsonDocumentUrl:
+        process.env.NODE_ENV === 'develop' ? '/api-json' : undefined,
+    });
+  }
 
   await app.listen(process.env.PORT ?? 4000);
 }

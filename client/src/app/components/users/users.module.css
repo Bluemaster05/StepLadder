@@ -1,0 +1,80 @@
+/* Extras for the platform admin Users page; the layout reuses the course students page styles */
+
+/* Clears the sticky header when the pager scrolls back to the top */
+.scrollTarget {
+  scroll-margin-top: 64px;
+}
+
+.roleDotTeacher {
+  background-color: var(--color-role-teacher);
+}
+
+.roleDotAdmin {
+  background-color: var(--color-role-admin);
+}
+
+.roleList {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.youTag {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.message {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--color-grading-error);
+}
+
+.menuSectionLabel {
+  padding: 8px 16px 4px;
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--color-subtext);
+}
+
+/* The account type the user already has: shown in the menu, not clickable */
+.menuItemCurrent {
+  padding: 10px 16px;
+  font-size: 13px;
+  color: var(--color-subtext);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.menuItemDanger {
+  color: var(--color-grading-error);
+}
+
+.createFields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.createFields input,
+.createFields select {
+  width: 100%;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.pagerStatus {
+  font-size: 13px;
+  color: var(--color-subtext);
+}

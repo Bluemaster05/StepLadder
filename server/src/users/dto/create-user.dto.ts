@@ -1,0 +1,42 @@
+import { ApiProperty } from '@nestjs/swagger';
+import {
+  ArrayNotEmpty,
+  IsArray,
+  IsEmail,
+  IsEnum,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import { Role } from '../enums/role.enum';
+
+export class CreateUserDto {
+  @ApiProperty({
+    description: 'The email address of the new user',
+    example: 'user@example.com',
+  })
+  @MaxLength(255)
+  @IsEmail()
+  email!: string;
+
+  @ApiProperty({
+    description: 'The password of the new user (minimum 6 characters)',
+    example: 'password123',
+  })
+  @MinLength(6)
+  @IsString()
+  password!: string;
+
+  @ApiProperty({
+    description:
+      'The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.',
+    enum: Role,
+    enumName: 'Role',
+    isArray: true,
+    example: [Role.TEACHER],
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsEnum(Role, { each: true })
+  roles!: Role[];
+}

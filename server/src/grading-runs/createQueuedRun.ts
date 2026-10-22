@@ -4,6 +4,7 @@ import { Submission } from '../submissions/entities/submission.entity';
 import { User } from '../users/entities/user.entity';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from './enums/gradingRunTrigger.enum';
+import { currentLogContext } from '../logging/logContext';
 
 /**
  * Persist (without flushing) a new QUEUED run for `submission`, numbered after its
@@ -28,6 +29,8 @@ export async function createQueuedRun(
     status: GradingStatusEnum.QUEUED,
     queuedAt: new Date(),
     graderFileName: options.graderFileName ?? null,
+    // A worker retrying a crashed run keeps the request that queued it
+    requestId: currentLogContext()?.requestId ?? null,
     requestedBy: options.requestedByUserId
       ? em.getReference(User, options.requestedByUserId)
       : null,

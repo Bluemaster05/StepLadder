@@ -75,7 +75,7 @@ describe('StepsController (e2e)', () => {
     const teacher = em.create(User, {
       email: teacherEmail,
       hashedPassword: await argon2.hash(teacherPassword),
-      role: Role.TEACHER,
+      roles: [Role.TEACHER],
     });
 
     // Create a course for testing

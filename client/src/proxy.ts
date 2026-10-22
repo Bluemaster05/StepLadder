@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { isSignedInRoute, rolesForRoute, rolesFromAccessToken } from './lib/routeAccess';
 
 // Proxy middleware for handling requests before they reach the route handlers
 // Opt out system: We will protect all routes by default, and only allow access to those who explicitly opt out
 export default function proxy(request: NextRequest) {
   const unprotectedRoutes = ['/', '/login', '/register', '/create-account', '/not-found'];
+  const { pathname } = request.nextUrl;
 
-  if (unprotectedRoutes.includes(request.nextUrl.pathname)) {
+  if (unprotectedRoutes.includes(pathname)) {
     return NextResponse.next();
   }
 
@@ -16,18 +18,19 @@ export default function proxy(request: NextRequest) {
   const isAuthenticated = !!(accessToken || refreshToken);
 
   if (isAuthenticated) {
-    // Signed in — allow dashboard, courses, assignments, and role routes
-    if (
-      request.nextUrl.pathname.startsWith('/dashboard') ||
-      request.nextUrl.pathname.startsWith('/courses') ||
-      request.nextUrl.pathname.startsWith('/assignments') ||
-      request.nextUrl.pathname.startsWith('/teacher') ||
-      request.nextUrl.pathname.startsWith('/student') ||
-      request.nextUrl.pathname.startsWith('/ta')
-    ) {
-      return NextResponse.next();
+    if (!isSignedInRoute(pathname)) {
+      return NextResponse.redirect(new URL('/not-found', request.url));
     }
-    return NextResponse.redirect(new URL('/not-found', request.url));
+    // Role sections (/teacher, /student, /ta, admin pages) only open for their roles;
+    // an account with several roles may open a section any of them may.
+    // With only a refresh token the roles aren't known until the page refreshes the
+    // access token, so it is let through; the API checks the roles on every call.
+    const allowedRoles = rolesForRoute(pathname);
+    const roles = rolesFromAccessToken(accessToken);
+    if (allowedRoles && roles && !roles.some((role) => allowedRoles.includes(role))) {
+      return NextResponse.redirect(new URL('/not-found', request.url));
+    }
+    return NextResponse.next();
   }
 
   // Signed out — redirect to login

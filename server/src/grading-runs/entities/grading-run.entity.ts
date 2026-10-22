@@ -61,6 +61,10 @@ export class GradingRun {
   @Property({ nullable: true, type: 'text' })
   jobId?: string | null;
 
+  // X-Request-Id of the API request that queued it; logs from the run carry the same id
+  @Property({ nullable: true, type: 'text' })
+  requestId?: string | null;
+
   @Property({ type: 'datetime' })
   queuedAt: Date = new Date();
 

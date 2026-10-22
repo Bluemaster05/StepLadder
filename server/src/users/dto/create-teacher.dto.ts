@@ -1,4 +1,11 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEmail,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateTeacherDto {
@@ -17,4 +24,13 @@ export class CreateTeacherDto {
   @MinLength(6)
   @IsString()
   password!: string;
+
+  @ApiProperty({
+    description: 'Also make the new teacher a platform admin',
+    required: false,
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  platformAdmin?: boolean;
 }

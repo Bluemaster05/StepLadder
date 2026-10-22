@@ -73,7 +73,7 @@ describe('SubmissionsController (e2e)', () => {
     const teacher = em.create(User, {
       email: teacherEmail,
       hashedPassword: await argon2.hash(teacherPassword),
-      role: Role.TEACHER,
+      roles: [Role.TEACHER],
     });
 
     const course = em.create(Course, {
@@ -120,7 +120,7 @@ describe('SubmissionsController (e2e)', () => {
       title: 'Test Assignment',
       course,
       visableToStudents: true,
-      stepProgressionMode: StepProgressionModeEnum.FREE
+      stepProgressionMode: StepProgressionModeEnum.FREE,
     });
     em.persist(assignment);
     await em.flush();
@@ -264,7 +264,9 @@ describe('SubmissionsController (e2e)', () => {
 
   it('should report several statuses at once (GET /api/submissions/status?ids=)', async () => {
     const res = await agent
-      .get(`/api/submissions/status?ids=${submissionId},${fileSubmissionId},99999`)
+      .get(
+        `/api/submissions/status?ids=${submissionId},${fileSubmissionId},99999`,
+      )
       .expect(200);
 
     expect(res.body).toHaveLength(2);
@@ -425,8 +427,9 @@ describe('SubmissionsController (e2e)', () => {
       )
       .field(
         'submission_type_id',
-        (await em.findOne(SubmissionType, { type: SubmissionTypeEnum.PlainText }))!
-          .id,
+        (await em.findOne(SubmissionType, {
+          type: SubmissionTypeEnum.PlainText,
+        }))!.id,
       )
       .expect(201);
 
