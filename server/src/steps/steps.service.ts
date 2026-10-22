@@ -44,18 +44,59 @@ import {
   sanitizeStepHtml,
 } from '../common/functions/sanitizeHtml';
 
-/** Sanitizes the HTML page and checks the rich text is a TipTap doc. */
-function stepContent(dto: { step_html?: string; step_rich_text?: string }) {
-  if (dto.step_rich_text && !isRichTextDoc(dto.step_rich_text)) {
+/**
+ * Works out the step's content type and writes the instructions to the
+ * matching field, clearing the other one. HTML is sanitized and rich text
+ * must be a TipTap doc.
+ */
+function stepContent(
+  dto: {
+    content_type?: StepContentTypeEnum;
+    step_html?: string;
+    step_rich_text?: string;
+  },
+  current?: StepContentTypeEnum,
+) {
+  const sentHtml = dto.step_html !== undefined;
+  const sentRichText = dto.step_rich_text !== undefined;
+  // Without a content_type, a field sent on its own says which kind of step it is
+  const contentType =
+    dto.content_type ??
+    (sentHtml !== sentRichText
+      ? sentHtml
+        ? StepContentTypeEnum.HTML
+        : StepContentTypeEnum.RICH_TEXT
+      : (current ?? StepContentTypeEnum.RICH_TEXT));
+
+  if (contentType === StepContentTypeEnum.HTML) {
+    if (sentRichText) {
+      throw new BadRequestException(
+        'step_rich_text cannot be sent for an HTML step',
+      );
+    }
+    return {
+      contentType,
+      step_rich_text: null,
+      ...(dto.step_html !== undefined && {
+        step_html: sanitizeStepHtml(dto.step_html),
+      }),
+    };
+  }
+
+  if (sentHtml) {
+    throw new BadRequestException(
+      'step_html cannot be sent for a rich text step',
+    );
+  }
+  // An empty string clears the instructions
+  const richText = dto.step_rich_text || null;
+  if (richText !== null && !isRichTextDoc(richText)) {
     throw new BadRequestException('step_rich_text must be a TipTap document');
   }
   return {
-    ...(dto.step_html !== undefined && {
-      step_html: sanitizeStepHtml(dto.step_html),
-    }),
-    ...(dto.step_rich_text !== undefined && {
-      step_rich_text: dto.step_rich_text,
-    }),
+    contentType,
+    step_html: null,
+    ...(sentRichText && { step_rich_text: richText }),
   };
 }
 
@@ -163,7 +204,6 @@ export class StepsService {
       ...(createStepDto.max_upload_mb !== undefined && {
         maxUploadMb: createStepDto.max_upload_mb,
       }),
-      contentType: createStepDto.content_type ?? StepContentTypeEnum.RICH_TEXT,
       graderConfig,
     });
     this.em.persist(step);
@@ -335,7 +375,10 @@ export class StepsService {
       step_rich_text,
       ...scalarFields
     } = updateStepDto;
-    const content = stepContent({ step_html, step_rich_text });
+    const content = stepContent(
+      { content_type, step_html, step_rich_text },
+      step.contentType,
+    );
     await this.checkUploadLimit(max_upload_mb);
 
     if (grader_config_id !== undefined) {
@@ -360,9 +403,6 @@ export class StepsService {
       }),
       ...(unlocked_attempts !== undefined && {
         unlockedAttempts: unlocked_attempts,
-      }),
-      ...(content_type !== undefined && {
-        contentType: content_type,
       }),
       ...(max_upload_mb !== undefined && { maxUploadMb: max_upload_mb }),
     });

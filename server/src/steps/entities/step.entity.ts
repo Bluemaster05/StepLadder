@@ -32,11 +32,11 @@ export class Step {
 
   // Instructions are read from the field that matches contentType
   @Property({ type: 'text', nullable: true })
-  step_html?: string;
+  step_html?: string | null;
 
   /** Serialized TipTap document, used when contentType is RICH_TEXT. */
   @Property({ type: 'text', nullable: true })
-  step_rich_text?: string;
+  step_rich_text?: string | null;
 
   @Property()
   points!: number;

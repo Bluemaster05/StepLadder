@@ -1,18 +1,43 @@
-import DOMPurify from 'isomorphic-dompurify';
+import createDOMPurify, { type Config, type DOMPurify } from 'dompurify';
+import { JSDOM } from 'jsdom';
 
 const DOCTYPE_PATTERN = /^\s*<!doctype html[^>]*>/i;
 const DOCUMENT_PATTERN = /<(?:!doctype|html|head|body)[\s>]/i;
 const TAG_PATTERN = /<[a-z!/?]/i;
 
-// A <link> may only load a stylesheet; preload, prefetch and the rest lose their href.
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-  if (
-    node.nodeName === 'LINK' &&
-    node.getAttribute('rel')?.trim().toLowerCase() !== 'stylesheet'
-  ) {
-    node.removeAttribute('href');
+// A jsdom window keeps growing as it is used, so the purifier moves to a fresh one now and then
+const SANITIZES_PER_WINDOW = 500;
+
+const FEEDBACK_CONFIG: Config = {
+  USE_PROFILES: { html: true },
+  // Keeps a leading <style>, which the parser would otherwise drop
+  FORCE_BODY: true,
+  FORBID_TAGS: ['link', 'form'],
+};
+
+let window: JSDOM['window'] | undefined;
+let purifier: DOMPurify | undefined;
+let sanitizeCount = 0;
+
+function getPurifier(): DOMPurify {
+  if (!purifier || sanitizeCount >= SANITIZES_PER_WINDOW) {
+    window?.close();
+    window = new JSDOM('').window;
+    purifier = createDOMPurify(window);
+    // A <link> may only load a stylesheet; preload, prefetch and the rest lose their href.
+    purifier.addHook('afterSanitizeAttributes', (node) => {
+      if (
+        node.nodeName === 'LINK' &&
+        node.getAttribute('rel')?.trim().toLowerCase() !== 'stylesheet'
+      ) {
+        node.removeAttribute('href');
+      }
+    });
+    sanitizeCount = 0;
   }
-});
+  sanitizeCount++;
+  return purifier;
+}
 
 /**
  * Cleans a teacher's HTML step page. Styles, stylesheets and markup stay;
@@ -21,7 +46,7 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
  */
 export function sanitizeStepHtml(html: string): string {
   const wholeDocument = DOCUMENT_PATTERN.test(html);
-  const clean = DOMPurify.sanitize(html, {
+  const clean = getPurifier().sanitize(html, {
     WHOLE_DOCUMENT: wholeDocument,
     // Keeps a leading <style> in a fragment, which the parser would otherwise drop
     FORCE_BODY: !wholeDocument,
@@ -36,15 +61,35 @@ export function sanitizeStepHtml(html: string): string {
 
 /**
  * Cleans grading feedback, which may be HTML, plain text or a TipTap JSON doc.
- * Only HTML is touched: plain text and TipTap JSON are returned unchanged so
- * they aren't escaped. The page renders feedback inline, so <style> is not allowed.
+ * TipTap JSON and plain text are returned as written, so text like
+ * "Expected List<Integer>" or "a & b" isn't stripped or escaped.
  */
 export function sanitizeFeedbackHtml(feedback: string): string {
   if (isRichTextDoc(feedback) || !TAG_PATTERN.test(feedback)) return feedback;
-  return DOMPurify.sanitize(feedback, {
-    USE_PROFILES: { html: true },
-    FORBID_TAGS: ['style', 'link', 'form'],
+  const purifier = getPurifier();
+  const fragment = purifier.sanitize(feedback, {
+    ...FEEDBACK_CONFIG,
+    RETURN_DOM_FRAGMENT: true,
   });
+  if (!fragment.querySelector('*') && purifier.removed.every(isTextLikeTag)) {
+    return feedback;
+  }
+  return purifier.sanitize(feedback, FEEDBACK_CONFIG);
+}
+
+/**
+ * Whether a removed node is text that only looks like a tag, such as <Integer>
+ * or <module>: an element HTML doesn't know, with no event handlers.
+ */
+function isTextLikeTag(removed: DOMPurify['removed'][number]): boolean {
+  if (!('element' in removed)) return false;
+  const node = removed.element;
+  if (Object.prototype.toString.call(node) !== '[object HTMLUnknownElement]') {
+    return false;
+  }
+  return Array.from((node as Element).attributes).every(
+    (attribute) => !attribute.name.toLowerCase().startsWith('on'),
+  );
 }
 
 /** Whether a string is a serialized TipTap document. */

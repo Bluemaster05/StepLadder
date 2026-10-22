@@ -448,5 +448,47 @@ describe('StepsController (e2e)', () => {
         400,
       );
     });
+
+    it('treats a step sent with only step_html as an HTML step', async () => {
+      const res = await createManualStep({ step_html: '<p>Hi</p>' }, 201);
+      expect(res.body.contentType).toBe('HTML');
+      expect(res.body.step_html).toBe('<p>Hi</p>');
+    });
+
+    it('rejects a field that does not match content_type', async () => {
+      await createManualStep(
+        { content_type: 'HTML', step_rich_text: richText },
+        400,
+      );
+      await createManualStep(
+        { content_type: 'RICH_TEXT', step_html: '<p>Hi</p>' },
+        400,
+      );
+    });
+
+    it('clears the old field when a step changes content type', async () => {
+      const created = await createManualStep(
+        { content_type: 'HTML', step_html: '<p>Old</p>' },
+        201,
+      );
+      const csrfToken = await getCsrfToken(teacherAgent);
+      const res = await teacherAgent
+        .patch(`/api/steps/${created.body.id}`)
+        .set('X-CSRF-Token', csrfToken)
+        .field('content_type', 'RICH_TEXT')
+        .field('step_rich_text', richText)
+        .expect(200);
+      expect(res.body.contentType).toBe('RICH_TEXT');
+      expect(res.body.step_rich_text).toBe(richText);
+      expect(res.body.step_html ?? null).toBeNull();
+    });
+
+    it('stores empty rich text as no instructions', async () => {
+      const res = await createManualStep(
+        { content_type: 'RICH_TEXT', step_rich_text: '' },
+        201,
+      );
+      expect(res.body.step_rich_text ?? null).toBeNull();
+    });
   });
 });

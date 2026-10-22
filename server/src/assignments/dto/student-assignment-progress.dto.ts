@@ -90,14 +90,18 @@ export class StudentStepDetailDto {
   @ApiPropertyOptional({
     description:
       'HTML instructions for the step, used when contentType is HTML',
+    type: String,
+    nullable: true,
   })
-  step_html?: string;
+  step_html?: string | null;
 
   @ApiPropertyOptional({
     description:
       'Serialized TipTap instructions for the step, used when contentType is RICH_TEXT',
+    type: String,
+    nullable: true,
   })
-  step_rich_text?: string;
+  step_rich_text?: string | null;
 
   @ApiProperty({
     description: 'Completion criterion',

@@ -1487,9 +1487,9 @@ export interface components {
              */
             contentType?: "HTML" | "RICH_TEXT";
             /** @description HTML instructions for the step, used when contentType is HTML */
-            step_html?: string;
+            step_html?: string | null;
             /** @description Serialized TipTap instructions for the step, used when contentType is RICH_TEXT */
-            step_rich_text?: string;
+            step_rich_text?: string | null;
             /**
              * @description Completion criterion
              * @enum {string}
@@ -1738,12 +1738,12 @@ export interface components {
              * @description The HTML page for the step, used when contentType is HTML
              * @example <p>This is a sample step.</p>
              */
-            step_html?: string;
+            step_html?: string | null;
             /**
              * @description The serialized TipTap document for the step, used when contentType is RICH_TEXT
              * @example {"type":"doc","content":[]}
              */
-            step_rich_text?: string;
+            step_rich_text?: string | null;
             /**
              * @description The format of the step content (HTML or RICH_TEXT)
              * @example RICH_TEXT
