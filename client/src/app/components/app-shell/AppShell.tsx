@@ -44,9 +44,18 @@ export function AppShell({
           ? "teacher"
           : "student";
 
-  // Dashboard route: Teachers -> /teacher/dashboard; Students & TAs -> /student/dashboard
+  // Staff pages (grading runs, grader configs) are for teachers and platform admins
   const isTeacherUser = pathname.startsWith("/teacher") || user.isStaff;
-  const dashboardHref = isTeacherUser ? "/teacher/dashboard" : "/student/dashboard";
+  // Admins who don't teach have no courses: their own dashboard, and no Courses menu
+  const isAdminOnly =
+    user.roles.includes("platform_admin") && !user.roles.includes("teacher");
+  // Teachers (including teacher admins) -> /teacher/dashboard; admins -> /admin/dashboard;
+  // students & TAs -> /student/dashboard
+  const dashboardHref = isAdminOnly
+    ? "/admin/dashboard"
+    : isTeacherUser
+      ? "/teacher/dashboard"
+      : "/student/dashboard";
 
   // Breadcrumb segments & active course/assignment detection
   const isDashboard =
@@ -346,54 +355,56 @@ export function AppShell({
               Users
             </Link>
           )}
-          <div className={styles.coursesGroup}>
-            <button
-              type="button"
-              onClick={() => setCoursesExpanded(!coursesExpanded)}
-              className={`${styles.navItem} ${styles.navItemButton}`}
-              aria-expanded={coursesExpanded}
-            >
-              <span>Courses</span>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={`${styles.coursesArrow} ${coursesExpanded ? styles.coursesArrowExpanded : ""
-                  }`}
-                aria-hidden="true"
+          {!isAdminOnly && (
+            <div className={styles.coursesGroup}>
+              <button
+                type="button"
+                onClick={() => setCoursesExpanded(!coursesExpanded)}
+                className={`${styles.navItem} ${styles.navItemButton}`}
+                aria-expanded={coursesExpanded}
               >
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </button>
-            {coursesExpanded && (
-              <div className={styles.coursesSubList}>
-                {userCourses.length === 0 ? (
-                  <div className={styles.noCoursesItem}>No courses yet</div>
-                ) : (
-                  userCourses.map((course) => {
-                    const isActive = course.id === effectiveCourseId;
-                    const courseRole = course.role || roleFromPath;
-                    return (
-                      <Link
-                        key={course.id}
-                        href={`/${courseRole}/courses/${course.id}`}
-                        onClick={() => setMobileOpen(false)}
-                        className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""
-                          }`}
-                      >
-                        {course.title}
-                      </Link>
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
+                <span>Courses</span>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={`${styles.coursesArrow} ${coursesExpanded ? styles.coursesArrowExpanded : ""
+                    }`}
+                  aria-hidden="true"
+                >
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+              {coursesExpanded && (
+                <div className={styles.coursesSubList}>
+                  {userCourses.length === 0 ? (
+                    <div className={styles.noCoursesItem}>No courses yet</div>
+                  ) : (
+                    userCourses.map((course) => {
+                      const isActive = course.id === effectiveCourseId;
+                      const courseRole = course.role || roleFromPath;
+                      return (
+                        <Link
+                          key={course.id}
+                          href={`/${courseRole}/courses/${course.id}`}
+                          onClick={() => setMobileOpen(false)}
+                          className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""
+                            }`}
+                        >
+                          {course.title}
+                        </Link>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </nav>
 
         {/* Sidebar Footer per Section 9 */}
