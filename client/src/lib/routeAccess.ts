@@ -7,11 +7,16 @@ const ACCOUNT_ROLES: AccountRole[] = ['STUDENT', 'TEACHER', 'PLATFORM_ADMIN'];
  * Which account roles may open each section, most specific first. Teachers only ever see
  * courses they teach, and only student accounts can be a student or TA in a course, so
  * /student and /ta are for student accounts; the API still checks the course role.
+ * Platform admins have no courses, so the teacher dashboard and course pages are for
+ * teachers; an admin who also teaches matches through TEACHER.
  */
 const ROUTE_ROLES: { prefix: string; roles: AccountRole[] }[] = [
   { prefix: '/teacher/logs', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/users', roles: ['PLATFORM_ADMIN'] },
+  { prefix: '/teacher/dashboard', roles: ['TEACHER'] },
+  { prefix: '/teacher/courses', roles: ['TEACHER'] },
   { prefix: '/teacher', roles: ['TEACHER', 'PLATFORM_ADMIN'] },
+  { prefix: '/admin', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/student', roles: ['STUDENT'] },
   { prefix: '/ta', roles: ['STUDENT'] },
 ];
@@ -19,6 +24,16 @@ const ROUTE_ROLES: { prefix: string; roles: AccountRole[] }[] = [
 /** Whether the account can use the teacher pages: teachers and platform admins. */
 export function isStaffAccount(roles: readonly string[]): boolean {
   return roles.includes('TEACHER') || roles.includes('PLATFORM_ADMIN');
+}
+
+/**
+ * Where "Dashboard" goes for an account. A teacher who is also an admin gets the teacher
+ * one; an admin who doesn't teach has no courses, so gets the admin one.
+ */
+export function dashboardPathFor(roles: readonly string[]): string {
+  if (roles.includes('TEACHER')) return '/teacher/dashboard';
+  if (roles.includes('PLATFORM_ADMIN')) return '/admin/dashboard';
+  return '/student/dashboard';
 }
 
 /** Sections any signed-in user can open; these pages work out the role themselves. */
