@@ -39,6 +39,26 @@ import { StepContentTypeEnum } from './enums/stepContentType.enum';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
+import {
+  isRichTextDoc,
+  sanitizeStepHtml,
+} from '../common/functions/sanitizeHtml';
+
+/** Sanitizes the HTML page and checks the rich text is a TipTap doc. */
+function stepContent(dto: { step_html?: string; step_rich_text?: string }) {
+  if (dto.step_rich_text && !isRichTextDoc(dto.step_rich_text)) {
+    throw new BadRequestException('step_rich_text must be a TipTap document');
+  }
+  return {
+    ...(dto.step_html !== undefined && {
+      step_html: sanitizeStepHtml(dto.step_html),
+    }),
+    ...(dto.step_rich_text !== undefined && {
+      step_rich_text: dto.step_rich_text,
+    }),
+  };
+}
+
 @Injectable()
 export class StepsService {
   constructor(
@@ -83,8 +103,12 @@ export class StepsService {
     } else {
       const allSubmissionTypes = await this.submissionTypesService.findAll();
       submissionType =
-        allSubmissionTypes.find((s) => s.type === SubmissionTypeEnum.FileUpload) ??
-        allSubmissionTypes.find((s) => s.type === SubmissionTypeEnum.RichText) ??
+        allSubmissionTypes.find(
+          (s) => s.type === SubmissionTypeEnum.FileUpload,
+        ) ??
+        allSubmissionTypes.find(
+          (s) => s.type === SubmissionTypeEnum.RichText,
+        ) ??
         allSubmissionTypes[0];
     }
 
@@ -103,7 +127,8 @@ export class StepsService {
 
     // Only the course teacher's configs (or the default) can be used
     const graderConfig =
-      createStepDto.grader_config_id !== undefined && createStepDto.grader_config_id !== null
+      createStepDto.grader_config_id !== undefined &&
+      createStepDto.grader_config_id !== null
         ? await this.graderConfigsService.resolveForStep(
             createStepDto.grader_config_id,
             assignment.course.teacher.id,
@@ -123,7 +148,7 @@ export class StepsService {
     const step = this.em.create(Step, {
       title: createStepDto.title?.trim() || `Step ${order}`,
       isDraft,
-      step_html: createStepDto.step_html,
+      ...stepContent(createStepDto),
       points: createStepDto.points ?? 10,
       gradingType,
       submissionType,
@@ -254,7 +279,9 @@ export class StepsService {
     const step = await this.findOne(id, user);
 
     const willBeDraft =
-      updateStepDto.is_draft !== undefined ? updateStepDto.is_draft : step.isDraft;
+      updateStepDto.is_draft !== undefined
+        ? updateStepDto.is_draft
+        : step.isDraft;
 
     let targetGradingType = step.gradingType;
     if (updateStepDto.grading_type_id) {
@@ -270,9 +297,7 @@ export class StepsService {
       !file &&
       !step.gradingFileName
     ) {
-      throw new ConflictException(
-        `Autograde steps require an autograde file`,
-      );
+      throw new ConflictException(`Autograde steps require an autograde file`);
     }
     if (targetGradingType.type !== GradingTypeEnum.AUTOGRADE && file) {
       throw new ConflictException(
@@ -306,8 +331,11 @@ export class StepsService {
       file: _file,
       grader_config_id,
       max_upload_mb,
+      step_html,
+      step_rich_text,
       ...scalarFields
     } = updateStepDto;
+    const content = stepContent({ step_html, step_rich_text });
     await this.checkUploadLimit(max_upload_mb);
 
     if (grader_config_id !== undefined) {
@@ -320,8 +348,13 @@ export class StepsService {
     }
     wrap(step).assign({
       ...scalarFields,
-      ...(updateStepDto.title !== undefined && { title: updateStepDto.title?.trim() }),
-      ...(updateStepDto.is_draft !== undefined && { isDraft: updateStepDto.is_draft }),
+      ...content,
+      ...(updateStepDto.title !== undefined && {
+        title: updateStepDto.title?.trim(),
+      }),
+      ...(updateStepDto.is_draft !== undefined && {
+        isDraft: updateStepDto.is_draft,
+      }),
       ...(completion_criterion !== undefined && {
         completionCriterion: completion_criterion,
       }),
@@ -453,7 +486,10 @@ export class StepsService {
       const isUnlocked =
         assignment.stepProgressionMode === StepProgressionModeEnum.FREE ||
         i === 0 ||
-        Boolean(progressEntries[i - 1]?.isUnlocked && progressEntries[i - 1]?.isComplete);
+        Boolean(
+          progressEntries[i - 1]?.isUnlocked &&
+          progressEntries[i - 1]?.isComplete,
+        );
 
       if (!isComplete) {
         allComplete = false;

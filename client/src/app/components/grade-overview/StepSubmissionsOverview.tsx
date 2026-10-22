@@ -1,5 +1,6 @@
 'use client';
 
+import DOMPurify from 'dompurify';
 import { RichTextViewer } from '@/app/components/rich-text';
 import { SubmissionContentDisplay } from '@/app/components/grading/SubmissionContentDisplay';
 import { GRADING_STATUS_LABELS } from '@/app/components/grading-status';
@@ -59,8 +60,13 @@ function FeedbackCommentsDisplay({ content }: { content: string }) {
 
   // If content contains HTML tags (e.g., <p>, <div>, <br>, <strong>, etc.)
   const hasHtml = /<[a-z][\s\S]*>/i.test(trimmed);
-  if (hasHtml) {
-    return <div dangerouslySetInnerHTML={{ __html: trimmed }} />;
+  // Feedback is rendered inline, so it is cleaned again here (it isn't in an iframe)
+  if (hasHtml && DOMPurify.isSupported) {
+    const clean = DOMPurify.sanitize(trimmed, {
+      USE_PROFILES: { html: true },
+      FORBID_TAGS: ['style', 'link', 'form'],
+    });
+    return <div dangerouslySetInnerHTML={{ __html: clean }} />;
   }
 
   // Plain text (with line breaks preserved)

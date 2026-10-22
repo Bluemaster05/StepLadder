@@ -268,7 +268,9 @@ export class SeedBuilder {
       assignment,
       order,
       points: input.points,
-      step_html: input.richText ? tiptap(input.html) : input.html,
+      ...(input.richText
+        ? { step_rich_text: tiptap(input.html) }
+        : { step_html: input.html }),
       contentType: input.richText
         ? StepContentTypeEnum.RICH_TEXT
         : StepContentTypeEnum.HTML,

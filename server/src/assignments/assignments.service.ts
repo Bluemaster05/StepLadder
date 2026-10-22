@@ -432,7 +432,9 @@ export class AssignmentsService {
         order: step.order,
         points: step.points,
         max_attempts: step.max_attempts,
+        contentType: step.contentType,
         step_html: step.step_html,
+        step_rich_text: step.step_rich_text,
         completionCriterion: step.completionCriterion,
         unlockedAttempts: step.unlockedAttempts,
         gradingType: {

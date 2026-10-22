@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { StepCompletionCriterionEnum } from '../../steps/enums/stepCompletionCriterion.enum';
+import { StepContentTypeEnum } from '../../steps/enums/stepContentType.enum';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
 import { GradingTypeResponseDto } from '../../grading-type/dto/grading-type-response.dto';
 import { SubmissionTypeResponseDto } from '../../submission-type/dto/submission-type-response.dto';
@@ -72,13 +73,31 @@ export class StudentStepDetailDto {
   @ApiProperty({ description: 'Points for this step', example: 10 })
   points!: number;
 
-  @ApiPropertyOptional({ description: 'Max attempts allowed (null if unlimited)', example: 5, type: Number, nullable: true })
+  @ApiPropertyOptional({
+    description: 'Max attempts allowed (null if unlimited)',
+    example: 5,
+    type: Number,
+    nullable: true,
+  })
   max_attempts?: number | null;
 
   @ApiPropertyOptional({
-    description: 'HTML content or instructions for the step',
+    description: 'Which field holds the instructions (HTML or RICH_TEXT)',
+    enum: StepContentTypeEnum,
+  })
+  contentType?: StepContentTypeEnum;
+
+  @ApiPropertyOptional({
+    description:
+      'HTML instructions for the step, used when contentType is HTML',
   })
   step_html?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Serialized TipTap instructions for the step, used when contentType is RICH_TEXT',
+  })
+  step_rich_text?: string;
 
   @ApiProperty({
     description: 'Completion criterion',

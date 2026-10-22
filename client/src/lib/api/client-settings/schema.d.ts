@@ -1481,8 +1481,15 @@ export interface components {
              * @example 5
              */
             max_attempts?: number | null;
-            /** @description HTML content or instructions for the step */
+            /**
+             * @description Which field holds the instructions (HTML or RICH_TEXT)
+             * @enum {string}
+             */
+            contentType?: "HTML" | "RICH_TEXT";
+            /** @description HTML instructions for the step, used when contentType is HTML */
             step_html?: string;
+            /** @description Serialized TipTap instructions for the step, used when contentType is RICH_TEXT */
+            step_rich_text?: string;
             /**
              * @description Completion criterion
              * @enum {string}
@@ -1627,12 +1634,22 @@ export interface components {
              * @description The title of the step
              * @example Step 1: Introduction
              */
-            title: string;
+            title?: string;
             /**
-             * @description The HTML or Rich Text content of the step
+             * @description Whether this step is saved as a draft
+             * @example false
+             */
+            is_draft?: boolean;
+            /**
+             * @description The HTML page for the step, used when content_type is HTML. Scripts and other unsafe markup are removed.
              * @example <p>This is the introduction step.</p>
              */
             step_html?: string;
+            /**
+             * @description The serialized TipTap document for the step, used when content_type is RICH_TEXT
+             * @example {"type":"doc","content":[]}
+             */
+            step_rich_text?: string;
             /**
              * @description The content format of the step (HTML or RICH_TEXT)
              * @example RICH_TEXT
@@ -1643,7 +1660,7 @@ export interface components {
              * @description The points for the step
              * @example 10
              */
-            points: number;
+            points?: number;
             /**
              * @description The maximum number of attempts for the step (null or omitted for unlimited)
              * @example 3
@@ -1684,12 +1701,12 @@ export interface components {
              * @description The ID of the submission type for the step
              * @example 1
              */
-            submission_type_id: number;
+            submission_type_id?: number;
             /**
              * @description The ID of the grading type for the step
              * @example 1
              */
-            grading_type_id: number;
+            grading_type_id?: number;
             /**
              * @description The ID of the assignment for the step
              * @example 1
@@ -1708,10 +1725,25 @@ export interface components {
              */
             id: number;
             /**
-             * @description The HTML or Rich Text content of the step
+             * @description The title of the step
+             * @example Step 1: Introduction
+             */
+            title?: string;
+            /**
+             * @description Whether the step is saved as a draft
+             * @example false
+             */
+            isDraft: boolean;
+            /**
+             * @description The HTML page for the step, used when contentType is HTML
              * @example <p>This is a sample step.</p>
              */
             step_html?: string;
+            /**
+             * @description The serialized TipTap document for the step, used when contentType is RICH_TEXT
+             * @example {"type":"doc","content":[]}
+             */
+            step_rich_text?: string;
             /**
              * @description The format of the step content (HTML or RICH_TEXT)
              * @example RICH_TEXT
@@ -1781,10 +1813,20 @@ export interface components {
              */
             title?: string;
             /**
-             * @description The HTML or Rich Text content of the step
+             * @description Whether this step is saved as a draft
+             * @example false
+             */
+            is_draft?: boolean;
+            /**
+             * @description The HTML page for the step, used when content_type is HTML. Scripts and other unsafe markup are removed.
              * @example <p>This is the introduction step.</p>
              */
             step_html?: string;
+            /**
+             * @description The serialized TipTap document for the step, used when content_type is RICH_TEXT
+             * @example {"type":"doc","content":[]}
+             */
+            step_rich_text?: string;
             /**
              * @description The content format of the step (HTML or RICH_TEXT)
              * @example RICH_TEXT
