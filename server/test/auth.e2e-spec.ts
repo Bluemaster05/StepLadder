@@ -58,7 +58,7 @@ describe('AuthController (e2e)', () => {
 
     return request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201)
       .expect((res) => {
         expect(res.body).toEqual(
@@ -74,7 +74,12 @@ describe('AuthController (e2e)', () => {
   it('rejects invalid register payloads (POST /api/auth/register)', () => {
     return request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ email: 'not-an-email', password: '123' })
+      .send({
+        email: 'not-an-email',
+        password: '123',
+        firstName: 'Test',
+        lastName: 'User',
+      })
       .expect(400)
       .expect((res) => {
         expect(res.body.message).toEqual(
@@ -93,12 +98,12 @@ describe('AuthController (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
 
     await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(409);
   });
 
@@ -107,7 +112,7 @@ describe('AuthController (e2e)', () => {
 
     return request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201)
       .then(() =>
         request(app.getHttpServer())
@@ -137,7 +142,7 @@ describe('AuthController (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
 
     await request(app.getHttpServer())
@@ -152,7 +157,7 @@ describe('AuthController (e2e)', () => {
 
     await agent
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
     await agent.post('/api/auth/login').send({ email, password }).expect(201);
 
@@ -176,7 +181,7 @@ describe('AuthController (e2e)', () => {
     const email = buildEmail();
     const loginRes = await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201)
       .then(() =>
         request(app.getHttpServer())
@@ -210,7 +215,7 @@ describe('AuthController (e2e)', () => {
 
     await agent
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
     await agent.post('/api/auth/login').send({ email, password }).expect(201);
     const csrfToken = await getCsrfToken(agent);
@@ -245,7 +250,7 @@ describe('AuthController (e2e)', () => {
 
     await agent
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
     await agent.post('/api/auth/login').send({ email, password }).expect(201);
     const csrfToken = await getCsrfToken(agent);

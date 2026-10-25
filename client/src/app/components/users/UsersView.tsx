@@ -159,7 +159,7 @@ export function UsersView({
             <input
               type="text"
               className={studentStyles.searchInput}
-              placeholder="Search users by email..."
+              placeholder="Search users by name or email..."
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
             />
@@ -252,7 +252,7 @@ export function UsersView({
                       setMenuPosition({ top: rect.bottom + 6, left: Math.max(leftPos, 16) });
                     }
                   }}
-                  aria-label={`Options for ${user.email}`}
+                  aria-label={`Options for ${user.name}`}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                     <circle cx="12" cy="5" r="2" />
@@ -331,6 +331,18 @@ export function UsersView({
               </button>
             );
           })}
+
+          <div className={styles.menuSectionLabel}>Profile</div>
+          <button
+            type="button"
+            className={studentStyles.menuItem}
+            onClick={() => {
+              closeMenu();
+              onEditUser(activeUser, "name");
+            }}
+          >
+            Change name
+          </button>
 
           <div className={styles.menuSectionLabel}>Sign-in</div>
           {(["email", "password"] as const).map((mode) => (

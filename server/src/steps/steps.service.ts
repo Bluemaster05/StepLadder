@@ -19,6 +19,7 @@ import { AssignmentsService } from '../assignments/assignments.service';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { Submission } from '../submissions/entities/submission.entity';
+import { gradedBySummary } from '../submissions/dto/submission-response.dto';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import {
   hasAnyRole,
@@ -486,9 +487,7 @@ export class StepsService {
           grade: sub.grade ?? null,
           content: sub.content ?? null,
           feedbackHtml: sub.feedback_html ?? null,
-          gradedBy: sub.gradedBy
-            ? { id: sub.gradedBy.id, email: sub.gradedBy.email }
-            : null,
+          gradedBy: sub.gradedBy ? gradedBySummary(sub.gradedBy) : null,
         };
       });
 

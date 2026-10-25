@@ -378,7 +378,7 @@ export function GradingRunsView({
             <input
               type="search"
               className={styles.input}
-              placeholder="Search by email"
+              placeholder="Search by name or email"
               value={studentDraft}
               onChange={(e) => setStudentDraft(e.target.value)}
             />
@@ -499,9 +499,10 @@ export function GradingRunsView({
                       </td>
                       <td>
                         <span className={styles.cellMain}>
-                          {run.studentEmail}
+                          {run.studentName || run.studentEmail}
                           {run.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
                         </span>
+                        {run.studentName && <span className={styles.cellSub}>{run.studentEmail}</span>}
                       </td>
                       <td>
                         <span className={styles.cellMain}>Step {run.stepOrder}</span>

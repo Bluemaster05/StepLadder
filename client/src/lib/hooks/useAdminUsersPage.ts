@@ -131,7 +131,7 @@ export function useAdminUsersPage() {
       );
     } else {
       setMessage(
-        `Couldn't make ${user.email} a ${accountTypeLabel(type).toLowerCase()}: ${
+        `Couldn't make ${user.name} a ${accountTypeLabel(type).toLowerCase()}: ${
           res.error?.message ?? 'unknown error'
         }`
       );
@@ -148,7 +148,7 @@ export function useAdminUsersPage() {
     if (res.success) {
       setReloadToken((n) => n + 1);
     } else {
-      setMessage(`Couldn't delete ${user.email}: ${res.error?.message ?? 'unknown error'}`);
+      setMessage(`Couldn't delete ${user.name}: ${res.error?.message ?? 'unknown error'}`);
     }
   }, []);
 
@@ -166,7 +166,7 @@ export function useAdminUsersPage() {
 
   const onCloseEdit = useCallback(() => setEditing(null), []);
 
-  // The row stays where it is, even if a new email would sort it elsewhere, until the next load
+  // The row stays where it is, even if a new name would sort it elsewhere, until the next load
   const onUserEdited = useCallback((saved: UserResponseDto, mode: EditUserMode) => {
     setEditing(null);
     const updated = toUserItem(saved, null);
@@ -175,9 +175,11 @@ export function useAdminUsersPage() {
         prev && { ...prev, users: prev.users.map((u) => (u.id === updated.id ? updated : u)) }
     );
     setNotice(
-      mode === 'email'
-        ? `Changed the email to ${updated.email}.`
-        : `Changed the password for ${updated.email}.`
+      mode === 'name'
+        ? `Changed the name to ${updated.name}.`
+        : mode === 'email'
+          ? `Changed the email for ${updated.name} to ${updated.email}.`
+          : `Changed the password for ${updated.name}.`
     );
   }, []);
 

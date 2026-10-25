@@ -19,6 +19,8 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Step } from '../steps/entities/step.entity';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { Solution } from '../submissions/entities/solution.entity';
+import { byName } from '../users/entities/user.entity';
+import { gradedBySummary } from '../submissions/dto/submission-response.dto';
 import { AssignmentStudentBreakdownDto } from './dto/assignment-student-breakdown.dto';
 import {
   StudentAssignmentProgressResponseDto,
@@ -220,7 +222,7 @@ export class AssignmentsService {
         course: { id: assignment.course.id },
         role: CourseMembershipRole.STUDENT,
       },
-      { populate: ['user'], orderBy: { user: { email: 'ASC' } } },
+      { populate: ['user'], orderBy: byName().map((key) => ({ user: key })) },
     );
 
     const stepIds = steps.map((s) => s.id);
@@ -304,6 +306,8 @@ export class AssignmentsService {
         student: {
           id: m.user.id,
           email: m.user.email,
+          firstName: m.user.firstName,
+          lastName: m.user.lastName,
           role: m.role,
         },
         completedSteps,
@@ -458,9 +462,7 @@ export class AssignmentsService {
           feedback_html: sub.feedback_html,
           status: sub.status,
           gradingError: sub.gradingError,
-          gradedBy: sub.gradedBy
-            ? { id: sub.gradedBy.id, email: sub.gradedBy.email }
-            : null,
+          gradedBy: sub.gradedBy ? gradedBySummary(sub.gradedBy) : null,
           createdAt: sub.createdAt!,
           updatedAt: sub.updatedAt!,
         })),
@@ -480,6 +482,8 @@ export class AssignmentsService {
       student: {
         id: studentMembership.user.id,
         email: studentMembership.user.email,
+        firstName: studentMembership.user.firstName,
+        lastName: studentMembership.user.lastName,
         role: studentMembership.role,
       },
       assignmentId: assignment.id,

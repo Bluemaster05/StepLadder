@@ -1,16 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getProfile } from "@/lib/api/auth.api";
 import { getCourses } from "@/lib/api/courses.api";
 import { getAssignments } from "@/lib/api/assignments.api";
 import { getSubmissions } from "@/lib/api/submissions.api";
 import {
   DashboardView,
-  DEFAULT_USER_NAME,
   createPlaceholderInProgress,
   createPlaceholderRecentSubmission,
-  formatUserName,
   toCourseItem,
   toInProgressAssignment,
   toRecentSubmission,
@@ -18,11 +15,12 @@ import {
   type InProgressAssignment,
   type RecentSubmission,
 } from "@/app/components/dashboard";
+import { useGreetingName } from "@/lib/hooks/useGreetingName";
 
 const ROLE = "student";
 
 export default function StudentDashboardPage() {
-  const [userName, setUserName] = useState<string>(DEFAULT_USER_NAME);
+  const userName = useGreetingName();
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [inProgress, setInProgress] = useState<InProgressAssignment | null>(
     createPlaceholderInProgress(ROLE)
@@ -33,15 +31,7 @@ export default function StudentDashboardPage() {
 
   useEffect(() => {
     async function loadStudentDashboardData() {
-      // 1. Load User Profile
-      try {
-        const profileRes = await getProfile();
-        if (profileRes.success && profileRes.data) {
-          setUserName(formatUserName(profileRes.data.email));
-        }
-      } catch {}
-
-      // 2. Load Courses
+      // 1. Load Courses
       let loadedCourses: CourseItem[] = [];
       try {
         const coursesRes = await getCourses();
@@ -55,7 +45,7 @@ export default function StudentDashboardPage() {
         setCourses([]);
       }
 
-      // 3. Load In-Progress Assignments
+      // 2. Load In-Progress Assignments
       try {
         const assignmentsRes = await getAssignments();
         if (
@@ -73,7 +63,7 @@ export default function StudentDashboardPage() {
         setInProgress(null);
       }
 
-      // 4. Load Recent Submissions
+      // 3. Load Recent Submissions
       try {
         const submissionsRes = await getSubmissions();
         if (

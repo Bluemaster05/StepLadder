@@ -12,6 +12,7 @@ import type {
   StudentStepProgressItem,
 } from './types';
 import styles from './GradeOverviewView.module.css';
+import { formatUserName } from '@/lib/userName';
 
 export interface StepSubmissionsOverviewProps {
   step: StudentStepProgressItem;
@@ -181,7 +182,7 @@ export function StepSubmissionsOverview({
               {/* Grader info notice */}
               {!isReadOnly && isManualCheckoff && sub.gradedBy && (
                 <div className={styles.gradedByNotice}>
-                  Graded by <strong>{sub.gradedBy.email.split('@')[0]}</strong>
+                  Graded by <strong>{formatUserName(sub.gradedBy, 'Instructor')}</strong>
                 </div>
               )}
             </div>

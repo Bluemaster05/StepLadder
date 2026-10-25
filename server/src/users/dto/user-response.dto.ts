@@ -13,6 +13,17 @@ export class UserResponseDto {
   })
   email!: string;
   @ApiProperty({
+    description: 'The first name of the user',
+    example: 'Ada',
+  })
+  firstName!: string;
+  @ApiProperty({
+    description:
+      'The last name of the user. Empty for accounts made before names were stored.',
+    example: 'Lovelace',
+  })
+  lastName!: string;
+  @ApiProperty({
     description:
       'The account roles. A teacher may also be a platform admin; otherwise there is one role.',
     enum: Role,

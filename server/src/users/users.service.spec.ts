@@ -63,13 +63,21 @@ describe('UsersService', () => {
     expect(service).toBeDefined();
   });
 
+  const newUser = (email: string, roles: Role[]) => ({
+    email,
+    password: 'secret123',
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    roles,
+  });
+
   describe('create', () => {
     it('hashes the password, persists and returns the new user', async () => {
       em.findOne.mockResolvedValue(null);
 
-      const result = await service.create('new@example.com', 'secret123', [
-        Role.STUDENT,
-      ]);
+      const result = await service.create(
+        newUser('new@example.com', [Role.STUDENT]),
+      );
 
       expect(argon2.hash).toHaveBeenCalledWith('secret123');
       expect(em.findOne).toHaveBeenCalledWith(User, {
@@ -77,6 +85,8 @@ describe('UsersService', () => {
       });
       expect(em.create).toHaveBeenCalledWith(User, {
         email: 'new@example.com',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
         roles: [Role.STUDENT],
         hashedPassword: 'hashed-pw',
       });
@@ -84,13 +94,15 @@ describe('UsersService', () => {
       expect(em.flush).toHaveBeenCalledTimes(1);
       expect(result).toEqual({
         email: 'new@example.com',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
         roles: [Role.STUDENT],
         hashedPassword: 'hashed-pw',
       });
     });
 
     it('never stores the plain-text password', async () => {
-      await service.create('new@example.com', 'secret123', [Role.STUDENT]);
+      await service.create(newUser('new@example.com', [Role.STUDENT]));
       expect(JSON.stringify(em.create.mock.calls)).not.toContain('secret123');
     });
 
@@ -98,7 +110,7 @@ describe('UsersService', () => {
       em.findOne.mockResolvedValue(makeUser({ email: 'dup@example.com' }));
 
       await expect(
-        service.create('dup@example.com', 'secret123', [Role.STUDENT]),
+        service.create(newUser('dup@example.com', [Role.STUDENT])),
       ).rejects.toThrow(
         new ConflictException('User with email dup@example.com already exists'),
       );
@@ -112,7 +124,7 @@ describe('UsersService', () => {
         new UniqueConstraintViolationException(new Error('duplicate key')),
       );
       await expect(
-        service.create('race@example.com', 'secret123', [Role.STUDENT]),
+        service.create(newUser('race@example.com', [Role.STUDENT])),
       ).rejects.toThrow(
         new ConflictException(
           'User with email race@example.com already exists',
@@ -123,16 +135,15 @@ describe('UsersService', () => {
     it('propagates flush errors', async () => {
       em.flush.mockRejectedValue(new Error('db down'));
       await expect(
-        service.create('new@example.com', 'secret123', [Role.STUDENT]),
+        service.create(newUser('new@example.com', [Role.STUDENT])),
       ).rejects.toThrow('db down');
     });
 
     it('refuses any role combination other than teacher and admin', async () => {
       await expect(
-        service.create('new@example.com', 'secret123', [
-          Role.STUDENT,
-          Role.PLATFORM_ADMIN,
-        ]),
+        service.create(
+          newUser('new@example.com', [Role.STUDENT, Role.PLATFORM_ADMIN]),
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(em.create).not.toHaveBeenCalled();
     });
@@ -143,10 +154,14 @@ describe('UsersService', () => {
       const result = await service.createTeacher({
         email: 't@example.com',
         password: 'secret123',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
       });
 
       expect(em.create).toHaveBeenCalledWith(User, {
         email: 't@example.com',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
         roles: [Role.TEACHER],
         hashedPassword: 'hashed-pw',
       });
@@ -157,6 +172,8 @@ describe('UsersService', () => {
       await service.createTeacher({
         email: 't@example.com',
         password: 'secret123',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
         platformAdmin: true,
       });
 
@@ -171,7 +188,12 @@ describe('UsersService', () => {
     it('throws Conflict when the teacher email is taken', async () => {
       em.findOne.mockResolvedValue(makeUser());
       await expect(
-        service.createTeacher({ email: 'student@example.com', password: 'x' }),
+        service.createTeacher({
+          email: 'student@example.com',
+          password: 'x',
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+        }),
       ).rejects.toThrow(ConflictException);
     });
   });
@@ -182,8 +204,9 @@ describe('UsersService', () => {
       em.findAll.mockResolvedValue(users);
 
       await expect(service.findAll()).resolves.toBe(users);
+      // Last name (or first, when there is none) is a raw key; first name and email break ties
       expect(em.findAll).toHaveBeenCalledWith(User, {
-        orderBy: { email: 'asc' },
+        orderBy: [expect.anything(), { firstName: 'asc' }, { email: 'asc' }],
       });
     });
 
@@ -339,6 +362,27 @@ describe('UsersService', () => {
       await expect(
         service.updateRoles(5, [Role.TEACHER], admin),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('updateName', () => {
+    it('changes both names and returns the user', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValue(user);
+
+      await expect(
+        service.updateName(1, { firstName: 'Grace', lastName: 'Hopper' }),
+      ).resolves.toBe(user);
+      expect(user).toMatchObject({ firstName: 'Grace', lastName: 'Hopper' });
+      expect(em.flush).toHaveBeenCalledTimes(1);
+    });
+
+    it('throws NotFound for an unknown user', async () => {
+      em.findOne.mockResolvedValue(null);
+      await expect(
+        service.updateName(99, { firstName: 'Grace', lastName: 'Hopper' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(em.flush).not.toHaveBeenCalled();
     });
   });
 

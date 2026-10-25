@@ -9,8 +9,9 @@ import {
   MinLength,
 } from 'class-validator';
 import { Role } from '../enums/role.enum';
+import { UserNameDto } from './user-name.dto';
 
-export class CreateUserDto {
+export class CreateUserDto extends UserNameDto {
   @ApiProperty({
     description: 'The email address of the new user',
     example: 'user@example.com',

@@ -62,49 +62,49 @@ the worker and Docker, as usual).
 
 ### Staff
 
-| Account | Role | Courses |
-| --- | --- | --- |
-| `platformadmin@example.com` | Platform admin | None. Sees everything and edits the app-default grader config and platform limits. |
-| `dakota@example.com` | Teacher | Web Services (Fall 2026), Web Services (Fall 2025, past), Empty Course, Minimal Course |
-| `rivera@example.com` | Teacher *(medium+)* | Intro to Programming, Data Structures |
-| `chen@example.com` | Teacher *(medium+)* | Software Engineering, Senior Project (Winter 2027, future) |
-| `okafor@example.com` | Teacher and platform admin *(medium+)* | Database Systems (set up, nothing published yet). Has the teacher view of their own course plus the admin pages (logs, all grading runs, app-default grader config). |
-| `newteacher@example.com` | Teacher *(medium+)* | None: the empty state for a brand-new teacher |
+| Account | Name | Role | Courses |
+| --- | --- | --- | --- |
+| `platformadmin@example.com` | Pat Admin | Platform admin | None. Sees everything and edits the app-default grader config and platform limits. |
+| `dakota@example.com` | Dakota Reyes | Teacher and platform admin | Web Services (Fall 2026), Web Services (Fall 2025, past), Empty Course, Minimal Course |
+| `rivera@example.com` | Maria Rivera | Teacher *(medium+)* | Intro to Programming, Data Structures |
+| `chen@example.com` | Wei Chen | Teacher *(medium+)* | Software Engineering, Senior Project (Winter 2027, future) |
+| `okafor@example.com` | Chidi Okafor | Teacher and platform admin *(medium+)* | Database Systems (set up, nothing published yet). Has the teacher view of their own course plus the admin pages (logs, all grading runs, app-default grader config). |
+| `newteacher@example.com` | Noel Newman | Teacher *(medium+)* | None: the empty state for a brand-new teacher |
 
 ### Students and TAs
 
 TA is a per-course role: the same account can be a TA in one course and a student in
 another.
 
-| Account | Profile | Courses (role) | What it shows |
-| --- | --- | --- | --- |
-| `student@example.com` | small | Web Services | Part-way through: improved from 6 to 10 on the warm-up, waiting on a reflection grade and a check-off |
-| `ta@example.com` | small | Web Services (**TA**), Intro to Programming (student) | TA view and check-off queue; also a student elsewhere |
-| `alice@example.com` | small | Web Services, Intro to Programming | Top student: full marks, 110% extra credit capped to 10/10, check-offs approved and pending |
-| `ben@example.com` | small | Web Services, Software Engineering | Partial credit and retries; **out of attempts** on the warm-up; below the minimum score on Function Drills |
-| `carla@example.com` | small | Web Services | Failing work: syntax error, wrong file name, crash on load, wrong answers; **just meets the minimum score** on Function Drills |
-| `dev@example.com` | small | Web Services | **Grading errors**: a corrupt zip (then a good resubmission), and a server that never starts (**timeout**) |
-| `emma@example.com` | small | Web Services | Enrolled but has not started anything |
-| `frank@example.com` | medium | Web Services, Software Engineering | Mostly waiting on staff: check-offs and a design doc awaiting review |
-| `grace@example.com` | medium | Web Services | Steady full marks |
-| `henry@example.com` | medium | Web Services | Reflection hand-graded **6/10**, so the next sequential step stays locked |
-| `isla@example.com` | medium | Web Services | Only read the intro step |
-| `jack@example.com` | medium | Web Services | Has not started |
-| `olivia@`, `peter@`, `quinn@example.com` | medium | Web Services Fall 2025 (past) | A finished past semester |
-| `kai@example.com` | medium | Intro to Programming, Data Structures | Error, then **re-run by the teacher** to a full score |
-| `lena@example.com` | medium | Data Structures (**TA**), Intro to Programming (student) | Partial credit (3 then 7 of 10) as a student; TA in another course |
-| `mason@example.com` | medium | Intro to Programming, Data Structures | Syntax error then perfect; a re-run to 10/20, then a perfect resubmission |
-| `nora@example.com` | medium | Intro to Programming, Data Structures | Stacks Lab **error still waiting for a re-run** (the fixed grader gives 20/20) |
-| `omar@example.com` | medium | Intro to Programming | One syntax error, 0 points |
-| `priya@example.com` | medium | Intro to Programming | Has not started |
-| `sam@example.com` | medium | Data Structures, Software Engineering | Stacks Lab **error still waiting for a re-run** (the fixed grader gives 10/20) |
-| `tara@example.com` | medium | Data Structures | Missing class (0), then partial credit (10/20) |
-| `wes@example.com` | medium | Intro to Programming (**TA**), Software Engineering (**TA**) | TA in two courses, not a student anywhere |
-| `rosa@example.com` | medium | Software Engineering, Senior Project | Everything approved; style check **output error**; enrolled in a future course |
-| `uma@example.com` | medium | Software Engineering, Senior Project | Design doc graded **14/20**, resubmitted and awaiting review |
-| `victor@example.com` | medium | Software Engineering | Check-off waiting; wrong file graded **0** with "please resubmit" |
-| `xavier@`, `yara@`, `zane@example.com` | medium | Database Systems | Enrolled in a course with only hidden drafts and an assignment with no steps |
-| `student001@` … `student150@example.com` | large | Spread across courses | Random but realistic work, for volume |
+| Account | Name | Profile | Courses (role) | What it shows |
+| --- | --- | --- | --- | --- |
+| `student@example.com` | Sydney Student | small | Web Services | Part-way through: improved from 6 to 10 on the warm-up, waiting on a reflection grade and a check-off |
+| `ta@example.com` | Toni Assistant | small | Web Services (**TA**), Intro to Programming (student) | TA view and check-off queue; also a student elsewhere |
+| `alice@example.com` | Alice Anderson | small | Web Services, Intro to Programming | Top student: full marks, 110% extra credit capped to 10/10, check-offs approved and pending |
+| `ben@example.com` | Ben Brooks | small | Web Services, Software Engineering | Partial credit and retries; **out of attempts** on the warm-up; below the minimum score on Function Drills |
+| `carla@example.com` | Carla Castillo | small | Web Services | Failing work: syntax error, wrong file name, crash on load, wrong answers; **just meets the minimum score** on Function Drills |
+| `dev@example.com` | Dev Desai | small | Web Services | **Grading errors**: a corrupt zip (then a good resubmission), and a server that never starts (**timeout**) |
+| `emma@example.com` | Emma Evans | small | Web Services | Enrolled but has not started anything |
+| `frank@example.com` | Frank Fischer | medium | Web Services, Software Engineering | Mostly waiting on staff: check-offs and a design doc awaiting review |
+| `grace@example.com` | Grace Green | medium | Web Services | Steady full marks |
+| `henry@example.com` | Henry Hughes | medium | Web Services | Reflection hand-graded **6/10**, so the next sequential step stays locked |
+| `isla@example.com` | Isla Ivanova | medium | Web Services | Only read the intro step |
+| `jack@example.com` | Jack Johnson | medium | Web Services | Has not started |
+| `olivia@`, `peter@`, `quinn@example.com` | Olivia Ortiz, Peter Park, Quinn Quigley | medium | Web Services Fall 2025 (past) | A finished past semester |
+| `kai@example.com` | Kai Kealoha | medium | Intro to Programming, Data Structures | Error, then **re-run by the teacher** to a full score |
+| `lena@example.com` | Lena Lindqvist | medium | Data Structures (**TA**), Intro to Programming (student) | Partial credit (3 then 7 of 10) as a student; TA in another course |
+| `mason@example.com` | Mason Miller | medium | Intro to Programming, Data Structures | Syntax error then perfect; a re-run to 10/20, then a perfect resubmission |
+| `nora@example.com` | Nora Nguyen | medium | Intro to Programming, Data Structures | Stacks Lab **error still waiting for a re-run** (the fixed grader gives 20/20) |
+| `omar@example.com` | Omar Osman | medium | Intro to Programming | One syntax error, 0 points |
+| `priya@example.com` | Priya Patel | medium | Intro to Programming | Has not started |
+| `sam@example.com` | Sam Silva | medium | Data Structures, Software Engineering | Stacks Lab **error still waiting for a re-run** (the fixed grader gives 10/20) |
+| `tara@example.com` | Tara Thompson | medium | Data Structures | Missing class (0), then partial credit (10/20) |
+| `wes@example.com` | Wes Walker | medium | Intro to Programming (**TA**), Software Engineering (**TA**) | TA in two courses, not a student anywhere |
+| `rosa@example.com` | Rosa Romero | medium | Software Engineering, Senior Project | Everything approved; style check **output error**; enrolled in a future course |
+| `uma@example.com` | Uma Usman | medium | Software Engineering, Senior Project | Design doc graded **14/20**, resubmitted and awaiting review |
+| `victor@example.com` | Victor Vega | medium | Software Engineering | Check-off waiting; wrong file graded **0** with "please resubmit" |
+| `xavier@`, `yara@`, `zane@example.com` | Xavier Xu, Yara Yilmaz, Zane Zimmerman | medium | Database Systems | Enrolled in a course with only hidden drafts and an assignment with no steps |
+| `student001@` … `student150@example.com` | Generated | large | Spread across courses | Random but realistic work, for volume |
 
 ## Where to find each case
 

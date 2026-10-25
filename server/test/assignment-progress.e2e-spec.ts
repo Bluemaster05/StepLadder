@@ -62,10 +62,19 @@ describe('Assignment student progress (e2e)', () => {
     const teacherUser = await seedUser(em, Role.TEACHER);
     const otherTeacherUser = await seedUser(em, Role.TEACHER, 'other-teacher');
     taUser = await seedUser(em, Role.STUDENT, 'ta');
-    // Labels sort a < b < c, and the breakdown is ordered by email
-    inProgress = await seedUser(em, Role.STUDENT, 'student-a');
-    notStarted = await seedUser(em, Role.STUDENT, 'student-b');
-    finished = await seedUser(em, Role.STUDENT, 'student-c');
+    // The breakdown is ordered by last name, which here is the reverse of email order
+    inProgress = await seedUser(em, Role.STUDENT, 'student-c', {
+      firstName: 'Ada',
+      lastName: 'Adams',
+    });
+    notStarted = await seedUser(em, Role.STUDENT, 'student-b', {
+      firstName: 'Ben',
+      lastName: 'Baker',
+    });
+    finished = await seedUser(em, Role.STUDENT, 'student-a', {
+      firstName: 'Cal',
+      lastName: 'Clark',
+    });
     outsider = await seedUser(em, Role.STUDENT, 'outsider');
 
     const course = await seedCourse(em, teacherUser);
@@ -134,7 +143,7 @@ describe('Assignment student progress (e2e)', () => {
   });
 
   describe('GET /api/assignments/:id/students', () => {
-    it('summarizes each enrolled student, ordered by email', async () => {
+    it('summarizes each enrolled student, ordered by last name', async () => {
       const res = await teacher
         .get(`/api/assignments/${sequentialId}/students`)
         .expect(200);
@@ -150,6 +159,8 @@ describe('Assignment student progress (e2e)', () => {
         student: {
           id: inProgress.id,
           email: inProgress.email,
+          firstName: 'Ada',
+          lastName: 'Adams',
           role: CourseMembershipRole.STUDENT,
         },
         completedSteps: 1,

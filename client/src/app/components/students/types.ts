@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { CourseResponseDto, MembershipResponseDto } from "@/lib/api/courses.api";
+import { formatUserName } from "@/lib/userName";
 
 export type StudentMemberRole = "student" | "ta";
 
@@ -23,15 +24,12 @@ export function formatStudentsSequence(course: CourseResponseDto): string {
 
 export function toStudentMemberItem(m: MembershipResponseDto): StudentMemberItem {
   const email = m.user?.email || "";
-  const handle = email.split("@")[0] || "Student";
-  const formattedName =
-    handle.charAt(0).toUpperCase() + handle.slice(1);
   const roleType =
     m.role === "TEACHING_ASSISTANT" ? "ta" : "student";
   return {
     id: m.id,
     userId: m.user?.id ?? m.id,
-    name: formattedName,
+    name: formatUserName(m.user, "Student"),
     email,
     role: roleType,
   };

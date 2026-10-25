@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import * as argon2 from 'argon2';
 import { User } from '../../users/entities/user.entity';
+import { seedName } from './seedNames';
 import { Role } from '../../users/enums/role.enum';
 import { Course } from '../../courses/entities/course.entity';
 import { CourseMembership } from '../../courses/entities/course-membership.entity';
@@ -193,6 +194,7 @@ export class SeedBuilder {
     if (existing) return existing;
     const user = this.em.create(User, {
       email,
+      ...seedName(email),
       roles: roles.length > 0 ? roles : [Role.STUDENT],
       hashedPassword: this.passwordHash,
     });

@@ -130,26 +130,36 @@ describe('GraderConfigsController (e2e)', () => {
     const users = {
       admin: em.create(User, {
         email: emails.admin,
+        firstName: 'Test',
+        lastName: 'User',
         hashedPassword: hashed,
         roles: [Role.PLATFORM_ADMIN],
       }),
       teacher: em.create(User, {
         email: emails.teacher,
+        firstName: 'Test',
+        lastName: 'User',
         hashedPassword: hashed,
         roles: [Role.TEACHER],
       }),
       otherTeacher: em.create(User, {
         email: emails.otherTeacher,
+        firstName: 'Test',
+        lastName: 'User',
         hashedPassword: hashed,
         roles: [Role.TEACHER],
       }),
       student: em.create(User, {
         email: emails.student,
+        firstName: 'Test',
+        lastName: 'User',
         hashedPassword: hashed,
         roles: [Role.STUDENT],
       }),
       ta: em.create(User, {
         email: emails.ta,
+        firstName: 'Test',
+        lastName: 'User',
         hashedPassword: hashed,
         roles: [Role.STUDENT],
       }),

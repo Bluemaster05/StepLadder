@@ -13,7 +13,9 @@ import { Role } from '../enums/role.enum';
 import { UserResponseDto } from './user-response.dto';
 
 export class UsersQueryDto {
-  @ApiPropertyOptional({ description: 'Only users whose email contains this' })
+  @ApiPropertyOptional({
+    description: 'Only users whose email or full name contains this',
+  })
   @IsString()
   @MaxLength(255)
   @IsOptional()

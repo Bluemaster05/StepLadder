@@ -10,11 +10,11 @@ import {
 } from '@/lib/api/assignments.api';
 import { getSteps, type StepResponseDto } from '@/lib/api/steps.api';
 import {
-  formatStudentDisplayName,
   type StepProgressStatus,
   type StudentOverviewItem,
   type StudentStepProgressItem,
 } from '@/app/components/grade-overview/types';
+import { formatUserName } from '@/lib/userName';
 
 export function useGradeOverview(courseId: number, assignmentId: number) {
   const [course, setCourse] = useState<CourseResponseDto | null>(null);
@@ -60,7 +60,7 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
       if (breakdownRes.success && breakdownRes.data) {
         const studentItems: StudentOverviewItem[] = breakdownRes.data.map((b) => ({
           id: b.student.id,
-          name: formatStudentDisplayName(b.student.email),
+          name: formatUserName(b.student, 'Student'),
           email: b.student.email,
           completedSteps: b.completedSteps,
           totalSteps: b.totalSteps,

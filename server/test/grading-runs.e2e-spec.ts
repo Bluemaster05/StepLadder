@@ -66,7 +66,7 @@ describe('GradingRunsController (e2e)', () => {
     const agent = request.agent(app.getHttpServer());
     const res = await agent
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
     return res.body.id as number;
   };
@@ -105,11 +105,15 @@ describe('GradingRunsController (e2e)', () => {
     const hashed = await argon2.hash(password);
     const teacherUser = em.create(User, {
       email: emails.teacher,
+      firstName: 'Test',
+      lastName: 'User',
       hashedPassword: hashed,
       roles: [Role.TEACHER],
     });
     const otherTeacherUser = em.create(User, {
       email: emails.otherTeacher,
+      firstName: 'Test',
+      lastName: 'User',
       hashedPassword: hashed,
       roles: [Role.TEACHER],
     });

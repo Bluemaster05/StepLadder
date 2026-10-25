@@ -30,10 +30,12 @@ export async function seedUser(
   em: EntityManager,
   role: Role | Role[],
   label?: string,
+  name = { firstName: 'Test', lastName: 'User' },
 ) {
   const roles = Array.isArray(role) ? role : [role];
   const user = em.create(User, {
     email: uniqueEmail(label ?? roles.join('-').toLowerCase()),
+    ...name,
     hashedPassword: await testPasswordHash(),
     roles,
   });

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Patch,
   Post,
   Req,
   Res,
@@ -23,6 +24,7 @@ import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { from } from 'rxjs';
 import { RegisterDto } from './dto/register.dto';
+import { UserNameDto } from '../users/dto/user-name.dto';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
 import { LogoutResponseDto } from './dto/logout-response.dto';
@@ -64,11 +66,10 @@ export class AuthController {
     type: ErrorResponseDto,
   })
   async registerStudent(@Body() registerDto: RegisterDto) {
-    const user = await this.usersService.create(
-      registerDto.email,
-      registerDto.password,
-      [Role.STUDENT],
-    );
+    const user = await this.usersService.create({
+      ...registerDto,
+      roles: [Role.STUDENT],
+    });
     return user;
   }
 
@@ -237,6 +238,37 @@ export class AuthController {
   // issued (a new email, say) shows straight away
   async getProfile(@CurrentUser() user: JwtPayload) {
     return await this.usersService.findOne(user.id);
+  }
+
+  @Patch('profile')
+  @ApiCookieAuth('access_token')
+  @ApiOperation({ summary: "Change the current user's name" })
+  @ApiResponse({
+    status: 200,
+    description: 'The updated profile of the current user.',
+    type: UserResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. A name is empty or longer than 100 characters.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'User not found. User removed in some way and id still in request token',
+    type: ErrorResponseDto,
+  })
+  async updateProfile(
+    @CurrentUser() user: JwtPayload,
+    @Body() userNameDto: UserNameDto,
+  ) {
+    return await this.usersService.updateName(user.id, userNameDto);
   }
 
   @Public()

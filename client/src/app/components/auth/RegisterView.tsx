@@ -14,6 +14,8 @@ export function RegisterView({ form }: RegisterViewProps) {
   const {
     firstName,
     setFirstName,
+    lastName,
+    setLastName,
     email,
     setEmail,
     password,
@@ -48,6 +50,24 @@ export function RegisterView({ form }: RegisterViewProps) {
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 autoComplete="given-name"
+                maxLength={100}
+                disabled={loading}
+                className={styles.input}
+              />
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor="lastName" className={styles.label}>
+                Last Name:
+              </label>
+              <input
+                id="lastName"
+                type="text"
+                required
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                autoComplete="family-name"
+                maxLength={100}
                 disabled={loading}
                 className={styles.input}
               />

@@ -2,12 +2,14 @@
 
 import { useCallback, useState } from 'react';
 import { updateUserEmail, updateUserPassword, type UserResponseDto } from '@/lib/api/users.api';
-import type { EditUserFormState, EditUserMode, UserItem } from '@/app/components/users/types';
+import type { EditSignInFormState, UserItem } from '@/app/components/users/types';
+
+type SignInMode = EditSignInFormState['mode'];
 
 interface UseEditUserFormOptions {
   user: UserItem;
-  mode: EditUserMode;
-  onSaved: (user: UserResponseDto, mode: EditUserMode) => void;
+  mode: SignInMode;
+  onSaved: (user: UserResponseDto, mode: SignInMode) => void;
 }
 
 /** Change email / change password form for one account. It mounts per open, so it starts fresh. */
@@ -35,7 +37,7 @@ export function useEditUserForm({ user, mode, onSaved }: UseEditUserFormOptions)
     }
   }, [canSubmit, mode, user.id, value, onSaved]);
 
-  const form: EditUserFormState = {
+  const form: EditSignInFormState = {
     mode,
     currentEmail: user.email,
     value,

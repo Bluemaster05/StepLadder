@@ -8,11 +8,11 @@ import {
   type StudentStepDetailDto,
 } from '@/lib/api/assignments.api';
 import {
-  formatStudentDisplayName,
   type StepProgressStatus,
   type StudentStepProgressItem,
 } from '@/app/components/grade-overview';
 import type { StudentAssignmentGradeItem } from '@/app/components/student-grades/types';
+import { formatUserName } from '@/lib/userName';
 
 function mapStepDetail(st: StudentStepDetailDto, index: number): StudentStepProgressItem {
   let status: StepProgressStatus = 'Not started';
@@ -87,7 +87,7 @@ export function useStudentGrades(courseId: number, studentId: number) {
         if (member) {
           resolvedUserId = member.user?.id ?? studentId;
           const email = member.user?.email || '';
-          setStudentName(formatStudentDisplayName(email));
+          setStudentName(formatUserName(member.user, 'Student'));
           setStudentEmail(email);
         } else {
           setStudentName(`Student #${studentId}`);
