@@ -70,3 +70,20 @@ export interface CreateUserFormState {
   errorMessage: string | null;
   onSubmit: () => void;
 }
+
+/** What the admin is changing about an existing account */
+export type EditUserMode = "email" | "password";
+
+export interface EditUserFormState {
+  mode: EditUserMode;
+  /** The account's email before this change */
+  currentEmail: string;
+  /** The new email or password */
+  value: string;
+  setValue: (value: string) => void;
+  /** Changing their own password keeps this session; anyone else is signed out */
+  isCurrentUser: boolean;
+  submitting: boolean;
+  errorMessage: string | null;
+  onSubmit: () => void;
+}

@@ -127,3 +127,47 @@ export async function updateUserRoles(
   }
   return { success: true, data, error: null };
 }
+
+/** Platform admins only. */
+export async function updateUserEmail(
+  id: number,
+  email: string
+): Promise<ApiResponse<UserResponseDto>> {
+  const { data, error } = await client.PATCH('/api/users/{id}/email', {
+    params: { path: { id } },
+    body: { email },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: getApiErrorMessage(error, 'Failed to change email'),
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return { success: true, data, error: null };
+}
+
+/** Platform admins only. Signs the user out of their other sessions. */
+export async function updateUserPassword(
+  id: number,
+  password: string
+): Promise<ApiResponse<UserResponseDto>> {
+  const { data, error } = await client.PATCH('/api/users/{id}/password', {
+    params: { path: { id } },
+    body: { password },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: getApiErrorMessage(error, 'Failed to change password'),
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return { success: true, data, error: null };
+}

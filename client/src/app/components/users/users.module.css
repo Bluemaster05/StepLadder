@@ -50,6 +50,12 @@
   gap: 8px;
 }
 
+.notice {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--color-subtext);
+}
+
 .menuItemDanger {
   color: var(--color-grading-error);
 }
@@ -63,6 +69,19 @@
 .createFields input,
 .createFields select {
   width: 100%;
+}
+
+.showPassword {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-subtext);
+}
+
+.createFields .showPassword input {
+  width: auto;
+  margin: 0;
 }
 
 .pager {

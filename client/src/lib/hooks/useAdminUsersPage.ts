@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getProfile } from '@/lib/api/auth.api';
 import { deleteUser, searchUsers, updateUserRoles } from '@/lib/api/users.api';
+import type { UserResponseDto } from '@/lib/api/users.api';
 import {
   accountTypeLabel,
   rolesForAccountType,
   toUserItem,
   type AccountType,
+  type EditUserMode,
   type Role,
   type UserCounts,
   type UserItem,
@@ -46,8 +48,10 @@ export function useAdminUsersPage() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<UsersData | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busyUserId, setBusyUserId] = useState<number | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<{ user: UserItem; mode: EditUserMode } | null>(null);
   // Bumped to load the current page again (after creating or deleting a user)
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -112,6 +116,7 @@ export function useAdminUsersPage() {
   const onSetAccountType = useCallback(async (user: UserItem, type: AccountType) => {
     setBusyUserId(user.id);
     setMessage(null);
+    setNotice(null);
     const res = await updateUserRoles(user.id, rolesForAccountType(type));
     setBusyUserId(null);
     if (res.success) {
@@ -137,6 +142,7 @@ export function useAdminUsersPage() {
   const onDeleteUser = useCallback(async (user: UserItem) => {
     setBusyUserId(user.id);
     setMessage(null);
+    setNotice(null);
     const res = await deleteUser(user.id);
     setBusyUserId(null);
     if (res.success) {
@@ -152,15 +158,40 @@ export function useAdminUsersPage() {
     setReloadToken((n) => n + 1);
   }, []);
 
+  const onEditUser = useCallback((user: UserItem, mode: EditUserMode) => {
+    setMessage(null);
+    setNotice(null);
+    setEditing({ user, mode });
+  }, []);
+
+  const onCloseEdit = useCallback(() => setEditing(null), []);
+
+  // The row stays where it is, even if a new email would sort it elsewhere, until the next load
+  const onUserEdited = useCallback((saved: UserResponseDto, mode: EditUserMode) => {
+    setEditing(null);
+    const updated = toUserItem(saved, null);
+    setData(
+      (prev) =>
+        prev && { ...prev, users: prev.users.map((u) => (u.id === updated.id ? updated : u)) }
+    );
+    setNotice(
+      mode === 'email'
+        ? `Changed the email to ${updated.email}.`
+        : `Changed the password for ${updated.email}.`
+    );
+  }, []);
+
   const onSearchChange = useCallback((value: string) => {
     setSearchQuery(value);
     setMessage(null);
+    setNotice(null);
   }, []);
 
   const onRoleFilterChange = useCallback((filter: UserRoleFilter) => {
     setRoleFilter(filter);
     setPage(1);
     setMessage(null);
+    setNotice(null);
   }, []);
 
   const totalPages = data?.totalPages ?? 1;
@@ -189,9 +220,18 @@ export function useAdminUsersPage() {
     roleFilter,
     onRoleFilterChange,
     message,
+    notice,
     busyUserId,
     onSetAccountType,
     onDeleteUser,
+    // isCurrentUser as in `users`, which the stored row may not have had yet
+    editing: editing && {
+      ...editing,
+      user: { ...editing.user, isCurrentUser: editing.user.id === currentUserId },
+    },
+    onEditUser,
+    onCloseEdit,
+    onUserEdited,
     isCreateOpen,
     onOpenCreate,
     onCloseCreate,

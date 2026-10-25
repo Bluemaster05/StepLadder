@@ -5,6 +5,7 @@ import {
   ACCOUNT_TYPES,
   accountTypeLabel,
   type AccountType,
+  type EditUserMode,
   type Role,
   type UserCounts,
   type UserItem,
@@ -32,12 +33,16 @@ export interface UsersViewProps {
   onRoleFilterChange: (filter: UserRoleFilter) => void;
   /** Why loading, or the last change, failed */
   message: string | null;
+  /** What the last change did, when it isn't visible in the list (a new password) */
+  notice: string | null;
   /** The user a change is being saved for; their menu is disabled meanwhile */
   busyUserId: number | null;
   onOpenCreate: () => void;
   onSetAccountType: (user: UserItem, type: AccountType) => void;
   onDeleteUser: (user: UserItem) => void;
+  onEditUser: (user: UserItem, mode: EditUserMode) => void;
   createUserModal?: ReactNode;
+  editUserModal?: ReactNode;
 }
 
 const ROLE_DOT: Record<Role, string> = {
@@ -87,11 +92,14 @@ export function UsersView({
   roleFilter,
   onRoleFilterChange,
   message,
+  notice,
   busyUserId,
   onOpenCreate,
   onSetAccountType,
   onDeleteUser,
+  onEditUser,
   createUserModal,
+  editUserModal,
 }: UsersViewProps) {
   // 3-dot popover state; deleting asks once more inside the menu
   const [activeMenuUserId, setActiveMenuUserId] = useState<number | null>(null);
@@ -197,6 +205,11 @@ export function UsersView({
       {message && (
         <p className={styles.message} role="alert">
           {message}
+        </p>
+      )}
+      {notice && (
+        <p className={styles.notice} role="status">
+          {notice}
         </p>
       )}
 
@@ -319,6 +332,21 @@ export function UsersView({
             );
           })}
 
+          <div className={styles.menuSectionLabel}>Sign-in</div>
+          {(["email", "password"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              className={studentStyles.menuItem}
+              onClick={() => {
+                closeMenu();
+                onEditUser(activeUser, mode);
+              }}
+            >
+              {mode === "email" ? "Change email" : "Change password"}
+            </button>
+          ))}
+
           {!activeUser.isCurrentUser && (
             <button
               type="button"
@@ -339,6 +367,7 @@ export function UsersView({
       )}
 
       {createUserModal}
+      {editUserModal}
     </div>
   );
 }

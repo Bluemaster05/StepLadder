@@ -16,6 +16,8 @@ import * as argon2 from 'argon2';
 import { hasRole, normalizeRoles, Role } from './enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
+import { RefreshToken } from '../auth/entities/refresh-token.entity';
+import { hashRefreshToken } from '../auth/refresh-tokens.service';
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -44,16 +46,21 @@ export class UsersService {
     });
 
     this.em.persist(user);
+    await this.flushWithUniqueEmail(email);
+    return user;
+  }
+
+  /** Flushes a new or changed email, which another user may have just taken. */
+  private async flushWithUniqueEmail(email: string) {
     try {
       await this.em.flush();
     } catch (err) {
-      // Two requests with the same email can both pass the check above
+      // Two requests with the same email can both pass the check before the flush
       if (err instanceof UniqueConstraintViolationException) {
         throw new ConflictException(`User with email ${email} already exists`);
       }
       throw err;
     }
-    return user;
   }
 
   async createTeacher(createTeacherDto: CreateTeacherDto) {
@@ -94,6 +101,45 @@ export class UsersService {
       );
     }
     user.roles = allowedRoles;
+    await this.em.flush();
+    return user;
+  }
+
+  async updateEmail(id: number, email: string) {
+    const user = await this.findOne(id);
+    if (user.email === email) {
+      return user;
+    }
+    const existingUser = await this.em.findOne(User, { email });
+    if (existingUser) {
+      throw new ConflictException(`User with email ${email} already exists`);
+    }
+    user.email = email;
+    await this.flushWithUniqueEmail(email);
+    return user;
+  }
+
+  /**
+   * Sets a new password and signs the user out of every session. An admin changing their
+   * own keeps the session they made the change from (`currentRefreshToken`).
+   */
+  async updatePassword(
+    id: number,
+    password: string,
+    currentUser: JwtPayload,
+    currentRefreshToken?: string,
+  ) {
+    const user = await this.findOne(id);
+    user.hashedPassword = await argon2.hash(password);
+    const kept =
+      id === currentUser.id && currentRefreshToken
+        ? { tokenHash: { $ne: hashRefreshToken(currentRefreshToken) } }
+        : {};
+    await this.em.nativeUpdate(
+      RefreshToken,
+      { user: id, isRevoked: false, ...kept },
+      { isRevoked: true },
+    );
     await this.em.flush();
     return user;
   }

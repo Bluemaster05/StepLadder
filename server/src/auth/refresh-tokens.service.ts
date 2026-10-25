@@ -5,16 +5,17 @@ import * as crypto from 'crypto';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { User } from '../users/entities/user.entity';
 
+/** Refresh tokens are stored only as this hash. */
+export function hashRefreshToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
 @Injectable()
 export class RefreshTokensService {
   constructor(
     private readonly em: EntityManager,
     private readonly configService: ConfigService,
   ) {}
-
-  private hashToken(token: string): string {
-    return crypto.createHash('sha256').update(token).digest('hex');
-  }
 
   getRefreshTokenTtlMs(): number {
     const rawExpiration = this.configService.get<string>(
@@ -46,7 +47,7 @@ export class RefreshTokensService {
 
   async createRefreshToken(user: User): Promise<string> {
     const rawToken = crypto.randomBytes(40).toString('hex');
-    const tokenHash = this.hashToken(rawToken);
+    const tokenHash = hashRefreshToken(rawToken);
     const ttlMs = this.getRefreshTokenTtlMs();
     const expiresAt = new Date(Date.now() + ttlMs);
 
@@ -66,7 +67,7 @@ export class RefreshTokensService {
   async rotateRefreshToken(
     rawToken: string,
   ): Promise<{ user: User; newRefreshToken: string }> {
-    const tokenHash = this.hashToken(rawToken);
+    const tokenHash = hashRefreshToken(rawToken);
     const tokenEntity = await this.em.findOne(
       RefreshToken,
       { tokenHash },
@@ -78,8 +79,12 @@ export class RefreshTokensService {
     }
 
     if (tokenEntity.isRevoked) {
-      // Possible token reuse attack detected! Revoke all tokens for this user.
-      await this.revokeAllForUser(tokenEntity.user.id);
+      // A token that was already rotated being used again means it was copied: revoke
+      // them all. One revoked by logout or a password change is just refused, or a
+      // signed-out device would sign out the session that was kept.
+      if (tokenEntity.replacedByTokenHash) {
+        await this.revokeAllForUser(tokenEntity.user.id);
+      }
       throw new UnauthorizedException('Refresh token has been revoked');
     }
 
@@ -88,7 +93,7 @@ export class RefreshTokensService {
     }
 
     const newRawToken = crypto.randomBytes(40).toString('hex');
-    const newTokenHash = this.hashToken(newRawToken);
+    const newTokenHash = hashRefreshToken(newRawToken);
     const ttlMs = this.getRefreshTokenTtlMs();
     const expiresAt = new Date(Date.now() + ttlMs);
 
@@ -112,7 +117,7 @@ export class RefreshTokensService {
   }
 
   async revokeRefreshToken(rawToken: string): Promise<void> {
-    const tokenHash = this.hashToken(rawToken);
+    const tokenHash = hashRefreshToken(rawToken);
     const tokenEntity = await this.em.findOne(RefreshToken, { tokenHash });
     if (tokenEntity) {
       tokenEntity.isRevoked = true;
