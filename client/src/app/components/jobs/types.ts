@@ -4,6 +4,7 @@ import type {
   JobRunTrigger,
   PlatformJobDto,
 } from '@/lib/api/admin-jobs.api';
+import cronstrue from 'cronstrue';
 import { formatDuration } from '@/app/components/grading-status/types';
 
 export type { JobRunDto, JobRunStatus, JobRunTrigger, PlatformJobDto };
@@ -35,6 +36,48 @@ export function scheduleLabel(everyMinutes: number): string {
   if (everyMinutes % DAY === 0) return `Every ${everyMinutes / DAY} days`;
   if (everyMinutes % HOUR === 0) return `Every ${everyMinutes / HOUR} hours`;
   return `Every ${everyMinutes} minutes`;
+}
+
+/** "At 03:00 PM" for "0 15 * * *"; null when cronstrue can't read it. */
+export function describeCron(cron: string): string | null {
+  try {
+    return cronstrue.toString(cron, { throwExceptionOnParseError: true });
+  } catch {
+    return null;
+  }
+}
+
+/** The job's schedule in words, e.g. "Every 6 hours" or "At 03:00 PM (America/Chicago)". */
+export function jobScheduleLabel(job: Pick<PlatformJobDto, 'everyMinutes' | 'cron' | 'timezone'>) {
+  if (!job.cron) return scheduleLabel(job.everyMinutes);
+  const words = describeCron(job.cron) ?? job.cron;
+  return job.timezone ? `${words} (${job.timezone})` : words;
+}
+
+/** Common cron schedules, offered as one-click starting points. */
+export const CRON_PRESETS: { cron: string; label: string }[] = [
+  { cron: '0 15 * * *', label: 'Every day at 3 PM' },
+  { cron: '0 3 * * *', label: 'Every night at 3 AM' },
+  { cron: '0 9 * * 1-5', label: 'Weekdays at 9 AM' },
+  { cron: '0 0 * * 0', label: 'Sundays at midnight' },
+  { cron: '0 0 1 * *', label: 'First of the month' },
+];
+
+/** The browser's timezone, the default for a new cron schedule. */
+export function browserTimezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+}
+
+/** Every timezone the browser knows, with `current` included even if it doesn't. */
+export function timezoneOptions(current: string): string[] {
+  const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+  return zones.includes(current) ? zones : [current, ...zones];
+}
+
+/** A cron schedule being edited, before it's saved. */
+export interface CronDraft {
+  cron: string;
+  timezone: string;
 }
 
 /** "12 app logs · 40 request logs" from { appLogs: 12, requestLogs: 40 }. */

@@ -11,7 +11,12 @@ import {
   type UpdatePlatformJobDto,
 } from '@/lib/api/admin-jobs.api';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
-import type { JobRelatedLink } from '@/app/components/jobs/types';
+import {
+  browserTimezone,
+  CRON_PRESETS,
+  type CronDraft,
+  type JobRelatedLink,
+} from '@/app/components/jobs/types';
 import { ADMIN_JOBS_PATH, IDLE_POLL_MS, RUNNING_POLL_MS } from './useAdminJobsPage';
 
 const PAGE_SIZE = 20;
@@ -40,6 +45,8 @@ export function useAdminJobDetail(key: string) {
   const [runsPage, setRunsPage] = useState<RunsPage | null>(null);
   const [starting, setStarting] = useState(false);
   const [saving, setSaving] = useState(false);
+  // The cron schedule being edited; null when not editing one
+  const [cronDraft, setCronDraft] = useState<CronDraft | null>(null);
   // Bumped to load the job and runs again now
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -114,24 +121,42 @@ export function useAdminJobDetail(key: string) {
   }, [key]);
 
   const save = useCallback(
-    async (body: UpdatePlatformJobDto) => {
+    async (body: UpdatePlatformJobDto): Promise<boolean> => {
       setSaving(true);
       try {
         const res = await updateJob(key, body);
         if (res.success) {
           setJob({ key, job: res.data });
           setActionError(null);
-        } else {
-          setActionError(res.error.message);
+          return true;
         }
+        setActionError(res.error.message);
+        return false;
       } catch {
         setActionError(SERVER_UNREACHABLE_MESSAGE);
+        return false;
       } finally {
         setSaving(false);
       }
     },
     [key]
   );
+
+  // Starts from the job's cron schedule, or a common one in the admin's own timezone
+  const onEditCron = useCallback(() => {
+    setActionError(null);
+    setCronDraft({
+      cron: currentJob?.cron ?? CRON_PRESETS[0].cron,
+      timezone: currentJob?.timezone ?? browserTimezone(),
+    });
+  }, [currentJob]);
+
+  const onSaveCron = useCallback(async () => {
+    if (!cronDraft) return;
+    if (await save({ cron: cronDraft.cron, timezone: cronDraft.timezone })) {
+      setCronDraft(null);
+    }
+  }, [cronDraft, save]);
 
   const runsCurrent = runsPage?.key === runsKey;
   return {
@@ -149,7 +174,19 @@ export function useAdminJobDetail(key: string) {
     onRunNow,
     saving,
     onEnabledChange: (enabled: boolean) => save({ enabled }),
-    onScheduleChange: (everyMinutes: number) => save({ everyMinutes }),
+    // Also switches a cron job back to running every so often
+    onScheduleChange: (everyMinutes: number) => {
+      setCronDraft(null);
+      void save({ everyMinutes });
+    },
+    cronDraft,
+    onEditCron,
+    onCronDraftChange: setCronDraft,
+    onSaveCron,
+    onCancelCron: () => {
+      setCronDraft(null);
+      setActionError(null);
+    },
     relatedLink: RELATED_LINKS[key] ?? null,
     backHref: ADMIN_JOBS_PATH,
   };

@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { LockMode } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { PlatformJob } from './entities/platform-job.entity';
 import { JobRun } from './entities/job-run.entity';
 import { JobDefinition } from './jobDefinition';
 import { JobRunner } from './jobRunner.service';
+import { cronScheduleError, nextRunAfter, upcomingRuns } from './schedule';
 import {
   JobRunDto,
   JobRunListResponseDto,
@@ -14,6 +16,8 @@ import {
 } from './dto/jobs.dto';
 
 const DEFAULT_PAGE_SIZE = 20;
+// How many upcoming runs a job shows
+const UPCOMING_RUNS = 3;
 
 export function toJobRunDto(run: JobRun): JobRunDto {
   return {
@@ -87,29 +91,60 @@ export class AdminJobsService {
     dto: UpdatePlatformJobDto,
   ): Promise<PlatformJobDto> {
     const job = this.runner.definition(key);
-    await this.runner.ensureJobRows();
-    const em = this.em.fork();
-    const row = await em.findOneOrFail(PlatformJob, { key });
-    if (dto.enabled !== undefined && dto.enabled !== row.enabled) {
-      await em.nativeUpdate(PlatformJob, { key }, { enabled: dto.enabled });
+    if (dto.everyMinutes !== undefined && dto.cron !== undefined) {
+      throw new BadRequestException('Send everyMinutes or cron, not both.');
     }
-    if (
-      dto.everyMinutes !== undefined &&
-      dto.everyMinutes !== row.everyMinutes
-    ) {
-      // One statement, so a run finishing meanwhile can't be overwritten with an older
-      // next run. Counts from the last run, so shortening an overdue schedule runs it on
-      // the next check. While it runs, finishing the run sets the next run instead
-      await em.execute(
-        `update "platform_job" set "every_minutes" = ?, "updated_at" = now(),
-          "next_run_at" = case when "running_since" is null
-            then coalesce((select max("finished_at") from "job_run" where "job_key" = ?), now())
-              + ? * interval '1 minute'
-            else "next_run_at" end
-          where "key" = ?`,
-        [dto.everyMinutes, key, dto.everyMinutes, key],
+    if (dto.timezone !== undefined && dto.cron === undefined) {
+      throw new BadRequestException(
+        'A timezone is only used with a cron schedule.',
       );
     }
+    const cron = dto.cron?.trim().replace(/\s+/g, ' ');
+    const timezone = dto.timezone ?? 'UTC';
+    if (cron !== undefined) {
+      const error = cronScheduleError(cron, timezone);
+      if (error) throw new BadRequestException(error);
+    }
+
+    await this.runner.ensureJobRows();
+    await this.em.fork().transactional(async (em) => {
+      // Locked, so a run that finishes meanwhile waits and then counts from the new schedule
+      const row = await em.findOneOrFail(
+        PlatformJob,
+        { key },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      const wasEnabled = row.enabled;
+      const before = `${row.everyMinutes} ${row.cron} ${row.timezone}`;
+      if (dto.enabled !== undefined) row.enabled = dto.enabled;
+      if (dto.everyMinutes !== undefined) {
+        row.everyMinutes = dto.everyMinutes;
+        row.cron = null;
+        row.timezone = null;
+      }
+      if (cron !== undefined) {
+        row.cron = cron;
+        row.timezone = timezone;
+      }
+      const scheduleChanged =
+        before !== `${row.everyMinutes} ${row.cron} ${row.timezone}`;
+      // A cron job turned back on waits for its next time instead of catching up
+      const cronResumed = Boolean(row.cron) && row.enabled && !wasEnabled;
+      // While it runs, finishing the run sets the next run from the new schedule
+      if ((scheduleChanged || cronResumed) && !row.runningSince) {
+        if (row.cron) {
+          row.nextRunAt = nextRunAfter(row, new Date());
+        } else {
+          // Counts from the last run, so shortening an overdue schedule runs it on the next check
+          const last = await em.findOne(
+            JobRun,
+            { jobKey: key, finishedAt: { $ne: null } },
+            { orderBy: { finishedAt: 'desc' } },
+          );
+          row.nextRunAt = nextRunAfter(row, last?.finishedAt ?? new Date());
+        }
+      }
+    });
     return this.toDto(job);
   }
 
@@ -136,7 +171,12 @@ export class AdminJobsService {
       enabled: current.enabled,
       everyMinutes: current.everyMinutes,
       defaultEveryMinutes: job.defaultEveryMinutes,
+      cron: current.cron ?? null,
+      timezone: current.timezone ?? null,
       nextRunAt: current.nextRunAt,
+      upcomingRuns: current.enabled
+        ? upcomingRuns(current, current.nextRunAt, UPCOMING_RUNS)
+        : [],
       runningSince: current.runningSince ?? null,
       lastRun: lastRun ? toJobRunDto(lastRun) : null,
     };

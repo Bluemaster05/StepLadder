@@ -25,6 +25,11 @@ export default function AdminJobPage() {
       saving={detail.saving}
       onEnabledChange={detail.onEnabledChange}
       onScheduleChange={detail.onScheduleChange}
+      cronDraft={detail.cronDraft}
+      onEditCron={detail.onEditCron}
+      onCronDraftChange={detail.onCronDraftChange}
+      onSaveCron={detail.onSaveCron}
+      onCancelCron={detail.onCancelCron}
       relatedLink={detail.relatedLink}
       backHref={detail.backHref}
     />

@@ -2929,10 +2929,23 @@ export interface components {
             description: string;
             /** @description Whether it runs on its schedule */
             enabled: boolean;
+            /** @description How often it runs, in minutes, when it has no cron schedule */
             everyMinutes: number;
             defaultEveryMinutes: number;
+            /**
+             * @description When set, it runs at these times instead of every everyMinutes
+             * @example 0 15 * * *
+             */
+            cron: string | null;
+            /**
+             * @description The timezone the cron times are in
+             * @example America/Chicago
+             */
+            timezone: string | null;
             /** Format: date-time */
             nextRunAt: string;
+            /** @description The next few times it runs on its schedule; empty when the schedule is off */
+            upcomingRuns: string[];
             /**
              * Format: date-time
              * @description When the run in progress started; null when not running
@@ -2953,6 +2966,16 @@ export interface components {
             enabled?: boolean;
             /** @description How often it runs, in minutes (15-43200) */
             everyMinutes?: number;
+            /**
+             * @description Run at the times this 5-field cron expression names instead of every everyMinutes. Send everyMinutes to go back to a plain interval
+             * @example 0 15 * * *
+             */
+            cron?: string;
+            /**
+             * @description IANA timezone for the cron times (default UTC)
+             * @example America/Chicago
+             */
+            timezone?: string;
         };
     };
     responses: never;

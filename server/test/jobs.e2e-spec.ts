@@ -70,6 +70,8 @@ describe('Platform jobs (e2e)', () => {
       enabled: true,
       everyMinutes: pruneJob.defaultEveryMinutes,
       nextRunAt: new Date(Date.now() + DAY_MS),
+      cron: null,
+      timezone: null,
       runningSince: null,
       heartbeatAt: null,
     });
@@ -245,6 +247,90 @@ describe('Platform jobs (e2e)', () => {
       expect(new Date((res.body as PlatformJobDto).nextRunAt).getTime()).toBe(
         run.finishedAt!.getTime() + 60 * MINUTE_MS,
       );
+    });
+
+    it('runs on a cron schedule in its timezone', async () => {
+      const res = await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ cron: ' 0   15 * * * ', timezone: 'America/Chicago' })
+        .expect(200);
+      const job = res.body as PlatformJobDto;
+      expect(job).toMatchObject({
+        cron: '0 15 * * *',
+        timezone: 'America/Chicago',
+      });
+      // Every upcoming run is 3 PM Chicago time, a day apart
+      expect(job.upcomingRuns).toHaveLength(3);
+      for (const run of job.upcomingRuns) {
+        const chicago = new Date(run).toLocaleString('en-US', {
+          timeZone: 'America/Chicago',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+        expect(chicago).toBe('3:00 PM');
+      }
+      expect(job.upcomingRuns[0]).toBe(job.nextRunAt);
+      expect(new Date(job.nextRunAt).getTime()).toBeGreaterThan(Date.now());
+
+      // After a run, the next one is the next 3 PM, not an interval later
+      await runner.runNow(KEY, {
+        id: adminUser.id,
+        email: adminUser.email,
+        roles: adminUser.roles,
+      });
+      await runner.whenIdle();
+      expect((await row()).nextRunAt.toISOString()).toBe(
+        new Date(job.nextRunAt).toISOString(),
+      );
+    });
+
+    it('goes back to an interval when everyMinutes is sent', async () => {
+      await setRow({ cron: '0 15 * * *', timezone: 'UTC' });
+      const res = await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ everyMinutes: 60 })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        everyMinutes: 60,
+        cron: null,
+        timezone: null,
+      });
+    });
+
+    it('waits for the next cron time when a cron job is turned back on', async () => {
+      await setRow({
+        cron: '0 15 * * *',
+        timezone: 'UTC',
+        enabled: false,
+        nextRunAt: new Date(Date.now() - DAY_MS),
+      });
+      const res = await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ enabled: true })
+        .expect(200);
+      const nextRunAt = new Date((res.body as PlatformJobDto).nextRunAt);
+      expect(nextRunAt.getTime()).toBeGreaterThan(Date.now());
+      expect(nextRunAt.getUTCHours()).toBe(15);
+    });
+
+    it.each([
+      [{ cron: '0 15 * *' }, '5 fields'],
+      [{ cron: '0 25 * * *' }, "isn't valid"],
+      [{ cron: '*/5 * * * *' }, 'every 15 minutes'],
+      [{ cron: '0 15 * * *', timezone: 'Mars/Olympus' }, "isn't a timezone"],
+      [{ cron: '0 15 * * *', everyMinutes: 60 }, 'not both'],
+      [{ timezone: 'UTC' }, 'only used with a cron'],
+    ])('rejects %j', async (body, message) => {
+      const res = await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send(body)
+        .expect(400);
+      expect((res.body as { message: string }).message).toContain(message);
+      expect((await row()).cron).toBeNull();
     });
 
     it('rejects a schedule shorter than 15 minutes', async () => {

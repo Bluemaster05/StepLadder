@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import { JobStatusPill } from './JobStatusPill';
-import { formatJobResult, formatUntil, scheduleLabel, type PlatformJobDto } from './types';
+import { formatJobResult, formatUntil, jobScheduleLabel, type PlatformJobDto } from './types';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
 import jobStyles from './jobs.module.css';
 
@@ -72,7 +72,7 @@ export function JobsView({ jobs, loading, error, startingKey, onRunNow, jobHref 
                     </td>
                     <td>
                       <span className={styles.cellMain}>
-                        {job.enabled ? scheduleLabel(job.everyMinutes) : 'Off'}
+                        {job.enabled ? jobScheduleLabel(job) : 'Off'}
                       </span>
                     </td>
                     <td>

@@ -8,7 +8,13 @@ import { Entity, PrimaryKey, Property } from '@mikro-orm/decorators/legacy';
  */
 @Entity()
 export class PlatformJob {
-  [OptionalProps]?: 'enabled' | 'runningSince' | 'heartbeatAt' | 'updatedAt';
+  [OptionalProps]?:
+    | 'enabled'
+    | 'cron'
+    | 'timezone'
+    | 'runningSince'
+    | 'heartbeatAt'
+    | 'updatedAt';
 
   // JobDefinition.key
   @PrimaryKey({ type: 'text' })
@@ -18,8 +24,17 @@ export class PlatformJob {
   @Property({ type: 'boolean', default: true })
   enabled: boolean = true;
 
+  // How often it runs when cron is null. Kept while a cron schedule is set, so switching back restores it
   @Property({ type: 'integer' })
   everyMinutes!: number;
+
+  // A 5-field cron expression; when set, the job runs at these times instead of every everyMinutes
+  @Property({ type: 'text', nullable: true })
+  cron?: string | null = null;
+
+  // IANA timezone the cron times are in, e.g. America/Chicago
+  @Property({ type: 'text', nullable: true })
+  timezone?: string | null = null;
 
   // When it next runs on its schedule
   @Property({ type: 'datetime' })

@@ -9,7 +9,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { type FilterQuery } from '@mikro-orm/core';
+import { type FilterQuery, LockMode } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { User } from '../users/entities/user.entity';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
@@ -20,6 +20,7 @@ import { JobRun } from './entities/job-run.entity';
 import { JobRunStatusEnum } from './enums/jobRunStatus.enum';
 import { JobRunTriggerEnum } from './enums/jobRunTrigger.enum';
 import { JOB_DEFINITIONS, JobDefinition } from './jobDefinition';
+import { nextRunAfter } from './schedule';
 
 const MINUTE_MS = 60 * 1000;
 // A running job's process refreshes heartbeatAt this often
@@ -267,21 +268,21 @@ export class JobRunner
     }
   }
 
-  /** Ends our claim and schedules the next run everyMinutes after this one. */
+  /** Ends our claim and schedules the next run after this one. */
   private async release(key: string, claimedAt: Date, finishedAt: Date) {
-    const em = this.em.fork();
-    const row = await em.findOneOrFail(PlatformJob, { key });
-    await em.nativeUpdate(
-      PlatformJob,
-      { key, runningSince: claimedAt },
-      {
-        runningSince: null,
-        heartbeatAt: null,
-        nextRunAt: new Date(
-          finishedAt.getTime() + row.everyMinutes * MINUTE_MS,
-        ),
-      },
-    );
+    await this.em.fork().transactional(async (em) => {
+      // Locked, so a schedule change saved meanwhile is the one counted from
+      const row = await em.findOneOrFail(
+        PlatformJob,
+        { key },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      // Released as stale and maybe claimed again since; that claim is not ours to end
+      if (row.runningSince?.getTime() !== claimedAt.getTime()) return;
+      row.runningSince = null;
+      row.heartbeatAt = null;
+      row.nextRunAt = nextRunAfter(row, finishedAt);
+    });
   }
 
   /** Frees jobs whose process stopped mid-run, and marks those runs failed. */

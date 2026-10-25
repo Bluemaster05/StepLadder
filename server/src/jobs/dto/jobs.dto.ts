@@ -1,11 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { JobRunStatusEnum } from '../enums/jobRunStatus.enum';
 import { JobRunTriggerEnum } from '../enums/jobRunTrigger.enum';
 
-export const MIN_EVERY_MINUTES = 15;
-export const MAX_EVERY_MINUTES = 30 * 24 * 60;
+import { MAX_EVERY_MINUTES, MIN_EVERY_MINUTES } from '../schedule';
 
 export class JobRunDto {
   @ApiProperty() id!: number;
@@ -57,12 +64,41 @@ export class PlatformJobDto {
   @ApiProperty({ description: 'Whether it runs on its schedule' })
   enabled!: boolean;
 
-  @ApiProperty() everyMinutes!: number;
+  @ApiProperty({
+    description: 'How often it runs, in minutes, when it has no cron schedule',
+  })
+  everyMinutes!: number;
 
   @ApiProperty() defaultEveryMinutes!: number;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'When set, it runs at these times instead of every everyMinutes',
+    example: '0 15 * * *',
+  })
+  cron!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The timezone the cron times are in',
+    example: 'America/Chicago',
+  })
+  timezone!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   nextRunAt!: Date;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    isArray: true,
+    description:
+      'The next few times it runs on its schedule; empty when the schedule is off',
+  })
+  upcomingRuns!: Date[];
 
   @ApiProperty({
     type: String,
@@ -92,6 +128,25 @@ export class UpdatePlatformJobDto {
   @Max(MAX_EVERY_MINUTES)
   @IsOptional()
   everyMinutes?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Run at the times this 5-field cron expression names instead of every everyMinutes. Send everyMinutes to go back to a plain interval',
+    example: '0 15 * * *',
+  })
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  cron?: string;
+
+  @ApiPropertyOptional({
+    description: 'IANA timezone for the cron times (default UTC)',
+    example: 'America/Chicago',
+  })
+  @IsString()
+  @MaxLength(64)
+  @IsOptional()
+  timezone?: string;
 }
 
 export class JobRunsQueryDto {
