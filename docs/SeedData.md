@@ -65,7 +65,7 @@ the worker and Docker, as usual).
 | Account | Name | Role | Courses |
 | --- | --- | --- | --- |
 | `platformadmin@example.com` | Pat Admin | Platform admin | None. Sees everything and edits the app-default grader config and platform limits. |
-| `dakota@example.com` | Dakota Reyes | Teacher | Web Services (Fall 2026), Web Services (Fall 2025, past), Empty Course, Minimal Course |
+| `dakota@example.com` | Dakota Reyes | Teacher and platform admin | Web Services (Fall 2026), Web Services (Fall 2025, past), Empty Course, Minimal Course |
 | `rivera@example.com` | Maria Rivera | Teacher *(medium+)* | Intro to Programming, Data Structures |
 | `chen@example.com` | Wei Chen | Teacher *(medium+)* | Software Engineering, Senior Project (Winter 2027, future) |
 | `okafor@example.com` | Chidi Okafor | Teacher and platform admin *(medium+)* | Database Systems (set up, nothing published yet). Has the teacher view of their own course plus the admin pages (logs, all grading runs, app-default grader config). |
