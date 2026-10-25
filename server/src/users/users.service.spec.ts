@@ -13,6 +13,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { UsersService } from './users.service';
 import { User } from './entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
+import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { Role } from './enums/role.enum';
 import {
   asEntityManager,
@@ -28,6 +29,7 @@ vi.mock('argon2', () => ({
 describe('UsersService', () => {
   let service: UsersService;
   let em: MockEntityManager;
+  const refreshTokensService = { revokeAllForUser: vi.fn() };
 
   const makeUser = (overrides: Partial<User> = {}): User =>
     Object.assign(new User(), {
@@ -40,6 +42,9 @@ describe('UsersService', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    refreshTokensService.revokeAllForUser
+      .mockReset()
+      .mockResolvedValue(undefined);
     vi.mocked(argon2.hash).mockResolvedValue('hashed-pw');
     em = createMockEntityManager();
 
@@ -47,6 +52,7 @@ describe('UsersService', () => {
       providers: [
         UsersService,
         { provide: EntityManager, useValue: asEntityManager(em) },
+        { provide: RefreshTokensService, useValue: refreshTokensService },
       ],
     }).compile();
 
@@ -333,6 +339,133 @@ describe('UsersService', () => {
       await expect(
         service.updateRoles(5, [Role.TEACHER], admin),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('updateEmail', () => {
+    it('changes the email and returns the user', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValueOnce(user).mockResolvedValueOnce(null);
+
+      await expect(service.updateEmail(1, 'new@example.com')).resolves.toBe(
+        user,
+      );
+      expect(em.findOne).toHaveBeenLastCalledWith(User, {
+        email: 'new@example.com',
+      });
+      expect(user.email).toBe('new@example.com');
+      expect(em.flush).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing when the email is unchanged', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValue(user);
+
+      await expect(service.updateEmail(1, 'student@example.com')).resolves.toBe(
+        user,
+      );
+      expect(em.findOne).toHaveBeenCalledTimes(1);
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('throws Conflict when another user has the email', async () => {
+      const user = makeUser();
+      em.findOne
+        .mockResolvedValueOnce(user)
+        .mockResolvedValueOnce(makeUser({ id: 2, email: 'dup@example.com' }));
+
+      await expect(service.updateEmail(1, 'dup@example.com')).rejects.toThrow(
+        new ConflictException('User with email dup@example.com already exists'),
+      );
+      expect(user.email).toBe('student@example.com');
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('turns a unique-email violation into Conflict, for two requests racing past the check', async () => {
+      em.findOne.mockResolvedValueOnce(makeUser()).mockResolvedValueOnce(null);
+      em.flush.mockRejectedValue(
+        new UniqueConstraintViolationException(new Error('duplicate key')),
+      );
+
+      await expect(service.updateEmail(1, 'race@example.com')).rejects.toThrow(
+        new ConflictException(
+          'User with email race@example.com already exists',
+        ),
+      );
+    });
+
+    it('throws NotFound for an unknown user', async () => {
+      em.findOne.mockResolvedValue(null);
+      await expect(service.updateEmail(99, 'x@example.com')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updatePassword', () => {
+    const admin = {
+      id: 100,
+      email: 'admin@example.com',
+      roles: [Role.PLATFORM_ADMIN],
+    };
+
+    it('stores the new hash and signs the user out of every session, in one transaction', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValue(user);
+      refreshTokensService.revokeAllForUser.mockImplementation(() => {
+        // The revoke runs inside the transaction, after the hash is set
+        expect(em.transactional).toHaveBeenCalledTimes(1);
+        expect(user.hashedPassword).toBe('hashed-pw');
+        return Promise.resolve();
+      });
+
+      await expect(
+        service.updatePassword(1, 'newpass1', admin, 'admins-token'),
+      ).resolves.toBe(user);
+      expect(argon2.hash).toHaveBeenCalledWith('newpass1');
+      // The admin's token is only kept when the password is their own
+      expect(refreshTokensService.revokeAllForUser).toHaveBeenCalledWith(
+        1,
+        undefined,
+      );
+    });
+
+    it('keeps the session an admin changes their own password from', async () => {
+      em.findOne.mockResolvedValue(makeUser({ id: 100 }));
+
+      await service.updatePassword(100, 'newpass1', admin, 'admins-token');
+      expect(refreshTokensService.revokeAllForUser).toHaveBeenCalledWith(
+        100,
+        'admins-token',
+      );
+    });
+
+    it('never stores the plain-text password', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValue(user);
+
+      await service.updatePassword(1, 'newpass1', admin);
+      expect(JSON.stringify(user)).not.toContain('newpass1');
+    });
+
+    it('fails the whole change when revoking fails', async () => {
+      em.findOne.mockResolvedValue(makeUser());
+      refreshTokensService.revokeAllForUser.mockRejectedValue(
+        new Error('db down'),
+      );
+
+      await expect(
+        service.updatePassword(1, 'newpass1', admin),
+      ).rejects.toThrow('db down');
+    });
+
+    it('throws NotFound for an unknown user, revoking nothing', async () => {
+      em.findOne.mockResolvedValue(null);
+      await expect(
+        service.updatePassword(99, 'newpass1', admin),
+      ).rejects.toThrow(NotFoundException);
+      expect(refreshTokensService.revokeAllForUser).not.toHaveBeenCalled();
     });
   });
 

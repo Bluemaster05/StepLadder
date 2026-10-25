@@ -20,9 +20,10 @@ export class CreateUserDto {
   email!: string;
 
   @ApiProperty({
-    description: 'The password of the new user (minimum 6 characters)',
+    description: 'The password of the new user (6 to 128 characters)',
     example: 'password123',
   })
+  @MaxLength(128)
   @MinLength(6)
   @IsString()
   password!: string;

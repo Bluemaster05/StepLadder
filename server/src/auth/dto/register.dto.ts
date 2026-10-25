@@ -14,6 +14,7 @@ export class RegisterDto {
     description: 'The password of the user',
     example: 'password123',
   })
+  @MaxLength(128)
   @MinLength(6)
   @IsString()
   password!: string;

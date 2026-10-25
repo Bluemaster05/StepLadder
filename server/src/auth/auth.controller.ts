@@ -21,7 +21,6 @@ import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
-import { User } from '../users/entities/user.entity';
 import { from } from 'rxjs';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -31,6 +30,7 @@ import { RefreshResponseDto } from './dto/refresh-response.dto';
 import { CSRFTokenResponseDto } from './dto/csrf-token-response.dto';
 import { generateCsrfToken } from '../csrf.config';
 import { Role } from '../users/enums/role.enum';
+import { type JwtPayload } from '../common/types/JwtPayload.interface';
 
 @Controller('auth')
 export class AuthController {
@@ -233,8 +233,10 @@ export class AuthController {
       'User not found. User removed in some way and id still in request token',
     type: ErrorResponseDto,
   })
-  getProfile(@CurrentUser() user: User) {
-    return user;
+  // Read from the database rather than the token, so a change since the token was
+  // issued (a new email, say) shows straight away
+  async getProfile(@CurrentUser() user: JwtPayload) {
+    return await this.usersService.findOne(user.id);
   }
 
   @Public()

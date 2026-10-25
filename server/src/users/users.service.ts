@@ -16,6 +16,7 @@ import * as argon2 from 'argon2';
 import { hasRole, normalizeRoles, Role } from './enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
+import { RefreshTokensService } from '../auth/refresh-tokens.service';
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -26,7 +27,10 @@ function containing(text: string): string {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly em: EntityManager) {}
+  constructor(
+    private readonly em: EntityManager,
+    private readonly refreshTokensService: RefreshTokensService,
+  ) {}
 
   async create(email: string, password: string, roles: Role[]) {
     const allowedRoles = this.allowedRoles(roles);
@@ -44,16 +48,21 @@ export class UsersService {
     });
 
     this.em.persist(user);
+    await this.flushWithUniqueEmail(email);
+    return user;
+  }
+
+  /** Flushes a new or changed email, which another user may have just taken. */
+  private async flushWithUniqueEmail(email: string) {
     try {
       await this.em.flush();
     } catch (err) {
-      // Two requests with the same email can both pass the check above
+      // Two requests with the same email can both pass the check before the flush
       if (err instanceof UniqueConstraintViolationException) {
         throw new ConflictException(`User with email ${email} already exists`);
       }
       throw err;
     }
-    return user;
   }
 
   async createTeacher(createTeacherDto: CreateTeacherDto) {
@@ -96,6 +105,46 @@ export class UsersService {
     user.roles = allowedRoles;
     await this.em.flush();
     return user;
+  }
+
+  async updateEmail(id: number, email: string) {
+    const user = await this.findOne(id);
+    if (user.email === email) {
+      return user;
+    }
+    const existingUser = await this.em.findOne(User, { email });
+    if (existingUser) {
+      throw new ConflictException(`User with email ${email} already exists`);
+    }
+    user.email = email;
+    await this.flushWithUniqueEmail(email);
+    return user;
+  }
+
+  /**
+   * Sets a new password and signs the user out of every session. An admin changing their
+   * own keeps the session they made the change from (`currentRefreshToken`).
+   */
+  async updatePassword(
+    id: number,
+    password: string,
+    currentUser: JwtPayload,
+    currentRefreshToken?: string,
+  ) {
+    const hashedPassword = await argon2.hash(password);
+    // One transaction, so a failed save can't leave them signed out on the old password
+    return await this.em.transactional(async (em) => {
+      const user = await em.findOne(User, { id });
+      if (!user) {
+        throw new NotFoundException(`User with id ${id} not found`);
+      }
+      user.hashedPassword = hashedPassword;
+      await this.refreshTokensService.revokeAllForUser(
+        id,
+        id === currentUser.id ? currentRefreshToken : undefined,
+      );
+      return user;
+    });
   }
 
   /** The roles in stored form; refuses any combination other than teacher plus admin. */

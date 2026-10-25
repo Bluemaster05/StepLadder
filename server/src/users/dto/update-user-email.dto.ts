@@ -1,0 +1,12 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, MaxLength } from 'class-validator';
+
+export class UpdateUserEmailDto {
+  @ApiProperty({
+    description: 'The new email address for the user',
+    example: 'user@example.com',
+  })
+  @MaxLength(255)
+  @IsEmail()
+  email!: string;
+}

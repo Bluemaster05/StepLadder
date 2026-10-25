@@ -148,8 +148,8 @@ describe('RefreshTokensService', () => {
       expect(em.flush).not.toHaveBeenCalled();
     });
 
-    it('revokes every token for the user when a revoked token is reused', async () => {
-      const reused = makeToken({ isRevoked: true });
+    it('revokes every token for the user when a rotated token is reused', async () => {
+      const reused = makeToken({ isRevoked: true, replacedByTokenHash: 'h9' });
       const live1 = makeToken({ id: 2, tokenHash: 'h2' });
       const live2 = makeToken({ id: 3, tokenHash: 'h3' });
       em.findOne.mockResolvedValue(reused);
@@ -165,6 +165,17 @@ describe('RefreshTokensService', () => {
       expect(live1.isRevoked).toBe(true);
       expect(live2.isRevoked).toBe(true);
       expect(em.flush).toHaveBeenCalledTimes(1);
+      expect(em.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a token revoked by logout or a password change without revoking the rest', async () => {
+      em.findOne.mockResolvedValue(makeToken({ isRevoked: true }));
+
+      await expect(service.rotateRefreshToken('old-token')).rejects.toThrow(
+        new UnauthorizedException('Refresh token has been revoked'),
+      );
+      expect(em.find).not.toHaveBeenCalled();
+      expect(em.flush).not.toHaveBeenCalled();
       expect(em.create).not.toHaveBeenCalled();
     });
 
@@ -245,6 +256,16 @@ describe('RefreshTokensService', () => {
       });
       expect(tokens.every((t) => t.isRevoked)).toBe(true);
       expect(em.flush).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the one session it is told to', async () => {
+      await service.revokeAllForUser(42, 'kept-token');
+
+      expect(em.find).toHaveBeenCalledWith(RefreshToken, {
+        user: 42,
+        isRevoked: false,
+        tokenHash: { $ne: sha256('kept-token') },
+      });
     });
 
     it('still flushes when the user has no active tokens', async () => {
