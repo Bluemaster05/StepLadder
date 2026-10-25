@@ -1949,6 +1949,7 @@ __metadata:
     "@types/react": "npm:^19"
     "@types/react-dom": "npm:^19"
     babel-plugin-react-compiler: "npm:1.0.0"
+    cronstrue: "npm:^3.38.0"
     dompurify: "npm:^3.4.17"
     eslint: "npm:^9"
     eslint-config-next: "npm:16.3.3"
@@ -1996,6 +1997,15 @@ __metadata:
   version: 2.0.0
   resolution: "convert-source-map@npm:2.0.0"
   checksum: 10c0/8f2f7a27a1a011cc6cc88cc4da2d7d0cfa5ee0369508baae3d98c260bb3ac520691464e5bbe4ae7cdf09860c1d69ecc6f70c63c6e7c7f7e3f18ec08484dc7d9b
+  languageName: node
+  linkType: hard
+
+"cronstrue@npm:^3.38.0":
+  version: 3.38.0
+  resolution: "cronstrue@npm:3.38.0"
+  bin:
+    cronstrue: bin/cli.js
+  checksum: 10c0/629cdb29c62101f4b6a9218b03bebf695af9e27bd1a7a02ec6b141311674e59d6cf3e1af9705057d82f18deffb687bb71864e0a948422f664d162ef762563daa
   languageName: node
   linkType: hard
 

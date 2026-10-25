@@ -17,6 +17,8 @@ import { GraderConfig } from './grader-configs/entities/grader-config.entity';
 import { PlatformSettings } from './grader-configs/entities/platform-settings.entity';
 import { AppLog } from './logging/entities/app-log.entity';
 import { RequestLog } from './logging/entities/request-log.entity';
+import { PlatformJob } from './jobs/entities/platform-job.entity';
+import { JobRun } from './jobs/entities/job-run.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -41,6 +43,8 @@ export default defineConfig({
     PlatformSettings,
     AppLog,
     RequestLog,
+    PlatformJob,
+    JobRun,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

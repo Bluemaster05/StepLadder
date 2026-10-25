@@ -80,6 +80,9 @@ export function AppShell({
   // So is managing user accounts
   const usersHref = user.roles.includes("platform_admin") ? "/teacher/users" : null;
   const isUsers = pathname.startsWith("/teacher/users");
+  // And platform jobs
+  const jobsHref = user.roles.includes("platform_admin") ? "/teacher/jobs" : null;
+  const isJobs = pathname.startsWith("/teacher/jobs");
 
   const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
   const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
@@ -259,6 +262,18 @@ export function AppShell({
                   )
                 ) : isUsers && usersHref ? (
                   <span className={styles.breadcrumbCurrent}>Users</span>
+                ) : isJobs && jobsHref ? (
+                  pathname === jobsHref ? (
+                    <span className={styles.breadcrumbCurrent}>Jobs</span>
+                  ) : (
+                    <>
+                      <Link href={jobsHref} className={styles.breadcrumbLink}>
+                        Jobs
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbCurrent}>Job</span>
+                    </>
+                  )
                 ) : isGraderConfigs && graderConfigsHref ? (
                   pathname === graderConfigsHref ? (
                     <span className={styles.breadcrumbCurrent}>Grader configs</span>
@@ -353,6 +368,15 @@ export function AppShell({
               className={`${styles.navItem} ${isUsers ? styles.navItemActive : ""}`}
             >
               Users
+            </Link>
+          )}
+          {jobsHref && (
+            <Link
+              href={jobsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isJobs ? styles.navItemActive : ""}`}
+            >
+              Jobs
             </Link>
           )}
           {!isAdminOnly && (
