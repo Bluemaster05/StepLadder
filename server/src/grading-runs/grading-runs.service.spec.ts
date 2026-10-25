@@ -183,7 +183,7 @@ describe('GradingRunsService', () => {
         'where true and c."id" = ? and a."id" = ? and st."id" = ? and not (sol."user_id" = c."teacher_id" or exists',
       );
       expect(sql).toContain(
-        'and r."status" = ? and r."trigger" = ? and r."queued_at" >= ? and r."queued_at" < ? and u."email" ilike ?',
+        `and r."status" = ? and r."trigger" = ? and r."queued_at" >= ? and r."queued_at" < ? and (u."email" ilike ? or trim(u."first_name" || ' ' || u."last_name") ilike ?)`,
       );
       expect(params).toEqual([
         1,
@@ -193,6 +193,7 @@ describe('GradingRunsService', () => {
         GradingRunTriggerEnum.REGRADE,
         from,
         to,
+        '%jane%',
         '%jane%',
         51,
       ]);

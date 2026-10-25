@@ -107,6 +107,23 @@ export interface paths {
         patch: operations["UsersController_updateRoles"];
         trace?: never;
     };
+    "/api/users/{id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a user's name */
+        patch: operations["UsersController_updateName"];
+        trace?: never;
+    };
     "/api/users/{id}/email": {
         parameters: {
             query?: never;
@@ -905,7 +922,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change the current user's name */
+        patch: operations["AuthController_updateProfile"];
         trace?: never;
     };
     "/api/auth/csrf-token": {
@@ -1097,6 +1115,16 @@ export interface components {
         Role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
         CreateUserDto: {
             /**
+             * @description The first name of the user (1 to 100 characters)
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the user (1 to 100 characters)
+             * @example Lovelace
+             */
+            lastName: string;
+            /**
              * @description The email address of the new user
              * @example user@example.com
              */
@@ -1125,6 +1153,16 @@ export interface components {
              * @example user@example.com
              */
             email: string;
+            /**
+             * @description The first name of the user
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the user. Empty for accounts made before names were stored.
+             * @example Lovelace
+             */
+            lastName: string;
             /** @description The account roles. A teacher may also be a platform admin; otherwise there is one role. */
             roles: components["schemas"]["Role"][];
             /**
@@ -1158,6 +1196,16 @@ export interface components {
             error: string;
         };
         CreateTeacherDto: {
+            /**
+             * @description The first name of the user (1 to 100 characters)
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the user (1 to 100 characters)
+             * @example Lovelace
+             */
+            lastName: string;
             /**
              * @description The email address of the new teacher
              * @example teacher@example.com
@@ -1198,6 +1246,18 @@ export interface components {
              *     ]
              */
             roles: components["schemas"]["Role"][];
+        };
+        UserNameDto: {
+            /**
+             * @description The first name of the user (1 to 100 characters)
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the user (1 to 100 characters)
+             * @example Lovelace
+             */
+            lastName: string;
         };
         UpdateUserEmailDto: {
             /**
@@ -1441,6 +1501,16 @@ export interface components {
              */
             email: string;
             /**
+             * @description The first name of the student
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the student
+             * @example Lovelace
+             */
+            lastName: string;
+            /**
              * @description The role of the student in the course
              * @example STUDENT
              * @enum {string}
@@ -1541,6 +1611,16 @@ export interface components {
              * @example grader@example.com
              */
             email: string;
+            /**
+             * @description The first name of the grader
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the grader
+             * @example Lovelace
+             */
+            lastName: string;
         };
         StudentStepSubmissionDto: {
             /**
@@ -2529,6 +2609,8 @@ export interface components {
             submissionId: number;
             studentId: number;
             studentEmail: string;
+            /** @description The student's first and last name */
+            studentName: string;
             courseId: number;
             courseTitle: string;
             assignmentId: number;
@@ -2711,6 +2793,8 @@ export interface components {
             submissionId: number;
             studentId: number;
             studentEmail: string;
+            /** @description The student's first and last name */
+            studentName: string;
             courseId: number;
             courseTitle: string;
             assignmentId: number;
@@ -2719,6 +2803,7 @@ export interface components {
             stepOrder: number;
             stepPoints: number;
             requestedByEmail: string | null;
+            requestedByName: string | null;
             jobId: string | null;
             workerId: string | null;
             image: string | null;
@@ -2757,6 +2842,16 @@ export interface components {
             submissionRuns: components["schemas"]["GradingRunSiblingDto"][];
         };
         RegisterDto: {
+            /**
+             * @description The first name of the user (1 to 100 characters)
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the user (1 to 100 characters)
+             * @example Lovelace
+             */
+            lastName: string;
             /**
              * @description The email address of the user
              * @example user@example.com
@@ -3212,7 +3307,7 @@ export interface operations {
     UsersController_search: {
         parameters: {
             query?: {
-                /** @description Only users whose email contains this */
+                /** @description Only users whose email or full name contains this */
                 search?: string;
                 /** @description Only users with this role (a teacher who is also an admin matches both) */
                 role?: components["schemas"]["Role"];
@@ -3227,7 +3322,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of users in email order */
+            /** @description One page of users in name order */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3437,6 +3532,69 @@ export interface operations {
             };
             /** @description Conflict. Admins cannot remove their own admin role, and a user in courses cannot stop or start being a student. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_updateName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the user to update */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserNameDto"];
+            };
+        };
+        responses: {
+            /** @description The updated user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. A name is empty or longer than 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can change names. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified user does not exist. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5626,7 +5784,7 @@ export interface operations {
                 from?: string;
                 /** @description Only runs queued before this time */
                 to?: string;
-                /** @description Only runs whose student email contains this text */
+                /** @description Only runs whose student email or name contains this text */
                 student?: string;
                 /** @description nextCursor from the previous page */
                 cursor?: number;
@@ -5674,7 +5832,7 @@ export interface operations {
                 from?: string;
                 /** @description Only runs queued before this time */
                 to?: string;
-                /** @description Only runs whose student email contains this text */
+                /** @description Only runs whose student email or name contains this text */
                 student?: string;
             };
             header?: never;
@@ -6111,6 +6269,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description User not found. User removed in some way and id still in request token */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserNameDto"];
+            };
+        };
+        responses: {
+            /** @description The updated profile of the current user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. A name is empty or longer than 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
             /** @description Unauthorized */

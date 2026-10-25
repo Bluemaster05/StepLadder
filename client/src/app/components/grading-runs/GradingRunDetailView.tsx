@@ -107,12 +107,14 @@ export function GradingRunDetailView({
       <div className={styles.detailHeader}>
         <RunStatusPill status={run.status} />
         <span>
-          {run.studentEmail}
+          {run.studentName ? `${run.studentName} (${run.studentEmail})` : run.studentEmail}
           {run.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
         </span>
         <span className={`${styles.notice} ${styles.noMargin}`}>
           {RUN_TRIGGER_LABELS[run.trigger]}
-          {run.requestedByEmail ? ` by ${run.requestedByEmail}` : ''} · run {run.runNumber} of this
+          {run.requestedByName || run.requestedByEmail
+            ? ` by ${run.requestedByName || run.requestedByEmail}`
+            : ''} · run {run.runNumber} of this
           submission
         </span>
         <div className={styles.detailActions}>

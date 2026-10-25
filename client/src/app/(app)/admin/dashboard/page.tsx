@@ -5,8 +5,8 @@ import { getProfile } from "@/lib/api/auth.api";
 import {
   AdminDashboardView,
   DEFAULT_USER_NAME,
-  formatUserName,
 } from "@/app/components/dashboard";
+import { formatFirstName } from "@/lib/userName";
 
 export default function AdminDashboardPage() {
   const [userName, setUserName] = useState<string>(DEFAULT_USER_NAME);
@@ -15,7 +15,7 @@ export default function AdminDashboardPage() {
     let cancelled = false;
     getProfile()
       .then((res) => {
-        if (!cancelled && res.success && res.data) setUserName(formatUserName(res.data.email));
+        if (!cancelled && res.success && res.data) setUserName(formatFirstName(res.data));
       })
       .catch(() => undefined);
     return () => {

@@ -24,6 +24,7 @@ import {
   type StudentSubmissionGroup,
 } from "./types";
 import styles from "./StepGradingView.module.css";
+import { formatUserName } from "@/lib/userName";
 
 export interface StepGradingViewProps {
   rolePrefix: GradingRolePrefix;
@@ -57,14 +58,7 @@ function getGraderDisplayName(
   courseTeacherId?: number | null
 ): string {
   if (sub.gradedBy) {
-    const studentInfo = studentMap?.get(sub.gradedBy.id);
-    if (studentInfo?.name) {
-      return studentInfo.name;
-    }
-    if (sub.gradedBy.email) {
-      const handle = sub.gradedBy.email.split("@")[0] || "Instructor";
-      return handle.charAt(0).toUpperCase() + handle.slice(1);
-    }
+    return formatUserName(sub.gradedBy, "Instructor");
   }
   if (courseTeacherId && studentMap?.has(courseTeacherId)) {
     return studentMap.get(courseTeacherId)!.name;

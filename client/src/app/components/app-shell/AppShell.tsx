@@ -17,6 +17,8 @@ export interface AppShellProps {
   userCourses: ShellCourse[];
   currentAssignmentInfo: CurrentAssignmentInfo | null;
   onLogout: () => void;
+  /** Opens the dialog for changing your own name */
+  onEditProfile: () => void;
   appVersion: string;
   children: ReactNode;
 }
@@ -27,6 +29,7 @@ export function AppShell({
   userCourses,
   currentAssignmentInfo,
   onLogout,
+  onEditProfile,
   appVersion,
   children,
 }: AppShellProps) {
@@ -438,13 +441,18 @@ export function AppShell({
           </div>
           <div className={styles.sidebarDivider} aria-hidden="true" />
           <div className={styles.sidebarUser}>
-            <div className={styles.sidebarUserInfo}>
+            <button
+              type="button"
+              className={`${styles.sidebarUserInfo} ${styles.sidebarUserButton}`}
+              onClick={onEditProfile}
+              title="Change your name"
+            >
               <div className={styles.avatar} aria-hidden="true" />
               <div className={styles.userMeta}>
                 <p className={styles.userName}>{user.name}</p>
                 <p className={styles.userRole} title={user.roles.join(", ")}>[{user.roles.join(", ")}]</p>
               </div>
-            </div>
+            </button>
             <button
               type="button"
               aria-label="Log out"

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SolutionResponseDto } from './solution-response.dto';
 import { GradingStatusEnum } from '../enums/gradingStatus.enum';
+import { User } from '../../users/entities/user.entity';
 
 export class GradedByUserSummaryDto {
   @ApiProperty({
@@ -14,6 +15,27 @@ export class GradedByUserSummaryDto {
     example: 'grader@example.com',
   })
   email!: string;
+
+  @ApiProperty({
+    description: 'The first name of the grader',
+    example: 'Ada',
+  })
+  firstName!: string;
+
+  @ApiProperty({
+    description: 'The last name of the grader',
+    example: 'Lovelace',
+  })
+  lastName!: string;
+}
+
+export function gradedBySummary({
+  id,
+  email,
+  firstName,
+  lastName,
+}: User): GradedByUserSummaryDto {
+  return { id, email, firstName, lastName };
 }
 
 export class SubmissionResponseDto {

@@ -8,6 +8,7 @@ type UserListResponse = components['schemas']['UserResponseDto'][];
 type CreateUserDto = components['schemas']['CreateUserDto'];
 type Role = components['schemas']['Role'];
 type UserListResponseDto = components['schemas']['UserListResponseDto'];
+type UserNameDto = components['schemas']['UserNameDto'];
 type UserRoleCountsDto = components['schemas']['UserRoleCountsDto'];
 type UsersQuery = NonNullable<operations['UsersController_search']['parameters']['query']>;
 
@@ -121,6 +122,28 @@ export async function updateUserRoles(
       data: null,
       error: {
         message: getApiErrorMessage(error, 'Failed to change roles'),
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return { success: true, data, error: null };
+}
+
+/** Platform admins only. */
+export async function updateUserName(
+  id: number,
+  body: UserNameDto
+): Promise<ApiResponse<UserResponseDto>> {
+  const { data, error } = await client.PATCH('/api/users/{id}/name', {
+    params: { path: { id } },
+    body,
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: getApiErrorMessage(error, 'Failed to change name'),
         code: error?.statusCode.toString() ?? '0',
       },
     };

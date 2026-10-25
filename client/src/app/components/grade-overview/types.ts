@@ -13,6 +13,8 @@ export interface StudentStepSubmissionItem {
   gradedBy?: {
     id: number;
     email: string;
+    firstName?: string;
+    lastName?: string;
   } | null;
   createdAt: string;
   updatedAt: string;
@@ -50,7 +52,3 @@ export interface StudentOverviewItem {
   isLoadingSteps?: boolean;
 }
 
-export function formatStudentDisplayName(email: string): string {
-  const handle = email.split('@')[0] || 'Student';
-  return handle.charAt(0).toUpperCase() + handle.slice(1);
-}

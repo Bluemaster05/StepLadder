@@ -95,7 +95,7 @@ export class GradingRunsFilterQueryDto extends GradingRunsScopeQueryDto {
   to?: Date;
 
   @ApiPropertyOptional({
-    description: 'Only runs whose student email contains this text',
+    description: 'Only runs whose student email or name contains this text',
     example: 'student',
   })
   @IsString()

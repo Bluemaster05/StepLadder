@@ -13,6 +13,13 @@ import { ALLOWED_ROLE_SETS, Role } from '../enums/role.enum';
 import { Solution } from '../../submissions/entities/solution.entity';
 import { RefreshToken } from '../../auth/entities/refresh-token.entity';
 
+/** Users are listed by last name, then first name; email keeps the same names in a fixed order. */
+export const BY_NAME = {
+  lastName: 'asc',
+  firstName: 'asc',
+  email: 'asc',
+} as const;
+
 const allowedRoleSetsSql = ALLOWED_ROLE_SETS.map(
   (set) => `array[${set.map((role) => `'${role}'`).join(', ')}]::text[]`,
 ).join(', ');
@@ -28,6 +35,13 @@ export class User {
 
   @Property({ length: 255, unique: true })
   email!: string;
+
+  @Property({ length: 100 })
+  firstName!: string;
+
+  // Empty for accounts made before names were stored, until someone fills it in
+  @Property({ length: 100 })
+  lastName!: string;
 
   @Property({ length: 255, hidden: true })
   hashedPassword!: string;

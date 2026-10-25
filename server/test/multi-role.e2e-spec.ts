@@ -112,6 +112,8 @@ describe('Teacher who is also a platform admin (e2e)', () => {
         .post('/api/users/teacher')
         .set('X-CSRF-Token', await csrf(teacherAdmin))
         .send({
+          firstName: 'Test',
+          lastName: 'User',
           email: uniqueEmail('by-teacher-admin'),
           password: TEST_PASSWORD,
         })
@@ -144,7 +146,13 @@ describe('Teacher who is also a platform admin (e2e)', () => {
       const res = await admin
         .post('/api/users/teacher')
         .set('X-CSRF-Token', await csrf(admin))
-        .send({ email, password: TEST_PASSWORD, platformAdmin: true })
+        .send({
+          email,
+          password: TEST_PASSWORD,
+          platformAdmin: true,
+          firstName: 'Test',
+          lastName: 'User',
+        })
         .expect(201);
       expect(res.body).toMatchObject({
         email,
@@ -180,6 +188,8 @@ describe('Teacher who is also a platform admin (e2e)', () => {
           .post('/api/users/teacher')
           .set('X-CSRF-Token', await csrf(admin))
           .send({
+            firstName: 'Test',
+            lastName: 'User',
             email: uniqueEmail('plain-teacher'),
             password: TEST_PASSWORD,
             platformAdmin,
@@ -194,6 +204,8 @@ describe('Teacher who is also a platform admin (e2e)', () => {
         .post('/api/users/teacher')
         .set('X-CSRF-Token', await csrf(teacher))
         .send({
+          firstName: 'Test',
+          lastName: 'User',
           email: uniqueEmail('blocked'),
           password: TEST_PASSWORD,
           platformAdmin: true,

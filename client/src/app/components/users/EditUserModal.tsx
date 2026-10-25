@@ -11,11 +11,12 @@ export interface EditUserModalProps {
   form: EditUserFormState;
 }
 
-/** Change an account's email or set a new password, in the Create user dialog's style. */
+/** Change an account's name or email, or set a new password, in the Create user dialog's style. */
 export function EditUserModal({ onClose, form }: EditUserModalProps) {
   const { submitting, mode } = form;
   const [showPassword, setShowPassword] = useState(false);
-  const title = mode === "email" ? "Change email" : "Change password";
+  const title =
+    mode === "name" ? "Change name" : mode === "email" ? "Change email" : "Change password";
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -70,7 +71,33 @@ export function EditUserModal({ onClose, form }: EditUserModalProps) {
         </div>
 
         <div className={`${modalStyles.modalBody} ${styles.createFields}`}>
-          {mode === "email" ? (
+          {mode === "name" ? (
+            <>
+              <label className={runStyles.field}>
+                First name
+                <input
+                  type="text"
+                  className={runStyles.input}
+                  value={form.value}
+                  onChange={(e) => form.setValue(e.target.value)}
+                  maxLength={100}
+                  required
+                  autoFocus
+                />
+              </label>
+              <label className={runStyles.field}>
+                Last name
+                <input
+                  type="text"
+                  className={runStyles.input}
+                  value={form.lastName}
+                  onChange={(e) => form.setLastName(e.target.value)}
+                  maxLength={100}
+                  required
+                />
+              </label>
+            </>
+          ) : mode === "email" ? (
             <label className={runStyles.field}>
               New email
               <input
@@ -108,7 +135,9 @@ export function EditUserModal({ onClose, form }: EditUserModalProps) {
             </>
           )}
           <p className={modalStyles.modalSubtext}>
-            {mode === "email"
+            {mode === "name"
+              ? `The name shown for ${form.currentEmail} across the app.`
+              : mode === "email"
               ? `They will sign in with the new email instead of ${form.currentEmail}.`
               : form.isCurrentUser
                 ? "Your other devices will be signed out within 30 minutes. You stay signed in here."

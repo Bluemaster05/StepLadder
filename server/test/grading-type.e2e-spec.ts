@@ -54,6 +54,8 @@ describe('GradingTypeController (e2e)', () => {
     // Manually add teacher
     const teacher = em.create(User, {
       email: teacherEmail,
+      firstName: 'Test',
+      lastName: 'User',
       hashedPassword: await argon2.hash(teacherPassword),
       roles: [Role.TEACHER],
     });
@@ -85,7 +87,7 @@ describe('GradingTypeController (e2e)', () => {
     agent = request.agent(app.getHttpServer());
     const studentLoginRes = await agent
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
 
     await agent.post('/api/auth/login').send({ email, password }).expect(201);

@@ -10,7 +10,6 @@ import {
   DEFAULT_USER_NAME,
   createPlaceholderInProgress,
   createPlaceholderRecentSubmission,
-  formatUserName,
   toCourseItem,
   toInProgressAssignment,
   toRecentSubmission,
@@ -19,6 +18,7 @@ import {
   type RecentSubmission,
 } from "@/app/components/dashboard";
 import { CreateCourseModalContainer } from "./CreateCourseModalContainer";
+import { formatFirstName } from "@/lib/userName";
 
 const ROLE = "teacher";
 
@@ -40,7 +40,7 @@ export default function TeacherDashboardPage() {
       try {
         const profileRes = await getProfile();
         if (profileRes.success && profileRes.data) {
-          setUserName(formatUserName(profileRes.data.email));
+          setUserName(formatFirstName(profileRes.data));
         }
       } catch {}
 

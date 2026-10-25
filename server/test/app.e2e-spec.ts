@@ -44,7 +44,7 @@ describe('AppController (e2e)', () => {
     agent = request.agent(app.getHttpServer());
     await agent
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
     await agent.post('/api/auth/login').send({ email, password }).expect(201);
   });

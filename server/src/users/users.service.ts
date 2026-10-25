@@ -8,17 +8,30 @@ import { CreateTeacherDto } from './dto/create-teacher.dto';
 import {
   EntityManager,
   FilterQuery,
+  raw,
   UniqueConstraintViolationException,
 } from '@mikro-orm/postgresql';
-import { User } from './entities/user.entity';
+import { BY_NAME, User } from './entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
 import * as argon2 from 'argon2';
 import { hasRole, normalizeRoles, Role } from './enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
 import { RefreshTokensService } from '../auth/refresh-tokens.service';
+import { UserNameDto } from './dto/user-name.dto';
 
 const DEFAULT_PAGE_SIZE = 25;
+
+// "first last", so a search for "Ada Love" finds Ada Lovelace
+const fullName = raw<string>(
+  (alias) => `${alias}.first_name || ' ' || ${alias}.last_name`,
+);
+
+export interface NewUser extends UserNameDto {
+  email: string;
+  password: string;
+  roles: Role[];
+}
 
 // For $ilike: match the text literally, anywhere
 function containing(text: string): string {
@@ -32,7 +45,7 @@ export class UsersService {
     private readonly refreshTokensService: RefreshTokensService,
   ) {}
 
-  async create(email: string, password: string, roles: Role[]) {
+  async create({ email, password, firstName, lastName, roles }: NewUser) {
     const allowedRoles = this.allowedRoles(roles);
     const hashedPassword = await argon2.hash(password);
 
@@ -43,6 +56,8 @@ export class UsersService {
 
     const user = this.em.create(User, {
       email,
+      firstName,
+      lastName,
       roles: allowedRoles,
       hashedPassword,
     });
@@ -66,13 +81,13 @@ export class UsersService {
   }
 
   async createTeacher(createTeacherDto: CreateTeacherDto) {
-    return await this.create(
-      createTeacherDto.email,
-      createTeacherDto.password,
-      createTeacherDto.platformAdmin
+    const { platformAdmin, ...user } = createTeacherDto;
+    return await this.create({
+      ...user,
+      roles: platformAdmin
         ? [Role.TEACHER, Role.PLATFORM_ADMIN]
         : [Role.TEACHER],
-    );
+    });
   }
 
   async updateRoles(id: number, roles: Role[], currentUser: JwtPayload) {
@@ -103,6 +118,14 @@ export class UsersService {
       );
     }
     user.roles = allowedRoles;
+    await this.em.flush();
+    return user;
+  }
+
+  async updateName(id: number, { firstName, lastName }: UserNameDto) {
+    const user = await this.findOne(id);
+    user.firstName = firstName;
+    user.lastName = lastName;
     await this.em.flush();
     return user;
   }
@@ -159,11 +182,11 @@ export class UsersService {
   }
 
   async findAll() {
-    return await this.em.findAll(User, { orderBy: { email: 'asc' } });
+    return await this.em.findAll(User, { orderBy: BY_NAME });
   }
 
   /**
-   * One page of users in email order, for the admin Users page. Counts cover every user
+   * One page of users in name order, for the admin Users page. Counts cover every user
    * matching the search, so the role tabs can show them without loading everyone.
    */
   async findPage(query: UsersQueryDto): Promise<UserListResponseDto> {
@@ -171,7 +194,12 @@ export class UsersService {
     const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
     const search = query.search?.trim();
     const matching: FilterQuery<User> = search
-      ? { email: { $ilike: containing(search) } }
+      ? {
+          $or: [
+            { email: { $ilike: containing(search) } },
+            { [fullName]: { $ilike: containing(search) } },
+          ],
+        }
       : {};
     const withRole = (role: Role): FilterQuery<User> => ({
       $and: [matching, { roles: { $contains: [role] } }],
@@ -180,7 +208,7 @@ export class UsersService {
     const [items, all, students, teachers, admins] = await Promise.all([
       this.em.find(User, query.role ? withRole(query.role) : matching, {
         // id breaks ties so pages never overlap
-        orderBy: { email: 'asc', id: 'asc' },
+        orderBy: { ...BY_NAME, id: 'asc' },
         limit: pageSize,
         offset: (page - 1) * pageSize,
       }),

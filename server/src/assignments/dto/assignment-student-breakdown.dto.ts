@@ -14,6 +14,18 @@ export class StudentSummaryDto {
   })
   email!: string;
 
+  @ApiProperty({
+    description: 'The first name of the student',
+    example: 'Ada',
+  })
+  firstName!: string;
+
+  @ApiProperty({
+    description: 'The last name of the student',
+    example: 'Lovelace',
+  })
+  lastName!: string;
+
   @ApiPropertyOptional({
     description: 'The role of the student in the course',
     enum: CourseMembershipRole,

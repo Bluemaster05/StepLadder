@@ -1,4 +1,5 @@
 import type { Role, UserResponseDto } from "@/lib/api/users.api";
+import { formatUserName } from "@/lib/userName";
 
 export type { Role };
 
@@ -34,6 +35,8 @@ function accountTypeOf(roles: Role[]): AccountType {
 export interface UserItem {
   id: number;
   name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   roles: Role[];
   accountType: AccountType;
@@ -42,10 +45,11 @@ export interface UserItem {
 }
 
 export function toUserItem(user: UserResponseDto, currentUserId: number | null): UserItem {
-  const handle = user.email.split("@")[0] || "User";
   return {
     id: user.id,
-    name: handle.charAt(0).toUpperCase() + handle.slice(1),
+    name: formatUserName(user),
+    firstName: user.firstName,
+    lastName: user.lastName,
     email: user.email,
     roles: user.roles,
     accountType: accountTypeOf(user.roles),
@@ -60,6 +64,10 @@ export type UserRoleFilter = "all" | Role;
 export type UserCounts = Record<UserRoleFilter, number>;
 
 export interface CreateUserFormState {
+  firstName: string;
+  setFirstName: (value: string) => void;
+  lastName: string;
+  setLastName: (value: string) => void;
   email: string;
   setEmail: (value: string) => void;
   password: string;
@@ -72,15 +80,18 @@ export interface CreateUserFormState {
 }
 
 /** What the admin is changing about an existing account */
-export type EditUserMode = "email" | "password";
+export type EditUserMode = "name" | "email" | "password";
 
 export interface EditUserFormState {
   mode: EditUserMode;
   /** The account's email before this change */
   currentEmail: string;
-  /** The new email or password */
+  /** The new email or password, or the new first name */
   value: string;
   setValue: (value: string) => void;
+  /** The new last name (name mode only) */
+  lastName: string;
+  setLastName: (value: string) => void;
   /** Changing their own password keeps this session; anyone else is signed out */
   isCurrentUser: boolean;
   /** False while the email is still the current one, so there is nothing to save */

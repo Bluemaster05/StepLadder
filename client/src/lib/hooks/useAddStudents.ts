@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { getUsers } from "@/lib/api/users.api";
 import { addMemberToCourse } from "@/lib/api/courses.api";
 import type { AddStudentsState, PlatformStudent } from "@/app/components/students/types";
+import { formatUserName } from "@/lib/userName";
 
 interface UseAddStudentsOptions {
   isOpen: boolean;
@@ -42,17 +43,11 @@ export function useAddStudents({
         // Filter users whose platform role is STUDENT
         const students = res.data
           .filter((u) => u.roles.includes("STUDENT"))
-          .map((u) => {
-            const email = u.email || "";
-            const handle = email.split("@")[0] || "Student";
-            const formattedName =
-              handle.charAt(0).toUpperCase() + handle.slice(1);
-            return {
-              id: u.id,
-              email: u.email,
-              name: formattedName,
-            };
-          });
+          .map((u) => ({
+            id: u.id,
+            email: u.email,
+            name: formatUserName(u, "Student"),
+          }));
         setPlatformStudents(students);
       } else {
         setErrorMessage(res.error?.message || "Failed to load student users");

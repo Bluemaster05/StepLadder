@@ -73,6 +73,29 @@ export function CreateUserModal({ isOpen, onClose, form }: CreateUserModalProps)
 
         <div className={`${modalStyles.modalBody} ${styles.createFields}`}>
           <label className={runStyles.field}>
+            First name
+            <input
+              type="text"
+              className={runStyles.input}
+              value={form.firstName}
+              onChange={(e) => form.setFirstName(e.target.value)}
+              maxLength={100}
+              required
+              autoFocus
+            />
+          </label>
+          <label className={runStyles.field}>
+            Last name
+            <input
+              type="text"
+              className={runStyles.input}
+              value={form.lastName}
+              onChange={(e) => form.setLastName(e.target.value)}
+              maxLength={100}
+              required
+            />
+          </label>
+          <label className={runStyles.field}>
             Email
             <input
               type="email"
@@ -80,7 +103,6 @@ export function CreateUserModal({ isOpen, onClose, form }: CreateUserModalProps)
               value={form.email}
               onChange={(e) => form.setEmail(e.target.value)}
               required
-              autoFocus
             />
           </label>
           <label className={runStyles.field}>

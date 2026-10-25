@@ -61,10 +61,6 @@ export function createPlaceholderRecentSubmission(role: DashboardRole): RecentSu
   };
 }
 
-export function formatUserName(email?: string | null): string {
-  const handle = (email || "").split("@")[0] || DEFAULT_USER_NAME;
-  return handle.charAt(0).toUpperCase() + handle.slice(1);
-}
 
 export function toCourseItem(course: CourseResponseDto): CourseItem {
   const rawRole = (course.role ?? "STUDENT").toUpperCase();

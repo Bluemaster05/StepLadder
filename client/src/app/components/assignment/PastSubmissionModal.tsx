@@ -11,6 +11,7 @@ import {
 } from './types';
 import { GRADING_STATUS_LABELS } from '@/app/components/grading-status';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
+import { formatUserName } from '@/lib/userName';
 
 export interface PastSubmissionModalProps {
   isOpen: boolean;
@@ -145,9 +146,7 @@ export function PastSubmissionModal({
             <div className={styles.modalMetaItem}>
               <span className={styles.modalMetaLabel}>Graded by:</span>
               <span className={styles.modalMetaValue}>
-                {attempt.gradedBy?.email
-                  ? (attempt.gradedBy.email.split('@')[0].charAt(0).toUpperCase() + attempt.gradedBy.email.split('@')[0].slice(1))
-                  : 'Instructor'}
+                {formatUserName(attempt.gradedBy, 'Instructor')}
               </span>
             </div>
           )}

@@ -59,6 +59,8 @@ describe('UsersController (e2e)', () => {
     //Manually add teacher
     const teacher = em.create(User, {
       email: teacherEmail,
+      firstName: 'Test',
+      lastName: 'User',
       hashedPassword: await argon2.hash(teacherPassword),
       roles: [Role.TEACHER],
     });
@@ -69,7 +71,7 @@ describe('UsersController (e2e)', () => {
     agent = request.agent(app.getHttpServer());
     studentLoginRes = await agent
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
 
     userId = studentLoginRes.body.id;
@@ -96,7 +98,12 @@ describe('UsersController (e2e)', () => {
 
     const secondRegisterRes = await agent
       .post('/api/auth/register')
-      .send({ email: secondEmail, password: secondPassword })
+      .send({
+        email: secondEmail,
+        password: secondPassword,
+        firstName: 'Test',
+        lastName: 'User',
+      })
       .expect(201);
 
     // Try to access the first user's profile
@@ -147,7 +154,12 @@ describe('UsersController (e2e)', () => {
 
     const deleteRegisterRes = await agent
       .post('/api/auth/register')
-      .send({ email: deleteEmail, password: deletePassword })
+      .send({
+        email: deleteEmail,
+        password: deletePassword,
+        firstName: 'Test',
+        lastName: 'User',
+      })
       .expect(201);
     const deleteUserId = deleteRegisterRes.body.id;
 
@@ -170,7 +182,12 @@ describe('UsersController (e2e)', () => {
 
     const deleteRegisterRes = await agent
       .post('/api/auth/register')
-      .send({ email: deleteEmail, password: deletePassword })
+      .send({
+        email: deleteEmail,
+        password: deletePassword,
+        firstName: 'Test',
+        lastName: 'User',
+      })
       .expect(201);
     const deleteUserId = deleteRegisterRes.body.id;
     // Attempt to delete the user as a student
