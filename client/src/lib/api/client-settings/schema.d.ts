@@ -1102,7 +1102,7 @@ export interface components {
              */
             email: string;
             /**
-             * @description The password of the new user (minimum 6 characters)
+             * @description The password of the new user (6 to 128 characters)
              * @example password123
              */
             password: string;
@@ -1164,7 +1164,7 @@ export interface components {
              */
             email: string;
             /**
-             * @description The password of the new teacher (minimum 6 characters)
+             * @description The password of the new teacher (6 to 128 characters)
              * @example password123
              */
             password: string;
@@ -1208,7 +1208,7 @@ export interface components {
         };
         UpdateUserPasswordDto: {
             /**
-             * @description The new password for the user (minimum 6 characters)
+             * @description The new password for the user (6 to 128 characters)
              * @example password123
              */
             password: string;

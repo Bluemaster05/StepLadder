@@ -83,6 +83,8 @@ export interface EditUserFormState {
   setValue: (value: string) => void;
   /** Changing their own password keeps this session; anyone else is signed out */
   isCurrentUser: boolean;
+  /** False while the email is still the current one, so there is nothing to save */
+  canSubmit: boolean;
   submitting: boolean;
   errorMessage: string | null;
   onSubmit: () => void;

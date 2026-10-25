@@ -258,6 +258,16 @@ describe('RefreshTokensService', () => {
       expect(em.flush).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the one session it is told to', async () => {
+      await service.revokeAllForUser(42, 'kept-token');
+
+      expect(em.find).toHaveBeenCalledWith(RefreshToken, {
+        user: 42,
+        isRevoked: false,
+        tokenHash: { $ne: sha256('kept-token') },
+      });
+    });
+
     it('still flushes when the user has no active tokens', async () => {
       em.find.mockResolvedValue([]);
       await service.revokeAllForUser(42);

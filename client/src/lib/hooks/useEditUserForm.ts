@@ -15,8 +15,10 @@ export function useEditUserForm({ user, mode, onSaved }: UseEditUserFormOptions)
   const [value, setValue] = useState(mode === 'email' ? user.email : '');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const canSubmit = mode === 'password' || value.trim() !== user.email;
 
   const onSubmit = useCallback(async () => {
+    if (!canSubmit) return;
     setSubmitting(true);
     setErrorMessage(null);
     const res =
@@ -31,7 +33,7 @@ export function useEditUserForm({ user, mode, onSaved }: UseEditUserFormOptions)
         res.error?.message ?? (mode === 'email' ? 'Failed to change email' : 'Failed to change password')
       );
     }
-  }, [mode, user.id, value, onSaved]);
+  }, [canSubmit, mode, user.id, value, onSaved]);
 
   const form: EditUserFormState = {
     mode,
@@ -39,6 +41,7 @@ export function useEditUserForm({ user, mode, onSaved }: UseEditUserFormOptions)
     value,
     setValue,
     isCurrentUser: user.isCurrentUser,
+    canSubmit,
     submitting,
     errorMessage,
     onSubmit,

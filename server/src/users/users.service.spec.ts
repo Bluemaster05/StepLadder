@@ -13,8 +13,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { UsersService } from './users.service';
 import { User } from './entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
-import { RefreshToken } from '../auth/entities/refresh-token.entity';
-import { hashRefreshToken } from '../auth/refresh-tokens.service';
+import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { Role } from './enums/role.enum';
 import {
   asEntityManager,
@@ -30,6 +29,7 @@ vi.mock('argon2', () => ({
 describe('UsersService', () => {
   let service: UsersService;
   let em: MockEntityManager;
+  const refreshTokensService = { revokeAllForUser: vi.fn() };
 
   const makeUser = (overrides: Partial<User> = {}): User =>
     Object.assign(new User(), {
@@ -42,6 +42,9 @@ describe('UsersService', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    refreshTokensService.revokeAllForUser
+      .mockReset()
+      .mockResolvedValue(undefined);
     vi.mocked(argon2.hash).mockResolvedValue('hashed-pw');
     em = createMockEntityManager();
 
@@ -49,6 +52,7 @@ describe('UsersService', () => {
       providers: [
         UsersService,
         { provide: EntityManager, useValue: asEntityManager(em) },
+        { provide: RefreshTokensService, useValue: refreshTokensService },
       ],
     }).compile();
 
@@ -406,47 +410,34 @@ describe('UsersService', () => {
       roles: [Role.PLATFORM_ADMIN],
     };
 
-    it('stores the new hash and signs the user out of every session', async () => {
+    it('stores the new hash and signs the user out of every session, in one transaction', async () => {
       const user = makeUser();
       em.findOne.mockResolvedValue(user);
+      refreshTokensService.revokeAllForUser.mockImplementation(() => {
+        // The revoke runs inside the transaction, after the hash is set
+        expect(em.transactional).toHaveBeenCalledTimes(1);
+        expect(user.hashedPassword).toBe('hashed-pw');
+        return Promise.resolve();
+      });
 
       await expect(
         service.updatePassword(1, 'newpass1', admin, 'admins-token'),
       ).resolves.toBe(user);
       expect(argon2.hash).toHaveBeenCalledWith('newpass1');
-      expect(user.hashedPassword).toBe('hashed-pw');
       // The admin's token is only kept when the password is their own
-      expect(em.nativeUpdate).toHaveBeenCalledWith(
-        RefreshToken,
-        { user: 1, isRevoked: false },
-        { isRevoked: true },
+      expect(refreshTokensService.revokeAllForUser).toHaveBeenCalledWith(
+        1,
+        undefined,
       );
-      expect(em.flush).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the session an admin changes their own password from', async () => {
       em.findOne.mockResolvedValue(makeUser({ id: 100 }));
 
       await service.updatePassword(100, 'newpass1', admin, 'admins-token');
-      expect(em.nativeUpdate).toHaveBeenCalledWith(
-        RefreshToken,
-        {
-          user: 100,
-          isRevoked: false,
-          tokenHash: { $ne: hashRefreshToken('admins-token') },
-        },
-        { isRevoked: true },
-      );
-    });
-
-    it('revokes every session of their own when there is no refresh token to keep', async () => {
-      em.findOne.mockResolvedValue(makeUser({ id: 100 }));
-
-      await service.updatePassword(100, 'newpass1', admin);
-      expect(em.nativeUpdate).toHaveBeenCalledWith(
-        RefreshToken,
-        { user: 100, isRevoked: false },
-        { isRevoked: true },
+      expect(refreshTokensService.revokeAllForUser).toHaveBeenCalledWith(
+        100,
+        'admins-token',
       );
     });
 
@@ -458,13 +449,23 @@ describe('UsersService', () => {
       expect(JSON.stringify(user)).not.toContain('newpass1');
     });
 
+    it('fails the whole change when revoking fails', async () => {
+      em.findOne.mockResolvedValue(makeUser());
+      refreshTokensService.revokeAllForUser.mockRejectedValue(
+        new Error('db down'),
+      );
+
+      await expect(
+        service.updatePassword(1, 'newpass1', admin),
+      ).rejects.toThrow('db down');
+    });
+
     it('throws NotFound for an unknown user, revoking nothing', async () => {
       em.findOne.mockResolvedValue(null);
       await expect(
         service.updatePassword(99, 'newpass1', admin),
       ).rejects.toThrow(NotFoundException);
-      expect(em.nativeUpdate).not.toHaveBeenCalled();
-      expect(em.flush).not.toHaveBeenCalled();
+      expect(refreshTokensService.revokeAllForUser).not.toHaveBeenCalled();
     });
   });
 

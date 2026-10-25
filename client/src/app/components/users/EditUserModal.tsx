@@ -111,8 +111,8 @@ export function EditUserModal({ onClose, form }: EditUserModalProps) {
             {mode === "email"
               ? `They will sign in with the new email instead of ${form.currentEmail}.`
               : form.isCurrentUser
-                ? "Your other devices will be signed out. You stay signed in here."
-                : "Share the new password with them. They will be signed out everywhere."}
+                ? "Your other devices will be signed out within 30 minutes. You stay signed in here."
+                : "Share the new password with them. They will be signed out everywhere within 30 minutes."}
           </p>
           {form.errorMessage && (
             <p className={`${modalStyles.modalSubtext} ${runStyles.errorText}`} role="alert">
@@ -130,7 +130,11 @@ export function EditUserModal({ onClose, form }: EditUserModalProps) {
           >
             Cancel
           </button>
-          <button type="submit" className={modalStyles.publishButton} disabled={submitting}>
+          <button
+            type="submit"
+            className={modalStyles.publishButton}
+            disabled={submitting || !form.canSubmit}
+          >
             {submitting ? "Saving..." : title}
           </button>
         </div>

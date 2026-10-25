@@ -102,6 +102,21 @@ describe('Admin changes to a user’s email and password (e2e)', () => {
       await changeEmail(admin, student.id, { email: student.email }, 200);
     });
 
+    it('shows an admin their own new email straight away, before the token is reissued', async () => {
+      const self = await seedUser(
+        ctx.orm.em.fork(),
+        Role.PLATFORM_ADMIN,
+        'creds.self-email',
+      );
+      const here = await loginAs(app, self.email);
+      const email = uniqueEmail('creds.self-renamed');
+
+      await changeEmail(here, self.id, { email }, 200);
+
+      const profile = await here.get('/api/auth/profile').expect(200);
+      expect(profile.body).toMatchObject({ id: self.id, email });
+    });
+
     it('rejects an invalid email', async () => {
       const student = await seedUser(ctx.orm.em.fork(), Role.STUDENT);
       await changeEmail(admin, student.id, { email: 'not-an-email' }, 400);
@@ -146,6 +161,16 @@ describe('Admin changes to a user’s email and password (e2e)', () => {
     it('rejects a password shorter than 6 characters', async () => {
       const student = await seedUser(ctx.orm.em.fork(), Role.STUDENT);
       await changePassword(admin, student.id, { password: 'short' }, 400);
+    });
+
+    it('rejects a password longer than 128 characters', async () => {
+      const student = await seedUser(ctx.orm.em.fork(), Role.STUDENT);
+      await changePassword(
+        admin,
+        student.id,
+        { password: 'x'.repeat(129) },
+        400,
+      );
     });
 
     it('returns 404 for an unknown user', async () => {

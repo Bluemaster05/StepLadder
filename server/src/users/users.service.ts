@@ -16,8 +16,7 @@ import * as argon2 from 'argon2';
 import { hasRole, normalizeRoles, Role } from './enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
-import { RefreshToken } from '../auth/entities/refresh-token.entity';
-import { hashRefreshToken } from '../auth/refresh-tokens.service';
+import { RefreshTokensService } from '../auth/refresh-tokens.service';
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -28,7 +27,10 @@ function containing(text: string): string {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly em: EntityManager) {}
+  constructor(
+    private readonly em: EntityManager,
+    private readonly refreshTokensService: RefreshTokensService,
+  ) {}
 
   async create(email: string, password: string, roles: Role[]) {
     const allowedRoles = this.allowedRoles(roles);
@@ -129,19 +131,20 @@ export class UsersService {
     currentUser: JwtPayload,
     currentRefreshToken?: string,
   ) {
-    const user = await this.findOne(id);
-    user.hashedPassword = await argon2.hash(password);
-    const kept =
-      id === currentUser.id && currentRefreshToken
-        ? { tokenHash: { $ne: hashRefreshToken(currentRefreshToken) } }
-        : {};
-    await this.em.nativeUpdate(
-      RefreshToken,
-      { user: id, isRevoked: false, ...kept },
-      { isRevoked: true },
-    );
-    await this.em.flush();
-    return user;
+    const hashedPassword = await argon2.hash(password);
+    // One transaction, so a failed save can't leave them signed out on the old password
+    return await this.em.transactional(async (em) => {
+      const user = await em.findOne(User, { id });
+      if (!user) {
+        throw new NotFoundException(`User with id ${id} not found`);
+      }
+      user.hashedPassword = hashedPassword;
+      await this.refreshTokensService.revokeAllForUser(
+        id,
+        id === currentUser.id ? currentRefreshToken : undefined,
+      );
+      return user;
+    });
   }
 
   /** The roles in stored form; refuses any combination other than teacher plus admin. */
