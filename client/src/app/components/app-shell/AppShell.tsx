@@ -447,11 +447,12 @@ export function AppShell({
               onClick={onEditProfile}
               title="Change your name"
             >
-              <div className={styles.avatar} aria-hidden="true" />
-              <div className={styles.userMeta}>
-                <p className={styles.userName}>{user.name}</p>
-                <p className={styles.userRole} title={user.roles.join(", ")}>[{user.roles.join(", ")}]</p>
-              </div>
+              {/* Spans, since a button may only hold phrasing content; the flex layout makes them blocks */}
+              <span className={styles.avatar} aria-hidden="true" />
+              <span className={styles.userMeta}>
+                <span className={styles.userName}>{user.name}</span>
+                <span className={styles.userRole} title={user.roles.join(", ")}>[{user.roles.join(", ")}]</span>
+              </span>
             </button>
             <button
               type="button"

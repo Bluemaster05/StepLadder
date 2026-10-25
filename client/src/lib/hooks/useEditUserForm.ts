@@ -1,67 +1,47 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import {
-  updateUserEmail,
-  updateUserName,
-  updateUserPassword,
-  type UserResponseDto,
-} from '@/lib/api/users.api';
-import type { EditUserFormState, EditUserMode, UserItem } from '@/app/components/users/types';
+import { updateUserEmail, updateUserPassword, type UserResponseDto } from '@/lib/api/users.api';
+import type { EditSignInFormState, UserItem } from '@/app/components/users/types';
+
+type SignInMode = EditSignInFormState['mode'];
 
 interface UseEditUserFormOptions {
   user: UserItem;
-  mode: EditUserMode;
-  onSaved: (user: UserResponseDto, mode: EditUserMode) => void;
+  mode: SignInMode;
+  onSaved: (user: UserResponseDto, mode: SignInMode) => void;
 }
 
-const FAILED: Record<EditUserMode, string> = {
-  name: 'Failed to change name',
-  email: 'Failed to change email',
-  password: 'Failed to change password',
-};
-
-/** Change name / change email / change password form for one account. It mounts per open, so it starts fresh. */
+/** Change email / change password form for one account. It mounts per open, so it starts fresh. */
 export function useEditUserForm({ user, mode, onSaved }: UseEditUserFormOptions) {
-  const [value, setValue] = useState(
-    mode === 'email' ? user.email : mode === 'name' ? user.firstName : ''
-  );
-  const [lastName, setLastName] = useState(user.lastName);
+  const [value, setValue] = useState(mode === 'email' ? user.email : '');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const canSubmit =
-    mode === 'password' ||
-    (mode === 'email' && value.trim() !== user.email) ||
-    (mode === 'name' &&
-      value.trim() !== '' &&
-      lastName.trim() !== '' &&
-      (value.trim() !== user.firstName || lastName.trim() !== user.lastName));
+  const canSubmit = mode === 'password' || value.trim() !== user.email;
 
   const onSubmit = useCallback(async () => {
     if (!canSubmit) return;
     setSubmitting(true);
     setErrorMessage(null);
     const res =
-      mode === 'name'
-        ? await updateUserName(user.id, { firstName: value.trim(), lastName: lastName.trim() })
-        : mode === 'email'
-          ? await updateUserEmail(user.id, value.trim())
-          : await updateUserPassword(user.id, value);
+      mode === 'email'
+        ? await updateUserEmail(user.id, value.trim())
+        : await updateUserPassword(user.id, value);
     setSubmitting(false);
     if (res.success && res.data) {
       onSaved(res.data, mode);
     } else {
-      setErrorMessage(res.error?.message ?? FAILED[mode]);
+      setErrorMessage(
+        res.error?.message ?? (mode === 'email' ? 'Failed to change email' : 'Failed to change password')
+      );
     }
-  }, [canSubmit, mode, user.id, value, lastName, onSaved]);
+  }, [canSubmit, mode, user.id, value, onSaved]);
 
-  const form: EditUserFormState = {
+  const form: EditSignInFormState = {
     mode,
     currentEmail: user.email,
     value,
     setValue,
-    lastName,
-    setLastName,
     isCurrentUser: user.isCurrentUser,
     canSubmit,
     submitting,

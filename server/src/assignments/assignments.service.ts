@@ -19,7 +19,7 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Step } from '../steps/entities/step.entity';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { Solution } from '../submissions/entities/solution.entity';
-import { BY_NAME } from '../users/entities/user.entity';
+import { byName } from '../users/entities/user.entity';
 import { gradedBySummary } from '../submissions/dto/submission-response.dto';
 import { AssignmentStudentBreakdownDto } from './dto/assignment-student-breakdown.dto';
 import {
@@ -222,7 +222,7 @@ export class AssignmentsService {
         course: { id: assignment.course.id },
         role: CourseMembershipRole.STUDENT,
       },
-      { populate: ['user'], orderBy: { user: BY_NAME } },
+      { populate: ['user'], orderBy: byName().map((key) => ({ user: key })) },
     );
 
     const stepIds = steps.map((s) => s.id);

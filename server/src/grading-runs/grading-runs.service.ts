@@ -1,3 +1,4 @@
+import { fullNameSql } from '../users/entities/user.entity';
 import {
   ForbiddenException,
   Injectable,
@@ -61,7 +62,7 @@ const IS_STAFF_SUBMISSION = `(sol."user_id" = c."teacher_id" or exists (
   select 1 from "course_membership" m2
   where m2."course_id" = c."id" and m2."user_id" = sol."user_id" and m2."role" = '${CourseMembershipRole.TEACHING_ASSISTANT}'))`;
 
-const STUDENT_NAME = `trim(u."first_name" || ' ' || u."last_name")`;
+const STUDENT_NAME = fullNameSql('u');
 
 const LIST_COLUMNS = `
   r."id", r."run_number", r."trigger", r."status", r."queued_at", r."started_at", r."finished_at",
@@ -423,9 +424,7 @@ export class GradingRunsService {
     return {
       ...this.toListItem(row, new Date()),
       requestedByEmail: run.requestedBy?.email ?? null,
-      requestedByName: run.requestedBy
-        ? `${run.requestedBy.firstName} ${run.requestedBy.lastName}`.trim()
-        : null,
+      requestedByName: run.requestedBy?.fullName ?? null,
       jobId: run.jobId ?? null,
       workerId: run.workerId ?? null,
       image: run.image ?? null,

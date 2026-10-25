@@ -204,8 +204,9 @@ describe('UsersService', () => {
       em.findAll.mockResolvedValue(users);
 
       await expect(service.findAll()).resolves.toBe(users);
+      // Last name (or first, when there is none) is a raw key; first name and email break ties
       expect(em.findAll).toHaveBeenCalledWith(User, {
-        orderBy: { lastName: 'asc', firstName: 'asc', email: 'asc' },
+        orderBy: [expect.anything(), { firstName: 'asc' }, { email: 'asc' }],
       });
     });
 

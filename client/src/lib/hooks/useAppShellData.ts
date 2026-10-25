@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getProfile, logout } from "@/lib/api/auth.api";
 import type { components } from "@/lib/api/client-settings/schema";
+import { announceProfileUpdated } from "@/lib/hooks/useGreetingName";
 import { getCourses } from "@/lib/api/courses.api";
 import { getAssignmentById } from "@/lib/api/assignments.api";
 import {
@@ -108,6 +109,8 @@ export function useAppShellData(pathname: string) {
     (profile: components["schemas"]["UserResponseDto"]) => {
       setEditingProfile(false);
       setUser(toShellUser(profile));
+      // The dashboard greeting reads its own copy of the profile
+      announceProfileUpdated(profile);
     },
     []
   );

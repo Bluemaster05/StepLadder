@@ -190,6 +190,11 @@ describe('User names (e2e)', () => {
         firstName: 'Alma',
         lastName: `${tag}a`,
       });
+      // Made before names were stored: no last name
+      await seedUser(em, Role.STUDENT, 'names.s3', {
+        firstName: `${tag}ab`,
+        lastName: '',
+      });
     });
 
     const names = async (search: string) => {
@@ -202,8 +207,12 @@ describe('User names (e2e)', () => {
       );
     };
 
-    it('matches the last name and lists by last name', async () => {
-      expect(await names(tag)).toEqual([`Alma ${tag}a`, `Brooke ${tag}b`]);
+    it('lists by last name, with no last name sorting by the first name', async () => {
+      expect(await names(tag)).toEqual([
+        `Alma ${tag}a`,
+        `${tag}ab `,
+        `Brooke ${tag}b`,
+      ]);
     });
 
     it('matches across first and last name', async () => {

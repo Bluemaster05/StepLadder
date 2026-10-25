@@ -11,7 +11,10 @@ export async function createUserFromCli(
   roles: Role[],
   usage: string,
 ) {
-  const [email, password, firstName, lastName] = args.map((arg) => arg.trim());
+  // Not the password: spaces in it are part of it
+  const [email, password, firstName, lastName] = args.map((arg, i) =>
+    i === 1 ? arg : arg.trim(),
+  );
   if (!email || !password || !firstName || !lastName) {
     console.error(`Usage: ${usage}`);
     process.exitCode = 1;

@@ -71,15 +71,15 @@ export function EditUserModal({ onClose, form }: EditUserModalProps) {
         </div>
 
         <div className={`${modalStyles.modalBody} ${styles.createFields}`}>
-          {mode === "name" ? (
+          {form.mode === "name" ? (
             <>
               <label className={runStyles.field}>
                 First name
                 <input
                   type="text"
                   className={runStyles.input}
-                  value={form.value}
-                  onChange={(e) => form.setValue(e.target.value)}
+                  value={form.firstName}
+                  onChange={(e) => form.setFirstName(e.target.value)}
                   maxLength={100}
                   required
                   autoFocus
@@ -97,7 +97,7 @@ export function EditUserModal({ onClose, form }: EditUserModalProps) {
                 />
               </label>
             </>
-          ) : mode === "email" ? (
+          ) : form.mode === "email" ? (
             <label className={runStyles.field}>
               New email
               <input

@@ -11,7 +11,7 @@ import {
   raw,
   UniqueConstraintViolationException,
 } from '@mikro-orm/postgresql';
-import { BY_NAME, User } from './entities/user.entity';
+import { byName, fullNameSql, User } from './entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
 import * as argon2 from 'argon2';
 import { hasRole, normalizeRoles, Role } from './enums/role.enum';
@@ -21,11 +21,6 @@ import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { UserNameDto } from './dto/user-name.dto';
 
 const DEFAULT_PAGE_SIZE = 25;
-
-// "first last", so a search for "Ada Love" finds Ada Lovelace
-const fullName = raw<string>(
-  (alias) => `${alias}.first_name || ' ' || ${alias}.last_name`,
-);
 
 export interface NewUser extends UserNameDto {
   email: string;
@@ -182,7 +177,7 @@ export class UsersService {
   }
 
   async findAll() {
-    return await this.em.findAll(User, { orderBy: BY_NAME });
+    return await this.em.findAll(User, { orderBy: byName() });
   }
 
   /**
@@ -197,7 +192,8 @@ export class UsersService {
       ? {
           $or: [
             { email: { $ilike: containing(search) } },
-            { [fullName]: { $ilike: containing(search) } },
+            // "first last", so a search for "Ada Love" finds Ada Lovelace
+            { [raw(fullNameSql)]: { $ilike: containing(search) } },
           ],
         }
       : {};
@@ -208,7 +204,7 @@ export class UsersService {
     const [items, all, students, teachers, admins] = await Promise.all([
       this.em.find(User, query.role ? withRole(query.role) : matching, {
         // id breaks ties so pages never overlap
-        orderBy: { ...BY_NAME, id: 'asc' },
+        orderBy: [...byName(), { id: 'asc' }],
         limit: pageSize,
         offset: (page - 1) * pageSize,
       }),

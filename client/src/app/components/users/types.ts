@@ -82,21 +82,33 @@ export interface CreateUserFormState {
 /** What the admin is changing about an existing account */
 export type EditUserMode = "name" | "email" | "password";
 
-export interface EditUserFormState {
-  mode: EditUserMode;
+interface EditUserFormBase {
   /** The account's email before this change */
   currentEmail: string;
-  /** The new email or password, or the new first name */
-  value: string;
-  setValue: (value: string) => void;
-  /** The new last name (name mode only) */
-  lastName: string;
-  setLastName: (value: string) => void;
   /** Changing their own password keeps this session; anyone else is signed out */
   isCurrentUser: boolean;
-  /** False while the email is still the current one, so there is nothing to save */
+  /** False while there is nothing new to save */
   canSubmit: boolean;
   submitting: boolean;
   errorMessage: string | null;
   onSubmit: () => void;
 }
+
+/** Change name: used by admins on the Users page and by anyone for their own name */
+export interface EditNameFormState extends EditUserFormBase {
+  mode: "name";
+  firstName: string;
+  setFirstName: (value: string) => void;
+  lastName: string;
+  setLastName: (value: string) => void;
+}
+
+/** Change email or set a new password */
+export interface EditSignInFormState extends EditUserFormBase {
+  mode: "email" | "password";
+  /** The new email or password */
+  value: string;
+  setValue: (value: string) => void;
+}
+
+export type EditUserFormState = EditNameFormState | EditSignInFormState;
