@@ -1,4 +1,4 @@
-import type { Role, UserResponseDto } from "@/lib/api/users.api";
+import type { Role, RoleOptionDto, UserResponseDto } from "@/lib/api/users.api";
 import { formatUserName } from "@/lib/userName";
 
 export type { Role };
@@ -25,7 +25,7 @@ export function accountTypeLabel(type: AccountType): string {
   return ACCOUNT_TYPES.find((t) => t.type === type)?.label ?? type;
 }
 
-function accountTypeOf(roles: Role[]): AccountType {
+export function accountTypeOf(roles: Role[]): AccountType {
   if (roles.includes("TEACHER") && roles.includes("PLATFORM_ADMIN")) return "TEACHER_ADMIN";
   if (roles.includes("PLATFORM_ADMIN")) return "PLATFORM_ADMIN";
   if (roles.includes("TEACHER")) return "TEACHER";
@@ -81,6 +81,56 @@ export interface CreateUserFormState {
 
 /** What the admin is changing about an existing account */
 export type EditUserMode = "name" | "email" | "password";
+
+/** A field on a user's own page that the admin can edit */
+export type UserField = "role" | EditUserMode;
+
+/** One account type the admin can pick, and why the server would refuse it right now */
+export interface AccountTypeOption {
+  type: AccountType;
+  label: string;
+  current: boolean;
+  /** The server's reason it would refuse this change; null when it would allow it */
+  conflict: string | null;
+}
+
+/** The server's role options as account types; every type, unchecked, when they didn't load */
+export function toAccountTypeOptions(
+  options: RoleOptionDto[] | null,
+  current: AccountType
+): AccountTypeOption[] {
+  if (!options) {
+    return ACCOUNT_TYPES.map(({ type, label }) => ({
+      type,
+      label,
+      current: type === current,
+      conflict: null,
+    }));
+  }
+  return options.map((option) => {
+    const type = accountTypeOf(option.roles);
+    return {
+      type,
+      label: accountTypeLabel(type),
+      current: option.current,
+      conflict: option.conflict,
+    };
+  });
+}
+
+/** Change account type: a dropdown that won't submit a change the server would refuse */
+export interface EditRoleFormState {
+  mode: "role";
+  accountType: AccountType;
+  setAccountType: (value: AccountType) => void;
+  options: AccountTypeOption[];
+  /** Why the picked type can't be saved; known before any request is made */
+  conflict: string | null;
+  canSubmit: boolean;
+  submitting: boolean;
+  errorMessage: string | null;
+  onSubmit: () => void;
+}
 
 interface EditUserFormBase {
   /** The account's email before this change */

@@ -2,19 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { getProfile } from '@/lib/api/auth.api';
-import { deleteUser, searchUsers, updateUserRoles } from '@/lib/api/users.api';
-import type { UserResponseDto } from '@/lib/api/users.api';
+import { searchUsers } from '@/lib/api/users.api';
 import {
-  accountTypeLabel,
-  rolesForAccountType,
   toUserItem,
-  type AccountType,
-  type EditUserMode,
-  type Role,
   type UserCounts,
   type UserItem,
   type UserRoleFilter,
 } from '@/app/components/users/types';
+import { userHref } from './useAdminUserDetail';
 
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -25,15 +20,6 @@ interface UsersData {
   users: UserItem[];
   totalPages: number;
   counts: UserCounts | null;
-}
-
-/** Counts after one user's roles change from `before` to `after`. */
-function adjustCounts(counts: UserCounts | null, before: Role[], after: Role[]): UserCounts | null {
-  if (!counts) return counts;
-  const next = { ...counts };
-  for (const role of before) next[role] -= 1;
-  for (const role of after) next[role] += 1;
-  return next;
 }
 
 /**
@@ -48,11 +34,8 @@ export function useAdminUsersPage() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<UsersData | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [busyUserId, setBusyUserId] = useState<number | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [editing, setEditing] = useState<{ user: UserItem; mode: EditUserMode } | null>(null);
-  // Bumped to load the current page again (after creating or deleting a user)
+  // Bumped to load the current page again (after creating a user)
   const [reloadToken, setReloadToken] = useState(0);
 
   const key = JSON.stringify({ search: debouncedSearch, roleFilter, page, reloadToken });
@@ -113,87 +96,21 @@ export function useAdminUsersPage() {
     };
   }, [key, debouncedSearch, roleFilter, page]);
 
-  const onSetAccountType = useCallback(async (user: UserItem, type: AccountType) => {
-    setBusyUserId(user.id);
-    setMessage(null);
-    setNotice(null);
-    const res = await updateUserRoles(user.id, rolesForAccountType(type));
-    setBusyUserId(null);
-    if (res.success) {
-      const updated = toUserItem(res.data, null);
-      setData(
-        (prev) =>
-          prev && {
-            ...prev,
-            users: prev.users.map((u) => (u.id === updated.id ? updated : u)),
-            counts: adjustCounts(prev.counts, user.roles, updated.roles),
-          }
-      );
-    } else {
-      setMessage(
-        `Couldn't make ${user.name} a ${accountTypeLabel(type).toLowerCase()}: ${
-          res.error?.message ?? 'unknown error'
-        }`
-      );
-    }
-  }, []);
-
-  // Reload so the page fills back up from the next one
-  const onDeleteUser = useCallback(async (user: UserItem) => {
-    setBusyUserId(user.id);
-    setMessage(null);
-    setNotice(null);
-    const res = await deleteUser(user.id);
-    setBusyUserId(null);
-    if (res.success) {
-      setReloadToken((n) => n + 1);
-    } else {
-      setMessage(`Couldn't delete ${user.name}: ${res.error?.message ?? 'unknown error'}`);
-    }
-  }, []);
-
   // A new user may land on any page in email order; reload so the counts and pages update
   const onUserCreated = useCallback(() => {
     setIsCreateOpen(false);
     setReloadToken((n) => n + 1);
   }, []);
 
-  const onEditUser = useCallback((user: UserItem, mode: EditUserMode) => {
-    setMessage(null);
-    setNotice(null);
-    setEditing({ user, mode });
-  }, []);
-
-  const onCloseEdit = useCallback(() => setEditing(null), []);
-
-  // The row stays where it is, even if a new name would sort it elsewhere, until the next load
-  const onUserEdited = useCallback((saved: UserResponseDto, mode: EditUserMode) => {
-    setEditing(null);
-    const updated = toUserItem(saved, null);
-    setData(
-      (prev) =>
-        prev && { ...prev, users: prev.users.map((u) => (u.id === updated.id ? updated : u)) }
-    );
-    setNotice(
-      mode === 'name'
-        ? `Changed the name to ${updated.name}.`
-        : mode === 'email'
-          ? `Changed the email for ${updated.name} to ${updated.email}.`
-          : `Changed the password for ${updated.name}.`
-    );
-  }, []);
-
   const onSearchChange = useCallback((value: string) => {
     setSearchQuery(value);
     setMessage(null);
-    setNotice(null);
   }, []);
 
   const onRoleFilterChange = useCallback((filter: UserRoleFilter) => {
     setRoleFilter(filter);
     setPage(1);
     setMessage(null);
-    setNotice(null);
   }, []);
 
   const totalPages = data?.totalPages ?? 1;
@@ -222,18 +139,7 @@ export function useAdminUsersPage() {
     roleFilter,
     onRoleFilterChange,
     message,
-    notice,
-    busyUserId,
-    onSetAccountType,
-    onDeleteUser,
-    // isCurrentUser as in `users`, which the stored row may not have had yet
-    editing: editing && {
-      ...editing,
-      user: { ...editing.user, isCurrentUser: editing.user.id === currentUserId },
-    },
-    onEditUser,
-    onCloseEdit,
-    onUserEdited,
+    userHref,
     isCreateOpen,
     onOpenCreate,
     onCloseCreate,

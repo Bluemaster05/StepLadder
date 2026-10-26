@@ -365,6 +365,9 @@ describe('UsersService', () => {
     });
 
     it('will not let an admin remove their own admin role', async () => {
+      em.findOne.mockResolvedValue(
+        makeUser({ id: 100, roles: [Role.PLATFORM_ADMIN] }),
+      );
       await expect(
         service.updateRoles(100, [Role.TEACHER], admin),
       ).rejects.toThrow(
@@ -442,6 +445,100 @@ describe('UsersService', () => {
       await expect(
         service.updateRoles(5, [Role.TEACHER], admin),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('findRoleOptions', () => {
+    const admin = {
+      id: 100,
+      email: 'admin@example.com',
+      roles: [Role.PLATFORM_ADMIN],
+    };
+    const conflicts = (options: { roles: Role[]; conflict: string | null }[]) =>
+      options.map(({ roles, conflict }) => [roles.join('+'), conflict]);
+
+    it('marks every change as allowed for a student in no courses', async () => {
+      const user = makeUser();
+      vi.spyOn(user.courseMemberships, 'loadCount').mockResolvedValue(0);
+      em.findOne.mockResolvedValue(user);
+
+      const options = await service.findRoleOptions(1, admin);
+
+      expect(options).toEqual([
+        { roles: [Role.STUDENT], current: true, conflict: null },
+        { roles: [Role.TEACHER], current: false, conflict: null },
+        { roles: [Role.PLATFORM_ADMIN], current: false, conflict: null },
+        {
+          roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+          current: false,
+          conflict: null,
+        },
+      ]);
+    });
+
+    it('refuses every other role for a student in courses, counting them once', async () => {
+      const user = makeUser();
+      const loadCount = vi
+        .spyOn(user.courseMemberships, 'loadCount')
+        .mockResolvedValue(2);
+      em.findOne.mockResolvedValue(user);
+
+      const options = await service.findRoleOptions(1, admin);
+
+      const reason =
+        'Remove this user from their courses before changing whether they are a student';
+      expect(conflicts(options)).toEqual([
+        ['STUDENT', null],
+        ['TEACHER', reason],
+        ['PLATFORM_ADMIN', reason],
+        ['TEACHER+PLATFORM_ADMIN', reason],
+      ]);
+      expect(loadCount).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses dropping the teacher role while they own courses', async () => {
+      const user = makeUser({ roles: [Role.TEACHER] });
+      vi.spyOn(user.courseMemberships, 'loadCount').mockResolvedValue(0);
+      em.findOne.mockResolvedValue(user);
+      em.count.mockResolvedValue(3);
+
+      const options = await service.findRoleOptions(1, admin);
+
+      const reason =
+        "Give this teacher's courses to another teacher before removing their teacher role";
+      expect(conflicts(options)).toEqual([
+        ['STUDENT', reason],
+        ['TEACHER', null],
+        ['PLATFORM_ADMIN', reason],
+        ['TEACHER+PLATFORM_ADMIN', null],
+      ]);
+      expect(em.count).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses the roles that would take away the admin’s own admin role', async () => {
+      const self = makeUser({
+        id: 100,
+        roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+      });
+      em.findOne.mockResolvedValue(self);
+      em.count.mockResolvedValue(0);
+
+      const options = await service.findRoleOptions(100, admin);
+
+      const reason = 'You cannot remove your own platform admin role';
+      expect(conflicts(options)).toEqual([
+        ['STUDENT', reason],
+        ['TEACHER', reason],
+        ['PLATFORM_ADMIN', null],
+        ['TEACHER+PLATFORM_ADMIN', null],
+      ]);
+    });
+
+    it('throws NotFound for an unknown user', async () => {
+      em.findOne.mockResolvedValue(null);
+      await expect(service.findRoleOptions(5, admin)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
