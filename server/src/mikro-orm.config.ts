@@ -5,6 +5,7 @@ import { ReflectMetadataProvider } from '@mikro-orm/decorators/legacy';
 import { User } from './users/entities/user.entity';
 import { Course } from './courses/entities/course.entity';
 import { CourseMembership } from './courses/entities/course-membership.entity';
+import { CourseInvite } from './courses/entities/course-invite.entity';
 import { Assignment } from './assignments/entities/assignment.entity';
 import { Step } from './steps/entities/step.entity';
 import { SubmissionType } from './submission-type/entities/submission-type.entity';
@@ -31,6 +32,7 @@ export default defineConfig({
     User,
     Course,
     CourseMembership,
+    CourseInvite,
     Assignment,
     Step,
     SubmissionType,

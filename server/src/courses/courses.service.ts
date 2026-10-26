@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import {
+  EntityManager,
+  UniqueConstraintViolationException,
+  wrap,
+} from '@mikro-orm/postgresql';
+import { isEmail } from 'class-validator';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { CourseResponseDto } from './dto/course-response.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
@@ -17,6 +22,10 @@ import { CourseRole } from './enums/course-role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasRole, Role } from '../users/enums/role.enum';
 import { User } from '../users/entities/user.entity';
+import { CourseInvite } from './entities/course-invite.entity';
+import { CourseInviteStatus } from './enums/course-invite-status.enum';
+import { CourseInviteResultDto } from './dto/course-invite-result.dto';
+import { normalizeEmail } from '../common/functions/normalizeEmail';
 
 @Injectable()
 export class CoursesService {
@@ -217,6 +226,95 @@ export class CoursesService {
     wrap(membership).assign({ role });
     await this.em.flush();
     return membership;
+  }
+
+  async findAllInvites(id: number, user: JwtPayload) {
+    const { role } = await this.findCourseEntity(id, user);
+    if (role !== CourseRole.TEACHER && role !== CourseRole.TEACHING_ASSISTANT) {
+      throw new ForbiddenException(
+        'You do not have permission to view invites for this course',
+      );
+    }
+    return await this.em.find(
+      CourseInvite,
+      { course: id },
+      { orderBy: { email: 'asc' } },
+    );
+  }
+
+  /**
+   * Invites each email to the course, to join as a student when an account is made with it.
+   * Emails that already have an account are refused: those students are added directly.
+   */
+  async inviteByEmail(
+    courseId: number,
+    emails: string[],
+    user: JwtPayload,
+  ): Promise<CourseInviteResultDto[]> {
+    const { course } = await this.findCourseEntity(courseId, user);
+
+    // The first time each email appears, normalized; repeats in the same list are dropped
+    const entries = new Map<string, string>();
+    for (const raw of emails) {
+      const email = normalizeEmail(raw);
+      if (email && !entries.has(email)) {
+        entries.set(email, raw.trim());
+      }
+    }
+    const valid = [...entries.keys()].filter(
+      (email) => email.length <= 255 && isEmail(email),
+    );
+
+    const [users, invites] = await Promise.all([
+      this.em.find(User, { email: { $in: valid } }, { fields: ['email'] }),
+      this.em.find(
+        CourseInvite,
+        { course: courseId, email: { $in: valid } },
+        { fields: ['email'] },
+      ),
+    ]);
+    const hasAccount = new Set(users.map((u) => u.email));
+    const invited = new Set(invites.map((i) => i.email));
+    const inviter = this.em.getReference(User, user.id);
+
+    const results = [...entries].map(([email, sent]) => {
+      let status: CourseInviteStatus;
+      if (!valid.includes(email)) {
+        status = CourseInviteStatus.INVALID;
+      } else if (hasAccount.has(email)) {
+        status = CourseInviteStatus.HAS_ACCOUNT;
+      } else if (invited.has(email)) {
+        status = CourseInviteStatus.ALREADY_INVITED;
+      } else {
+        status = CourseInviteStatus.INVITED;
+        this.em.create(CourseInvite, { course, email, invitedBy: inviter });
+      }
+      return { email: sent, status };
+    });
+
+    try {
+      await this.em.flush();
+    } catch (err) {
+      // Another request invited one of these emails between the check and the save
+      if (err instanceof UniqueConstraintViolationException) {
+        throw new ConflictException(
+          'Some of these emails were just invited by another request. Reload and try again.',
+        );
+      }
+      throw err;
+    }
+    return results;
+  }
+
+  async removeInvite(inviteId: number, user: JwtPayload) {
+    const invite = await this.em.findOne(CourseInvite, { id: inviteId });
+    if (!invite) {
+      throw new NotFoundException('Invite not found');
+    }
+    // 404s unless this is the teacher's own course
+    await this.findCourseEntity(invite.course.id, user);
+    await this.em.remove(invite).flush();
+    return invite;
   }
 
   async update(

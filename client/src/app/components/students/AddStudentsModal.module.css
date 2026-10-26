@@ -254,3 +254,83 @@
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
 }
+
+/* Invite by email, for students with no account yet */
+.inviteSection {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-hover-border);
+}
+
+.inviteLabel {
+  display: block;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.inviteHint {
+  margin: 4px 0 10px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.inviteRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.inviteInput {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  background-color: var(--color-surface);
+  border: 1px solid transparent;
+  border-radius: 0;
+  padding: 10px 14px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.inviteInput:focus {
+  border-color: var(--color-hover-border);
+}
+
+.inviteInput::placeholder {
+  color: var(--color-subtext);
+  opacity: 0.75;
+}
+
+.inviteResults {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inviteResult {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 12px;
+}
+
+.inviteResultOk {
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.inviteResultSkipped {
+  color: var(--color-subtext);
+  font-style: italic;
+  text-align: right;
+}

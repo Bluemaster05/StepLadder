@@ -3,7 +3,11 @@
 import { useEffect, useState, useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { StudentMemberItem, StudentRoleFilter } from "./types";
+import type {
+  PendingInviteItem,
+  StudentMemberItem,
+  StudentRoleFilter,
+} from "./types";
 import styles from "@/app/(app)/teacher/courses/[courseId]/students/students.module.css";
 
 export interface TeacherStudentsViewProps {
@@ -15,7 +19,17 @@ export interface TeacherStudentsViewProps {
   loading: boolean;
   onOpenAddStudents?: () => void;
   onToggleTaRole?: (student: StudentMemberItem) => void;
+  /** Emails invited before they had an account; shown under the members as pending */
+  invites?: PendingInviteItem[];
+  onCancelInvite?: (invite: PendingInviteItem) => void;
   addStudentsModal?: ReactNode;
+}
+
+/** Where the 3-dot menu opens: under its button, kept inside the window. */
+function menuPositionFor(button: HTMLElement) {
+  const rect = button.getBoundingClientRect();
+  const leftPos = Math.min(rect.right - 220, window.innerWidth - 240);
+  return { top: rect.bottom + 6, left: Math.max(leftPos, 16) };
 }
 
 export function TeacherStudentsView({
@@ -27,6 +41,8 @@ export function TeacherStudentsView({
   loading,
   onOpenAddStudents,
   onToggleTaRole,
+  invites = [],
+  onCancelInvite,
   addStudentsModal,
 }: TeacherStudentsViewProps) {
   const router = useRouter();
@@ -35,12 +51,14 @@ export function TeacherStudentsView({
 
   // 3-Dot popover state
   const [activeMenuStudentId, setActiveMenuStudentId] = useState<number | null>(null);
+  const [activeMenuInviteId, setActiveMenuInviteId] = useState<number | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
 
   // Close 3-dot menu when clicking outside
   useEffect(() => {
     function handleWindowClick() {
       setActiveMenuStudentId(null);
+      setActiveMenuInviteId(null);
       setMenuPosition(null);
     }
     window.addEventListener("click", handleWindowClick);
@@ -54,9 +72,18 @@ export function TeacherStudentsView({
     onToggleTaRole?.(student);
   }
 
+  function handleCancelInvite(invite: PendingInviteItem) {
+    setActiveMenuInviteId(null);
+    setMenuPosition(null);
+    onCancelInvite?.(invite);
+  }
+
   // Filtered students list based on search and role filter
   const filteredStudents = useMemo(() => {
     return students.filter((s) => {
+      if (roleFilter === "pending") {
+        return false;
+      }
       if (roleFilter !== "all" && s.role !== roleFilter) {
         return false;
       }
@@ -70,6 +97,14 @@ export function TeacherStudentsView({
     });
   }, [students, roleFilter, searchQuery]);
 
+  const filteredInvites = useMemo(() => {
+    if (roleFilter !== "all" && roleFilter !== "pending") {
+      return [];
+    }
+    const q = searchQuery.toLowerCase().trim();
+    return invites.filter((i) => !q || i.email.includes(q));
+  }, [invites, roleFilter, searchQuery]);
+
   const studentCount = useMemo(
     () => students.filter((s) => s.role === "student").length,
     [students]
@@ -82,6 +117,10 @@ export function TeacherStudentsView({
   const activeStudent = useMemo(
     () => students.find((s) => s.id === activeMenuStudentId) || null,
     [students, activeMenuStudentId]
+  );
+  const activeInvite = useMemo(
+    () => invites.find((i) => i.id === activeMenuInviteId) || null,
+    [invites, activeMenuInviteId]
   );
 
   return (
@@ -184,7 +223,9 @@ export function TeacherStudentsView({
           onClick={() => setRoleFilter("all")}
         >
           All
-          <span className={styles.tabCount}>({students.length})</span>
+          <span className={styles.tabCount}>
+            ({students.length + invites.length})
+          </span>
         </button>
         <button
           type="button"
@@ -206,15 +247,29 @@ export function TeacherStudentsView({
           TAs
           <span className={styles.tabCount}>({taCount})</span>
         </button>
+        {invites.length > 0 && (
+          <button
+            type="button"
+            className={`${styles.tabButton} ${
+              roleFilter === "pending" ? styles.tabButtonActive : ""
+            }`}
+            onClick={() => setRoleFilter("pending")}
+          >
+            Pending
+            <span className={styles.tabCount}>({invites.length})</span>
+          </button>
+        )}
       </div>
 
       {/* Students List Container */}
       {loading ? (
         <div className={styles.loadingMessage}>Loading students...</div>
-      ) : filteredStudents.length === 0 ? (
+      ) : filteredStudents.length === 0 && filteredInvites.length === 0 ? (
         <div className={styles.noStudentsMessage}>
           {searchQuery
             ? "No students match your search."
+            : roleFilter === "pending"
+            ? "No pending invites."
             : roleFilter !== "all"
             ? `No members with ${roleFilter.toUpperCase()} role.`
             : "No students enrolled in this course yet. Click 'Add students' to enroll."}
@@ -291,16 +346,9 @@ export function TeacherStudentsView({
                           setActiveMenuStudentId(null);
                           setMenuPosition(null);
                         } else {
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          const leftPos = Math.min(
-                            rect.right - 220,
-                            window.innerWidth - 240
-                          );
+                          setActiveMenuInviteId(null);
                           setActiveMenuStudentId(student.id);
-                          setMenuPosition({
-                            top: rect.bottom + 6,
-                            left: Math.max(leftPos, 16),
-                          });
+                          setMenuPosition(menuPositionFor(e.currentTarget));
                         }
                       }}
                       aria-label={`Options for ${student.name}`}
@@ -321,6 +369,60 @@ export function TeacherStudentsView({
               </div>
             );
           })}
+
+          {filteredInvites.map((invite) => (
+            <div key={`invite-${invite.id}`} className={styles.studentCard}>
+              <div className={styles.studentCardLeft}>
+                <div className={styles.studentInfo}>
+                  <span className={styles.studentName}>{invite.email}</span>
+                  <span className={styles.studentEmail}>
+                    Joins when they sign up
+                  </span>
+                </div>
+              </div>
+
+              <div className={styles.studentCardRight}>
+                <div className={styles.studentRoleRow}>
+                  <span
+                    className={`${styles.roleDot} ${styles.roleDotPending}`}
+                    aria-hidden="true"
+                  />
+                  <span>[pending]</span>
+                </div>
+
+                {rolePrefix === "teacher" && onCancelInvite && (
+                  <button
+                    type="button"
+                    className={styles.menuButton}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (activeMenuInviteId === invite.id) {
+                        setActiveMenuInviteId(null);
+                        setMenuPosition(null);
+                      } else {
+                        setActiveMenuStudentId(null);
+                        setActiveMenuInviteId(invite.id);
+                        setMenuPosition(menuPositionFor(e.currentTarget));
+                      }
+                    }}
+                    aria-label={`Options for ${invite.email}`}
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                    >
+                      <circle cx="12" cy="5" r="2" />
+                      <circle cx="12" cy="12" r="2" />
+                      <circle cx="12" cy="19" r="2" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
@@ -379,6 +481,44 @@ export function TeacherStudentsView({
             <span>
               {activeStudent.role === "ta" ? "Make student" : "Give TA role"}
             </span>
+          </button>
+        </div>
+      )}
+
+      {activeInvite && menuPosition && (
+        <div
+          className={styles.menuDropdown}
+          style={{
+            top: `${menuPosition.top}px`,
+            left: `${menuPosition.left}px`,
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className={styles.menuHeader}>
+            <div className={styles.menuHeaderLabel}>Pending Invite</div>
+            <div className={styles.menuHeaderEmail}>{activeInvite.email}</div>
+          </div>
+
+          <button
+            type="button"
+            className={styles.menuItem}
+            onClick={() => handleCancelInvite(activeInvite)}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={styles.menuItemIcon}
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+            <span>Cancel invite</span>
           </button>
         </div>
       )}

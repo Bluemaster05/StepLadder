@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import type { AddStudentsState } from "./types";
+import { describeInviteStatus, type AddStudentsState } from "./types";
 import styles from "./AddStudentsModal.module.css";
 
 export interface AddStudentsModalProps {
@@ -20,6 +20,11 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
     enrolledIds,
     addingUserId,
     onAddStudent,
+    inviteText,
+    setInviteText,
+    isInviting,
+    inviteResults,
+    onInvite,
   } = state;
 
   // Handle ESC key to close modal
@@ -160,6 +165,58 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
             })}
           </div>
         )}
+
+        {/* Invite students who have no account yet */}
+        <form
+          className={styles.inviteSection}
+          onSubmit={(e) => {
+            e.preventDefault();
+            onInvite();
+          }}
+        >
+          <label htmlFor="invite-emails" className={styles.inviteLabel}>
+            Not signed up yet? Invite by email
+          </label>
+          <p className={styles.inviteHint}>
+            They join this course when they create an account. Separate emails
+            with commas or new lines.
+          </p>
+          <div className={styles.inviteRow}>
+            <textarea
+              id="invite-emails"
+              className={styles.inviteInput}
+              rows={2}
+              placeholder="student@example.com"
+              value={inviteText}
+              onChange={(e) => setInviteText(e.target.value)}
+            />
+            <button
+              type="submit"
+              className={styles.addButton}
+              disabled={isInviting || !inviteText.trim()}
+            >
+              {isInviting ? "Inviting..." : "Invite"}
+            </button>
+          </div>
+          {inviteResults.length > 0 && (
+            <ul className={styles.inviteResults} aria-live="polite">
+              {inviteResults.map((result) => (
+                <li key={result.email} className={styles.inviteResult}>
+                  <span className={styles.studentEmail}>{result.email}</span>
+                  <span
+                    className={
+                      result.status === "INVITED"
+                        ? styles.inviteResultOk
+                        : styles.inviteResultSkipped
+                    }
+                  >
+                    {describeInviteStatus(result.status)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </form>
       </div>
     </div>
   );

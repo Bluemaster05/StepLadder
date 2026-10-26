@@ -23,6 +23,9 @@ import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { MembershipResponseDto } from './dto/membership-response.dto';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
+import { CreateCourseInvitesDto } from './dto/create-course-invites.dto';
+import { CourseInviteResponseDto } from './dto/course-invite-response.dto';
+import { CourseInviteResultDto } from './dto/course-invite-result.dto';
 
 @Controller('courses')
 export class CoursesController {
@@ -146,6 +149,115 @@ export class CoursesController {
     @CurrentUser() user: JwtPayload,
   ) {
     return await this.coursesService.addMember(id, createCourseMember, user);
+  }
+
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  @Get(':id/invites')
+  @ApiOperation({
+    summary: 'Get the emails invited to a course that have not signed up yet',
+  })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiResponse({
+    status: 200,
+    description: 'Pending invites, by email',
+    type: [CourseInviteResponseDto],
+  })
+  @ApiResponse({
+    status: 401,
+    description:
+      'Unauthorized. Authentication is required to view course invites.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Forbidden. Only teachers and teaching assistants of this course can view invites.',
+    type: ErrorResponseDto,
+  })
+  async findAllInvites(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return await this.coursesService.findAllInvites(id, user);
+  }
+
+  @Post(':id/invites')
+  @Roles(Role.TEACHER)
+  @ApiOperation({
+    summary: 'Invite students by email, to join when they sign up',
+  })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiBody({
+    description: 'The emails to invite',
+    type: CreateCourseInvitesDto,
+  })
+  @ApiResponse({
+    status: 201,
+    description:
+      'What happened to each email. Emails that already have an account are not invited.',
+    type: [CourseInviteResultDto],
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. The list is empty or too long.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only teachers can invite students.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified course does not exist.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Conflict. Another request invited some of the same emails at the same time.',
+    type: ErrorResponseDto,
+  })
+  async inviteByEmail(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() createCourseInvites: CreateCourseInvitesDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return await this.coursesService.inviteByEmail(
+      id,
+      createCourseInvites.emails,
+      user,
+    );
+  }
+
+  @Delete('invites/:inviteId')
+  @Roles(Role.TEACHER)
+  @ApiOperation({ summary: 'Cancel a course invite' })
+  @ApiParam({
+    name: 'inviteId',
+    description: 'The ID of the invite',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'The invite has been cancelled.',
+    type: CourseInviteResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only teachers can cancel invites.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified invite does not exist.',
+    type: ErrorResponseDto,
+  })
+  async removeInvite(
+    @Param('inviteId', ParseIntPipe) inviteId: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return await this.coursesService.removeInvite(inviteId, user);
   }
 
   @Patch('member/:memberId')

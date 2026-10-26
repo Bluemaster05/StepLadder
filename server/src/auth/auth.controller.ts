@@ -100,6 +100,7 @@ export class AuthController {
       loginDto.email,
       loginDto.password,
     );
+    await this.usersService.claimCourseInvites(user);
     const token = await this.authService.login(user);
     const refreshToken = await this.authService.createRefreshToken(user);
 

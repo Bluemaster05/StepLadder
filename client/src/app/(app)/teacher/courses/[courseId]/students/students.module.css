@@ -303,6 +303,12 @@
   background-color: var(--color-role-ta);
 }
 
+/* Invited, no account yet: the student color, hollow */
+.roleDotPending {
+  border: 1.5px solid var(--color-role-student);
+  box-sizing: border-box;
+}
+
 /* 3-Dot Options Button */
 .menuButton {
   background: none;
