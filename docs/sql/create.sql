@@ -10,13 +10,15 @@ alter table "app_log" add constraint "app_log_source_check" check ("source" in (
 create table "grading_type" ("id" serial primary key, "type" text not null);
 alter table "grading_type" add constraint "grading_type_type_check" check ("type" in ('CHECKOFF', 'AUTOGRADE', 'NONE'));
 
+create table "platform_job" ("key" text not null, "enabled" boolean not null default true, "every_minutes" int not null, "cron" text null, "timezone" text null, "next_run_at" timestamptz not null, "running_since" timestamptz null, "heartbeat_at" timestamptz null, "updated_at" timestamptz not null, primary key ("key"));
+
 create table "platform_settings" ("id" int not null, "max_grader_timeout_seconds" int not null, "max_grader_memory_mb" int not null, "max_upload_mb" int not null default 500, "request_log_mode" text not null default 'ERRORS', "log_retention_days" int not null default 30, "updated_at" timestamptz not null, primary key ("id"));
 alter table "platform_settings" add constraint "platform_settings_request_log_mode_check" check ("request_log_mode" in ('ERRORS', 'ALL'));
 
 create table "submission_type" ("id" serial primary key, "type" text not null);
 alter table "submission_type" add constraint "submission_type_type_check" check ("type" in ('RichText', 'PlainText', 'FileUpload', 'None'));
 
-create table "user" ("id" serial primary key, "email" varchar(255) not null, "hashed_password" varchar(255) not null, "roles" text[] not null, "created_at" timestamptz not null, "updated_at" timestamptz not null);
+create table "user" ("id" serial primary key, "email" varchar(255) not null, "first_name" varchar(100) not null, "last_name" varchar(100) not null, "hashed_password" varchar(255) not null, "roles" text[] not null, "created_at" timestamptz not null, "updated_at" timestamptz not null);
 alter table "user" add constraint "user_email_unique" unique ("email");
 alter table "user" add constraint "user_roles_allowed_check" check ("roles" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[]));
 alter table "user" add constraint "user_roles_check" check ("roles" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]);
@@ -31,6 +33,11 @@ alter table "request_log" add constraint "request_log_user_roles_check" check ("
 create table "refresh_token" ("id" serial primary key, "user_id" int not null, "token_hash" varchar(64) not null, "expires_at" timestamptz not null, "is_revoked" boolean not null default false, "replaced_by_token_hash" varchar(64) null, "created_at" timestamptz not null);
 create index "refresh_token_token_hash_index" on "refresh_token" ("token_hash");
 
+create table "job_run" ("id" serial primary key, "job_key" text not null, "trigger" text not null, "triggered_by_id" int null, "triggered_by_email" text null, "status" text not null default 'RUNNING', "started_at" timestamptz not null, "finished_at" timestamptz null, "result" jsonb null, "error" text null, "process_id" text not null);
+create index "job_run_job_key_started_at_index" on "job_run" ("job_key", "started_at");
+alter table "job_run" add constraint "job_run_trigger_check" check ("trigger" in ('SCHEDULED', 'MANUAL'));
+alter table "job_run" add constraint "job_run_status_check" check ("status" in ('RUNNING', 'SUCCEEDED', 'FAILED'));
+
 create table "grader_config" ("id" serial primary key, "name" varchar(80) not null, "description" text null, "is_system_default" boolean not null default false, "owner_id" int null, "image" text not null, "network_access" text not null, "timeout_seconds" int not null, "memory_mb" int not null, "input_file_path" text not null, "output_file_path" text not null, "report_file_path" text null, "student_dir" text not null, "grader_dir" text not null, "text_answer_file_name" text not null, "command" text not null, "working_dir" text not null, "unwrap_single_folder" boolean not null, "record_activity" boolean not null default false, "record_file_opens" boolean not null default false, "created_at" timestamptz not null, "updated_at" timestamptz not null);
 create unique index "grader_config_single_system_default" on "grader_config" ("is_system_default") where is_system_default;
 create index "grader_config_owner_id_index" on "grader_config" ("owner_id");
@@ -43,10 +50,15 @@ create table "course_membership" ("id" serial primary key, "course_id" int not n
 alter table "course_membership" add constraint "course_membership_course_id_user_id_unique" unique ("course_id", "user_id");
 alter table "course_membership" add constraint "course_membership_role_check" check ("role" in ('STUDENT', 'TEACHING_ASSISTANT'));
 
+create table "course_invite" ("id" serial primary key, "course_id" int not null, "email" varchar(255) not null, "role" text not null default 'STUDENT', "invited_by_id" int null, "created_at" timestamptz not null);
+create index "course_invite_email_index" on "course_invite" ("email");
+alter table "course_invite" add constraint "course_invite_course_id_email_unique" unique ("course_id", "email");
+alter table "course_invite" add constraint "course_invite_role_check" check ("role" in ('STUDENT', 'TEACHING_ASSISTANT'));
+
 create table "assignment" ("id" serial primary key, "title" varchar(50) not null, "due_date" timestamptz null, "created_at" timestamptz not null, "updated_at" timestamptz not null, "visable_to_students" boolean not null default false, "step_progression_mode" text not null default 'FREE', "course_id" int not null);
 alter table "assignment" add constraint "assignment_step_progression_mode_check" check ("step_progression_mode" in ('FREE', 'SEQUENTIAL'));
 
-create table "step" ("id" serial primary key, "content_type" text not null default 'RICH_TEXT', "step_html" text null, "points" int not null, "max_attempts" int null, "min_score" int null, "order" int not null, "grading_file_name" varchar(255) null, "completion_criterion" text not null default 'MANUAL_CHECKOFF', "unlocked_attempts" int null, "max_upload_mb" int not null default 50, "created_at" timestamptz not null, "updated_at" timestamptz not null, "submission_type_id" int not null, "grading_type_id" int not null, "grader_config_id" int null, "assignment_id" int not null);
+create table "step" ("id" serial primary key, "title" varchar(255) null, "is_draft" boolean not null default false, "content_type" text not null default 'RICH_TEXT', "step_html" text null, "step_rich_text" text null, "points" int not null, "max_attempts" int null, "min_score" int null, "order" int not null, "grading_file_name" varchar(255) null, "completion_criterion" text not null default 'MANUAL_CHECKOFF', "unlocked_attempts" int null, "max_upload_mb" int not null default 50, "created_at" timestamptz not null, "updated_at" timestamptz not null, "submission_type_id" int not null, "grading_type_id" int not null, "grader_config_id" int null, "assignment_id" int not null);
 alter table "step" add constraint "step_content_type_check" check ("content_type" in ('HTML', 'RICH_TEXT'));
 alter table "step" add constraint "step_completion_criterion_check" check ("completion_criterion" in ('MANUAL_CHECKOFF', 'FULL_POINTS', 'ATTEMPT_THRESHOLD'));
 
@@ -69,12 +81,17 @@ alter table "request_log" add constraint "request_log_user_id_foreign" foreign k
 
 alter table "refresh_token" add constraint "refresh_token_user_id_foreign" foreign key ("user_id") references "user" ("id") on delete cascade;
 
+alter table "job_run" add constraint "job_run_triggered_by_id_foreign" foreign key ("triggered_by_id") references "user" ("id") on delete set null;
+
 alter table "grader_config" add constraint "grader_config_owner_id_foreign" foreign key ("owner_id") references "user" ("id") on delete cascade;
 
 alter table "course" add constraint "course_teacher_id_foreign" foreign key ("teacher_id") references "user" ("id");
 
 alter table "course_membership" add constraint "course_membership_course_id_foreign" foreign key ("course_id") references "course" ("id");
 alter table "course_membership" add constraint "course_membership_user_id_foreign" foreign key ("user_id") references "user" ("id");
+
+alter table "course_invite" add constraint "course_invite_course_id_foreign" foreign key ("course_id") references "course" ("id") on delete cascade;
+alter table "course_invite" add constraint "course_invite_invited_by_id_foreign" foreign key ("invited_by_id") references "user" ("id") on delete set null;
 
 alter table "assignment" add constraint "assignment_course_id_foreign" foreign key ("course_id") references "course" ("id");
 
