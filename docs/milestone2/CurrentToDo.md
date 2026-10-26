@@ -1,0 +1,113 @@
+# To Do List for the Project
+
+## Symbol Key
+
+| Symbol | Description |
+| --- | --- |
+| ❌ | Not Started |
+| 🔄 | In Progress. uses "- {name}" to show whos working on it  |
+| ✅ | Done |
+
+## Client
+
+### Create Views for the project. (Mostly Shinney)
+
+
+
+- light mode color fix (shinny)
+- ✅ edit mode for each step
+- ✅ "Progress Overview" RENAME for grade overview INSIDE assignment page, "Grade Overview" for ALL grade/students inside student (shinny)
+- **bug**: when a student user reattempts a step and submits it, the view automatically give student full credit even when previous attempt wasn't full credit
+- ✅ viewing students - change header to be "All Students" w/ class name as subtext (shinny)
+- ✅ viewing individual grades should be INSIDE the students (shinny)
+- change dashboard view for ta and teacher
+- get rid of the no submission required box
+- submitting step for grading behavior weird
+- viewing attempts in grading overview - should be most recent at the top
+- add student modal should not show alr enrolled students
+- what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.."
+- no endpoint for removing student from course? (still none as of 10/26. The Users page tells admins to remove a student from their courses before changing their role, so this blocks that too)
+- platform admin dashboard (page exists as of PR #9 but is blank; needs content)
+- move line to be middle of text in assignment
+-- replace "create assignment box" to metrics card
+- overdue flag/due in __ days card for users
+- button consistency
+- change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed..
+- add animation for opening next step
+- redesign create step modal lwk
+- fix student/ta/teacher dashboard for mobile
+- the line in the middle of create assignment modal is off
+- separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable
+- when you click to create new step, i want to exit editing mode if it's on
+- change sidebar grading runs to "all grading runs"
+
+
+#### Teacher
+
+- View Courses ✅
+- Invite Students ✅ (PR #15; follow-up: issue #16, invites can be claimed by anyone registering with the invited email)
+- Assign Students to Courses (Standard Course Membership View) ✅
+- Assign Students to TA a Course (Standard Course Membership View) ✅
+- Create Assignments ✅
+- Create Assignment Steps ✅
+
+
+#### TA
+
+- View Courses (TA courses and Standard Student Courses) ✅
+- View Student Submissions ✅
+- Check-off Steps ✅
+
+#### Student
+
+- View Courses ✅
+- View Assignments ✅
+- View Grades for Assignments and Steps ✅
+- Submit Steps ✅
+    
+#### Platform Admin
+
+- Manage Users ✅ (Users page: create, search, per-user page for role/name/email/password and delete. PRs #8, #13, #14, #17)
+- Invite Teachers ❌ (admins can already create teacher accounts from the Users page; no emailed invite yet)
+- View Platform Statistics ❌
+- View Logs ✅ (PR #6)
+- Platform Jobs ✅ (PR #11)
+- Manage Platform Settings 🔄 - hold
+
+### Authentication
+
+#### Frontend Lib Code (Mostly Logan)
+
+- Login ✅
+- Logout✅
+- Register ✅
+- Forgot Password ❌
+- Change Password ❌ (admins can change anyone's from the Users page, PR #13; users can't change their own yet)
+- Change Email ❌ (same: admin only for now)
+- Refresh Token Login for repeated Signin ✅ - LG
+
+
+## Server
+
+### Create Endpoints for the following:
+
+#### Authentication
+
+- Refresh Token Login for repeated Signin ✅ - LG
+
+### Background Tasks / Services
+
+- Cleanup Submission Files After Classes are finished or removed. ❌ (the platform jobs system from PR #11 can run it once written)
+- sanitize HTML inputs from professors with DOM Purify. ✅ (PR #10)
+
+### Submissions Pipeline
+
+- Plan how to redesign Teacher Code AutoGrading so that student code can be ran but also be safe so students can't change their grade or affect the enviorment. (This might be safe already but needs to be gone over) ✅
+
+## Docs
+
+- Make a doc for tracking the different routes we want and what they'll do, Access on the for auth, etc... - ❌
+
+## Global
+
+- Clean up code smells. (Generated as anys and as unknowns) - 🔄 - on temp hold (10/26: no `as any` left; 21 `as unknown as` remain)

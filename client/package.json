@@ -1,6 +1,6 @@
 {
   "name": "client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -20,6 +20,8 @@
     "@tiptap/pm": "^3.31.3",
     "@tiptap/react": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",
+    "cronstrue": "^3.38.0",
+    "dompurify": "^3.4.17",
     "next": "16.3.3",
     "openapi-fetch": "^0.17.0",
     "openapi-react-query": "^0.5.4",

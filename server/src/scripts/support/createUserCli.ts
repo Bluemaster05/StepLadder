@@ -7,12 +7,15 @@ import { Role } from '../../users/enums/role.enum';
 
 /** Creates one account from the command line; shared by the create:* scripts. */
 export async function createUserFromCli(
-  email: string | undefined,
-  password: string | undefined,
+  args: string[],
   roles: Role[],
   usage: string,
 ) {
-  if (!email || !password) {
+  // Not the password: spaces in it are part of it
+  const [email, password, firstName, lastName] = args.map((arg, i) =>
+    i === 1 ? arg : arg.trim(),
+  );
+  if (!email || !password || !firstName || !lastName) {
     console.error(`Usage: ${usage}`);
     process.exitCode = 1;
     return;
@@ -34,7 +37,13 @@ export async function createUserFromCli(
         return;
       }
 
-      const user = await usersService.create(email, password, roles);
+      const user = await usersService.create({
+        email,
+        password,
+        firstName,
+        lastName,
+        roles,
+      });
       console.log(`Created ${user.email} with roles ${user.roles.join(', ')}.`);
     });
   } catch (error) {

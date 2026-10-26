@@ -1,0 +1,485 @@
+import { INestApplication } from '@nestjs/common';
+import { App } from 'supertest/types';
+import { createTestApp, TestApp } from './helpers/app';
+import { Agent, csrf, loginAs } from './helpers/auth';
+import { seedUser } from './helpers/factories';
+import { Role } from '../src/users/enums/role.enum';
+import { User } from '../src/users/entities/user.entity';
+import { AppLog } from '../src/logging/entities/app-log.entity';
+import { RequestLog } from '../src/logging/entities/request-log.entity';
+import { LogLevelEnum } from '../src/logging/enums/logLevel.enum';
+import { LogSourceEnum } from '../src/logging/enums/logSource.enum';
+import { PlatformJob } from '../src/jobs/entities/platform-job.entity';
+import { JobRun } from '../src/jobs/entities/job-run.entity';
+import { JobRunStatusEnum } from '../src/jobs/enums/jobRunStatus.enum';
+import { JobRunTriggerEnum } from '../src/jobs/enums/jobRunTrigger.enum';
+import { JobRunner, STALE_CLAIM_MS } from '../src/jobs/jobRunner.service';
+import { PruneOldLogsJob } from '../src/jobs/definitions/pruneOldLogs.job';
+import {
+  JobRunDto,
+  JobRunListResponseDto,
+  PlatformJobDto,
+} from '../src/jobs/dto/jobs.dto';
+
+const KEY = 'prune-old-logs';
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+
+describe('Platform jobs (e2e)', () => {
+  let ctx: TestApp;
+  let app: INestApplication<App>;
+  let admin: Agent;
+  let teacher: Agent;
+  let adminUser: User;
+  let runner: JobRunner;
+  let pruneJob: PruneOldLogsJob;
+
+  const row = () => ctx.orm.em.fork().findOneOrFail(PlatformJob, { key: KEY });
+  const runs = () =>
+    ctx.orm.em.fork().find(JobRun, { jobKey: KEY }, { orderBy: { id: 'asc' } });
+  const setRow = (data: Partial<PlatformJob>) =>
+    ctx.orm.em.fork().nativeUpdate(PlatformJob, { key: KEY }, data);
+
+  // A job run that stays running until release() is called
+  const blockRun = () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.spyOn(pruneJob, 'run').mockImplementationOnce(async () => {
+      await gate;
+      return { appLogs: 0, requestLogs: 0, jobRuns: 0 };
+    });
+    return release;
+  };
+
+  beforeAll(async () => {
+    ctx = await createTestApp();
+    app = ctx.app;
+    runner = app.get(JobRunner);
+    pruneJob = app.get(PruneOldLogsJob);
+    const em = ctx.orm.em.fork();
+    adminUser = await seedUser(em, Role.PLATFORM_ADMIN, 'jobs.admin');
+    const teacherUser = await seedUser(em, Role.TEACHER, 'jobs.teacher');
+    admin = await loginAs(app, adminUser.email);
+    teacher = await loginAs(app, teacherUser.email);
+  });
+
+  beforeEach(async () => {
+    vi.restoreAllMocks();
+    await ctx.orm.em.fork().nativeDelete(JobRun, {});
+    await setRow({
+      enabled: true,
+      everyMinutes: pruneJob.defaultEveryMinutes,
+      nextRunAt: new Date(Date.now() + DAY_MS),
+      cron: null,
+      timezone: null,
+      runningSince: null,
+      heartbeatAt: null,
+    });
+  });
+
+  afterAll(async () => {
+    await ctx.close();
+  });
+
+  describe('admin endpoints', () => {
+    it('lists the jobs with their schedule', async () => {
+      const res = await admin.get('/api/admin/jobs').expect(200);
+      expect(res.body).toEqual([
+        expect.objectContaining({
+          key: KEY,
+          name: 'Delete old logs',
+          enabled: true,
+          everyMinutes: 360,
+          defaultEveryMinutes: 360,
+          runningSince: null,
+          lastRun: null,
+        }),
+      ]);
+    });
+
+    it('is only for platform admins', async () => {
+      await teacher.get('/api/admin/jobs').expect(403);
+      await teacher.get(`/api/admin/jobs/${KEY}/runs`).expect(403);
+      await teacher
+        .post(`/api/admin/jobs/${KEY}/run`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .expect(403);
+      await teacher
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ enabled: false })
+        .expect(403);
+      expect((await row()).enabled).toBe(true);
+    });
+
+    it('returns 404 for a job that does not exist', async () => {
+      await admin.get('/api/admin/jobs/nope').expect(404);
+      await admin.get('/api/admin/jobs/nope/runs').expect(404);
+      await admin
+        .post('/api/admin/jobs/nope/run')
+        .set('X-CSRF-Token', await csrf(admin))
+        .expect(404);
+    });
+
+    it('runs a job now and records who started it', async () => {
+      const res = await admin
+        .post(`/api/admin/jobs/${KEY}/run`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .expect(202);
+      expect(res.body).toMatchObject({
+        jobKey: KEY,
+        trigger: JobRunTriggerEnum.MANUAL,
+        status: JobRunStatusEnum.RUNNING,
+        triggeredByEmail: adminUser.email,
+      });
+      await runner.whenIdle();
+
+      const job = (await admin.get(`/api/admin/jobs/${KEY}`).expect(200))
+        .body as PlatformJobDto;
+      expect(job.runningSince).toBeNull();
+      expect(job.lastRun).toMatchObject({
+        id: (res.body as JobRunDto).id,
+        status: JobRunStatusEnum.SUCCEEDED,
+        result: { appLogs: 0, requestLogs: 0, jobRuns: 0 },
+        error: null,
+      });
+      // The schedule restarts from this run
+      const finishedAt = new Date(job.lastRun!.finishedAt!).getTime();
+      expect(new Date(job.nextRunAt).getTime()).toBe(
+        finishedAt + 360 * MINUTE_MS,
+      );
+    });
+
+    it('refuses to start a job that is already running', async () => {
+      const release = blockRun();
+      await admin
+        .post(`/api/admin/jobs/${KEY}/run`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .expect(202);
+      const job = await admin.get(`/api/admin/jobs/${KEY}`).expect(200);
+      expect((job.body as PlatformJobDto).runningSince).not.toBeNull();
+
+      await admin
+        .post(`/api/admin/jobs/${KEY}/run`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .expect(409);
+      release();
+      await runner.whenIdle();
+      expect(await runs()).toHaveLength(1);
+      expect((await row()).runningSince).toBeNull();
+    });
+
+    it('records a failed run with its error', async () => {
+      vi.spyOn(pruneJob, 'run').mockRejectedValueOnce(new Error('disk full'));
+      await admin
+        .post(`/api/admin/jobs/${KEY}/run`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .expect(202);
+      await runner.whenIdle();
+
+      const [run] = await runs();
+      expect(run.status).toBe(JobRunStatusEnum.FAILED);
+      expect(run.error).toContain('disk full');
+      expect(run.result).toBeNull();
+      expect((await row()).runningSince).toBeNull();
+    });
+
+    it('pages through runs, newest first', async () => {
+      for (let i = 0; i < 3; i++) {
+        await runner.runNow(KEY, {
+          id: adminUser.id,
+          email: adminUser.email,
+          roles: adminUser.roles,
+        });
+        await runner.whenIdle();
+      }
+      const all = await runs();
+      const first = await admin
+        .get(`/api/admin/jobs/${KEY}/runs?pageSize=2`)
+        .expect(200);
+      expect(first.body).toMatchObject({ page: 1, pageSize: 2, totalPages: 2 });
+      const idsOf = (body: unknown) =>
+        (body as JobRunListResponseDto).items.map((r) => r.id);
+      expect(idsOf(first.body)).toEqual([all[2].id, all[1].id]);
+      const second = await admin
+        .get(`/api/admin/jobs/${KEY}/runs?page=2&pageSize=2`)
+        .expect(200);
+      expect(idsOf(second.body)).toEqual([all[0].id]);
+    });
+
+    it('keeps the next run a running job will set when its schedule changes', async () => {
+      const release = blockRun();
+      await runner.runNow(KEY, {
+        id: adminUser.id,
+        email: adminUser.email,
+        roles: adminUser.roles,
+      });
+      await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ everyMinutes: 60 })
+        .expect(200);
+      release();
+      await runner.whenIdle();
+
+      const [run] = await runs();
+      // Finishing the run counts the new schedule from its end
+      expect((await row()).nextRunAt.getTime()).toBe(
+        run.finishedAt!.getTime() + 60 * MINUTE_MS,
+      );
+    });
+
+    it('changes the schedule, counting from the last run', async () => {
+      await runner.runNow(KEY, {
+        id: adminUser.id,
+        email: adminUser.email,
+        roles: adminUser.roles,
+      });
+      await runner.whenIdle();
+      const [run] = await runs();
+
+      const res = await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ everyMinutes: 60, enabled: false })
+        .expect(200);
+      expect(res.body).toMatchObject({ everyMinutes: 60, enabled: false });
+      expect(new Date((res.body as PlatformJobDto).nextRunAt).getTime()).toBe(
+        run.finishedAt!.getTime() + 60 * MINUTE_MS,
+      );
+    });
+
+    it('runs on a cron schedule in its timezone', async () => {
+      const res = await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ cron: ' 0   15 * * * ', timezone: 'America/Chicago' })
+        .expect(200);
+      const job = res.body as PlatformJobDto;
+      expect(job).toMatchObject({
+        cron: '0 15 * * *',
+        timezone: 'America/Chicago',
+      });
+      // Every upcoming run is 3 PM Chicago time, a day apart
+      expect(job.upcomingRuns).toHaveLength(3);
+      for (const run of job.upcomingRuns) {
+        const chicago = new Date(run).toLocaleString('en-US', {
+          timeZone: 'America/Chicago',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+        expect(chicago).toBe('3:00 PM');
+      }
+      expect(job.upcomingRuns[0]).toBe(job.nextRunAt);
+      expect(new Date(job.nextRunAt).getTime()).toBeGreaterThan(Date.now());
+
+      // After a run, the next one is the next 3 PM, not an interval later
+      await runner.runNow(KEY, {
+        id: adminUser.id,
+        email: adminUser.email,
+        roles: adminUser.roles,
+      });
+      await runner.whenIdle();
+      expect((await row()).nextRunAt.toISOString()).toBe(
+        new Date(job.nextRunAt).toISOString(),
+      );
+    });
+
+    it('goes back to an interval when everyMinutes is sent', async () => {
+      await setRow({ cron: '0 15 * * *', timezone: 'UTC' });
+      const res = await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ everyMinutes: 60 })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        everyMinutes: 60,
+        cron: null,
+        timezone: null,
+      });
+    });
+
+    it('waits for the next cron time when a cron job is turned back on', async () => {
+      await setRow({
+        cron: '0 15 * * *',
+        timezone: 'UTC',
+        enabled: false,
+        nextRunAt: new Date(Date.now() - DAY_MS),
+      });
+      const res = await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ enabled: true })
+        .expect(200);
+      const nextRunAt = new Date((res.body as PlatformJobDto).nextRunAt);
+      expect(nextRunAt.getTime()).toBeGreaterThan(Date.now());
+      expect(nextRunAt.getUTCHours()).toBe(15);
+    });
+
+    it.each([
+      [{ cron: '0 15 * *' }, '5 fields'],
+      [{ cron: '0 25 * * *' }, "isn't valid"],
+      [{ cron: '*/5 * * * *' }, 'every 15 minutes'],
+      [{ cron: '0 15 * * *', timezone: 'Mars/Olympus' }, "isn't a timezone"],
+      [{ cron: '0 15 * * *', everyMinutes: 60 }, 'not both'],
+      [{ timezone: 'UTC' }, 'only used with a cron'],
+    ])('rejects %j', async (body, message) => {
+      const res = await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send(body)
+        .expect(400);
+      expect((res.body as { message: string }).message).toContain(message);
+      expect((await row()).cron).toBeNull();
+    });
+
+    it('rejects a schedule shorter than 15 minutes', async () => {
+      await admin
+        .patch(`/api/admin/jobs/${KEY}`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ everyMinutes: 5 })
+        .expect(400);
+    });
+  });
+
+  describe('scheduled runs', () => {
+    it('runs a job once it is due', async () => {
+      await setRow({ nextRunAt: new Date(Date.now() - MINUTE_MS) });
+      await runner.runDueJobs();
+      const [run] = await runs();
+      expect(run).toMatchObject({
+        trigger: JobRunTriggerEnum.SCHEDULED,
+        status: JobRunStatusEnum.SUCCEEDED,
+        triggeredByEmail: null,
+      });
+    });
+
+    it('skips a job that is not due or is turned off', async () => {
+      await runner.runDueJobs();
+      await setRow({
+        nextRunAt: new Date(Date.now() - MINUTE_MS),
+        enabled: false,
+      });
+      await runner.runDueJobs();
+      expect(await runs()).toHaveLength(0);
+    });
+
+    it('runs a due job once when two processes check at the same time', async () => {
+      await setRow({ nextRunAt: new Date(Date.now() - MINUTE_MS) });
+      await Promise.all([runner.runDueJobs(), runner.runDueJobs()]);
+      expect(await runs()).toHaveLength(1);
+    });
+
+    // A run another process started, whose heartbeat last beat at `heartbeatAt`
+    const seedClaim = async (heartbeatAt: Date) => {
+      const claimedAt = new Date(Date.now() - 3 * STALE_CLAIM_MS);
+      await setRow({
+        runningSince: claimedAt,
+        heartbeatAt,
+        nextRunAt: claimedAt,
+      });
+      await ctx.orm.em.fork().insert(JobRun, {
+        jobKey: KEY,
+        trigger: JobRunTriggerEnum.SCHEDULED,
+        startedAt: claimedAt,
+        processId: 'other:1',
+      });
+    };
+
+    it('frees a job whose process stopped mid-run', async () => {
+      await seedClaim(new Date(Date.now() - STALE_CLAIM_MS - MINUTE_MS));
+
+      await runner.runDueJobs();
+      const [stale, next] = await runs();
+      expect(stale.status).toBe(JobRunStatusEnum.FAILED);
+      expect(stale.error).toContain('Stopped before it finished');
+      // Still overdue, so it runs again straight away
+      expect(next.status).toBe(JobRunStatusEnum.SUCCEEDED);
+    });
+
+    it('leaves a long run alone while its heartbeat keeps going', async () => {
+      await seedClaim(new Date());
+
+      await runner.runDueJobs();
+      const [run, ...others] = await runs();
+      expect(run.status).toBe(JobRunStatusEnum.RUNNING);
+      expect(others).toHaveLength(0);
+    });
+
+    it('frees a stopped run on Run now, even with scheduled jobs off', async () => {
+      await seedClaim(new Date(Date.now() - STALE_CLAIM_MS - MINUTE_MS));
+
+      await admin
+        .post(`/api/admin/jobs/${KEY}/run`)
+        .set('X-CSRF-Token', await csrf(admin))
+        .expect(202);
+      await runner.whenIdle();
+      const [stale, next] = await runs();
+      expect(stale.status).toBe(JobRunStatusEnum.FAILED);
+      expect(next).toMatchObject({
+        trigger: JobRunTriggerEnum.MANUAL,
+        status: JobRunStatusEnum.SUCCEEDED,
+      });
+    });
+  });
+
+  it('adds the job rows on first use when startup could not', async () => {
+    await ctx.orm.em.fork().nativeDelete(PlatformJob, {});
+    // As if the startup sync had failed
+    Object.assign(runner, { synced: false });
+
+    const res = await admin.get('/api/admin/jobs').expect(200);
+    expect((res.body as PlatformJobDto[]).map((job) => job.key)).toEqual([KEY]);
+    // Put back what beforeEach expects
+    await setRow({ nextRunAt: new Date(Date.now() + DAY_MS) });
+  });
+
+  it('deletes logs and job runs older than the log retention', async () => {
+    const em = ctx.orm.em.fork();
+    // Retention defaults to 30 days
+    const old = new Date(Date.now() - 40 * DAY_MS);
+    await em.insertMany(AppLog, [
+      {
+        createdAt: old,
+        level: LogLevelEnum.ERROR,
+        source: LogSourceEnum.WORKER,
+        message: 'ancient',
+        processId: 'test:1',
+      },
+      {
+        createdAt: new Date(),
+        level: LogLevelEnum.ERROR,
+        source: LogSourceEnum.WORKER,
+        message: 'recent',
+        processId: 'test:1',
+      },
+    ]);
+    await em.insertMany(RequestLog, [
+      {
+        requestId: '00000000-0000-4000-8000-000000000001',
+        createdAt: old,
+        method: 'GET',
+        path: '/api/ancient',
+        statusCode: 500,
+        durationMs: 1,
+      },
+    ]);
+    await em.insertMany(JobRun, [
+      {
+        jobKey: KEY,
+        trigger: JobRunTriggerEnum.SCHEDULED,
+        status: JobRunStatusEnum.SUCCEEDED,
+        startedAt: old,
+        processId: 'test:1',
+      },
+    ]);
+
+    expect(await pruneJob.run(ctx.orm.em.fork())).toEqual({
+      appLogs: 1,
+      requestLogs: 1,
+      jobRuns: 1,
+    });
+    expect(await em.count(AppLog, { message: 'ancient' })).toBe(0);
+    expect(await em.count(AppLog, { message: 'recent' })).toBe(1);
+  });
+});

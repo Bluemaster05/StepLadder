@@ -25,17 +25,10 @@ import {
  * Initializes a step edit draft from a step display item.
  */
 export function initDraftFromStep(step: StepDisplayItem): StepEditDraft {
-  const isHtml =
-    step.contentType === 'HTML' ||
-    (!step.contentType && !isTipTapJson(step.step_html));
-  let initialJson: JSONContent | null = null;
-  if (!isHtml && step.step_html) {
-    try {
-      initialJson = JSON.parse(step.step_html.trim());
-    } catch {
-      initialJson = null;
-    }
-  }
+  const isHtml = step.contentType === 'HTML';
+  const richText = step.step_rich_text;
+  const initialJson: JSONContent | null =
+    richText && isTipTapJson(richText) ? JSON.parse(richText.trim()) : null;
   return {
     title: step.title || `Step ${step.order}`,
     points: step.points ?? 10,
@@ -223,17 +216,18 @@ export function useStepEditing(
       setSavingStepId(stepId);
       setEditErrors((prev) => ({ ...prev, [stepId]: null }));
 
-      let finalContent: string;
-      if (draft.contentType === 'RICH_TEXT') {
-        finalContent = JSON.stringify(
-          draft.step_json ?? {
-            type: 'doc',
-            content: [{ type: 'paragraph' }],
-          }
-        );
-      } else {
-        finalContent = draft.step_html;
-      }
+      // Instructions go in the field that matches the content type
+      const instructions =
+        draft.contentType === 'RICH_TEXT'
+          ? {
+              step_rich_text: JSON.stringify(
+                draft.step_json ?? {
+                  type: 'doc',
+                  content: [{ type: 'paragraph' }],
+                }
+              ),
+            }
+          : { step_html: draft.step_html };
 
       const finalMaxAttempts = draft.limitAttempts
         ? Number(draft.max_attempts) || 1
@@ -253,20 +247,25 @@ export function useStepEditing(
         min_score: finalMinScore,
         max_attempts: finalMaxAttempts,
         max_upload_mb: isFileUploadStep ? Number(draft.max_upload_mb) : undefined,
-        step_html: finalContent,
+        ...instructions,
         content_type: draft.contentType,
         grader_config_id: isAutogradeStep ? draft.graderConfigId : undefined,
         is_draft: targetIsDraft,
       });
 
       if (res.success) {
+        // The server strips unsafe markup, so show the HTML it saved
+        const savedInstructions =
+          draft.contentType === 'HTML'
+            ? { step_html: res.data.step_html ?? '' }
+            : { step_rich_text: instructions.step_rich_text };
         const updatedStepFields = {
           title: effectiveTitle,
           isDraft: targetIsDraft,
           points: Number(draft.points) || 10,
           min_score: finalMinScore,
           max_attempts: finalMaxAttempts,
-          step_html: finalContent,
+          ...savedInstructions,
           contentType: draft.contentType,
           ...(isAutogradeStep && { graderConfig: draft.graderConfigId }),
           ...(isFileUploadStep && { maxUploadMb: Number(draft.max_upload_mb) }),
@@ -292,7 +291,7 @@ export function useStepEditing(
             points: Number(draft.points) || 10,
             min_score: finalMinScore,
             max_attempts: finalMaxAttempts,
-            step_html: finalContent,
+            step_html: savedInstructions.step_html ?? draft.step_html,
             contentType: draft.contentType,
             graderConfigId: isAutogradeStep ? draft.graderConfigId : null,
             max_upload_mb: isFileUploadStep ? Number(draft.max_upload_mb) : draft.max_upload_mb,

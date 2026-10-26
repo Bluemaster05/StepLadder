@@ -224,7 +224,7 @@ export function StepEditForm({
         <div className={styles.editFieldGroup}>
           <label className={styles.editLabel}>Instructions (Rich Text)</label>
           <RichTextEditor
-            initialContent={draft.step_json ?? draft.step_html}
+            initialContent={draft.step_json}
             onChange={(json) =>
               onDraftChange({ step_json: json })
             }

@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/{id}/role-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the role sets a user could be given, and why any would be refused now */
+        get: operations["UsersController_findRoleOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{id}/roles": {
         parameters: {
             query?: never;
@@ -105,6 +122,57 @@ export interface paths {
         head?: never;
         /** Set a user's account roles */
         patch: operations["UsersController_updateRoles"];
+        trace?: never;
+    };
+    "/api/users/{id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a user's name */
+        patch: operations["UsersController_updateName"];
+        trace?: never;
+    };
+    "/api/users/{id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a user's email */
+        patch: operations["UsersController_updateEmail"];
+        trace?: never;
+    };
+    "/api/users/{id}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set a user's password and sign them out of their sessions */
+        patch: operations["UsersController_updatePassword"];
         trace?: never;
     };
     "/api/courses": {
@@ -138,6 +206,41 @@ export interface paths {
         /** Add a member to a course */
         post: operations["CoursesController_addMember"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{id}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the emails invited to a course that have not signed up yet */
+        get: operations["CoursesController_findAllInvites"];
+        put?: never;
+        /** Invite students by email, to join when they sign up */
+        post: operations["CoursesController_inviteByEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel a course invite */
+        delete: operations["CoursesController_removeInvite"];
         options?: never;
         head?: never;
         patch?: never;
@@ -871,7 +974,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change the current user's name */
+        patch: operations["AuthController_updateProfile"];
         trace?: never;
     };
     "/api/auth/csrf-token": {
@@ -980,6 +1084,78 @@ export interface paths {
         patch: operations["AdminLogsController_updateSettings"];
         trace?: never;
     };
+    "/api/admin/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every platform job with its schedule and last run (platform admins only) */
+        get: operations["AdminJobsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jobs/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One platform job (platform admins only) */
+        get: operations["AdminJobsController_find"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Turn a job's schedule on or off, or change how often it runs (platform admins only) */
+        patch: operations["AdminJobsController_update"];
+        trace?: never;
+    };
+    "/api/admin/jobs/{key}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A job's runs, newest first (platform admins only) */
+        get: operations["AdminJobsController_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jobs/{key}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a job now (platform admins only)
+         * @description Returns once the run has started. Its status is RUNNING until it finishes.
+         */
+        post: operations["AdminJobsController_runNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -991,12 +1167,22 @@ export interface components {
         Role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
         CreateUserDto: {
             /**
+             * @description The first name of the user (1 to 100 characters)
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the user (1 to 100 characters)
+             * @example Lovelace
+             */
+            lastName: string;
+            /**
              * @description The email address of the new user
              * @example user@example.com
              */
             email: string;
             /**
-             * @description The password of the new user (minimum 6 characters)
+             * @description The password of the new user (6 to 128 characters)
              * @example password123
              */
             password: string;
@@ -1019,6 +1205,16 @@ export interface components {
              * @example user@example.com
              */
             email: string;
+            /**
+             * @description The first name of the user
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the user. Empty for accounts made before names were stored.
+             * @example Lovelace
+             */
+            lastName: string;
             /** @description The account roles. A teacher may also be a platform admin; otherwise there is one role. */
             roles: components["schemas"]["Role"][];
             /**
@@ -1053,12 +1249,22 @@ export interface components {
         };
         CreateTeacherDto: {
             /**
+             * @description The first name of the user (1 to 100 characters)
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the user (1 to 100 characters)
+             * @example Lovelace
+             */
+            lastName: string;
+            /**
              * @description The email address of the new teacher
              * @example teacher@example.com
              */
             email: string;
             /**
-             * @description The password of the new teacher (minimum 6 characters)
+             * @description The password of the new teacher (6 to 128 characters)
              * @example password123
              */
             password: string;
@@ -1083,6 +1289,26 @@ export interface components {
             totalPages: number;
             counts: components["schemas"]["UserRoleCountsDto"];
         };
+        RoleOptionDto: {
+            /**
+             * @description The roles, in the order they are stored
+             * @example [
+             *       "TEACHER",
+             *       "PLATFORM_ADMIN"
+             *     ]
+             */
+            roles: components["schemas"]["Role"][];
+            /**
+             * @description Whether these are the roles the user has now
+             * @example false
+             */
+            current: boolean;
+            /**
+             * @description Why changing to these roles would be refused right now (the 409 message), or null when it would be allowed
+             * @example Remove this user from their courses before changing whether they are a student
+             */
+            conflict: string | null;
+        };
         UpdateUserRolesDto: {
             /**
              * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
@@ -1092,6 +1318,32 @@ export interface components {
              *     ]
              */
             roles: components["schemas"]["Role"][];
+        };
+        UserNameDto: {
+            /**
+             * @description The first name of the user (1 to 100 characters)
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the user (1 to 100 characters)
+             * @example Lovelace
+             */
+            lastName: string;
+        };
+        UpdateUserEmailDto: {
+            /**
+             * @description The new email address for the user
+             * @example user@example.com
+             */
+            email: string;
+        };
+        UpdateUserPasswordDto: {
+            /**
+             * @description The new password for the user (6 to 128 characters)
+             * @example password123
+             */
+            password: string;
         };
         CreateCourseDto: {
             /**
@@ -1208,6 +1460,53 @@ export interface components {
              */
             role: "STUDENT" | "TEACHING_ASSISTANT";
         };
+        CourseInviteResponseDto: {
+            /**
+             * @description The unique identifier of the invite
+             * @example 1
+             */
+            id: number;
+            /**
+             * @description The invited email, lowercased
+             * @example ada@example.com
+             */
+            email: string;
+            /**
+             * @description The role the student gets when they join
+             * @enum {string}
+             */
+            role: "STUDENT" | "TEACHING_ASSISTANT";
+            /**
+             * Format: date-time
+             * @description When the invite was created
+             * @example 2023-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+        };
+        CreateCourseInvitesDto: {
+            /**
+             * @description Emails of students to add once they sign up (1 to 200). Each one is checked on its own, so one bad email does not stop the rest.
+             * @example [
+             *       "ada@example.com",
+             *       "alan@example.com"
+             *     ]
+             */
+            emails: string[];
+        };
+        /**
+         * @description What happened to this email
+         * @enum {string}
+         */
+        CourseInviteStatus: "INVITED" | "ALREADY_INVITED" | "HAS_ACCOUNT" | "INVALID";
+        CourseInviteResultDto: {
+            /**
+             * @description The email as it was sent
+             * @example Ada@Example.com
+             */
+            email: string;
+            /** @description What happened to this email */
+            status: components["schemas"]["CourseInviteStatus"];
+        };
         UpdateCourseMemberDto: {
             /**
              * @description The role of the user in the course
@@ -1321,6 +1620,16 @@ export interface components {
              */
             email: string;
             /**
+             * @description The first name of the student
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the student
+             * @example Lovelace
+             */
+            lastName: string;
+            /**
              * @description The role of the student in the course
              * @example STUDENT
              * @enum {string}
@@ -1421,6 +1730,16 @@ export interface components {
              * @example grader@example.com
              */
             email: string;
+            /**
+             * @description The first name of the grader
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the grader
+             * @example Lovelace
+             */
+            lastName: string;
         };
         StudentStepSubmissionDto: {
             /**
@@ -1481,8 +1800,15 @@ export interface components {
              * @example 5
              */
             max_attempts?: number | null;
-            /** @description HTML content or instructions for the step */
-            step_html?: string;
+            /**
+             * @description Which field holds the instructions (HTML or RICH_TEXT)
+             * @enum {string}
+             */
+            contentType?: "HTML" | "RICH_TEXT";
+            /** @description HTML instructions for the step, used when contentType is HTML */
+            step_html?: string | null;
+            /** @description Serialized TipTap instructions for the step, used when contentType is RICH_TEXT */
+            step_rich_text?: string | null;
             /**
              * @description Completion criterion
              * @enum {string}
@@ -1627,12 +1953,22 @@ export interface components {
              * @description The title of the step
              * @example Step 1: Introduction
              */
-            title: string;
+            title?: string;
             /**
-             * @description The HTML or Rich Text content of the step
+             * @description Whether this step is saved as a draft
+             * @example false
+             */
+            is_draft?: boolean;
+            /**
+             * @description The HTML page for the step, used when content_type is HTML. Scripts and other unsafe markup are removed.
              * @example <p>This is the introduction step.</p>
              */
             step_html?: string;
+            /**
+             * @description The serialized TipTap document for the step, used when content_type is RICH_TEXT
+             * @example {"type":"doc","content":[]}
+             */
+            step_rich_text?: string;
             /**
              * @description The content format of the step (HTML or RICH_TEXT)
              * @example RICH_TEXT
@@ -1643,7 +1979,7 @@ export interface components {
              * @description The points for the step
              * @example 10
              */
-            points: number;
+            points?: number;
             /**
              * @description The maximum number of attempts for the step (null or omitted for unlimited)
              * @example 3
@@ -1684,12 +2020,12 @@ export interface components {
              * @description The ID of the submission type for the step
              * @example 1
              */
-            submission_type_id: number;
+            submission_type_id?: number;
             /**
              * @description The ID of the grading type for the step
              * @example 1
              */
-            grading_type_id: number;
+            grading_type_id?: number;
             /**
              * @description The ID of the assignment for the step
              * @example 1
@@ -1708,10 +2044,25 @@ export interface components {
              */
             id: number;
             /**
-             * @description The HTML or Rich Text content of the step
+             * @description The title of the step
+             * @example Step 1: Introduction
+             */
+            title?: string;
+            /**
+             * @description Whether the step is saved as a draft
+             * @example false
+             */
+            isDraft: boolean;
+            /**
+             * @description The HTML page for the step, used when contentType is HTML
              * @example <p>This is a sample step.</p>
              */
-            step_html?: string;
+            step_html?: string | null;
+            /**
+             * @description The serialized TipTap document for the step, used when contentType is RICH_TEXT
+             * @example {"type":"doc","content":[]}
+             */
+            step_rich_text?: string | null;
             /**
              * @description The format of the step content (HTML or RICH_TEXT)
              * @example RICH_TEXT
@@ -1781,10 +2132,20 @@ export interface components {
              */
             title?: string;
             /**
-             * @description The HTML or Rich Text content of the step
+             * @description Whether this step is saved as a draft
+             * @example false
+             */
+            is_draft?: boolean;
+            /**
+             * @description The HTML page for the step, used when content_type is HTML. Scripts and other unsafe markup are removed.
              * @example <p>This is the introduction step.</p>
              */
             step_html?: string;
+            /**
+             * @description The serialized TipTap document for the step, used when content_type is RICH_TEXT
+             * @example {"type":"doc","content":[]}
+             */
+            step_rich_text?: string;
             /**
              * @description The content format of the step (HTML or RICH_TEXT)
              * @example RICH_TEXT
@@ -2367,6 +2728,8 @@ export interface components {
             submissionId: number;
             studentId: number;
             studentEmail: string;
+            /** @description The student's first and last name */
+            studentName: string;
             courseId: number;
             courseTitle: string;
             assignmentId: number;
@@ -2549,6 +2912,8 @@ export interface components {
             submissionId: number;
             studentId: number;
             studentEmail: string;
+            /** @description The student's first and last name */
+            studentName: string;
             courseId: number;
             courseTitle: string;
             assignmentId: number;
@@ -2557,6 +2922,7 @@ export interface components {
             stepOrder: number;
             stepPoints: number;
             requestedByEmail: string | null;
+            requestedByName: string | null;
             jobId: string | null;
             workerId: string | null;
             image: string | null;
@@ -2595,6 +2961,16 @@ export interface components {
             submissionRuns: components["schemas"]["GradingRunSiblingDto"][];
         };
         RegisterDto: {
+            /**
+             * @description The first name of the user (1 to 100 characters)
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the user (1 to 100 characters)
+             * @example Lovelace
+             */
+            lastName: string;
             /**
              * @description The email address of the user
              * @example user@example.com
@@ -2785,6 +3161,84 @@ export interface components {
             /** @example 30 */
             logRetentionDays?: number;
         };
+        /** @enum {string} */
+        JobRunTriggerEnum: "SCHEDULED" | "MANUAL";
+        /** @enum {string} */
+        JobRunStatusEnum: "RUNNING" | "SUCCEEDED" | "FAILED";
+        JobRunDto: {
+            id: number;
+            jobKey: string;
+            trigger: components["schemas"]["JobRunTriggerEnum"];
+            status: components["schemas"]["JobRunStatusEnum"];
+            /** @description The admin who pressed Run now */
+            triggeredByEmail: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description What the job did, e.g. { "appLogs": 12 } */
+            result: {
+                [key: string]: number;
+            } | null;
+            error: string | null;
+            /** @description hostname:pid of the API process that ran it */
+            processId: string;
+        };
+        PlatformJobDto: {
+            /** @example prune-old-logs */
+            key: string;
+            name: string;
+            description: string;
+            /** @description Whether it runs on its schedule */
+            enabled: boolean;
+            /** @description How often it runs, in minutes, when it has no cron schedule */
+            everyMinutes: number;
+            defaultEveryMinutes: number;
+            /**
+             * @description When set, it runs at these times instead of every everyMinutes
+             * @example 0 15 * * *
+             */
+            cron: string | null;
+            /**
+             * @description The timezone the cron times are in
+             * @example America/Chicago
+             */
+            timezone: string | null;
+            /** Format: date-time */
+            nextRunAt: string;
+            /** @description The next few times it runs on its schedule; empty when the schedule is off */
+            upcomingRuns: string[];
+            /**
+             * Format: date-time
+             * @description When the run in progress started; null when not running
+             */
+            runningSince: string | null;
+            lastRun: components["schemas"]["JobRunDto"] | null;
+        };
+        JobRunListResponseDto: {
+            items: components["schemas"]["JobRunDto"][];
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            /** @description At least 1, even with no runs */
+            totalPages: number;
+        };
+        UpdatePlatformJobDto: {
+            /** @description Whether it runs on its schedule */
+            enabled?: boolean;
+            /** @description How often it runs, in minutes (15-43200) */
+            everyMinutes?: number;
+            /**
+             * @description Run at the times this 5-field cron expression names instead of every everyMinutes. Send everyMinutes to go back to a plain interval
+             * @example 0 15 * * *
+             */
+            cron?: string;
+            /**
+             * @description IANA timezone for the cron times (default UTC)
+             * @example America/Chicago
+             */
+            timezone?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2972,7 +3426,7 @@ export interface operations {
     UsersController_search: {
         parameters: {
             query?: {
-                /** @description Only users whose email contains this */
+                /** @description Only users whose email or full name contains this */
                 search?: string;
                 /** @description Only users with this role (a teacher who is also an admin matches both) */
                 role?: components["schemas"]["Role"];
@@ -2987,7 +3441,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of users in email order */
+            /** @description One page of users in name order */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3134,6 +3588,56 @@ export interface operations {
             };
         };
     };
+    UsersController_findRoleOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the user */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every allowed role set, with a conflict message for each one PATCH /users/:id/roles would refuse with 409 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOptionDto"][];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can change roles. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     UsersController_updateRoles: {
         parameters: {
             query?: never;
@@ -3197,6 +3701,204 @@ export interface operations {
             };
             /** @description Conflict. Admins cannot remove their own admin role, and a user in courses cannot stop or start being a student. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_updateName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the user to update */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserNameDto"];
+            };
+        };
+        responses: {
+            /** @description The updated user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. A name is empty or longer than 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can change names. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_updateEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the user to update */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserEmailDto"];
+            };
+        };
+        responses: {
+            /** @description The updated user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. Invalid email. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can change emails. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Another user already has this email. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_updatePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the user to update */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserPasswordDto"];
+            };
+        };
+        responses: {
+            /** @description The updated user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. The password is shorter than 6 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can change passwords. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified user does not exist. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3383,6 +4085,152 @@ export interface operations {
             };
             /** @description Conflict. The user is already a member of the course. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_findAllInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending invites, by email */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseInviteResponseDto"][];
+                };
+            };
+            /** @description Unauthorized. Authentication is required to view course invites. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers and teaching assistants of this course can view invites. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_inviteByEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** @description The emails to invite */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCourseInvitesDto"];
+            };
+        };
+        responses: {
+            /** @description What happened to each email. Emails that already have an account are not invited. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseInviteResultDto"][];
+                };
+            };
+            /** @description Bad Request. The list is empty or too long. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers can invite students. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified course does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Another request invited some of the same emails at the same time. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_removeInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the invite */
+                inviteId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invite has been cancelled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseInviteResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers can cancel invites. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified invite does not exist. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5251,7 +6099,7 @@ export interface operations {
                 from?: string;
                 /** @description Only runs queued before this time */
                 to?: string;
-                /** @description Only runs whose student email contains this text */
+                /** @description Only runs whose student email or name contains this text */
                 student?: string;
                 /** @description nextCursor from the previous page */
                 cursor?: number;
@@ -5299,7 +6147,7 @@ export interface operations {
                 from?: string;
                 /** @description Only runs queued before this time */
                 to?: string;
-                /** @description Only runs whose student email contains this text */
+                /** @description Only runs whose student email or name contains this text */
                 student?: string;
             };
             header?: never;
@@ -5758,6 +6606,57 @@ export interface operations {
             };
         };
     };
+    AuthController_updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserNameDto"];
+            };
+        };
+        responses: {
+            /** @description The updated profile of the current user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Bad Request. A name is empty or longer than 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description User not found. User removed in some way and id still in request token */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     AuthController_getCsrfToken: {
         parameters: {
             query?: never;
@@ -5991,6 +6890,199 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminJobsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformJobDto"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminJobsController_find: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformJobDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminJobsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlatformJobDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformJobDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminJobsController_runs: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Runs per page (1-100, default 20) */
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRunListResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminJobsController_runNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRunDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The job is already running */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

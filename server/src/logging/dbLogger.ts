@@ -6,7 +6,8 @@ import { currentLogContext } from './logContext';
 import { getLogWriter } from './logWriter.service';
 import { redactValue } from './redact';
 
-const PROCESS_ID = `${os.hostname()}:${process.pid}`;
+// hostname:pid, so a log or job run says which process it came from
+export const PROCESS_ID = `${os.hostname()}:${process.pid}`;
 const MAX_MESSAGE_CHARS = 8 * 1024;
 const MAX_STACK_CHARS = 16 * 1024;
 

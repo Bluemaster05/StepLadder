@@ -1,27 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { getProfile } from "@/lib/api/auth.api";
-import {
-  AdminDashboardView,
-  DEFAULT_USER_NAME,
-  formatUserName,
-} from "@/app/components/dashboard";
+import { AdminDashboardView } from "@/app/components/dashboard";
+import { useGreetingName } from "@/lib/hooks/useGreetingName";
 
 export default function AdminDashboardPage() {
-  const [userName, setUserName] = useState<string>(DEFAULT_USER_NAME);
-
-  useEffect(() => {
-    let cancelled = false;
-    getProfile()
-      .then((res) => {
-        if (!cancelled && res.success && res.data) setUserName(formatUserName(res.data.email));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const userName = useGreetingName();
 
   return <AdminDashboardView userName={userName} />;
 }

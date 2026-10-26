@@ -74,13 +74,13 @@ Students sign up themselves. Teachers and platform admins are created from the c
 
 ```bash
 # teacher
-$ yarn create:teacher <email> <password>
+$ yarn create:teacher <email> <password> "<first name>" "<last name>"
 
 # platform admin
-$ yarn create:admin <email> <password>
+$ yarn create:admin <email> <password> "<first name>" "<last name>"
 
 # teacher who is also a platform admin (the only allowed combination of roles)
-$ yarn create:admin <email> <password> --teacher
+$ yarn create:admin <email> <password> "<first name>" "<last name>" --teacher
 ```
 
 ## Run tests

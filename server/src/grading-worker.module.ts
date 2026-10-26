@@ -6,7 +6,6 @@ import { GradingWorker } from './submissions/grading-worker.service';
 import { GradingQueueService } from './submissions/grading-queue.service';
 import { StepCompletionService } from './submissions/step-completion.service';
 import { LogStorageModule } from './logging/logStorage.module';
-import { LogRetentionService } from './logging/logRetention.service';
 
 /**
  * Everything the grading worker process needs, and nothing else: no HTTP server,
@@ -23,7 +22,6 @@ import { LogRetentionService } from './logging/logRetention.service';
     // Only used to look up queued jobs when recovering orphaned submissions at startup
     GradingQueueService,
     StepCompletionService,
-    LogRetentionService,
   ],
 })
 export class GradingWorkerModule {}

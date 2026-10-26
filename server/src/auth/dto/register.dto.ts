@@ -1,7 +1,8 @@
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { UserNameDto } from '../../users/dto/user-name.dto';
 
-export class RegisterDto {
+export class RegisterDto extends UserNameDto {
   @ApiProperty({
     description: 'The email address of the user',
     example: 'user@example.com',
@@ -14,6 +15,7 @@ export class RegisterDto {
     description: 'The password of the user',
     example: 'password123',
   })
+  @MaxLength(128)
   @MinLength(6)
   @IsString()
   password!: string;

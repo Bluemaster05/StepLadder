@@ -2,6 +2,7 @@ import type { SubmissionResponseDto } from "@/lib/api/submissions.api";
 import type { StepResponseDto } from "@/lib/api/steps.api";
 import type { MembershipResponseDto } from "@/lib/api/courses.api";
 import type { GradingTimeline } from "@/app/components/grading-status/types";
+import { formatUserName } from "@/lib/userName";
 
 export type GraderRolePrefix = "teacher" | "ta";
 export type GraderFilterTab = "needs-grading" | "graded";
@@ -47,10 +48,7 @@ export function buildStudentMap(members: MembershipResponseDto[]): Map<number, S
   const sMap = new Map<number, StudentInfo>();
   members.forEach((m) => {
     if (m.user) {
-      const email = m.user.email || "";
-      const handle = email.split("@")[0] || "Student";
-      const formattedName = handle.charAt(0).toUpperCase() + handle.slice(1);
-      sMap.set(m.user.id, { name: formattedName, email });
+      sMap.set(m.user.id, { name: formatUserName(m.user, "Student"), email: m.user.email });
     }
   });
   return sMap;
@@ -139,14 +137,7 @@ export function getGraderDisplayName(
   courseTeacherId?: number | null
 ): string {
   if (sub.gradedBy) {
-    const studentInfo = studentMap?.get(sub.gradedBy.id);
-    if (studentInfo?.name) {
-      return studentInfo.name;
-    }
-    if (sub.gradedBy.email) {
-      const handle = sub.gradedBy.email.split("@")[0] || "Instructor";
-      return handle.charAt(0).toUpperCase() + handle.slice(1);
-    }
+    return formatUserName(sub.gradedBy, "Instructor");
   }
   if (courseTeacherId && studentMap?.has(courseTeacherId)) {
     return studentMap.get(courseTeacherId)!.name;

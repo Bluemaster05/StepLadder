@@ -12,7 +12,7 @@
 - no more than 3 clicks to get anymore => be able to access progress overview quicker 
 - teachers should be able to attatch files, links, photos, to steps AND assignments
 - ✅ be able to save steps as drafts, so we don't have to attatch an autograder/test runner immedietly
-- multiple roles, and have conditional checking to scope permissions, roles in array instead of as a string, possibly
+- ✅ multiple roles, and have conditional checking to scope permissions, roles in array instead of as a string, possibly
 - grader configs - flag or something to show that tests have started running, currently the time limit might end up being too short (may end the session before testing begins)
 - show logs from the test runner to the teacher
 - file navigation for adding test files & navigating to student code

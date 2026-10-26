@@ -71,6 +71,8 @@ describe('CoursesController (e2e)', () => {
     // Manually add teacher 1
     const teacher = em.create(User, {
       email: teacherEmail,
+      firstName: 'Test',
+      lastName: 'User',
       hashedPassword: await argon2.hash(teacherPassword),
       roles: [Role.TEACHER],
     });
@@ -78,6 +80,8 @@ describe('CoursesController (e2e)', () => {
     // Manually add teacher 2
     const teacher2 = em.create(User, {
       email: teacher2Email,
+      firstName: 'Test',
+      lastName: 'User',
       hashedPassword: await argon2.hash(teacher2Password),
       roles: [Role.TEACHER],
     });
@@ -85,6 +89,8 @@ describe('CoursesController (e2e)', () => {
     // Manually add platform admin
     const admin = em.create(User, {
       email: adminEmail,
+      firstName: 'Test',
+      lastName: 'User',
       hashedPassword: await argon2.hash(adminPassword),
       roles: [Role.PLATFORM_ADMIN],
     });
@@ -99,7 +105,7 @@ describe('CoursesController (e2e)', () => {
     agent = request.agent(app.getHttpServer());
     const studentLoginRes = await agent
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
     studentId = studentLoginRes.body.id;
 
@@ -384,6 +390,8 @@ describe('CoursesController (e2e)', () => {
         .post('/api/users/teacher')
         .set('X-CSRF-Token', csrfToken)
         .send({
+          firstName: 'Test',
+          lastName: 'User',
           email: newTeacherEmail,
           password: 'secureTeacherPass123',
         })
@@ -400,6 +408,8 @@ describe('CoursesController (e2e)', () => {
         .post('/api/users/teacher')
         .set('X-CSRF-Token', teacherCsrf)
         .send({
+          firstName: 'Test',
+          lastName: 'User',
           email: `unauthorized.${Date.now()}@test.local`,
           password: 'secureTeacherPass123',
         })
@@ -410,6 +420,8 @@ describe('CoursesController (e2e)', () => {
         .post('/api/users/teacher')
         .set('X-CSRF-Token', studentCsrf)
         .send({
+          firstName: 'Test',
+          lastName: 'User',
           email: `unauthorized.student.${Date.now()}@test.local`,
           password: 'secureTeacherPass123',
         })

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -13,12 +14,19 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { UsersService } from './users.service';
 import { User } from './entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
+import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { Role } from './enums/role.enum';
+import { claimCourseInvites } from '../courses/claimCourseInvites';
+import { CourseInvite } from '../courses/entities/course-invite.entity';
 import {
   asEntityManager,
   createMockEntityManager,
   type MockEntityManager,
 } from '../test-utils/mock-entity-manager';
+
+vi.mock('../courses/claimCourseInvites', () => ({
+  claimCourseInvites: vi.fn().mockResolvedValue(0),
+}));
 
 vi.mock('argon2', () => ({
   hash: vi.fn(),
@@ -28,6 +36,7 @@ vi.mock('argon2', () => ({
 describe('UsersService', () => {
   let service: UsersService;
   let em: MockEntityManager;
+  const refreshTokensService = { revokeAllForUser: vi.fn() };
 
   const makeUser = (overrides: Partial<User> = {}): User =>
     Object.assign(new User(), {
@@ -40,6 +49,9 @@ describe('UsersService', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    refreshTokensService.revokeAllForUser
+      .mockReset()
+      .mockResolvedValue(undefined);
     vi.mocked(argon2.hash).mockResolvedValue('hashed-pw');
     em = createMockEntityManager();
 
@@ -47,6 +59,7 @@ describe('UsersService', () => {
       providers: [
         UsersService,
         { provide: EntityManager, useValue: asEntityManager(em) },
+        { provide: RefreshTokensService, useValue: refreshTokensService },
       ],
     }).compile();
 
@@ -57,13 +70,21 @@ describe('UsersService', () => {
     expect(service).toBeDefined();
   });
 
+  const newUser = (email: string, roles: Role[]) => ({
+    email,
+    password: 'secret123',
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    roles,
+  });
+
   describe('create', () => {
     it('hashes the password, persists and returns the new user', async () => {
       em.findOne.mockResolvedValue(null);
 
-      const result = await service.create('new@example.com', 'secret123', [
-        Role.STUDENT,
-      ]);
+      const result = await service.create(
+        newUser('new@example.com', [Role.STUDENT]),
+      );
 
       expect(argon2.hash).toHaveBeenCalledWith('secret123');
       expect(em.findOne).toHaveBeenCalledWith(User, {
@@ -71,6 +92,8 @@ describe('UsersService', () => {
       });
       expect(em.create).toHaveBeenCalledWith(User, {
         email: 'new@example.com',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
         roles: [Role.STUDENT],
         hashedPassword: 'hashed-pw',
       });
@@ -78,13 +101,35 @@ describe('UsersService', () => {
       expect(em.flush).toHaveBeenCalledTimes(1);
       expect(result).toEqual({
         email: 'new@example.com',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
         roles: [Role.STUDENT],
         hashedPassword: 'hashed-pw',
       });
     });
 
+    it('stores the email lowercased and trimmed', async () => {
+      const result = await service.create(
+        newUser('  New@Example.COM ', [Role.STUDENT]),
+      );
+      expect(em.findOne).toHaveBeenCalledWith(User, {
+        email: 'new@example.com',
+      });
+      expect(result.email).toBe('new@example.com');
+    });
+
+    it('claims course invites for the new account in the same transaction', async () => {
+      const result = await service.create(
+        newUser('new@example.com', [Role.STUDENT]),
+      );
+      expect(em.transactional).toHaveBeenCalledTimes(1);
+      expect(claimCourseInvites).toHaveBeenCalledWith(em, result, {
+        dropIfNotStudent: true,
+      });
+    });
+
     it('never stores the plain-text password', async () => {
-      await service.create('new@example.com', 'secret123', [Role.STUDENT]);
+      await service.create(newUser('new@example.com', [Role.STUDENT]));
       expect(JSON.stringify(em.create.mock.calls)).not.toContain('secret123');
     });
 
@@ -92,7 +137,7 @@ describe('UsersService', () => {
       em.findOne.mockResolvedValue(makeUser({ email: 'dup@example.com' }));
 
       await expect(
-        service.create('dup@example.com', 'secret123', [Role.STUDENT]),
+        service.create(newUser('dup@example.com', [Role.STUDENT])),
       ).rejects.toThrow(
         new ConflictException('User with email dup@example.com already exists'),
       );
@@ -106,7 +151,7 @@ describe('UsersService', () => {
         new UniqueConstraintViolationException(new Error('duplicate key')),
       );
       await expect(
-        service.create('race@example.com', 'secret123', [Role.STUDENT]),
+        service.create(newUser('race@example.com', [Role.STUDENT])),
       ).rejects.toThrow(
         new ConflictException(
           'User with email race@example.com already exists',
@@ -117,16 +162,15 @@ describe('UsersService', () => {
     it('propagates flush errors', async () => {
       em.flush.mockRejectedValue(new Error('db down'));
       await expect(
-        service.create('new@example.com', 'secret123', [Role.STUDENT]),
+        service.create(newUser('new@example.com', [Role.STUDENT])),
       ).rejects.toThrow('db down');
     });
 
     it('refuses any role combination other than teacher and admin', async () => {
       await expect(
-        service.create('new@example.com', 'secret123', [
-          Role.STUDENT,
-          Role.PLATFORM_ADMIN,
-        ]),
+        service.create(
+          newUser('new@example.com', [Role.STUDENT, Role.PLATFORM_ADMIN]),
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(em.create).not.toHaveBeenCalled();
     });
@@ -137,10 +181,14 @@ describe('UsersService', () => {
       const result = await service.createTeacher({
         email: 't@example.com',
         password: 'secret123',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
       });
 
       expect(em.create).toHaveBeenCalledWith(User, {
         email: 't@example.com',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
         roles: [Role.TEACHER],
         hashedPassword: 'hashed-pw',
       });
@@ -151,6 +199,8 @@ describe('UsersService', () => {
       await service.createTeacher({
         email: 't@example.com',
         password: 'secret123',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
         platformAdmin: true,
       });
 
@@ -165,7 +215,12 @@ describe('UsersService', () => {
     it('throws Conflict when the teacher email is taken', async () => {
       em.findOne.mockResolvedValue(makeUser());
       await expect(
-        service.createTeacher({ email: 'student@example.com', password: 'x' }),
+        service.createTeacher({
+          email: 'student@example.com',
+          password: 'x',
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+        }),
       ).rejects.toThrow(ConflictException);
     });
   });
@@ -176,8 +231,9 @@ describe('UsersService', () => {
       em.findAll.mockResolvedValue(users);
 
       await expect(service.findAll()).resolves.toBe(users);
+      // Last name (or first, when there is none) is a raw key; first name and email break ties
       expect(em.findAll).toHaveBeenCalledWith(User, {
-        orderBy: { email: 'asc' },
+        orderBy: [expect.anything(), { firstName: 'asc' }, { email: 'asc' }],
       });
     });
 
@@ -221,6 +277,59 @@ describe('UsersService', () => {
       em.findOne.mockResolvedValue(null);
       await expect(service.findByEmail('x@example.com')).resolves.toBeNull();
     });
+
+    it('matches however the email is capitalized', async () => {
+      await service.findByEmail(' Student@Example.com');
+      expect(em.findOne).toHaveBeenCalledWith(User, {
+        email: 'student@example.com',
+      });
+    });
+  });
+
+  describe('claimCourseInvites', () => {
+    it('skips the transaction when the email has no invites', async () => {
+      await service.claimCourseInvites(makeUser());
+      expect(em.count).toHaveBeenCalledWith(CourseInvite, {
+        email: 'student@example.com',
+      });
+      expect(em.transactional).not.toHaveBeenCalled();
+      expect(claimCourseInvites).not.toHaveBeenCalled();
+    });
+
+    it('claims in a transaction when there are invites', async () => {
+      const user = makeUser();
+      em.count.mockResolvedValueOnce(2);
+      await service.claimCourseInvites(user);
+      expect(em.transactional).toHaveBeenCalledTimes(1);
+      expect(claimCourseInvites).toHaveBeenCalledWith(em, user);
+    });
+
+    it('ignores another sign-in claiming the same invites at once', async () => {
+      em.count.mockResolvedValueOnce(1);
+      vi.mocked(claimCourseInvites).mockRejectedValueOnce(
+        new UniqueConstraintViolationException(new Error('duplicate key')),
+      );
+      await expect(
+        service.claimCourseInvites(makeUser()),
+      ).resolves.toBeUndefined();
+    });
+
+    it('logs any other error instead of failing the request', async () => {
+      em.count.mockResolvedValueOnce(1);
+      vi.mocked(claimCourseInvites).mockRejectedValueOnce(new Error('boom'));
+      const logged = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      await expect(
+        service.claimCourseInvites(makeUser()),
+      ).resolves.toBeUndefined();
+      expect(logged).toHaveBeenCalledWith(
+        'Could not claim course invites for user 1',
+        expect.stringContaining('boom'),
+      );
+      logged.mockRestore();
+    });
   });
 
   describe('updateRoles', () => {
@@ -256,6 +365,9 @@ describe('UsersService', () => {
     });
 
     it('will not let an admin remove their own admin role', async () => {
+      em.findOne.mockResolvedValue(
+        makeUser({ id: 100, roles: [Role.PLATFORM_ADMIN] }),
+      );
       await expect(
         service.updateRoles(100, [Role.TEACHER], admin),
       ).rejects.toThrow(
@@ -333,6 +445,268 @@ describe('UsersService', () => {
       await expect(
         service.updateRoles(5, [Role.TEACHER], admin),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('findRoleOptions', () => {
+    const admin = {
+      id: 100,
+      email: 'admin@example.com',
+      roles: [Role.PLATFORM_ADMIN],
+    };
+    const conflicts = (options: { roles: Role[]; conflict: string | null }[]) =>
+      options.map(({ roles, conflict }) => [roles.join('+'), conflict]);
+
+    it('marks every change as allowed for a student in no courses', async () => {
+      const user = makeUser();
+      vi.spyOn(user.courseMemberships, 'loadCount').mockResolvedValue(0);
+      em.findOne.mockResolvedValue(user);
+
+      const options = await service.findRoleOptions(1, admin);
+
+      expect(options).toEqual([
+        { roles: [Role.STUDENT], current: true, conflict: null },
+        { roles: [Role.TEACHER], current: false, conflict: null },
+        { roles: [Role.PLATFORM_ADMIN], current: false, conflict: null },
+        {
+          roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+          current: false,
+          conflict: null,
+        },
+      ]);
+    });
+
+    it('refuses every other role for a student in courses, counting them once', async () => {
+      const user = makeUser();
+      const loadCount = vi
+        .spyOn(user.courseMemberships, 'loadCount')
+        .mockResolvedValue(2);
+      em.findOne.mockResolvedValue(user);
+
+      const options = await service.findRoleOptions(1, admin);
+
+      const reason =
+        'Remove this user from their courses before changing whether they are a student';
+      expect(conflicts(options)).toEqual([
+        ['STUDENT', null],
+        ['TEACHER', reason],
+        ['PLATFORM_ADMIN', reason],
+        ['TEACHER+PLATFORM_ADMIN', reason],
+      ]);
+      expect(loadCount).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses dropping the teacher role while they own courses', async () => {
+      const user = makeUser({ roles: [Role.TEACHER] });
+      vi.spyOn(user.courseMemberships, 'loadCount').mockResolvedValue(0);
+      em.findOne.mockResolvedValue(user);
+      em.count.mockResolvedValue(3);
+
+      const options = await service.findRoleOptions(1, admin);
+
+      const reason =
+        "Give this teacher's courses to another teacher before removing their teacher role";
+      expect(conflicts(options)).toEqual([
+        ['STUDENT', reason],
+        ['TEACHER', null],
+        ['PLATFORM_ADMIN', reason],
+        ['TEACHER+PLATFORM_ADMIN', null],
+      ]);
+      expect(em.count).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses the roles that would take away the admin’s own admin role', async () => {
+      const self = makeUser({
+        id: 100,
+        roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+      });
+      em.findOne.mockResolvedValue(self);
+      em.count.mockResolvedValue(0);
+
+      const options = await service.findRoleOptions(100, admin);
+
+      const reason = 'You cannot remove your own platform admin role';
+      expect(conflicts(options)).toEqual([
+        ['STUDENT', reason],
+        ['TEACHER', reason],
+        ['PLATFORM_ADMIN', null],
+        ['TEACHER+PLATFORM_ADMIN', null],
+      ]);
+    });
+
+    it('throws NotFound for an unknown user', async () => {
+      em.findOne.mockResolvedValue(null);
+      await expect(service.findRoleOptions(5, admin)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('updateName', () => {
+    it('changes both names and returns the user', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValue(user);
+
+      await expect(
+        service.updateName(1, { firstName: 'Grace', lastName: 'Hopper' }),
+      ).resolves.toBe(user);
+      expect(user).toMatchObject({ firstName: 'Grace', lastName: 'Hopper' });
+      expect(em.flush).toHaveBeenCalledTimes(1);
+    });
+
+    it('throws NotFound for an unknown user', async () => {
+      em.findOne.mockResolvedValue(null);
+      await expect(
+        service.updateName(99, { firstName: 'Grace', lastName: 'Hopper' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateEmail', () => {
+    it('changes the email and returns the user', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValueOnce(user).mockResolvedValueOnce(null);
+
+      await expect(service.updateEmail(1, 'new@example.com')).resolves.toBe(
+        user,
+      );
+      expect(em.findOne).toHaveBeenLastCalledWith(User, {
+        email: 'new@example.com',
+      });
+      expect(user.email).toBe('new@example.com');
+      expect(em.flush).toHaveBeenCalledTimes(1);
+      // Through the same safe claim as sign-in
+      expect(em.count).toHaveBeenCalledWith(CourseInvite, {
+        email: 'new@example.com',
+      });
+    });
+
+    it('stores the new email lowercased', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValueOnce(user).mockResolvedValueOnce(null);
+
+      await service.updateEmail(1, 'New@Example.com');
+      expect(user.email).toBe('new@example.com');
+    });
+
+    it('treats a change of capitals only as no change', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValue(user);
+
+      await service.updateEmail(1, 'Student@Example.com');
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when the email is unchanged', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValue(user);
+
+      await expect(service.updateEmail(1, 'student@example.com')).resolves.toBe(
+        user,
+      );
+      expect(em.findOne).toHaveBeenCalledTimes(1);
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('throws Conflict when another user has the email', async () => {
+      const user = makeUser();
+      em.findOne
+        .mockResolvedValueOnce(user)
+        .mockResolvedValueOnce(makeUser({ id: 2, email: 'dup@example.com' }));
+
+      await expect(service.updateEmail(1, 'dup@example.com')).rejects.toThrow(
+        new ConflictException('User with email dup@example.com already exists'),
+      );
+      expect(user.email).toBe('student@example.com');
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('turns a unique-email violation into Conflict, for two requests racing past the check', async () => {
+      em.findOne.mockResolvedValueOnce(makeUser()).mockResolvedValueOnce(null);
+      em.flush.mockRejectedValue(
+        new UniqueConstraintViolationException(new Error('duplicate key')),
+      );
+
+      await expect(service.updateEmail(1, 'race@example.com')).rejects.toThrow(
+        new ConflictException(
+          'User with email race@example.com already exists',
+        ),
+      );
+    });
+
+    it('throws NotFound for an unknown user', async () => {
+      em.findOne.mockResolvedValue(null);
+      await expect(service.updateEmail(99, 'x@example.com')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updatePassword', () => {
+    const admin = {
+      id: 100,
+      email: 'admin@example.com',
+      roles: [Role.PLATFORM_ADMIN],
+    };
+
+    it('stores the new hash and signs the user out of every session, in one transaction', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValue(user);
+      refreshTokensService.revokeAllForUser.mockImplementation(() => {
+        // The revoke runs inside the transaction, after the hash is set
+        expect(em.transactional).toHaveBeenCalledTimes(1);
+        expect(user.hashedPassword).toBe('hashed-pw');
+        return Promise.resolve();
+      });
+
+      await expect(
+        service.updatePassword(1, 'newpass1', admin, 'admins-token'),
+      ).resolves.toBe(user);
+      expect(argon2.hash).toHaveBeenCalledWith('newpass1');
+      // The admin's token is only kept when the password is their own
+      expect(refreshTokensService.revokeAllForUser).toHaveBeenCalledWith(
+        1,
+        undefined,
+      );
+    });
+
+    it('keeps the session an admin changes their own password from', async () => {
+      em.findOne.mockResolvedValue(makeUser({ id: 100 }));
+
+      await service.updatePassword(100, 'newpass1', admin, 'admins-token');
+      expect(refreshTokensService.revokeAllForUser).toHaveBeenCalledWith(
+        100,
+        'admins-token',
+      );
+    });
+
+    it('never stores the plain-text password', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValue(user);
+
+      await service.updatePassword(1, 'newpass1', admin);
+      expect(JSON.stringify(user)).not.toContain('newpass1');
+    });
+
+    it('fails the whole change when revoking fails', async () => {
+      em.findOne.mockResolvedValue(makeUser());
+      refreshTokensService.revokeAllForUser.mockRejectedValue(
+        new Error('db down'),
+      );
+
+      await expect(
+        service.updatePassword(1, 'newpass1', admin),
+      ).rejects.toThrow('db down');
+    });
+
+    it('throws NotFound for an unknown user, revoking nothing', async () => {
+      em.findOne.mockResolvedValue(null);
+      await expect(
+        service.updatePassword(99, 'newpass1', admin),
+      ).rejects.toThrow(NotFoundException);
+      expect(refreshTokensService.revokeAllForUser).not.toHaveBeenCalled();
     });
   });
 

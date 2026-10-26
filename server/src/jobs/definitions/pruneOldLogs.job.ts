@@ -1,0 +1,36 @@
+import { Injectable } from '@nestjs/common';
+import { EntityManager } from '@mikro-orm/core';
+import { getPlatformSettings } from '../../grader-configs/graderConfigStore';
+import { AppLog } from '../../logging/entities/app-log.entity';
+import { RequestLog } from '../../logging/entities/request-log.entity';
+import { JobRun } from '../entities/job-run.entity';
+import { JobRunStatusEnum } from '../enums/jobRunStatus.enum';
+import { JobDefinition } from '../jobDefinition';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Deletes app logs, request log rows and job runs older than the platform's log retention. */
+@Injectable()
+export class PruneOldLogsJob implements JobDefinition {
+  readonly key = 'prune-old-logs';
+  readonly name = 'Delete old logs';
+  readonly description =
+    'Deletes app logs, request log rows and job runs older than the log retention set on the Logs page.';
+  readonly defaultEveryMinutes = 6 * 60;
+
+  async run(em: EntityManager, now = new Date()) {
+    const { logRetentionDays } = await getPlatformSettings(em);
+    const cutoff = new Date(now.getTime() - logRetentionDays * DAY_MS);
+    const appLogs = await em.nativeDelete(AppLog, {
+      createdAt: { $lt: cutoff },
+    });
+    const requestLogs = await em.nativeDelete(RequestLog, {
+      createdAt: { $lt: cutoff },
+    });
+    const jobRuns = await em.nativeDelete(JobRun, {
+      startedAt: { $lt: cutoff },
+      status: { $ne: JobRunStatusEnum.RUNNING },
+    });
+    return { appLogs, requestLogs, jobRuns };
+  }
+}

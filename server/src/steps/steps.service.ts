@@ -19,6 +19,7 @@ import { AssignmentsService } from '../assignments/assignments.service';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { Submission } from '../submissions/entities/submission.entity';
+import { gradedBySummary } from '../submissions/dto/submission-response.dto';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import {
   hasAnyRole,
@@ -39,6 +40,67 @@ import { StepContentTypeEnum } from './enums/stepContentType.enum';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
+import {
+  isRichTextDoc,
+  sanitizeStepHtml,
+} from '../common/functions/sanitizeHtml';
+
+/**
+ * Works out the step's content type and writes the instructions to the
+ * matching field, clearing the other one. HTML is sanitized and rich text
+ * must be a TipTap doc.
+ */
+function stepContent(
+  dto: {
+    content_type?: StepContentTypeEnum;
+    step_html?: string;
+    step_rich_text?: string;
+  },
+  current?: StepContentTypeEnum,
+) {
+  const sentHtml = dto.step_html !== undefined;
+  const sentRichText = dto.step_rich_text !== undefined;
+  // Without a content_type, a field sent on its own says which kind of step it is
+  const contentType =
+    dto.content_type ??
+    (sentHtml !== sentRichText
+      ? sentHtml
+        ? StepContentTypeEnum.HTML
+        : StepContentTypeEnum.RICH_TEXT
+      : (current ?? StepContentTypeEnum.RICH_TEXT));
+
+  if (contentType === StepContentTypeEnum.HTML) {
+    if (sentRichText) {
+      throw new BadRequestException(
+        'step_rich_text cannot be sent for an HTML step',
+      );
+    }
+    return {
+      contentType,
+      step_rich_text: null,
+      ...(dto.step_html !== undefined && {
+        step_html: sanitizeStepHtml(dto.step_html),
+      }),
+    };
+  }
+
+  if (sentHtml) {
+    throw new BadRequestException(
+      'step_html cannot be sent for a rich text step',
+    );
+  }
+  // An empty string clears the instructions
+  const richText = dto.step_rich_text || null;
+  if (richText !== null && !isRichTextDoc(richText)) {
+    throw new BadRequestException('step_rich_text must be a TipTap document');
+  }
+  return {
+    contentType,
+    step_html: null,
+    ...(sentRichText && { step_rich_text: richText }),
+  };
+}
+
 @Injectable()
 export class StepsService {
   constructor(
@@ -83,8 +145,12 @@ export class StepsService {
     } else {
       const allSubmissionTypes = await this.submissionTypesService.findAll();
       submissionType =
-        allSubmissionTypes.find((s) => s.type === SubmissionTypeEnum.FileUpload) ??
-        allSubmissionTypes.find((s) => s.type === SubmissionTypeEnum.RichText) ??
+        allSubmissionTypes.find(
+          (s) => s.type === SubmissionTypeEnum.FileUpload,
+        ) ??
+        allSubmissionTypes.find(
+          (s) => s.type === SubmissionTypeEnum.RichText,
+        ) ??
         allSubmissionTypes[0];
     }
 
@@ -103,7 +169,8 @@ export class StepsService {
 
     // Only the course teacher's configs (or the default) can be used
     const graderConfig =
-      createStepDto.grader_config_id !== undefined && createStepDto.grader_config_id !== null
+      createStepDto.grader_config_id !== undefined &&
+      createStepDto.grader_config_id !== null
         ? await this.graderConfigsService.resolveForStep(
             createStepDto.grader_config_id,
             assignment.course.teacher.id,
@@ -123,7 +190,7 @@ export class StepsService {
     const step = this.em.create(Step, {
       title: createStepDto.title?.trim() || `Step ${order}`,
       isDraft,
-      step_html: createStepDto.step_html,
+      ...stepContent(createStepDto),
       points: createStepDto.points ?? 10,
       gradingType,
       submissionType,
@@ -138,7 +205,6 @@ export class StepsService {
       ...(createStepDto.max_upload_mb !== undefined && {
         maxUploadMb: createStepDto.max_upload_mb,
       }),
-      contentType: createStepDto.content_type ?? StepContentTypeEnum.RICH_TEXT,
       graderConfig,
     });
     this.em.persist(step);
@@ -254,7 +320,9 @@ export class StepsService {
     const step = await this.findOne(id, user);
 
     const willBeDraft =
-      updateStepDto.is_draft !== undefined ? updateStepDto.is_draft : step.isDraft;
+      updateStepDto.is_draft !== undefined
+        ? updateStepDto.is_draft
+        : step.isDraft;
 
     let targetGradingType = step.gradingType;
     if (updateStepDto.grading_type_id) {
@@ -270,9 +338,7 @@ export class StepsService {
       !file &&
       !step.gradingFileName
     ) {
-      throw new ConflictException(
-        `Autograde steps require an autograde file`,
-      );
+      throw new ConflictException(`Autograde steps require an autograde file`);
     }
     if (targetGradingType.type !== GradingTypeEnum.AUTOGRADE && file) {
       throw new ConflictException(
@@ -306,8 +372,14 @@ export class StepsService {
       file: _file,
       grader_config_id,
       max_upload_mb,
+      step_html,
+      step_rich_text,
       ...scalarFields
     } = updateStepDto;
+    const content = stepContent(
+      { content_type, step_html, step_rich_text },
+      step.contentType,
+    );
     await this.checkUploadLimit(max_upload_mb);
 
     if (grader_config_id !== undefined) {
@@ -320,16 +392,18 @@ export class StepsService {
     }
     wrap(step).assign({
       ...scalarFields,
-      ...(updateStepDto.title !== undefined && { title: updateStepDto.title?.trim() }),
-      ...(updateStepDto.is_draft !== undefined && { isDraft: updateStepDto.is_draft }),
+      ...content,
+      ...(updateStepDto.title !== undefined && {
+        title: updateStepDto.title?.trim(),
+      }),
+      ...(updateStepDto.is_draft !== undefined && {
+        isDraft: updateStepDto.is_draft,
+      }),
       ...(completion_criterion !== undefined && {
         completionCriterion: completion_criterion,
       }),
       ...(unlocked_attempts !== undefined && {
         unlockedAttempts: unlocked_attempts,
-      }),
-      ...(content_type !== undefined && {
-        contentType: content_type,
       }),
       ...(max_upload_mb !== undefined && { maxUploadMb: max_upload_mb }),
     });
@@ -413,9 +487,7 @@ export class StepsService {
           grade: sub.grade ?? null,
           content: sub.content ?? null,
           feedbackHtml: sub.feedback_html ?? null,
-          gradedBy: sub.gradedBy
-            ? { id: sub.gradedBy.id, email: sub.gradedBy.email }
-            : null,
+          gradedBy: sub.gradedBy ? gradedBySummary(sub.gradedBy) : null,
         };
       });
 
@@ -453,7 +525,10 @@ export class StepsService {
       const isUnlocked =
         assignment.stepProgressionMode === StepProgressionModeEnum.FREE ||
         i === 0 ||
-        Boolean(progressEntries[i - 1]?.isUnlocked && progressEntries[i - 1]?.isComplete);
+        Boolean(
+          progressEntries[i - 1]?.isUnlocked &&
+          progressEntries[i - 1]?.isComplete,
+        );
 
       if (!isComplete) {
         allComplete = false;

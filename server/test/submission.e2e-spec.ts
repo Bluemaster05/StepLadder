@@ -72,6 +72,8 @@ describe('SubmissionsController (e2e)', () => {
 
     const teacher = em.create(User, {
       email: teacherEmail,
+      firstName: 'Test',
+      lastName: 'User',
       hashedPassword: await argon2.hash(teacherPassword),
       roles: [Role.TEACHER],
     });
@@ -130,7 +132,7 @@ describe('SubmissionsController (e2e)', () => {
     agent = request.agent(app.getHttpServer());
     const studentRes = await agent
       .post('/api/auth/register')
-      .send({ email, password })
+      .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);
     studentId = studentRes.body.id;
 
@@ -289,7 +291,12 @@ describe('SubmissionsController (e2e)', () => {
     const otherEmail = `other.e2e.${Date.now()}@test.local`;
     const otherRes = await otherAgent
       .post('/api/auth/register')
-      .send({ email: otherEmail, password })
+      .send({
+        email: otherEmail,
+        password,
+        firstName: 'Test',
+        lastName: 'User',
+      })
       .expect(201);
     await otherAgent
       .post('/api/auth/login')

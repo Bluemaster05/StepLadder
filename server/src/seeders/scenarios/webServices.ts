@@ -24,7 +24,11 @@ export async function seedWebServices(
   b: SeedBuilder,
   profile: SeedProfile,
 ): Promise<Course[]> {
-  const dakota = b.user('dakota@example.com', Role.TEACHER);
+  const dakota = b.user(
+    'dakota@example.com',
+    Role.TEACHER,
+    Role.PLATFORM_ADMIN,
+  );
   const ta = b.user('ta@example.com');
   const [student, alice, ben, carla, dev, emma] = b.students(
     'student@example.com',
@@ -322,6 +326,12 @@ export async function seedWebServices(
       apiReflection,
     });
     courses.push(await seedPastWebServices(b, dakota));
+    // Not signed up yet: registering with either email joins this course
+    b.invite(
+      course,
+      ['new.student@example.com', 'late.joiner@example.com'],
+      dakota,
+    );
   }
   return courses;
 }

@@ -2,6 +2,7 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { UsersModule } from './users/users.module';
 import { CoursesModule } from './courses/courses.module';
@@ -21,11 +22,13 @@ import { RolesGuard } from './auth/roles.guard';
 import { CourseAccessService } from './auth/course-access.service';
 import { LoggingModule } from './logging/logging.module';
 import { RequestLoggingMiddleware } from './logging/requestLogging.middleware';
+import { JobsModule } from './jobs/jobs.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     MikroOrmModule.forRoot(mikroOrmConfig),
+    ScheduleModule.forRoot(),
     UsersModule,
     CoursesModule,
     AssignmentsModule,
@@ -37,6 +40,7 @@ import { RequestLoggingMiddleware } from './logging/requestLogging.middleware';
     GraderConfigsModule,
     AuthModule,
     LoggingModule,
+    JobsModule,
   ],
   controllers: [AppController],
   providers: [

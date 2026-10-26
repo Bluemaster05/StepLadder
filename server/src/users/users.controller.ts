@@ -8,14 +8,20 @@ import {
   Patch,
   ParseIntPipe,
   Query,
+  Req,
 } from '@nestjs/common';
+import { type Request } from 'express';
 import { UsersService } from './users.service';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserRolesDto } from './dto/update-user-roles.dto';
+import { UpdateUserEmailDto } from './dto/update-user-email.dto';
+import { UserNameDto } from './dto/user-name.dto';
+import { UpdateUserPasswordDto } from './dto/update-user-password.dto';
 import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { UserResponseDto } from './dto/user-response.dto';
+import { RoleOptionDto } from './dto/role-option.dto';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from './enums/role.enum';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
@@ -56,11 +62,7 @@ export class UsersController {
     type: ErrorResponseDto,
   })
   async create(@Body() createUserDto: CreateUserDto) {
-    return await this.usersService.create(
-      createUserDto.email,
-      createUserDto.password,
-      createUserDto.roles,
-    );
+    return await this.usersService.create(createUserDto);
   }
 
   @Post('teacher')
@@ -126,7 +128,7 @@ export class UsersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'One page of users in email order',
+    description: 'One page of users in name order',
     type: UserListResponseDto,
   })
   @ApiResponse({
@@ -175,6 +177,46 @@ export class UsersController {
   })
   async findOne(@Param('id', ParseIntPipe) id: number) {
     return await this.usersService.findOne(id);
+  }
+
+  @Get(':id/role-options')
+  @Roles(Role.PLATFORM_ADMIN)
+  @ApiOperation({
+    summary:
+      'List the role sets a user could be given, and why any would be refused now',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'The ID of the user',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Every allowed role set, with a conflict message for each one PATCH /users/:id/roles would refuse with 409',
+    type: RoleOptionDto,
+    isArray: true,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only platform admins can change roles.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified user does not exist.',
+    type: ErrorResponseDto,
+  })
+  async findRoleOptions(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() currentUser: JwtPayload,
+  ) {
+    return await this.usersService.findRoleOptions(id, currentUser);
   }
 
   @Patch(':id/roles')
@@ -226,6 +268,141 @@ export class UsersController {
       id,
       updateUserRolesDto.roles,
       currentUser,
+    );
+  }
+
+  @Patch(':id/name')
+  @Roles(Role.PLATFORM_ADMIN)
+  @ApiOperation({ summary: "Change a user's name" })
+  @ApiParam({
+    name: 'id',
+    description: 'The ID of the user to update',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'The updated user',
+    type: UserResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. A name is empty or longer than 100 characters.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only platform admins can change names.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified user does not exist.',
+    type: ErrorResponseDto,
+  })
+  async updateName(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() userNameDto: UserNameDto,
+  ) {
+    return await this.usersService.updateName(id, userNameDto);
+  }
+
+  @Patch(':id/email')
+  @Roles(Role.PLATFORM_ADMIN)
+  @ApiOperation({ summary: "Change a user's email" })
+  @ApiParam({
+    name: 'id',
+    description: 'The ID of the user to update',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'The updated user',
+    type: UserResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. Invalid email.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only platform admins can change emails.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified user does not exist.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Conflict. Another user already has this email.',
+    type: ErrorResponseDto,
+  })
+  async updateEmail(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateUserEmailDto: UpdateUserEmailDto,
+  ) {
+    return await this.usersService.updateEmail(id, updateUserEmailDto.email);
+  }
+
+  @Patch(':id/password')
+  @Roles(Role.PLATFORM_ADMIN)
+  @ApiOperation({
+    summary: "Set a user's password and sign them out of their sessions",
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'The ID of the user to update',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'The updated user',
+    type: UserResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. The password is shorter than 6 characters.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only platform admins can change passwords.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified user does not exist.',
+    type: ErrorResponseDto,
+  })
+  async updatePassword(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateUserPasswordDto: UpdateUserPasswordDto,
+    @CurrentUser() currentUser: JwtPayload,
+    @Req() req: Request,
+  ) {
+    const refreshToken: unknown = req.cookies?.['refresh_token'];
+    return await this.usersService.updatePassword(
+      id,
+      updateUserPasswordDto.password,
+      currentUser,
+      typeof refreshToken === 'string' ? refreshToken : undefined,
     );
   }
 

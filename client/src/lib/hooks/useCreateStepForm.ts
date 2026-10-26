@@ -178,6 +178,15 @@ export function useCreateStepForm({
   const isFileUpload =
     submissionTypes.find((s) => s.id === submissionTypeId)?.type === 'FileUpload';
 
+  // Instructions go in the field that matches the content type
+  const getInstructionFields = (): Pick<CreateStepDto, 'step_html' | 'step_rich_text'> => {
+    if (contentType === 'RICH_TEXT') {
+      const hasContent = Boolean(richTextJson?.content && richTextJson.content.length > 0);
+      return { step_rich_text: hasContent ? JSON.stringify(richTextJson) : undefined };
+    }
+    return { step_html: htmlContent || undefined };
+  };
+
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -203,15 +212,7 @@ export function useCreateStepForm({
       return;
     }
 
-    // Determine instructions step_html string
-    let finalStepHtml = '';
-    if (contentType === 'RICH_TEXT') {
-      if (richTextJson && richTextJson.content && richTextJson.content.length > 0) {
-        finalStepHtml = JSON.stringify(richTextJson);
-      }
-    } else {
-      finalStepHtml = htmlContent;
-    }
+    const instructions = getInstructionFields();
 
     const payload: CreateStepDto = {
       title: trimmedTitle,
@@ -223,7 +224,7 @@ export function useCreateStepForm({
       assignment_id: assignmentId,
       submission_type_id: submissionTypeId,
       grading_type_id: gradingTypeId,
-      step_html: finalStepHtml || undefined,
+      ...instructions,
       content_type: contentType,
       completion_criterion: completionCriterion,
       unlocked_attempts:
@@ -254,15 +255,7 @@ export function useCreateStepForm({
     const trimmedTitle = title.trim();
     const effectiveTitle = trimmedTitle || `Step ${order}`;
 
-    // Determine instructions step_html string
-    let finalStepHtml = '';
-    if (contentType === 'RICH_TEXT') {
-      if (richTextJson && richTextJson.content && richTextJson.content.length > 0) {
-        finalStepHtml = JSON.stringify(richTextJson);
-      }
-    } else {
-      finalStepHtml = htmlContent;
-    }
+    const instructions = getInstructionFields();
 
     // Default submission type if not selected
     const effectiveSubmissionTypeId =
@@ -284,7 +277,7 @@ export function useCreateStepForm({
       assignment_id: assignmentId,
       submission_type_id: effectiveSubmissionTypeId,
       grading_type_id: effectiveGradingTypeId,
-      step_html: finalStepHtml || undefined,
+      ...instructions,
       content_type: contentType,
       completion_criterion: completionCriterion,
       unlocked_attempts:

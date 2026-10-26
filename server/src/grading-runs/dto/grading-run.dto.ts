@@ -164,6 +164,9 @@ export class GradingRunListItemDto {
   @ApiProperty()
   studentEmail!: string;
 
+  @ApiProperty({ description: "The student's first and last name" })
+  studentName!: string;
+
   @ApiProperty()
   courseId!: number;
 
@@ -325,6 +328,9 @@ export class GraderConfigSnapshotDto {
 export class GradingRunDetailDto extends GradingRunListItemDto {
   @ApiProperty({ type: String, nullable: true })
   requestedByEmail!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  requestedByName!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   jobId!: string | null;

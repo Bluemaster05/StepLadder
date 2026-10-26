@@ -5,6 +5,7 @@ import { ReflectMetadataProvider } from '@mikro-orm/decorators/legacy';
 import { User } from './users/entities/user.entity';
 import { Course } from './courses/entities/course.entity';
 import { CourseMembership } from './courses/entities/course-membership.entity';
+import { CourseInvite } from './courses/entities/course-invite.entity';
 import { Assignment } from './assignments/entities/assignment.entity';
 import { Step } from './steps/entities/step.entity';
 import { SubmissionType } from './submission-type/entities/submission-type.entity';
@@ -17,6 +18,8 @@ import { GraderConfig } from './grader-configs/entities/grader-config.entity';
 import { PlatformSettings } from './grader-configs/entities/platform-settings.entity';
 import { AppLog } from './logging/entities/app-log.entity';
 import { RequestLog } from './logging/entities/request-log.entity';
+import { PlatformJob } from './jobs/entities/platform-job.entity';
+import { JobRun } from './jobs/entities/job-run.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -29,6 +32,7 @@ export default defineConfig({
     User,
     Course,
     CourseMembership,
+    CourseInvite,
     Assignment,
     Step,
     SubmissionType,
@@ -41,6 +45,8 @@ export default defineConfig({
     PlatformSettings,
     AppLog,
     RequestLog,
+    PlatformJob,
+    JobRun,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

@@ -1,15 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  ACCOUNT_TYPES,
-  accountTypeLabel,
-  type AccountType,
-  type Role,
-  type UserCounts,
-  type UserItem,
-  type UserRoleFilter,
-} from "./types";
+import { useRef, type ReactNode } from "react";
+import Link from "next/link";
+import type { UserCounts, UserItem, UserRoleFilter } from "./types";
+import { RoleList } from "./RoleList";
 import studentStyles from "@/app/(app)/teacher/courses/[courseId]/students/students.module.css";
 import runStyles from "@/app/components/grading-runs/grading-runs.module.css";
 import styles from "./users.module.css";
@@ -30,27 +24,13 @@ export interface UsersViewProps {
   onSearchChange: (value: string) => void;
   roleFilter: UserRoleFilter;
   onRoleFilterChange: (filter: UserRoleFilter) => void;
-  /** Why loading, or the last change, failed */
+  /** Why loading failed */
   message: string | null;
-  /** The user a change is being saved for; their menu is disabled meanwhile */
-  busyUserId: number | null;
   onOpenCreate: () => void;
-  onSetAccountType: (user: UserItem, type: AccountType) => void;
-  onDeleteUser: (user: UserItem) => void;
+  /** The user's own page, where they're changed or deleted */
+  userHref: (id: number) => string;
   createUserModal?: ReactNode;
 }
-
-const ROLE_DOT: Record<Role, string> = {
-  STUDENT: studentStyles.roleDotStudent,
-  TEACHER: styles.roleDotTeacher,
-  PLATFORM_ADMIN: styles.roleDotAdmin,
-};
-
-const ROLE_NAME: Record<Role, string> = {
-  STUDENT: "student",
-  TEACHER: "teacher",
-  PLATFORM_ADMIN: "platform admin",
-};
 
 const FILTERS: { filter: UserRoleFilter; label: string }[] = [
   { filter: "all", label: "All" },
@@ -59,20 +39,7 @@ const FILTERS: { filter: UserRoleFilter; label: string }[] = [
   { filter: "PLATFORM_ADMIN", label: "Platform admins" },
 ];
 
-function RoleList({ roles }: { roles: Role[] }) {
-  return (
-    <span className={styles.roleList}>
-      {roles.map((role) => (
-        <span key={role} className={studentStyles.studentRoleRow}>
-          <span className={`${studentStyles.roleDot} ${ROLE_DOT[role]}`} aria-hidden="true" />
-          <span>[{ROLE_NAME[role]}]</span>
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** Every account on the platform, for platform admins: create, change account type, delete. */
+/** Every account on the platform, for platform admins: find one, or create one. */
 export function UsersView({
   users,
   counts,
@@ -87,30 +54,10 @@ export function UsersView({
   roleFilter,
   onRoleFilterChange,
   message,
-  busyUserId,
   onOpenCreate,
-  onSetAccountType,
-  onDeleteUser,
+  userHref,
   createUserModal,
 }: UsersViewProps) {
-  // 3-dot popover state; deleting asks once more inside the menu
-  const [activeMenuUserId, setActiveMenuUserId] = useState<number | null>(null);
-  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-
-  function closeMenu() {
-    setActiveMenuUserId(null);
-    setMenuPosition(null);
-    setConfirmingDelete(false);
-  }
-
-  useEffect(() => {
-    window.addEventListener("click", closeMenu);
-    return () => window.removeEventListener("click", closeMenu);
-  }, []);
-
-  const activeUser = users.find((u) => u.id === activeMenuUserId) ?? null;
-
   // Changing page from the pager at the bottom starts the reader at the top of the list
   const topRef = useRef<HTMLDivElement>(null);
   function goToPage(change: () => void) {
@@ -151,7 +98,7 @@ export function UsersView({
             <input
               type="text"
               className={studentStyles.searchInput}
-              placeholder="Search users by email..."
+              placeholder="Search users by name or email..."
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
             />
@@ -209,7 +156,11 @@ export function UsersView({
       ) : (
         <div className={studentStyles.studentsList}>
           {users.map((user) => (
-            <div key={user.id} className={studentStyles.studentCard}>
+            <Link
+              key={user.id}
+              href={userHref(user.id)}
+              className={`${studentStyles.studentCard} ${studentStyles.studentCardClickable}`}
+            >
               <div className={studentStyles.studentCardLeft}>
                 <div className={studentStyles.studentInfo}>
                   <span className={studentStyles.studentName}>
@@ -222,33 +173,8 @@ export function UsersView({
 
               <div className={studentStyles.studentCardRight}>
                 <RoleList roles={user.roles} />
-                <button
-                  type="button"
-                  className={studentStyles.menuButton}
-                  disabled={busyUserId === user.id}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (activeMenuUserId === user.id) {
-                      closeMenu();
-                    } else {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const leftPos = Math.min(rect.right - 240, window.innerWidth - 260);
-                      setConfirmingDelete(false);
-                      setActiveMenuUserId(user.id);
-                      setMenuPosition({ top: rect.bottom + 6, left: Math.max(leftPos, 16) });
-                    }
-                  }}
-                  aria-label={`Options for ${user.email}`}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                    <circle cx="12" cy="5" r="2" />
-                    <circle cx="12" cy="12" r="2" />
-                    <circle cx="12" cy="19" r="2" />
-                  </svg>
-                </button>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}
@@ -277,65 +203,6 @@ export function UsersView({
             Next
           </button>
         </nav>
-      )}
-
-      {activeUser && menuPosition && (
-        <div
-          className={studentStyles.menuDropdown}
-          style={{ top: `${menuPosition.top}px`, left: `${menuPosition.left}px` }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className={studentStyles.menuHeader}>
-            <div className={studentStyles.menuHeaderLabel}>Account</div>
-            <div className={studentStyles.menuHeaderEmail}>{activeUser.email}</div>
-            <div className={studentStyles.menuHeaderRole}>
-              <span>{accountTypeLabel(activeUser.accountType)}</span>
-            </div>
-          </div>
-
-          <div className={styles.menuSectionLabel}>Change to</div>
-          {ACCOUNT_TYPES.map(({ type, label, roles }) => {
-            if (type === activeUser.accountType) {
-              return (
-                <div key={type} className={styles.menuItemCurrent}>
-                  {label} (current)
-                </div>
-              );
-            }
-            // An admin can't take away their own admin role
-            if (activeUser.isCurrentUser && !roles.includes("PLATFORM_ADMIN")) return null;
-            return (
-              <button
-                key={type}
-                type="button"
-                className={studentStyles.menuItem}
-                onClick={() => {
-                  closeMenu();
-                  onSetAccountType(activeUser, type);
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-
-          {!activeUser.isCurrentUser && (
-            <button
-              type="button"
-              className={`${studentStyles.menuItem} ${styles.menuItemDanger}`}
-              onClick={() => {
-                if (!confirmingDelete) {
-                  setConfirmingDelete(true);
-                  return;
-                }
-                closeMenu();
-                onDeleteUser(activeUser);
-              }}
-            >
-              {confirmingDelete ? "Click again to delete permanently" : "Delete user"}
-            </button>
-          )}
-        </div>
       )}
 
       {createUserModal}

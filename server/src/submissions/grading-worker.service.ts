@@ -52,6 +52,7 @@ import {
 } from '../logging/logContext';
 import { LogSourceEnum } from '../logging/enums/logSource.enum';
 import { stackOf } from '../logging/stackOf';
+import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
 
 // Skip submissions queued this recently: create() saves the submission just before adding its job
 const ORPHAN_GRACE_MS = 60_000;
@@ -619,9 +620,11 @@ export class GradingWorker
     if (!submission) {
       throw new Error(`Submission with id ${submissionId} not found`);
     }
+    // Grader scripts are written by teachers, so their feedback is cleaned like any other
+    const feedback = sanitizeFeedbackHtml(feedbackHtml);
     wrap(submission).assign({
       grade: score,
-      feedback_html: feedbackHtml,
+      feedback_html: feedback,
       status: GradingStatusEnum.GRADED,
       gradingError: null,
       gradingFinishedAt: new Date(),
@@ -631,7 +634,7 @@ export class GradingWorker
       wrap(record.run).assign({
         status: GradingStatusEnum.GRADED,
         finalScore: score,
-        feedbackHtml,
+        feedbackHtml: feedback,
         errorReason: null,
         errorDetail: null,
       });

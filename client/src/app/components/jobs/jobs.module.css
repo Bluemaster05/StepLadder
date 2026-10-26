@@ -1,0 +1,117 @@
+/* Extras for the platform admin Jobs pages; the layout reuses the grading runs styles */
+
+.actionCell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.scheduleFields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-bottom: 14px;
+}
+
+/* "Every so often" or "At set times (cron)" */
+.modeGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: none;
+}
+
+.modeLegend {
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.cronSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.cronEditor {
+  margin-bottom: 14px;
+}
+
+.cronPresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.cronPreset {
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-header-line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.cronPreset:hover {
+  border-color: var(--color-hover-border);
+}
+
+.cronPresetActive {
+  border-color: var(--color-accent);
+}
+
+.cronPreset:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.cronHelp {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+
+.cronActions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Shows a failed run's full error under its row */
+.linkButton {
+  display: block;
+  margin-top: 4px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--color-subtext);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  color: var(--color-text);
+}
+
+.linkButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

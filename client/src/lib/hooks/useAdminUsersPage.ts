@@ -2,17 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { getProfile } from '@/lib/api/auth.api';
-import { deleteUser, searchUsers, updateUserRoles } from '@/lib/api/users.api';
+import { searchUsers } from '@/lib/api/users.api';
 import {
-  accountTypeLabel,
-  rolesForAccountType,
   toUserItem,
-  type AccountType,
-  type Role,
   type UserCounts,
   type UserItem,
   type UserRoleFilter,
 } from '@/app/components/users/types';
+import { userHref } from './useAdminUserDetail';
 
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -23,15 +20,6 @@ interface UsersData {
   users: UserItem[];
   totalPages: number;
   counts: UserCounts | null;
-}
-
-/** Counts after one user's roles change from `before` to `after`. */
-function adjustCounts(counts: UserCounts | null, before: Role[], after: Role[]): UserCounts | null {
-  if (!counts) return counts;
-  const next = { ...counts };
-  for (const role of before) next[role] -= 1;
-  for (const role of after) next[role] += 1;
-  return next;
 }
 
 /**
@@ -46,9 +34,8 @@ export function useAdminUsersPage() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<UsersData | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [busyUserId, setBusyUserId] = useState<number | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  // Bumped to load the current page again (after creating or deleting a user)
+  // Bumped to load the current page again (after creating a user)
   const [reloadToken, setReloadToken] = useState(0);
 
   const key = JSON.stringify({ search: debouncedSearch, roleFilter, page, reloadToken });
@@ -109,43 +96,6 @@ export function useAdminUsersPage() {
     };
   }, [key, debouncedSearch, roleFilter, page]);
 
-  const onSetAccountType = useCallback(async (user: UserItem, type: AccountType) => {
-    setBusyUserId(user.id);
-    setMessage(null);
-    const res = await updateUserRoles(user.id, rolesForAccountType(type));
-    setBusyUserId(null);
-    if (res.success) {
-      const updated = toUserItem(res.data, null);
-      setData(
-        (prev) =>
-          prev && {
-            ...prev,
-            users: prev.users.map((u) => (u.id === updated.id ? updated : u)),
-            counts: adjustCounts(prev.counts, user.roles, updated.roles),
-          }
-      );
-    } else {
-      setMessage(
-        `Couldn't make ${user.email} a ${accountTypeLabel(type).toLowerCase()}: ${
-          res.error?.message ?? 'unknown error'
-        }`
-      );
-    }
-  }, []);
-
-  // Reload so the page fills back up from the next one
-  const onDeleteUser = useCallback(async (user: UserItem) => {
-    setBusyUserId(user.id);
-    setMessage(null);
-    const res = await deleteUser(user.id);
-    setBusyUserId(null);
-    if (res.success) {
-      setReloadToken((n) => n + 1);
-    } else {
-      setMessage(`Couldn't delete ${user.email}: ${res.error?.message ?? 'unknown error'}`);
-    }
-  }, []);
-
   // A new user may land on any page in email order; reload so the counts and pages update
   const onUserCreated = useCallback(() => {
     setIsCreateOpen(false);
@@ -189,9 +139,7 @@ export function useAdminUsersPage() {
     roleFilter,
     onRoleFilterChange,
     message,
-    busyUserId,
-    onSetAccountType,
-    onDeleteUser,
+    userHref,
     isCreateOpen,
     onOpenCreate,
     onCloseCreate,

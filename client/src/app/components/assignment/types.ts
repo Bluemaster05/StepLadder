@@ -31,14 +31,14 @@ export interface StepAttemptItem {
   gradedBy?: {
     id: number;
     email: string;
+    firstName?: string;
+    lastName?: string;
   } | null;
 }
 
 export type StepSubmissionStatus = 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRADED';
 
 export interface StepDisplayItem extends StepResponseDto {
-  title?: string;
-  isDraft?: boolean;
   isComplete: boolean;
   isUnlocked: boolean;
   attemptsMade: number;

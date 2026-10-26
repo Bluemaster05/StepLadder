@@ -15,6 +15,8 @@ export interface LoginFormState {
 export interface RegisterFormState {
   firstName: string;
   setFirstName: Dispatch<SetStateAction<string>>;
+  lastName: string;
+  setLastName: Dispatch<SetStateAction<string>>;
   email: string;
   setEmail: Dispatch<SetStateAction<string>>;
   password: string;

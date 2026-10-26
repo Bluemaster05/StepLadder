@@ -3,7 +3,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import {
+  cancelCourseInvite,
   getCourseById,
+  getCourseInvites,
   getCourseMembers,
   updateMember,
 } from "@/lib/api/courses.api";
@@ -11,7 +13,9 @@ import { AddStudentsModalContainer } from "./AddStudentsModalContainer";
 import {
   TeacherStudentsView,
   formatStudentsSequence,
+  toPendingInviteItem,
   toStudentMemberItem,
+  type PendingInviteItem,
   type StudentMemberItem,
 } from "@/app/components/students";
 
@@ -22,6 +26,8 @@ export default function TeacherCourseStudentsPage() {
   const [courseTitle, setCourseTitle] = useState<string>("Course Title");
   const [sequenceSubtitle, setSequenceSubtitle] = useState<string>("Sequence 465");
   const [students, setStudents] = useState<StudentMemberItem[]>([]);
+  const [invites, setInvites] = useState<PendingInviteItem[]>([]);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
@@ -34,15 +40,24 @@ export default function TeacherCourseStudentsPage() {
         setSequenceSubtitle(formatStudentsSequence(courseRes.data));
       }
 
-      // 2. Fetch Course Members
-      const membersRes = await getCourseMembers(courseId);
+      // 2. Fetch Course Members, and the emails invited before they had an account
+      const [membersRes, invitesRes] = await Promise.all([
+        getCourseMembers(courseId),
+        getCourseInvites(courseId),
+      ]);
       if (membersRes.success && membersRes.data) {
         setStudents(membersRes.data.map(toStudentMemberItem));
       } else {
         setStudents([]);
       }
+      setInvites(
+        invitesRes.success && invitesRes.data
+          ? invitesRes.data.map(toPendingInviteItem)
+          : []
+      );
     } catch {
       setStudents([]);
+      setInvites([]);
     } finally {
       setLoading(false);
     }
@@ -82,6 +97,28 @@ export default function TeacherCourseStudentsPage() {
     }
   }
 
+  async function handleCancelInvite(invite: PendingInviteItem) {
+    // Optimistic update; on failure say why and reload to bring the row back
+    setErrorMessage(null);
+    setInvites((prev) => prev.filter((i) => i.id !== invite.id));
+    try {
+      const res = await cancelCourseInvite(invite.id);
+      if (!res.success) {
+        setErrorMessage(
+          `Could not cancel the invite for ${invite.email}: ${
+            res.error?.message || "Failed to cancel invite"
+          }`
+        );
+        loadTeacherStudentsData();
+      }
+    } catch {
+      setErrorMessage(
+        `Could not cancel the invite for ${invite.email}. Please try again.`
+      );
+      loadTeacherStudentsData();
+    }
+  }
+
   return (
     <TeacherStudentsView
       courseId={courseId}
@@ -91,6 +128,9 @@ export default function TeacherCourseStudentsPage() {
       loading={loading}
       onOpenAddStudents={() => setIsAddModalOpen(true)}
       onToggleTaRole={handleToggleTaRole}
+      invites={invites}
+      onCancelInvite={handleCancelInvite}
+      errorMessage={errorMessage}
       addStudentsModal={
         <AddStudentsModalContainer
           isOpen={isAddModalOpen}

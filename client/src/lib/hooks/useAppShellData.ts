@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getProfile, logout } from "@/lib/api/auth.api";
+import type { components } from "@/lib/api/client-settings/schema";
+import { announceProfileUpdated } from "@/lib/hooks/useGreetingName";
 import { getCourses } from "@/lib/api/courses.api";
 import { getAssignmentById } from "@/lib/api/assignments.api";
 import {
@@ -22,6 +24,7 @@ export function useAppShellData(pathname: string) {
   const [userCourses, setUserCourses] = useState<ShellCourse[]>([]);
   const [currentAssignmentInfo, setCurrentAssignmentInfo] = useState<CurrentAssignmentInfo | null>(null);
   const [user, setUser] = useState<ShellUser>(DEFAULT_SHELL_USER);
+  const [editingProfile, setEditingProfile] = useState(false);
 
   useEffect(() => {
     async function loadUser() {
@@ -97,10 +100,29 @@ export function useAppShellData(pathname: string) {
     };
   }, [activeAssignmentId]);
 
+  // Only once the profile has loaded, so the dialog starts from the real name
+  const onEditProfile = useCallback(() => {
+    if (user.email) setEditingProfile(true);
+  }, [user.email]);
+  const onCloseEditProfile = useCallback(() => setEditingProfile(false), []);
+  const onProfileSaved = useCallback(
+    (profile: components["schemas"]["UserResponseDto"]) => {
+      setEditingProfile(false);
+      setUser(toShellUser(profile));
+      // The dashboard greeting reads its own copy of the profile
+      announceProfileUpdated(profile);
+    },
+    []
+  );
+
   return {
     user,
     userCourses,
     currentAssignmentInfo,
     onLogout: handleLogout,
+    editingProfile,
+    onEditProfile,
+    onCloseEditProfile,
+    onProfileSaved,
   };
 }

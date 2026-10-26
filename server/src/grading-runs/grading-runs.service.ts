@@ -1,3 +1,4 @@
+import { fullNameSql } from '../users/entities/user.entity';
 import {
   ForbiddenException,
   Injectable,
@@ -61,11 +62,14 @@ const IS_STAFF_SUBMISSION = `(sol."user_id" = c."teacher_id" or exists (
   select 1 from "course_membership" m2
   where m2."course_id" = c."id" and m2."user_id" = sol."user_id" and m2."role" = '${CourseMembershipRole.TEACHING_ASSISTANT}'))`;
 
+const STUDENT_NAME = fullNameSql('u');
+
 const LIST_COLUMNS = `
   r."id", r."run_number", r."trigger", r."status", r."queued_at", r."started_at", r."finished_at",
   r."final_score", r."exit_code", r."timed_out", r."phase", r."error_reason", r."grader_file_name",
   st."grading_file_name" as "current_grader_file_name",
   s."id" as "submission_id", u."id" as "student_id", u."email" as "student_email",
+  ${STUDENT_NAME} as "student_name",
   c."id" as "course_id", c."title" as "course_title", c."teacher_id" as "course_teacher_id",
   a."id" as "assignment_id", a."title" as "assignment_title",
   st."id" as "step_id", st."order" as "step_order", st."points" as "step_points",
@@ -94,6 +98,7 @@ interface ListRow {
   submission_id: number;
   student_id: number;
   student_email: string;
+  student_name: string;
   course_id: number;
   course_title: string;
   course_teacher_id: number;
@@ -199,7 +204,11 @@ export class GradingRunsService {
     if (filters.to) add('r."queued_at" < ?', filters.to);
     if (filters.student) {
       const escaped = filters.student.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-      add(`u."email" ilike ?`, `%${escaped}%`);
+      add(
+        `(u."email" ilike ? or ${STUDENT_NAME} ilike ?)`,
+        `%${escaped}%`,
+        `%${escaped}%`,
+      );
     }
 
     return { sql: clauses.join(' and '), params };
@@ -231,6 +240,7 @@ export class GradingRunsService {
       submissionId: row.submission_id,
       studentId: row.student_id,
       studentEmail: row.student_email,
+      studentName: row.student_name,
       courseId: row.course_id,
       courseTitle: row.course_title,
       assignmentId: row.assignment_id,
@@ -414,6 +424,7 @@ export class GradingRunsService {
     return {
       ...this.toListItem(row, new Date()),
       requestedByEmail: run.requestedBy?.email ?? null,
+      requestedByName: run.requestedBy?.fullName ?? null,
       jobId: run.jobId ?? null,
       workerId: run.workerId ?? null,
       image: run.image ?? null,

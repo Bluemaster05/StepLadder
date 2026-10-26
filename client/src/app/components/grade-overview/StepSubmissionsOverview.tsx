@@ -1,5 +1,8 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
+import { sanitizeInlineFeedback } from '@/lib/sanitizeFeedback';
+import { isTipTapJson } from '@/app/components/assignment/types';
 import { RichTextViewer } from '@/app/components/rich-text';
 import { SubmissionContentDisplay } from '@/app/components/grading/SubmissionContentDisplay';
 import { GRADING_STATUS_LABELS } from '@/app/components/grading-status';
@@ -9,6 +12,7 @@ import type {
   StudentStepProgressItem,
 } from './types';
 import styles from './GradeOverviewView.module.css';
+import { formatUserName } from '@/lib/userName';
 
 export interface StepSubmissionsOverviewProps {
   step: StudentStepProgressItem;
@@ -37,30 +41,26 @@ function formatSubmittedDate(dateStr?: string | null): string {
  * Responsive feedback display that adapts height directly to the text content,
  * supporting TipTap JSON, HTML markup, and plain text without an iframe.
  */
+const subscribeToNothing = () => () => {};
+
 function FeedbackCommentsDisplay({ content }: { content: string }) {
   const trimmed = content.trim();
+  // Sanitizing needs the browser's DOM, so HTML waits until after hydration
+  const isClient = useSyncExternalStore(subscribeToNothing, () => true, () => false);
 
-  // If content is a serialized TipTap JSON doc
-  let parsedDoc: Record<string, unknown> | null = null;
-  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (parsed && typeof parsed === 'object' && parsed.type === 'doc') {
-        parsedDoc = parsed as Record<string, unknown>;
-      }
-    } catch {
-      // Not JSON doc
-    }
-  }
-
-  if (parsedDoc) {
-    return <RichTextViewer content={parsedDoc} />;
+  if (isTipTapJson(trimmed)) {
+    return <RichTextViewer content={trimmed} />;
   }
 
   // If content contains HTML tags (e.g., <p>, <div>, <br>, <strong>, etc.)
   const hasHtml = /<[a-z][\s\S]*>/i.test(trimmed);
   if (hasHtml) {
-    return <div dangerouslySetInnerHTML={{ __html: trimmed }} />;
+    if (!isClient) return null;
+    // Feedback is rendered inline, so it is cleaned again here (it isn't in an iframe)
+    const clean = sanitizeInlineFeedback(trimmed);
+    if (clean !== null) {
+      return <div dangerouslySetInnerHTML={{ __html: clean }} />;
+    }
   }
 
   // Plain text (with line breaks preserved)
@@ -182,7 +182,7 @@ export function StepSubmissionsOverview({
               {/* Grader info notice */}
               {!isReadOnly && isManualCheckoff && sub.gradedBy && (
                 <div className={styles.gradedByNotice}>
-                  Graded by <strong>{sub.gradedBy.email.split('@')[0]}</strong>
+                  Graded by <strong>{formatUserName(sub.gradedBy, 'Instructor')}</strong>
                 </div>
               )}
             </div>

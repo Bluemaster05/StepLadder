@@ -22,10 +22,8 @@ export default function AdminUsersPage() {
       roleFilter={page.roleFilter}
       onRoleFilterChange={page.onRoleFilterChange}
       message={page.message}
-      busyUserId={page.busyUserId}
       onOpenCreate={page.onOpenCreate}
-      onSetAccountType={page.onSetAccountType}
-      onDeleteUser={page.onDeleteUser}
+      userHref={page.userHref}
       createUserModal={
         <CreateUserModalContainer
           isOpen={page.isCreateOpen}

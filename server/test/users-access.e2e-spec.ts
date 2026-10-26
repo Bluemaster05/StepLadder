@@ -27,7 +27,7 @@ describe('Users access rules (e2e)', () => {
     agent
       .post('/api/users/teacher')
       .set('X-CSRF-Token', await csrf(agent))
-      .send(body)
+      .send({ firstName: 'Test', lastName: 'User', ...body })
       .expect(status);
 
   beforeAll(async () => {
@@ -212,7 +212,7 @@ describe('Users access rules (e2e)', () => {
       tagged = made.map((u) => u.email).sort();
     });
 
-    it('pages through matching users in email order without repeats', async () => {
+    it('pages through matching users without repeats', async () => {
       const first = await search(admin, { search: tag, pageSize: 2 });
       expect(first).toMatchObject({ page: 1, pageSize: 2, totalPages: 3 });
       const seen = first.items.map((u) => u.email);
@@ -290,7 +290,7 @@ describe('Users access rules (e2e)', () => {
       agent
         .post('/api/users')
         .set('X-CSRF-Token', await csrf(agent))
-        .send(body)
+        .send({ firstName: 'Test', lastName: 'User', ...body })
         .expect(status);
 
     it.each([

@@ -9,6 +9,7 @@ import type { RegisterFormState } from "@/app/components/auth/types";
  */
 export function useRegister(): RegisterFormState {
   const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -18,6 +19,11 @@ export function useRegister(): RegisterFormState {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
+
+    if (!firstName.trim() || !lastName.trim()) {
+      setError("Please enter your first and last name");
+      return;
+    }
 
     if (password !== confirmPassword) {
       setError("Passwords do not match");
@@ -32,7 +38,7 @@ export function useRegister(): RegisterFormState {
     setLoading(true);
 
     try {
-      const regRes = await register(email, password);
+      const regRes = await register({ email, password, firstName, lastName });
       if (!regRes.success) {
         setError(regRes.error?.message || "Registration failed. Please try again.");
         return;
@@ -55,6 +61,8 @@ export function useRegister(): RegisterFormState {
   return {
     firstName,
     setFirstName,
+    lastName,
+    setLastName,
     email,
     setEmail,
     password,

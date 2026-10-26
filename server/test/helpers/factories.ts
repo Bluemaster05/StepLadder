@@ -10,6 +10,7 @@ import { Assignment } from '../../src/assignments/entities/assignment.entity';
 import { StepProgressionModeEnum } from '../../src/steps/enums/stepProgressionMode.enum';
 import { Step } from '../../src/steps/entities/step.entity';
 import { StepCompletionCriterionEnum } from '../../src/steps/enums/stepCompletionCriterion.enum';
+import { StepContentTypeEnum } from '../../src/steps/enums/stepContentType.enum';
 import { GradingType } from '../../src/grading-type/entities/grading-type.entity';
 import { GradingTypeEnum } from '../../src/grading-type/enums/gradingType.enum';
 import { SubmissionType } from '../../src/submission-type/entities/submission-type.entity';
@@ -29,10 +30,12 @@ export async function seedUser(
   em: EntityManager,
   role: Role | Role[],
   label?: string,
+  name = { firstName: 'Test', lastName: 'User' },
 ) {
   const roles = Array.isArray(role) ? role : [role];
   const user = em.create(User, {
     email: uniqueEmail(label ?? roles.join('-').toLowerCase()),
+    ...name,
     hashedPassword: await testPasswordHash(),
     roles,
   });
@@ -129,6 +132,7 @@ export async function seedStep(
     order: 1,
     points: 10,
     step_html: '<p>Step</p>',
+    contentType: StepContentTypeEnum.HTML,
     completionCriterion: StepCompletionCriterionEnum.FULL_POINTS,
     ...overrides,
   });

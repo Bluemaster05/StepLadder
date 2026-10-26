@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>KEEP-title Sanitizer test</title>
+  <meta http-equiv="refresh" content="999;url=https://example.com/XSS-meta-refresh">
+  <base href="https://example.com/XSS-base/">
+  <link rel="stylesheet" href="https://example.com/KEEP-stylesheet.css">
+  <link rel="preload" href="https://example.com/XSS-preload.js" as="script">
+  <style>
+    .keep-style { color: green; font-weight: bold; } /* KEEP-style */
+  </style>
+  <script>alert('XSS-head-script');</script>
+</head>
+<body>
+  <h1>Sanitizer test page</h1>
+  <p>
+    Every marker starting with <b>KEEP</b> should still be in the database.
+    No marker starting with <b>XSS</b> should be left anywhere in step_html.
+  </p>
+
+  <h2>Should be kept</h2>
+  <p class="keep-style">KEEP-styled-paragraph: this text should be green and bold.</p>
+  <p>KEEP-formatting: <b>bold</b>, <i>italic</i>, <u>underline</u>, <code>code</code></p>
+  <ul><li>KEEP-list-item</li></ul>
+  <table><tr><td>KEEP-table-cell</td></tr></table>
+  <p><a href="https://example.com/KEEP-normal-link" target="_blank">KEEP-normal-link</a></p>
+  <p><img src="https://example.com/KEEP-image.png" alt="KEEP-image"></p>
+
+  <h2>Should be removed</h2>
+  <script>alert('XSS-body-script');</script>
+  <p onclick="alert('XSS-onclick')">1. Paragraph whose click handler is removed</p>
+  <p><img src="x" onerror="alert('XSS-onerror')"> 2. Image whose onerror is removed</p>
+  <p><a href="javascript:alert('XSS-javascript-url')">3. Link whose javascript: href is removed</a></p>
+  <p><a href="data:text/html,XSS-data-url">4. Link whose data: href is removed</a></p>
+  <iframe src="https://example.com/XSS-iframe"></iframe>
+  <object data="https://example.com/XSS-object"></object>
+  <embed src="https://example.com/XSS-embed">
+  <form action="https://example.com/XSS-form-action"><input name="q" placeholder="5. Input kept, form removed"></form>
+  <svg><script>alert('XSS-svg-script');</script></svg>
+  <math><mtext><table><mglyph><style><img src=x onerror="alert('XSS-mxss')"></style></mglyph></table></mtext></math>
+  <p onmouseover="alert('XSS-onmouseover')" style="color: blue">6. Blue text whose mouseover handler is removed</p>
+</body>
+</html>

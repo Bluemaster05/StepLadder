@@ -17,6 +17,8 @@ export interface AppShellProps {
   userCourses: ShellCourse[];
   currentAssignmentInfo: CurrentAssignmentInfo | null;
   onLogout: () => void;
+  /** Opens the dialog for changing your own name */
+  onEditProfile: () => void;
   appVersion: string;
   children: ReactNode;
 }
@@ -27,6 +29,7 @@ export function AppShell({
   userCourses,
   currentAssignmentInfo,
   onLogout,
+  onEditProfile,
   appVersion,
   children,
 }: AppShellProps) {
@@ -80,6 +83,9 @@ export function AppShell({
   // So is managing user accounts
   const usersHref = user.roles.includes("platform_admin") ? "/teacher/users" : null;
   const isUsers = pathname.startsWith("/teacher/users");
+  // And platform jobs
+  const jobsHref = user.roles.includes("platform_admin") ? "/teacher/jobs" : null;
+  const isJobs = pathname.startsWith("/teacher/jobs");
 
   const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
   const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
@@ -259,6 +265,18 @@ export function AppShell({
                   )
                 ) : isUsers && usersHref ? (
                   <span className={styles.breadcrumbCurrent}>Users</span>
+                ) : isJobs && jobsHref ? (
+                  pathname === jobsHref ? (
+                    <span className={styles.breadcrumbCurrent}>Jobs</span>
+                  ) : (
+                    <>
+                      <Link href={jobsHref} className={styles.breadcrumbLink}>
+                        Jobs
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbCurrent}>Job</span>
+                    </>
+                  )
                 ) : isGraderConfigs && graderConfigsHref ? (
                   pathname === graderConfigsHref ? (
                     <span className={styles.breadcrumbCurrent}>Grader configs</span>
@@ -355,6 +373,15 @@ export function AppShell({
               Users
             </Link>
           )}
+          {jobsHref && (
+            <Link
+              href={jobsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isJobs ? styles.navItemActive : ""}`}
+            >
+              Jobs
+            </Link>
+          )}
           {!isAdminOnly && (
             <div className={styles.coursesGroup}>
               <button
@@ -414,13 +441,19 @@ export function AppShell({
           </div>
           <div className={styles.sidebarDivider} aria-hidden="true" />
           <div className={styles.sidebarUser}>
-            <div className={styles.sidebarUserInfo}>
-              <div className={styles.avatar} aria-hidden="true" />
-              <div className={styles.userMeta}>
-                <p className={styles.userName}>{user.name}</p>
-                <p className={styles.userRole} title={user.roles.join(", ")}>[{user.roles.join(", ")}]</p>
-              </div>
-            </div>
+            <button
+              type="button"
+              className={`${styles.sidebarUserInfo} ${styles.sidebarUserButton}`}
+              onClick={onEditProfile}
+              title="Change your name"
+            >
+              {/* Spans, since a button may only hold phrasing content; the flex layout makes them blocks */}
+              <span className={styles.avatar} aria-hidden="true" />
+              <span className={styles.userMeta}>
+                <span className={styles.userName}>{user.name}</span>
+                <span className={styles.userRole} title={user.roles.join(", ")}>[{user.roles.join(", ")}]</span>
+              </span>
+            </button>
             <button
               type="button"
               aria-label="Log out"

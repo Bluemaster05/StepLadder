@@ -8,7 +8,12 @@ import {
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers/auth';
-import { seedAssignment, seedCourse, seedUser } from './helpers/factories';
+import {
+  enroll,
+  seedAssignment,
+  seedCourse,
+  seedUser,
+} from './helpers/factories';
 import { User } from '../src/users/entities/user.entity';
 import { Course } from '../src/courses/entities/course.entity';
 import { Assignment } from '../src/assignments/entities/assignment.entity';
@@ -112,6 +117,8 @@ describe('Teacher who is also a platform admin (e2e)', () => {
         .post('/api/users/teacher')
         .set('X-CSRF-Token', await csrf(teacherAdmin))
         .send({
+          firstName: 'Test',
+          lastName: 'User',
           email: uniqueEmail('by-teacher-admin'),
           password: TEST_PASSWORD,
         })
@@ -144,7 +151,13 @@ describe('Teacher who is also a platform admin (e2e)', () => {
       const res = await admin
         .post('/api/users/teacher')
         .set('X-CSRF-Token', await csrf(admin))
-        .send({ email, password: TEST_PASSWORD, platformAdmin: true })
+        .send({
+          email,
+          password: TEST_PASSWORD,
+          platformAdmin: true,
+          firstName: 'Test',
+          lastName: 'User',
+        })
         .expect(201);
       expect(res.body).toMatchObject({
         email,
@@ -180,6 +193,8 @@ describe('Teacher who is also a platform admin (e2e)', () => {
           .post('/api/users/teacher')
           .set('X-CSRF-Token', await csrf(admin))
           .send({
+            firstName: 'Test',
+            lastName: 'User',
             email: uniqueEmail('plain-teacher'),
             password: TEST_PASSWORD,
             platformAdmin,
@@ -194,6 +209,8 @@ describe('Teacher who is also a platform admin (e2e)', () => {
         .post('/api/users/teacher')
         .set('X-CSRF-Token', await csrf(teacher))
         .send({
+          firstName: 'Test',
+          lastName: 'User',
           email: uniqueEmail('blocked'),
           password: TEST_PASSWORD,
           platformAdmin: true,
@@ -226,6 +243,61 @@ describe('Teacher who is also a platform admin (e2e)', () => {
 
     it('returns 404 for an unknown user', async () => {
       await setRoles(admin, 999999, [Role.TEACHER], 404);
+    });
+  });
+
+  describe('GET /api/users/:id/role-options', () => {
+    it('gives the reason a change would be refused, and the PATCH refuses with it', async () => {
+      const em = ctx.orm.em.fork();
+      const student = await seedUser(em, Role.STUDENT, 'enrolled');
+      await enroll(em, otherCourse, student);
+
+      const res = await admin
+        .get(`/api/users/${student.id}/role-options`)
+        .expect(200);
+      const options = res.body as {
+        roles: Role[];
+        current: boolean;
+        conflict: string | null;
+      }[];
+      expect(options.map((o) => o.roles)).toEqual([
+        [Role.STUDENT],
+        [Role.TEACHER],
+        [Role.PLATFORM_ADMIN],
+        [Role.TEACHER, Role.PLATFORM_ADMIN],
+      ]);
+      expect(options[0]).toMatchObject({ current: true, conflict: null });
+      const teacherOption = options[1];
+      expect(teacherOption.conflict).toMatch(
+        /Remove this user from their courses/,
+      );
+
+      const refused = await setRoles(admin, student.id, [Role.TEACHER], 409);
+      expect((refused.body as { message: string }).message).toBe(
+        teacherOption.conflict,
+      );
+    });
+
+    it("refuses removing the teacher role from a course's teacher", async () => {
+      const res = await admin
+        .get(`/api/users/${teacherUser.id}/role-options`)
+        .expect(200);
+      const options = res.body as { roles: Role[]; conflict: string | null }[];
+      // [STUDENT], [TEACHER], [PLATFORM_ADMIN], [TEACHER, PLATFORM_ADMIN]
+      expect(options[2]).toMatchObject({ roles: [Role.PLATFORM_ADMIN] });
+      expect(options[2].conflict).toMatch(
+        /Give this teacher's courses to another teacher/,
+      );
+    });
+
+    it('is for platform admins only', async () => {
+      await teacher
+        .get(`/api/users/${teacherUser.id}/role-options`)
+        .expect(403);
+    });
+
+    it('returns 404 for an unknown user', async () => {
+      await admin.get('/api/users/999999/role-options').expect(404);
     });
   });
 });

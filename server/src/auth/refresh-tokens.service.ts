@@ -78,8 +78,12 @@ export class RefreshTokensService {
     }
 
     if (tokenEntity.isRevoked) {
-      // Possible token reuse attack detected! Revoke all tokens for this user.
-      await this.revokeAllForUser(tokenEntity.user.id);
+      // A token that was already rotated being used again means it was copied: revoke
+      // them all. One revoked by logout or a password change is just refused, or a
+      // signed-out device would sign out the session that was kept.
+      if (tokenEntity.replacedByTokenHash) {
+        await this.revokeAllForUser(tokenEntity.user.id);
+      }
       throw new UnauthorizedException('Refresh token has been revoked');
     }
 
@@ -120,10 +124,17 @@ export class RefreshTokensService {
     }
   }
 
-  async revokeAllForUser(userId: number): Promise<void> {
+  /** `exceptRawToken` keeps one session, e.g. the one a user changed their password from. */
+  async revokeAllForUser(
+    userId: number,
+    exceptRawToken?: string,
+  ): Promise<void> {
     const tokens = await this.em.find(RefreshToken, {
       user: userId,
       isRevoked: false,
+      ...(exceptRawToken
+        ? { tokenHash: { $ne: this.hashToken(exceptRawToken) } }
+        : {}),
     });
     for (const token of tokens) {
       token.isRevoked = true;

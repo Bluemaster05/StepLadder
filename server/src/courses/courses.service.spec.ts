@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Collection } from '@mikro-orm/core';
+import { UniqueConstraintViolationException } from '@mikro-orm/postgresql';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { CoursesService } from './courses.service';
 import { Course } from './entities/course.entity';
@@ -20,6 +21,8 @@ import {
   createMockEntityManager,
 } from '../test-utils/mock-entity-manager';
 import { stub } from '../test-utils/stub';
+import { CourseInvite } from './entities/course-invite.entity';
+import { CourseInviteStatus } from './enums/course-invite-status.enum';
 
 // The entities here are plain objects, not managed by an EntityManager, so assign() just copies
 vi.mock('@mikro-orm/postgresql', async (importOriginal) => {
@@ -368,6 +371,159 @@ describe('CoursesService', () => {
         ConflictException,
       );
       expect(em.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findAllInvites', () => {
+    it('lists the invites by email for the teacher and TAs', async () => {
+      const invites = [Object.assign(new CourseInvite(), { id: 1 })];
+      em.findOne.mockResolvedValueOnce(makeCourse());
+      em.find.mockResolvedValueOnce(invites);
+      await expect(service.findAllInvites(3, teacher)).resolves.toBe(invites);
+      expect(em.find).toHaveBeenCalledWith(
+        CourseInvite,
+        { course: 3 },
+        { orderBy: { email: 'asc' } },
+      );
+
+      em.findOne.mockResolvedValueOnce(
+        makeMembership(CourseMembershipRole.TEACHING_ASSISTANT),
+      );
+      em.find.mockResolvedValueOnce(invites);
+      await expect(service.findAllInvites(3, student)).resolves.toBe(invites);
+    });
+
+    it('forbids students', async () => {
+      em.findOne.mockResolvedValueOnce(
+        makeMembership(CourseMembershipRole.STUDENT),
+      );
+      await expect(service.findAllInvites(3, student)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(em.find).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('inviteByEmail', () => {
+    // The first find is users with these emails, the second the course's existing invites
+    const existing = (users: string[], invites: string[]) => {
+      em.find
+        .mockResolvedValueOnce(users.map((email) => ({ email })))
+        .mockResolvedValueOnce(invites.map((email) => ({ email })));
+    };
+
+    it('invites new emails, lowercased and trimmed', async () => {
+      const course = makeCourse();
+      em.findOne.mockResolvedValueOnce(course);
+      existing([], []);
+
+      await expect(
+        service.inviteByEmail(3, ['  Ada@Example.COM '], teacher),
+      ).resolves.toEqual([
+        { email: 'Ada@Example.COM', status: CourseInviteStatus.INVITED },
+      ]);
+      expect(em.find).toHaveBeenCalledWith(
+        User,
+        { email: { $in: ['ada@example.com'] } },
+        { fields: ['email'] },
+      );
+      expect(em.create).toHaveBeenCalledWith(CourseInvite, {
+        course,
+        email: 'ada@example.com',
+        invitedBy: { id: teacher.id },
+      });
+      expect(em.flush).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports each email on its own and invites only the new ones', async () => {
+      em.findOne.mockResolvedValueOnce(makeCourse());
+      existing(['has@example.com'], ['pending@example.com']);
+
+      await expect(
+        service.inviteByEmail(
+          3,
+          [
+            'new@example.com',
+            'has@example.com',
+            'pending@example.com',
+            'not-an-email',
+            'NEW@example.com',
+            '   ',
+          ],
+          teacher,
+        ),
+      ).resolves.toEqual([
+        { email: 'new@example.com', status: CourseInviteStatus.INVITED },
+        { email: 'has@example.com', status: CourseInviteStatus.HAS_ACCOUNT },
+        {
+          email: 'pending@example.com',
+          status: CourseInviteStatus.ALREADY_INVITED,
+        },
+        { email: 'not-an-email', status: CourseInviteStatus.INVALID },
+      ]);
+      expect(em.create).toHaveBeenCalledTimes(1);
+      expect(em.create).toHaveBeenCalledWith(
+        CourseInvite,
+        expect.objectContaining({ email: 'new@example.com' }),
+      );
+    });
+
+    it('refuses an email longer than the column', async () => {
+      em.findOne.mockResolvedValueOnce(makeCourse());
+      existing([], []);
+      const long = `${'a'.repeat(250)}@example.com`;
+
+      await expect(service.inviteByEmail(3, [long], teacher)).resolves.toEqual([
+        { email: long, status: CourseInviteStatus.INVALID },
+      ]);
+      expect(em.create).not.toHaveBeenCalled();
+    });
+
+    it('turns a unique violation into Conflict, for two requests racing', async () => {
+      em.findOne.mockResolvedValueOnce(makeCourse());
+      existing([], []);
+      em.flush.mockRejectedValueOnce(
+        new UniqueConstraintViolationException(new Error('duplicate key')),
+      );
+      await expect(
+        service.inviteByEmail(3, ['ada@example.com'], teacher),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it("404s another teacher's course without inviting", async () => {
+      await expect(
+        service.inviteByEmail(3, ['ada@example.com'], teacher),
+      ).rejects.toThrow(NotFoundException);
+      expect(em.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('removeInvite', () => {
+    const invite = () =>
+      Object.assign(new CourseInvite(), { id: 9, course: makeCourse() });
+
+    it('deletes the invite after checking course access', async () => {
+      const found = invite();
+      em.findOne
+        .mockResolvedValueOnce(found)
+        .mockResolvedValueOnce(makeCourse());
+      await expect(service.removeInvite(9, teacher)).resolves.toBe(found);
+      expect(em.remove).toHaveBeenCalledWith(found);
+      expect(em.flush).toHaveBeenCalled();
+    });
+
+    it('404s an unknown invite', async () => {
+      await expect(service.removeInvite(9, teacher)).rejects.toThrow(
+        'Invite not found',
+      );
+    });
+
+    it("404s an invite in another teacher's course", async () => {
+      em.findOne.mockResolvedValueOnce(invite());
+      await expect(service.removeInvite(9, teacher)).rejects.toThrow(
+        'Course with id 3 not found',
+      );
+      expect(em.remove).not.toHaveBeenCalled();
     });
   });
 

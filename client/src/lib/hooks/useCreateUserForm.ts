@@ -15,6 +15,8 @@ interface UseCreateUserFormOptions {
 
 /** Create User form. The form clears when it closes, so it opens empty next time. */
 export function useCreateUserForm({ onCreated, onClose }: UseCreateUserFormOptions) {
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [accountType, setAccountType] = useState<AccountType>('TEACHER');
@@ -22,6 +24,8 @@ export function useCreateUserForm({ onCreated, onClose }: UseCreateUserFormOptio
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const reset = useCallback(() => {
+    setFirstName('');
+    setLastName('');
     setEmail('');
     setPassword('');
     setAccountType('TEACHER');
@@ -37,6 +41,8 @@ export function useCreateUserForm({ onCreated, onClose }: UseCreateUserFormOptio
     setSubmitting(true);
     setErrorMessage(null);
     const res = await createUser({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
       email: email.trim(),
       password,
       roles: rolesForAccountType(accountType),
@@ -48,9 +54,13 @@ export function useCreateUserForm({ onCreated, onClose }: UseCreateUserFormOptio
     } else {
       setErrorMessage(res.error?.message ?? 'Failed to create user');
     }
-  }, [email, password, accountType, reset, onCreated]);
+  }, [firstName, lastName, email, password, accountType, reset, onCreated]);
 
   const form: CreateUserFormState = {
+    firstName,
+    setFirstName,
+    lastName,
+    setLastName,
     email,
     setEmail,
     password,
