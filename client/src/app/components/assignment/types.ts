@@ -51,12 +51,21 @@ export interface StepDisplayItem extends StepResponseDto {
 
 /** The per-student progress fields of a step, from a step progress entry. */
 export function stepProgressFields(entry: StepProgressEntryDto | undefined) {
+  const attempts = entry?.attempts ?? [];
+  const gradedAttempts = attempts.filter(
+    (a) => a.grade !== null && a.grade !== undefined
+  );
+  const highestAttemptGrade =
+    gradedAttempts.length > 0
+      ? Math.max(...gradedAttempts.map((a) => a.grade!))
+      : null;
+
   return {
     attemptsMade: entry?.attemptsMade ?? 0,
     submissionStatus: entry?.submissionStatus ?? 'IN_PROGRESS',
     gradingStatus: entry?.gradingStatus ?? null,
-    grade: entry?.grade ?? null,
-    attempts: entry?.attempts ?? [],
+    grade: entry?.grade ?? highestAttemptGrade,
+    attempts,
   } satisfies Partial<StepDisplayItem>;
 }
 
@@ -198,7 +207,10 @@ export function calculateTotalPoints(steps: StepDisplayItem[]): { earned: number
 
     if (step.grade !== null && step.grade !== undefined) {
       earned += step.grade;
-    } else if (step.isComplete) {
+    } else if (
+      step.isComplete &&
+      (step.gradingType?.type === 'NONE' || getStepSubmissionTypeName(step) === 'None')
+    ) {
       earned += stepMax;
     }
   }

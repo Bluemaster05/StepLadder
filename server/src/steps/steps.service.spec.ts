@@ -14,6 +14,8 @@ import { Step } from './entities/step.entity';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { Solution } from '../submissions/entities/solution.entity';
+import { Submission } from '../submissions/entities/submission.entity';
+import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GradingType } from '../grading-type/entities/grading-type.entity';
 import { SubmissionType } from '../submission-type/entities/submission-type.entity';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
@@ -106,6 +108,15 @@ describe('StepsService', () => {
       gradingType: gradingTypes.checkoff,
       submissionType: fileUpload,
       assignment: makeAssignment(),
+      ...overrides,
+    });
+
+  const makeSubmission = (overrides: Partial<Submission> = {}): Submission =>
+    Object.assign(new Submission(), {
+      id: 1,
+      grade: null,
+      status: GradingStatusEnum.AWAITING_REVIEW,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
       ...overrides,
     });
 
@@ -424,6 +435,93 @@ describe('StepsService', () => {
         progressPercent: 0,
         nextStepId: null,
       });
+    });
+
+    it('keeps grade as the highest of all attempts when a student reattempts and new attempt is awaiting review', async () => {
+      const step = makeStep({ id: 1, points: 10 });
+      const sub1 = makeSubmission({
+        id: 101,
+        grade: 6,
+        status: GradingStatusEnum.GRADED,
+        createdAt: new Date('2026-01-01T10:00:00Z'),
+      });
+      const sub2 = makeSubmission({
+        id: 102,
+        grade: null,
+        status: GradingStatusEnum.AWAITING_REVIEW,
+        createdAt: new Date('2026-01-01T11:00:00Z'),
+      });
+      const sol = solution({
+        step,
+        attempts: 2,
+        isComplete: true,
+      });
+      Object.assign(sol, { submissions: [sub1, sub2] });
+
+      em.find.mockResolvedValueOnce([step]).mockResolvedValueOnce([sol]);
+
+      const progress = await service.getStepProgress(student, 4);
+
+      expect(progress.steps[0].grade).toBe(6);
+      expect(progress.steps[0].submissionStatus).toBe('SUBMITTED_FOR_REVIEW');
+    });
+
+    it('updates grade to the highest attempt when new attempt is graded higher', async () => {
+      const step = makeStep({ id: 1, points: 10 });
+      const sub1 = makeSubmission({
+        id: 101,
+        grade: 6,
+        status: GradingStatusEnum.GRADED,
+        createdAt: new Date('2026-01-01T10:00:00Z'),
+      });
+      const sub2 = makeSubmission({
+        id: 102,
+        grade: 9,
+        status: GradingStatusEnum.GRADED,
+        createdAt: new Date('2026-01-01T11:00:00Z'),
+      });
+      const sol = solution({
+        step,
+        attempts: 2,
+        isComplete: true,
+      });
+      Object.assign(sol, { submissions: [sub1, sub2] });
+
+      em.find.mockResolvedValueOnce([step]).mockResolvedValueOnce([sol]);
+
+      const progress = await service.getStepProgress(student, 4);
+
+      expect(progress.steps[0].grade).toBe(9);
+      expect(progress.steps[0].submissionStatus).toBe('GRADED');
+    });
+
+    it('preserves higher prior grade when new attempt is graded lower', async () => {
+      const step = makeStep({ id: 1, points: 10 });
+      const sub1 = makeSubmission({
+        id: 101,
+        grade: 8,
+        status: GradingStatusEnum.GRADED,
+        createdAt: new Date('2026-01-01T10:00:00Z'),
+      });
+      const sub2 = makeSubmission({
+        id: 102,
+        grade: 4,
+        status: GradingStatusEnum.GRADED,
+        createdAt: new Date('2026-01-01T11:00:00Z'),
+      });
+      const sol = solution({
+        step,
+        attempts: 2,
+        isComplete: true,
+      });
+      Object.assign(sol, { submissions: [sub1, sub2] });
+
+      em.find.mockResolvedValueOnce([step]).mockResolvedValueOnce([sol]);
+
+      const progress = await service.getStepProgress(student, 4);
+
+      expect(progress.steps[0].grade).toBe(8);
+      expect(progress.steps[0].submissionStatus).toBe('GRADED');
     });
   });
 

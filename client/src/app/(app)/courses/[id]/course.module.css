@@ -48,7 +48,7 @@
 
 .teacherGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   margin-bottom: 44px;
   align-items: stretch;
@@ -380,6 +380,14 @@
 /* Assignments Section */
 /* ========================================================= */
 
+.assignmentsSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  gap: 16px;
+}
+
 .assignmentsHeading {
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: clamp(22px, 2.4vw, 30px);
@@ -387,6 +395,31 @@
   color: var(--color-text);
   margin-bottom: 20px;
   letter-spacing: -0.3px;
+}
+
+.assignmentsSectionHeader .assignmentsHeading {
+  margin-bottom: 0;
+}
+
+.addAssignmentSecondaryBtn {
+  background: transparent;
+  color: var(--color-subtext);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.15s ease;
+}
+
+.addAssignmentSecondaryBtn:hover {
+  color: var(--color-subtext);
+  text-decoration: underline;
 }
 
 .assignmentsList {

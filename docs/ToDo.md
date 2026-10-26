@@ -17,11 +17,11 @@
 - light mode color fix (shinny)
 - ✅ edit mode for each step
 - ✅ "Progress Overview" RENAME for grade overview INSIDE assignment page, "Grade Overview" for ALL grade/students inside student (shinny)
-- **bug**: when a student user reattempts a step and submits it, the view automatically give student full credit even when previous attempt wasn't full credit
-- viewing students - change header to be "All Students" w/ class name as subtext (shinny)
+- ✅ **bug**: when a student user reattempts a step and submits it, the view automatically give student full credit even when previous attempt wasn't full credit
+- ✅ viewing students - change header to be "All Students" w/ class name as subtext (shinny)
 - ✅ viewing individual grades should be INSIDE the students (shinny)
-- change dashboard view for ta and teacher
-- get rid of the no submission required box
+- ✅ change dashboard view for **ta** and teacher
+- ✅ get rid of the no submission required box
 - submitting step for grading behavior weird
 - viewing attempts in grading overview - should be most recent at the top
 - add student modal should not show alr enrolled students

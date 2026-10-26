@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import type { TeacherAssignmentItem, TeacherCourseStats } from './types';
 import { ConfirmPublishModal } from '../assignment/ConfirmPublishModal';
+import { AddAssignmentLink } from './AddAssignmentLink';
 import styles from '@/app/(app)/courses/[id]/course.module.css';
 
 export interface TeacherCourseViewProps {
@@ -84,35 +85,13 @@ export function TeacherCourseView({
           <h2 className={styles.cardTitle}>Needs grading</h2>
           <div className={styles.gradingCount}>{stats.needsGradingCount}</div>
         </div>
-
-        {/* Card 3: Create assignment */}
-        <div className={`${styles.teacherCard} ${styles.createAssignmentCard}`}>
-          <h2 className={styles.cardTitle}>Create assignment</h2>
-          <button
-            type="button"
-            className={styles.createAssignmentSquare}
-            aria-label="Create new assignment"
-            onClick={onOpenCreate}
-          >
-            <svg
-              width="32"
-              height="32"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-          </button>
-        </div>
       </div>
 
       {/* Assignments Section */}
-      <h2 className={styles.assignmentsHeading}>Assignments</h2>
+      <div className={styles.assignmentsSectionHeader}>
+        <h2 className={styles.assignmentsHeading}>Assignments</h2>
+        <AddAssignmentLink onAddAssignment={onOpenCreate} />
+      </div>
       <div className={styles.assignmentsList}>
         {!loading && assignments.length === 0 ? (
           <div className={styles.emptyMessage}>No assignments yet</div>

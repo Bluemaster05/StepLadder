@@ -495,17 +495,18 @@ export class StepsService {
 
       let isComplete = solution?.isComplete ?? false;
 
+      const gradedAttempts = attempts.filter(
+        (a) => a.grade !== null && a.grade !== undefined,
+      );
+      const highestGrade =
+        gradedAttempts.length > 0
+          ? Math.max(...gradedAttempts.map((a) => a.grade!))
+          : null;
+
       // If min_score is configured, step is complete ONLY if min_score is met or max_attempts reached
       if (step.min_score != null && step.min_score > 0) {
         const reachedMaxAttempts =
           step.max_attempts != null && attemptsMade >= step.max_attempts;
-        const gradedAttempts = attempts.filter(
-          (a) => a.grade !== null && a.grade !== undefined,
-        );
-        const highestGrade =
-          gradedAttempts.length > 0
-            ? Math.max(...gradedAttempts.map((a) => a.grade!))
-            : null;
         const meetsMinScore =
           highestGrade !== null && highestGrade >= step.min_score;
 
@@ -540,7 +541,7 @@ export class StepsService {
 
       let submissionStatus: 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRADED' =
         'IN_PROGRESS';
-      let latestGrade: number | null = null;
+      let resolvedGrade: number | null = null;
 
       if (attempts.length > 0) {
         const latestAttempt = attempts[attempts.length - 1];
@@ -551,11 +552,11 @@ export class StepsService {
           submissionStatus = 'SUBMITTED_FOR_REVIEW';
         } else {
           submissionStatus = 'GRADED';
-          latestGrade = latestAttempt.grade ?? null;
         }
+        resolvedGrade = highestGrade;
       } else if (isComplete) {
         submissionStatus = 'GRADED';
-        latestGrade = step.points ?? 0;
+        resolvedGrade = step.points ?? 0;
       }
 
       progressEntries.push({
@@ -566,7 +567,7 @@ export class StepsService {
         attemptsMade,
         submissionStatus,
         gradingStatus: attempts.at(-1)?.gradingStatus ?? null,
-        grade: latestGrade,
+        grade: resolvedGrade,
         attempts,
       });
     }

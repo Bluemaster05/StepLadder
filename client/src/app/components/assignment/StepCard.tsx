@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { StepDisplayItem } from './types';
+import { getStepSubmissionTypeName, type StepDisplayItem } from './types';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface StepCardProps {
@@ -113,7 +113,11 @@ export function StepCard({
               >
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              {step.grade ?? step.points}/{step.points} pts
+              {step.grade !== null && step.grade !== undefined
+                ? `${step.grade}/${step.points} pts`
+                : step.gradingType?.type === 'NONE' || getStepSubmissionTypeName(step) === 'None'
+                ? `${step.points}/${step.points} pts`
+                : `${step.points} pts`}
             </span>
           ) : isLocked ? (
             <span className={styles.stepLockedBadge}>Locked</span>

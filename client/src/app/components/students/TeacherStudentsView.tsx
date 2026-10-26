@@ -157,10 +157,14 @@ export function TeacherStudentsView({
       {/* Header with Title and Horizontal Accent Line */}
       <div className={styles.titleWrapper}>
         <div className={styles.titleRow}>
-          <h1 className={styles.title}>{courseTitle} — Students</h1>
+          <h1 className={styles.title}>Students</h1>
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
-        <p className={styles.courseSubtitle}>{sequenceSubtitle}</p>
+        <p className={styles.courseSubtitle}>
+          {courseTitle && sequenceSubtitle
+            ? `${courseTitle} — ${sequenceSubtitle}`
+            : courseTitle || sequenceSubtitle}
+        </p>
       </div>
 
       {/* Toolbar: Search and Add Students */}
