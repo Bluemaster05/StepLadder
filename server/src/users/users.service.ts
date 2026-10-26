@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
@@ -21,6 +22,7 @@ import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { UserNameDto } from './dto/user-name.dto';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
 import { claimCourseInvites } from '../courses/claimCourseInvites';
+import { CourseInvite } from '../courses/entities/course-invite.entity';
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -37,6 +39,8 @@ function containing(text: string): string {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly em: EntityManager,
     private readonly refreshTokensService: RefreshTokensService,
@@ -70,7 +74,7 @@ export class UsersService {
       em.persist(user);
       await this.flushWithUniqueEmail(email, em);
       // Courses a teacher added this email to before the account existed
-      await claimCourseInvites(em, user);
+      await claimCourseInvites(em, user, { dropIfNotStudent: true });
       return user;
     });
   }
@@ -150,7 +154,7 @@ export class UsersService {
     }
     user.email = email;
     await this.flushWithUniqueEmail(email);
-    await claimCourseInvites(this.em, user);
+    await this.claimCourseInvites(user);
     return user;
   }
 
@@ -258,17 +262,26 @@ export class UsersService {
   }
 
   /**
-   * Claims the user's course invites at sign-in. Account creation already does this; this
-   * catches an invite made while the account was being created, which the "already has an
-   * account" check could not see yet.
+   * Claims the user's course invites at sign-in and after an email change. Account creation
+   * already does this; sign-in catches an invite made while the account was being created,
+   * which the "already has an account" check could not see yet.
+   *
+   * A side task: it never fails the request. A claim that fails is retried at the next sign-in.
    */
   async claimCourseInvites(user: User) {
     try {
+      // Almost always none, so skip the transaction unless there is something to claim
+      if ((await this.em.count(CourseInvite, { email: user.email })) === 0) {
+        return;
+      }
       await this.em.transactional((em) => claimCourseInvites(em, user));
     } catch (err) {
-      // Another sign-in claimed the same invites at the same moment
+      // Another sign-in claiming the same invites at the same moment is expected
       if (!(err instanceof UniqueConstraintViolationException)) {
-        throw err;
+        this.logger.error(
+          `Could not claim course invites for user ${user.id}`,
+          err instanceof Error ? err.stack : String(err),
+        );
       }
     }
   }

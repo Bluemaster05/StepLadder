@@ -85,17 +85,37 @@ describe('claimCourseInvites', () => {
   it.each([
     ['a teacher', [Role.TEACHER]],
     ['a platform admin', [Role.PLATFORM_ADMIN]],
-  ])('drops the invites for %s without joining', async (_label, roles) => {
-    const invites = [invite(3)];
-    em.find.mockResolvedValueOnce(invites);
-
+  ])('leaves the invites alone for %s', async (_label, roles) => {
     await expect(
       claimCourseInvites(asEntityManager(em), { ...student, roles }),
     ).resolves.toBe(0);
 
-    expect(em.find).toHaveBeenCalledTimes(1);
-    expect(em.create).not.toHaveBeenCalled();
-    expect(em.remove).toHaveBeenCalledWith(invites[0]);
-    expect(em.flush).toHaveBeenCalledTimes(1);
+    expect(em.find).not.toHaveBeenCalled();
+    expect(em.remove).not.toHaveBeenCalled();
+    expect(em.flush).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['a teacher', [Role.TEACHER]],
+    ['a platform admin', [Role.PLATFORM_ADMIN]],
+  ])(
+    'drops the invites for %s when asked, without joining',
+    async (_label, roles) => {
+      const invites = [invite(3)];
+      em.find.mockResolvedValueOnce(invites);
+
+      await expect(
+        claimCourseInvites(
+          asEntityManager(em),
+          { ...student, roles },
+          { dropIfNotStudent: true },
+        ),
+      ).resolves.toBe(0);
+
+      expect(em.find).toHaveBeenCalledTimes(1);
+      expect(em.create).not.toHaveBeenCalled();
+      expect(em.remove).toHaveBeenCalledWith(invites[0]);
+      expect(em.flush).toHaveBeenCalledTimes(1);
+    },
+  );
 });

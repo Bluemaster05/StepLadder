@@ -261,15 +261,17 @@ export class CoursesService {
         entries.set(email, raw.trim());
       }
     }
-    const valid = [...entries.keys()].filter(
-      (email) => email.length <= 255 && isEmail(email),
+    const valid = new Set(
+      [...entries.keys()].filter(
+        (email) => email.length <= 255 && isEmail(email),
+      ),
     );
 
     const [users, invites] = await Promise.all([
-      this.em.find(User, { email: { $in: valid } }, { fields: ['email'] }),
+      this.em.find(User, { email: { $in: [...valid] } }, { fields: ['email'] }),
       this.em.find(
         CourseInvite,
-        { course: courseId, email: { $in: valid } },
+        { course: courseId, email: { $in: [...valid] } },
         { fields: ['email'] },
       ),
     ]);
@@ -279,7 +281,7 @@ export class CoursesService {
 
     const results = [...entries].map(([email, sent]) => {
       let status: CourseInviteStatus;
-      if (!valid.includes(email)) {
+      if (!valid.has(email)) {
         status = CourseInviteStatus.INVALID;
       } else if (hasAccount.has(email)) {
         status = CourseInviteStatus.HAS_ACCOUNT;

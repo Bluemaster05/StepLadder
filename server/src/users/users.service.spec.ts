@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -16,6 +17,7 @@ import { Course } from '../courses/entities/course.entity';
 import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { Role } from './enums/role.enum';
 import { claimCourseInvites } from '../courses/claimCourseInvites';
+import { CourseInvite } from '../courses/entities/course-invite.entity';
 import {
   asEntityManager,
   createMockEntityManager,
@@ -121,7 +123,9 @@ describe('UsersService', () => {
         newUser('new@example.com', [Role.STUDENT]),
       );
       expect(em.transactional).toHaveBeenCalledTimes(1);
-      expect(claimCourseInvites).toHaveBeenCalledWith(em, result);
+      expect(claimCourseInvites).toHaveBeenCalledWith(em, result, {
+        dropIfNotStudent: true,
+      });
     });
 
     it('never stores the plain-text password', async () => {
@@ -283,14 +287,25 @@ describe('UsersService', () => {
   });
 
   describe('claimCourseInvites', () => {
-    it('claims in a transaction', async () => {
+    it('skips the transaction when the email has no invites', async () => {
+      await service.claimCourseInvites(makeUser());
+      expect(em.count).toHaveBeenCalledWith(CourseInvite, {
+        email: 'student@example.com',
+      });
+      expect(em.transactional).not.toHaveBeenCalled();
+      expect(claimCourseInvites).not.toHaveBeenCalled();
+    });
+
+    it('claims in a transaction when there are invites', async () => {
       const user = makeUser();
+      em.count.mockResolvedValueOnce(2);
       await service.claimCourseInvites(user);
       expect(em.transactional).toHaveBeenCalledTimes(1);
       expect(claimCourseInvites).toHaveBeenCalledWith(em, user);
     });
 
     it('ignores another sign-in claiming the same invites at once', async () => {
+      em.count.mockResolvedValueOnce(1);
       vi.mocked(claimCourseInvites).mockRejectedValueOnce(
         new UniqueConstraintViolationException(new Error('duplicate key')),
       );
@@ -299,11 +314,21 @@ describe('UsersService', () => {
       ).resolves.toBeUndefined();
     });
 
-    it('rethrows other errors', async () => {
+    it('logs any other error instead of failing the request', async () => {
+      em.count.mockResolvedValueOnce(1);
       vi.mocked(claimCourseInvites).mockRejectedValueOnce(new Error('boom'));
-      await expect(service.claimCourseInvites(makeUser())).rejects.toThrow(
-        'boom',
+      const logged = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      await expect(
+        service.claimCourseInvites(makeUser()),
+      ).resolves.toBeUndefined();
+      expect(logged).toHaveBeenCalledWith(
+        'Could not claim course invites for user 1',
+        expect.stringContaining('boom'),
       );
+      logged.mockRestore();
     });
   });
 
@@ -454,7 +479,10 @@ describe('UsersService', () => {
       });
       expect(user.email).toBe('new@example.com');
       expect(em.flush).toHaveBeenCalledTimes(1);
-      expect(claimCourseInvites).toHaveBeenCalledWith(em, user);
+      // Through the same safe claim as sign-in
+      expect(em.count).toHaveBeenCalledWith(CourseInvite, {
+        email: 'new@example.com',
+      });
     });
 
     it('stores the new email lowercased', async () => {

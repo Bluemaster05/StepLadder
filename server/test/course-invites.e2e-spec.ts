@@ -168,6 +168,23 @@ describe('Course invites (e2e)', () => {
     ).toBe(0);
   });
 
+  it("keeps the invites when a staff account's email is changed to an invited one", async () => {
+    const email = uniqueEmail('invites.staffemail');
+    await invite(teacher, [email], 201);
+
+    const em = ctx.orm.em.fork();
+    const admin = await seedUser(em, Role.PLATFORM_ADMIN, 'invites.admin2');
+    const staff = await seedUser(em, Role.TEACHER, 'invites.staff');
+    const adminAgent = await loginAs(app, admin.email);
+    await adminAgent
+      .patch(`/api/users/${staff.id}/email`)
+      .set('X-CSRF-Token', await csrf(adminAgent))
+      .send({ email })
+      .expect(200);
+
+    expect(await countInvites(email)).toBe(1);
+  });
+
   it('lets the teacher cancel an invite', async () => {
     const email = uniqueEmail('invites.cancel');
     await invite(teacher, [email], 201);

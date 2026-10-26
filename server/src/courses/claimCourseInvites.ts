@@ -8,21 +8,29 @@ import { hasRole, Role } from '../users/enums/role.enum';
 const logger = new Logger('CourseInvites');
 
 /**
- * Turns the course invites for the user's email into memberships, then deletes them. Only
- * students join courses this way; for anyone else the invites are dropped. Safe to call
- * again: courses the user is already in are skipped.
+ * Turns the course invites for the user's email into memberships, then deletes them. Safe to
+ * call again: courses the user is already in are skipped.
+ *
+ * Only students join courses this way. Anyone else's invites are left alone, so an email
+ * given to a staff account by mistake doesn't lose them, unless `dropIfNotStudent` is set
+ * (a new account made as staff, which the invites were never meant for).
  */
 export async function claimCourseInvites(
   em: EntityManager,
   user: Pick<User, 'id' | 'email' | 'roles'>,
+  { dropIfNotStudent = false } = {},
 ): Promise<number> {
+  const isStudent = hasRole(user, Role.STUDENT);
+  if (!isStudent && !dropIfNotStudent) {
+    return 0;
+  }
   const invites = await em.find(CourseInvite, { email: user.email });
   if (invites.length === 0) {
     return 0;
   }
 
   let joined = 0;
-  if (hasRole(user, Role.STUDENT)) {
+  if (isStudent) {
     const existing = await em.find(CourseMembership, {
       user: user.id,
       course: { $in: invites.map((invite) => invite.course.id) },

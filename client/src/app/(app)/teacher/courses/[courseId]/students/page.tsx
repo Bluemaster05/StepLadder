@@ -27,6 +27,7 @@ export default function TeacherCourseStudentsPage() {
   const [sequenceSubtitle, setSequenceSubtitle] = useState<string>("Sequence 465");
   const [students, setStudents] = useState<StudentMemberItem[]>([]);
   const [invites, setInvites] = useState<PendingInviteItem[]>([]);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
@@ -97,14 +98,23 @@ export default function TeacherCourseStudentsPage() {
   }
 
   async function handleCancelInvite(invite: PendingInviteItem) {
-    // Optimistic update; reload to bring it back if the cancel fails
+    // Optimistic update; on failure say why and reload to bring the row back
+    setErrorMessage(null);
     setInvites((prev) => prev.filter((i) => i.id !== invite.id));
     try {
       const res = await cancelCourseInvite(invite.id);
       if (!res.success) {
+        setErrorMessage(
+          `Could not cancel the invite for ${invite.email}: ${
+            res.error?.message || "Failed to cancel invite"
+          }`
+        );
         loadTeacherStudentsData();
       }
     } catch {
+      setErrorMessage(
+        `Could not cancel the invite for ${invite.email}. Please try again.`
+      );
       loadTeacherStudentsData();
     }
   }
@@ -120,6 +130,7 @@ export default function TeacherCourseStudentsPage() {
       onToggleTaRole={handleToggleTaRole}
       invites={invites}
       onCancelInvite={handleCancelInvite}
+      errorMessage={errorMessage}
       addStudentsModal={
         <AddStudentsModalContainer
           isOpen={isAddModalOpen}

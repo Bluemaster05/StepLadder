@@ -22,6 +22,8 @@ export interface TeacherStudentsViewProps {
   /** Emails invited before they had an account; shown under the members as pending */
   invites?: PendingInviteItem[];
   onCancelInvite?: (invite: PendingInviteItem) => void;
+  /** Shown above the list, e.g. when cancelling an invite fails */
+  errorMessage?: string | null;
   addStudentsModal?: ReactNode;
 }
 
@@ -43,11 +45,15 @@ export function TeacherStudentsView({
   onToggleTaRole,
   invites = [],
   onCancelInvite,
+  errorMessage,
   addStudentsModal,
 }: TeacherStudentsViewProps) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState<StudentRoleFilter>("all");
+  const [selectedFilter, setRoleFilter] = useState<StudentRoleFilter>("all");
+  // Back to All once the last invite is gone, since the Pending tab goes with it
+  const roleFilter =
+    selectedFilter === "pending" && invites.length === 0 ? "all" : selectedFilter;
 
   // 3-Dot popover state
   const [activeMenuStudentId, setActiveMenuStudentId] = useState<number | null>(null);
@@ -260,6 +266,12 @@ export function TeacherStudentsView({
           </button>
         )}
       </div>
+
+      {errorMessage && (
+        <div className={styles.errorMessage} role="alert">
+          {errorMessage}
+        </div>
+      )}
 
       {/* Students List Container */}
       {loading ? (
