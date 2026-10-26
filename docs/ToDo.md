@@ -26,8 +26,8 @@
 - viewing attempts in grading overview - should be most recent at the top
 - add student modal should not show alr enrolled students
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.."
-- no endpoint for removing student from course?
-- platform admin dashboard
+- no endpoint for removing student from course? (still none as of 10/26. The Users page tells admins to remove a student from their courses before changing their role, so this blocks that too)
+- platform admin dashboard (page exists as of PR #9 but is blank; needs content)
 - move line to be middle of text in assignment
 -- replace "create assignment box" to metrics card
 - overdue flag/due in __ days card for users
@@ -45,7 +45,7 @@
 #### Teacher
 
 - View Courses ✅
-- Invite Students 🔄
+- Invite Students ✅ (PR #15; follow-up: issue #16, invites can be claimed by anyone registering with the invited email)
 - Assign Students to Courses (Standard Course Membership View) ✅
 - Assign Students to TA a Course (Standard Course Membership View) ✅
 - Create Assignments ✅
@@ -67,8 +67,11 @@
     
 #### Platform Admin
 
-- Invite Teachers ❌
+- Manage Users ✅ (Users page: create, search, per-user page for role/name/email/password and delete. PRs #8, #13, #14, #17)
+- Invite Teachers ❌ (admins can already create teacher accounts from the Users page; no emailed invite yet)
 - View Platform Statistics ❌
+- View Logs ✅ (PR #6)
+- Platform Jobs ✅ (PR #11)
 - Manage Platform Settings 🔄 - hold
 
 ### Authentication
@@ -77,10 +80,10 @@
 
 - Login ✅
 - Logout✅
-- Register ❌
+- Register ✅
 - Forgot Password ❌
-- Change Password ❌
-- Change Email ❌
+- Change Password ❌ (admins can change anyone's from the Users page, PR #13; users can't change their own yet)
+- Change Email ❌ (same: admin only for now)
 - Refresh Token Login for repeated Signin ✅ - LG
 
 
@@ -94,8 +97,8 @@
 
 ### Background Tasks / Services
 
-- Cleanup Submission Files After Classes are finished or removed. ❌
-- sanitize HTML inputs from professors with DOM Purify. ❌
+- Cleanup Submission Files After Classes are finished or removed. ❌ (the platform jobs system from PR #11 can run it once written)
+- sanitize HTML inputs from professors with DOM Purify. ✅ (PR #10)
 
 ### Submissions Pipeline
 
@@ -107,4 +110,4 @@
 
 ## Global
 
-- Clean up code smells. (Generated as anys and as unknowns) - 🔄 - on temp hold
+- Clean up code smells. (Generated as anys and as unknowns) - 🔄 - on temp hold (10/26: no `as any` left; 21 `as unknown as` remain)
