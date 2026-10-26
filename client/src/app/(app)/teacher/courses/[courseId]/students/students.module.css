@@ -303,6 +303,23 @@
   background-color: var(--color-role-ta);
 }
 
+/* Error line above the list (same look as the Add Students modal's) */
+.errorMessage {
+  background-color: rgba(228, 138, 100, 0.12);
+  border: 1px solid #E48A64;
+  color: #E48A64;
+  padding: 10px 14px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+/* Invited, no account yet: the student color, hollow */
+.roleDotPending {
+  border: 1.5px solid var(--color-role-student);
+  box-sizing: border-box;
+}
+
 /* 3-Dot Options Button */
 .menuButton {
   background: none;

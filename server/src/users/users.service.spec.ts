@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -15,11 +16,17 @@ import { User } from './entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
 import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { Role } from './enums/role.enum';
+import { claimCourseInvites } from '../courses/claimCourseInvites';
+import { CourseInvite } from '../courses/entities/course-invite.entity';
 import {
   asEntityManager,
   createMockEntityManager,
   type MockEntityManager,
 } from '../test-utils/mock-entity-manager';
+
+vi.mock('../courses/claimCourseInvites', () => ({
+  claimCourseInvites: vi.fn().mockResolvedValue(0),
+}));
 
 vi.mock('argon2', () => ({
   hash: vi.fn(),
@@ -98,6 +105,26 @@ describe('UsersService', () => {
         lastName: 'Lovelace',
         roles: [Role.STUDENT],
         hashedPassword: 'hashed-pw',
+      });
+    });
+
+    it('stores the email lowercased and trimmed', async () => {
+      const result = await service.create(
+        newUser('  New@Example.COM ', [Role.STUDENT]),
+      );
+      expect(em.findOne).toHaveBeenCalledWith(User, {
+        email: 'new@example.com',
+      });
+      expect(result.email).toBe('new@example.com');
+    });
+
+    it('claims course invites for the new account in the same transaction', async () => {
+      const result = await service.create(
+        newUser('new@example.com', [Role.STUDENT]),
+      );
+      expect(em.transactional).toHaveBeenCalledTimes(1);
+      expect(claimCourseInvites).toHaveBeenCalledWith(em, result, {
+        dropIfNotStudent: true,
       });
     });
 
@@ -250,6 +277,59 @@ describe('UsersService', () => {
       em.findOne.mockResolvedValue(null);
       await expect(service.findByEmail('x@example.com')).resolves.toBeNull();
     });
+
+    it('matches however the email is capitalized', async () => {
+      await service.findByEmail(' Student@Example.com');
+      expect(em.findOne).toHaveBeenCalledWith(User, {
+        email: 'student@example.com',
+      });
+    });
+  });
+
+  describe('claimCourseInvites', () => {
+    it('skips the transaction when the email has no invites', async () => {
+      await service.claimCourseInvites(makeUser());
+      expect(em.count).toHaveBeenCalledWith(CourseInvite, {
+        email: 'student@example.com',
+      });
+      expect(em.transactional).not.toHaveBeenCalled();
+      expect(claimCourseInvites).not.toHaveBeenCalled();
+    });
+
+    it('claims in a transaction when there are invites', async () => {
+      const user = makeUser();
+      em.count.mockResolvedValueOnce(2);
+      await service.claimCourseInvites(user);
+      expect(em.transactional).toHaveBeenCalledTimes(1);
+      expect(claimCourseInvites).toHaveBeenCalledWith(em, user);
+    });
+
+    it('ignores another sign-in claiming the same invites at once', async () => {
+      em.count.mockResolvedValueOnce(1);
+      vi.mocked(claimCourseInvites).mockRejectedValueOnce(
+        new UniqueConstraintViolationException(new Error('duplicate key')),
+      );
+      await expect(
+        service.claimCourseInvites(makeUser()),
+      ).resolves.toBeUndefined();
+    });
+
+    it('logs any other error instead of failing the request', async () => {
+      em.count.mockResolvedValueOnce(1);
+      vi.mocked(claimCourseInvites).mockRejectedValueOnce(new Error('boom'));
+      const logged = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      await expect(
+        service.claimCourseInvites(makeUser()),
+      ).resolves.toBeUndefined();
+      expect(logged).toHaveBeenCalledWith(
+        'Could not claim course invites for user 1',
+        expect.stringContaining('boom'),
+      );
+      logged.mockRestore();
+    });
   });
 
   describe('updateRoles', () => {
@@ -399,6 +479,26 @@ describe('UsersService', () => {
       });
       expect(user.email).toBe('new@example.com');
       expect(em.flush).toHaveBeenCalledTimes(1);
+      // Through the same safe claim as sign-in
+      expect(em.count).toHaveBeenCalledWith(CourseInvite, {
+        email: 'new@example.com',
+      });
+    });
+
+    it('stores the new email lowercased', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValueOnce(user).mockResolvedValueOnce(null);
+
+      await service.updateEmail(1, 'New@Example.com');
+      expect(user.email).toBe('new@example.com');
+    });
+
+    it('treats a change of capitals only as no change', async () => {
+      const user = makeUser();
+      em.findOne.mockResolvedValue(user);
+
+      await service.updateEmail(1, 'Student@Example.com');
+      expect(em.flush).not.toHaveBeenCalled();
     });
 
     it('does nothing when the email is unchanged', async () => {

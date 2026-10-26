@@ -106,6 +106,10 @@ another.
 | `xavier@`, `yara@`, `zane@example.com` | Xavier Xu, Yara Yilmaz, Zane Zimmerman | medium | Database Systems | Enrolled in a course with only hidden drafts and an assignment with no steps |
 | `student001@` … `student150@example.com` | Generated | large | Spread across courses | Random but realistic work, for volume |
 
+### Pending invites
+
+From the `medium` profile, Dakota's **Web Services** course has invited two emails that have no account yet: `new.student@example.com` and `late.joiner@example.com`. They show as **Pending** on the course's Students page. Registering with either one adds that account to the course.
+
 ## Where to find each case
 
 ### Autograding results

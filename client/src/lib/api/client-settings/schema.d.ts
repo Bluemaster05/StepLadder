@@ -194,6 +194,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/{id}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the emails invited to a course that have not signed up yet */
+        get: operations["CoursesController_findAllInvites"];
+        put?: never;
+        /** Invite students by email, to join when they sign up */
+        post: operations["CoursesController_inviteByEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel a course invite */
+        delete: operations["CoursesController_removeInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses/member/{memberId}": {
         parameters: {
             query?: never;
@@ -1387,6 +1422,53 @@ export interface components {
              * @enum {string}
              */
             role: "STUDENT" | "TEACHING_ASSISTANT";
+        };
+        CourseInviteResponseDto: {
+            /**
+             * @description The unique identifier of the invite
+             * @example 1
+             */
+            id: number;
+            /**
+             * @description The invited email, lowercased
+             * @example ada@example.com
+             */
+            email: string;
+            /**
+             * @description The role the student gets when they join
+             * @enum {string}
+             */
+            role: "STUDENT" | "TEACHING_ASSISTANT";
+            /**
+             * Format: date-time
+             * @description When the invite was created
+             * @example 2023-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+        };
+        CreateCourseInvitesDto: {
+            /**
+             * @description Emails of students to add once they sign up (1 to 200). Each one is checked on its own, so one bad email does not stop the rest.
+             * @example [
+             *       "ada@example.com",
+             *       "alan@example.com"
+             *     ]
+             */
+            emails: string[];
+        };
+        /**
+         * @description What happened to this email
+         * @enum {string}
+         */
+        CourseInviteStatus: "INVITED" | "ALREADY_INVITED" | "HAS_ACCOUNT" | "INVALID";
+        CourseInviteResultDto: {
+            /**
+             * @description The email as it was sent
+             * @example Ada@Example.com
+             */
+            email: string;
+            /** @description What happened to this email */
+            status: components["schemas"]["CourseInviteStatus"];
         };
         UpdateCourseMemberDto: {
             /**
@@ -3916,6 +3998,152 @@ export interface operations {
             };
             /** @description Conflict. The user is already a member of the course. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_findAllInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending invites, by email */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseInviteResponseDto"][];
+                };
+            };
+            /** @description Unauthorized. Authentication is required to view course invites. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers and teaching assistants of this course can view invites. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_inviteByEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** @description The emails to invite */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCourseInvitesDto"];
+            };
+        };
+        responses: {
+            /** @description What happened to each email. Emails that already have an account are not invited. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseInviteResultDto"][];
+                };
+            };
+            /** @description Bad Request. The list is empty or too long. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers can invite students. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified course does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Another request invited some of the same emails at the same time. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_removeInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the invite */
+                inviteId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invite has been cancelled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseInviteResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers can cancel invites. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified invite does not exist. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

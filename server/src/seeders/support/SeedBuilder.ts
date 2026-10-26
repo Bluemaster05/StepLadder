@@ -7,6 +7,8 @@ import { seedName } from './seedNames';
 import { Role } from '../../users/enums/role.enum';
 import { Course } from '../../courses/entities/course.entity';
 import { CourseMembership } from '../../courses/entities/course-membership.entity';
+import { CourseInvite } from '../../courses/entities/course-invite.entity';
+import { normalizeEmail } from '../../common/functions/normalizeEmail';
 import { CourseMembershipRole } from '../../courses/enums/course-membership-role.enum';
 import { Semester } from '../../courses/enums/semester.enum';
 import { Assignment } from '../../assignments/entities/assignment.entity';
@@ -223,6 +225,17 @@ export class SeedBuilder {
   ) {
     for (const user of users) {
       this.em.create(CourseMembership, { course, user, role });
+    }
+  }
+
+  /** Emails invited to a course with no account yet; signing up with one joins the course. */
+  invite(course: Course, emails: string[], invitedBy: User) {
+    for (const email of emails) {
+      this.em.create(CourseInvite, {
+        course,
+        email: normalizeEmail(email),
+        invitedBy,
+      });
     }
   }
 

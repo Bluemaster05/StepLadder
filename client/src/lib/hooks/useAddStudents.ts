@@ -2,8 +2,12 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { getUsers } from "@/lib/api/users.api";
-import { addMemberToCourse } from "@/lib/api/courses.api";
-import type { AddStudentsState, PlatformStudent } from "@/app/components/students/types";
+import { addMemberToCourse, inviteStudentsByEmail } from "@/lib/api/courses.api";
+import type {
+  AddStudentsState,
+  InviteResultItem,
+  PlatformStudent,
+} from "@/app/components/students/types";
 import { formatUserName } from "@/lib/userName";
 
 interface UseAddStudentsOptions {
@@ -14,7 +18,8 @@ interface UseAddStudentsOptions {
 }
 
 /**
- * Loads platform students and enrolls them into a course for the Add Students modal.
+ * Loads platform students and enrolls them into a course for the Add Students modal, and
+ * invites by email the students who have no account yet.
  */
 export function useAddStudents({
   isOpen,
@@ -28,6 +33,9 @@ export function useAddStudents({
   const [isLoading, setIsLoading] = useState(false);
   const [addingUserId, setAddingUserId] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [inviteText, setInviteText] = useState("");
+  const [isInviting, setIsInviting] = useState(false);
+  const [inviteResults, setInviteResults] = useState<InviteResultItem[]>([]);
 
   // Sync enrolled IDs prop to state
   useEffect(() => {
@@ -63,6 +71,8 @@ export function useAddStudents({
   useEffect(() => {
     if (isOpen) {
       setSearchQuery("");
+      setInviteText("");
+      setInviteResults([]);
       loadPlatformStudents();
     }
   }, [isOpen, loadPlatformStudents]);
@@ -90,6 +100,31 @@ export function useAddStudents({
     }
   }
 
+  async function handleInvite() {
+    const emails = inviteText.split(/[\s,;]+/).filter(Boolean);
+    if (emails.length === 0) {
+      return;
+    }
+    setIsInviting(true);
+    setErrorMessage(null);
+    try {
+      const res = await inviteStudentsByEmail(courseId, emails);
+      if (res.success && res.data) {
+        setInviteResults(res.data);
+        setInviteText("");
+        if (res.data.some((r) => r.status === "INVITED") && onStudentsUpdated) {
+          onStudentsUpdated();
+        }
+      } else {
+        setErrorMessage(res.error?.message || "Failed to invite students");
+      }
+    } catch {
+      setErrorMessage("An unexpected error occurred while inviting students.");
+    } finally {
+      setIsInviting(false);
+    }
+  }
+
   const filteredStudents = useMemo(() => {
     if (!searchQuery.trim()) return platformStudents;
     const q = searchQuery.toLowerCase().trim();
@@ -108,5 +143,10 @@ export function useAddStudents({
     enrolledIds,
     addingUserId,
     onAddStudent: handleAddStudent,
+    inviteText,
+    setInviteText,
+    isInviting,
+    inviteResults,
+    onInvite: handleInvite,
   };
 }

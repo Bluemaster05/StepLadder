@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
@@ -19,6 +20,9 @@ import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
 import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { UserNameDto } from './dto/user-name.dto';
+import { normalizeEmail } from '../common/functions/normalizeEmail';
+import { claimCourseInvites } from '../courses/claimCourseInvites';
+import { CourseInvite } from '../courses/entities/course-invite.entity';
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -35,12 +39,21 @@ function containing(text: string): string {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly em: EntityManager,
     private readonly refreshTokensService: RefreshTokensService,
   ) {}
 
-  async create({ email, password, firstName, lastName, roles }: NewUser) {
+  async create({
+    email: rawEmail,
+    password,
+    firstName,
+    lastName,
+    roles,
+  }: NewUser) {
+    const email = normalizeEmail(rawEmail);
     const allowedRoles = this.allowedRoles(roles);
     const hashedPassword = await argon2.hash(password);
 
@@ -49,23 +62,27 @@ export class UsersService {
       throw new ConflictException(`User with email ${email} already exists`);
     }
 
-    const user = this.em.create(User, {
-      email,
-      firstName,
-      lastName,
-      roles: allowedRoles,
-      hashedPassword,
-    });
+    return await this.em.transactional(async (em) => {
+      const user = em.create(User, {
+        email,
+        firstName,
+        lastName,
+        roles: allowedRoles,
+        hashedPassword,
+      });
 
-    this.em.persist(user);
-    await this.flushWithUniqueEmail(email);
-    return user;
+      em.persist(user);
+      await this.flushWithUniqueEmail(email, em);
+      // Courses a teacher added this email to before the account existed
+      await claimCourseInvites(em, user, { dropIfNotStudent: true });
+      return user;
+    });
   }
 
   /** Flushes a new or changed email, which another user may have just taken. */
-  private async flushWithUniqueEmail(email: string) {
+  private async flushWithUniqueEmail(email: string, em = this.em) {
     try {
-      await this.em.flush();
+      await em.flush();
     } catch (err) {
       // Two requests with the same email can both pass the check before the flush
       if (err instanceof UniqueConstraintViolationException) {
@@ -125,7 +142,8 @@ export class UsersService {
     return user;
   }
 
-  async updateEmail(id: number, email: string) {
+  async updateEmail(id: number, rawEmail: string) {
+    const email = normalizeEmail(rawEmail);
     const user = await this.findOne(id);
     if (user.email === email) {
       return user;
@@ -136,6 +154,7 @@ export class UsersService {
     }
     user.email = email;
     await this.flushWithUniqueEmail(email);
+    await this.claimCourseInvites(user);
     return user;
   }
 
@@ -239,7 +258,32 @@ export class UsersService {
   }
 
   async findByEmail(email: string) {
-    return await this.em.findOne(User, { email });
+    return await this.em.findOne(User, { email: normalizeEmail(email) });
+  }
+
+  /**
+   * Claims the user's course invites at sign-in and after an email change. Account creation
+   * already does this; sign-in catches an invite made while the account was being created,
+   * which the "already has an account" check could not see yet.
+   *
+   * A side task: it never fails the request. A claim that fails is retried at the next sign-in.
+   */
+  async claimCourseInvites(user: User) {
+    try {
+      // Almost always none, so skip the transaction unless there is something to claim
+      if ((await this.em.count(CourseInvite, { email: user.email })) === 0) {
+        return;
+      }
+      await this.em.transactional((em) => claimCourseInvites(em, user));
+    } catch (err) {
+      // Another sign-in claiming the same invites at the same moment is expected
+      if (!(err instanceof UniqueConstraintViolationException)) {
+        this.logger.error(
+          `Could not claim course invites for user ${user.id}`,
+          err instanceof Error ? err.stack : String(err),
+        );
+      }
+    }
   }
 
   async remove(id: number, currentUser: JwtPayload) {

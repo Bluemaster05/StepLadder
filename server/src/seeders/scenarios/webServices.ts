@@ -326,6 +326,12 @@ export async function seedWebServices(
       apiReflection,
     });
     courses.push(await seedPastWebServices(b, dakota));
+    // Not signed up yet: registering with either email joins this course
+    b.invite(
+      course,
+      ['new.student@example.com', 'late.joiner@example.com'],
+      dakota,
+    );
   }
   return courses;
 }

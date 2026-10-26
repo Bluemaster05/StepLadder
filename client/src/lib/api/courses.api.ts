@@ -8,6 +8,8 @@ type UpdateCourseDto = components['schemas']['UpdateCourseDto'];
 type MembershipResponseDto = components['schemas']['MembershipResponseDto'];
 type CreateCourseMemberDto = components['schemas']['CreateCourseMemberDto'];
 type UpdateCourseMemberDto = components['schemas']['UpdateCourseMemberDto'];
+type CourseInviteResponseDto = components['schemas']['CourseInviteResponseDto'];
+type CourseInviteResultDto = components['schemas']['CourseInviteResultDto'];
 
 type CourseListResponse = CourseResponseDto[];
 type MembershipListResponse = MembershipResponseDto[];
@@ -19,6 +21,8 @@ export type {
   MembershipResponseDto,
   CreateCourseMemberDto,
   UpdateCourseMemberDto,
+  CourseInviteResponseDto,
+  CourseInviteResultDto,
   CourseListResponse,
   MembershipListResponse,
 };
@@ -102,6 +106,71 @@ export async function addMemberToCourse(courseId: number, data: CreateCourseMemb
   return {
     success: true,
     data: res,
+    error: null,
+  };
+}
+
+export async function getCourseInvites(courseId: number): Promise<ApiResponse<CourseInviteResponseDto[]>> {
+  const { data, error } = await client.GET('/api/courses/{id}/invites', {
+    params: { path: { id: courseId } },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to fetch course invites',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}
+
+/** Invites emails that have no account yet; the result says what happened to each one. */
+export async function inviteStudentsByEmail(courseId: number, emails: string[]): Promise<ApiResponse<CourseInviteResultDto[]>> {
+  const { data, error } = await client.POST('/api/courses/{id}/invites', {
+    params: { path: { id: courseId } },
+    body: { emails },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? 'Failed to invite students',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data,
+    error: null,
+  };
+}
+
+export async function cancelCourseInvite(inviteId: number): Promise<ApiResponse<void>> {
+  const { error } = await client.DELETE('/api/courses/invites/{inviteId}', {
+    params: { path: { inviteId } },
+  });
+  if (error) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error.error ?? 'Failed to cancel invite',
+        code: error.statusCode.toString(),
+      },
+    };
+  }
+  return {
+    success: true,
+    data: void 0,
     error: null,
   };
 }
