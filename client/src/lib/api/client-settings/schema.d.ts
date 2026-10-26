@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/{id}/role-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the role sets a user could be given, and why any would be refused now */
+        get: operations["UsersController_findRoleOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{id}/roles": {
         parameters: {
             query?: never;
@@ -1271,6 +1288,26 @@ export interface components {
             /** @description Pages for this search and role (at least 1, even with no users) */
             totalPages: number;
             counts: components["schemas"]["UserRoleCountsDto"];
+        };
+        RoleOptionDto: {
+            /**
+             * @description The roles, in the order they are stored
+             * @example [
+             *       "TEACHER",
+             *       "PLATFORM_ADMIN"
+             *     ]
+             */
+            roles: components["schemas"]["Role"][];
+            /**
+             * @description Whether these are the roles the user has now
+             * @example false
+             */
+            current: boolean;
+            /**
+             * @description Why changing to these roles would be refused right now (the 409 message), or null when it would be allowed
+             * @example Remove this user from their courses before changing whether they are a student
+             */
+            conflict: string | null;
         };
         UpdateUserRolesDto: {
             /**
@@ -3542,6 +3579,56 @@ export interface operations {
             };
             /** @description Conflict. Admins cannot delete their own account, or the user still has data that blocks deletion. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_findRoleOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the user */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every allowed role set, with a conflict message for each one PATCH /users/:id/roles would refuse with 409 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOptionDto"][];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can change roles. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified user does not exist. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

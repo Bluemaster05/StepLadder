@@ -32,32 +32,123 @@
   color: var(--color-grading-error);
 }
 
-.menuSectionLabel {
-  padding: 8px 16px 4px;
-  font-size: 11px;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--color-subtext);
-}
-
-/* The account type the user already has: shown in the menu, not clickable */
-.menuItemCurrent {
-  padding: 10px 16px;
-  font-size: 13px;
-  color: var(--color-subtext);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .notice {
   margin: 0 0 16px;
   font-size: 13px;
   color: var(--color-subtext);
 }
 
-.menuItemDanger {
+/* ---------- One user's page ---------- */
+
+/* Role, name, email, password: label, value (or its editor), edit button */
+.fieldList {
+  margin: 0;
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-header-line);
+  font-size: 14px;
+}
+
+.fieldRow:first-child {
+  border-top: none;
+  padding-top: 4px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  color: var(--color-subtext);
+  line-height: 28px;
+}
+
+.fieldValue {
+  margin: 0;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.iconButton {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--color-subtext);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  color: var(--color-text);
+  border-color: var(--color-hover-border);
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.fieldEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+}
+
+/* The panel is the surface color; inputs sit on the page color so they stand out */
+.fieldEditor input:not([type='checkbox']),
+.fieldEditor select {
+  width: 100%;
+  background-color: var(--color-bg);
+}
+
+.fieldEditor .showPassword input {
+  margin: 0;
+}
+
+.fieldEditorActions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Scoped so it outranks the shared .button, whichever stylesheet loads last */
+.dangerZone .buttonDanger {
   color: var(--color-grading-error);
+  border-color: var(--color-grading-error);
+}
+
+.dangerText {
+  margin: 0 0 10px;
+}
+
+.deleteConfirmField {
+  margin-top: 4px;
+}
+
+.deleteConfirmField strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .fieldRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .fieldLabel {
+    grid-column: 1 / -1;
+    line-height: normal;
+  }
 }
 
 .createFields {

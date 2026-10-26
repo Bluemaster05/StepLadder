@@ -10,9 +10,18 @@ type Role = components['schemas']['Role'];
 type UserListResponseDto = components['schemas']['UserListResponseDto'];
 type UserNameDto = components['schemas']['UserNameDto'];
 type UserRoleCountsDto = components['schemas']['UserRoleCountsDto'];
+type RoleOptionDto = components['schemas']['RoleOptionDto'];
 type UsersQuery = NonNullable<operations['UsersController_search']['parameters']['query']>;
 
-export type { UserResponseDto, CreateUserDto, Role, UserListResponseDto, UserRoleCountsDto, UsersQuery };
+export type {
+  UserResponseDto,
+  CreateUserDto,
+  Role,
+  UserListResponseDto,
+  UserRoleCountsDto,
+  UsersQuery,
+  RoleOptionDto,
+};
 
 export async function getUsers(): Promise<ApiResponse<UserListResponse>> {
   const { data, error } = await client.GET('/api/users');
@@ -33,7 +42,7 @@ export async function getUsers(): Promise<ApiResponse<UserListResponse>> {
   };
 }
 
-export async function getUserById(id: number): Promise<ApiResponse<UserResponseDto | null>> {
+export async function getUserById(id: number): Promise<ApiResponse<UserResponseDto>> {
   const { data, error } = await client.GET('/api/users/{id}', {
     params: { path: { id } },
   });
@@ -42,16 +51,33 @@ export async function getUserById(id: number): Promise<ApiResponse<UserResponseD
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to fetch user',
+        message: getApiErrorMessage(error, 'Failed to load user'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
   }
-  return {
-    success: true,
-    data,
-    error: null,
-  };
+  return { success: true, data, error: null };
+}
+
+/**
+ * Platform admins only. Every role set the user could have, with the reason the server would
+ * refuse each change right now (null when it wouldn't).
+ */
+export async function getUserRoleOptions(id: number): Promise<ApiResponse<RoleOptionDto[]>> {
+  const { data, error } = await client.GET('/api/users/{id}/role-options', {
+    params: { path: { id } },
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: getApiErrorMessage(error, 'Failed to load role options'),
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return { success: true, data, error: null };
 }
 
 export async function deleteUser(id: number): Promise<ApiResponse<void>> {

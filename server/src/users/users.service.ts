@@ -15,7 +15,13 @@ import {
 import { byName, fullNameSql, User } from './entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
 import * as argon2 from 'argon2';
-import { hasRole, normalizeRoles, Role } from './enums/role.enum';
+import {
+  ALLOWED_ROLE_SETS,
+  hasRole,
+  normalizeRoles,
+  Role,
+} from './enums/role.enum';
+import { RoleOptionDto } from './dto/role-option.dto';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
 import { RefreshTokensService } from '../auth/refresh-tokens.service';
@@ -30,6 +36,12 @@ export interface NewUser extends UserNameDto {
   email: string;
   password: string;
   roles: Role[];
+}
+
+/** What the role-change rules count about a user, loaded only when a rule needs it */
+interface RoleChangeCounts {
+  courseMemberships: () => Promise<number>;
+  taughtCourses: () => Promise<number>;
 }
 
 // For $ilike: match the text literally, anywhere
@@ -104,34 +116,82 @@ export class UsersService {
 
   async updateRoles(id: number, roles: Role[], currentUser: JwtPayload) {
     const allowedRoles = this.allowedRoles(roles);
-    // An admin taking away their own admin role could leave nobody able to manage users
-    if (id === currentUser.id && !allowedRoles.includes(Role.PLATFORM_ADMIN)) {
-      throw new ConflictException(
-        'You cannot remove your own platform admin role',
-      );
-    }
     const user = await this.findOne(id);
-    if (
-      hasRole(user, Role.STUDENT) !== allowedRoles.includes(Role.STUDENT) &&
-      (await user.courseMemberships.loadCount()) > 0
-    ) {
-      throw new ConflictException(
-        'Remove this user from their courses before changing whether they are a student',
-      );
-    }
-    // Their courses would be left without a teacher who can open them
-    if (
-      hasRole(user, Role.TEACHER) &&
-      !allowedRoles.includes(Role.TEACHER) &&
-      (await this.em.count(Course, { teacher: id })) > 0
-    ) {
-      throw new ConflictException(
-        "Give this teacher's courses to another teacher before removing their teacher role",
-      );
+    const conflict = await this.roleChangeConflict(
+      user,
+      allowedRoles,
+      currentUser,
+      this.roleChangeCounts(user),
+    );
+    if (conflict) {
+      throw new ConflictException(conflict);
     }
     user.roles = allowedRoles;
     await this.em.flush();
     return user;
+  }
+
+  /** Every role set the user could have, and why each is refused right now, if it is. */
+  async findRoleOptions(
+    id: number,
+    currentUser: JwtPayload,
+  ): Promise<RoleOptionDto[]> {
+    const user = await this.findOne(id);
+    const counts = this.roleChangeCounts(user);
+    const options: RoleOptionDto[] = [];
+    for (const roles of ALLOWED_ROLE_SETS) {
+      const current =
+        roles.length === user.roles.length &&
+        roles.every((role) => user.roles.includes(role));
+      options.push({
+        roles: [...roles],
+        current,
+        conflict: current
+          ? null
+          : await this.roleChangeConflict(user, roles, currentUser, counts),
+      });
+    }
+    return options;
+  }
+
+  /** Why `user` can't be given `roles` right now, or null when they can. */
+  private async roleChangeConflict(
+    user: User,
+    roles: readonly Role[],
+    currentUser: JwtPayload,
+    counts: RoleChangeCounts,
+  ): Promise<string | null> {
+    // An admin taking away their own admin role could leave nobody able to manage users
+    if (user.id === currentUser.id && !roles.includes(Role.PLATFORM_ADMIN)) {
+      return 'You cannot remove your own platform admin role';
+    }
+    if (
+      hasRole(user, Role.STUDENT) !== roles.includes(Role.STUDENT) &&
+      (await counts.courseMemberships()) > 0
+    ) {
+      return 'Remove this user from their courses before changing whether they are a student';
+    }
+    // Their courses would be left without a teacher who can open them
+    if (
+      hasRole(user, Role.TEACHER) &&
+      !roles.includes(Role.TEACHER) &&
+      (await counts.taughtCourses()) > 0
+    ) {
+      return "Give this teacher's courses to another teacher before removing their teacher role";
+    }
+    return null;
+  }
+
+  // Each count is loaded the first time a rule needs it, then reused
+  private roleChangeCounts(user: User): RoleChangeCounts {
+    let memberships: Promise<number> | undefined;
+    let taught: Promise<number> | undefined;
+    return {
+      courseMemberships: () =>
+        (memberships ??= user.courseMemberships.loadCount()),
+      taughtCourses: () =>
+        (taught ??= this.em.count(Course, { teacher: user.id })),
+    };
   }
 
   async updateName(id: number, { firstName, lastName }: UserNameDto) {

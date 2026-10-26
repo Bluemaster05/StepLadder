@@ -21,6 +21,7 @@ import { UpdateUserPasswordDto } from './dto/update-user-password.dto';
 import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { UserResponseDto } from './dto/user-response.dto';
+import { RoleOptionDto } from './dto/role-option.dto';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from './enums/role.enum';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
@@ -176,6 +177,46 @@ export class UsersController {
   })
   async findOne(@Param('id', ParseIntPipe) id: number) {
     return await this.usersService.findOne(id);
+  }
+
+  @Get(':id/role-options')
+  @Roles(Role.PLATFORM_ADMIN)
+  @ApiOperation({
+    summary:
+      'List the role sets a user could be given, and why any would be refused now',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'The ID of the user',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Every allowed role set, with a conflict message for each one PATCH /users/:id/roles would refuse with 409',
+    type: RoleOptionDto,
+    isArray: true,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only platform admins can change roles.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified user does not exist.',
+    type: ErrorResponseDto,
+  })
+  async findRoleOptions(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() currentUser: JwtPayload,
+  ) {
+    return await this.usersService.findRoleOptions(id, currentUser);
   }
 
   @Patch(':id/roles')
