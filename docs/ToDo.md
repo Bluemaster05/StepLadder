@@ -46,7 +46,7 @@
 
 - View Courses ✅
 - Invite Students 🔄
-- Assign Students to Courses (Standard Course Membership View) 🔄
+- Assign Students to Courses (Standard Course Membership View) ✅
 - Assign Students to TA a Course (Standard Course Membership View) ✅
 - Create Assignments ✅
 - Create Assignment Steps ✅
@@ -56,20 +56,20 @@
 
 - View Courses (TA courses and Standard Student Courses) ✅
 - View Student Submissions ✅
-- Check-off Steps 🔄
+- Check-off Steps ✅
 
 #### Student
 
 - View Courses ✅
 - View Assignments ✅
 - View Grades for Assignments and Steps ✅
-- Submit Steps ✅ / ❌ (Partially done, not complete)
+- Submit Steps ✅
     
 #### Platform Admin
 
 - Invite Teachers ❌
 - View Platform Statistics ❌
-- Manage Platform Settings ❌
+- Manage Platform Settings 🔄 - hold
 
 ### Authentication
 
