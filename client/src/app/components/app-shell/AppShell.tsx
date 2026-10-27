@@ -239,6 +239,17 @@ export function AppShell({
                       <span className={styles.breadcrumbCurrent}>Students</span>
                     </>
                   )
+                ) : pathname.includes("/grader") ? (
+                  <>
+                    <Link
+                      href={`/${currentCourse?.role ?? roleFromPath}/courses/${activeCourseId}`}
+                      className={styles.breadcrumbLink}
+                    >
+                      {currentCourse?.title ?? "Course"}
+                    </Link>
+                    <span className={styles.breadcrumbSeparator}> &gt; </span>
+                    <span className={styles.breadcrumbCurrent}>Grader</span>
+                  </>
                 ) : (
                   <span className={styles.breadcrumbCurrent}>
                     {currentCourse?.title ?? "Course"}

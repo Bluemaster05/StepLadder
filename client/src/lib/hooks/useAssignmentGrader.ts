@@ -193,6 +193,8 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
               return {
                 ...s,
                 ...updatedSub,
+                grade: parsedGrade,
+                feedbackHtml: draft.feedback,
                 solution: s.solution
                   ? {
                       ...s.solution,

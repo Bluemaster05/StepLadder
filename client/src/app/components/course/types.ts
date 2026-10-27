@@ -1,5 +1,7 @@
 import type { Dispatch, SetStateAction, SubmitEvent } from 'react';
 import type { CourseResponseDto } from '@/lib/api/courses.api';
+import type { SubmissionResponseDto } from '@/lib/api/submissions.api';
+import { extractId, isSubmissionGraded } from '@/app/components/assignment-grader/types';
 
 export interface BaseAssignmentItem {
   id: number;
@@ -32,6 +34,56 @@ export interface TaCourseStats {
   enrolledStudentsCount: number;
   taCount: number;
   needsGradingCount: number;
+}
+
+/**
+ * Calculates how many steps need grading in a course.
+ * Groups by (stepId, studentUserId) and checks if the student's latest submission
+ * for that step is ungraded.
+ */
+export function calculateCourseNeedsGradingCount(
+  submissions: SubmissionResponseDto[],
+  courseStepIds: Set<number>
+): number {
+  if (!submissions || submissions.length === 0 || courseStepIds.size === 0) {
+    return 0;
+  }
+
+  // Filter submissions to steps belonging to this course
+  const courseSubs = submissions.filter(
+    (s) => s.solution && courseStepIds.has(extractId(s.solution.step))
+  );
+
+  // Group by `${stepId}_${userId}`
+  const groupMap = new Map<string, SubmissionResponseDto[]>();
+  courseSubs.forEach((sub) => {
+    const sId = extractId(sub.solution?.step);
+    const uId = extractId(sub.solution?.user);
+    if (!sId || !uId) return;
+
+    const key = `${sId}_${uId}`;
+    const existing = groupMap.get(key) || [];
+    existing.push(sub);
+    groupMap.set(key, existing);
+  });
+
+  let needsGradingCount = 0;
+
+  groupMap.forEach((subs) => {
+    // Sort newest first
+    subs.sort((a, b) => {
+      const timeA = new Date(a.createdAt).getTime();
+      const timeB = new Date(b.createdAt).getTime();
+      return timeB - timeA || b.id - a.id;
+    });
+
+    const latest = subs[0];
+    if (!isSubmissionGraded(latest)) {
+      needsGradingCount++;
+    }
+  });
+
+  return needsGradingCount;
 }
 
 export function formatDueDate(dueDate?: string | null): string {

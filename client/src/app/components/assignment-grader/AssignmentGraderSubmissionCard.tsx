@@ -91,6 +91,11 @@ export function AssignmentGraderSubmissionCard({
       {/* Card Header */}
       <div className={styles.cardHeader}>
         <div className={styles.headerLeftCol}>
+          {item.assignmentTitle && (
+            <span className={styles.assignmentBadge}>
+              {item.assignmentTitle}
+            </span>
+          )}
           {/* Step Indicator Badge */}
           <span className={styles.stepBadge}>
             Step {step.order}

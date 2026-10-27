@@ -8,10 +8,12 @@ import {
   type AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
 import { getSubmissions } from '@/lib/api/submissions.api';
+import { getSteps } from '@/lib/api/steps.api';
 import {
   TaCourseView,
   formatDueDate,
   formatSequenceSubtitle,
+  calculateCourseNeedsGradingCount,
   type TaAssignmentItem,
   type TaCourseStats,
 } from '@/app/components/course';
@@ -70,14 +72,42 @@ export default function TaCoursePage() {
         // Leave counts at 0 on error
       }
 
-      // 3. Fetch Submissions (needs-grading count for TA)
+      // 3. Fetch Assignments & Steps for course
+      let mappedAssignments: TaAssignmentItem[] = [];
+      const courseStepIds = new Set<number>();
+      try {
+        const assignRes = await getAssignments(courseId);
+        if (assignRes.success && assignRes.data) {
+          mappedAssignments = assignRes.data.map(
+            (assignment: AssignmentResponseDto) => ({
+              id: assignment.id,
+              title: assignment.title,
+              dueDateText: formatDueDate(assignment.due_date),
+              visableToStudents: assignment.visableToStudents ?? false,
+            })
+          );
+
+          // Get steps for all assignments to accurately identify this course's steps
+          const stepResults = await Promise.all(
+            assignRes.data.map((a) => getSteps(a.id))
+          );
+          stepResults.forEach((sRes) => {
+            if (sRes.success && sRes.data) {
+              sRes.data.forEach((st) => courseStepIds.add(st.id));
+            }
+          });
+        }
+      } catch {
+        mappedAssignments = [];
+      }
+      setAssignments(mappedAssignments);
+
+      // 4. Fetch Submissions (accurate needs-grading count for TA in this course)
       let ungradedCount = 0;
       try {
         const subsRes = await getSubmissions();
         if (subsRes.success && subsRes.data) {
-          ungradedCount = subsRes.data.filter(
-            (s) => s.grade === null || s.grade === undefined
-          ).length;
+          ungradedCount = calculateCourseNeedsGradingCount(subsRes.data, courseStepIds);
         }
       } catch {
         // Leave ungraded count at 0 on error
@@ -88,26 +118,6 @@ export default function TaCoursePage() {
         taCount,
         needsGradingCount: ungradedCount,
       });
-
-      // 4. Fetch Assignments (Targeted: no step progress required for TAs)
-      try {
-        const assignRes = await getAssignments(courseId);
-        if (assignRes.success && assignRes.data) {
-          const mappedAssignments: TaAssignmentItem[] = assignRes.data.map(
-            (assignment: AssignmentResponseDto) => ({
-              id: assignment.id,
-              title: assignment.title,
-              dueDateText: formatDueDate(assignment.due_date),
-              visableToStudents: assignment.visableToStudents ?? false,
-            })
-          );
-          setAssignments(mappedAssignments);
-        } else {
-          setAssignments([]);
-        }
-      } catch {
-        setAssignments([]);
-      }
     } finally {
       setLoading(false);
     }

@@ -22,6 +22,8 @@ export interface StepSubmissionItem {
   id: string; // `${stepId}_${studentUserId}`
   stepId: number;
   step: StepResponseDto;
+  assignmentId?: number;
+  assignmentTitle?: string;
   studentUserId: number;
   studentName: string;
   studentEmail: string;

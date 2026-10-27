@@ -87,10 +87,22 @@ export function TeacherCourseView({
         </Link>
 
         {/* Card 2: Needs grading */}
-        <div className={`${styles.teacherCard} ${styles.gradingCard}`}>
-          <h2 className={styles.cardTitle}>Needs grading</h2>
+        <Link
+          href={`/courses/${courseId}/grader`}
+          className={`${styles.teacherCard} ${styles.gradingCard}`}
+          aria-label="View steps needing grading"
+        >
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardTitle}>Needs grading</h2>
+          </div>
           <div className={styles.gradingCount}>{stats.needsGradingCount}</div>
-        </div>
+          <div className={styles.summaryCardFooter}>
+            <span>View grader</span>
+            <span className={styles.summaryFooterArrow} aria-hidden="true">
+              →
+            </span>
+          </div>
+        </Link>
       </div>
 
       {/* Assignments Section */}

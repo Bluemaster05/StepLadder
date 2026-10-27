@@ -23,7 +23,8 @@
 - ✅ change dashboard view for ta and teacher
 - ✅ get rid of the no submission required box
 - ✅ add student modal should not show alr enrolled students
-- centeralized page for all steps needing grading
+- simplify/clean up grader pages - too many boxes and lines and everything going on
+- ✅ centeralized page for all steps needing grading
 - submitting step for grading behavior weird
 - ROUND EGDES switch!
 - maybe switch the buttons at the top in assignment to be icons & then we can have notification bubbles next to them (e.g. grading needed num)
