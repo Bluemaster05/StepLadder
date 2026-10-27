@@ -10,7 +10,7 @@
 
 ## Client
 
-### Create Views for the project. (Mostly Shinney)
+### Create Views for the project. (Mostly Shinny)
 
 
 
@@ -20,11 +20,15 @@
 - ✅ **bug**: when a student user reattempts a step and submits it, the view automatically give student full credit even when previous attempt wasn't full credit
 - ✅ viewing students - change header to be "All Students" w/ class name as subtext (shinny)
 - ✅ viewing individual grades should be INSIDE the students (shinny)
-- ✅ change dashboard view for **ta** and teacher
+- ✅ change dashboard view for ta and teacher
 - ✅ get rid of the no submission required box
+- ✅ add student modal should not show alr enrolled students
+- centeralized page for all steps needing grading
 - submitting step for grading behavior weird
+- ROUND EGDES switch!
+- maybe switch the buttons at the top in assignment to be icons & then we can have notification bubbles next to them (e.g. grading needed num)
+- add a progress overview link to the course dashboard main page (next to the assignments) and change the published status to a icon
 - viewing attempts in grading overview - should be most recent at the top
-- add student modal should not show alr enrolled students
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.."
 - no endpoint for removing student from course? (still none as of 10/26. The Users page tells admins to remove a student from their courses before changing their role, so this blocks that too)
 - platform admin dashboard (page exists as of PR #9 but is blank; needs content)

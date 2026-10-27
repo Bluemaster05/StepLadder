@@ -125,12 +125,11 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
           <div className={styles.emptyState}>
             {searchQuery
               ? "No students match your search."
-              : "No students registered on the platform."}
+              : "Search for students to enroll."}
           </div>
         ) : (
           <div className={styles.studentsList}>
             {filteredStudents.map((student) => {
-              const isEnrolled = enrolledIds.has(student.id);
               const isAdding = addingUserId === student.id;
 
               return (
@@ -141,24 +140,14 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
                   </div>
 
                   <div>
-                    {isEnrolled ? (
-                      <div className={styles.enrolledBadge}>
-                        <span
-                          className={styles.enrolledDot}
-                          aria-hidden="true"
-                        />
-                        <span>Enrolled</span>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className={styles.addButton}
-                        disabled={isAdding}
-                        onClick={() => onAddStudent(student.id)}
-                      >
-                        {isAdding ? "Adding..." : "+ Add to class"}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className={styles.addButton}
+                      disabled={isAdding}
+                      onClick={() => onAddStudent(student.id)}
+                    >
+                      {isAdding ? "Adding..." : "+ Add to class"}
+                    </button>
                   </div>
                 </div>
               );

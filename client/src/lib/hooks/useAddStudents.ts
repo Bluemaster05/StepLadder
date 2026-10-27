@@ -28,7 +28,7 @@ export function useAddStudents({
   onStudentsUpdated,
 }: UseAddStudentsOptions): AddStudentsState {
   const [platformStudents, setPlatformStudents] = useState<PlatformStudent[]>([]);
-  const [enrolledIds, setEnrolledIds] = useState<Set<number>>(new Set());
+  const [addedIds, setAddedIds] = useState<Set<number>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [addingUserId, setAddingUserId] = useState<number | null>(null);
@@ -37,10 +37,11 @@ export function useAddStudents({
   const [isInviting, setIsInviting] = useState(false);
   const [inviteResults, setInviteResults] = useState<InviteResultItem[]>([]);
 
-  // Sync enrolled IDs prop to state
-  useEffect(() => {
-    setEnrolledIds(new Set(enrolledUserIds));
-  }, [enrolledUserIds]);
+  const enrolledIds = useMemo(() => {
+    const combined = new Set(enrolledUserIds);
+    addedIds.forEach((id) => combined.add(id));
+    return combined;
+  }, [enrolledUserIds, addedIds]);
 
   const loadPlatformStudents = useCallback(async () => {
     setIsLoading(true);
@@ -73,6 +74,7 @@ export function useAddStudents({
       setSearchQuery("");
       setInviteText("");
       setInviteResults([]);
+      setAddedIds(new Set());
       loadPlatformStudents();
     }
   }, [isOpen, loadPlatformStudents]);
@@ -86,7 +88,7 @@ export function useAddStudents({
         role: "STUDENT",
       });
       if (res.success) {
-        setEnrolledIds((prev) => new Set([...prev, studentId]));
+        setAddedIds((prev) => new Set([...prev, studentId]));
         if (onStudentsUpdated) {
           onStudentsUpdated();
         }
@@ -126,13 +128,16 @@ export function useAddStudents({
   }
 
   const filteredStudents = useMemo(() => {
-    if (!searchQuery.trim()) return platformStudents;
+    const availableStudents = platformStudents.filter(
+      (s) => !enrolledIds.has(s.id)
+    );
+    if (!searchQuery.trim()) return availableStudents;
     const q = searchQuery.toLowerCase().trim();
-    return platformStudents.filter(
+    return availableStudents.filter(
       (s) =>
         s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q)
     );
-  }, [platformStudents, searchQuery]);
+  }, [platformStudents, enrolledIds, searchQuery]);
 
   return {
     searchQuery,

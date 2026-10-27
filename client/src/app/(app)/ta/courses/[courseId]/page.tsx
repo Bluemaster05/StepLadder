@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
-import { getCourseById, getCourses } from '@/lib/api/courses.api';
+import { getCourseById, getCourses, getCourseMembers } from '@/lib/api/courses.api';
 import {
   getAssignments,
   type AssignmentResponseDto,
@@ -13,6 +13,7 @@ import {
   formatDueDate,
   formatSequenceSubtitle,
   type TaAssignmentItem,
+  type TaCourseStats,
 } from '@/app/components/course';
 
 export default function TaCoursePage() {
@@ -21,7 +22,11 @@ export default function TaCoursePage() {
 
   const [courseTitle, setCourseTitle] = useState<string>('Course Title');
   const [sequenceSubtitle, setSequenceSubtitle] = useState<string>('Sequence 465');
-  const [needsGradingCount, setNeedsGradingCount] = useState<number>(0);
+  const [stats, setStats] = useState<TaCourseStats>({
+    enrolledStudentsCount: 0,
+    taCount: 0,
+    needsGradingCount: 0,
+  });
   const [assignments, setAssignments] = useState<TaAssignmentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -52,22 +57,39 @@ export default function TaCoursePage() {
         }
       }
 
-      // 2. Fetch Submissions (needs-grading count for TA)
+      // 2. Fetch Course Members (students & TAs enrolled)
+      let enrolledCount = 0;
+      let taCount = 0;
+      try {
+        const membersRes = await getCourseMembers(courseId);
+        if (membersRes.success && membersRes.data) {
+          enrolledCount = membersRes.data.filter((m) => m.role === 'STUDENT').length;
+          taCount = membersRes.data.filter((m) => m.role === 'TEACHING_ASSISTANT').length;
+        }
+      } catch {
+        // Leave counts at 0 on error
+      }
+
+      // 3. Fetch Submissions (needs-grading count for TA)
+      let ungradedCount = 0;
       try {
         const subsRes = await getSubmissions();
         if (subsRes.success && subsRes.data) {
-          const ungraded = subsRes.data.filter(
+          ungradedCount = subsRes.data.filter(
             (s) => s.grade === null || s.grade === undefined
           ).length;
-          setNeedsGradingCount(ungraded);
-        } else {
-          setNeedsGradingCount(0);
         }
       } catch {
-        setNeedsGradingCount(0);
+        // Leave ungraded count at 0 on error
       }
 
-      // 3. Fetch Assignments (Targeted: no step progress required for TAs)
+      setStats({
+        enrolledStudentsCount: enrolledCount,
+        taCount,
+        needsGradingCount: ungradedCount,
+      });
+
+      // 4. Fetch Assignments (Targeted: no step progress required for TAs)
       try {
         const assignRes = await getAssignments(courseId);
         if (assignRes.success && assignRes.data) {
@@ -100,7 +122,7 @@ export default function TaCoursePage() {
       courseId={courseId}
       courseTitle={courseTitle}
       sequenceSubtitle={sequenceSubtitle}
-      needsGradingCount={needsGradingCount}
+      stats={stats}
       assignments={assignments}
       loading={loading}
     />

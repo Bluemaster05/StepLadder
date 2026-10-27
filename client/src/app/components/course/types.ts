@@ -28,6 +28,12 @@ export interface TeacherCourseStats {
   needsGradingCount: number;
 }
 
+export interface TaCourseStats {
+  enrolledStudentsCount: number;
+  taCount: number;
+  needsGradingCount: number;
+}
+
 export function formatDueDate(dueDate?: string | null): string {
   if (!dueDate) return 'Due: {due date}';
   try {

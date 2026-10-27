@@ -2,13 +2,14 @@
 
 import React from 'react';
 import Link from 'next/link';
-import type { TaAssignmentItem } from './types';
+import type { TaAssignmentItem, TaCourseStats } from './types';
 import styles from '@/app/(app)/courses/[id]/course.module.css';
 
 export interface TaCourseViewProps {
   courseId: number;
   courseTitle: string;
   sequenceSubtitle: string;
+  stats?: TaCourseStats;
   needsGradingCount?: number;
   assignments: TaAssignmentItem[];
   loading?: boolean;
@@ -19,11 +20,16 @@ export function TaCourseView({
   courseId,
   courseTitle,
   sequenceSubtitle,
+  stats,
   needsGradingCount = 0,
   assignments,
   loading = false,
   emptyMessage = 'No assignments yet',
 }: TaCourseViewProps) {
+  const displayNeedsGrading = stats?.needsGradingCount ?? needsGradingCount;
+  const enrolledStudentsCount = stats?.enrolledStudentsCount ?? 0;
+  const taCount = stats?.taCount ?? 0;
+
   return (
     <div className={styles.courseContainer}>
       {/* Course Header with Title, horizontal line, and subtitle */}
@@ -48,14 +54,29 @@ export function TaCourseView({
           <div className={styles.cardHeader}>
             <h2 className={styles.cardTitle}>Students</h2>
           </div>
+          <div className={styles.summaryStatsRow}>
+            <div className={styles.summaryStatItem}>
+              <span className={styles.summaryStatNumber}>
+                {enrolledStudentsCount}
+              </span>
+              <span className={styles.summaryStatLabel}>enrolled students</span>
+            </div>
+            <div className={styles.summaryStatItem}>
+              <span className={styles.summaryStatNumber}>{taCount}</span>
+              <span className={styles.summaryStatLabel}>TAs assigned</span>
+            </div>
+          </div>
           <div className={styles.summaryCardFooter}>
             <span>View course roster &amp; grades</span>
+            <span className={styles.summaryFooterArrow} aria-hidden="true">
+              →
+            </span>
           </div>
         </Link>
 
         <div className={`${styles.teacherCard} ${styles.gradingCard}`}>
           <h2 className={styles.cardTitle}>Needs grading</h2>
-          <div className={styles.gradingCount}>{needsGradingCount}</div>
+          <div className={styles.gradingCount}>{displayNeedsGrading}</div>
         </div>
       </div>
 

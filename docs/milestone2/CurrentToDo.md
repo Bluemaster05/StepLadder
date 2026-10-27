@@ -24,7 +24,7 @@
 - get rid of the no submission required box
 - submitting step for grading behavior weird
 - viewing attempts in grading overview - should be most recent at the top
-- add student modal should not show alr enrolled students
+- ✅ add student modal should not show alr enrolled students
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.."
 - no endpoint for removing student from course? (still none as of 10/26. The Users page tells admins to remove a student from their courses before changing their role, so this blocks that too)
 - platform admin dashboard (page exists as of PR #9 but is blank; needs content)
