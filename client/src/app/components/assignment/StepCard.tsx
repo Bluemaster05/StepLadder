@@ -2,6 +2,8 @@
 
 import type { ReactNode } from 'react';
 import { getStepSubmissionTypeName, type StepDisplayItem } from './types';
+import EditIcon from '@mui/icons-material/Edit';
+import EditOffIcon from '@mui/icons-material/EditOff';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface StepCardProps {
@@ -200,21 +202,11 @@ export function StepEditButton({ step, isEditing = false, onEdit }: StepEditButt
       aria-label={`${isEditing ? 'Cancel editing' : 'Edit'} ${step.title || `Step ${step.order}`}`}
       title={isEditing ? 'Exit editing this step' : 'Edit step details'}
     >
-      <svg
-        width="15"
-        height="15"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-      </svg>
-      <span>{isEditing ? 'Exit Editing' : 'Edit'}</span>
+      {isEditing ? (
+        <EditOffIcon sx={{ fontSize: 18 }} />
+      ) : (
+        <EditIcon sx={{ fontSize: 18 }} />
+      )}
     </button>
   );
 }

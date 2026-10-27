@@ -520,7 +520,39 @@
   cursor: not-allowed;
 }
 
-.editIconButton {
+.publishIconButton {
+  background: none;
+  border: none;
+  color: var(--color-subtext);
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 0;
+  transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+.publishIconButton:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.publishIconButtonPublished {
+  color: var(--color-accent);
+}
+
+.publishIconButtonPublished:hover:not(:disabled) {
+  color: var(--color-accent);
+  opacity: 0.8;
+}
+
+.publishIconButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.editIconButton,
+.actionIconButton {
   background: none;
   border: none;
   color: var(--color-subtext);
@@ -533,7 +565,8 @@
   transition: color 0.15s ease;
 }
 
-.editIconButton:hover {
+.editIconButton:hover,
+.actionIconButton:hover {
   color: var(--color-text);
 }
 

@@ -2,9 +2,14 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { TeacherAssignmentItem, TeacherCourseStats } from './types';
 import { ConfirmPublishModal } from '../assignment/ConfirmPublishModal';
 import { AddAssignmentLink } from './AddAssignmentLink';
+import LeaderboardIcon from '@mui/icons-material/Leaderboard';
+import PublishedWithChangesIcon from '@mui/icons-material/PublishedWithChanges';
+import UnpublishedIcon from '@mui/icons-material/Unpublished';
+import EditIcon from '@mui/icons-material/Edit';
 import styles from '@/app/(app)/courses/[id]/course.module.css';
 
 export interface TeacherCourseViewProps {
@@ -36,6 +41,7 @@ export function TeacherCourseView({
   onOpenCreate,
   onOpenEdit,
 }: TeacherCourseViewProps) {
+  const router = useRouter();
   const [confirmAssignment, setConfirmAssignment] = React.useState<TeacherAssignmentItem | null>(null);
 
   return (
@@ -110,8 +116,24 @@ export function TeacherCourseView({
               <div className={styles.assignmentActions}>
                 <button
                   type="button"
-                  className={`${styles.publishBtn} ${
-                    assignment.visableToStudents ? styles.publishBtnPublished : ''
+                  className={styles.actionIconButton}
+                  aria-label={`Progress overview for ${assignment.title}`}
+                  title="Progress overview"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    router.push(
+                      `/teacher/courses/${courseId}/assignments/${assignment.id}/progress-overview`
+                    );
+                  }}
+                >
+                  <LeaderboardIcon sx={{ fontSize: 20 }} />
+                </button>
+
+                <button
+                  type="button"
+                  className={`${styles.publishIconButton} ${
+                    assignment.visableToStudents ? styles.publishIconButtonPublished : ''
                   }`}
                   onClick={(e) => {
                     if (assignment.visableToStudents) {
@@ -123,49 +145,24 @@ export function TeacherCourseView({
                     }
                   }}
                   disabled={publishingAssignmentId === assignment.id}
-                  title={
+                  aria-label={
                     assignment.visableToStudents
+                      ? `Unpublish ${assignment.title}`
+                      : `Publish ${assignment.title}`
+                  }
+                  title={
+                    publishingAssignmentId === assignment.id
+                      ? 'Updating status...'
+                      : assignment.visableToStudents
                       ? 'Assignment is published to students (click to unpublish)'
                       : 'Assignment is not published (click to publish)'
                   }
                 >
                   {assignment.visableToStudents ? (
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
+                    <PublishedWithChangesIcon sx={{ fontSize: 20 }} />
                   ) : (
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="12" cy="12" r="10" />
-                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
-                    </svg>
+                    <UnpublishedIcon sx={{ fontSize: 20 }} />
                   )}
-                  <span>
-                    {publishingAssignmentId === assignment.id
-                      ? 'Updating...'
-                      : assignment.visableToStudents
-                      ? 'Published'
-                      : 'Not Published'}
-                  </span>
                 </button>
 
                 <button
@@ -179,19 +176,7 @@ export function TeacherCourseView({
                   }}
                   title="Modify assignment"
                 >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                  </svg>
+                  <EditIcon sx={{ fontSize: 20 }} />
                 </button>
               </div>
             </Link>
