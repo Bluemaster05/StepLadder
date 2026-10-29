@@ -3,6 +3,11 @@
 import { useState, type ChangeEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
+import { styled } from '@mui/material/styles';
+import Badge, { badgeClasses } from '@mui/material/Badge';
+import EditNoteIcon from '@mui/icons-material/EditNote';
+import DirectionsRunIcon from '@mui/icons-material/DirectionsRun';
+import LeaderboardIcon from '@mui/icons-material/Leaderboard';
 import { AssignmentHeader } from './AssignmentHeader';
 import { ConfirmDeleteStepModal } from './ConfirmDeleteStepModal';
 import {
@@ -22,6 +27,13 @@ import {
   type StepEditDraft,
 } from './types';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
+
+const CartBadge = styled(Badge)`
+  & .${badgeClasses.badge} {
+    top: -12px;
+    right: -6px;
+  }
+`;
 
 export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   // Publishing
@@ -51,6 +63,9 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
 
   /** Link to this assignment's unified grader page. */
   graderHref?: string;
+
+  /** Number of step submissions that require grading. */
+  needsGradingCount?: number;
 
   /** Link to this assignment's grading runs, if there is one. */
   gradingRunsHref?: string;
@@ -91,6 +106,7 @@ export function TeacherAssignmentView({
   onOpenCreateStep,
   createStepModal,
   graderHref,
+  needsGradingCount = 0,
   gradingRunsHref,
   gradeOverviewHref,
   progressOverviewHref,
@@ -125,31 +141,51 @@ export function TeacherAssignmentView({
       <AssignmentHeader
         title={assignment?.title ?? 'Assignment'}
         controls={
-          <>
+          <div className={styles.teacherControls}>
             {graderHref && (
               <Link
                 href={graderHref}
-                className={styles.gradingRunsLink}
-                title="Grade assignment submissions"
+                className={styles.actionIconButton}
+                title={
+                  needsGradingCount > 0
+                    ? `Grader (${needsGradingCount} require grading)`
+                    : 'Grader'
+                }
+                aria-label={
+                  needsGradingCount > 0
+                    ? `Grader, ${needsGradingCount} require grading`
+                    : 'Grader'
+                }
               >
-                Grader
+                <EditNoteIcon sx={{ fontSize: 20 }} />
+                <CartBadge
+                  badgeContent={needsGradingCount}
+                  color="primary"
+                  overlap="circular"
+                />
               </Link>
             )}
             {gradingRunsHref && (
-              <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
-                Grading runs
+              <Link
+                href={gradingRunsHref}
+                className={styles.actionIconButton}
+                title="Grading runs"
+                aria-label="Grading runs"
+              >
+                <DirectionsRunIcon sx={{ fontSize: 20 }} />
               </Link>
             )}
             {effectiveProgressOverviewHref && (
               <Link
                 href={effectiveProgressOverviewHref}
-                className={styles.gradingRunsLink}
-                title="View student progress overview"
+                className={styles.actionIconButton}
+                title="Progress overview"
+                aria-label="Progress overview"
               >
-                Progress Overview
+                <LeaderboardIcon sx={{ fontSize: 20 }} />
               </Link>
             )}
-          </>
+          </div>
         }
       />
 

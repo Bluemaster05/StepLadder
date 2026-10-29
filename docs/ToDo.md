@@ -27,7 +27,7 @@
 - ✅ centeralized page for all steps needing grading
 - submitting step for grading behavior weird
 - ROUND EGDES switch!
-- maybe switch the buttons at the top in assignment to be icons & then we can have notification bubbles next to them (e.g. grading needed num)
+- ✅ maybe switch the buttons at the top in assignment to be icons & then we can have notification bubbles next to them (e.g. grading needed num)
 - ✅ add a progress overview link to the course dashboard main page (next to the assignments) and change the published status to a icon
 - viewing attempts in grading overview - should be most recent at the top
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.."

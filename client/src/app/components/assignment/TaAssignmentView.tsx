@@ -1,6 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { styled } from '@mui/material/styles';
+import Badge, { badgeClasses } from '@mui/material/Badge';
+import EditNoteIcon from '@mui/icons-material/EditNote';
+import DirectionsRunIcon from '@mui/icons-material/DirectionsRun';
+import LeaderboardIcon from '@mui/icons-material/Leaderboard';
 import { AssignmentHeader } from './AssignmentHeader';
 import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsListParts';
 import { StepCard, StepGradeButton } from './StepCard';
@@ -13,10 +18,20 @@ import {
 } from './types';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
+const CartBadge = styled(Badge)`
+  & .${badgeClasses.badge} {
+    top: -12px;
+    right: -6px;
+  }
+`;
+
 export interface TaAssignmentViewProps extends BaseAssignmentViewProps {
   onGradeStep?: (step: StepDisplayItem) => void;
   /** Link to this assignment's unified grader page. */
   graderHref?: string;
+
+  /** Number of step submissions that require grading. */
+  needsGradingCount?: number;
   /** Link to this assignment's grading runs, if there is one. */
   gradingRunsHref?: string;
   /** Link to this assignment's progress overview page. */
@@ -33,6 +48,7 @@ export function TaAssignmentView({
   submission,
   onGradeStep: _onGradeStep,
   graderHref,
+  needsGradingCount = 0,
   gradingRunsHref,
   gradeOverviewHref,
   progressOverviewHref,
@@ -48,24 +64,44 @@ export function TaAssignmentView({
             {graderHref && (
               <Link
                 href={graderHref}
-                className={styles.gradingRunsLink}
-                title="Grade assignment submissions"
+                className={styles.actionIconButton}
+                title={
+                  needsGradingCount > 0
+                    ? `Grader (${needsGradingCount} require grading)`
+                    : 'Grader'
+                }
+                aria-label={
+                  needsGradingCount > 0
+                    ? `Grader, ${needsGradingCount} require grading`
+                    : 'Grader'
+                }
               >
-                Grader
+                <EditNoteIcon sx={{ fontSize: 20 }} />
+                <CartBadge
+                  badgeContent={needsGradingCount}
+                  color="primary"
+                  overlap="circular"
+                />
               </Link>
             )}
             {gradingRunsHref && (
-              <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
-                Grading runs
+              <Link
+                href={gradingRunsHref}
+                className={styles.actionIconButton}
+                title="Grading runs"
+                aria-label="Grading runs"
+              >
+                <DirectionsRunIcon sx={{ fontSize: 20 }} />
               </Link>
             )}
             {effectiveProgressOverviewHref && (
               <Link
                 href={effectiveProgressOverviewHref}
-                className={styles.gradingRunsLink}
-                title="View student progress overview"
+                className={styles.actionIconButton}
+                title="Progress overview"
+                aria-label="Progress overview"
               >
-                Progress Overview
+                <LeaderboardIcon sx={{ fontSize: 20 }} />
               </Link>
             )}
           </div>

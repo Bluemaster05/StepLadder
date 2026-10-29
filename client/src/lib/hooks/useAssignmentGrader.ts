@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySubmissionGraded } from '@/lib/submissionEvents';
+
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   getSubmissions,
@@ -186,6 +188,7 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
         });
 
         if (res.success && res.data) {
+          notifySubmissionGraded(subId);
           const updatedSub = res.data;
           setSubmissions((prev) =>
             prev.map((s) => {

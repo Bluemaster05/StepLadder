@@ -8,6 +8,7 @@ import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
 import { useStepEditing } from '@/lib/hooks/useStepEditing';
 import { CreateStepModalContainer } from './CreateStepModalContainer';
+import { useAssignmentNeedsGrading } from '@/lib/hooks/useAssignmentNeedsGrading';
 import { TeacherAssignmentView, type StepDisplayItem } from '@/app/components/assignment';
 
 function TeacherAssignmentPageContent() {
@@ -29,6 +30,7 @@ function TeacherAssignmentPageContent() {
 
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
   const editing = useStepEditing(steps, setSteps, expandStep);
+  const needsGradingCount = useAssignmentNeedsGrading(steps.map((s) => s.id));
 
   // Create Step Modal State
   const [isCreateStepModalOpen, setIsCreateStepModalOpen] = useState(false);
@@ -79,6 +81,7 @@ function TeacherAssignmentPageContent() {
       submission={submission}
       onGradeStep={handleGradeStep}
       graderHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
+      needsGradingCount={needsGradingCount}
       gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
       progressOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
       gradeOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}

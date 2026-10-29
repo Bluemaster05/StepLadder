@@ -1,5 +1,7 @@
 "use client";
 
+import { notifySubmissionGraded } from "@/lib/submissionEvents";
+
 import { useEffect, useState, useMemo, useCallback } from "react";
 import {
   getSubmissions,
@@ -168,6 +170,7 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
       });
 
       if (res.success && res.data) {
+        notifySubmissionGraded(subId);
         const updatedSub = res.data;
         // Update local submissions list
         setSubmissions((prev) =>
@@ -224,6 +227,7 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
     try {
       const res = await checkoffSubmission(subId, { approve: true });
       if (res.success && res.data) {
+      notifySubmissionGraded(subId);
         setSubmissions((prev) =>
           prev.map((s) =>
             s.id === subId
