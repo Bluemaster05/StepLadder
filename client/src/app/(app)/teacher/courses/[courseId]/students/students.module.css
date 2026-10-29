@@ -435,6 +435,23 @@
   color: var(--color-subtext);
 }
 
+.menuItemDanger {
+  color: var(--color-grading-error, #B8436A);
+}
+
+.menuItemDanger:hover {
+  background-color: rgba(184, 67, 106, 0.1);
+  color: var(--color-grading-error, #B8436A);
+}
+
+.menuItemDanger .menuItemIcon {
+  color: var(--color-grading-error, #B8436A);
+}
+
+.menuItemDanger:hover .menuItemIcon {
+  color: var(--color-grading-error, #B8436A);
+}
+
 /* Empty & Loading States */
 .noStudentsMessage {
   padding: 60px 16px;

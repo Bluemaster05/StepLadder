@@ -310,6 +310,42 @@ export class CoursesController {
     );
   }
 
+  @Delete('member/:memberId')
+  @Roles(Role.TEACHER)
+  @ApiOperation({ summary: 'Remove a member from a course' })
+  @ApiParam({
+    name: 'memberId',
+    description: 'The ID of the course membership',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'The member has been successfully removed from the course.',
+    type: MembershipResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description:
+      'Unauthorized. Authentication is required to remove a member from the course.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only teachers can remove members from the course.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified member does not exist.',
+    type: ErrorResponseDto,
+  })
+  async removeMember(
+    @Param('memberId', ParseIntPipe) memberId: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return await this.coursesService.removeMember(memberId, user);
+  }
+
   @Roles(Role.TEACHER)
   @Get('member/:membershipId')
   @ApiOperation({ summary: 'Get a member of a course by membership ID' })

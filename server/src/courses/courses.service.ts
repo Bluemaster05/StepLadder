@@ -228,6 +228,12 @@ export class CoursesService {
     return membership;
   }
 
+  async removeMember(membershipId: number, user: JwtPayload) {
+    const membership = await this.findOneMember(membershipId, user);
+    await this.em.remove(membership).flush();
+    return membership;
+  }
+
   async findAllInvites(id: number, user: JwtPayload) {
     const { role } = await this.findCourseEntity(id, user);
     if (role !== CourseRole.TEACHER && role !== CourseRole.TEACHING_ASSISTANT) {

@@ -541,6 +541,19 @@ describe('CoursesService', () => {
       expect(result.role).toBe(CourseMembershipRole.TEACHING_ASSISTANT);
       expect(em.flush).toHaveBeenCalled();
     });
+  });
+
+  describe('removeMember', () => {
+    it('removes the membership and flushes', async () => {
+      const membership = makeMembership(CourseMembershipRole.STUDENT);
+      em.findOne
+        .mockResolvedValueOnce(membership)
+        .mockResolvedValueOnce(makeCourse());
+      const result = await service.removeMember(40, teacher);
+      expect(result).toBe(membership);
+      expect(em.remove).toHaveBeenCalledWith(membership);
+      expect(em.flush).toHaveBeenCalled();
+    });
   });
 
   describe('update', () => {

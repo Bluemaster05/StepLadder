@@ -9,6 +9,7 @@ import type {
   StudentRoleFilter,
 } from "./types";
 import { AddStudentLink } from "./AddStudentLink";
+import { ConfirmRemoveStudentModal } from "./ConfirmRemoveStudentModal";
 import styles from "@/app/(app)/teacher/courses/[courseId]/students/students.module.css";
 
 export interface TeacherStudentsViewProps {
@@ -20,6 +21,9 @@ export interface TeacherStudentsViewProps {
   loading: boolean;
   onOpenAddStudents?: () => void;
   onToggleTaRole?: (student: StudentMemberItem) => void;
+  onRemoveStudent?: (student: StudentMemberItem) => Promise<boolean | void> | void;
+  isRemoving?: boolean;
+  removeError?: string | null;
   /** Emails invited before they had an account; shown under the members as pending */
   invites?: PendingInviteItem[];
   onCancelInvite?: (invite: PendingInviteItem) => void;
@@ -44,6 +48,9 @@ export function TeacherStudentsView({
   loading,
   onOpenAddStudents,
   onToggleTaRole,
+  onRemoveStudent,
+  isRemoving = false,
+  removeError = null,
   invites = [],
   onCancelInvite,
   errorMessage,
@@ -60,6 +67,29 @@ export function TeacherStudentsView({
   const [activeMenuStudentId, setActiveMenuStudentId] = useState<number | null>(null);
   const [activeMenuInviteId, setActiveMenuInviteId] = useState<number | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+
+  // Confirm remove student modal state
+  const [studentPendingRemove, setStudentPendingRemove] = useState<StudentMemberItem | null>(null);
+
+  const handleOpenRemoveConfirm = (student: StudentMemberItem) => {
+    setActiveMenuStudentId(null);
+    setMenuPosition(null);
+    setStudentPendingRemove(student);
+  };
+
+  const handleCloseRemoveConfirm = () => {
+    if (!isRemoving) {
+      setStudentPendingRemove(null);
+    }
+  };
+
+  const handleConfirmRemove = async () => {
+    if (!studentPendingRemove || !onRemoveStudent) return;
+    const result = await onRemoveStudent(studentPendingRemove);
+    if (result !== false) {
+      setStudentPendingRemove(null);
+    }
+  };
 
   // Close 3-dot menu when clicking outside
   useEffect(() => {
@@ -332,7 +362,7 @@ export function TeacherStudentsView({
                   </div>
 
                   {/* 3-Dot Options Button (only for teachers) */}
-                  {rolePrefix === "teacher" && onToggleTaRole && (
+                  {rolePrefix === "teacher" && (onToggleTaRole || onRemoveStudent) && (
                     <button
                       type="button"
                       className={styles.menuButton}
@@ -479,6 +509,31 @@ export function TeacherStudentsView({
               {activeStudent.role === "ta" ? "Make student" : "Give TA role"}
             </span>
           </button>
+          {onRemoveStudent && (
+            <button
+              type="button"
+              className={`${styles.menuItem} ${styles.menuItemDanger}`}
+              onClick={() => handleOpenRemoveConfirm(activeStudent)}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={styles.menuItemIcon}
+              >
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="8.5" cy="7" r="4" />
+                <line x1="18" y1="8" x2="23" y2="13" />
+                <line x1="23" y1="8" x2="18" y2="13" />
+              </svg>
+              <span>Remove from course</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -519,6 +574,17 @@ export function TeacherStudentsView({
           </button>
         </div>
       )}
+
+      {/* Confirm Remove Student Modal */}
+      <ConfirmRemoveStudentModal
+        isOpen={studentPendingRemove !== null}
+        studentName={studentPendingRemove?.name}
+        studentEmail={studentPendingRemove?.email}
+        isRemoving={isRemoving}
+        error={removeError}
+        onConfirm={handleConfirmRemove}
+        onClose={handleCloseRemoveConfirm}
+      />
 
       {/* Add Students Modal */}
       {addStudentsModal}

@@ -31,7 +31,8 @@
 - ✅ add a progress overview link to the course dashboard main page (next to the assignments) and change the published status to a icon
 - viewing attempts in grading overview - should be most recent at the top
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.."
-- no endpoint for removing student from course? (still none as of 10/26. The Users page tells admins to remove a student from their courses before changing their role, so this blocks that too)
+- ✅ no endpoint for removing student from course? (still none as of 10/26. The Users page tells admins to remove a student from their courses before changing their role, so this blocks that too)
+- the student info popup inside view students page should open top left instead of bottom bc the last students get cut off by screen
 - platform admin dashboard (page exists as of PR #9 but is blank; needs content)
 - move line to be middle of text in assignment
 -- replace "create assignment box" to metrics card
