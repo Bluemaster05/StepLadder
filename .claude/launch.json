@@ -17,7 +17,8 @@
       "name": "server-npm",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "server", "run", "start:dev"],
-      "port": 4000
+      "port": 4000,
+      "autoPort": false
     },
     {
       "name": "client-npm",

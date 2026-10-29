@@ -8,7 +8,7 @@ async function main() {
   const app = await NestFactory.create(AppModule);
 
   const config = new DocumentBuilder()
-    .setTitle('LabSite Backend API')
+    .setTitle('StepLadder Backend API')
     .setDescription('Backend for Lab and Homework Platform')
     .setVersion('1.0')
     .addCookieAuth(

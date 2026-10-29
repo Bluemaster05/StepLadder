@@ -38,7 +38,7 @@ export function platformImageFor(image: ApprovedGraderImage): PlatformImage {
   const dockerfile = DOCKERFILES[image];
   const hash = createHash('sha256').update(dockerfile).digest('hex');
   const name = image.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
-  return { tag: `labsite-grader-${name}:${hash.slice(0, 12)}`, dockerfile };
+  return { tag: `stepladder-grader-${name}:${hash.slice(0, 12)}`, dockerfile };
 }
 
 function getStatusCode(err: unknown): number | undefined {
