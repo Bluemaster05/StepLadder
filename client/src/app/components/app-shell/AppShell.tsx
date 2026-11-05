@@ -125,7 +125,7 @@ export function AppShell({
           </button>
 
           <Link href={dashboardHref} className={styles.logo}>
-            LabSite
+            StepLadder
           </Link>
 
           {/* Breadcrumb Navigation per Section 5 */}

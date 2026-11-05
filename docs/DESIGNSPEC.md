@@ -1,4 +1,4 @@
-# LabSite — Design System Reference
+# StepLadder — Design System Reference
 These are hard rules, not suggestions — the agent should not invent colors, fonts, or spacing values that aren't listed here. If a needed value isn't defined below, the agent should ask rather than guess (see "Open questions" at the end).
 
 ---
@@ -129,7 +129,7 @@ If a route genuinely shouldn't have the shell (e.g. login/landing), put it in it
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ HEADER — LabSite logo · breadcrumb          60px tall          │
+│ HEADER — StepLadder logo · breadcrumb          60px tall          │
 ├───────────┬────────────────────────────────────────┬──────────┤
 │           │← 50px gap →  MAIN CONTENT               │          │
 │  SIDEBAR  │               Page Title                │  ← 125px │

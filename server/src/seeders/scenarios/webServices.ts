@@ -139,7 +139,7 @@ export async function seedWebServices(
     grading: CHECKOFF,
     criterion: MANUAL_CHECKOFF,
   });
-  const labSite = await b.step(lab, {
+  const staticSite = await b.step(lab, {
     points: 10,
     html: '<p>Upload your static site as a zip.</p>',
     submission: FileUpload,
@@ -239,7 +239,7 @@ export async function seedWebServices(
     gradedBy: dakota,
     gradedDaysAgo: 6,
   });
-  await b.manualAttempt(alice, labSite, {
+  await b.manualAttempt(alice, staticSite, {
     daysAgo: 1,
     file: 'manual/project-site',
   });

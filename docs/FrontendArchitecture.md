@@ -1,6 +1,6 @@
 # Frontend Architecture: Container / Presenter Pattern
 
-This document outlines the architectural standard for all frontend pages and views in LabSite.
+This document outlines the architectural standard for all frontend pages and views in StepLadder.
 
 ---
 

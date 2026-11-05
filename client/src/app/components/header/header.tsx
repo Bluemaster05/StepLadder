@@ -12,7 +12,7 @@ export default function Header({ variant = "default" }: HeaderProps) {
     <header className={`${styles.header} ${isTransparent ? styles.transparent : ""}`}>
       <div className={styles.container}>
         <Link href="/" className={styles.logo}>
-          LabSite
+          StepLadder
         </Link>
         {variant !== "auth" && (
           <nav className={styles.nav}>

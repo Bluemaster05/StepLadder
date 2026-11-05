@@ -4,8 +4,8 @@ import { ThemeScript } from "./ThemeScript";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LabSite",
-  description: "LabSite Learning Management System",
+  title: "StepLadder",
+  description: "StepLadder Learning Management System",
 };
 
 export default function RootLayout({

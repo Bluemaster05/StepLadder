@@ -16,7 +16,7 @@ type ProgressDone = (err: Error | null, output: unknown[]) => void;
 describe('platformImageFor', () => {
   it('tags the image by name and a hash of its Dockerfile', () => {
     const image = platformImageFor('node:20-bullseye');
-    expect(image.tag).toMatch(/^labsite-grader-node-20-bullseye:[0-9a-f]{12}$/);
+    expect(image.tag).toMatch(/^stepladder-grader-node-20-bullseye:[0-9a-f]{12}$/);
     expect(image.dockerfile).toContain('FROM node:20-bullseye');
     expect(image.dockerfile).toContain('strace');
   });
@@ -51,7 +51,7 @@ describe('buildError', () => {
 
 describe('ensurePlatformImage', () => {
   const image: PlatformImage = {
-    tag: 'labsite-grader-test:abc123',
+    tag: 'stepladder-grader-test:abc123',
     dockerfile: 'FROM scratch\n',
   };
   const inspect = vi.fn<() => Promise<unknown>>();
@@ -145,7 +145,7 @@ describe('ensurePlatformImage', () => {
       done(null, [{ error: 'apt-get failed' }]),
     );
     await expect(ensurePlatformImage(docker, image)).rejects.toThrow(
-      'Building grader image labsite-grader-test:abc123 failed: apt-get failed',
+      'Building grader image stepladder-grader-test:abc123 failed: apt-get failed',
     );
   });
 

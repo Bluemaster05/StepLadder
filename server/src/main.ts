@@ -34,8 +34,8 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
 
   const config = new DocumentBuilder()
-    .setTitle('LabSite Backend API')
-    .setDescription("Backend for Dakota's Lab and Homework Platform")
+    .setTitle('StepLadder Backend API')
+    .setDescription("Backend for the StepLadder assignment platform")
     .setVersion('1.0')
     .addCookieAuth(
       'access_token',
