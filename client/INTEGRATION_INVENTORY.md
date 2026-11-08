@@ -248,3 +248,130 @@ be exact.
    `AuthController_registerStudent`).
 7. **320px width:** "Log out" wraps to its own row. No overflow.
 8. **Reference links in CLAUDE.md** remain placeholders.
+
+---
+
+# Part 2: Student Dashboard
+
+Step 1 audit for `/student/dashboard`. Static read only: no source edits and no requests.
+Audited on `shinny-ui` at `09920f8`, against the two mockups (dark and light).
+
+## D1. Files in scope
+
+| File | Role | Shared with | Boundary |
+|---|---|---|---|
+| `src/app/(app)/student/dashboard/page.tsx` | Container | Student and TA accounts | Client |
+| `src/app/components/dashboard/DashboardView.tsx` | Presenter | **Teacher dashboard** | Inherits client |
+| `src/app/components/dashboard/types.ts` | Mappers, placeholders | Teacher dashboard | n/a |
+| `src/app/(app)/dashboard/dashboard.module.css` | Styles | **Teacher and admin dashboards** | n/a |
+| `src/app/(app)/layout.tsx` | Shell container | **Every signed-in page** | Client |
+| `src/app/components/app-shell/AppShell.tsx` | Sidebar, header | **Every signed-in page** | Client |
+| `src/app/(app)/layout.module.css` | Shell styles | **Every signed-in page** | n/a |
+| `src/app/components/ThemeToggle.tsx` | Theme switch | Landing header | Client |
+
+`DashboardLinesCanvas.tsx` has no importers. Nothing here uses tiptap.
+
+## D2. API calls when the page loads (all GET)
+
+| Method | Path | Params | Called from | Used for |
+|---|---|---|---|---|
+| GET | `/api/auth/profile` | none | `useAppShellData.ts:32` | Sidebar name, roles |
+| GET | `/api/auth/profile` | none | `useGreetingName.ts:22` | Greeting |
+| GET | `/api/courses` | none | `useAppShellData.ts:43` | Sidebar courses |
+| GET | `/api/courses` | none | `student/dashboard/page.tsx:37` | Course cards |
+| GET | `/api/assignments` | none | `student/dashboard/page.tsx:50` | "Continue working", first item only |
+| GET | `/api/submissions` | none | `student/dashboard/page.tsx:68` | "Recent submissions", first item only |
+
+All go through the existing client, which includes credentials and retries once after a token
+refresh on a 401. `/student` is limited to `STUDENT` accounts in `routeAccess.ts:21`.
+
+## D3. Interactive elements
+
+| Element | Location | Action | Endpoint | Confirmed by me |
+|---|---|---|---|---|
+| Course card | `DashboardView.tsx:64` | `/{role}/courses/{id}`; role can be student or TA | None directly | no |
+| "Continue working" card | `DashboardView.tsx:93` | Opens the assignment | None directly | no |
+| "Recent submissions" card | `DashboardView.tsx:130` | Opens an assignment; **hard-coded to course 1, assignment 1** | None directly | no |
+| Logo, breadcrumb, sidebar links | `AppShell.tsx` | Navigation, varies by role | None directly | no |
+| Courses expand button | `AppShell.tsx:398` | Local state | None | no |
+| Mobile menu, scrim | `AppShell.tsx:105,329` | Local state | None | no |
+| Theme toggle | `AppShell.tsx:451` | `data-theme`, `localStorage["theme"]` | None | no |
+| User button (change name) | `AppShell.tsx:455` | Opens `EditProfileModalContainer` | `PATCH /api/auth/profile` | no |
+| Log out button | `AppShell.tsx:468` | Logs out, goes to `/` | `POST /api/auth/logout` | no |
+
+Hooks that must survive: `courses-updated` and `profile-updated` window events,
+`aria-label` and `aria-expanded` on shell controls, and the staff-only links
+(`AppShell.tsx:69-88`). There are no forms on the page, no `data-testid`, and no analytics.
+`NEXT_PUBLIC_APP_VERSION` is read in `(app)/layout.tsx:33` and shown in the sidebar.
+
+## D4. Mockup compared with available data
+
+| Mockup element | Available today? | Notes |
+|---|---|---|
+| Greeting, date | Yes | `useGreetingName`, browser clock |
+| Course title, enrolled count, link | Yes | `/api/courses` |
+| Course code ("CS 101") | **Partly** | Only `sequence_number` (for example 465) or semester and year |
+| Teacher name | **No** | The response has only `teacher_id` |
+| Assignment title, course, due date | Yes | `/api/assignments`; `due_date` is optional and unsorted |
+| "In progress" / "Not started" | **Needs a call new to this page** | `GET /api/steps/progress/{assignmentId}`, once per assignment; the course page already does this |
+| Calendar, deadline markers | Yes | Browser dates plus `due_date` |
+| "On the ladder" | Yes | Same assignment list |
+| Feedback card | **Via progress call** | `/api/submissions` has no assignment title and no ordering; progress attempts have `feedbackHtml`, `gradedBy`, `submittedAt` |
+| Feedback quote | Yes, with care | `feedbackHtml` is HTML and must be sanitized or reduced to text |
+| "View all" | **No destination** | No all-assignments page exists |
+| Course icons | Decorative | No data behind them |
+
+## D5. Existing behavior that is wrong today
+
+- "Recent submissions" links to course 1, assignment 1 for every submission (`types.ts:120-122`).
+- "Assignment 1" placeholders appear while loading, and stay if there are no submissions.
+- "Continue working" always shows "Step 1" and 0% (`types.ts:98-99`).
+- Both panels use `data[0]` from unsorted responses, so neither is reliably current.
+
+## D6. Open questions
+
+1. Confirm the "no" rows in D3.
+2. Build a new `StudentDashboardView` and leave `DashboardView` for teachers? Recommended: yes.
+3. The shell serves every signed-in page. Restyle it for all roles now, keeping every link?
+   Recommended: yes.
+4. The mockup shows no Log out button or version. Put Log out and change name in a menu on the
+   user row's chevron, and keep the version in that menu? Recommended: yes.
+5. No teacher name or course prefix exists, and the backend is out of scope. Show the existing
+   sequence or term text and omit the teacher line? Recommended: yes.
+6. Approve `GET /api/steps/progress/{assignmentId}` per assignment on this page? Recommended: yes.
+7. "View all" has no destination. Link it to `/student/courses`? Recommended: yes.
+8. The mockups differ: "Continue Loops & logic →" against "Let's take your next step.", and
+   "Fresh feedback" against "Feedback". Recommended: the Continue link when there is a next
+   assignment, otherwise the sentence; "Feedback on" in both themes.
+9. Remove "Continue working" and "Recent submissions", which the mockup replaces, and use real
+   empty states? Recommended: yes.
+10. Which assignments appear in "Upcoming"? Recommended: unfinished ones, soonest due first, with
+    overdue items first using the site's existing overdue color, and undated ones last.
+11. May browser testing call the local backend with GET requests, signed in as a seeded student?
+    Recommended: yes, with no create, update, delete, or submit actions.
+
+## D7. Review decisions and result
+
+The user accepted the recommendations for questions 2 to 11. Question 1 was not answered, so
+the D3 rows stay "no"; their handlers and destinations were kept as they were.
+
+Built on `redesign/student-dashboard`:
+
+| Change | Detail |
+|---|---|
+| Student view | `StudentDashboardView.tsx`, `StudentDashboardCalendar.tsx`; `DashboardView` is unchanged for teachers |
+| Page calls | Adds `GET /api/steps/progress/{assignmentId}` per student-role assignment; removes `GET /api/submissions` |
+| Shell | Restyled for all roles; "Dashboard" is now "Overview" and "Courses" is now "My courses" |
+| Log out, change name | Moved into the account menu; same `onLogout` and `onEditProfile` callbacks |
+| App version | Moved into the account menu |
+| Theme toggle | New `segmented` display in the sidebar; same logic and storage |
+
+### Open items
+
+1. **Log out and Change name:** confirmed working by the user against the local backend.
+2. **Teacher, TA, and admin shells** were not opened in the browser.
+3. **Dark-mode text on tint** uses `--text` instead of lavender, because lavender on `--tint` is
+   4.45:1, just under AA. Icons stay lavender.
+4. **Lint:** `ThemeToggle.tsx:16` has an existing `set-state-in-effect` error, left as is because
+   CLAUDE.md freezes the toggle's logic.
+5. **Other pages** keep their old `--color-*` styling inside the new shell until they are redesigned.

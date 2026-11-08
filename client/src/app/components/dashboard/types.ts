@@ -1,6 +1,9 @@
 import type { CourseResponseDto } from "@/lib/api/courses.api";
 import type { AssignmentResponseDto } from "@/lib/api/assignments.api";
 import type { SubmissionResponseDto } from "@/lib/api/submissions.api";
+import type { StepProgressInfoDto } from "@/lib/api/steps.api";
+import { feedbackToPlainText } from "@/lib/sanitizeFeedback";
+import { formatUserName } from "@/lib/userName";
 
 export type DashboardRole = "student" | "ta" | "teacher";
 
@@ -99,6 +102,116 @@ export function toInProgressAssignment(
     progressPercent: 0,
     courseRole,
   };
+}
+
+export type StudentAssignmentStatus = "in-progress" | "not-started";
+
+export interface StudentCourse {
+  id: number;
+  title: string;
+  /** Sequence number, or the term when there is none */
+  label: string;
+  /** The term, when the label is the sequence number */
+  term: string;
+  role: DashboardRole;
+}
+
+export interface StudentAssignment {
+  id: number;
+  title: string;
+  courseId: number;
+  courseTitle: string;
+  courseRole: DashboardRole;
+  dueDate: string | null;
+  /** Null when the student's progress couldn't be loaded */
+  status: StudentAssignmentStatus | null;
+}
+
+export interface StudentFeedback {
+  assignmentId: number;
+  courseId: number;
+  courseRole: DashboardRole;
+  assignmentTitle: string;
+  graderName: string;
+  excerpt: string;
+  date: string;
+}
+
+export function toStudentCourse(course: CourseResponseDto): StudentCourse {
+  const term = course.semester && course.year ? `${course.semester} ${course.year}` : "";
+  const sequence = course.sequence_number ? `Sequence ${course.sequence_number}` : "";
+  return {
+    id: course.id,
+    title: course.title,
+    label: sequence || term,
+    term: sequence ? term : "",
+    role: toCourseItem(course).role,
+  };
+}
+
+/** Finished assignments return null: the dashboard only lists remaining work. */
+export function toStudentAssignment(
+  assignment: AssignmentResponseDto,
+  course: StudentCourse,
+  progress: StepProgressInfoDto | null
+): StudentAssignment | null {
+  if (progress?.isComplete) return null;
+
+  let status: StudentAssignmentStatus | null = null;
+  if (progress) {
+    const started = progress.steps.some((step) => step.isComplete || step.attemptsMade > 0);
+    status = started ? "in-progress" : "not-started";
+  }
+
+  return {
+    id: assignment.id,
+    title: assignment.title,
+    courseId: course.id,
+    courseTitle: course.title,
+    courseRole: course.role,
+    dueDate: assignment.due_date ?? null,
+    status,
+  };
+}
+
+/** Earliest due first, which puts overdue work on top; undated work goes last. */
+export function sortByDueDate(assignments: StudentAssignment[]): StudentAssignment[] {
+  const dueTime = (assignment: StudentAssignment) =>
+    assignment.dueDate ? new Date(assignment.dueDate).getTime() : Number.POSITIVE_INFINITY;
+  return [...assignments].sort((a, b) => dueTime(a) - dueTime(b));
+}
+
+/** The newest feedback across the given assignments, if there is any. */
+export function findLatestFeedback(
+  entries: { assignment: AssignmentResponseDto; course: StudentCourse; progress: StepProgressInfoDto | null }[]
+): StudentFeedback | null {
+  let latest: StudentFeedback | null = null;
+  let latestTime = Number.NEGATIVE_INFINITY;
+
+  for (const { assignment, course, progress } of entries) {
+    for (const step of progress?.steps ?? []) {
+      for (const attempt of step.attempts) {
+        if (!attempt.feedbackHtml) continue;
+        const date = attempt.gradingFinishedAt ?? attempt.submittedAt;
+        const time = new Date(date).getTime();
+        if (time <= latestTime) continue;
+        const excerpt = feedbackToPlainText(attempt.feedbackHtml);
+        if (!excerpt) continue;
+        latestTime = time;
+        latest = {
+          assignmentId: assignment.id,
+          courseId: course.id,
+          courseRole: course.role,
+          assignmentTitle: assignment.title,
+          graderName: attempt.gradedBy ? formatUserName(attempt.gradedBy) : "Autograder",
+          excerpt,
+          date,
+        };
+      }
+    }
+  }
+
+  return latest;
 }
 
 export function toRecentSubmission(

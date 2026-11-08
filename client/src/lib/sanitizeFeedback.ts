@@ -27,6 +27,14 @@ export function sanitizeInlineFeedback(feedback: string): string | null {
   return DOMPurify.sanitize(feedback, INLINE_FEEDBACK_CONFIG);
 }
 
+/** Feedback as a single line of plain text, for previews. Browser only. */
+export function feedbackToPlainText(feedback: string): string {
+  const clean = sanitizeInlineFeedback(feedback);
+  const text =
+    clean === null ? feedback : new DOMParser().parseFromString(clean, 'text/html').body.textContent ?? '';
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 /** An element HTML doesn't know, with no event handlers, such as <Integer>. */
 function isTextLikeTag(removed: (typeof DOMPurify.removed)[number]): boolean {
   if (!('element' in removed)) return false;

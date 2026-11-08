@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import styles from "./ThemeToggle.module.css";
 
-export default function ThemeToggle() {
+interface ThemeToggleProps {
+  /** Shows labeled Light and Dark segments instead of the compact switch. */
+  segmented?: boolean;
+}
+
+export default function ThemeToggle({ segmented = false }: ThemeToggleProps) {
   const [isDark, setIsDark] = useState(true);
   const [mounted, setMounted] = useState(false);
 
@@ -21,7 +26,33 @@ export default function ThemeToggle() {
   }
 
   if (!mounted) {
-    return <div className={styles.togglePlaceholder} />;
+    return <div className={segmented ? styles.segmentedPlaceholder : styles.togglePlaceholder} />;
+  }
+
+  if (segmented) {
+    return (
+      <button
+        type="button"
+        className={styles.segmented}
+        onClick={handleToggle}
+        aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
+        title={`Switch to ${isDark ? "light" : "dark"} mode`}
+      >
+        <span className={`${styles.segment} ${!isDark ? styles.segmentActive : ""}`}>
+          <svg className={styles.segmentIcon} width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+          Light
+        </span>
+        <span className={`${styles.segment} ${isDark ? styles.segmentActive : ""}`}>
+          <svg className={styles.segmentIcon} width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          Dark
+        </span>
+      </button>
+    );
   }
 
   return (
