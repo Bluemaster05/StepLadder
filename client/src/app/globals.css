@@ -71,6 +71,41 @@
   --color-log-warn: #E48A64;
 }
 
+/* StepLadder redesign palette. The --color-* tokens above stay until each page migrates. */
+:root {
+  --bg: #FAF7F2;
+  --surface: #FFFCF8;
+  --text: #14191E;
+  --text-muted: #625F5C;
+  --primary: #AB89F1;
+  --accent: #7351A8;
+  --tint: #EAE1F7;
+  --border: #D7D0C8;
+  --inset: #F0EBE4;
+  --on-primary: #14191E;
+  --hero-headline: #14191E;
+  --hero-line: #D7D0C8;
+  --hero-mark: #7351A8;
+  --auth-wordmark: #FFFFFF; /* auth pages stay dark until they are redesigned */
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #181D22;
+  --surface: #232A2F;
+  --text: #FAF7F2;
+  --text-muted: #B6BEC4;
+  --primary: #AB89F1;
+  --accent: #AB89F1;
+  --tint: #3A304A;
+  --border: #3B434A;
+  --inset: #14191E;
+  --hero-headline: #FFFFFF;
+  --hero-line: #FFFFFF;
+  --hero-mark: #AB89F1;
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
   padding: 0;
@@ -91,7 +126,7 @@ body {
 }
 
 .logo {
-  font-family: var(--font-logo), Roboto, cursive, sans-serif;
+  font-family: var(--font-wordmark), sans-serif;
 }
 
 a {

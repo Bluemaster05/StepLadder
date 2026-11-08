@@ -3,19 +3,13 @@
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  background-color: #ffffff;
-  color: #181d22;
-  border: 1px solid #d1d5db;
+  background-color: var(--inset);
+  color: var(--text);
+  border: 1px solid var(--border);
   border-radius: 4px;
   cursor: pointer;
   width: fit-content;
   transition: opacity 0.15s ease;
-}
-
-[data-theme='light'] .toggleWrapper {
-  background-color: #ffffff;
-  color: #272c31;
-  border-color: #bebab5;
 }
 
 .toggleWrapper:hover {
@@ -29,20 +23,20 @@
 .switchTrack {
   width: 28px;
   height: 16px;
-  background-color: #9ca3af;
+  background-color: var(--border);
   border-radius: 9999px;
   position: relative;
   transition: background-color 0.2s ease;
 }
 
 .switchTrack.dark {
-  background-color: #4b5563;
+  background-color: var(--primary);
 }
 
 .switchThumb {
   width: 12px;
   height: 12px;
-  background-color: #ffffff;
+  background-color: var(--surface);
   border-radius: 50%;
   position: absolute;
   top: 2px;
@@ -55,5 +49,6 @@
 }
 
 .togglePlaceholder {
+  width: 98px;
   height: 32px;
 }

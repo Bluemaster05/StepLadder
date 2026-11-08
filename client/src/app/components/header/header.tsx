@@ -1,29 +1,40 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import ThemeToggle from "../ThemeToggle";
+import PrimaryArrowLink from "./PrimaryArrowLink";
+import Wordmark from "./Wordmark";
 import styles from "./header.module.css";
 
 interface HeaderProps {
   variant?: "default" | "transparent" | "auth";
+  /** Replaces the log in and sign up links for signed-in visitors. */
+  signedInNav?: ReactNode;
 }
 
-export default function Header({ variant = "default" }: HeaderProps) {
-  const isTransparent = variant === "transparent" || variant === "auth";
+export default function Header({ variant = "default", signedInNav }: HeaderProps) {
+  const isAuth = variant === "auth";
 
   return (
-    <header className={`${styles.header} ${isTransparent ? styles.transparent : ""}`}>
+    <header className={`${styles.header} ${isAuth ? styles.auth : ""}`}>
       <div className={styles.container}>
-        <Link href="/" className={styles.logo}>
-          StepLadder
-        </Link>
-        {variant !== "auth" && (
-          <nav className={styles.nav}>
-            <Link href="/register" className={styles.createAccountBtn}>
-              Create account
-            </Link>
-            <Link href="/login" className={styles.loginLink}>
-              Log In
-            </Link>
-          </nav>
-        )}
+        <div className={styles.bar}>
+          <Link href="/" className={styles.logo}>
+            <Wordmark />
+          </Link>
+          {!isAuth && (
+            <nav className={styles.nav}>
+              <ThemeToggle />
+              {signedInNav ?? (
+                <>
+                  <Link href="/login" className={styles.navAction}>
+                    Log in
+                  </Link>
+                  <PrimaryArrowLink href="/register">Get started</PrimaryArrowLink>
+                </>
+              )}
+            </nav>
+          )}
+        </div>
       </div>
     </header>
   );

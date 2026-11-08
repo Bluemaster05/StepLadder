@@ -38,7 +38,7 @@
 }
 
 .logo {
-  font-family: var(--font-logo), Roboto, cursive, sans-serif;
+  font-family: var(--font-wordmark), sans-serif;
   font-size: 22px;
   font-weight: 400;
   color: var(--color-text);
