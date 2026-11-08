@@ -350,7 +350,7 @@ export function StepSubmissionArea({
                         ? 'Submitting...'
                         : step.gradingType?.type === 'CHECKOFF'
                         ? 'Request Checkoff'
-                        : 'Submit Rich Text'}
+                        : 'Submit step'}
                     </button>
                   </div>
                 ) : (
@@ -411,7 +411,7 @@ export function StepSubmissionArea({
                         ? 'Submitting...'
                         : step.gradingType?.type === 'CHECKOFF'
                         ? 'Request Checkoff'
-                        : 'Submit Plain Text'}
+                        : 'Submit step'}
                     </button>
                   </div>
                 ) : (
@@ -459,7 +459,7 @@ export function StepSubmissionArea({
                       <span>
                         {codeFiles[step.id]
                           ? codeFiles[step.id]!.name
-                          : 'Choose code file...'}
+                          : 'Choose a .zip file...'}
                       </span>
                     </span>
                   </label>
@@ -502,7 +502,7 @@ export function StepSubmissionArea({
                         ? 'Submitting...'
                         : step.gradingType?.type === 'CHECKOFF'
                         ? 'Request Checkoff'
-                        : 'Submit Solution'}
+                        : 'Submit step'}
                     </button>
                   </div>
                 )}

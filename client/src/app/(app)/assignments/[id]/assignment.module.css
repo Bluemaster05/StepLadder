@@ -85,7 +85,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  border-radius: 0;
+  border-radius: 8px;
   text-decoration: none;
   transition: color 0.15s ease;
 }
@@ -102,7 +102,7 @@
 .publicationBadge {
   background-color: var(--color-surface);
   border: 1px solid var(--color-hover-border);
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--color-subtext);
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
@@ -123,7 +123,7 @@
 .publishBtn {
   background-color: var(--color-surface);
   border: 1px solid var(--color-hover-border);
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--color-text);
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
@@ -160,7 +160,7 @@
 .editModeBtn {
   background: none;
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--color-subtext);
   padding: 4px;
   cursor: pointer;
@@ -177,7 +177,7 @@
 .gradingRunsLink {
   background-color: var(--color-surface);
   border: 1px solid var(--color-hover-border);
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--color-text);
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
@@ -237,7 +237,7 @@
   background: transparent;
   color: var(--color-subtext);
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 500;
@@ -259,7 +259,7 @@
   background-color: var(--color-accent);
   color: var(--color-text-on-accent);
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -285,7 +285,7 @@
   width: 100%;
   background-color: var(--color-surface);
   border: 1px dashed var(--color-hover-border);
-  border-radius: 0;
+  border-radius: 8px;
   padding: 16px 20px;
   display: flex;
   align-items: center;
@@ -313,7 +313,7 @@
 .stepCard {
   background-color: var(--color-surface);
   border: 1px solid transparent;
-  border-radius: 0;
+  border-radius: 8px;
   transition: border-color 0.15s ease;
   overflow: hidden;
 }
@@ -361,7 +361,7 @@
   text-align: left;
   cursor: pointer;
   font-family: inherit;
-  border-radius: 0;
+  border-radius: 8px;
 }
 
 .stepHeaderToggle:disabled {
@@ -438,7 +438,7 @@
 .stepGradeBtn {
   background-color: transparent;
   border: 1px solid var(--color-hover-border);
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--color-subtext);
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
@@ -460,7 +460,7 @@
 .editStepBtn {
   background: none;
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--color-subtext);
   padding: 4px;
   cursor: pointer;
@@ -588,7 +588,7 @@
 .editInput {
   background-color: var(--color-bg);
   border: 1px solid var(--color-header-line);
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--color-text);
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
@@ -622,7 +622,7 @@
 .editTextarea {
   background-color: var(--color-bg);
   border: 1px solid var(--color-header-line);
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--color-text);
   font-family: var(--font-code);
   font-size: 13px;
@@ -649,9 +649,9 @@
 
 .deleteStepBtn {
   background-color: transparent;
-  color: var(--color-grading-error, #E1779A);
+  color: var(--color-grading-error);
   border: 1px solid rgba(225, 119, 154, 0.4);
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 500;
@@ -665,8 +665,8 @@
 
 .deleteStepBtn:hover:not(:disabled) {
   background-color: rgba(225, 119, 154, 0.12);
-  border-color: var(--color-grading-error, #E1779A);
-  color: var(--color-grading-error, #E1779A);
+  border-color: var(--color-grading-error);
+  color: var(--color-grading-error);
 }
 
 .deleteStepBtn:disabled {
@@ -686,7 +686,7 @@
   background-color: var(--color-accent);
   color: var(--color-text-on-accent);
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -714,7 +714,7 @@
   background-color: transparent;
   color: var(--color-subtext);
   border: 1px solid var(--color-hover-border);
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 500;
@@ -736,7 +736,7 @@
   background-color: transparent;
   color: var(--color-subtext);
   border: 1px solid var(--color-hover-border);
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 500;
@@ -761,19 +761,19 @@
 
 .editErrorText,
 .editErrorAlert {
-  color: #E1779A;
+  color: var(--color-grading-error);
   font-size: 13px;
   margin-top: 4px;
 }
 
 /* Instructions container */
 .instructionsContainer {
-  background-color: #ECE9E5;
+  background-color: var(--color-surface);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 0;
+  border-radius: 8px;
   min-height: 220px;
   padding: 24px;
-  color: #272C31;
+  color: var(--color-text);
   font-family: var(--font-body), 'Poppins', Roboto, sans-serif;
   font-size: 14px;
   line-height: 1.6;
@@ -793,11 +793,11 @@
 .instructionsContainer :global(h6),
 .instructionsContainer :global(blockquote) {
   font-family: var(--font-body), 'Poppins', Roboto, sans-serif;
-  color: #272C31;
+  color: var(--color-text);
 }
 
 .instructionsPlaceholder {
-  color: #656A70;
+  color: var(--color-subtext);
   font-style: italic;
   display: flex;
   align-items: center;
@@ -813,9 +813,9 @@
 }
 
 .uploadCodeBox {
-  background-color: #ECE9E5;
+  background-color: var(--color-surface);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 0;
+  border-radius: 8px;
   width: 320px;
   max-width: 100%;
   min-height: 140px;
@@ -831,7 +831,7 @@
   background-color: var(--color-accent);
   color: var(--color-text-on-accent);
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -854,19 +854,19 @@
 .noFileText {
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
-  color: #656A70;
+  color: var(--color-subtext);
 }
 
 .fileChosen {
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
-  color: #272C31;
+  color: var(--color-text);
   display: flex;
   align-items: center;
   gap: 6px;
-  background-color: #FFFFFF;
+  background-color: var(--color-bg);
   padding: 4px 10px;
-  border: 1px solid #BEBAB5;
+  border: 1px solid var(--color-header-line);
 }
 
 .fileName {
@@ -879,7 +879,7 @@
 .clearFileBtn {
   background: none;
   border: none;
-  color: #656A70;
+  color: var(--color-subtext);
   cursor: pointer;
   padding: 0;
   display: flex;
@@ -887,7 +887,7 @@
 }
 
 .clearFileBtn:hover {
-  color: #272C31;
+  color: var(--color-text);
 }
 
 /* Submission bottom section */
@@ -908,7 +908,7 @@
   background-color: var(--color-accent);
   color: var(--color-text-on-accent);
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 14px;
   font-weight: 600;
@@ -934,7 +934,7 @@
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   padding: 8px 14px;
-  border-radius: 0;
+  border-radius: 8px;
 }
 
 .feedbackSuccess {
@@ -945,7 +945,7 @@
 
 .feedbackError {
   background-color: rgba(225, 119, 154, 0.15);
-  border-left: 3px solid #E1779A;
+  border-left: 3px solid var(--color-grading-error);
   color: var(--color-text);
 }
 
@@ -979,7 +979,7 @@
   accent-color: var(--color-accent);
   width: 15px;
   height: 15px;
-  border-radius: 0;
+  border-radius: 8px;
   cursor: pointer;
 }
 
@@ -1006,7 +1006,7 @@
 .contentTypeBtn {
   background: transparent;
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
   font-weight: 500;
@@ -1053,7 +1053,7 @@
   background-color: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-hover-border);
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
   font-weight: 500;
@@ -1127,7 +1127,7 @@
 .submissionTypeTab {
   background: transparent;
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
   font-weight: 500;
@@ -1184,7 +1184,7 @@
   background-color: var(--color-accent);
   color: var(--color-text-on-accent);
   border: 1px solid var(--color-accent);
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -1232,7 +1232,7 @@
   background-color: var(--color-accent);
   color: var(--color-text-on-accent);
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -1280,7 +1280,7 @@
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   padding: 10px 14px;
-  border-radius: 0;
+  border-radius: 8px;
 }
 
 .feedbackAlertSuccess {
@@ -1291,7 +1291,7 @@
 
 .feedbackAlertError {
   background-color: rgba(225, 119, 154, 0.15);
-  border-left: 3px solid #E1779A;
+  border-left: 3px solid var(--color-grading-error);
   color: var(--color-text);
 }
 
@@ -1304,7 +1304,7 @@
   background-color: var(--color-bg);
   border: 1px solid var(--color-header-line);
   padding: 14px 18px;
-  border-radius: 0;
+  border-radius: 8px;
 }
 
 .fileInputGroup {
@@ -1327,7 +1327,7 @@
 .fileSelectButton {
   background-color: var(--color-surface);
   border: 1px solid var(--color-hover-border);
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--color-text);
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
@@ -1356,7 +1356,7 @@
   background-color: var(--color-accent);
   color: var(--color-text-on-accent);
   border: 1px solid var(--color-accent);
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -1475,15 +1475,15 @@
 }
 
 .statusDotInProgress {
-  background-color: #E07A5F;
+  background-color: var(--color-log-warn);
 }
 
 .statusDotSubmitted {
-  background-color: #3B82F6;
+  background-color: var(--color-grading-running);
 }
 
 .statusDotGraded {
-  background-color: #8B5CF6;
+  background-color: var(--color-accent);
 }
 
 .statusBadgeInProgress {
@@ -1499,7 +1499,7 @@
 }
 
 .statusDotError {
-  background-color: #E1779A;
+  background-color: var(--color-grading-error);
 }
 
 .statusBadgeError {
@@ -1547,13 +1547,13 @@
 }
 
 .statusDetailError {
-  color: #E1779A;
+  color: var(--color-grading-error);
   font-weight: 500;
 }
 
 /* The dark-theme pink is too light to read as text on the light surface */
 [data-theme='light'] .statusDetailError {
-  color: #B8436A;
+  color: var(--color-grading-error);
 }
 
 /* ================= Re-attempt Step Styles ================= */
@@ -1570,7 +1570,7 @@
   background-color: var(--color-accent);
   color: var(--color-text-on-accent);
   border: none;
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -1595,7 +1595,7 @@
   background: transparent;
   color: var(--color-subtext);
   border: 1px solid var(--color-header-line);
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   padding: 8px 16px;
@@ -1616,7 +1616,7 @@
   padding: 14px 18px;
   background-color: rgba(59, 130, 246, 0.08);
   border: 1px solid rgba(59, 130, 246, 0.25);
-  border-left: 3px solid #3B82F6;
+  border-left: 3px solid var(--color-grading-running);
   color: var(--color-text);
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
@@ -1650,7 +1650,7 @@
 }
 
 .attemptCardTable {
-  border: 1px solid #4A4E54;
+  border: 1px solid var(--color-header-line);
   border-radius: 6px;
   overflow: hidden;
   width: 290px;
@@ -1663,7 +1663,7 @@
 .attemptTableRow {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid #4A4E54;
+  border-bottom: 1px solid var(--color-header-line);
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
 }
@@ -1672,7 +1672,7 @@
   width: 110px;
   padding: 8px 12px;
   color: var(--color-subtext);
-  border-right: 1px solid #4A4E54;
+  border-right: 1px solid var(--color-header-line);
   flex-shrink: 0;
 }
 
@@ -1694,14 +1694,14 @@
   padding: 0;
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
-  color: #9CA3AF;
+  color: var(--color-subtext);
   text-decoration: underline;
   cursor: pointer;
   transition: color 0.15s ease;
 }
 
 .viewSubmissionLink:hover {
-  color: #FFFFFF;
+  color: var(--color-text);
 }
 
 /* ================= Modal Styles ================= */
@@ -1721,7 +1721,7 @@
 .submissionModalContainer {
   background-color: var(--color-bg);
   border: 1px solid var(--color-hover-border);
-  border-radius: 0;
+  border-radius: 8px;
   width: 100%;
   max-width: 640px;
   max-height: 85vh;
@@ -1852,4 +1852,144 @@
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 11px;
   color: var(--color-subtext);
-}
+}
+
+/* Redesign: the mockup's upload area and action buttons */
+.uploadRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  background-color: var(--color-surface);
+  border: 1px dashed var(--color-accent);
+  border-radius: 8px;
+}
+
+.fileInputGroup {
+  flex: 1;
+  min-width: 0;
+}
+
+.fileSelectButton {
+  background-color: transparent;
+  border: none;
+  color: var(--color-accent);
+  font-weight: 500;
+  padding: 0;
+}
+
+.fileSelectButton:hover {
+  background-color: transparent;
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.submitSolutionBtn,
+.checkoffRequestBtn,
+.continueBtn {
+  min-height: 42px;
+  padding: 0 18px;
+  background-color: var(--color-accent);
+  border: none;
+  border-radius: 8px;
+  color: var(--color-text-on-accent);
+  font-weight: 500;
+}
+
+.reattemptBtn,
+.cancelReattemptBtn {
+  min-height: 38px;
+  border-radius: 8px;
+}
+
+.attemptCardTable {
+  background-color: var(--color-surface);
+  border-color: var(--color-header-line);
+}
+
+.viewSubmissionLink {
+  color: var(--color-accent);
+}
+
+.viewSubmissionLink:hover {
+  color: var(--color-accent);
+}
+/* Redesign: matches the Create Course modal and maps older color names to the palette */
+.modalBackdrop {
+  --color-bg: var(--surface);
+  --color-surface: var(--inset);
+  --color-text: var(--text);
+  --color-subtext: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-text-on-accent: var(--surface);
+  --color-header-line: var(--border);
+  --color-hover-border: var(--border);
+  background-color: rgba(0, 0, 0, 0.55);
+  backdrop-filter: none;
+}
+
+.submissionModalContainer {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: none;
+  color: var(--text);
+}
+
+.submissionModalContainer :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.submissionModalContainer input:not([type="checkbox"]):not([type="radio"]),
+.submissionModalContainer select,
+.submissionModalContainer textarea {
+  border-radius: 8px;
+}
+
+.submissionModalTitle {
+  font-family: var(--font-heading), sans-serif;
+  font-size: clamp(22px, 2vw, 26px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.modalCloseButton {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.modalCloseButton:hover:not(:disabled) {
+  background-color: var(--inset);
+  color: var(--text);
+}
+
+/* Keeps the close button centered on the title: padding-top + (44px - 36px) / 2 */
+.submissionModalTitle {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-right: 44px;
+}
+
+.modalCloseButton {
+  top: 36px;
+}
+
+@media (max-width: 480px) {
+  .submissionModalContainer {
+    padding: 32px 20px;
+  }
+
+  .submissionModalTitle {
+    font-size: 20px;
+  }
+
+  .modalCloseButton {
+    right: 12px;
+  }
+}

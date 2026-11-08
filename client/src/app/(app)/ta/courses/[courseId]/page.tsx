@@ -9,10 +9,14 @@ import {
 } from '@/lib/api/assignments.api';
 import { getSubmissions } from '@/lib/api/submissions.api';
 import { getSteps } from '@/lib/api/steps.api';
+import { sortByDueDate } from '@/app/components/dashboard';
+import { useToday } from '@/lib/hooks/useToday';
 import {
   TaCourseView,
   formatDueDate,
-  formatSequenceSubtitle,
+  EMPTY_COURSE_LABELS,
+  toCourseHeaderLabels,
+  type CourseHeaderLabels,
   calculateCourseNeedsGradingCount,
   type TaAssignmentItem,
   type TaCourseStats,
@@ -21,9 +25,9 @@ import {
 export default function TaCoursePage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
+  const today = useToday();
 
-  const [courseTitle, setCourseTitle] = useState<string>('Course Title');
-  const [sequenceSubtitle, setSequenceSubtitle] = useState<string>('Sequence 465');
+  const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
   const [stats, setStats] = useState<TaCourseStats>({
     enrolledStudentsCount: 0,
     taCount: 0,
@@ -43,8 +47,7 @@ export default function TaCoursePage() {
       }));
 
       if (courseRes.success && courseRes.data) {
-        setCourseTitle(courseRes.data.title);
-        setSequenceSubtitle(formatSequenceSubtitle(courseRes.data));
+        setCourse(toCourseHeaderLabels(courseRes.data));
       } else {
         const allCoursesRes = await getCourses().catch(() => ({
           success: false,
@@ -53,8 +56,7 @@ export default function TaCoursePage() {
         if (allCoursesRes.success && allCoursesRes.data) {
           const found = allCoursesRes.data.find((c) => c.id === courseId);
           if (found) {
-            setCourseTitle(found.title);
-            setSequenceSubtitle(formatSequenceSubtitle(found));
+            setCourse(toCourseHeaderLabels(found));
           }
         }
       }
@@ -83,6 +85,7 @@ export default function TaCoursePage() {
               id: assignment.id,
               title: assignment.title,
               dueDateText: formatDueDate(assignment.due_date),
+              dueDate: assignment.due_date ?? null,
               visableToStudents: assignment.visableToStudents ?? false,
             })
           );
@@ -100,7 +103,7 @@ export default function TaCoursePage() {
       } catch {
         mappedAssignments = [];
       }
-      setAssignments(mappedAssignments);
+      setAssignments(sortByDueDate(mappedAssignments));
 
       // 4. Fetch Submissions (accurate needs-grading count for TA in this course)
       let ungradedCount = 0;
@@ -130,9 +133,9 @@ export default function TaCoursePage() {
   return (
     <TaCourseView
       courseId={courseId}
-      courseTitle={courseTitle}
-      sequenceSubtitle={sequenceSubtitle}
+      course={course}
       stats={stats}
+      today={today}
       assignments={assignments}
       loading={loading}
     />

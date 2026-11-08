@@ -27,6 +27,8 @@ export interface ShellCourse {
   term: string;
   /** Sorts terms in calendar order */
   termRank: number;
+  /** e.g. "Sequence 465 · Fall 2026", empty when the course has neither */
+  subtitle: string;
 }
 
 export interface CurrentAssignmentInfo {
@@ -73,6 +75,12 @@ export function toShellCourse(c: CourseResponseDto): ShellCourse {
     role: roleType,
     term: c.semester && c.year ? `${c.semester} ${c.year}` : "",
     termRank: c.semester && c.year ? c.year * 10 + SEMESTER_ORDER[c.semester] : 0,
+    subtitle: [
+      c.sequence_number ? `Sequence ${c.sequence_number}` : "",
+      c.semester && c.year ? `${c.semester} ${c.year}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
   };
 }
 

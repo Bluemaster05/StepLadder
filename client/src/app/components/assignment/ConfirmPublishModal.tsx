@@ -7,6 +7,8 @@ export interface ConfirmPublishModalProps {
   isOpen: boolean;
   assignmentTitle?: string;
   isPublishing?: boolean;
+  /** Asks to hide a published assignment instead of publishing one. */
+  isUnpublish?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -15,10 +17,12 @@ export function ConfirmPublishModal({
   isOpen,
   assignmentTitle,
   isPublishing = false,
+  isUnpublish = false,
   onConfirm,
   onClose,
 }: ConfirmPublishModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
+  const actionTitle = isUnpublish ? 'Unpublish Assignment' : 'Publish Assignment';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -48,7 +52,7 @@ export function ConfirmPublishModal({
       <div className={styles.modalContainer} ref={modalRef}>
         <div className={styles.modalHeader}>
           <h2 id="confirm-publish-title" className={styles.modalTitle}>
-            Publish Assignment
+            {actionTitle}
           </h2>
           <button
             type="button"
@@ -75,7 +79,7 @@ export function ConfirmPublishModal({
 
         <div className={styles.modalBody}>
           <p className={styles.modalText}>
-            Are you sure you want to publish{' '}
+            Are you sure you want to {isUnpublish ? 'unpublish' : 'publish'}{' '}
             {assignmentTitle ? (
               <span className={styles.assignmentTitleHighlight}>"{assignmentTitle}"</span>
             ) : (
@@ -84,7 +88,9 @@ export function ConfirmPublishModal({
             ?
           </p>
           <p className={styles.modalSubtext}>
-            Once published, this assignment and its unlocked steps will become visible to all enrolled students.
+            {isUnpublish
+              ? 'Once unpublished, this assignment and its steps will be hidden from enrolled students.'
+              : 'Once published, this assignment and its unlocked steps will become visible to all enrolled students.'}
           </p>
         </div>
 
@@ -103,7 +109,7 @@ export function ConfirmPublishModal({
             onClick={onConfirm}
             disabled={isPublishing}
           >
-            {isPublishing ? 'Publishing...' : 'Publish Assignment'}
+            {isPublishing ? (isUnpublish ? 'Unpublishing...' : 'Publishing...') : actionTitle}
           </button>
         </div>
       </div>

@@ -4,7 +4,7 @@
   width: 100%;
   border: 1px solid var(--color-header-line);
   background-color: var(--color-surface);
-  border-radius: 0;
+  border-radius: 8px;
   transition: border-color 0.15s ease;
 }
 
@@ -29,11 +29,11 @@
 
 /* Ensure crisp contrast in both themes */
 :global([data-theme='light']) .editorTextarea {
-  color: #181D22;
+  color: var(--color-text);
 }
 
 :global([data-theme='dark']) .editorTextarea {
-  color: #F8F4F4;
+  color: var(--color-text);
 }
 
 .editorTextarea::placeholder {
@@ -42,11 +42,11 @@
 }
 
 :global([data-theme='light']) .editorTextarea::placeholder {
-  color: #656A70;
+  color: var(--color-subtext);
 }
 
 :global([data-theme='dark']) .editorTextarea::placeholder {
-  color: #A2A2A2;
+  color: var(--color-subtext);
 }
 
 .editorTextarea:disabled {
@@ -67,11 +67,11 @@
 }
 
 :global([data-theme='light']) .editorFooter {
-  color: #656A70;
+  color: var(--color-subtext);
 }
 
 :global([data-theme='dark']) .editorFooter {
-  color: #A2A2A2;
+  color: var(--color-subtext);
 }
 
 .editorHint {
@@ -93,7 +93,7 @@
   width: 100%;
   border: 1px solid var(--color-header-line);
   background-color: var(--color-surface);
-  border-radius: 0;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -115,11 +115,11 @@
 }
 
 :global([data-theme='light']) .viewerBadge {
-  color: #656A70;
+  color: var(--color-subtext);
 }
 
 :global([data-theme='dark']) .viewerBadge {
-  color: #A2A2A2;
+  color: var(--color-subtext);
 }
 
 .copyBtn {
@@ -132,7 +132,7 @@
   color: var(--color-subtext);
   background: transparent;
   border: 1px solid var(--color-header-line);
-  border-radius: 0;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -155,11 +155,11 @@
 }
 
 :global([data-theme='light']) .viewerPre {
-  color: #181D22;
+  color: var(--color-text);
 }
 
 :global([data-theme='dark']) .viewerPre {
-  color: #F8F4F4;
+  color: var(--color-text);
 }
 
 .emptyFallback {

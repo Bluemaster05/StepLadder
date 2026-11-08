@@ -503,3 +503,280 @@ Built on `redesign/teacher-dashboard`:
 3. **The grading-run "running" state** and its progress bar were not seen; the seed has no active runs.
 4. **TA and admin-only shells** have not been opened in the browser.
 5. **"View all", "View assignments", "Assignments", "View students"** open the first course for now.
+
+---
+
+# Part 4: Assignment Views (Student, Teacher, TA)
+
+Step 1 audit for `/{student|teacher|ta}/courses/{courseId}/assignments/{assignmentId}`. Static read
+only: no source edits and no requests. Audited on `redesign/teacher-dashboard` at `f15b276`, against
+the student and teacher mockups (light only; dark comes from the palette tokens). There is no TA mockup.
+
+## A1. Files in scope
+
+| File | Role | Notes |
+|---|---|---|
+| `src/app/(app)/{student,teacher,ta}/courses/[courseId]/assignments/[assignmentId]/page.tsx` | Containers | Client, inside `Suspense` |
+| `.../teacher/.../[assignmentId]/CreateStepModalContainer.tsx` | Modal container | Teacher only |
+| `src/app/components/assignment/{Student,Teacher,Ta}AssignmentView.tsx` | Presenters | One per role |
+| `AssignmentHeader`, `StepsListParts`, `StepCard`, `StepInstructions` | Shared presenters | All roles |
+| `StepSubmissionArea.tsx` | Submission UI and status | All roles, including staff test submissions |
+| `StepEditForm`, `CreateStepModal`, `ConfirmDeleteStepModal` | Teacher editing | Contain the tiptap editor |
+| `PastSubmissionModal.tsx` | Attempt viewer | All roles |
+| `src/app/(app)/assignments/[id]/assignment.module.css` | Shared styles, 1854 lines | Every presenter above |
+| `src/app/components/rich-text/*`, `plain-text/*`, `html-viewer/*` | Editors, viewers | Also used by grading pages |
+| `AppShell.tsx` | Breadcrumb, sidebar, top bar | Mockups add top-right actions and course subtitles |
+
+## A2. API calls
+
+| Method | Path | Body or params | Called from | Roles |
+|---|---|---|---|---|
+| GET | `/api/assignments/{id}` | path | `useAssignmentSteps.ts:29` | All |
+| GET | `/api/steps` | `assignmentId` | `useAssignmentSteps.ts:30` | All |
+| GET | `/api/steps/progress/{assignmentId}` | path | `useAssignmentSteps.ts:31`, `useStepSubmissions.ts:47` | All |
+| GET | `/api/submissions/status` | `ids` | `useGradingStatusPolling` | All, while autograding |
+| POST | `/api/submissions` | Form data: `step_id`, `content`, optional `file` | `useStepSubmissions.ts:140,203,266` | All; **starts autograding jobs** |
+| POST | `/api/steps/{id}/complete` | path | `student/.../page.tsx:50` | Student |
+| GET | `/api/submissions` | none | `useAssignmentNeedsGrading.ts:29`, every 10 seconds | Teacher, TA |
+| PATCH | `/api/steps/{id}` | Step draft | `useStepEditing.ts:244` | Teacher |
+| DELETE | `/api/steps/{id}` | path | `useStepEditing.ts:332` | Teacher |
+| POST | `/api/steps` | Step form | `useCreateStepForm` | Teacher |
+| GET | `/api/grader-configs`, `/api/grader-configs/limits`, submission and grading types | none | Editing and create hooks | Teacher |
+
+## A3. Interactive elements
+
+| Element | Location | Action | Endpoint | Confirmed by me |
+|---|---|---|---|---|
+| Step header expand/collapse | `StepCard.tsx:46` | Local state; locked steps blocked for students | None | no |
+| Submit Rich Text / Plain Text / Solution, Request Checkoff | `StepSubmissionArea.tsx:334,397,491` | Submits an attempt | `POST /api/submissions` | no |
+| File chooser, clear file | `StepSubmissionArea.tsx:428,468` | Local; accepts `.zip` and checks `maxUploadMb` | None | no |
+| Re-attempt, Cancel | `StepSubmissionArea.tsx:244,326` | Local state | None | no |
+| Continue / Mark Complete | `StepSubmissionArea.tsx:189,606` | Completes a step | `POST /api/steps/{id}/complete` | no |
+| View submission | `StepSubmissionArea.tsx:583` | Opens `PastSubmissionModal` | None | no |
+| Grader, Grading runs, Progress overview links | `TeacherAssignmentView.tsx:145-186`, `TaAssignmentView.tsx:64-105` | Navigation, with needs-grading badge | None directly | no |
+| Add Step, Create First Step, add-step card | `StepsListParts.tsx` | Opens `CreateStepModal` | `POST /api/steps` | no |
+| Edit step, save, publish, draft, cancel, delete | `StepCard.tsx:195`, `StepEditForm.tsx` | Edits a step | `PATCH`, `DELETE /api/steps/{id}` | no |
+
+## A4. Tiptap and behavior to preserve
+
+- **Editor** (`RichTextEditor.tsx:72`): StarterKit (headings 1 to 3, links), Placeholder, TaskList,
+  TaskItem, Image with base64; `immediatelyRender: false`; `onUpdate` sends JSON and text.
+- **Viewer** (`RichTextViewer.tsx:58`): same content schema, read-only, `immediatelyRender: false`.
+- **Content format:** rich text submissions are `JSON.stringify` of the tiptap document.
+- **Keep:** autograding status pill and timers, polling, error reasons, attempts list, attempt limits,
+  minimum score notice, locked steps, HTML instructions (`HtmlViewer`), plain text editor, success and
+  error alerts, the 10-second needs-grading refresh, `assignment.module.css` for anything unchanged.
+- The page has no `data-testid`, env vars, or analytics of its own.
+
+## A5. Mockups compared with available data
+
+| Mockup element | Available today? | Source or gap |
+|---|---|---|
+| Course and assignment title | Yes | `assignment.course`, `assignment.title` |
+| Course code | **Partly** | Sequence or term only |
+| Step number, title, type, points | Yes | Step response |
+| Published badge | Yes, read-only | `visableToStudents`; publishing happens on the course page |
+| Student and step counts, total points | Yes | Steps, plus `GET /api/assignments/{id}/students` for the roster |
+| "44/48 submitted" per step | **Needs a new read** | `GET /api/submissions`, counted per step |
+| Progress overview counts | **Needs a new read** | `GET /api/assignments/{id}/students`: `isComplete`, `completedSteps` |
+| Grading runs panel | **Partly** | `GET /api/grading-runs` with `assignmentId` is per run; no "Run #014" batch number |
+| "Grade all steps" | **No such action** | `POST /api/grading-runs/rerun-latest` re-runs one step's latest submissions and starts jobs |
+| "Student preview" | **No such feature** | Teachers are blocked from `/student` pages by role |
+| "Edit assignment settings", hero pencil | Partly | The edit modal exists on the course page only |
+| Submission box type, file size | Yes | Submission type, `maxUploadMb` |
+| "Python file (.py)", ".py only" | **No** | Uploads are `.zip` only and types are generic |
+| Grading box | Partly | Grading type and points; no "Automated + teacher review" label |
+| Grading criteria rows | **No** | No rubric data exists |
+| Student progress, next step | Yes | Step progress |
+| "Draft saved", "Draft" status | **No** | Student drafts exist only in the open tab; `isDraft` is a teacher concept |
+| Due date | Yes | Shown in the browser's time zone; no "ET" is stored |
+| Instructor | **No** | `teacher_id` only |
+| Drag and drop upload | **No** | Click to choose only |
+
+## A6. Open questions
+
+1. Confirm the "no" rows in A3.
+2. Keep the three role views and the existing hooks, and rebuild the layout and styles around them?
+   Recommended: yes.
+3. Teachers and TAs can submit test attempts today, which the mockup does not show. Keep this in a
+   collapsed "Test this step" section? Recommended: yes.
+4. No rubric data or file-type detail exists. Remove "Grading criteria" and show the real submission
+   type, upload limit, grading type, and points? Recommended: yes.
+5. Approve one load of `GET /api/submissions`, `GET /api/assignments/{id}/students`, and
+   `GET /api/grading-runs` with `assignmentId` for teachers and TAs? Recommended: yes.
+6. "Grade all steps" has no matching action. Make it a link to the existing grader page, labeled
+   "Grade submissions" and keeping the needs-grading count? Recommended: yes.
+7. Leave out "Student preview", since it does not exist? Recommended: yes.
+8. For the Grading runs panel, group each step's recent runs with status and "N of M processed",
+   with no run number? Recommended: yes.
+9. Keep upload rules as they are (`.zip`, real size limit, click to choose), in the mockup's dashed
+   area? Recommended: yes.
+10. Use "Submit step" on every submit button except "Request checkoff"? Recommended: yes.
+11. Leave out "Draft saved" and "Draft", and show real statuses: Not started, In progress,
+    Submitted, Graded, Locked, Error? Recommended: yes.
+12. Keep everything in A4 that the mockup omits, restyled inside the step body? Recommended: yes.
+13. In Assignment details, omit Instructor and "ET", and use the browser's time zone?
+    Recommended: yes.
+14. For students, show points earned out of total, since the page shows that today? Recommended: yes.
+15. On assignment pages, use the breadcrumb "My courses / Course / Assignment" and show course
+    subtitles in the sidebar, as in the mockups? Recommended: yes.
+16. Show "Published" as a read-only badge, and reuse the course page's edit modal for the pencil
+    and "Edit assignment settings"? Recommended: yes.
+17. Give TAs the teacher layout, without create, edit, or delete? Recommended: yes.
+18. Restyle the step edit form, Create Step, Delete Step, and past-submission modals, and the
+    tiptap toolbar, with CSS only? Recommended: yes.
+19. May browser testing use GET requests, signed in as a seeded student, teacher, and TA, with you
+    trying a real submission and step create, edit, and delete? Recommended: yes.
+
+## A7. Review decisions and result
+
+The user accepted the recommendations for questions 2 to 19. Question 1 was not answered, so the
+A3 rows stay "no"; their handlers and destinations were kept, apart from the changes listed here.
+
+Built on `redesign/assignment-views`:
+
+| Change | Detail |
+|---|---|
+| Layout | New hero, step cards, and right-hand panels in `AssignmentPage.module.css`, `AssignmentRail.tsx`, `StaffStepBody.tsx` |
+| Page calls | Teacher and TA add `useAssignmentOverview`: one load each of `/api/assignments/{id}/students`, `/api/submissions`, `/api/grading-runs?assignmentId=` |
+| Unchanged | `useAssignmentSteps`, `useStepSubmissions`, `useStepEditing`, tiptap editor and viewer files, all API modules |
+| Button labels | "Submit Rich Text / Plain Text / Solution" are now "Submit step"; "Request Checkoff" is unchanged |
+| Staff links | Grader, Grading runs, and Progress overview moved from icons to the right-hand panels and top bar |
+| Staff test submission | Moved into a collapsed "Test this step" section |
+| Assignment settings | Reuses the course page's `CreateAssignmentModalContainer` in edit mode |
+| Removed dead code | `handleTogglePublish`, `handleGradeStep`, and `onToggleEditMode` wiring and `StepGradeButton`, none of which the views used |
+| Older styles | `--color-*` names are mapped to the palette inside the assignment page; hard-coded colors replaced and square corners rounded in the step, modal, and editor stylesheets |
+
+### Open items
+
+1. **Real actions:** confirmed working by the user against the local backend: submit a step,
+   re-attempt, continue, create, edit, and delete a step, and save assignment settings.
+2. **HTML instructions** still render on a white background in dark mode, because the existing
+   `HtmlViewer` shows teacher-authored HTML in its own frame.
+3. **The tiptap toolbar and plain text editor** stylesheets are shared with the grading pages, so
+   their rounded corners appear there too.
+4. **Lint:** existing errors remain at `StepSubmissionArea.tsx:164`, `ConfirmDeleteStepModal.tsx:106`,
+   and `ConfirmPublishModal.tsx:80`, on lines this work did not change.
+
+## A8. Modal restyle
+
+All 12 dialogs now share the Create Course modal's look through CSS only: Create Step, Delete Step,
+Publish, Past Submission, Create and Edit Assignment, Add Students, Remove Student, Create, Edit,
+and Delete User, and Logging Settings. Their fields, validation, and handlers are unchanged.
+
+### Test incident
+
+While looking for the Publish dialog, browser testing clicked the unpublish button for
+**REST API Basics** (assignment 2) as `dakota@example.com`. Unpublishing has no confirmation step,
+so it sent `PATCH /api/assignments/2`, which succeeded and made the assignment hidden from students
+in the local database. This was outside the GET-only testing agreement. With the user's approval,
+it was re-published through the app's Publish confirmation.
+
+### Browser check
+
+All 12 dialogs were opened in the browser and closed with Cancel or the X, after reading each trigger
+in the code. No form was submitted, and no requests other than GETs were sent during this check.
+Change Name, Past Submission, Add Students, Create User, Logging Settings, and Create Step were
+viewed in both themes. Delete User was viewed in light mode and at 375px.
+
+---
+
+# Part 5: Course Page (Student, Teacher, TA)
+
+Step 1 audit for `/{student|teacher|ta}/courses/{courseId}`. Static read only: no source edits and
+no requests. Audited on `redesign/assignment-views` with its uncommitted changes. There is no mockup.
+
+## C1. Files in scope
+
+| File | Role | Notes |
+|---|---|---|
+| `src/app/(app)/{student,teacher,ta}/courses/[courseId]/page.tsx` | Containers | Client |
+| `.../teacher/courses/[courseId]/CreateAssignmentModalContainer.tsx` | Modal container | Keep as is |
+| `src/app/components/course/{Student,Teacher,Ta}CourseView.tsx` | Presenters | One per role |
+| `src/app/components/course/AddAssignmentLink.tsx` | Add button | Teacher |
+| `src/app/components/course/types.ts` | Formatters, grading count | `calculateCourseNeedsGradingCount` is also used by the assignment hook |
+| `src/app/(app)/courses/[id]/course.module.css` | Styles, 697 lines | Course views and `AddAssignmentLink` only |
+
+Nothing here uses tiptap. There are no forms outside the modals, no `data-testid`, and no analytics.
+
+## C2. API calls when the page loads (all GET)
+
+| Method | Path | Called from | Roles | Used for |
+|---|---|---|---|---|
+| GET | `/api/assignments?courseId=` | Each `page.tsx` | All | Assignment list |
+| GET | `/api/steps/progress/{assignmentId}` | `student/.../page.tsx:44`, per assignment | Student | Progress, upcoming state |
+| GET | `/api/courses/{id}`, falling back to `/api/courses` | Teacher, TA `page.tsx` | Teacher, TA | Title, sequence |
+| GET | `/api/courses/{id}/member` | Teacher, TA `page.tsx` | Teacher, TA | Student and TA counts |
+| GET | `/api/steps?assignmentId=` | Teacher, TA `page.tsx`, per assignment | Teacher, TA | Needs-grading count |
+| GET | `/api/submissions` | Teacher, TA `page.tsx` | Teacher, TA | Needs-grading count |
+
+The student page never loads the course: its heading is the literal word "Assignments".
+
+## C3. Interactive elements
+
+| Element | Location | Action | Endpoint | Confirmed by me |
+|---|---|---|---|---|
+| Students card | `TeacherCourseView.tsx:61`, `TaCourseView.tsx:49` | `/{role}/courses/{id}/students` | None directly | no |
+| Needs grading card | `TeacherCourseView.tsx:90`, `TaCourseView.tsx:77` | `/courses/{id}/grader` | None directly | no |
+| Assignment card | All views | Opens the assignment for that role | None directly | no |
+| Progress overview icon | `TeacherCourseView.tsx:129` | Opens progress overview | None directly | no |
+| Publish icon, when unpublished | `TeacherCourseView.tsx:146` | Opens `ConfirmPublishModal` | `PATCH /api/assignments/{id}` after confirming | no |
+| Unpublish icon, when published | `TeacherCourseView.tsx:146` | **Unpublishes immediately, with no confirmation** | `PATCH /api/assignments/{id}` | no |
+| Edit icon | `TeacherCourseView.tsx:180` | Opens the edit modal | `PATCH /api/assignments/{id}` after saving | no |
+| Add Assignment, bottom add bar | `AddAssignmentLink.tsx`, `TeacherCourseView.tsx:199` | Opens the create modal | `POST /api/assignments` after saving | no |
+
+## C4. Proposed layout
+
+No mockup exists, so this follows the dashboards and assignment pages.
+
+**Teacher:** a tinted header with the sequence or term, course title, and a summary line. Below it,
+stat cards for Enrolled students, TAs, Requires grading, and Published assignments. Then "Assignments"
+with "+ Create assignment", rows matching the step cards (number, title, due date, Published or Not
+published pill, and the progress, publish, and edit buttons), and the dashed "Create a new assignment" row.
+A right-hand rail holds the shared Calendar and On the ladder, plus a Roster panel and a Grading panel.
+
+**TA:** the same layout without create, publish, or edit.
+
+**Student:** the same header using the real course name, assignment rows with a progress bar and
+status, and a right-hand rail with "Your progress" in the course, the Calendar, and On the ladder.
+
+## C5. Open questions
+
+1. Confirm the "no" rows in C3.
+2. Is the proposed layout right, including the added stat cards, Calendar, and On the ladder?
+   Recommended: yes.
+3. Include the TA view? It shares this stylesheet and would otherwise keep the old look.
+   Recommended: yes.
+4. Add one `GET /api/courses` on the student page to show the real course name? The endpoint for a
+   single course documents that only teachers may use it. Recommended: yes.
+5. Keep the assignments' current order, or sort soonest due first? Recommended: soonest due first,
+   with undated last.
+6. Unpublishing happens instantly, which caused the test incident in A8. Add a confirmation using the
+   existing Publish modal's style? Recommended: yes. This changes behavior, so it needs your approval.
+7. Keep the "Needs grading" link going to `/courses/{id}/grader`? Recommended: yes.
+8. May browser testing use GET requests as a seeded student, teacher, and TA, only opening pop-ups and
+   not clicking publish or unpublish? You would try create, edit, and publish. Recommended: yes.
+
+## C6. Review decisions and result
+
+The user accepted the recommendations for questions 2 to 8. Question 1 was not answered, so the C3
+rows stay "no"; their destinations and handlers were kept, apart from the changes listed here.
+
+Built on `redesign/assignment-views`, uncommitted:
+
+| Change | Detail |
+|---|---|
+| Views | All three rebuilt with the assignment header, panels, dashboard calendar, and On the ladder |
+| Student page | Adds `GET /api/courses` to show the real course name |
+| Order | Assignments sort soonest due first, undated last |
+| Unpublish | Now confirms first, using `ConfirmPublishModal` with `isUnpublish` |
+| Labels | "Add Assignment" is now "+ Create assignment"; the bottom add bar is "Create a new assignment" |
+| Removed | `AddAssignmentLink.tsx`, `course.module.css`, and `formatSequenceSubtitle`, which invented a "Sequence 465" fallback |
+| Shell | Course pages use the "My courses" breadcrumb and sidebar course subtitles |
+
+### Open items
+
+1. Create, edit, publish, and the new unpublish confirmation: confirmed working by the user against
+   the local backend.
+2. Admin-only sidebar remains unchecked.
+3. Existing `react-hooks/set-state-in-effect` lint errors remain in the three course pages' effects.

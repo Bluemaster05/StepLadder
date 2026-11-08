@@ -14,6 +14,7 @@ import type { GradingTypeResponseDto } from '@/lib/api/grading-type.api';
 import type { JSONContent } from '@/app/components/rich-text';
 import type { GradingStatus, GradingTimeline } from '@/app/components/grading-status/types';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
+import type { GradingRunListItemDto } from '@/lib/api/grading-runs.api';
 
 export interface StepAttemptItem {
   id: number;
@@ -149,6 +150,159 @@ export interface BaseAssignmentViewProps {
   expandedStepIds: Set<number>;
   onToggleStep: (step: StepDisplayItem) => void;
   submission: StepSubmissionState;
+  /** Null until the browser's date is known */
+  today: Date | null;
+}
+
+export type StepRunStatus = 'running' | 'completed' | 'needs-retry';
+
+export interface StepRunSummary {
+  stepId: number;
+  stepOrder: number;
+  status: StepRunStatus;
+  processed: number;
+  total: number;
+}
+
+/** Class-wide numbers shown to teachers and TAs. Counts stay 0 or null until loaded. */
+export interface AssignmentOverview {
+  studentCount: number | null;
+  completed: number;
+  inProgress: number;
+  notStarted: number;
+  /** Students with at least one submission, keyed by step id */
+  submittedByStep: Record<number, number> | null;
+  runs: StepRunSummary[];
+}
+
+export const EMPTY_ASSIGNMENT_OVERVIEW: AssignmentOverview = {
+  studentCount: null,
+  completed: 0,
+  inProgress: 0,
+  notStarted: 0,
+  submittedByStep: null,
+  runs: [],
+};
+
+/** Groups individual runs by step, keeping the order of each step's newest run. */
+export function toStepRunSummaries(runs: GradingRunListItemDto[]): StepRunSummary[] {
+  const byStep = new Map<number, GradingRunListItemDto[]>();
+  for (const run of runs) {
+    byStep.set(run.stepId, [...(byStep.get(run.stepId) ?? []), run]);
+  }
+
+  return [...byStep.values()].map((group) => {
+    const failed = group.filter((run) => run.status === 'ERROR').length;
+    const active = group.filter((run) => run.status === 'QUEUED' || run.status === 'RUNNING').length;
+    let status: StepRunStatus = 'completed';
+    if (active > 0) status = 'running';
+    else if (failed > 0) status = 'needs-retry';
+    return {
+      stepId: group[0].stepId,
+      stepOrder: group[0].stepOrder,
+      status,
+      processed: group.length - active,
+      total: group.length,
+    };
+  });
+}
+
+export function formatStepNumber(order: number): string {
+  return String(order).padStart(2, '0');
+}
+
+/** "Written response", "File upload" or "No submission". */
+export function stepTypeLabel(step: StepDisplayItem): string {
+  const type = getStepSubmissionTypeName(step);
+  if (type === 'FileUpload') return 'File upload';
+  if (type === 'None') return 'No submission';
+  return 'Written response';
+}
+
+export function gradingTypeLabel(step: StepDisplayItem): string {
+  if (step.gradingType?.type === 'AUTOGRADE') return 'Automated';
+  if (step.gradingType?.type === 'CHECKOFF') return 'Teacher check-off';
+  return 'Not graded';
+}
+
+export function assignmentCourseLabels(
+  assignment: AssignmentResponseDto | null
+): { label: string; title: string } {
+  const course = assignment?.course;
+  const term = course?.semester && course?.year ? `${course.semester} ${course.year}` : '';
+  return {
+    label: course?.sequence_number ? `Sequence ${course.sequence_number}` : term,
+    title: course?.title ?? '',
+  };
+}
+
+function pluralize(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/** "5 steps · 10 points · 48 students"; students are left out until known. */
+export function staffAssignmentMeta(
+  stepCount: number,
+  totalPoints: number,
+  studentCount: number | null
+): string {
+  return [
+    pluralize(stepCount, 'step'),
+    pluralize(totalPoints, 'point'),
+    studentCount === null ? '' : pluralize(studentCount, 'student'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** "File upload · 2 points · 40/48 submitted"; the count is left out until known. */
+export function staffStepMeta(step: StepDisplayItem, overview: AssignmentOverview): string {
+  const parts = [stepTypeLabel(step), pluralize(step.points ?? 0, 'point')];
+  if (
+    overview.submittedByStep &&
+    overview.studentCount !== null &&
+    getStepSubmissionTypeName(step) !== 'None'
+  ) {
+    parts.push(`${overview.submittedByStep[step.id] ?? 0}/${overview.studentCount} submitted`);
+  }
+  return parts.join(' · ');
+}
+
+export type StepStatusVariant = 'plain' | 'active' | 'done' | 'error';
+
+export interface StepStatusDisplay {
+  label: string;
+  variant: StepStatusVariant;
+}
+
+/** The status pill a student sees on a step. */
+export function getStudentStepStatus(
+  step: StepDisplayItem,
+  isLocked: boolean,
+  submission: StepSubmissionState
+): StepStatusDisplay {
+  if (isLocked) return { label: 'Locked', variant: 'plain' };
+
+  const latest = getLatestAttempt(step);
+  const latestStatus = latest
+    ? submission.gradingTimelines[latest.id]?.status ?? latest.gradingStatus
+    : null;
+  if (latestStatus === 'ERROR') return { label: 'Error', variant: 'error' };
+
+  if (step.isComplete && getStepSubmissionTypeName(step) === 'None') {
+    return { label: 'Completed', variant: 'done' };
+  }
+  if (step.submissionStatus === 'GRADED' || step.isComplete) return { label: 'Graded', variant: 'done' };
+  if (step.submissionStatus === 'SUBMITTED_FOR_REVIEW') return { label: 'Submitted', variant: 'done' };
+
+  const richText = submission.richTextSubmissions[step.id];
+  const hasDraft =
+    Boolean(richText?.content?.length) ||
+    Boolean(submission.plainTextSubmissions[step.id]?.trim()) ||
+    Boolean(submission.codeFiles[step.id]);
+  if (step.attemptsMade > 0 || hasDraft) return { label: 'In progress', variant: 'active' };
+
+  return { label: 'Not started', variant: 'plain' };
 }
 
 export function isStepLocked(

@@ -278,3 +278,25 @@
     gap: 16px;
   }
 }
+
+/* Keeps the close button centered on the title: padding-top + (44px - 36px) / 2 */
+.titleRow {
+  height: 44px;
+}
+
+.closeButton {
+  top: 36px;
+}
+
+@media (max-width: 768px) {
+  .closeButton {
+    top: 28px;
+    right: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .titleLine {
+    display: none;
+  }
+}

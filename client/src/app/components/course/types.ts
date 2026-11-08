@@ -7,6 +7,7 @@ export interface BaseAssignmentItem {
   id: number;
   title: string;
   dueDateText: string;
+  dueDate: string | null;
 }
 
 export interface StudentAssignmentItem extends BaseAssignmentItem {
@@ -146,14 +147,22 @@ export function formatDueDate(dueDate?: string | null): string {
   return 'Due: {due date}';
 }
 
-export function formatSequenceSubtitle(course?: Partial<CourseResponseDto> | null): string {
-  if (!course) return 'Sequence 465 2026';
-  const seq = course.sequence_number
-    ? `Sequence ${course.sequence_number}`
-    : 'Sequence 465';
-  const sem = course.semester ? `${course.semester} ` : '';
-  const yr = course.year ? `${course.year}` : '2026';
-  return `${seq} ${sem}${yr}`.trim();
+export interface CourseHeaderLabels {
+  title: string;
+  /** e.g. "Sequence 465"; empty when the course has none */
+  sequence: string;
+  /** e.g. "Fall 2026"; empty when the course has none */
+  term: string;
+}
+
+export const EMPTY_COURSE_LABELS: CourseHeaderLabels = { title: '', sequence: '', term: '' };
+
+export function toCourseHeaderLabels(course: CourseResponseDto): CourseHeaderLabels {
+  return {
+    title: course.title,
+    sequence: course.sequence_number ? `Sequence ${course.sequence_number}` : '',
+    term: course.semester && course.year ? `${course.semester} ${course.year}` : '',
+  };
 }
 
 /** Converts an ISO date string into the value format a datetime-local input expects. */

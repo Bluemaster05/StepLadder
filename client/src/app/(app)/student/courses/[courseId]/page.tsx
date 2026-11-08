@@ -2,21 +2,29 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
+import { getCourses } from '@/lib/api/courses.api';
 import {
   getAssignments,
   type AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
 import { getStepProgress } from '@/lib/api/steps.api';
+import { sortByDueDate } from '@/app/components/dashboard';
+import { useToday } from '@/lib/hooks/useToday';
 import {
+  EMPTY_COURSE_LABELS,
   StudentCourseView,
   formatDueDate,
+  toCourseHeaderLabels,
+  type CourseHeaderLabels,
   type StudentAssignmentItem,
 } from '@/app/components/course';
 
 export default function StudentCoursePage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
+  const today = useToday();
 
+  const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
   const [assignments, setAssignments] = useState<StudentAssignmentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -24,6 +32,10 @@ export default function StudentCoursePage() {
     setLoading(true);
 
     try {
+      const coursesRes = await getCourses().catch(() => null);
+      const found = coursesRes?.success ? coursesRes.data.find((c) => c.id === courseId) : undefined;
+      if (found) setCourse(toCourseHeaderLabels(found));
+
       const res = await getAssignments(courseId);
       if (res.success && res.data && res.data.length > 0) {
         const itemsWithProgress: StudentAssignmentItem[] = await Promise.all(
@@ -77,6 +89,7 @@ export default function StudentCoursePage() {
               id: assignment.id,
               title: assignment.title,
               dueDateText,
+              dueDate: assignment.due_date ?? null,
               progressPercent,
               statusLabel,
               isUpcoming,
@@ -85,7 +98,7 @@ export default function StudentCoursePage() {
           })
         );
 
-        setAssignments(itemsWithProgress);
+        setAssignments(sortByDueDate(itemsWithProgress));
       } else {
         setAssignments([]);
       }
@@ -103,9 +116,10 @@ export default function StudentCoursePage() {
   return (
     <StudentCourseView
       courseId={courseId}
-      courseTitle="Assignments"
+      course={course}
       assignments={assignments}
       loading={loading}
+      today={today}
     />
   );
 }

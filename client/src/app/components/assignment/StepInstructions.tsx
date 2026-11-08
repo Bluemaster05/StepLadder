@@ -3,19 +3,17 @@
 import { RichTextViewer } from '@/app/components/rich-text';
 import { HtmlViewer } from '@/app/components/html-viewer';
 import type { StepDisplayItem } from './types';
-import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
+import styles from './AssignmentPage.module.css';
 
 export interface StepInstructionsProps {
   step: StepDisplayItem;
+  label?: string;
 }
 
-export function StepInstructions({ step }: StepInstructionsProps) {
+export function StepInstructions({ step, label = 'Instructions' }: StepInstructionsProps) {
   return (
-    <div className={styles.instructionsWrapper}>
-      <div className={styles.sectionHeaderRow}>
-        <span className={styles.sectionHeaderText}>Instructions</span>
-        <div className={styles.sectionHeaderDivider} />
-      </div>
+    <div className={styles.instructions}>
+      <p className={styles.bodyLabel}>{label}</p>
       {step.contentType === 'HTML' ? (
         <HtmlViewer
           html={step.step_html}
