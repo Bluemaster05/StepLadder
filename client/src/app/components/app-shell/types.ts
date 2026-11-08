@@ -23,6 +23,10 @@ export interface ShellCourse {
   id: number;
   title: string;
   role: ShellRole;
+  /** e.g. "Fall 2026", empty when the course has no term */
+  term: string;
+  /** Sorts terms in calendar order */
+  termRank: number;
 }
 
 export interface CurrentAssignmentInfo {
@@ -31,6 +35,12 @@ export interface CurrentAssignmentInfo {
   courseId: number;
   courseTitle: string;
 }
+
+const SEMESTER_ORDER: Record<NonNullable<CourseResponseDto["semester"]>, number> = {
+  Winter: 0,
+  Summer: 1,
+  Fall: 2,
+};
 
 export const DEFAULT_SHELL_USER: ShellUser = {
   name: "Student Name",
@@ -61,7 +71,19 @@ export function toShellCourse(c: CourseResponseDto): ShellCourse {
     id: c.id,
     title: c.title,
     role: roleType,
+    term: c.semester && c.year ? `${c.semester} ${c.year}` : "",
+    termRank: c.semester && c.year ? c.year * 10 + SEMESTER_ORDER[c.semester] : 0,
   };
+}
+
+/** The most recent term among the courses a user teaches, or an empty string. */
+export function latestTeachingTerm(courses: ShellCourse[]): string {
+  return courses
+    .filter((course) => course.role === "teacher" && course.term)
+    .reduce<ShellCourse | null>(
+      (latest, course) => (!latest || course.termRank > latest.termRank ? course : latest),
+      null
+    )?.term ?? "";
 }
 
 /** The assignment id in the current route (e.g. /teacher/courses/1/assignments/5), if any. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { getCourses } from "@/lib/api/courses.api";
 import { getAssignments } from "@/lib/api/assignments.api";
 import { getStepProgress } from "@/lib/api/steps.api";
@@ -15,10 +15,7 @@ import {
   type StudentFeedback,
 } from "@/app/components/dashboard";
 import { useGreetingName } from "@/lib/hooks/useGreetingName";
-
-const subscribeToNothing = () => () => {};
-const getTodayKey = () => new Date().toDateString();
-const getServerTodayKey = () => null;
+import { useToday } from "@/lib/hooks/useToday";
 
 async function loadStepProgress(assignmentId: number) {
   try {
@@ -53,8 +50,7 @@ async function loadStudentDashboardData() {
 
 export default function StudentDashboardPage() {
   const userName = useGreetingName();
-  // A hook rather than new Date() so the server render and hydration agree
-  const todayKey = useSyncExternalStore(subscribeToNothing, getTodayKey, getServerTodayKey);
+  const today = useToday();
   const [courses, setCourses] = useState<StudentCourse[]>([]);
   const [assignments, setAssignments] = useState<StudentAssignment[]>([]);
   const [feedback, setFeedback] = useState<StudentFeedback | null>(null);
@@ -81,7 +77,7 @@ export default function StudentDashboardPage() {
   return (
     <StudentDashboardView
       userName={userName}
-      today={todayKey ? new Date(todayKey) : null}
+      today={today}
       loading={loading}
       courses={courses}
       assignments={assignments}

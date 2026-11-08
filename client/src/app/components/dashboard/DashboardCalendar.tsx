@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import type { StudentAssignment } from "./types";
-import styles from "./StudentDashboard.module.css";
+import styles from "./DashboardPanels.module.css";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
-interface StudentDashboardCalendarProps {
+interface DashboardCalendarProps {
   today: Date;
-  assignments: StudentAssignment[];
+  /** ISO dates to mark */
+  deadlines: string[];
+  legend: string;
 }
 
 function monthCells(month: Date): Date[] {
@@ -20,14 +21,10 @@ function monthCells(month: Date): Date[] {
   return Array.from({ length: cellCount }, (_, index) => new Date(year, monthIndex, index + 1 - leading));
 }
 
-export function StudentDashboardCalendar({ today, assignments }: StudentDashboardCalendarProps) {
+export function DashboardCalendar({ today, deadlines, legend }: DashboardCalendarProps) {
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
 
-  const dueDays = new Set(
-    assignments.flatMap((assignment) =>
-      assignment.dueDate ? [new Date(assignment.dueDate).toDateString()] : []
-    )
-  );
+  const dueDays = new Set(deadlines.map((deadline) => new Date(deadline).toDateString()));
 
   function moveMonth(offset: number) {
     setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1));
@@ -78,7 +75,7 @@ export function StudentDashboardCalendar({ today, assignments }: StudentDashboar
           return (
             <span key={key} className={classes}>
               {day.getDate()}
-              {isDue && <i className={styles.dayDot} aria-label="Assignment due" />}
+              {isDue && <i className={styles.dayDot} aria-label={legend} />}
             </span>
           );
         })}
@@ -86,7 +83,7 @@ export function StudentDashboardCalendar({ today, assignments }: StudentDashboar
 
       <p className={styles.legend}>
         <i className={styles.legendDot} aria-hidden="true" />
-        Assignment due
+        {legend}
       </p>
     </section>
   );

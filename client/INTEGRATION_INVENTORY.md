@@ -375,3 +375,131 @@ Built on `redesign/student-dashboard`:
 4. **Lint:** `ThemeToggle.tsx:16` has an existing `set-state-in-effect` error, left as is because
    CLAUDE.md freezes the toggle's logic.
 5. **Other pages** keep their old `--color-*` styling inside the new shell until they are redesigned.
+
+---
+
+# Part 3: Teacher Dashboard
+
+Step 1 audit for `/teacher/dashboard`. Static read only: no source edits and no requests.
+Audited on `redesign/student-dashboard` at `02e2b03`, against the two mockups. Where they differ,
+the **light mockup is the reference**, per the user.
+
+## T1. Files in scope
+
+| File | Role | Notes |
+|---|---|---|
+| `src/app/(app)/teacher/dashboard/page.tsx` | Container | Client |
+| `src/app/(app)/teacher/dashboard/CreateCourseModalContainer.tsx` | Modal container | Keep as is |
+| `src/app/components/dashboard/DashboardView.tsx` | Presenter | Only the teacher page still uses it |
+| `src/app/components/dashboard/AddCourseLink.tsx` | "Add Course" button | Teacher only |
+| `src/app/components/dashboard/StudentDashboardCalendar.tsx` | Calendar | Would be shared with the student page |
+| `src/app/components/app-shell/AppShell.tsx` | Sidebar, top bar | Mockup adds nav items and a top-right pill |
+
+Nothing here uses tiptap. There is no `data-testid` and no analytics.
+
+## T2. API calls when the page loads today (all GET)
+
+| Method | Path | Params | Called from | Used for |
+|---|---|---|---|---|
+| GET | `/api/auth/profile` | none | `useAppShellData.ts:32`, `useGreetingName.ts:22` | Shell, greeting |
+| GET | `/api/courses` | none | `useAppShellData.ts:43`, `teacher/dashboard/page.tsx:40` | Sidebar, course cards |
+| GET | `/api/assignments` | none | `teacher/dashboard/page.tsx:53` | "Continue working", first item only |
+| GET | `/api/submissions` | none | `teacher/dashboard/page.tsx:71` | "Recent submissions", first item only |
+
+## T3. Interactive elements
+
+| Element | Location | Action | Endpoint | Confirmed by me |
+|---|---|---|---|---|
+| "Add Course" | `AddCourseLink.tsx:16` | Opens `CreateCourseModal`; on success, `reloadKey` refetches | `POST /api/courses` via `useCreateCourseForm` | no |
+| Course card | `DashboardView.tsx:64` | `/{role}/courses/{id}` | None directly | no |
+| "Continue working" card | `DashboardView.tsx:93` | Opens an assignment | None directly | no |
+| "Recent submissions" card | `DashboardView.tsx:130` | **Hard-coded to course 1, assignment 1** | None directly | no |
+
+Shell elements are listed in D3 and behave the same for teachers.
+
+## T4. Light mockup compared with available data
+
+| Mockup element | Available today? | Source or gap |
+|---|---|---|
+| Greeting, date | Yes | Same as student |
+| Enrolled students | Yes, one call per course | `GET /api/courses/{id}/member`, role `STUDENT` |
+| Requires grading, welcome sentence | Yes, several calls | `GET /api/submissions` plus `GET /api/steps?assignmentId=` per assignment, through the existing `calculateCourseNeedsGradingCount` |
+| Active assignments, "1 deadline today" | Yes | `/api/assignments`, `visableToStudents`, `due_date` |
+| Grading runs stat | Yes | `GET /api/grading-runs/summary` gives per-run counts: queued, running, graded, error, total |
+| "View students", "View assignments" | **No all-course page** | Student lists exist per course; `/teacher/courses` redirects to the first course |
+| Create course | Yes | Existing modal |
+| Course card student and assignment counts | Yes | Same calls as the stats |
+| Course code ("CS 101") | **Partly** | Sequence number or term only |
+| Assignment title, course, due date | Yes | `/api/assignments` |
+| "36 / 48 submitted" | **Needs a definition** | `GET /api/assignments/{id}/students` gives per-student `completedSteps`, `isComplete`; there is no "submitted" field |
+| Calendar, "On the ladder" | Yes | `due_date` |
+| "View all 8" and sidebar "Assignments" | **No page** | No all-assignments route exists |
+| Grading runs table | **Partly** | The API lists one run per submission; there is no batch. Rows would be grouped by assignment |
+| Run ID ("GR-2048") | **No** | No batch ID exists |
+| Grade config name on a run | **No** | Not in the run list response |
+| Grade configs list, count, links | Yes | `GET /api/grader-configs`: name, description, `usageCount`, `isSystemDefault` |
+| "CS 101 · 80% tests / 20% style", "All scores out of 100" | **No** | Configs hold no weights and are not tied to a course |
+| "Fall 2026 · Teacher workspace" pill | **Partly** | The term must be picked from the teacher's courses |
+
+The light mockup also has a stray "+" between "My courses" and "Create course".
+
+## T5. Existing behavior that is wrong today
+
+The teacher page has the same issues as the student page in D5: placeholders that can stay on
+screen, a "Recent submissions" link fixed to course 1, assignment 1, and "Continue working"
+always at Step 1 and 0%.
+
+## T6. Open questions
+
+1. Confirm the "no" rows in T3.
+2. Build a new `TeacherDashboardView`, and delete `DashboardView` and its placeholder helpers once
+   nothing uses them? Recommended: yes.
+3. Approve the new GET calls on this page: `/api/courses/{id}/member` per course,
+   `/api/steps?assignmentId=` per assignment, `/api/assignments/{id}/students` for the four
+   visible rows, `/api/grading-runs`, `/api/grading-runs/summary`, and `/api/grader-configs`?
+   Recommended: yes.
+4. What counts as "submitted"? Recommended: students who finished every step, over all students.
+5. For the Grading runs table, group the latest 100 runs by assignment, with status Running if any
+   are queued or running, Needs retry if any failed, otherwise Completed, and show
+   "graded / total" with no GR ID or config name? Recommended: yes.
+6. For the Grading runs stat, show total runs in the last 7 days, with running and failed counts
+   beneath? Recommended: yes.
+7. For Grade configs, show each config's description or "Used by N steps", omit the score
+   weights and "All scores out of 100", and show the count of configs? Recommended: yes.
+8. "View all", "View assignments", and sidebar "Assignments" have no all-assignments page. Link
+   them to `/teacher/courses`, which opens the first course? And "View students" to the first
+   course's student list? Recommended: yes for now.
+9. For "Active assignments" and "Upcoming", count published assignments only; list those not yet
+   past due, soonest first, undated last? Recommended: yes.
+10. Show the course code as the sequence or term, as on the student page? Recommended: yes.
+11. Show the pill as the most recent course's term plus "Teacher workspace", or just "Teacher
+    workspace" if there is no term? Recommended: yes.
+12. Rename "Grader configs" to "Grade configs" in the sidebar and breadcrumbs? Recommended: yes.
+13. Treat the stray "+" in the light mockup as a mistake and leave it out? Recommended: yes.
+14. May browser testing use GET requests, signed in as a seeded teacher, with you trying Create
+    course? Recommended: yes, and it also covers the unchecked teacher shell.
+
+## T7. Review decisions and result
+
+The user accepted the recommendations for questions 2 to 14. Question 1 was not answered, so the
+T3 rows stay "no"; "Add Course" keeps the same callback and modal under its new "Create course" label.
+
+Built on `redesign/teacher-dashboard`:
+
+| Change | Detail |
+|---|---|
+| Teacher view | `TeacherDashboardView.tsx`; `DashboardView`, `AddCourseLink`, and placeholder helpers removed |
+| Shared pieces | `DashboardCalendar`, `DashboardLadder`, `DashboardPanels.module.css`, `useToday`, used by both dashboards |
+| Page calls | The GET calls approved in question 3 |
+| Shell | Courses moved up, "Assignments" added for teachers, "Grader configs" renamed "Grade configs", pill added to the teacher dashboard |
+
+### Open items
+
+1. **Create course:** confirmed working by the user against the local backend, before the modal
+   was restyled. The restyle changed only `CreateCourseModal.module.css`, so the form's fields,
+   validation, and `POST /api/courses` wiring are unchanged.
+2. **Upcoming assignments** were tested by setting the test tab's clock back to October 22, because
+   the seeded due dates have all passed. The data was real.
+3. **The grading-run "running" state** and its progress bar were not seen; the seed has no active runs.
+4. **TA and admin-only shells** have not been opened in the browser.
+5. **"View all", "View assignments", "Assignments", "View students"** open the first course for now.

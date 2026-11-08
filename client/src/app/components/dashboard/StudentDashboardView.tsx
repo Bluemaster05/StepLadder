@@ -1,30 +1,21 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRightIcon } from "../header/icons";
-import { StudentDashboardCalendar } from "./StudentDashboardCalendar";
-import type { StudentAssignment, StudentCourse, StudentFeedback } from "./types";
-import styles from "./StudentDashboard.module.css";
+import { COURSE_ICONS } from "./courseIcons";
+import { DashboardCalendar } from "./DashboardCalendar";
+import { DashboardLadder, type LadderEntry } from "./DashboardLadder";
+import {
+  DAY_MS,
+  formatTime,
+  relativeDay,
+  startOfDay,
+  type StudentAssignment,
+  type StudentCourse,
+  type StudentFeedback,
+} from "./types";
+import styles from "./DashboardPanels.module.css";
 
 const UPCOMING_LIMIT = 4;
 const LADDER_LIMIT = 4;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-const COURSE_ICONS: ReactNode[] = [
-  <>
-    <polyline points="4 17 10 11 4 5" />
-    <line x1="12" y1="19" x2="20" y2="19" />
-  </>,
-  <>
-    <polyline points="16 18 22 12 16 6" />
-    <polyline points="8 6 2 12 8 18" />
-  </>,
-  <>
-    <line x1="6" y1="3" x2="6" y2="15" />
-    <circle cx="18" cy="6" r="3" />
-    <circle cx="6" cy="18" r="3" />
-    <path d="M18 9a9 9 0 0 1-9 9" />
-  </>,
-];
 
 export interface StudentDashboardViewProps {
   userName: string;
@@ -36,23 +27,8 @@ export interface StudentDashboardViewProps {
   feedback: StudentFeedback | null;
 }
 
-function startOfDay(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
-function formatTime(date: Date): string {
-  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-}
-
 function assignmentHref(item: { courseRole: string; courseId: number }, assignmentId: number): string {
   return `/${item.courseRole}/courses/${item.courseId}/assignments/${assignmentId}`;
-}
-
-function relativeDay(date: Date, today: Date): string {
-  const days = Math.round((startOfDay(today) - startOfDay(date)) / DAY_MS);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export function StudentDashboardView({
@@ -72,14 +48,26 @@ export function StudentDashboardView({
 
   const nextAssignment = assignments.find((assignment) => !isOverdue(assignment)) ?? assignments[0];
 
-  const ladder =
+  const ladder: LadderEntry[] =
     todayStart === null
       ? []
       : assignments
-          .filter((assignment) => {
-            if (!assignment.dueDate) return false;
-            const day = startOfDay(new Date(assignment.dueDate));
-            return day >= todayStart && day < todayStart + 7 * DAY_MS;
+          .flatMap((assignment) => {
+            if (!assignment.dueDate) return [];
+            const due = new Date(assignment.dueDate);
+            const day = startOfDay(due);
+            if (day < todayStart || day >= todayStart + 7 * DAY_MS) return [];
+            const dayName =
+              day === todayStart ? "Today" : due.toLocaleDateString("en-US", { weekday: "long" });
+            return [
+              {
+                id: assignment.id,
+                title: assignment.title,
+                detail: `${assignment.courseTitle} · ${dayName}`,
+                dueDate: assignment.dueDate,
+                href: assignmentHref(assignment, assignment.id),
+              },
+            ];
           })
           .slice(0, LADDER_LIMIT);
 
@@ -230,50 +218,15 @@ export function StudentDashboardView({
 
       <div className={styles.rail}>
         {today ? (
-          <StudentDashboardCalendar today={today} assignments={assignments} />
+          <DashboardCalendar
+            today={today}
+            deadlines={assignments.flatMap((assignment) => (assignment.dueDate ? [assignment.dueDate] : []))}
+            legend="Assignment due"
+          />
         ) : (
           <div className={styles.railPlaceholder} />
         )}
-
-        <section className={styles.railCard} aria-label="On the ladder">
-          <h2 className={styles.railTitle}>On the ladder</h2>
-          <p className={styles.railMeta}>Next 7 days</p>
-          {ladder.length === 0 ? (
-            <p className={styles.ladderEmpty}>
-              {loading ? "Loading…" : "Nothing due in the next 7 days."}
-            </p>
-          ) : (
-            ladder.map((assignment) => {
-              const due = new Date(assignment.dueDate as string);
-              const dueToday = startOfDay(due) === todayStart;
-              const day = dueToday
-                ? "Today"
-                : due.toLocaleDateString("en-US", { weekday: "long" });
-              return (
-                <Link
-                  key={assignment.id}
-                  href={assignmentHref(assignment, assignment.id)}
-                  className={styles.ladderItem}
-                >
-                  <span className={styles.ladderDate}>
-                    <small>{due.toLocaleDateString("en-US", { month: "short" })}</small>
-                    {String(due.getDate()).padStart(2, "0")}
-                  </span>
-                  <span className={styles.rowMain}>
-                    <span className={styles.ladderTitle}>{assignment.title}</span>
-                    <span className={styles.rowSub}>
-                      {assignment.courseTitle} · {day}
-                    </span>
-                    <span className={dueToday ? styles.ladderDueToday : styles.rowSub}>
-                      {formatTime(due)}
-                      {dueToday && " · Due today"}
-                    </span>
-                  </span>
-                </Link>
-              );
-            })
-          )}
-        </section>
+        <DashboardLadder today={today} loading={loading} entries={ladder} />
       </div>
     </div>
   );

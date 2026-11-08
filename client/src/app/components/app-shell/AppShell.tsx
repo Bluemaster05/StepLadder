@@ -7,11 +7,32 @@ import Wordmark from "@/app/components/header/Wordmark";
 import { LogOutIcon, ProfileIcon } from "@/app/components/header/icons";
 import {
   getActiveAssignmentId,
+  latestTeachingTerm,
   type CurrentAssignmentInfo,
   type ShellCourse,
   type ShellUser,
 } from "./types";
 import styles from "@/app/(app)/layout.module.css";
+
+function NavGlyph({ children }: { children: ReactNode }) {
+  return (
+    <span className={styles.navIcon}>
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {children}
+      </svg>
+    </span>
+  );
+}
 
 export interface AppShellProps {
   pathname: string;
@@ -106,6 +127,9 @@ export function AppShell({
   const currentCourse = effectiveCourseId
     ? userCourses.find((c) => c.id === effectiveCourseId)
     : null;
+
+  const showWorkspacePill = isDashboard && pathname.startsWith("/teacher");
+  const teachingTerm = latestTeachingTerm(userCourses);
 
   return (
     <div className={styles.shellWrapper}>
@@ -304,11 +328,11 @@ export function AppShell({
                   )
                 ) : isGraderConfigs && graderConfigsHref ? (
                   pathname === graderConfigsHref ? (
-                    <span className={styles.breadcrumbCurrent}>Grader configs</span>
+                    <span className={styles.breadcrumbCurrent}>Grade configs</span>
                   ) : (
                     <>
                       <Link href={graderConfigsHref} className={styles.breadcrumbLink}>
-                        Grader configs
+                        Grade configs
                       </Link>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>
@@ -336,6 +360,12 @@ export function AppShell({
               </>
             )}
           </nav>
+
+          {showWorkspacePill && (
+            <span className={styles.workspacePill}>
+              {teachingTerm ? `${teachingTerm} · ` : ""}Teacher workspace
+            </span>
+          )}
         </div>
       </header>
 
@@ -385,52 +415,6 @@ export function AppShell({
             </span>
             Overview
           </Link>
-          {gradingRunsHref && (
-            <Link
-              href={gradingRunsHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isGradingRuns && !activeAssignmentId ? styles.navItemActive : ""
-                }`}
-            >
-              Grading runs
-            </Link>
-          )}
-          {graderConfigsHref && (
-            <Link
-              href={graderConfigsHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isGraderConfigs ? styles.navItemActive : ""}`}
-            >
-              Grader configs
-            </Link>
-          )}
-          {logsHref && (
-            <Link
-              href={logsHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isLogs ? styles.navItemActive : ""}`}
-            >
-              Logs
-            </Link>
-          )}
-          {usersHref && (
-            <Link
-              href={usersHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isUsers ? styles.navItemActive : ""}`}
-            >
-              Users
-            </Link>
-          )}
-          {jobsHref && (
-            <Link
-              href={jobsHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isJobs ? styles.navItemActive : ""}`}
-            >
-              Jobs
-            </Link>
-          )}
           {!isAdminOnly && (
             <div className={styles.coursesGroup}>
               <button
@@ -481,6 +465,79 @@ export function AppShell({
                 </div>
               )}
             </div>
+          )}
+          {isTeacherUser && !isAdminOnly && (
+            <Link
+              href="/teacher/courses"
+              onClick={() => setMobileOpen(false)}
+              className={styles.navItem}
+            >
+              <NavGlyph>
+                <rect x="5" y="4" width="14" height="17" rx="2" />
+                <path d="M9 4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9z" />
+                <line x1="9" y1="11" x2="15" y2="11" />
+                <line x1="9" y1="16" x2="15" y2="16" />
+              </NavGlyph>
+              Assignments
+            </Link>
+          )}
+          {gradingRunsHref && (
+            <Link
+              href={gradingRunsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isGradingRuns && !activeAssignmentId ? styles.navItemActive : ""
+                }`}
+            >
+              <NavGlyph>
+                <circle cx="12" cy="12" r="10" />
+                <polygon points="10 8 16 12 10 16" />
+              </NavGlyph>
+              Grading runs
+            </Link>
+          )}
+          {graderConfigsHref && (
+            <Link
+              href={graderConfigsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isGraderConfigs ? styles.navItemActive : ""}`}
+            >
+              <NavGlyph>
+                <line x1="4" y1="7" x2="20" y2="7" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="17" x2="20" y2="17" />
+                <line x1="15" y1="4" x2="15" y2="10" />
+                <line x1="8" y1="9" x2="8" y2="15" />
+                <line x1="17" y1="14" x2="17" y2="20" />
+              </NavGlyph>
+              Grade configs
+            </Link>
+          )}
+          {logsHref && (
+            <Link
+              href={logsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isLogs ? styles.navItemActive : ""}`}
+            >
+              Logs
+            </Link>
+          )}
+          {usersHref && (
+            <Link
+              href={usersHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isUsers ? styles.navItemActive : ""}`}
+            >
+              Users
+            </Link>
+          )}
+          {jobsHref && (
+            <Link
+              href={jobsHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isJobs ? styles.navItemActive : ""}`}
+            >
+              Jobs
+            </Link>
           )}
         </nav>
 

@@ -534,3 +534,140 @@ a.row:hover {
     display: none;
   }
 }
+
+/* Teacher dashboard */
+.welcomeCompact {
+  min-height: 112px;
+  padding: 16px 22px;
+}
+
+.welcomeCompact .welcomeNote {
+  font-size: 15px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.statCard {
+  display: flex;
+  flex-direction: column;
+  min-height: 96px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.statTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.statIcon {
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.statValue {
+  margin-top: 2px;
+  font-family: var(--font-heading), sans-serif;
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.statValueAccent {
+  color: var(--accent);
+}
+
+.statSub,
+.statLink {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.statLink:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.createCourse {
+  margin-left: auto;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.createCourse:hover {
+  text-decoration: underline;
+}
+
+.runsRow {
+  grid-template-columns: minmax(0, 1fr) 132px 156px;
+}
+
+.progressTrack {
+  display: block;
+  height: 4px;
+  margin-top: 5px;
+  background: var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.configRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.configRow:hover .ladderTitle {
+  color: var(--accent);
+}
+
+.configChevron {
+  flex-shrink: 0;
+  font-size: 18px;
+  color: var(--text-muted);
+}
+
+.manageLink {
+  display: inline-block;
+  margin-top: 14px;
+}
+
+@media (max-width: 700px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .runsRow {
+    grid-template-columns: minmax(0, 1fr) 112px;
+  }
+}
