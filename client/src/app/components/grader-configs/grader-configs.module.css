@@ -1,25 +1,32 @@
 /* ========================================================= */
 /* Grader configs: list, form, and the step dropdown          */
-/* Tokens only, 0 radius on containers (DESIGNSPEC.md)        */
 /* ========================================================= */
 
 .container {
-  margin-left: 50px;
-  margin-right: max(65px, 8vw);
-  padding-top: 40px;
-  padding-bottom: 80px;
-  font-family: var(--font-body), Roboto, sans-serif;
-  color: var(--color-text);
+  --color-bg: var(--inset);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-subtext: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-text-on-accent: var(--on-primary);
+  --color-header-line: var(--border);
+  --color-hover-border: var(--border);
+  width: 100%;
+  max-width: 1640px;
+  padding: 28px;
+  font-family: var(--font-body), sans-serif;
+  color: var(--text);
 }
 
 .backLink {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--color-subtext);
+  color: var(--accent);
   font-size: 13px;
+  font-weight: 500;
   text-decoration: none;
-  margin-bottom: 24px;
+  margin-bottom: 14px;
 }
 
 .backLink:hover {
@@ -28,43 +35,47 @@
 }
 
 .titleWrapper {
-  margin-bottom: 24px;
+  padding: 26px 22px;
+  margin-bottom: 16px;
+  background: var(--tint);
+  border-radius: 16px;
 }
 
 .titleRow {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
 .title {
-  font-size: clamp(28px, 3vw, 40px);
-  font-weight: 400;
   margin: 0;
-  letter-spacing: -0.5px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: clamp(26px, 2.4vw, 32px);
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .titleLine {
   flex: 1;
-  height: 1px;
-  background-color: var(--color-header-line);
-  margin-left: 24px;
+  min-width: 0;
 }
 
 .subtitle {
-  font-size: 15px;
-  color: var(--color-subtext);
-  margin: 8px 0 0;
   max-width: 760px;
+  margin: 8px 0 0;
+  font-size: 14px;
   line-height: 1.5;
+  color: var(--text);
 }
 
 .sectionTitle {
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: var(--color-subtext);
   margin: 0 0 12px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text);
 }
 
 .section {
@@ -80,24 +91,26 @@
 /* ---------- Buttons ---------- */
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
-  padding: 7px 14px;
-  background: transparent;
-  color: var(--color-text);
-  border: 1px solid var(--color-hover-border);
-  border-radius: 0;
-  cursor: pointer;
+  color: var(--text);
   text-decoration: none;
   white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  cursor: pointer;
 }
 
 .button:hover:not(:disabled) {
-  background-color: var(--color-surface);
+  background-color: var(--inset);
 }
 
 .button:disabled {
@@ -106,13 +119,13 @@
 }
 
 .buttonPrimary {
-  background-color: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-text-on-accent);
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .buttonPrimary:hover:not(:disabled) {
-  background-color: var(--color-accent);
+  background-color: var(--primary);
   opacity: 0.9;
 }
 
@@ -134,8 +147,9 @@
   align-items: center;
   gap: 10px 20px;
   padding: 16px;
-  background-color: var(--color-surface);
-  border: 1px solid transparent;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
 }
 
 .configCard:hover {
@@ -151,9 +165,10 @@
 }
 
 .configName {
-  font-size: 15px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 16px;
   font-weight: 500;
-  color: var(--color-text);
+  color: var(--text);
   text-decoration: none;
 }
 
@@ -177,10 +192,11 @@
   display: inline-block;
   margin-left: 8px;
   padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
   font-size: 11px;
   font-weight: 500;
-  color: var(--color-subtext);
-  border: 1px solid var(--color-header-line);
+  color: var(--text-muted);
   vertical-align: middle;
 }
 
@@ -193,9 +209,11 @@
 
 .callout {
   padding: 12px 16px;
-  margin-bottom: 14px;
-  background-color: var(--color-surface);
+  margin-bottom: 12px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
   border-left: 3px solid var(--color-grading-queued);
+  border-radius: 8px;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -223,25 +241,29 @@
 
 .emptyState {
   padding: 28px 16px;
-  text-align: center;
-  color: var(--color-subtext);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   font-size: 14px;
-  background-color: var(--color-surface);
+  color: var(--text-muted);
+  text-align: center;
 }
 
 /* ---------- Form ---------- */
 
 .formLayout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
   align-items: start;
 }
 
 .panel {
-  background-color: var(--color-surface);
-  padding: 18px;
   margin-bottom: 16px;
+  padding: 18px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
 }
 
 .fieldGrid {
@@ -292,7 +314,7 @@
 }
 
 .mono {
-  font-family: var(--font-code);
+  font-family: var(--font-mono), monospace;
   font-size: 12px;
 }
 
@@ -330,7 +352,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 8px;
 }
 
 .savedNotice {
@@ -342,15 +363,17 @@
 
 .contract {
   position: sticky;
-  top: 20px;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
 }
 
 .tree {
   margin: 0;
   padding: 12px;
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-header-line);
-  font-family: var(--font-code);
+  background-color: var(--inset);
+  border-radius: 8px;
+  font-family: var(--font-mono), monospace;
   font-size: 12px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -378,7 +401,7 @@
 /* ---------- Platform limits (admins) ---------- */
 
 .limitsSection {
-  margin-top: 28px;
+  margin-top: 0;
 }
 
 .panelIntro {
@@ -405,7 +428,18 @@
 }
 
 .limitsForm .field {
-  min-width: 180px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* The step forms show the dropdown outside .container, so these are scoped */
+.container .input,
+.container .select,
+.container .textarea {
+  min-height: 38px;
+  background-color: var(--inset);
+  border-color: var(--border);
+  border-radius: 8px;
 }
 
 /* ---------- Step dropdown ---------- */
@@ -448,13 +482,12 @@
 
   .contract {
     position: static;
+    max-height: none;
   }
 }
 
 @media (max-width: 768px) {
   .container {
-    margin-left: 16px;
-    margin-right: 16px;
-    padding-top: 24px;
+    padding: 16px;
   }
 }

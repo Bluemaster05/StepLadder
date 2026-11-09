@@ -365,28 +365,30 @@ export function GraderConfigFormView({
               </div>
             </div>
           </section>
-
-          {!readOnly && (
-            <div className={styles.formActions}>
-              <button
-                type="button"
-                className={`${styles.button} ${styles.buttonPrimary}`}
-                onClick={onSave}
-                disabled={saving || problems.length > 0}
-              >
-                {saving ? 'Saving...' : mode === 'create' ? 'Create config' : 'Save changes'}
-              </button>
-              {saved && (
-                <span className={styles.savedNotice} role="status">
-                  Saved
-                </span>
-              )}
-              {problems.length > 0 && <span className={styles.hint}>{problems[0]}</span>}
-            </div>
-          )}
         </div>
 
         <aside className={styles.contract} aria-labelledby="contract-title">
+          {!readOnly && (
+            <section className={styles.panel} aria-label="Save">
+              <div className={styles.formActions}>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonPrimary}`}
+                  onClick={onSave}
+                  disabled={saving || problems.length > 0}
+                >
+                  {saving ? 'Saving...' : mode === 'create' ? 'Create config' : 'Save changes'}
+                </button>
+                {saved && (
+                  <span className={styles.savedNotice} role="status">
+                    Saved
+                  </span>
+                )}
+                {problems.length > 0 && <span className={styles.hint}>{problems[0]}</span>}
+              </div>
+            </section>
+          )}
+
           <section className={styles.panel}>
             <h2 id="contract-title" className={styles.sectionTitle}>
               What your grader receives
