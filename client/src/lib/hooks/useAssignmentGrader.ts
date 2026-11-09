@@ -27,6 +27,8 @@ import {
 import { isAutogradeActive } from '@/app/components/grading-status/types';
 import { useGradingStatusPolling } from './useGradingStatusPolling';
 
+const SAVE_ERROR_MESSAGE = "Couldn't save this grade. Try again.";
+
 export function useAssignmentGrader(courseId: number, assignmentId: number) {
   const [course, setCourse] = useState<CourseResponseDto | null>(null);
   const [assignment, setAssignment] = useState<AssignmentResponseDto | null>(null);
@@ -43,6 +45,7 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
   const [gradeDrafts, setGradeDrafts] = useState<Record<number, GradeDraft>>({});
   const [savingSubIds, setSavingSubIds] = useState<Set<number>>(new Set());
   const [saveSuccessIds, setSaveSuccessIds] = useState<Set<number>>(new Set());
+  const [saveErrors, setSaveErrors] = useState<Record<number, string>>({});
   const [regradingSubIds, setRegradingSubIds] = useState<Set<number>>(new Set());
   const [regradeErrors, setRegradeErrors] = useState<Record<number, string>>({});
 
@@ -182,6 +185,12 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
       try {
         setSavingSubIds((prev) => new Set(prev).add(subId));
 
+        setSaveErrors((prev) => {
+          const next = { ...prev };
+          delete next[subId];
+          return next;
+        });
+
         const res = await updateSubmission(subId, {
           grade: parsedGrade,
           feedback_html: draft.feedback,
@@ -221,7 +230,17 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
               return next;
             });
           }, 3000);
+        } else {
+          setSaveErrors((prev) => ({
+            ...prev,
+            [subId]: res.error?.message || SAVE_ERROR_MESSAGE,
+          }));
         }
+      } catch (err: unknown) {
+        setSaveErrors((prev) => ({
+          ...prev,
+          [subId]: err instanceof Error ? err.message : SAVE_ERROR_MESSAGE,
+        }));
       } finally {
         setSavingSubIds((prev) => {
           const next = new Set(prev);
@@ -281,6 +300,7 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
     gradeDrafts,
     savingSubIds,
     saveSuccessIds,
+    saveErrors,
     gradingTimelines,
     gradingClockOffsetMs,
     regradingSubIds,

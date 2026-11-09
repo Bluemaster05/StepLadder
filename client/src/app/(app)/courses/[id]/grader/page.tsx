@@ -20,6 +20,7 @@ export default function CourseGraderPage() {
     gradeDrafts,
     savingSubIds,
     saveSuccessIds,
+    saveErrors,
     gradingTimelines,
     gradingClockOffsetMs,
     regradingSubIds,
@@ -56,7 +57,6 @@ export default function CourseGraderPage() {
 
   return (
     <CourseGraderView
-      courseId={courseId}
       course={course}
       assignments={assignments}
       steps={steps}
@@ -66,6 +66,7 @@ export default function CourseGraderPage() {
       gradeDrafts={gradeDrafts}
       savingSubIds={savingSubIds}
       saveSuccessIds={saveSuccessIds}
+      saveErrors={saveErrors}
       gradingTimelines={gradingTimelines}
       gradingClockOffsetMs={gradingClockOffsetMs}
       regradingSubIds={regradingSubIds}

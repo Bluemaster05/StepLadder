@@ -26,6 +26,8 @@ import { isAutogradeActive } from '@/app/components/grading-status/types';
 import type { CourseGraderFilterTab, CourseGraderSortOption } from '@/app/components/course-grader/types';
 import { useGradingStatusPolling } from './useGradingStatusPolling';
 
+const SAVE_ERROR_MESSAGE = "Couldn't save this grade. Try again.";
+
 export function useCourseGrader(courseId: number) {
   const [course, setCourse] = useState<CourseResponseDto | null>(null);
   const [assignments, setAssignments] = useState<AssignmentResponseDto[]>([]);
@@ -45,6 +47,7 @@ export function useCourseGrader(courseId: number) {
   const [gradeDrafts, setGradeDrafts] = useState<Record<number, GradeDraft>>({});
   const [savingSubIds, setSavingSubIds] = useState<Set<number>>(new Set());
   const [saveSuccessIds, setSaveSuccessIds] = useState<Set<number>>(new Set());
+  const [saveErrors, setSaveErrors] = useState<Record<number, string>>({});
   const [regradingSubIds, setRegradingSubIds] = useState<Set<number>>(new Set());
   const [regradeErrors, setRegradeErrors] = useState<Record<number, string>>({});
 
@@ -149,7 +152,7 @@ export function useCourseGrader(courseId: number) {
       const assign = stepToAssignmentMap.get(sId);
       const studentInfo = studentMap.get(uId) || {
         name: `Student #${uId}`,
-        email: `student${uId}@school.edu`,
+        email: 'Email unavailable',
       };
 
       items.push({
@@ -256,6 +259,12 @@ export function useCourseGrader(courseId: number) {
           return next;
         });
 
+        setSaveErrors((prev) => {
+          const next = { ...prev };
+          delete next[subId];
+          return next;
+        });
+
         const res = await updateSubmission(subId, {
           grade: parsedGrade,
           feedback_html: draft.feedback,
@@ -295,7 +304,17 @@ export function useCourseGrader(courseId: number) {
               return next;
             });
           }, 3000);
+        } else {
+          setSaveErrors((prev) => ({
+            ...prev,
+            [subId]: res.error?.message || SAVE_ERROR_MESSAGE,
+          }));
         }
+      } catch (err: unknown) {
+        setSaveErrors((prev) => ({
+          ...prev,
+          [subId]: err instanceof Error ? err.message : SAVE_ERROR_MESSAGE,
+        }));
       } finally {
         setSavingSubIds((prev) => {
           const next = new Set(prev);
@@ -354,6 +373,7 @@ export function useCourseGrader(courseId: number) {
     gradeDrafts,
     savingSubIds,
     saveSuccessIds,
+    saveErrors,
     gradingTimelines,
     gradingClockOffsetMs,
     regradingSubIds,

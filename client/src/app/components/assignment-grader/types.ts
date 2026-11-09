@@ -35,6 +35,25 @@ export function isSubmissionGraded(submission: SubmissionResponseDto): boolean {
   return submission.grade !== undefined && submission.grade !== null;
 }
 
+/**
+ * GET /api/submissions sends `feedback_html`, while the generated type only declares `feedbackHtml`.
+ * Read both, so stored feedback is shown and is not blanked by the next save.
+ */
+export function feedbackOf(submission: SubmissionResponseDto): string {
+  const { feedback_html: listFeedback } = submission as { feedback_html?: string | null };
+  return submission.feedbackHtml ?? listFeedback ?? "";
+}
+
+/** Simple paragraphs become plain text for the textarea. Anything richer is left untouched. */
+export function feedbackDraftOf(submission: SubmissionResponseDto): string {
+  const feedback = feedbackOf(submission);
+  if (!/^(\s*<p>[^<&]*<\/p>\s*)+$/.test(feedback)) return feedback;
+  return feedback
+    .replace(/^\s*<p>|<\/p>\s*$/g, "")
+    .split(/<\/p>\s*<p>/)
+    .join("\n\n");
+}
+
 export function timelineFromSubmission(submission: SubmissionResponseDto): GradingTimeline {
   return {
     status: submission.status,
@@ -61,7 +80,7 @@ export function createGradeDrafts(submissions: SubmissionResponseDto[]): Record<
   submissions.forEach((sub) => {
     drafts[sub.id] = {
       grade: isSubmissionGraded(sub) ? String(sub.grade) : "",
-      feedback: sub.feedbackHtml || "",
+      feedback: feedbackDraftOf(sub),
     };
   });
   return drafts;
@@ -115,7 +134,7 @@ export function groupAssignmentSubmissions(
     const step = stepMap.get(sId)!;
     const studentInfo = studentMap.get(uId) || {
       name: `Student #${uId}`,
-      email: `student${uId}@school.edu`,
+      email: "Email unavailable",
     };
 
     items.push({

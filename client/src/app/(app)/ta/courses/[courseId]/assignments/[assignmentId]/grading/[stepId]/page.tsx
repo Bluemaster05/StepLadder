@@ -26,6 +26,7 @@ export default function TaStepGradingPage() {
       gradeDrafts={grading.gradeDrafts}
       savingSubIds={grading.savingSubIds}
       saveSuccessIds={grading.saveSuccessIds}
+      saveErrors={grading.saveErrors}
       gradingTimelines={grading.gradingTimelines}
       gradingClockOffsetMs={grading.gradingClockOffsetMs}
       regradingSubIds={grading.regradingSubIds}
@@ -38,7 +39,6 @@ export default function TaStepGradingPage() {
       }
       onDraftChange={grading.onDraftChange}
       onSaveGrade={grading.onSaveGrade}
-      onCheckoff={grading.onCheckoff}
     />
   );
 }

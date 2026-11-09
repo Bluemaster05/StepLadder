@@ -25,6 +25,8 @@ import {
 import { isAutogradeActive } from "@/app/components/grading-status/types";
 import { useGradingStatusPolling } from "./useGradingStatusPolling";
 
+const SAVE_ERROR_MESSAGE = "Couldn't save this grade. Try again.";
+
 /**
  * Container logic shared by the teacher and TA step grading pages.
  * Both roles load the same data and perform the same grading mutations.
@@ -42,6 +44,7 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
   const [gradeDrafts, setGradeDrafts] = useState<Record<number, GradeDraft>>({});
   const [savingSubIds, setSavingSubIds] = useState<Set<number>>(new Set());
   const [saveSuccessIds, setSaveSuccessIds] = useState<Set<number>>(new Set());
+  const [saveErrors, setSaveErrors] = useState<Record<number, string>>({});
   const [regradingSubIds, setRegradingSubIds] = useState<Set<number>>(new Set());
   const [regradeErrors, setRegradeErrors] = useState<Record<number, string>>({});
 
@@ -163,6 +166,12 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
 
     setSavingSubIds((prev) => new Set([...prev, subId]));
 
+    setSaveErrors((prev) => {
+      const next = { ...prev };
+      delete next[subId];
+      return next;
+    });
+
     try {
       const res = await updateSubmission(subId, {
         grade: parsedGrade,
@@ -209,9 +218,17 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
             return next;
           });
         }, 2500);
+      } else {
+        setSaveErrors((prev) => ({
+          ...prev,
+          [subId]: res.error?.message || SAVE_ERROR_MESSAGE,
+        }));
       }
-    } catch {
-      // Handle error
+    } catch (err: unknown) {
+      setSaveErrors((prev) => ({
+        ...prev,
+        [subId]: err instanceof Error ? err.message : SAVE_ERROR_MESSAGE,
+      }));
     } finally {
       setSavingSubIds((prev) => {
         const next = new Set(prev);
@@ -293,6 +310,7 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
     gradeDrafts,
     savingSubIds,
     saveSuccessIds,
+    saveErrors,
     gradingTimelines,
     gradingClockOffsetMs,
     regradingSubIds,

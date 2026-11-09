@@ -2,6 +2,7 @@ import type { SubmissionResponseDto } from "@/lib/api/submissions.api";
 import type { MembershipResponseDto } from "@/lib/api/courses.api";
 import type { GradingTimeline } from "@/app/components/grading-status/types";
 import { formatUserName } from "@/lib/userName";
+import { feedbackDraftOf } from "@/app/components/assignment-grader/types";
 
 export type GradingRolePrefix = "teacher" | "ta";
 
@@ -56,7 +57,7 @@ export function createGradeDrafts(submissions: SubmissionResponseDto[]): Record<
   submissions.forEach((sub) => {
     drafts[sub.id] = {
       grade: isSubmissionGraded(sub) ? String(sub.grade) : "",
-      feedback: sub.feedbackHtml || "",
+      feedback: feedbackDraftOf(sub),
     };
   });
   return drafts;
@@ -97,7 +98,7 @@ export function groupSubmissionsByStudent(
 
     const studentInfo = studentMap.get(uId) || {
       name: `Student #${uId}`,
-      email: `student${uId}@school.edu`,
+      email: "Email unavailable",
     };
 
     groups.push({

@@ -26,7 +26,6 @@ export interface CourseStepGroup {
 }
 
 export interface CourseGraderViewProps {
-  courseId: number;
   course: CourseResponseDto | null;
   assignments: AssignmentResponseDto[];
   steps: StepResponseDto[];
@@ -36,6 +35,7 @@ export interface CourseGraderViewProps {
   gradeDrafts: Record<number, GradeDraft>;
   savingSubIds: Set<number>;
   saveSuccessIds: Set<number>;
+  saveErrors: Record<number, string>;
   gradingTimelines: Record<number, GradingTimeline>;
   gradingClockOffsetMs: number;
   regradingSubIds: Set<number>;
