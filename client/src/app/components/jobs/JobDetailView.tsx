@@ -90,6 +90,8 @@ export function JobDetailView({
   const now = useNow(true);
   // The run whose full error is showing
   const [openRunId, setOpenRunId] = useState<number | null>(null);
+  // UI-only: Run now starts real work, so it asks first
+  const [confirmingRun, setConfirmingRun] = useState(false);
 
   const backLink = (
     <Link href={backHref} className={styles.backLink}>
@@ -146,14 +148,32 @@ export function JobDetailView({
               : 'Schedule off · runs only when started here'}
         </span>
         <div className={styles.detailActions}>
-          <button
-            type="button"
-            className={`${styles.button} ${styles.buttonPrimary}`}
-            disabled={running || starting}
-            onClick={onRunNow}
-          >
-            {starting ? 'Starting...' : running ? 'Running...' : 'Run now'}
-          </button>
+          {confirmingRun ? (
+            <>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonPrimary}`}
+                onClick={() => {
+                  setConfirmingRun(false);
+                  onRunNow();
+                }}
+              >
+                Run it now
+              </button>
+              <button type="button" className={styles.button} onClick={() => setConfirmingRun(false)}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className={`${styles.button} ${styles.buttonPrimary}`}
+              disabled={running || starting}
+              onClick={() => setConfirmingRun(true)}
+            >
+              {starting ? 'Starting...' : running ? 'Running...' : 'Run now'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -173,7 +193,135 @@ export function JobDetailView({
         </div>
       )}
 
-      <div className={styles.grid}>
+      <div className={styles.detailLayout}>
+        <div className={styles.detailMain}>
+        <section className={styles.panel} aria-labelledby="last-run-title">
+          <h2 id="last-run-title" className={styles.sectionTitle}>
+            Last run
+          </h2>
+          {job.lastRun ? (
+            <dl className={styles.facts}>
+              <dt>Started</dt>
+              <dd>
+                {formatDateTime(job.lastRun.startedAt)} · {runTriggerLabel(job.lastRun)}
+              </dd>
+              <dt>Took</dt>
+              <dd>{runDuration(job.lastRun, now)}</dd>
+              <dt>Result</dt>
+              <dd>
+                {job.lastRun.status === 'FAILED' ? (
+                  <span className={styles.cellError}>{errorSummary(job.lastRun.error)}</span>
+                ) : (
+                  (lastResult ?? '–')
+                )}
+              </dd>
+            </dl>
+          ) : (
+            <p className={`${styles.notice} ${styles.noMargin}`}>It hasn&apos;t run yet.</p>
+          )}
+        </section>
+
+        <section className={styles.noMargin} aria-labelledby="runs-title">
+          <h2 id="runs-title" className={styles.sectionTitle}>
+            Runs
+          </h2>
+          {runsLoading && runs.length === 0 ? (
+            <div className={styles.loadingState}>Loading runs...</div>
+          ) : runs.length === 0 ? (
+            <div className={styles.emptyState}>No runs yet.</div>
+          ) : (
+            <div className={styles.tableWrapper}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Run</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Started</th>
+                    <th scope="col">Took</th>
+                    <th scope="col">Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {runs.map((run) => {
+                    const result = formatJobResult(run.result);
+                    const isOpen = openRunId === run.id;
+                    return (
+                      <Fragment key={run.id}>
+                        <tr>
+                          <td data-label="Run">
+                            <span className={styles.cellMain}>#{run.id}</span>
+                            <span className={styles.cellSub}>{runTriggerLabel(run)}</span>
+                          </td>
+                          <td data-label="Status">
+                            <JobStatusPill status={run.status} />
+                          </td>
+                          <td data-label="Started">
+                            <span className={styles.cellMain}>
+                              {formatRelativeTime(run.startedAt, now)}
+                            </span>
+                            <span className={styles.cellSub}>{formatDateTime(run.startedAt)}</span>
+                          </td>
+                          <td data-label="Took">{runDuration(run, now)}</td>
+                          <td data-label="Result">
+                            {run.error ? (
+                              <>
+                                <span className={styles.cellError}>{errorSummary(run.error)}</span>
+                                <button
+                                  type="button"
+                                  className={jobStyles.linkButton}
+                                  aria-expanded={isOpen}
+                                  onClick={() => setOpenRunId(isOpen ? null : run.id)}
+                                >
+                                  {isOpen ? 'Hide details' : 'Show details'}
+                                </button>
+                              </>
+                            ) : (
+                              (result ?? '–')
+                            )}
+                          </td>
+                        </tr>
+                        {isOpen && run.error && (
+                          <tr>
+                            <td colSpan={5}>
+                              <pre className={styles.logPre}>{run.error}</pre>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {totalPages > 1 && (
+            <nav className={userStyles.pager} aria-label="Run pages">
+              <button
+                type="button"
+                className={styles.button}
+                disabled={page <= 1 || runsLoading}
+                onClick={onPreviousPage}
+              >
+                Previous
+              </button>
+              <span className={userStyles.pagerStatus}>
+                Page {page} of {totalPages}
+              </span>
+              <button
+                type="button"
+                className={styles.button}
+                disabled={page >= totalPages || runsLoading}
+                onClick={onNextPage}
+              >
+                Next
+              </button>
+            </nav>
+          )}
+        </section>
+        </div>
+
+        <aside className={styles.detailRail}>
         <section className={styles.panel} aria-labelledby="schedule-title">
           <h2 id="schedule-title" className={styles.sectionTitle}>
             Schedule
@@ -342,132 +490,8 @@ export function JobDetailView({
             )}
           </dl>
         </section>
-
-        <section className={styles.panel} aria-labelledby="last-run-title">
-          <h2 id="last-run-title" className={styles.sectionTitle}>
-            Last run
-          </h2>
-          {job.lastRun ? (
-            <dl className={styles.facts}>
-              <dt>Started</dt>
-              <dd>
-                {formatDateTime(job.lastRun.startedAt)} · {runTriggerLabel(job.lastRun)}
-              </dd>
-              <dt>Took</dt>
-              <dd>{runDuration(job.lastRun, now)}</dd>
-              <dt>Result</dt>
-              <dd>
-                {job.lastRun.status === 'FAILED' ? (
-                  <span className={styles.cellError}>{errorSummary(job.lastRun.error)}</span>
-                ) : (
-                  (lastResult ?? '–')
-                )}
-              </dd>
-            </dl>
-          ) : (
-            <p className={`${styles.notice} ${styles.noMargin}`}>It hasn&apos;t run yet.</p>
-          )}
-        </section>
+        </aside>
       </div>
-
-      <section className={styles.section} aria-labelledby="runs-title">
-        <h2 id="runs-title" className={styles.sectionTitle}>
-          Runs
-        </h2>
-        {runsLoading && runs.length === 0 ? (
-          <div className={styles.loadingState}>Loading runs...</div>
-        ) : runs.length === 0 ? (
-          <div className={styles.emptyState}>No runs yet.</div>
-        ) : (
-          <div className={styles.tableWrapper}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Run</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Started</th>
-                  <th scope="col">Took</th>
-                  <th scope="col">Result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((run) => {
-                  const result = formatJobResult(run.result);
-                  const isOpen = openRunId === run.id;
-                  return (
-                    <Fragment key={run.id}>
-                      <tr>
-                        <td>
-                          <span className={styles.cellMain}>#{run.id}</span>
-                          <span className={styles.cellSub}>{runTriggerLabel(run)}</span>
-                        </td>
-                        <td>
-                          <JobStatusPill status={run.status} />
-                        </td>
-                        <td>
-                          <span className={styles.cellMain}>
-                            {formatRelativeTime(run.startedAt, now)}
-                          </span>
-                          <span className={styles.cellSub}>{formatDateTime(run.startedAt)}</span>
-                        </td>
-                        <td>{runDuration(run, now)}</td>
-                        <td>
-                          {run.error ? (
-                            <>
-                              <span className={styles.cellError}>{errorSummary(run.error)}</span>
-                              <button
-                                type="button"
-                                className={jobStyles.linkButton}
-                                aria-expanded={isOpen}
-                                onClick={() => setOpenRunId(isOpen ? null : run.id)}
-                              >
-                                {isOpen ? 'Hide details' : 'Show details'}
-                              </button>
-                            </>
-                          ) : (
-                            (result ?? '–')
-                          )}
-                        </td>
-                      </tr>
-                      {isOpen && run.error && (
-                        <tr>
-                          <td colSpan={5}>
-                            <pre className={styles.logPre}>{run.error}</pre>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {totalPages > 1 && (
-          <nav className={userStyles.pager} aria-label="Run pages">
-            <button
-              type="button"
-              className={styles.button}
-              disabled={page <= 1 || runsLoading}
-              onClick={onPreviousPage}
-            >
-              Previous
-            </button>
-            <span className={userStyles.pagerStatus}>
-              Page {page} of {totalPages}
-            </span>
-            <button
-              type="button"
-              className={styles.button}
-              disabled={page >= totalPages || runsLoading}
-              onClick={onNextPage}
-            >
-              Next
-            </button>
-          </nav>
-        )}
-      </section>
     </div>
   );
 }
