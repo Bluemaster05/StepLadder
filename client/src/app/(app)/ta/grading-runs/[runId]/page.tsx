@@ -23,6 +23,7 @@ export default function TaGradingRunPage() {
       submissionFileUrl={detail.submissionFileUrl}
       graderFileUrl={detail.graderFileUrl}
       activityFileUrl={detail.activityFileUrl}
+      canOpenConfig={false}
     />
   );
 }
