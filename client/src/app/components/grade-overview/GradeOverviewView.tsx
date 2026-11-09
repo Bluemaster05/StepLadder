@@ -1,18 +1,33 @@
 'use client';
 
+import { useState } from 'react';
+import Link from 'next/link';
+import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
+import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
+import { StaffDetailsPanel } from '@/app/components/assignment/AssignmentRail';
+import { assignmentCourseLabels } from '@/app/components/assignment/types';
 import { StudentGradeRow } from './StudentGradeRow';
-import type {
-  GradeOverviewRolePrefix,
-  StudentOverviewItem,
+import {
+  studentProgressStatus,
+  type GradeOverviewRolePrefix,
+  type StepProgressStatus,
+  type StudentOverviewItem,
 } from './types';
-import styles from './GradeOverviewView.module.css';
+import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
+import panelStyles from '@/app/components/dashboard/DashboardPanels.module.css';
+import styles from './ProgressOverview.module.css';
+
+type StatusFilter = 'All' | StepProgressStatus;
+
+const FILTERS: StatusFilter[] = ['All', 'Completed', 'In progress', 'Not started'];
 
 export interface GradeOverviewViewProps {
   rolePrefix: GradeOverviewRolePrefix;
   courseId: number;
   assignmentId: number;
-  assignmentTitle: string;
-  courseTitle: string;
+  assignment: AssignmentResponseDto | null;
+  stepCount: number;
+  today: Date | null;
   totalPossiblePoints: number;
   students: StudentOverviewItem[];
   loading: boolean;
@@ -20,19 +35,22 @@ export interface GradeOverviewViewProps {
   expandedStepIds: Set<string>;
   onToggleStudent: (studentId: number) => void;
   onToggleStep: (studentId: number, stepId: number) => void;
-  searchQuery?: string;
-  onSearchQueryChange?: (query: string) => void;
 }
 
 export type ProgressOverviewViewProps = GradeOverviewViewProps;
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
 
 export function GradeOverviewView({
   rolePrefix,
   courseId,
   assignmentId,
-  assignmentTitle,
-  courseTitle: _courseTitle,
-  totalPossiblePoints: _totalPossiblePoints,
+  assignment,
+  stepCount,
+  today,
+  totalPossiblePoints,
   students,
   loading,
   expandedStudentIds,
@@ -40,38 +58,167 @@ export function GradeOverviewView({
   onToggleStudent,
   onToggleStep,
 }: GradeOverviewViewProps) {
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
+
+  const { label, title } = assignmentCourseLabels(assignment);
+  const baseHref = `/${rolePrefix}/courses/${courseId}/assignments/${assignmentId}`;
+
+  const countFor = (status: StepProgressStatus) =>
+    students.filter((student) => studentProgressStatus(student) === status).length;
+  const completed = countFor('Completed');
+  const inProgress = countFor('In progress');
+  const notStarted = countFor('Not started');
+
+  const percentOfClass = (count: number) =>
+    students.length > 0 ? Math.round((count / students.length) * 100) : 0;
+  const totalEarned = students.reduce((sum, student) => sum + student.pointsEarned, 0);
+  const averageScore = students.length > 0 ? totalEarned / students.length : 0;
+
+  const query = search.trim().toLowerCase();
+  const visibleStudents = [...students]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .filter(
+      (student) =>
+        (statusFilter === 'All' || studentProgressStatus(student) === statusFilter) &&
+        (!query ||
+          student.name.toLowerCase().includes(query) ||
+          student.email.toLowerCase().includes(query))
+    );
+
+  const stats = [
+    { label: 'Students', value: students.length, sub: `${stepCount} steps per student` },
+    { label: 'Completed', value: completed, sub: `${percentOfClass(completed)}% of class` },
+    { label: 'In progress', value: inProgress, sub: `${percentOfClass(inProgress)}% of class` },
+    { label: 'Not started', value: notStarted, sub: `${percentOfClass(notStarted)}% of class` },
+  ];
+
   return (
-    <div className={styles.container}>
-      {/* Title: Progress Overview with assignment title below in smaller, greyer font */}
-      <div className={styles.titleWrapper}>
-        <h1 className={styles.title}>Progress Overview</h1>
-        {assignmentTitle && (
-          <p className={styles.subtitle}>{assignmentTitle}</p>
-        )}
+    <div className={assignmentStyles.page}>
+      <div className={assignmentStyles.mainColumn}>
+        <AssignmentHeader
+          courseLabel={label}
+          courseTitle={title}
+          title="Progress overview"
+          meta={[
+            assignment?.title,
+            plural(stepCount, 'step'),
+            plural(totalPossiblePoints, 'point'),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        />
+
+        <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
+          {stats.map((stat) => (
+            <div key={stat.label} className={panelStyles.statCard}>
+              <div className={panelStyles.statTop}>
+                <span>{stat.label}</span>
+              </div>
+              <p className={panelStyles.statValue}>{loading ? '—' : stat.value}</p>
+              <p className={panelStyles.statSub}>{stat.sub}</p>
+            </div>
+          ))}
+        </section>
+
+        <div className={assignmentStyles.sectionHead}>
+          <h2 className={assignmentStyles.sectionTitle}>Students</h2>
+        </div>
+
+        <div className={styles.filters}>
+          <input
+            type="search"
+            className={styles.search}
+            placeholder="Search by name or email"
+            aria-label="Search students"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <div className={styles.chips} role="group" aria-label="Filter by status">
+            {FILTERS.map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                className={`${styles.chip} ${statusFilter === filter ? styles.chipActive : ''}`}
+                aria-pressed={statusFilter === filter}
+                onClick={() => setStatusFilter(filter)}
+              >
+                {filter}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className={assignmentStyles.stepsList}>
+          {loading ? (
+            <div className={assignmentStyles.notice}>Loading student progress overview...</div>
+          ) : students.length === 0 ? (
+            <div className={assignmentStyles.notice}>No students enrolled in this course.</div>
+          ) : visibleStudents.length === 0 ? (
+            <div className={assignmentStyles.notice}>No students match your search.</div>
+          ) : (
+            visibleStudents.map((student) => (
+              <StudentGradeRow
+                key={student.id}
+                student={student}
+                isExpanded={expandedStudentIds.has(student.id)}
+                onToggle={() => onToggleStudent(student.id)}
+                expandedStepIds={expandedStepIds}
+                onToggleStep={(stepId) => onToggleStep(student.id, stepId)}
+                rolePrefix={rolePrefix}
+                courseId={courseId}
+                assignmentId={assignmentId}
+              />
+            ))
+          )}
+        </div>
       </div>
 
-      {/* Students List */}
-      {loading ? (
-        <div className={styles.loadingState}>Loading student progress overview...</div>
-      ) : students.length === 0 ? (
-        <div className={styles.emptyState}>No students enrolled in this course.</div>
-      ) : (
-        <div className={styles.overviewList}>
-          {students.map((student) => (
-            <StudentGradeRow
-              key={student.id}
-              student={student}
-              isExpanded={expandedStudentIds.has(student.id)}
-              onToggle={() => onToggleStudent(student.id)}
-              expandedStepIds={expandedStepIds}
-              onToggleStep={(stepId) => onToggleStep(student.id, stepId)}
-              rolePrefix={rolePrefix}
-              courseId={courseId}
-              assignmentId={assignmentId}
-            />
-          ))}
-        </div>
-      )}
+      <aside className={assignmentStyles.rail}>
+        <section className={assignmentStyles.panel} aria-label="Class progress">
+          <div className={assignmentStyles.panelHead}>
+            <h2 className={assignmentStyles.panelTitle}>Class progress</h2>
+          </div>
+          <p className={assignmentStyles.bigStat}>
+            <span className={assignmentStyles.bigNumber}>
+              {completed} of {students.length}
+            </span>
+            <span className={assignmentStyles.bigLabel}>students</span>
+          </p>
+          <p className={assignmentStyles.panelNote}>{percentOfClass(completed)}% have completed every step</p>
+          <div className={assignmentStyles.progressBar}>
+            <span className={assignmentStyles.progressDone} style={{ width: `${percentOfClass(completed)}%` }} />
+            <span className={assignmentStyles.progressActive} style={{ width: `${percentOfClass(inProgress)}%` }} />
+          </div>
+          <div className={assignmentStyles.divider} />
+          <p className={styles.statRow}>
+            Average score
+            <span className={styles.statValue}>
+              {Math.round(averageScore * 10) / 10} / {totalPossiblePoints}
+            </span>
+          </p>
+        </section>
+
+        <section className={assignmentStyles.panel} aria-label="Grading">
+          <div className={assignmentStyles.panelHead}>
+            <h2 className={assignmentStyles.panelTitle}>Grading</h2>
+          </div>
+          <Link href={`${baseHref}/grader`} className={assignmentStyles.primaryLink}>
+            Grade submissions
+          </Link>
+          <Link href={`${baseHref}/grading-runs`} className={assignmentStyles.panelLink}>
+            View grading runs →
+          </Link>
+        </section>
+
+        <StaffDetailsPanel
+          assignment={assignment}
+          today={today}
+          totalPoints={totalPossiblePoints}
+          stepCount={stepCount}
+          backHref={baseHref}
+        />
+      </aside>
     </div>
   );
 }

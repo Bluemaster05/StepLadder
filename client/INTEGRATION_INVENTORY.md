@@ -780,3 +780,214 @@ Built on `redesign/assignment-views`, uncommitted:
    the local backend.
 2. Admin-only sidebar remains unchecked.
 3. Existing `react-hooks/set-state-in-effect` lint errors remain in the three course pages' effects.
+
+---
+
+# Part 6: Progress Overview
+
+Step 1 audit for `/{teacher|ta}/courses/{courseId}/assignments/{assignmentId}/progress-overview`.
+Static read only: no source edits and no requests. Audited on `shinny-ui` at `b9e63a4`. There is no
+mockup. Despite the name, this is a staff page showing every student's progress; students have no version.
+
+## P1. Files in scope
+
+| File | Role | Notes |
+|---|---|---|
+| `src/app/(app)/{teacher,ta}/.../progress-overview/page.tsx` | Containers | Client; identical except `rolePrefix` |
+| `.../grade-overview/page.tsx` | Redirect | Sends to `progress-overview`; keep as is |
+| `src/lib/hooks/useGradeOverview.ts` | Data and expand state | Keep as is |
+| `src/app/components/grade-overview/GradeOverviewView.tsx` | Page presenter | Staff |
+| `StudentGradeRow`, `StepProgressRow`, `StepStatusBadge` | Row presenters | Staff |
+| `StepSubmissionsOverview.tsx` | Attempts, content, feedback | Uses `RichTextViewer` read-only, `SubmissionContentDisplay` |
+| `GradeOverviewView.module.css` | Styles, 34 hard-coded colors | **Also used by the student-grades pages** |
+
+## P2. API calls (all GET)
+
+| Method | Path | Called from | When |
+|---|---|---|---|
+| GET | `/api/courses/{id}` | `useGradeOverview.ts:41` | Page load |
+| GET | `/api/assignments/{id}` | `useGradeOverview.ts:42` | Page load |
+| GET | `/api/steps?assignmentId=` | `useGradeOverview.ts:43` | Page load |
+| GET | `/api/assignments/{id}/students` | `useGradeOverview.ts:44` | Page load |
+| GET | `/api/assignments/{id}/students/{studentId}/steps` | `useGradeOverview.ts:96` | First time a student row opens |
+
+The page makes no writes, and has no forms, `data-testid`, env vars, or analytics of its own.
+`feedbackHtml` is sanitized before inline display and must stay that way.
+
+## P3. Interactive elements
+
+| Element | Location | Action | Endpoint | Confirmed by me |
+|---|---|---|---|---|
+| Student row | `StudentGradeRow.tsx:34` | Expands; loads steps once | `GET .../students/{studentId}/steps` | no |
+| Step row | `StepProgressRow.tsx:35` | Expands attempts | None | no |
+| Submission file links | `SubmissionContentDisplay` | Shared content display | Unchanged | no |
+
+## P4. Proposed layout
+
+No mockup exists, so this follows the assignment and course pages.
+
+- **Header:** tinted card with the sequence and course name, "Progress overview", and a line such as
+  "REST API Basics · 3 steps · 40 points".
+- **Stat cards:** Students, Completed, In progress, Not started.
+- **Student list:** a search box and status filter, then rows with initials, name, email, a progress
+  bar with steps completed, status pill, points, and a chevron.
+- **Expanded student:** step rows styled like the step cards, with number, title, status, and score;
+  opening a step shows its attempts, content, feedback, and autograder output.
+- **Right-hand rail:** Class progress with average score, a Grading panel linking to the existing
+  grader and grading runs pages, and Assignment details with the due date and a link back to the assignment.
+
+## P5. Open questions
+
+1. Confirm the "no" rows in P3.
+2. Is the proposed layout right? Recommended: yes.
+3. TAs use this same view, so the redesign would apply to them too. Recommended: yes.
+4. Add a search box and status filter that work only on the loaded list, with no new requests?
+   Recommended: yes.
+5. List students alphabetically by name, instead of the API's order? Recommended: yes.
+6. Ungraded attempts currently show "0/10", which reads like a real score. Show "Not graded" until a
+   grade exists? Recommended: yes.
+7. The student-grades pages share the stylesheet. Put the redesign in new styles and leave those pages
+   unchanged until they are redesigned? Recommended: yes.
+8. May browser testing use GET requests as a seeded teacher and TA, including opening student and
+   step rows? Recommended: yes. The page has no write actions.
+
+## P6. Review decisions and result
+
+Decisions: P5 items 2-8 accepted as recommended. P3 rows were not separately confirmed, so they
+stay "no" and no handler or endpoint changed.
+
+Built:
+- `GradeOverviewView` and `StudentGradeRow` rebuilt. New `OverviewStepRow` and `ProgressOverview.module.css`.
+- Search and status filter work on the loaded list only and send no requests. Students sort by name.
+- `useGradeOverview` is unchanged. Containers add `useToday` and pass `assignment` and `steps.length`.
+- `StaffDetailsPanel` gained an optional `backHref`.
+- Student-grades: `StepProgressRow` and `components/student-grades/` are unchanged. New attempt
+  styles are scoped under `.redesignedSteps`, and "Not graded" needs the `showNotGraded` prop.
+
+Change found in testing: a student with points but no finished step now shows "In progress"
+rather than "Not started". With approval, `useAssignmentOverview` now uses the same rule, so the
+assignment page rail and this page agree. Only its count changed, not its requests.
+
+Checked: typecheck, lint on changed files, and production build pass. Teacher in dark, light and
+375px with no overflow; TA in dark. Student and step rows, filter, search, empty search message.
+No console errors. API traffic on this page was GET only.
+Not checked: student-grades pages in the browser (confirmed from code and an empty diff only).
+
+---
+
+# Part 7: Grader
+
+Audit only. No source file has changed and no request was sent. Status: waiting for review.
+
+## G1. Files in scope
+
+| File | Role | Plan |
+|---|---|---|
+| `app/(app)/teacher/courses/[courseId]/assignments/[assignmentId]/grader/page.tsx` | Container, teacher | Same data, new view props if needed |
+| `app/(app)/ta/.../grader/page.tsx` | Container, TA. Differs only in role and links | Same |
+| `app/(app)/courses/[id]/grader/page.tsx` | Container, whole course. Linked from course pages | Depends on G6 item 2 |
+| `components/assignment-grader/AssignmentGraderView.tsx`, `AssignmentGraderSubmissionCard.tsx`, `StepDivider.tsx`, `.module.css` | Presenters | Rebuild |
+| `components/assignment-grader/types.ts` | Grouping and draft helpers | Keep. May add display helpers |
+| `components/course-grader/CourseGraderView.tsx` | Presenter. Reuses the submission card | Depends on G6 item 2 |
+| `components/grading/SubmissionContentDisplay.tsx`, `components/grading-status/*`, `components/html-viewer` | Shared display | Reuse. Restyle only inside the grader |
+| `lib/hooks/useAssignmentGrader.ts`, `useCourseGrader.ts`, `useGradingStatusPolling.ts` | Data and mutations | Keep. Only change if G6 item 4 is approved |
+
+Out of scope: `components/grading/StepGradingView.tsx` (`/grading/[stepId]`). It is only linked from
+a grading run's detail page, so it fits better with the grading runs redesign.
+
+## G2. API calls
+
+| When | Call | Called from |
+|---|---|---|
+| Load | GET `getCourseById`, `getAssignmentById`, `getSteps`, `getCourseMembers`, `getSubmissions` | `useAssignmentGrader` |
+| Load, course grader | Also `getAssignments(courseId)` and `getSteps` for each assignment | `useCourseGrader` |
+| While autograding | GET `/api/submissions/status` every 2s, backing off to 15s | `useGradingStatusPolling` |
+| When autograding finishes | GET `/api/submissions/{id}` | `handleAutogradeSettled` |
+| **Submit Grade / Change Grade** | **PATCH `/api/submissions/{id}`** with `{ grade, feedback_html }` | `handleSaveGrade` |
+| **Regrade** | **POST `/api/submissions/{id}/regrade`**. Starts an autograding job | `handleRegrade` |
+
+No new endpoint is needed. Everything the proposed layout shows is already in the loaded data.
+
+## G3. Interactive elements
+
+| Element | Location | Effect | Confirmed by me |
+|---|---|---|---|
+| Submit / Change Grade button | Submission card | PATCH, then `notifySubmissionGraded` | no |
+| Regrade button | `GradingTimelineDetails`, only on ERROR status | POST, starts a job | no |
+| Score input `grade-{id}`, feedback textarea `feedback-{id}` | Submission card | Local draft through `onDraftChange` | no |
+| Zip file link | `SubmissionContentDisplay` | Links to `/api/submissions/{id}`. See G5 item 1 | no |
+| View Raw toggle | `SubmissionContentDisplay` | Local | n/a |
+| Needs Grading / Graded tabs, sort buttons | View toolbar | Hook state | n/a |
+| View previous attempts | Submission card | Local | n/a |
+| Grading runs link | View toolbar. Hidden without autograded steps | Route | n/a |
+
+Behavior to keep: loading and empty states, autograding status and timeline, "You can grade this
+once autograding finishes", "Grade submitted" confirmation, "Graded by", read-only result for
+graded autograde or no-grading steps, draft preservation while on the page, Tiptap JSON, HTML and
+plain text submission display. The feedback field is a plain textarea, not Tiptap.
+
+## G4. Proposed layout
+
+A two-pane workspace replaces the long stack of cards.
+
+Header: tinted card with course, "Grader", and assignment, steps and points. The Grading runs link
+stays, and only appears when there are autograded steps.
+
+Left, the queue: Needs grading and Graded tabs with counts, search by name or email, step filter,
+and sort. Each row: initials, name, step, attempt count, submitted time, status pill.
+
+Right, the selected submission:
+- Student name, email, step, "3 of 12", and Previous and Next buttons.
+- **This student's steps**: one chip per step with its status, so you can jump between a student's
+  work without returning to the queue.
+- **Attempts**: one tab per attempt with number, date and score. The latest opens by default.
+- The selected attempt's content, autograder output, feedback, and who graded it.
+- **Grading panel**: score, feedback and Submit Grade, in a side column that stays visible while
+  you scroll. It always grades the latest attempt. On an older attempt the panel says so and offers
+  "Back to latest".
+
+After a grade is saved, the student leaves Needs grading and the next one opens. If the save
+fails, the student stays selected, so a failed save never skips anyone.
+
+Mobile: the queue fills the screen, tapping a row opens the submission, and a back link returns.
+The grading panel sits under the submission.
+
+Search, step filter and selection stay in the presenter and send no requests.
+
+## G5. Existing behavior that is wrong today
+
+1. **Zip downloads look broken.** The link points to `/api/submissions/{id}` on the Next.js server,
+   which has no such route or rewrite. On the backend that path returns submission JSON, and the
+   submissions controller has no file download route. Found by reading code and not tested. A real
+   fix needs a backend endpoint, so it is out of scope. The link is left as is unless told otherwise.
+2. **Older attempts show the wrong number.** `solution.attempts` is the student's total, so every
+   past attempt gets the same number. Attempts should be numbered by date.
+3. **Past attempts hide their score details.** Feedback and autograder output are in the data but
+   are not shown for older attempts.
+4. **Failed saves are silent.** `handleSaveGrade` has no error path, so nothing tells the grader.
+5. **An empty score saves as 0.** Submit is enabled with no score entered.
+6. **Scores above the maximum are accepted.** The field's `max` is not enforced on click, and the
+   server only checks for a minimum of 0.
+7. **Feedback alone cannot be changed on a graded attempt.** Change Grade stays disabled unless the
+   score changes.
+8. **A made-up email is displayed** (`student{id}@school.edu`) when a student is not in the member
+   list.
+9. **Graded tab has no sort**, and it is always grouped by step.
+
+## G6. Open questions
+
+1. Confirm the G3 rows marked "no" stay wired as they are. Recommended: yes.
+2. Should the course-wide grader get the same workspace, with an assignment filter added?
+   Recommended: yes. Course pages link there, and leaving it would keep the old card design.
+3. Is the G4 layout right? Recommended: yes.
+4. Show an error when a save fails? This needs a small change to the two grader hooks, which are
+   on the protected list. The PATCH call stays the same. Recommended: yes.
+5. Block an empty score and a score above the maximum, with a clear message? Recommended: yes.
+6. Allow saving a feedback-only change on a graded attempt? It uses the same PATCH. Recommended: yes.
+7. Number attempts by date and show past feedback and autograder output? Recommended: yes.
+8. Keep the zip link as is and note the problem for a backend fix? Recommended: yes.
+9. Show "Email unavailable" in place of the made-up address? Recommended: yes.
+10. Commit the progress overview work first, then start `redesign/grader` from it? Recommended: yes.
+11. Browser testing: GET requests only as a seeded teacher and TA, with no clicks on Submit, Change
+    Grade or Regrade? You would then test those. Recommended: yes, since both change data and
+    Regrade starts a job.

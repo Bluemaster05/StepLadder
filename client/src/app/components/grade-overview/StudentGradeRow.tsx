@@ -1,11 +1,15 @@
 'use client';
 
-import { StepProgressRow } from './StepProgressRow';
+import { StepStatusPill } from '@/app/components/assignment/StepCard';
+import { OverviewStepRow, toStatusDisplay } from './OverviewStepRow';
+import { studentProgressStatus } from './types';
 import type {
   GradeOverviewRolePrefix,
   StudentOverviewItem,
 } from './types';
-import styles from './GradeOverviewView.module.css';
+import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
+import legacyStyles from './GradeOverviewView.module.css';
+import styles from './ProgressOverview.module.css';
 
 export interface StudentGradeRowProps {
   student: StudentOverviewItem;
@@ -16,6 +20,15 @@ export interface StudentGradeRowProps {
   rolePrefix: GradeOverviewRolePrefix;
   courseId: number;
   assignmentId: number;
+}
+
+function initialsFor(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
 }
 
 export function StudentGradeRow({
@@ -29,67 +42,76 @@ export function StudentGradeRow({
   assignmentId,
 }: StudentGradeRowProps) {
   return (
-    <div className={styles.studentRowContainer}>
-      {/* Student Main Row */}
+    <div className={`${assignmentStyles.stepCard} ${isExpanded ? assignmentStyles.stepCardExpanded : ''}`}>
       <button
         type="button"
-        className={`${styles.studentRow} ${isExpanded ? styles.studentRowExpanded : ''}`}
+        className={`${styles.rowButton} ${assignmentStyles.stepHeader}`}
         onClick={onToggle}
         aria-expanded={isExpanded}
       >
-        <div className={styles.studentNameCol}>
-          <span className={styles.studentName} title={student.email}>
-            {student.name}
+        <span className={styles.avatar} aria-hidden="true">
+          {initialsFor(student.name)}
+        </span>
+        <span className={`${assignmentStyles.stepHeading} ${styles.studentHeading}`}>
+          <span className={assignmentStyles.stepTitle}>{student.name}</span>
+          <span className={assignmentStyles.stepMeta}>{student.email}</span>
+        </span>
+        <span className={`${assignmentStyles.stepRight} ${styles.studentRight}`}>
+          <span className={styles.progress}>
+            <span
+              className={`${assignmentStyles.progressBar} ${styles.progressBar}`}
+              role="progressbar"
+              aria-valuenow={student.progressPercent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${student.name} progress`}
+            >
+              <span className={assignmentStyles.progressDone} style={{ width: `${student.progressPercent}%` }} />
+            </span>
+            <span className={styles.progressText}>
+              {student.completedSteps}/{student.totalSteps} steps
+            </span>
           </span>
-        </div>
-
-        <div className={styles.studentScoreCol}>
-          <span className={styles.studentPoints}>
+          <StepStatusPill status={toStatusDisplay(studentProgressStatus(student))} />
+          <span className={styles.points}>
             {student.pointsEarned}/{student.totalPoints}
           </span>
-
           <svg
-            className={`${styles.studentChevron} ${
-              isExpanded ? styles.studentChevronExpanded : ''
-            }`}
+            width="18"
+            height="18"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2.5"
+            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
+            className={`${assignmentStyles.chevron} ${isExpanded ? assignmentStyles.chevronOpen : ''}`}
             aria-hidden="true"
           >
-            <polyline points="9 18 15 12 9 6" />
+            <polyline points="6 9 12 15 18 9" />
           </svg>
-        </div>
+        </span>
       </button>
 
-      {/* Expanded Steps List */}
       {isExpanded && (
-        <div className={styles.stepsContainer}>
+        <div className={`${styles.expanded} ${legacyStyles.redesignedSteps}`}>
           {student.isLoadingSteps ? (
-            <div className={styles.stepsLoading}>Loading steps...</div>
+            <p className={styles.expandedNote}>Loading steps...</p>
           ) : !student.steps || student.steps.length === 0 ? (
-            <div className={styles.stepsEmpty}>No steps found for this assignment.</div>
+            <p className={styles.expandedNote}>No steps found for this assignment.</p>
           ) : (
-            student.steps.map((step) => {
-              const stepKey = `${student.id}_${step.id}`;
-              const isStepExpanded = expandedStepIds.has(stepKey);
-
-              return (
-                <StepProgressRow
-                  key={step.id}
-                  step={step}
-                  student={student}
-                  isExpanded={isStepExpanded}
-                  onToggle={() => onToggleStep(step.id)}
-                  rolePrefix={rolePrefix}
-                  courseId={courseId}
-                  assignmentId={assignmentId}
-                />
-              );
-            })
+            student.steps.map((step) => (
+              <OverviewStepRow
+                key={step.id}
+                step={step}
+                student={student}
+                isExpanded={expandedStepIds.has(`${student.id}_${step.id}`)}
+                onToggle={() => onToggleStep(step.id)}
+                rolePrefix={rolePrefix}
+                courseId={courseId}
+                assignmentId={assignmentId}
+              />
+            ))
           )}
         </div>
       )}

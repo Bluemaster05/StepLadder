@@ -471,3 +471,51 @@
   font-size: 14px;
   color: var(--color-subtext, #A2A2A2);
 }
+
+/* Redesign: attempts inside the Progress overview page. Student-grades pages keep the styles above. */
+.redesignedSteps .stepSubmissionsArea {
+  padding: 16px 18px;
+  border-top: 1px solid var(--border);
+  border-bottom: none;
+}
+
+.redesignedSteps .attemptsList {
+  gap: 12px;
+}
+
+.redesignedSteps .attemptCard {
+  padding: 14px;
+  background: var(--inset);
+  border: none;
+  border-radius: 8px;
+}
+
+.redesignedSteps .attemptNumber,
+.redesignedSteps .attemptPoints {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.redesignedSteps .submittedTime,
+.redesignedSteps .statusNoticeMuted,
+.redesignedSteps .contentLabel,
+.redesignedSteps .feedbackLabel,
+.redesignedSteps .stepSubmissionsEmpty {
+  color: var(--text-muted);
+}
+
+.redesignedSteps .statusNoticeError {
+  color: var(--color-grading-error);
+  font-weight: 500;
+}
+
+.redesignedSteps .feedbackContent {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+}
+
+.redesignedSteps .gradedByNotice {
+  color: var(--text-muted);
+}

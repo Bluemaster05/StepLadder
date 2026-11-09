@@ -155,6 +155,8 @@ export interface StaffDetailsPanelProps {
   totalPoints: number;
   stepCount: number;
   onEditSettings?: () => void;
+  /** Adds a link back to the assignment page. */
+  backHref?: string;
 }
 
 export function StaffDetailsPanel({
@@ -163,6 +165,7 @@ export function StaffDetailsPanel({
   totalPoints,
   stepCount,
   onEditSettings,
+  backHref,
 }: StaffDetailsPanelProps) {
   const due = assignment?.due_date ? new Date(assignment.due_date) : null;
 
@@ -189,6 +192,11 @@ export function StaffDetailsPanel({
         <button type="button" className={styles.panelLink} onClick={onEditSettings}>
           Edit assignment settings →
         </button>
+      )}
+      {backHref && (
+        <Link href={backHref} className={styles.panelLink}>
+          Back to assignment →
+        </Link>
       )}
     </section>
   );

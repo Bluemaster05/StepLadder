@@ -52,3 +52,8 @@ export interface StudentOverviewItem {
   isLoadingSteps?: boolean;
 }
 
+export function studentProgressStatus(student: StudentOverviewItem): StepProgressStatus {
+  if (student.isComplete) return 'Completed';
+  return student.completedSteps > 0 || student.pointsEarned > 0 ? 'In progress' : 'Not started';
+}
+

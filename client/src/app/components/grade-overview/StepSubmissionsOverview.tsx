@@ -15,6 +15,8 @@ import styles from './GradeOverviewView.module.css';
 import { formatUserName } from '@/lib/userName';
 
 export interface StepSubmissionsOverviewProps {
+  /** Show "Not graded" for ungraded attempts instead of a zero score. */
+  showNotGraded?: boolean;
   step: StudentStepProgressItem;
   student: StudentOverviewItem;
   rolePrefix: GradeOverviewRolePrefix;
@@ -69,6 +71,7 @@ function FeedbackCommentsDisplay({ content }: { content: string }) {
 
 export function StepSubmissionsOverview({
   step,
+  showNotGraded = false,
 }: StepSubmissionsOverviewProps) {
   const submissions = step.submissions || [];
 
@@ -145,7 +148,9 @@ export function StepSubmissionsOverview({
 
                   {/* Points earned / total points: clean grayish white, NO border, NO background */}
                   <span className={styles.attemptPoints}>
-                    {isGraded ? sub.grade : 0}/{step.points}
+                    {!isGraded && showNotGraded
+                      ? 'Not graded'
+                      : `${isGraded ? sub.grade : 0}/${step.points}`}
                   </span>
                 </div>
               </div>
