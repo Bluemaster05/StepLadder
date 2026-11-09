@@ -1,27 +1,35 @@
 import type { Role } from "./types";
-import studentStyles from "@/app/(app)/teacher/courses/[courseId]/students/students.module.css";
 import styles from "./users.module.css";
 
 const ROLE_DOT: Record<Role, string> = {
-  STUDENT: studentStyles.roleDotStudent,
+  STUDENT: styles.roleDotStudent,
   TEACHER: styles.roleDotTeacher,
   PLATFORM_ADMIN: styles.roleDotAdmin,
 };
 
 const ROLE_NAME: Record<Role, string> = {
-  STUDENT: "student",
-  TEACHER: "teacher",
-  PLATFORM_ADMIN: "platform admin",
+  STUDENT: "Student",
+  TEACHER: "Teacher",
+  PLATFORM_ADMIN: "Platform admin",
 };
 
-/** A user's roles as dot + [name] tags, like the course students list. */
+export function initialsFor(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+}
+
+/** A user's roles as small labeled pills. */
 export function RoleList({ roles }: { roles: Role[] }) {
   return (
     <span className={styles.roleList}>
       {roles.map((role) => (
-        <span key={role} className={studentStyles.studentRoleRow}>
-          <span className={`${studentStyles.roleDot} ${ROLE_DOT[role]}`} aria-hidden="true" />
-          <span>[{ROLE_NAME[role]}]</span>
+        <span key={role} className={styles.rolePill}>
+          <span className={`${styles.roleDot} ${ROLE_DOT[role]}`} aria-hidden="true" />
+          {ROLE_NAME[role]}
         </span>
       ))}
     </span>
