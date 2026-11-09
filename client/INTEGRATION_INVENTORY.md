@@ -991,3 +991,168 @@ Search, step filter and selection stay in the presenter and send no requests.
 11. Browser testing: GET requests only as a seeded teacher and TA, with no clicks on Submit, Change
     Grade or Regrade? You would then test those. Recommended: yes, since both change data and
     Regrade starts a job.
+
+## G7. Review decisions and result
+
+Decisions: all G6 recommendations accepted. G3 rows stay wired as they were.
+
+Built:
+- New `GraderWorkspace`, `GraderSubmissionDetail`, `GradingPanel`, `graderDisplay.ts`, and
+  `GraderWorkspace.module.css`. The assignment and course-wide graders both use the workspace.
+- Removed `AssignmentGraderSubmissionCard`, `StepDivider`, and the two old grader stylesheets.
+- `useAssignmentGrader` and `useCourseGrader`: added `saveErrors`. The PATCH call is unchanged.
+  The made-up fallback email now reads "Email unavailable".
+- Graded tab now follows the sort control.
+
+Found during testing, not in G5: `GET /api/submissions` sends `feedback_html`, but the generated
+type and the old code read `feedbackHtml`. The old grader therefore never showed stored feedback or
+autograder output, and Change Grade sent blank feedback, erasing what was stored. `feedbackOf` and
+`feedbackDraftOf` in `assignment-grader/types.ts` read both names. The step grader
+(`components/grading/types.ts`, `StepGradingView.tsx`) had the same mismatch and now uses the same
+helpers. Its design is unchanged and waits for the grading runs redesign.
+
+Checked: typecheck, lint on changed files, and production build pass. TA in dark and light, 1500px
+and 375px; teacher at 375px; course-wide grader as TA and teacher. Attempts, older-attempt notice,
+step chips across tabs, assignment and step filter options, over-limit and empty score messages,
+feedback prefill, and Change Grade enabling on a feedback-only edit. No console errors. Apart from
+sign-in, only GET requests were sent.
+
+Not checked, needs your test: Submit Grade, Change Grade, Re-run grading, moving to the next student
+after a real save, the failed-save message, "Email unavailable", and the zip link (G5 item 1).
+
+---
+
+# Part 8: Grading Runs, Grader Configs, Logs, Users, Jobs
+
+Audit only. No source file has changed and no request was sent. Status: waiting for review.
+
+## R1. Files in scope
+
+| Group | Routes | Presenters | Hooks |
+|---|---|---|---|
+| Grading runs | `/teacher/grading-runs`, `/ta/grading-runs`, each `[runId]`, and `.../assignments/[assignmentId]/grading-runs` for both roles | `components/grading-runs/*` | `useGradingRuns`, `useGradingRunsPage`, `useGradingRunDetail` |
+| Grader configs | `/teacher/grader-configs`, `new`, `[configId]` | `components/grader-configs/*` | `useGraderConfigs`, `useGraderConfigForm` |
+| Logs | `/teacher/logs`, `logs/requests/[requestLogId]` | `components/admin-logs/*` | `useAdminLogsPage`, `useRequestLogDetail` |
+| Users | `/teacher/users`, `[userId]` | `components/users/*` | `useAdminUsersPage`, `useAdminUserDetail`, `useCreateUserForm`, `useEditUserForm`, `useEditNameForm`, `useEditRoleForm` |
+| Jobs | `/teacher/jobs`, `[jobKey]` | `components/jobs/*` | `useAdminJobsPage`, `useAdminJobDetail` |
+
+Shared styles:
+- `grading-runs.module.css` styles runs, logs, users and jobs, so restyling it moves four groups together.
+- `users/UsersView.tsx` and `RoleList.tsx` import the course page `students.module.css`.
+- `GraderConfigSelect` and `grader-configs/types.ts` are also used by the step create and edit forms,
+  so they must not change visibly there.
+- Modals already use the redesigned modal styles.
+
+All five groups still use the older design: page margins, square panels, a title with a line, and
+`--color-*` tokens. No raw hex values were found in their stylesheets.
+
+## R2. API calls
+
+| Group | Reads (GET) | Writes |
+|---|---|---|
+| Grading runs | `/api/grading-runs`, `/summary`, `/health`, `/{id}`, plus courses, assignments, steps for filters. Polls while runs are active. Downloads from `/api/grading-runs/{id}/files/{submission,grader,activity}` | **POST `/api/grading-runs/{id}/rerun`**, **POST `/api/grading-runs/rerun-latest`** (starts jobs) |
+| Grader configs | `/api/grader-configs`, `/{id}`, `/{id}/usage`, `/limits`, profile | **POST** create, **PATCH** `/{id}`, **POST** `/{id}/duplicate`, **DELETE** `/{id}`, **PATCH** `/limits` |
+| Logs | `/api/admin/logs/requests`, `/requests/{id}`, `/app`, `/app/{id}`, `/settings`. Polls when Live is on | **PATCH `/api/admin/logs/settings`** |
+| Users | `/api/users/search` (debounced), `/{id}`, `/{id}/role-options`, profile | **POST** `/api/users`, **PATCH** `/{id}/name`, `/email`, `/password`, `/roles`, **DELETE** `/{id}` |
+| Jobs | `/api/admin/jobs`, `/{key}`, `/{key}/runs`. Polls while a job runs | **POST `/api/admin/jobs/{key}/run`**, **PATCH `/api/admin/jobs/{key}`** |
+
+No new endpoint is needed.
+
+## R3. Interactive elements tied to endpoints
+
+| Element | Location | Behavior today | Confirmed by me |
+|---|---|---|---|
+| Re-run (run detail) | `GradingRunDetailView` | Confirms only when the submission is graded | no |
+| Re-run latest (step filter) | `GradingRunsView` | Confirms inline | no |
+| Failing step "show" link | `GradingRunsView` | Sets filters only | n/a |
+| Submission, grader, activity downloads | `RunDownloads`, `RunActivity` | Submission download warns first | no |
+| Duplicate, Delete config | `GraderConfigsListView` | Delete confirms inline, blocked while in use | no |
+| Save config, Duplicate | `GraderConfigFormView` | Validation errors listed at top | no |
+| Save limits | `GraderConfigsListView`, admins only | Saves on click | no |
+| Logging Settings save | `LoggingSettingsModal` | Saves on submit | no |
+| Create, edit, delete user | Users modals and `UserFieldEditor` | Delete asks for the email to be typed | no |
+| **Run now** | `JobsView`, `JobDetailView` | **Starts immediately, no confirmation** | no |
+| **Schedule controls** | `JobDetailView` | **Checkbox, radios and selects save on change** | no |
+
+Behavior to keep: filters stored in the URL for runs and logs, Live polling and last-updated time,
+Load more and pagers, platform admin guard (`useRequirePlatformAdmin`), the empty iframe sandbox on
+grader feedback, warnings on editing the app default and shared configs, and every error, loading
+and empty state. No Tiptap on these pages.
+
+## R4. Proposed layouts
+
+No mockups exist for these pages, so they extend the assignment and course page patterns: tinted
+header card, rounded panels, stat cards, inset table headers, status pills and a right rail.
+
+| Page | Layout |
+|---|---|
+| Grading runs list | Header, health line, clickable status stat cards with median wait and grading time, failing steps panel, one filter toolbar, then the runs table |
+| Run detail | Main: result, grader output tabs, feedback, activity. Rail: status and Re-run, timeline, files, config used, other runs |
+| Configs list | Header with New config, config rows with usage and actions. Rail: platform limits for admins |
+| Config form | Main: the existing sections as panels. Rail stays visible: Save, warnings, output contract, steps using it |
+| Logs | Header with Settings, Requests and Errors tabs, filter toolbar, Live and Refresh, table |
+| Request detail | Main: request and response data, related logs. Rail: who, when, result |
+| Users | Header with Create user, search, role chips, rows with initials, name, email, role pills, pager |
+| User detail | Profile card with initials and roles, account fields, danger zone |
+| Jobs | Header, rows with name, description, schedule, last run pill, next run, Run now |
+| Job detail | Main: last run and run history. Rail: Run now, schedule |
+
+Below 768px, tables become stacked rows so nothing scrolls sideways.
+
+## R5. Existing behavior that looks wrong
+
+1. **Run now has no confirmation** on either jobs page, and some jobs delete data such as old logs.
+2. **TAs see a link to `/teacher/grader-configs/{id}`** on run details, while the sidebar only offers
+   configs to teachers. Found by reading code and not tested.
+3. **Grader output renders on white in dark mode** on run details and the step grader, because it
+   sits in an iframe with no theme styles. Run detail's frame must keep its empty sandbox.
+
+## R6. Open questions
+
+1. Confirm the R3 rows marked "no" stay wired as they are, apart from item 3. Recommended: yes.
+2. Are the R4 layouts right? Recommended: yes.
+3. Add a confirmation step to Run now? Same POST. Recommended: yes.
+4. Keep schedule controls saving as soon as they change? Recommended: yes, since it is existing
+   behavior.
+5. Change tables to stacked rows on mobile? Recommended: yes.
+6. Show the config name as plain text for TAs instead of the teacher link? Recommended: yes.
+7. Give grader output theme-matched colors in dark mode by adding a style block to the iframe
+   content, without loosening the sandbox? Recommended: yes.
+8. Move Users off the course `students.module.css` and leave the course students page alone?
+   Recommended: yes.
+9. Also move the step grader (`/grading/[stepId]`) onto the new workspace, as the last step?
+   Recommended: yes. Run details link to it, and it is the last old-style grader.
+10. Commit the grader once your save tests pass, then build on `redesign/admin-pages` with one commit
+    per page group? Recommended: yes.
+11. Browser testing: GET requests only, as the seeded teacher-admin and TA, with no clicks on any
+    R3 write control, including schedule controls and downloads? You would then test those.
+    Recommended: yes, since several start jobs or change platform settings.
+
+## R7. Review decisions and result
+
+Decisions: all R6 recommendations accepted. Item 10 waits on the grader save tests, so nothing is
+committed yet.
+
+Built:
+- `grading-runs.module.css` and `grader-configs.module.css` moved to the palette, with the shared
+  tinted header, rounded panels, inset table headers, and stacked table rows below 768px.
+- Main column and rail on run, request and job details. Grader config Save moved to the top of the
+  rail. Platform limits moved to a rail on the config list.
+- `UsersView` and `RoleList` no longer use the course `students.module.css`.
+- `useFrameThemeStyle` writes theme colors into the run feedback frame. Its empty sandbox is unchanged.
+- Run now asks for confirmation on both jobs pages. The POST is unchanged.
+- TAs see the config name as plain text on run details.
+- `StepGradingView` now uses `GraderWorkspace` in a one-step mode. `useStepGrading` gained
+  `saveErrors`, matching the other grader hooks. The unused checkoff prop was removed from the view;
+  the hook is otherwise unchanged.
+
+Checked: typecheck and production build pass, and lint shows no errors on the changed folders. As
+the seeded teacher-admin: grading runs with rows, run detail, config list and form, logs, the
+Logging settings modal, users, user detail, jobs, job detail and the step grader, in dark at
+1500px. Light mode was checked on job detail only. At 375px, runs, run detail, config form, jobs
+and users had no overflow. As the TA: run detail has no config link. No console errors. No write
+control was clicked.
+
+Not checked, needs your test: Run now confirmation, schedule controls, config save, duplicate and
+delete, limits and logging settings save, user create, edit and delete, re-run actions, and downloads.
+The seed has no request logs, so the logs table and request detail page were not seen with rows.
