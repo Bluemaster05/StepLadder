@@ -39,6 +39,8 @@ export interface TeacherDashboardViewProps {
   configs: GradeConfigSummary[];
   configCount: number | null;
   stats: TeacherDashboardStats;
+  /** Set for teachers who are also platform admins */
+  platformHref?: string | null;
   onAddCourse: () => void;
   createCourseModal: ReactNode;
 }
@@ -76,6 +78,7 @@ export function TeacherDashboardView({
   configs,
   configCount,
   stats,
+  platformHref,
   onAddCourse,
   createCourseModal,
 }: TeacherDashboardViewProps) {
@@ -339,6 +342,18 @@ export function TeacherDashboardView({
           <div className={styles.railPlaceholder} />
         )}
         <DashboardLadder today={today} loading={loading} entries={ladder} />
+
+        {platformHref && (
+          <section className={styles.railCard} aria-label="Platform overview">
+            <div className={styles.cardHead}>
+              <h2 className={styles.railTitle}>Platform overview</h2>
+            </div>
+            <p className={styles.railMeta}>Users, grading workers, errors and jobs across the platform.</p>
+            <Link href={platformHref} className={`${styles.textLink} ${styles.manageLink}`}>
+              Open admin dashboard →
+            </Link>
+          </section>
+        )}
 
         <section className={styles.railCard} aria-label="Grade configs">
           <div className={styles.cardHead}>

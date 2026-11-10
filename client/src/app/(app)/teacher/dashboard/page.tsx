@@ -7,6 +7,7 @@ import { getSteps } from "@/lib/api/steps.api";
 import { getSubmissions } from "@/lib/api/submissions.api";
 import { getGradingRunsSummary, listGradingRuns } from "@/lib/api/grading-runs.api";
 import { listGraderConfigs } from "@/lib/api/grader-configs.api";
+import { getProfile } from "@/lib/api/auth.api";
 import type { ApiResponse } from "@/lib/api/types/ApiResponse.type";
 import { calculateCourseNeedsGradingCount } from "@/app/components/course/types";
 import {
@@ -40,6 +41,8 @@ interface TeacherDashboardData {
   configs: GradeConfigSummary[];
   configCount: number | null;
   stats: TeacherDashboardStats;
+  /** Teachers who are also platform admins get a link to the admin dashboard */
+  platformHref: string | null;
 }
 
 const EMPTY_DATA: TeacherDashboardData = {
@@ -49,6 +52,7 @@ const EMPTY_DATA: TeacherDashboardData = {
   gradingRuns: [],
   configs: [],
   configCount: null,
+  platformHref: null,
   stats: {
     students: null,
     needsGrading: null,
@@ -84,9 +88,10 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
   const now = new Date();
   const todayStart = startOfDay(now);
 
-  const [courses, allAssignments] = await Promise.all([
+  const [courses, allAssignments, profile] = await Promise.all([
     attempt(getCourses).then((data) => data ?? []),
     attempt(() => getAssignments()).then((data) => data ?? []),
+    attempt(getProfile),
   ]);
   const published = allAssignments.filter((assignment) => assignment.visableToStudents);
 
@@ -142,6 +147,7 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
       .slice(0, GRADE_CONFIG_ROWS)
       .map(toGradeConfigSummary),
     configCount: configs ? configs.length : null,
+    platformHref: profile?.roles.includes("PLATFORM_ADMIN") ? "/admin/dashboard" : null,
     stats: {
       students: studentCounts.some((count) => count === null)
         ? null

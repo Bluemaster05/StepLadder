@@ -1156,3 +1156,89 @@ control was clicked.
 Not checked, needs your test: Run now confirmation, schedule controls, config save, duplicate and
 delete, limits and logging settings save, user create, edit and delete, re-run actions, and downloads.
 The seed has no request logs, so the logs table and request detail page were not seen with rows.
+
+---
+
+# Part 9: Platform Admin Dashboard
+
+Audit only. No source file has changed and no request was sent. Status: waiting for review.
+
+## PA1. What exists today
+
+| File | Role |
+|---|---|
+| `app/(app)/admin/layout.tsx` | Guard: `useRequirePlatformAdmin`, nothing mounts until confirmed |
+| `app/(app)/admin/dashboard/page.tsx` | Container. Only reads the greeting name |
+| `components/dashboard/AdminDashboardView.tsx` | Presenter. Only "Hello, {name}", in the old style |
+| `lib/routeAccess.ts` `dashboardPathFor` | Teachers go to `/teacher/dashboard`, admins who don't teach to `/admin/dashboard` |
+| `components/app-shell/AppShell.tsx` | Same rule for the logo and Overview link |
+
+So the admin dashboard is only seen by admins without the teacher role (seed: Pat Admin).
+A teacher who is also an admin (seed: Dakota Reyes) never sees it.
+
+## PA2. Data an admin can read today (all GET)
+
+| Metric | Endpoint | Notes |
+|---|---|---|
+| Users by role | `GET /api/users/search?pageSize=1` | Response has `counts` per role and in total |
+| Grading health | `GET /api/grading-runs/health` | Workers online, queued, running, oldest wait. Admin sees every course |
+| Runs in a time range | `GET /api/grading-runs/summary` with `from` | Counts by status, median wait and grading time, top 5 failing steps |
+| Recent runs | `GET /api/grading-runs?limit=` | Already used by the teacher dashboard |
+| Errors and warnings | `GET /api/admin/logs/app?level=&from=&limit=` | Cursor pages, no total. A count can only say "100+" past one page |
+| Failed requests | `GET /api/admin/logs/requests?status=5xx&from=&limit=` | Same limit |
+| Logging settings | `GET /api/admin/logs/settings` | Request mode and retention days |
+| Jobs | `GET /api/admin/jobs` | Each job's schedule, last run, next run |
+| Grader configs and limits | `GET /api/grader-configs`, `/limits` | |
+
+Not available: `GET /api/courses` returns an empty list for platform admins, so course, assignment
+and enrollment totals across the platform would need a new backend endpoint. Nothing here invents one.
+
+## PA3. Proposed layout
+
+Same frame as the teacher dashboard: welcome card, four stat cards, main sections, right rail.
+
+| Area | Content |
+|---|---|
+| Welcome | Date, "Welcome back, {name}!", one status sentence such as "All grading workers are online" or "2 grading runs failed this week" |
+| Stat cards | Users (total, split by role) · Grading workers (online, queued, running) · Runs this week (graded, failed, failure rate) · Errors in the last 24 hours (app errors plus failed requests) |
+| Main: Grading pipeline | Status bar for the week, median wait and grading time, link to Grading runs |
+| Main: Failing steps | Top failing steps with failure rate and most common error, each linking to its filtered runs |
+| Main: Recent errors | Latest five errors and warnings with source and time, linking to Logs |
+| Rail: Jobs | Each job's last run pill and next run, link to Jobs |
+| Rail: Platform settings | Read-only limits (time, memory, upload) and logging mode and retention, linking to where each is changed |
+| Rail: Shortcuts | Users, Grader configs, Logs, Jobs |
+
+The page has no write actions, only links. Each section loads on its own, so one failed request
+leaves only that section empty, the same as the teacher dashboard.
+
+## PA4. Open questions
+
+1. Are these metrics and the PA3 layout right? Recommended: yes.
+2. Show a "Platform overview" card on the teacher dashboard for teachers who are also admins,
+   linking to `/admin/dashboard`? Recommended: yes. Otherwise they never see this page.
+3. Show counts that fill a whole page of logs as "100+" instead of loading more pages?
+   Recommended: yes, so the dashboard stays light.
+4. Leave out course and enrollment totals until a backend endpoint exists? Recommended: yes.
+5. Build on a new `redesign/admin-dashboard` branch from `redesign/admin-pages`? Recommended: yes.
+6. Browser testing with GET requests only, as the seeded admin-only user and the teacher-admin?
+   Recommended: yes. The page has no write actions.
+
+## PA5. Review decisions and result
+
+Decisions: all PA4 recommendations accepted. Built on `redesign/admin-dashboard`.
+
+Built:
+- `admin/dashboard/page.tsx` loads the ten GET requests from PA2 in parallel. Each failure only
+  empties its own section.
+- `AdminDashboardView` rebuilt with the PA3 layout, plus `AdminDashboard.module.css` for the
+  pipeline bar, legend and rail details.
+- Teacher dashboard: the container reads the profile, and the view shows a Platform overview card
+  for platform admins.
+
+Checked: typecheck, lint on changed files and production build pass. As the admin-only user: dark
+and light at 1500px, and 375px with no overflow. As the teacher-admin: the Platform overview card
+appears and links to the admin dashboard, which opens for them. No console errors. Only GET
+requests apart from sign-in.
+
+Not seen with data: the seed's grading runs are older than 7 days, there are no workers, and no
+logs, so the pipeline bar, failing steps and recent errors were only seen empty.
