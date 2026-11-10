@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { StepResponseDto } from '@/lib/api/steps.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
+import { SearchableSelect } from '@/app/components/searchable-select';
 import type { GradingTimeline } from '@/app/components/grading-status';
 import { GraderSubmissionDetail } from './GraderSubmissionDetail';
 import {
@@ -53,6 +54,8 @@ export interface GraderWorkspaceProps {
   onSaveGrade: (subId: number) => void;
   onRegrade: (subId: number) => void;
   gradingRunsHref?: string;
+  /** On an assignment's grader: the course-wide grader with every assignment */
+  courseGraderHref?: string;
   backLink?: { href: string; label: string };
   /** The page is about one step, so its filter and sort are hidden. */
   isSingleStep?: boolean;
@@ -96,6 +99,7 @@ export function GraderWorkspace({
   onSaveGrade,
   onRegrade,
   gradingRunsHref,
+  courseGraderHref,
   backLink,
   isSingleStep = false,
 }: GraderWorkspaceProps) {
@@ -191,10 +195,19 @@ export function GraderWorkspace({
           title="Grader"
           meta={meta}
           actions={
-            gradingRunsHref ? (
-              <Link href={gradingRunsHref} className={styles.headerLink}>
-                Grading runs
-              </Link>
+            gradingRunsHref || courseGraderHref ? (
+              <span className={styles.headerLinks}>
+                {courseGraderHref && (
+                  <Link href={courseGraderHref} className={styles.headerLink}>
+                    All assignments
+                  </Link>
+                )}
+                {gradingRunsHref && (
+                  <Link href={gradingRunsHref} className={styles.headerLink}>
+                    Grading runs
+                  </Link>
+                )}
+              </span>
             ) : undefined
           }
         />
@@ -240,23 +253,23 @@ export function GraderWorkspace({
               />
 
               {assignments && (
-                <select
-                  className={styles.control}
-                  aria-label="Filter by assignment"
+                <SearchableSelect
+                  inputClassName={styles.control}
+                  ariaLabel="Filter by assignment"
+                  placeholder="Search assignments"
                   value={assignmentFilter}
-                  onChange={(e) => {
-                    setAssignmentFilter(e.target.value);
+                  allOption={{ value: 'all', label: 'All assignments' }}
+                  options={assignments.map((assignment) => ({
+                    value: String(assignment.id),
+                    label: assignment.title,
+                  }))}
+                  emptyText="No assignments match"
+                  onChange={(next) => {
+                    setAssignmentFilter(next);
                     setStepFilter('all');
                     setSelection(FIRST_ROW);
                   }}
-                >
-                  <option value="all">All assignments</option>
-                  {assignments.map((assignment) => (
-                    <option key={assignment.id} value={assignment.id}>
-                      {assignment.title}
-                    </option>
-                  ))}
-                </select>
+                />
               )}
 
               {!isSingleStep && (

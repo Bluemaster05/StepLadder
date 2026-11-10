@@ -37,6 +37,7 @@ export interface AssignmentGraderViewProps {
   onSaveGrade: (subId: number) => void;
   onRegrade: (subId: number) => void;
   gradingRunsHref?: string;
+  courseGraderHref?: string;
 }
 
 function plural(count: number, noun: string): string {

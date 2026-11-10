@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import {
   getCourseById,
@@ -9,7 +9,6 @@ import {
 } from '@/lib/api/courses.api';
 import {
   getAssignments,
-  updateAssignment,
   type AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
 import { getSubmissions } from '@/lib/api/submissions.api';
@@ -43,10 +42,8 @@ export default function TeacherCoursePage() {
   const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Modal and publish state
+  // Create assignment modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
-  const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null);
-  const [publishingAssignmentId, setPublishingAssignmentId] = useState<number | null>(null);
 
   const loadTeacherCourseData = useCallback(async () => {
     setLoading(true);
@@ -145,36 +142,6 @@ export default function TeacherCoursePage() {
     loadTeacherCourseData();
   }, [loadTeacherCourseData]);
 
-  const handleTogglePublish = async (
-    e?: React.MouseEvent,
-    assignmentId?: number,
-    currentPublished?: boolean
-  ) => {
-    e?.preventDefault();
-    e?.stopPropagation();
-    if (!assignmentId) return;
-
-    try {
-      setPublishingAssignmentId(assignmentId);
-      const nextState = !currentPublished;
-      const res = await updateAssignment(assignmentId, {
-        visableToStudents: nextState,
-      });
-
-      if (res.success && res.data) {
-        setAssignments((prev) =>
-          prev.map((a) =>
-            a.id === assignmentId ? { ...a, visableToStudents: nextState } : a
-          )
-        );
-      }
-    } catch {
-      // Revert or handle error
-    } finally {
-      setPublishingAssignmentId(null);
-    }
-  };
-
   return (
     <>
       <TeacherCourseView
@@ -184,26 +151,14 @@ export default function TeacherCoursePage() {
         today={today}
         assignments={assignments}
         loading={loading}
-        publishingAssignmentId={publishingAssignmentId}
-        onTogglePublish={handleTogglePublish}
-        onOpenCreate={() => {
-          setEditingAssignmentId(null);
-          setIsCreateModalOpen(true);
-        }}
-        onOpenEdit={(assignmentId) => {
-          setEditingAssignmentId(assignmentId);
-          setIsCreateModalOpen(true);
-        }}
+        onOpenCreate={() => setIsCreateModalOpen(true)}
       />
 
       <CreateAssignmentModalContainer
         isOpen={isCreateModalOpen}
-        onClose={() => {
-          setIsCreateModalOpen(false);
-          setEditingAssignmentId(null);
-        }}
+        onClose={() => setIsCreateModalOpen(false)}
         courseId={courseId}
-        assignmentId={editingAssignmentId}
+        assignmentId={null}
         onAssignmentCreated={loadTeacherCourseData}
       />
     </>
