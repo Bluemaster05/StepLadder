@@ -2,17 +2,28 @@
 
 import React from 'react';
 import Link from 'next/link';
-import type { TeacherAssignmentItem, TeacherCourseStats } from './types';
+import { useRouter } from 'next/navigation';
+import LeaderboardIcon from '@mui/icons-material/Leaderboard';
+import PublishedWithChangesIcon from '@mui/icons-material/PublishedWithChanges';
+import UnpublishedIcon from '@mui/icons-material/Unpublished';
+import EditIcon from '@mui/icons-material/Edit';
+import { AssignmentHeader } from '../assignment/AssignmentHeader';
 import { ConfirmPublishModal } from '../assignment/ConfirmPublishModal';
-import styles from '@/app/(app)/courses/[id]/course.module.css';
+import { StepStatusPill } from '../assignment/StepCard';
+import { formatStepNumber } from '../assignment/types';
+import { CourseSchedule, StaffCoursePanels, StatIcon, toLadderEntries } from './CourseRail';
+import type { CourseHeaderLabels, TeacherAssignmentItem, TeacherCourseStats } from './types';
+import assignmentStyles from '../assignment/AssignmentPage.module.css';
+import panelStyles from '../dashboard/DashboardPanels.module.css';
+import styles from './CoursePage.module.css';
 
 export interface TeacherCourseViewProps {
   courseId: number;
-  courseTitle: string;
-  sequenceSubtitle: string;
+  course: CourseHeaderLabels;
   stats: TeacherCourseStats;
   assignments: TeacherAssignmentItem[];
   loading?: boolean;
+  today: Date | null;
   publishingAssignmentId?: number | null;
   onTogglePublish: (
     e: React.MouseEvent | undefined,
@@ -25,231 +36,214 @@ export interface TeacherCourseViewProps {
 
 export function TeacherCourseView({
   courseId,
-  courseTitle,
-  sequenceSubtitle,
+  course,
   stats,
   assignments,
   loading = false,
+  today,
   publishingAssignmentId = null,
   onTogglePublish,
   onOpenCreate,
   onOpenEdit,
 }: TeacherCourseViewProps) {
+  const router = useRouter();
   const [confirmAssignment, setConfirmAssignment] = React.useState<TeacherAssignmentItem | null>(null);
 
+  const published = assignments.filter((assignment) => assignment.visableToStudents);
+  const href = (assignmentId: number) => `/teacher/courses/${courseId}/assignments/${assignmentId}`;
+
+  const ladder = toLadderEntries(
+    published,
+    today,
+    () => `${course.title} · Submissions close`,
+    (assignment) => href(assignment.id)
+  );
+
   return (
-    <div className={styles.courseContainer}>
-      {/* Course Header with Title, horizontal line, and subtitle */}
-      <div className={styles.titleWrapper}>
-        <div className={styles.titleRow}>
-          <h1 className={styles.title}>{courseTitle}</h1>
-          <div className={styles.titleLine} aria-hidden="true" />
-        </div>
-        <p className={styles.courseSubtitle}>{sequenceSubtitle}</p>
-      </div>
+    <div className={assignmentStyles.page}>
+      <div className={assignmentStyles.mainColumn}>
+        <AssignmentHeader
+          courseLabel={course.sequence}
+          courseTitle={course.term}
+          title={course.title}
+          meta={`${stats.enrolledStudentsCount} students · ${assignments.length} assignments`}
+        />
 
-      {/* Top 3 Summary Cards Grid */}
-      <div className={styles.teacherGrid}>
-        {/* Card 1: Students Summary Card (clickable to view full student list) */}
-        <Link
-          href={`/teacher/courses/${courseId}/students`}
-          className={`${styles.teacherCard} ${styles.studentsSummaryCard}`}
-          aria-label="View and manage enrolled students"
-        >
-          <div className={styles.cardHeader}>
-            <h2 className={styles.cardTitle}>Students</h2>
-          </div>
-          <div className={styles.summaryStatsRow}>
-            <div className={styles.summaryStatItem}>
-              <span className={styles.summaryStatNumber}>
-                {stats.enrolledStudentsCount}
-              </span>
-              <span className={styles.summaryStatLabel}>enrolled students</span>
+        <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
+          <div className={panelStyles.statCard}>
+            <div className={panelStyles.statTop}>
+              <span>Enrolled students</span>
+              <StatIcon>
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+              </StatIcon>
             </div>
-            <div className={styles.summaryStatItem}>
-              <span className={styles.summaryStatNumber}>{stats.taCount}</span>
-              <span className={styles.summaryStatLabel}>TAs assigned</span>
+            <p className={panelStyles.statValue}>{stats.enrolledStudentsCount}</p>
+            <Link
+              href={`/teacher/courses/${courseId}/students`}
+              className={panelStyles.statLink}
+              aria-label="View and manage enrolled students"
+            >
+              View students
+            </Link>
+          </div>
+          <div className={panelStyles.statCard}>
+            <div className={panelStyles.statTop}>
+              <span>TAs assigned</span>
             </div>
+            <p className={panelStyles.statValue}>{stats.taCount}</p>
           </div>
-          <div className={styles.summaryCardFooter}>
-            <span>View &amp; manage roster</span>
-            <span className={styles.summaryFooterArrow} aria-hidden="true">
-              →
-            </span>
+          <div className={panelStyles.statCard}>
+            <div className={panelStyles.statTop}>
+              <span>Requires grading</span>
+            </div>
+            <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>{stats.needsGradingCount}</p>
+            <Link href={`/courses/${courseId}/grader`} className={panelStyles.statLink}>
+              Open grader
+            </Link>
           </div>
-        </Link>
+          <div className={panelStyles.statCard}>
+            <div className={panelStyles.statTop}>
+              <span>Published assignments</span>
+            </div>
+            <p className={panelStyles.statValue}>{published.length}</p>
+            <p className={panelStyles.statSub}>{assignments.length - published.length} not published</p>
+          </div>
+        </section>
 
-        {/* Card 2: Needs grading */}
-        <div className={`${styles.teacherCard} ${styles.gradingCard}`}>
-          <h2 className={styles.cardTitle}>Needs grading</h2>
-          <div className={styles.gradingCount}>{stats.needsGradingCount}</div>
-        </div>
-
-        {/* Card 3: Create assignment */}
-        <div className={`${styles.teacherCard} ${styles.createAssignmentCard}`}>
-          <h2 className={styles.cardTitle}>Create assignment</h2>
+        <div className={assignmentStyles.sectionHead}>
+          <h2 className={assignmentStyles.sectionTitle}>Assignments</h2>
           <button
             type="button"
-            className={styles.createAssignmentSquare}
-            aria-label="Create new assignment"
+            className={assignmentStyles.textButton}
             onClick={onOpenCreate}
+            title="Add a new assignment"
           >
-            <svg
-              width="32"
-              height="32"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
+            + Create assignment
+          </button>
+        </div>
+
+        <div className={`${assignmentStyles.stepsList} ${styles.list}`}>
+          {!loading && assignments.length === 0 ? (
+            <div className={assignmentStyles.notice}>No assignments yet</div>
+          ) : (
+            assignments.map((assignment, index) => (
+              <Link
+                key={assignment.id}
+                href={href(assignment.id)}
+                className={`${assignmentStyles.stepCard} ${assignmentStyles.stepHeader} ${styles.row}`}
+              >
+                <span className={assignmentStyles.stepNumber}>{formatStepNumber(index + 1)}</span>
+                <div className={assignmentStyles.stepHeading}>
+                  <p className={assignmentStyles.stepTitle}>{assignment.title}</p>
+                  <p className={assignmentStyles.stepMeta}>
+                    {assignment.dueDate ? assignment.dueDateText : 'No due date'}
+                  </p>
+                </div>
+
+                <div className={assignmentStyles.stepRight}>
+                  <StepStatusPill
+                    status={
+                      assignment.visableToStudents
+                        ? { label: 'Published', variant: 'done' }
+                        : { label: 'Not published', variant: 'plain' }
+                    }
+                  />
+                  <button
+                    type="button"
+                    className={assignmentStyles.iconButton}
+                    aria-label={`Progress overview for ${assignment.title}`}
+                    title="Progress overview"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      router.push(
+                        `/teacher/courses/${courseId}/assignments/${assignment.id}/progress-overview`
+                      );
+                    }}
+                  >
+                    <LeaderboardIcon sx={{ fontSize: 20 }} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className={assignmentStyles.iconButton}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setConfirmAssignment(assignment);
+                    }}
+                    disabled={publishingAssignmentId === assignment.id}
+                    aria-label={
+                      assignment.visableToStudents
+                        ? `Unpublish ${assignment.title}`
+                        : `Publish ${assignment.title}`
+                    }
+                    title={
+                      publishingAssignmentId === assignment.id
+                        ? 'Updating status...'
+                        : assignment.visableToStudents
+                        ? 'Assignment is published to students (click to unpublish)'
+                        : 'Assignment is not published (click to publish)'
+                    }
+                  >
+                    {assignment.visableToStudents ? (
+                      <PublishedWithChangesIcon sx={{ fontSize: 20 }} />
+                    ) : (
+                      <UnpublishedIcon sx={{ fontSize: 20 }} />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    className={assignmentStyles.iconButton}
+                    aria-label={`Edit ${assignment.title}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onOpenEdit(assignment.id);
+                    }}
+                    title="Modify assignment"
+                  >
+                    <EditIcon sx={{ fontSize: 20 }} />
+                  </button>
+                </div>
+              </Link>
+            ))
+          )}
+
+          <button
+            type="button"
+            className={assignmentStyles.addStepCard}
+            aria-label="Add new assignment"
+            onClick={onOpenCreate}
+            title="Create assignment"
+          >
+            + Create a new assignment
           </button>
         </div>
       </div>
 
-      {/* Assignments Section */}
-      <h2 className={styles.assignmentsHeading}>Assignments</h2>
-      <div className={styles.assignmentsList}>
-        {!loading && assignments.length === 0 ? (
-          <div className={styles.emptyMessage}>No assignments yet</div>
-        ) : (
-          assignments.map((assignment) => (
-            <Link
-              key={assignment.id}
-              href={`/teacher/courses/${courseId}/assignments/${assignment.id}`}
-              className={styles.assignmentCard}
-            >
-              <div className={styles.assignmentInfo}>
-                <span className={styles.assignmentTitle}>{assignment.title}</span>
-                <span className={styles.dueDate}>{assignment.dueDateText}</span>
-              </div>
-
-              <div className={styles.assignmentActions}>
-                <button
-                  type="button"
-                  className={`${styles.publishBtn} ${
-                    assignment.visableToStudents ? styles.publishBtnPublished : ''
-                  }`}
-                  onClick={(e) => {
-                    if (assignment.visableToStudents) {
-                      onTogglePublish(e, assignment.id, true);
-                    } else {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setConfirmAssignment(assignment);
-                    }
-                  }}
-                  disabled={publishingAssignmentId === assignment.id}
-                  title={
-                    assignment.visableToStudents
-                      ? 'Assignment is published to students (click to unpublish)'
-                      : 'Assignment is not published (click to publish)'
-                  }
-                >
-                  {assignment.visableToStudents ? (
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  ) : (
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="12" cy="12" r="10" />
-                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
-                    </svg>
-                  )}
-                  <span>
-                    {publishingAssignmentId === assignment.id
-                      ? 'Updating...'
-                      : assignment.visableToStudents
-                      ? 'Published'
-                      : 'Not Published'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className={styles.editIconButton}
-                  aria-label={`Edit ${assignment.title}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onOpenEdit(assignment.id);
-                  }}
-                  title="Modify assignment"
-                >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                  </svg>
-                </button>
-              </div>
-            </Link>
-          ))
-        )}
-
-        {/* Bottom Full-Width Create Assignment Bar */}
-        <button
-          type="button"
-          className={styles.bottomAddCard}
-          aria-label="Add new assignment"
-          onClick={onOpenCreate}
-          title="Create assignment"
-        >
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-        </button>
-      </div>
+      <aside className={assignmentStyles.rail}>
+        <CourseSchedule today={today} loading={loading} assignments={published} ladder={ladder} />
+        <StaffCoursePanels
+          enrolledCount={stats.enrolledStudentsCount}
+          taCount={stats.taCount}
+          needsGradingCount={stats.needsGradingCount}
+          rosterHref={`/teacher/courses/${courseId}/students`}
+          rosterLabel="View & manage roster"
+          graderHref={`/courses/${courseId}/grader`}
+        />
+      </aside>
 
       <ConfirmPublishModal
         isOpen={Boolean(confirmAssignment)}
         assignmentTitle={confirmAssignment?.title}
         isPublishing={publishingAssignmentId === confirmAssignment?.id}
+        isUnpublish={confirmAssignment?.visableToStudents ?? false}
         onConfirm={() => {
           if (confirmAssignment) {
-            onTogglePublish(undefined, confirmAssignment.id, false);
+            onTogglePublish(undefined, confirmAssignment.id, confirmAssignment.visableToStudents);
             setConfirmAssignment(null);
           }
         }}

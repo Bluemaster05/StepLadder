@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
@@ -22,6 +23,8 @@ export interface JobsViewProps {
 /** Every platform job, for platform admins: when it runs, how its last run went, Run now. */
 export function JobsView({ jobs, loading, error, startingKey, onRunNow, jobHref }: JobsViewProps) {
   const now = useNow(true);
+  // UI-only: Run now starts real work, so it asks first
+  const [confirmKey, setConfirmKey] = useState<string | null>(null);
 
   return (
     <div className={styles.container}>
@@ -64,18 +67,18 @@ export function JobsView({ jobs, loading, error, startingKey, onRunNow, jobHref 
                 const result = formatJobResult(job.lastRun?.result ?? null);
                 return (
                   <tr key={job.key}>
-                    <td>
+                    <td data-label="Job">
                       <Link href={jobHref(job.key)} className={styles.rowLink}>
                         <span className={styles.cellMain}>{job.name}</span>
                       </Link>
                       <span className={styles.cellSub}>{job.description}</span>
                     </td>
-                    <td>
+                    <td data-label="Schedule">
                       <span className={styles.cellMain}>
                         {job.enabled ? jobScheduleLabel(job) : 'Off'}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Last run">
                       {job.lastRun ? (
                         <>
                           <JobStatusPill status={job.lastRun.status} />
@@ -88,7 +91,7 @@ export function JobsView({ jobs, loading, error, startingKey, onRunNow, jobHref 
                         <span className={styles.cellSub}>Never</span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Next run">
                       {job.runningSince ? (
                         <span className={styles.cellMain}>Running now</span>
                       ) : job.enabled ? (
@@ -100,15 +103,33 @@ export function JobsView({ jobs, loading, error, startingKey, onRunNow, jobHref 
                         <span className={styles.cellSub}>Only when run by hand</span>
                       )}
                     </td>
-                    <td className={jobStyles.actionCell}>
-                      <button
-                        type="button"
-                        className={styles.button}
-                        disabled={Boolean(job.runningSince) || startingKey === job.key}
-                        onClick={() => onRunNow(job.key)}
-                      >
-                        {startingKey === job.key ? 'Starting...' : 'Run now'}
-                      </button>
+                    <td data-label="" className={jobStyles.actionCell}>
+                      {confirmKey === job.key ? (
+                        <span className={jobStyles.confirmActions}>
+                          <button
+                            type="button"
+                            className={`${styles.button} ${styles.buttonPrimary}`}
+                            onClick={() => {
+                              setConfirmKey(null);
+                              onRunNow(job.key);
+                            }}
+                          >
+                            Run it now
+                          </button>
+                          <button type="button" className={styles.button} onClick={() => setConfirmKey(null)}>
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.button}
+                          disabled={Boolean(job.runningSince) || startingKey === job.key}
+                          onClick={() => setConfirmKey(job.key)}
+                        >
+                          {startingKey === job.key ? 'Starting...' : 'Run now'}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

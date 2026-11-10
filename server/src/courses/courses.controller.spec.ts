@@ -26,6 +26,7 @@ describe('CoursesController', () => {
         | 'findOne'
         | 'update'
         | 'remove'
+        | 'removeMember'
     ]: ReturnType<typeof vi.fn>;
   };
   let controller: CoursesController;
@@ -42,6 +43,7 @@ describe('CoursesController', () => {
       findOne: fn(),
       update: fn(),
       remove: fn(),
+      removeMember: fn(),
     };
     controller = new CoursesController(stub<CoursesService>(service));
   });
@@ -86,6 +88,11 @@ describe('CoursesController', () => {
   it('findOneMember', async () => {
     await expect(controller.findOneMember(40, user)).resolves.toBe(result);
     expect(service.findOneMember).toHaveBeenCalledWith(40, user);
+  });
+
+  it('removeMember', async () => {
+    await expect(controller.removeMember(40, user)).resolves.toBe(result);
+    expect(service.removeMember).toHaveBeenCalledWith(40, user);
   });
 
   it('findOne', async () => {

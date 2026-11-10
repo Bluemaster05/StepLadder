@@ -166,6 +166,10 @@ export function StepSubmissionArea({
   }, [statusFromProgress]);
 
   if (subType === 'None') {
+    if (!feedbacks[step.id] && !onCompleteStep) {
+      return null;
+    }
+
     return (
       <div className={styles.submissionArea}>
         {feedbacks[step.id] && (
@@ -180,26 +184,6 @@ export function StepSubmissionArea({
             {feedbacks[step.id].message}
           </div>
         )}
-        <div className={styles.noSubmissionNotice}>
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-          <span>
-            No submission required for this step. Review instructions above and proceed to your next step.
-          </span>
-        </div>
         {onCompleteStep && (
           <div className={styles.noSubmissionFooter}>
             <button
@@ -366,7 +350,7 @@ export function StepSubmissionArea({
                         ? 'Submitting...'
                         : step.gradingType?.type === 'CHECKOFF'
                         ? 'Request Checkoff'
-                        : 'Submit Rich Text'}
+                        : 'Submit step'}
                     </button>
                   </div>
                 ) : (
@@ -427,7 +411,7 @@ export function StepSubmissionArea({
                         ? 'Submitting...'
                         : step.gradingType?.type === 'CHECKOFF'
                         ? 'Request Checkoff'
-                        : 'Submit Plain Text'}
+                        : 'Submit step'}
                     </button>
                   </div>
                 ) : (
@@ -475,7 +459,7 @@ export function StepSubmissionArea({
                       <span>
                         {codeFiles[step.id]
                           ? codeFiles[step.id]!.name
-                          : 'Choose code file...'}
+                          : 'Choose a .zip file...'}
                       </span>
                     </span>
                   </label>
@@ -518,7 +502,7 @@ export function StepSubmissionArea({
                         ? 'Submitting...'
                         : step.gradingType?.type === 'CHECKOFF'
                         ? 'Request Checkoff'
-                        : 'Submit Solution'}
+                        : 'Submit step'}
                     </button>
                   </div>
                 )}

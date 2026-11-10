@@ -3,13 +3,36 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import ThemeToggle from "@/app/components/ThemeToggle";
+import Wordmark from "@/app/components/header/Wordmark";
+import { LogOutIcon, ProfileIcon } from "@/app/components/header/icons";
 import {
   getActiveAssignmentId,
+  latestTeachingTerm,
   type CurrentAssignmentInfo,
   type ShellCourse,
   type ShellUser,
 } from "./types";
 import styles from "@/app/(app)/layout.module.css";
+
+function NavGlyph({ children }: { children: ReactNode }) {
+  return (
+    <span className={styles.navIcon}>
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {children}
+      </svg>
+    </span>
+  );
+}
 
 export interface AppShellProps {
   pathname: string;
@@ -34,7 +57,15 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [coursesExpanded, setCoursesExpanded] = useState(false);
+  const [coursesExpanded, setCoursesExpanded] = useState(true);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  const initials =
+    `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() ||
+    user.name.charAt(0).toUpperCase();
+  const accountLabel = `${user.roles
+    .map((role) => (role === "platform_admin" ? "Admin" : role.charAt(0).toUpperCase() + role.slice(1)))
+    .join(", ")} account`;
 
   // Active role detection from path or user profile
   const roleFromPath = pathname.startsWith("/teacher")
@@ -97,6 +128,10 @@ export function AppShell({
     ? userCourses.find((c) => c.id === effectiveCourseId)
     : null;
 
+  const isStaffAssignmentPage = /^\/(teacher|ta)\/courses\/\d+\/assignments\/\d+$/.test(pathname);
+  const showWorkspacePill = isDashboard && pathname.startsWith("/teacher");
+  const teachingTerm = latestTeachingTerm(userCourses);
+
   return (
     <div className={styles.shellWrapper}>
       {/* Header */}
@@ -125,19 +160,21 @@ export function AppShell({
           </button>
 
           <Link href={dashboardHref} className={styles.logo}>
-            StepLadder
+            <Wordmark />
           </Link>
 
           {/* Breadcrumb Navigation per Section 5 */}
           <nav aria-label="breadcrumb" className={styles.breadcrumb}>
             {isDashboard ? (
-              <span className={styles.breadcrumbCurrent}>Dashboard</span>
+              <>
+                <span className={styles.breadcrumbLink}>My workspace</span>
+                <span className={styles.breadcrumbSeparator}>/</span>
+                <span className={styles.breadcrumbCurrent}>Overview</span>
+              </>
             ) : activeAssignmentId !== null ? (
               <>
-                <Link href={dashboardHref} className={styles.breadcrumbLink}>
-                  Dashboard
-                </Link>
-                <span className={styles.breadcrumbSeparator}> &gt; </span>
+                <span className={styles.breadcrumbLink}>My courses</span>
+                <span className={styles.breadcrumbSeparator}>/</span>
                 {effectiveCourseId ? (
                   <Link
                     href={`/${roleFromPath}/courses/${effectiveCourseId}`}
@@ -148,7 +185,7 @@ export function AppShell({
                 ) : (
                   <span className={styles.breadcrumbLink}>Course</span>
                 )}
-                <span className={styles.breadcrumbSeparator}> &gt; </span>
+                <span className={styles.breadcrumbSeparator}>/</span>
                 {pathname.includes("/grader") ? (
                   <>
                     <Link
@@ -161,7 +198,7 @@ export function AppShell({
                     >
                       {currentAssignmentInfo?.title ?? "Assignment"}
                     </Link>
-                    <span className={styles.breadcrumbSeparator}> &gt; </span>
+                    <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>Grader</span>
                   </>
                 ) : pathname.includes("/progress-overview") || pathname.includes("/grade-overview") ? (
@@ -176,7 +213,7 @@ export function AppShell({
                     >
                       {currentAssignmentInfo?.title ?? "Assignment"}
                     </Link>
-                    <span className={styles.breadcrumbSeparator}> &gt; </span>
+                    <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>Progress Overview</span>
                   </>
                 ) : pathname.includes("/grading") ? (
@@ -191,7 +228,7 @@ export function AppShell({
                     >
                       {currentAssignmentInfo?.title ?? "Assignment"}
                     </Link>
-                    <span className={styles.breadcrumbSeparator}> &gt; </span>
+                    <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>
                       {isGradingRuns ? "Grading runs" : "Grading"}
                     </span>
@@ -204,10 +241,8 @@ export function AppShell({
               </>
             ) : activeCourseId !== null ? (
               <>
-                <Link href={dashboardHref} className={styles.breadcrumbLink}>
-                  Dashboard
-                </Link>
-                <span className={styles.breadcrumbSeparator}> &gt; </span>
+                <span className={styles.breadcrumbLink}>My courses</span>
+                <span className={styles.breadcrumbSeparator}>/</span>
                 {pathname.includes("/students") ? (
                   pathname.includes("/grades") ? (
                     <>
@@ -217,14 +252,14 @@ export function AppShell({
                       >
                         {currentCourse?.title ?? "Course"}
                       </Link>
-                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbSeparator}>/</span>
                       <Link
                         href={`/${roleFromPath}/courses/${activeCourseId}/students`}
                         className={styles.breadcrumbLink}
                       >
                         Students
                       </Link>
-                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Grade Overview</span>
                     </>
                   ) : (
@@ -235,10 +270,21 @@ export function AppShell({
                       >
                         {currentCourse?.title ?? "Course"}
                       </Link>
-                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Students</span>
                     </>
                   )
+                ) : pathname.includes("/grader") ? (
+                  <>
+                    <Link
+                      href={`/${currentCourse?.role ?? roleFromPath}/courses/${activeCourseId}`}
+                      className={styles.breadcrumbLink}
+                    >
+                      {currentCourse?.title ?? "Course"}
+                    </Link>
+                    <span className={styles.breadcrumbSeparator}>/</span>
+                    <span className={styles.breadcrumbCurrent}>Grader</span>
+                  </>
                 ) : (
                   <span className={styles.breadcrumbCurrent}>
                     {currentCourse?.title ?? "Course"}
@@ -248,16 +294,16 @@ export function AppShell({
             ) : (
               <>
                 <Link href={dashboardHref} className={styles.breadcrumbLink}>
-                  Dashboard
+                  Overview
                 </Link>
-                <span className={styles.breadcrumbSeparator}> &gt; </span>
+                <span className={styles.breadcrumbSeparator}>/</span>
                 {isLogs && logsHref ? (
                   requestLogIdMatch ? (
                     <>
                       <Link href={logsHref} className={styles.breadcrumbLink}>
                         Logs
                       </Link>
-                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Request #{requestLogIdMatch[1]}</span>
                     </>
                   ) : (
@@ -273,19 +319,19 @@ export function AppShell({
                       <Link href={jobsHref} className={styles.breadcrumbLink}>
                         Jobs
                       </Link>
-                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Job</span>
                     </>
                   )
                 ) : isGraderConfigs && graderConfigsHref ? (
                   pathname === graderConfigsHref ? (
-                    <span className={styles.breadcrumbCurrent}>Grader configs</span>
+                    <span className={styles.breadcrumbCurrent}>Grade configs</span>
                   ) : (
                     <>
                       <Link href={graderConfigsHref} className={styles.breadcrumbLink}>
-                        Grader configs
+                        Grade configs
                       </Link>
-                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>
                         {pathname.endsWith("/new") ? "New config" : "Config"}
                       </span>
@@ -297,7 +343,7 @@ export function AppShell({
                       <Link href={gradingRunsHref} className={styles.breadcrumbLink}>
                         Grading runs
                       </Link>
-                      <span className={styles.breadcrumbSeparator}> &gt; </span>
+                      <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Run #{runIdMatch[1]}</span>
                     </>
                   ) : (
@@ -311,6 +357,33 @@ export function AppShell({
               </>
             )}
           </nav>
+
+          {isStaffAssignmentPage && (
+            <Link href={`${pathname}/grading-runs`} className={styles.headerAction}>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <polyline points="3 3 3 8 8 8" />
+                <polyline points="12 7 12 12 15 14" />
+              </svg>
+              Grading runs
+            </Link>
+          )}
+
+          {showWorkspacePill && (
+            <span className={styles.workspacePill}>
+              {teachingTerm ? `${teachingTerm} · ` : ""}Teacher workspace
+            </span>
+          )}
         </div>
       </header>
 
@@ -327,15 +400,108 @@ export function AppShell({
       <aside
         className={`${styles.sidebar} ${mobileOpen ? styles.sidebarOpen : ""}`}
       >
+        <div className={styles.sidebarBrand}>
+          <Link href={dashboardHref}>
+            <Wordmark />
+          </Link>
+        </div>
         <nav className={styles.navSection} aria-label="Sidebar Navigation">
+          <p className={styles.navLabel}>Your workspace</p>
           <Link
             href={dashboardHref}
             onClick={() => setMobileOpen(false)}
             className={`${styles.navItem} ${isDashboard ? styles.navItemActive : ""
               }`}
           >
-            Dashboard
+            <span className={styles.navIcon}>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="3" width="7" height="9" rx="1" />
+                <rect x="14" y="3" width="7" height="5" rx="1" />
+                <rect x="14" y="12" width="7" height="9" rx="1" />
+                <rect x="3" y="16" width="7" height="5" rx="1" />
+              </svg>
+            </span>
+            Overview
           </Link>
+          {!isAdminOnly && (
+            <div className={styles.coursesGroup}>
+              <button
+                type="button"
+                onClick={() => setCoursesExpanded(!coursesExpanded)}
+                className={`${styles.navItem} ${styles.navItemButton}`}
+                aria-expanded={coursesExpanded}
+              >
+                <span className={styles.navIcon}>
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2z" />
+                    <path d="M22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z" />
+                  </svg>
+                </span>
+                <span>My courses</span>
+              </button>
+              {coursesExpanded && (
+                <div className={styles.coursesSubList}>
+                  {userCourses.length === 0 ? (
+                    <div className={styles.noCoursesItem}>No courses yet</div>
+                  ) : (
+                    userCourses.map((course) => {
+                      const isActive = course.id === effectiveCourseId;
+                      const courseRole = course.role || roleFromPath;
+                      return (
+                        <Link
+                          key={course.id}
+                          href={`/${courseRole}/courses/${course.id}`}
+                          onClick={() => setMobileOpen(false)}
+                          className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""
+                            }`}
+                        >
+                          <span>{course.title}</span>
+                          {effectiveCourseId !== null && course.subtitle && (
+                            <span className={styles.courseSubtitle}>{course.subtitle}</span>
+                          )}
+                        </Link>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {isTeacherUser && !isAdminOnly && (
+            <Link
+              href="/teacher/courses"
+              onClick={() => setMobileOpen(false)}
+              className={styles.navItem}
+            >
+              <NavGlyph>
+                <rect x="5" y="4" width="14" height="17" rx="2" />
+                <path d="M9 4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9z" />
+                <line x1="9" y1="11" x2="15" y2="11" />
+                <line x1="9" y1="16" x2="15" y2="16" />
+              </NavGlyph>
+              Assignments
+            </Link>
+          )}
           {gradingRunsHref && (
             <Link
               href={gradingRunsHref}
@@ -343,6 +509,10 @@ export function AppShell({
               className={`${styles.navItem} ${isGradingRuns && !activeAssignmentId ? styles.navItemActive : ""
                 }`}
             >
+              <NavGlyph>
+                <circle cx="12" cy="12" r="10" />
+                <polygon points="10 8 16 12 10 16" />
+              </NavGlyph>
               Grading runs
             </Link>
           )}
@@ -352,7 +522,15 @@ export function AppShell({
               onClick={() => setMobileOpen(false)}
               className={`${styles.navItem} ${isGraderConfigs ? styles.navItemActive : ""}`}
             >
-              Grader configs
+              <NavGlyph>
+                <line x1="4" y1="7" x2="20" y2="7" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="17" x2="20" y2="17" />
+                <line x1="15" y1="4" x2="15" y2="10" />
+                <line x1="8" y1="9" x2="8" y2="15" />
+                <line x1="17" y1="14" x2="17" y2="20" />
+              </NavGlyph>
+              Grade configs
             </Link>
           )}
           {logsHref && (
@@ -382,88 +560,60 @@ export function AppShell({
               Jobs
             </Link>
           )}
-          {!isAdminOnly && (
-            <div className={styles.coursesGroup}>
-              <button
-                type="button"
-                onClick={() => setCoursesExpanded(!coursesExpanded)}
-                className={`${styles.navItem} ${styles.navItemButton}`}
-                aria-expanded={coursesExpanded}
-              >
-                <span>Courses</span>
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className={`${styles.coursesArrow} ${coursesExpanded ? styles.coursesArrowExpanded : ""
-                    }`}
-                  aria-hidden="true"
-                >
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-              </button>
-              {coursesExpanded && (
-                <div className={styles.coursesSubList}>
-                  {userCourses.length === 0 ? (
-                    <div className={styles.noCoursesItem}>No courses yet</div>
-                  ) : (
-                    userCourses.map((course) => {
-                      const isActive = course.id === effectiveCourseId;
-                      const courseRole = course.role || roleFromPath;
-                      return (
-                        <Link
-                          key={course.id}
-                          href={`/${courseRole}/courses/${course.id}`}
-                          onClick={() => setMobileOpen(false)}
-                          className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""
-                            }`}
-                        >
-                          {course.title}
-                        </Link>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-            </div>
-          )}
         </nav>
 
         {/* Sidebar Footer per Section 9 */}
         <div className={styles.sidebarFooter}>
           <div className={styles.themeToggleWrapper}>
-            <ThemeToggle />
+            <ThemeToggle segmented />
           </div>
           <div className={styles.sidebarDivider} aria-hidden="true" />
-          <div className={styles.sidebarUser}>
-            <button
-              type="button"
-              className={`${styles.sidebarUserInfo} ${styles.sidebarUserButton}`}
-              onClick={onEditProfile}
-              title="Change your name"
-            >
-              {/* Spans, since a button may only hold phrasing content; the flex layout makes them blocks */}
-              <span className={styles.avatar} aria-hidden="true" />
-              <span className={styles.userMeta}>
-                <span className={styles.userName}>{user.name}</span>
-                <span className={styles.userRole} title={user.roles.join(", ")}>[{user.roles.join(", ")}]</span>
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label="Log out"
-              onClick={onLogout}
-              className={styles.sidebarLogout}
-              title="Log out"
-            >
+          {userMenuOpen && (
+            <>
+              <div
+                className={styles.userMenuBackdrop}
+                onClick={() => setUserMenuOpen(false)}
+                aria-hidden="true"
+              />
+              <div className={styles.userMenu}>
+                <button
+                  type="button"
+                  className={styles.userMenuItem}
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    onEditProfile();
+                  }}
+                >
+                  <ProfileIcon />
+                  Change name
+                </button>
+                <button type="button" className={styles.userMenuItem} onClick={onLogout}>
+                  <LogOutIcon />
+                  Log out
+                </button>
+                <p className={styles.appVersion}>v{appVersion}</p>
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            className={styles.sidebarUserButton}
+            onClick={() => setUserMenuOpen(!userMenuOpen)}
+            aria-expanded={userMenuOpen}
+            aria-label={`Account menu for ${user.name}`}
+          >
+            {/* Spans, since a button may only hold phrasing content; the flex layout makes them blocks */}
+            <span className={styles.avatar} aria-hidden="true">
+              {initials}
+            </span>
+            <span className={styles.userMeta}>
+              <span className={styles.userName}>{user.name}</span>
+              <span className={styles.userRole}>{accountLabel}</span>
+            </span>
+            <span className={styles.userChevron} aria-hidden="true">
               <svg
-                width="20"
-                height="20"
+                width="16"
+                height="16"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -471,13 +621,11 @@ export function AppShell({
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
+                <polyline points="7 9 12 4 17 9" />
+                <polyline points="7 15 12 20 17 15" />
               </svg>
-            </button>
-          </div>
-          <p className={styles.appVersion}>v{appVersion}</p>
+            </span>
+          </button>
         </div>
       </aside>
 

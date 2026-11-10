@@ -1,0 +1,162 @@
+/* Admin dashboard extras; the frame, cards and rows come from DashboardPanels.module.css */
+
+.valueWarning {
+  color: var(--color-grading-error);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.muted {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.bar {
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  background: var(--inset);
+  border-radius: 999px;
+}
+
+.segment {
+  display: block;
+  height: 100%;
+}
+
+.segGraded {
+  background: var(--color-grading-graded);
+}
+
+.segFailed {
+  background: var(--color-grading-error);
+}
+
+.segRunning {
+  background: var(--color-grading-running);
+}
+
+.segQueued {
+  background: var(--color-grading-queued);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendItem strong {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.legendDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.facts dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.facts dd {
+  margin: 2px 0 0;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.failRow {
+  grid-template-columns: minmax(0, 1.2fr) 96px minmax(0, 1fr);
+}
+
+.logRow {
+  grid-template-columns: 92px minmax(0, 1fr) 88px;
+}
+
+.failRate {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-grading-error);
+}
+
+.clip {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.railRowTitle {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.settings dt {
+  color: var(--text-muted);
+}
+
+.settings dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.secondLink {
+  display: block;
+  margin-top: 6px;
+}
+
+@media (max-width: 700px) {
+  .failRow,
+  .logRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .clip {
+    white-space: normal;
+  }
+}

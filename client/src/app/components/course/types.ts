@@ -1,10 +1,13 @@
 import type { Dispatch, SetStateAction, SubmitEvent } from 'react';
 import type { CourseResponseDto } from '@/lib/api/courses.api';
+import type { SubmissionResponseDto } from '@/lib/api/submissions.api';
+import { extractId, isSubmissionGraded } from '@/app/components/assignment-grader/types';
 
 export interface BaseAssignmentItem {
   id: number;
   title: string;
   dueDateText: string;
+  dueDate: string | null;
 }
 
 export interface StudentAssignmentItem extends BaseAssignmentItem {
@@ -26,6 +29,65 @@ export interface TeacherCourseStats {
   enrolledStudentsCount: number;
   taCount: number;
   needsGradingCount: number;
+}
+
+export interface TaCourseStats {
+  enrolledStudentsCount: number;
+  taCount: number;
+  needsGradingCount: number;
+}
+
+/**
+ * Calculates how many steps need grading in a course.
+ * Groups by (stepId, studentUserId) and checks if the student's latest submission
+ * for that step is ungraded.
+ */
+export function calculateCourseNeedsGradingCount(
+  submissions: SubmissionResponseDto[],
+  courseStepIds: Set<number>,
+  /** Only count these users (current members); null counts everyone */
+  authorIds: Set<number> | null = null
+): number {
+  if (!submissions || submissions.length === 0 || courseStepIds.size === 0) {
+    return 0;
+  }
+
+  // Filter submissions to steps belonging to this course
+  const courseSubs = submissions.filter(
+    (s) => s.solution && courseStepIds.has(extractId(s.solution.step))
+  );
+
+  // Group by `${stepId}_${userId}`
+  const groupMap = new Map<string, SubmissionResponseDto[]>();
+  courseSubs.forEach((sub) => {
+    const sId = extractId(sub.solution?.step);
+    const uId = extractId(sub.solution?.user);
+    if (!sId || !uId) return;
+    if (authorIds && !authorIds.has(uId)) return;
+
+    const key = `${sId}_${uId}`;
+    const existing = groupMap.get(key) || [];
+    existing.push(sub);
+    groupMap.set(key, existing);
+  });
+
+  let needsGradingCount = 0;
+
+  groupMap.forEach((subs) => {
+    // Sort newest first
+    subs.sort((a, b) => {
+      const timeA = new Date(a.createdAt).getTime();
+      const timeB = new Date(b.createdAt).getTime();
+      return timeB - timeA || b.id - a.id;
+    });
+
+    const latest = subs[0];
+    if (!isSubmissionGraded(latest)) {
+      needsGradingCount++;
+    }
+  });
+
+  return needsGradingCount;
 }
 
 export function formatDueDate(dueDate?: string | null): string {
@@ -88,14 +150,22 @@ export function formatDueDate(dueDate?: string | null): string {
   return 'Due: {due date}';
 }
 
-export function formatSequenceSubtitle(course?: Partial<CourseResponseDto> | null): string {
-  if (!course) return 'Sequence 465 2026';
-  const seq = course.sequence_number
-    ? `Sequence ${course.sequence_number}`
-    : 'Sequence 465';
-  const sem = course.semester ? `${course.semester} ` : '';
-  const yr = course.year ? `${course.year}` : '2026';
-  return `${seq} ${sem}${yr}`.trim();
+export interface CourseHeaderLabels {
+  title: string;
+  /** e.g. "Sequence 465"; empty when the course has none */
+  sequence: string;
+  /** e.g. "Fall 2026"; empty when the course has none */
+  term: string;
+}
+
+export const EMPTY_COURSE_LABELS: CourseHeaderLabels = { title: '', sequence: '', term: '' };
+
+export function toCourseHeaderLabels(course: CourseResponseDto): CourseHeaderLabels {
+  return {
+    title: course.title,
+    sequence: course.sequence_number ? `Sequence ${course.sequence_number}` : '',
+    term: course.semester && course.year ? `${course.semester} ${course.year}` : '',
+  };
 }
 
 /** Converts an ISO date string into the value format a datetime-local input expects. */

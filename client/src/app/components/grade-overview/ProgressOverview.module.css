@@ -1,0 +1,171 @@
+.stats {
+  margin-top: 16px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 14px 0;
+}
+
+.search {
+  flex: 1 1 240px;
+  max-width: 340px;
+  min-height: 42px;
+  padding: 0 14px;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.search::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.chip:hover {
+  color: var(--text);
+}
+
+.chipActive,
+.chipActive:hover {
+  background: var(--tint);
+  border-color: var(--tint);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.rowButton {
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  background: var(--tint);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.studentHeading {
+  display: flex;
+  flex-direction: column;
+}
+
+.studentRight {
+  gap: 14px;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.progressBar {
+  width: 96px;
+  margin-top: 0;
+}
+
+.progressText,
+.points {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.progressText {
+  color: var(--text-muted);
+}
+
+.points {
+  min-width: 46px;
+  font-weight: 500;
+  text-align: right;
+}
+
+.expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.expandedNote {
+  padding: 8px 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.stepPoints {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.statRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.statValue {
+  font-weight: 500;
+  color: var(--text);
+}
+
+@media (max-width: 700px) {
+  .search {
+    max-width: none;
+  }
+
+  .studentRight {
+    flex-wrap: wrap;
+  }
+
+  .progress {
+    flex: 1 1 100%;
+  }
+
+  .progressBar {
+    flex: 1;
+    width: auto;
+  }
+}

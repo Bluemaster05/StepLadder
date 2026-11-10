@@ -7,11 +7,11 @@ describe('redisConnection', () => {
   });
 
   describe('getRedisConnection', () => {
-    it('defaults to localhost:6379', () => {
+    it('defaults to 127.0.0.1:6379', () => {
       vi.stubEnv('REDIS_HOST', undefined);
       vi.stubEnv('REDIS_PORT', undefined);
       const conn = getRedisConnection();
-      expect(conn.host).toBe('localhost');
+      expect(conn.host).toBe('127.0.0.1');
       expect(conn.port).toBe(6379);
       expect(conn.maxRetriesPerRequest).toBeNull();
     });

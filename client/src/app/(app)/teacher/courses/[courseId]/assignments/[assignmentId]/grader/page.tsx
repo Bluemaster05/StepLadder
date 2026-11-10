@@ -19,6 +19,7 @@ export default function TeacherAssignmentGraderPage() {
     gradeDrafts,
     savingSubIds,
     saveSuccessIds,
+    saveErrors,
     gradingTimelines,
     gradingClockOffsetMs,
     regradingSubIds,
@@ -38,9 +39,6 @@ export default function TeacherAssignmentGraderPage() {
 
   return (
     <AssignmentGraderView
-      rolePrefix="teacher"
-      courseId={courseId}
-      assignmentId={assignmentId}
       course={course}
       assignment={assignment}
       steps={steps}
@@ -50,6 +48,7 @@ export default function TeacherAssignmentGraderPage() {
       gradeDrafts={gradeDrafts}
       savingSubIds={savingSubIds}
       saveSuccessIds={saveSuccessIds}
+      saveErrors={saveErrors}
       gradingTimelines={gradingTimelines}
       gradingClockOffsetMs={gradingClockOffsetMs}
       regradingSubIds={regradingSubIds}

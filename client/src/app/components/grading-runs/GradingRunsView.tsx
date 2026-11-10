@@ -485,7 +485,7 @@ export function GradingRunsView({
                   const score = formatScore(run.finalScore, run.stepPoints);
                   return (
                     <tr key={run.id}>
-                      <td>
+                      <td data-label="Run">
                         <Link href={runHref(run.id)} className={styles.rowLink}>
                           <span className={styles.cellMain}>#{run.id}</span>
                         </Link>
@@ -494,17 +494,17 @@ export function GradingRunsView({
                           {run.runNumber > 1 ? ` · run ${run.runNumber}` : ''}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Status">
                         <RunStatusPill status={run.status} />
                       </td>
-                      <td>
+                      <td data-label="Student">
                         <span className={styles.cellMain}>
                           {run.studentName || run.studentEmail}
                           {run.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
                         </span>
                         {run.studentName && <span className={styles.cellSub}>{run.studentEmail}</span>}
                       </td>
-                      <td>
+                      <td data-label="Step">
                         <span className={styles.cellMain}>Step {run.stepOrder}</span>
                         {!fixedScope && (
                           <span className={styles.cellSub}>
@@ -513,13 +513,13 @@ export function GradingRunsView({
                         )}
                         {run.graderChanged && <span className={styles.cellSub}>older grader</span>}
                       </td>
-                      <td>
+                      <td data-label="Queued">
                         <span className={styles.cellMain}>{formatRelativeTime(run.queuedAt, now)}</span>
                         <span className={styles.cellSub}>{formatDateTime(run.queuedAt)}</span>
                       </td>
-                      <td>{formatDuration(timings.queueWaitMs)}</td>
-                      <td>{timings.durationMs === null ? '–' : formatDuration(timings.durationMs)}</td>
-                      <td>
+                      <td data-label="Wait">{formatDuration(timings.queueWaitMs)}</td>
+                      <td data-label="Grading time">{timings.durationMs === null ? '–' : formatDuration(timings.durationMs)}</td>
+                      <td data-label="Result">
                         {run.status === 'ERROR' ? (
                           <span className={styles.cellError}>{run.errorReason ?? 'Failed'}</span>
                         ) : score ? (

@@ -19,6 +19,7 @@ export default function TaAssignmentGraderPage() {
     gradeDrafts,
     savingSubIds,
     saveSuccessIds,
+    saveErrors,
     gradingTimelines,
     gradingClockOffsetMs,
     regradingSubIds,
@@ -38,9 +39,6 @@ export default function TaAssignmentGraderPage() {
 
   return (
     <AssignmentGraderView
-      rolePrefix="ta"
-      courseId={courseId}
-      assignmentId={assignmentId}
       course={course}
       assignment={assignment}
       steps={steps}
@@ -50,6 +48,7 @@ export default function TaAssignmentGraderPage() {
       gradeDrafts={gradeDrafts}
       savingSubIds={savingSubIds}
       saveSuccessIds={saveSuccessIds}
+      saveErrors={saveErrors}
       gradingTimelines={gradingTimelines}
       gradingClockOffsetMs={gradingClockOffsetMs}
       regradingSubIds={regradingSubIds}

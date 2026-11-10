@@ -57,6 +57,9 @@ export function GraderConfigsListView({
         <div className={styles.titleRow}>
           <h1 className={styles.title}>Grader configs</h1>
           <div className={styles.titleLine} aria-hidden="true" />
+          <Link href={newHref} className={`${styles.button} ${styles.buttonPrimary}`}>
+            New config
+          </Link>
         </div>
         <p className={styles.subtitle}>
           A grader config is the environment your autograder runs in: where its files go, the
@@ -76,146 +79,144 @@ export function GraderConfigsListView({
         </div>
       )}
 
-      <div className={styles.toolbar}>
-        <Link href={newHref} className={`${styles.button} ${styles.buttonPrimary}`}>
-          New config
-        </Link>
-      </div>
-
-      {loading && configs.length === 0 ? (
-        <div className={styles.emptyState}>Loading grader configs...</div>
-      ) : (
-        <div className={styles.configList}>
-          {configs.map((config) => {
-            const busy = busyConfigId === config.id;
-            const canDelete = config.canEdit && !config.isSystemDefault;
-            return (
-              <div key={config.id} className={styles.configCard}>
-                <div className={styles.configText}>
-                  <span>
-                    <Link href={configHref(config.id)} className={styles.configName}>
-                      {config.name}
-                    </Link>
-                    {config.isSystemDefault && <span className={styles.tag}>App default</span>}
-                    {config.networkAccess === 'FULL' && (
-                      <span className={`${styles.tag} ${styles.tagWarning}`}>Internet access</span>
-                    )}
-                    {config.recordActivity && <span className={styles.tag}>Activity log</span>}
-                  </span>
-                  <span className={styles.configMeta}>{summarizeConfig(config)}</span>
-                  <span className={styles.configMeta}>
-                    Used by {config.usageCount} {isAdmin ? '' : 'of your '}autograded step
-                    {config.usageCount === 1 ? '' : 's'}
-                  </span>
-                </div>
-                <div className={styles.configActions}>
-                  <Link href={configHref(config.id)} className={styles.button}>
-                    {config.canEdit ? 'Edit' : 'View'}
-                  </Link>
-                  <button
-                    type="button"
-                    className={styles.button}
-                    onClick={() => onDuplicate(config.id)}
-                    disabled={busy}
-                  >
-                    Duplicate
-                  </button>
-                  {canDelete &&
-                    (confirmDeleteId === config.id ? (
-                      <>
-                        <button
-                          type="button"
-                          className={`${styles.button} ${styles.buttonDanger}`}
-                          onClick={() => {
-                            setConfirmDeleteId(null);
-                            onDelete(config.id);
-                          }}
-                          disabled={busy}
-                        >
-                          Delete for good
-                        </button>
-                        <button type="button" className={styles.button} onClick={() => setConfirmDeleteId(null)}>
-                          Cancel
-                        </button>
-                      </>
-                    ) : (
+      <div className={isAdmin ? styles.formLayout : undefined}>
+        <div>
+          {loading && configs.length === 0 ? (
+            <div className={styles.emptyState}>Loading grader configs...</div>
+          ) : (
+            <div className={styles.configList}>
+              {configs.map((config) => {
+                const busy = busyConfigId === config.id;
+                const canDelete = config.canEdit && !config.isSystemDefault;
+                return (
+                  <div key={config.id} className={styles.configCard}>
+                    <div className={styles.configText}>
+                      <span>
+                        <Link href={configHref(config.id)} className={styles.configName}>
+                          {config.name}
+                        </Link>
+                        {config.isSystemDefault && <span className={styles.tag}>App default</span>}
+                        {config.networkAccess === 'FULL' && (
+                          <span className={`${styles.tag} ${styles.tagWarning}`}>Internet access</span>
+                        )}
+                        {config.recordActivity && <span className={styles.tag}>Activity log</span>}
+                      </span>
+                      <span className={styles.configMeta}>{summarizeConfig(config)}</span>
+                      <span className={styles.configMeta}>
+                        Used by {config.usageCount} {isAdmin ? '' : 'of your '}autograded step
+                        {config.usageCount === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                    <div className={styles.configActions}>
+                      <Link href={configHref(config.id)} className={styles.button}>
+                        {config.canEdit ? 'Edit' : 'View'}
+                      </Link>
                       <button
                         type="button"
                         className={styles.button}
-                        onClick={() => setConfirmDeleteId(config.id)}
-                        disabled={busy || config.usageCount > 0}
-                        title={
-                          config.usageCount > 0
-                            ? 'Switch the steps using this config to another one first'
-                            : undefined
-                        }
+                        onClick={() => onDuplicate(config.id)}
+                        disabled={busy}
                       >
-                        Delete
+                        Duplicate
                       </button>
-                    ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {isAdmin && limits && (
-        <section className={`${styles.section} ${styles.panel} ${styles.limitsSection}`} aria-labelledby="limits-title">
-          <h2 id="limits-title" className={styles.sectionTitle}>
-            Platform limits (platform admins)
-          </h2>
-          <p className={styles.panelIntro}>
-            No grader config can ask for more than this, and no step can accept bigger uploads.
-            Lowering a limit also holds existing configs and steps to it.
-          </p>
-          <div className={styles.limitsForm}>
-            <label className={styles.field}>
-              <span className={styles.label}>Longest time limit (seconds)</span>
-              <input
-                className={styles.input}
-                type="number"
-                min={1}
-                value={limitsDraft.maxGraderTimeoutSeconds}
-                onChange={(e) => onLimitsDraftChange({ maxGraderTimeoutSeconds: e.target.value })}
-              />
-            </label>
-            <label className={styles.field}>
-              <span className={styles.label}>Most memory (MB)</span>
-              <input
-                className={styles.input}
-                type="number"
-                min={64}
-                value={limitsDraft.maxGraderMemoryMb}
-                onChange={(e) => onLimitsDraftChange({ maxGraderMemoryMb: e.target.value })}
-              />
-            </label>
-            <label className={styles.field}>
-              <span className={styles.label}>Max upload size (MB)</span>
-              <input
-                className={styles.input}
-                type="number"
-                min={1}
-                value={limitsDraft.maxUploadMb}
-                onChange={(e) => onLimitsDraftChange({ maxUploadMb: e.target.value })}
-              />
-            </label>
-            <button
-              type="button"
-              className={`${styles.button} ${styles.buttonPrimary}`}
-              onClick={onSaveLimits}
-              disabled={savingLimits}
-            >
-              {savingLimits ? 'Saving...' : 'Save limits'}
-            </button>
-          </div>
-          {limitsMessage && (
-            <p className={styles.notice} role="status">
-              {limitsMessage}
-            </p>
+                      {canDelete &&
+                        (confirmDeleteId === config.id ? (
+                          <>
+                            <button
+                              type="button"
+                              className={`${styles.button} ${styles.buttonDanger}`}
+                              onClick={() => {
+                                setConfirmDeleteId(null);
+                                onDelete(config.id);
+                              }}
+                              disabled={busy}
+                            >
+                              Delete for good
+                            </button>
+                            <button type="button" className={styles.button} onClick={() => setConfirmDeleteId(null)}>
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.button}
+                            onClick={() => setConfirmDeleteId(config.id)}
+                            disabled={busy || config.usageCount > 0}
+                            title={
+                              config.usageCount > 0
+                                ? 'Switch the steps using this config to another one first'
+                                : undefined
+                            }
+                          >
+                            Delete
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
-        </section>
-      )}
+        </div>
+
+        {isAdmin && limits && (
+          <section className={`${styles.section} ${styles.panel} ${styles.limitsSection}`} aria-labelledby="limits-title">
+            <h2 id="limits-title" className={styles.sectionTitle}>
+              Platform limits (platform admins)
+            </h2>
+            <p className={styles.panelIntro}>
+              No grader config can ask for more than this, and no step can accept bigger uploads.
+              Lowering a limit also holds existing configs and steps to it.
+            </p>
+            <div className={styles.limitsForm}>
+              <label className={styles.field}>
+                <span className={styles.label}>Longest time limit (seconds)</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={1}
+                  value={limitsDraft.maxGraderTimeoutSeconds}
+                  onChange={(e) => onLimitsDraftChange({ maxGraderTimeoutSeconds: e.target.value })}
+                />
+              </label>
+              <label className={styles.field}>
+                <span className={styles.label}>Most memory (MB)</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={64}
+                  value={limitsDraft.maxGraderMemoryMb}
+                  onChange={(e) => onLimitsDraftChange({ maxGraderMemoryMb: e.target.value })}
+                />
+              </label>
+              <label className={styles.field}>
+                <span className={styles.label}>Max upload size (MB)</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={1}
+                  value={limitsDraft.maxUploadMb}
+                  onChange={(e) => onLimitsDraftChange({ maxUploadMb: e.target.value })}
+                />
+              </label>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonPrimary}`}
+                onClick={onSaveLimits}
+                disabled={savingLimits}
+              >
+                {savingLimits ? 'Saving...' : 'Save limits'}
+              </button>
+            </div>
+            {limitsMessage && (
+              <p className={styles.notice} role="status">
+                {limitsMessage}
+              </p>
+            )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

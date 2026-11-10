@@ -16,17 +16,21 @@
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  border-bottom: 1px solid var(--color-header-line);
-  margin-bottom: 16px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  background: var(--inset);
+  border-radius: 8px;
+  margin-bottom: 14px;
 }
 
 .tab {
   padding: 8px 14px;
   background: none;
   border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  border-radius: 6px;
   color: var(--color-subtext);
   font: inherit;
   font-size: 14px;
@@ -38,8 +42,9 @@
 }
 
 .tabActive {
-  color: var(--color-text);
-  border-bottom-color: var(--color-accent);
+  background: var(--tint);
+  color: var(--text);
+  font-weight: 500;
 }
 
 .settingsFields {
@@ -82,7 +87,8 @@
 }
 
 .timelineItem {
-  background-color: var(--color-surface);
+  background-color: var(--inset);
+  border-radius: 8px;
   padding: 12px 16px;
 }
 

@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, type ChangeEvent, type ReactNode } from 'react';
-import Link from 'next/link';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
+import EditIcon from '@mui/icons-material/Edit';
 import { AssignmentHeader } from './AssignmentHeader';
+import { StaffDetailsPanel, StaffGradingPanel, StaffProgressPanel } from './AssignmentRail';
 import { ConfirmDeleteStepModal } from './ConfirmDeleteStepModal';
 import {
   StepsSectionHeader,
@@ -11,28 +12,29 @@ import {
   StepsEmptyState,
   AddStepCard,
 } from './StepsListParts';
-import { StepCard, StepEditButton } from './StepCard';
+import { StepCard, StepEditButton, StepStatusPill } from './StepCard';
 import { StepEditForm } from './StepEditForm';
-import { StepInstructions } from './StepInstructions';
-import { StepSubmissionArea } from './StepSubmissionArea';
+import { StaffStepBody } from './StaffStepBody';
 import {
+  assignmentCourseLabels,
+  calculateTotalPoints,
   isStepLocked,
+  staffAssignmentMeta,
+  staffStepMeta,
+  type AssignmentOverview,
   type BaseAssignmentViewProps,
   type StepDisplayItem,
   type StepEditDraft,
 } from './types';
-import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
+import styles from './AssignmentPage.module.css';
 
 export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
-  // Publishing
-  isPublishing: boolean;
-  onTogglePublish: () => void;
+  overview: AssignmentOverview;
 
   // Step editing
   isStepEditing?: (stepId: number) => boolean;
   onToggleEditStep?: (stepId: number) => void;
   isEditMode?: boolean;
-  onToggleEditMode?: () => void;
   getEditDraft: (step: StepDisplayItem) => StepEditDraft;
   getEditError: (stepId: number) => string | null;
   savingStepId: number | null;
@@ -49,17 +51,18 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   onOpenCreateStep: () => void;
   createStepModal: ReactNode;
 
+  // Assignment settings
+  onEditSettings: () => void;
+  settingsModal: ReactNode;
+
   /** Link to this assignment's unified grader page. */
   graderHref?: string;
-
+  /** Number of step submissions that require grading. */
+  needsGradingCount?: number;
   /** Link to this assignment's grading runs, if there is one. */
   gradingRunsHref?: string;
-
   /** Link to this assignment's progress overview page. */
-  gradeOverviewHref?: string;
   progressOverviewHref?: string;
-
-  onGradeStep?: (step: StepDisplayItem) => void;
 
   /** Grader config choices for autograded steps being edited. */
   graderConfigOptions?: GraderConfigOption[];
@@ -74,6 +77,8 @@ export function TeacherAssignmentView({
   expandedStepIds,
   onToggleStep,
   submission,
+  today,
+  overview,
   isStepEditing,
   onToggleEditStep,
   isEditMode = false,
@@ -90,9 +95,11 @@ export function TeacherAssignmentView({
   deletingStepId,
   onOpenCreateStep,
   createStepModal,
+  onEditSettings,
+  settingsModal,
   graderHref,
+  needsGradingCount = 0,
   gradingRunsHref,
-  gradeOverviewHref,
   progressOverviewHref,
   graderConfigOptions,
   platformMaxUploadMb,
@@ -118,105 +125,123 @@ export function TeacherAssignmentView({
     }
   };
 
-  const effectiveProgressOverviewHref = progressOverviewHref || gradeOverviewHref;
+  const { total } = calculateTotalPoints(steps);
+  const { label, title } = assignmentCourseLabels(assignment);
 
   return (
-    <div className={styles.assignmentContainer}>
-      <AssignmentHeader
-        title={assignment?.title ?? 'Assignment'}
-        controls={
-          <>
-            {graderHref && (
-              <Link
-                href={graderHref}
-                className={styles.gradingRunsLink}
-                title="Grade assignment submissions"
-              >
-                Grader
-              </Link>
-            )}
-            {gradingRunsHref && (
-              <Link href={gradingRunsHref} className={styles.gradingRunsLink}>
-                Grading runs
-              </Link>
-            )}
-            {effectiveProgressOverviewHref && (
-              <Link
-                href={effectiveProgressOverviewHref}
-                className={styles.gradingRunsLink}
-                title="View student progress overview"
-              >
-                Progress Overview
-              </Link>
-            )}
-          </>
-        }
-      />
+    <div className={styles.page}>
+      <div className={styles.mainColumn}>
+        <AssignmentHeader
+          courseLabel={label}
+          courseTitle={title}
+          title={assignment?.title ?? 'Assignment'}
+          meta={staffAssignmentMeta(steps.length, total, overview.studentCount)}
+          actions={
+            assignment && (
+              <>
+                <span className={styles.heroBadge}>
+                  {assignment.visableToStudents ? 'Published' : 'Not published'}
+                </span>
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  onClick={onEditSettings}
+                  aria-label="Edit assignment settings"
+                  title="Edit assignment settings"
+                >
+                  <EditIcon sx={{ fontSize: 18 }} />
+                </button>
+              </>
+            )
+          }
+        />
 
-      <StepsSectionHeader onAddStep={onOpenCreateStep} />
+        <StepsSectionHeader
+          subtitle="Manage instructions, review submissions, and grade each step."
+          onAddStep={onOpenCreateStep}
+        />
 
-      <div className={styles.stepsList}>
-        {loading ? (
-          <StepsLoadingState />
-        ) : steps.length === 0 ? (
-          <StepsEmptyState onCreateFirstStep={onOpenCreateStep} />
-        ) : (
-          steps.map((step) => {
-            const isEditing = isStepEditing ? isStepEditing(step.id) : isEditMode;
-            return (
-              <StepCard
-                key={step.id}
-                step={step}
-                isExpanded={expandedStepIds.has(step.id)}
-                isLocked={isStepLocked(assignment, step, isEditing)}
-                allowExpandWhenLocked={true}
-                isDimmed={false}
-                onToggle={() => onToggleStep(step)}
-                headerActions={
-                  onToggleEditStep ? (
-                    <StepEditButton
+        <div className={styles.stepsList}>
+          {loading ? (
+            <StepsLoadingState />
+          ) : steps.length === 0 ? (
+            <StepsEmptyState onCreateFirstStep={onOpenCreateStep} />
+          ) : (
+            steps.map((step) => {
+              const isEditing = isStepEditing ? isStepEditing(step.id) : isEditMode;
+              return (
+                <StepCard
+                  key={step.id}
+                  step={step}
+                  isExpanded={expandedStepIds.has(step.id)}
+                  isLocked={isStepLocked(assignment, step, isEditing)}
+                  allowExpandWhenLocked={true}
+                  isDimmed={false}
+                  onToggle={() => onToggleStep(step)}
+                  meta={staffStepMeta(step, overview)}
+                  status={
+                    step.isDraft ? <StepStatusPill status={{ label: 'Draft', variant: 'active' }} /> : undefined
+                  }
+                  headerActions={
+                    onToggleEditStep ? (
+                      <StepEditButton
+                        step={step}
+                        isEditing={isEditing}
+                        onEdit={() => onToggleEditStep(step.id)}
+                      />
+                    ) : null
+                  }
+                >
+                  {isEditing ? (
+                    <StepEditForm
                       step={step}
-                      isEditing={isEditing}
-                      onEdit={() => onToggleEditStep(step.id)}
+                      draft={getEditDraft(step)}
+                      error={getEditError(step.id)}
+                      isSaving={savingStepId === step.id}
+                      isDeleting={deletingStepId === step.id}
+                      onDraftChange={(patch) => onEditDraftChange(step.id, patch)}
+                      onHtmlFileUpload={(e) => onEditHtmlFileUpload(step.id, e)}
+                      onCancel={() => onCancelEditStep(step.id)}
+                      onSave={() => onSaveStep(step.id)}
+                      onPublish={onPublishStep ? () => onPublishStep(step.id) : undefined}
+                      onSaveDraft={onSaveDraftStep ? () => onSaveDraftStep(step.id) : undefined}
+                      onDelete={onDeleteStep ? () => handleOpenDeleteConfirm(step) : undefined}
+                      graderConfigOptions={graderConfigOptions}
+                      platformMaxUploadMb={platformMaxUploadMb}
                     />
-                  ) : null
-                }
-              >
-                {isEditing ? (
-                  <StepEditForm
-                    step={step}
-                    draft={getEditDraft(step)}
-                    error={getEditError(step.id)}
-                    isSaving={savingStepId === step.id}
-                    isDeleting={deletingStepId === step.id}
-                    onDraftChange={(patch) => onEditDraftChange(step.id, patch)}
-                    onHtmlFileUpload={(e) => onEditHtmlFileUpload(step.id, e)}
-                    onCancel={() => onCancelEditStep(step.id)}
-                    onSave={() => onSaveStep(step.id)}
-                    onPublish={onPublishStep ? () => onPublishStep(step.id) : undefined}
-                    onSaveDraft={onSaveDraftStep ? () => onSaveDraftStep(step.id) : undefined}
-                    onDelete={onDeleteStep ? () => handleOpenDeleteConfirm(step) : undefined}
-                    graderConfigOptions={graderConfigOptions}
-                    platformMaxUploadMb={platformMaxUploadMb}
-                  />
-                ) : (
-                  <>
-                    <StepInstructions step={step} />
-                    <StepSubmissionArea step={step} submission={submission} />
-                  </>
-                )}
-              </StepCard>
-            );
-          })
-        )}
+                  ) : (
+                    <StaffStepBody step={step} submission={submission} />
+                  )}
+                </StepCard>
+              );
+            })
+          )}
 
-        {steps.length > 0 && <AddStepCard onAddStep={onOpenCreateStep} />}
+          {steps.length > 0 && <AddStepCard onAddStep={onOpenCreateStep} />}
+        </div>
       </div>
 
-      {/* Create Step Modal */}
-      {createStepModal}
+      <aside className={styles.rail}>
+        <StaffProgressPanel overview={overview} href={progressOverviewHref} />
+        <StaffGradingPanel
+          runs={overview.runs}
+          steps={steps}
+          graderHref={graderHref}
+          gradingRunsHref={gradingRunsHref}
+          needsGradingCount={needsGradingCount}
+        />
+        <StaffDetailsPanel
+          assignment={assignment}
+          today={today}
+          totalPoints={total}
+          stepCount={steps.length}
+          onEditSettings={onEditSettings}
+        />
+      </aside>
 
-      {/* Confirm Delete Step Modal */}
+      {createStepModal}
+      {settingsModal}
+
       <ConfirmDeleteStepModal
         isOpen={stepPendingDelete !== null}
         stepTitle={

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { poppins, momoSignature, robotoMono } from "./fonts";
+import { dmSans, hammersmithOne, ibmPlexMono, poppins } from "./fonts";
 import { ThemeScript } from "./ThemeScript";
 import "./globals.css";
 
@@ -17,7 +17,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="dark"
-      className={`${poppins.variable} ${momoSignature.variable} ${robotoMono.variable}`}
+      className={`${poppins.variable} ${dmSans.variable} ${ibmPlexMono.variable} ${hammersmithOne.variable}`}
       suppressHydrationWarning
     >
       <head>

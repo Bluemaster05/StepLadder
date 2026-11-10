@@ -8,7 +8,7 @@
   flex-direction: column;
   border: 1px solid var(--color-header-line);
   background-color: var(--color-surface);
-  border-radius: 0;
+  border-radius: 8px;
   width: 100%;
   transition: border-color 0.15s ease;
 }
@@ -57,7 +57,7 @@
   padding: 0;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 0;
+  border-radius: 8px;
   color: var(--color-text);
   cursor: pointer;
   font-family: var(--font-body), Roboto, sans-serif;
@@ -105,7 +105,7 @@
 
 .editorContentWrapper::-webkit-scrollbar-thumb {
   background-color: var(--color-header-line);
-  border-radius: 0;
+  border-radius: 8px;
 }
 
 .editorContentWrapper::-webkit-scrollbar-thumb:hover {
@@ -208,7 +208,7 @@
   font-family: var(--font-code);
   font-size: 0.9em;
   padding: 1px 5px;
-  border-radius: 0;
+  border-radius: 8px;
 }
 
 /* Code Block */
@@ -220,7 +220,7 @@
   font-size: 13px;
   padding: 12px 14px;
   margin: 0.85rem 0;
-  border-radius: 0;
+  border-radius: 8px;
   overflow-x: auto;
   line-height: 1.5;
 }
@@ -301,7 +301,7 @@
   display: block;
   margin: 12px 0;
   border: 1px solid var(--color-header-line);
-  border-radius: 0;
+  border-radius: 8px;
   transition: outline 0.12s ease;
 }
 

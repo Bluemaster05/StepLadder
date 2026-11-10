@@ -1,0 +1,629 @@
+/* The step body and modals still use the older --color-* names; map them to the palette here */
+.page {
+  --color-bg: var(--surface);
+  --color-surface: var(--inset);
+  --color-text: var(--text);
+  --color-subtext: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-text-on-accent: var(--surface);
+  --color-header-line: var(--border);
+  --color-hover-border: var(--border);
+  --on-tint: var(--accent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  align-items: start;
+  width: 100%;
+  max-width: 1640px;
+  padding: 28px;
+  color: var(--text);
+}
+
+/* Lavender on the dark tint falls just short of AA for text */
+[data-theme="dark"] .page {
+  --on-tint: var(--text);
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mainColumn {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Hero */
+.hero {
+  position: relative;
+  padding: 26px 22px;
+  background: var(--tint);
+  border-radius: 16px;
+}
+
+.heroEyebrow {
+  min-height: 16px;
+  padding-right: 110px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--on-tint);
+}
+
+.heroTitle,
+.sectionTitle,
+.panelTitle,
+.stepTitle {
+  font-family: var(--font-heading), sans-serif;
+  font-weight: 500;
+}
+
+.heroTitle {
+  margin-top: 12px;
+  font-size: clamp(26px, 2.4vw, 32px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.heroMeta {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.heroActions {
+  position: absolute;
+  top: 20px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heroBadge {
+  padding: 3px 9px;
+  background: var(--surface);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: var(--inset);
+}
+
+.iconButtonActive {
+  background: var(--tint);
+}
+
+/* Steps heading */
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.sectionTitle {
+  font-size: 21px;
+}
+
+.sectionSub {
+  margin: 8px 0 14px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.sectionCount {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.textButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.textButton:hover {
+  text-decoration: underline;
+}
+
+.stepsList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.notice {
+  padding: 24px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.noticeAction {
+  display: block;
+  margin-top: 12px;
+}
+
+.addStepCard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  background: none;
+  border: 1px dashed var(--primary);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.addStepCard:hover {
+  background: var(--surface);
+}
+
+/* Step card */
+.stepCard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.stepCardExpanded {
+  border-color: var(--primary);
+}
+
+.stepCardDimmed {
+  opacity: 0.65;
+}
+
+.stepHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 12px 18px;
+  cursor: pointer;
+}
+
+.stepHeaderDisabled {
+  cursor: not-allowed;
+}
+
+.stepCardExpanded .stepHeader {
+  background: var(--tint);
+}
+
+.stepNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  background: var(--inset);
+  border-radius: 50%;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.stepCardExpanded .stepNumber {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.stepNumberDone {
+  color: var(--text);
+}
+
+.stepHeading {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepTitle {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.stepMeta {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.stepRight {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--text);
+  transition: transform 0.15s ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.statusPlain {
+  padding: 3px 0;
+  color: var(--text-muted);
+}
+
+.statusActive {
+  background: var(--tint);
+  color: var(--on-tint);
+}
+
+.stepCardExpanded .statusActive {
+  background: var(--surface);
+}
+
+.statusDone {
+  background: var(--inset);
+  color: var(--text);
+}
+
+.statusDone::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-grading-graded);
+}
+
+.statusError {
+  background: var(--color-status-overdue);
+  color: var(--on-primary);
+}
+
+.stepBody {
+  padding: 22px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.bodyLabel {
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.instructions {
+  margin-bottom: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.detailBoxes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.detailBox {
+  padding: 12px;
+  background: var(--inset);
+  border-radius: 8px;
+}
+
+.detailLabel {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.detailValue {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.detailSub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.testStep {
+  border-top: 1px solid var(--border);
+}
+
+.testStepSummary {
+  padding-top: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.testStepBody {
+  padding-top: 16px;
+}
+
+/* Right rail */
+.rail {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.panel {
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  color: var(--accent);
+}
+
+.panelTitle {
+  font-size: 19px;
+  color: var(--text);
+}
+
+.bigStat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.bigNumber {
+  font-family: var(--font-heading), sans-serif;
+  font-weight: 500;
+  font-size: 28px;
+}
+
+.bigLabel {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.panelNote {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.progressBar {
+  display: flex;
+  height: 8px;
+  margin-top: 12px;
+  background: var(--inset);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progressDone {
+  background: var(--accent);
+}
+
+.progressActive {
+  background: var(--primary);
+}
+
+.legend {
+  margin-top: 14px;
+}
+
+.legendRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.legendValue {
+  margin-left: auto;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.legendDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dotDone {
+  background: var(--accent);
+}
+
+.dotActive {
+  background: var(--primary);
+}
+
+.dotIdle {
+  background: var(--text-muted);
+}
+
+.panelLink {
+  display: inline-block;
+  margin-top: 12px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.panelLink:hover {
+  text-decoration: underline;
+}
+
+.primaryLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 14px;
+  background: var(--accent);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--surface);
+}
+
+.primaryCount {
+  padding: 1px 7px;
+  background: var(--surface);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.runRow {
+  padding: 10px 0;
+}
+
+.runTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.runSub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.divider {
+  height: 1px;
+  margin: 14px 0;
+  background: var(--border);
+}
+
+.continueLabel,
+.detailEyebrow {
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.continueLabel {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.continueTitle {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.detailGroup {
+  margin-top: 12px;
+}
+
+.detailGroup:first-of-type {
+  margin-top: 0;
+}
+
+.detailEyebrow {
+  color: var(--text-muted);
+}
+
+.detailDue {
+  color: var(--accent);
+}
+
+@media (max-width: 1120px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 700px) {
+  .page {
+    padding: 16px;
+  }
+
+  .rail,
+  .detailBoxes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stepHeader {
+    flex-wrap: wrap;
+  }
+
+  .stepHeading {
+    flex-basis: calc(100% - 46px);
+  }
+
+  .stepRight {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

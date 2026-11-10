@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { GradingRunDetailDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
 import { RunStatusPill } from './RunStatusPill';
+import { useFrameThemeStyle } from './useFrameThemeStyle';
 import { RunLogViewer } from './RunLogViewer';
 import { RunDownloads } from './RunDownloads';
 import { RunActivity } from './RunActivity';
@@ -33,6 +34,8 @@ export interface GradingRunDetailViewProps {
   submissionFileUrl: string | null;
   graderFileUrl: string | null;
   activityFileUrl: string | null;
+  /** TAs can't open grader configs, so the config name is plain text for them. */
+  canOpenConfig: boolean;
 }
 
 export function GradingRunDetailView({
@@ -48,8 +51,10 @@ export function GradingRunDetailView({
   submissionFileUrl,
   graderFileUrl,
   activityFileUrl,
+  canOpenConfig,
 }: GradingRunDetailViewProps) {
   const now = useNow(run !== null && isRunActive(run.status));
+  const frameStyle = useFrameThemeStyle();
   // UI-only: re-running a graded submission replaces its grade, so it asks first
   const [confirmingRerun, setConfirmingRerun] = useState(false);
 
@@ -182,260 +187,258 @@ export function GradingRunDetailView({
         </div>
       )}
 
-      <div className={styles.grid}>
-        <section className={styles.panel} aria-labelledby="timeline-title">
-          <h2 id="timeline-title" className={styles.sectionTitle}>
-            Timeline
-          </h2>
-          <dl className={styles.facts}>
-            <dt>Queued</dt>
-            <dd>{formatDateTime(run.queuedAt)}</dd>
-            <dt>Started</dt>
-            <dd>
-              {run.startedAt
-                ? `${formatDateTime(run.startedAt)} (waited ${formatDuration(timings.queueWaitMs)})`
-                : `Not yet (waiting ${formatDuration(timings.queueWaitMs)})`}
-            </dd>
-            <dt>Finished</dt>
-            <dd>
-              {run.finishedAt
-                ? `${formatDateTime(run.finishedAt)}${timings.durationMs !== null ? ` (took ${formatDuration(timings.durationMs)})` : ''}`
-                : timings.durationMs !== null
-                  ? `Running for ${formatDuration(timings.durationMs)}`
-                  : 'Not yet'}
-            </dd>
-            <dt>Worker</dt>
-            <dd className={styles.mono}>{run.workerId ?? '–'}</dd>
-            <dt>Image</dt>
-            <dd className={styles.mono}>{run.image ?? '–'}</dd>
-            <dt>Grader file</dt>
-            <dd className={styles.mono}>{run.graderFileName ?? '–'}</dd>
-          </dl>
-        </section>
-
-        <section className={styles.panel} aria-labelledby="result-title">
-          <h2 id="result-title" className={styles.sectionTitle}>
-            Result
-          </h2>
-          <dl className={styles.facts}>
-            <dt>Status</dt>
-            <dd>{RUN_STATUS_LABELS[run.status]}</dd>
-            {run.errorReason && (
-              <>
-                <dt>Reason</dt>
-                <dd className={styles.errorText}>{run.errorReason}</dd>
-              </>
-            )}
-            {run.phase && (
-              <>
-                <dt>Failed while</dt>
-                <dd>{RUN_PHASE_LABELS[run.phase]}</dd>
-              </>
-            )}
-            <dt>Exit code</dt>
-            <dd>{run.timedOut ? 'None (timed out)' : (run.exitCode ?? '–')}</dd>
-            <dt>Grader reported</dt>
-            <dd>{run.reportedScore ?? '–'}</dd>
-            <dt>Final score</dt>
-            <dd>
-              {score ?? '–'}
-              {wasCapped && (
-                <span className={styles.cellSub}>
-                  Capped: the grader reported {run.reportedScore}, but the step is worth{' '}
-                  {run.stepPoints} points.
-                </span>
-              )}
-            </dd>
-          </dl>
-        </section>
-      </div>
-
-      {run.configSnapshot && (
-        <section className={`${styles.panel} ${styles.section}`} aria-labelledby="config-title">
-          <h2 id="config-title" className={styles.sectionTitle}>
-            Grader config (as it was for this run)
-          </h2>
-          <dl className={styles.facts}>
-            <dt>Config</dt>
-            <dd>
-              {run.configSnapshot.configId !== null ? (
-                <Link href={`/teacher/grader-configs/${run.configSnapshot.configId}`} className={styles.backLink} >
-                  {run.configSnapshot.name}
-                </Link>
-              ) : (
-                run.configSnapshot.name
-              )}
-              {run.configSnapshot.isSystemDefault && <span className={styles.staffTag}>app default</span>}
-            </dd>
-            <dt>Network</dt>
-            <dd>{run.configSnapshot.networkAccess === 'NONE' ? 'No network access' : 'Full internet access'}</dd>
-            <dt>Time limit</dt>
-            <dd>
-              {run.configSnapshot.timeoutSeconds}s
-              {run.configSnapshot.requestedTimeoutSeconds > run.configSnapshot.timeoutSeconds &&
-                ` (config asked for ${run.configSnapshot.requestedTimeoutSeconds}s; capped by the platform limit)`}
-            </dd>
-            <dt>Memory limit</dt>
-            <dd>
-              {run.configSnapshot.memoryMb} MB
-              {run.configSnapshot.requestedMemoryMb > run.configSnapshot.memoryMb &&
-                ` (config asked for ${run.configSnapshot.requestedMemoryMb} MB; capped by the platform limit)`}
-            </dd>
-            <dt>Activity log</dt>
-            <dd>
-              {run.configSnapshot.recordActivity
-                ? run.configSnapshot.recordFileOpens
-                  ? 'On, including files opened'
-                  : 'On'
-                : 'Off'}
-            </dd>
-            <dt>Command</dt>
-            <dd className={styles.mono}>
-              {run.configSnapshot.command} (from /workspace/{run.configSnapshot.workingDir === '.' ? '' : run.configSnapshot.workingDir})
-            </dd>
-            <dt>Folders</dt>
-            <dd className={styles.mono}>
-              grader: {run.configSnapshot.graderDir} · student: {run.configSnapshot.studentDir}
-            </dd>
-            <dt>Files</dt>
-            <dd className={styles.mono}>
-              in: {run.configSnapshot.inputFilePath} · out: {run.configSnapshot.outputFilePath}
-              {run.configSnapshot.reportFilePath ? ` · report: ${run.configSnapshot.reportFilePath}` : ''}
-            </dd>
-          </dl>
-        </section>
-      )}
-
-      <section className={styles.section} aria-labelledby="output-title">
-        <h2 id="output-title" className={styles.sectionTitle}>
-          Grader output
-        </h2>
-        <RunLogViewer
-          key={run.id}
-          initialKey={run.status === 'ERROR' && run.stderr ? 'stderr' : 'stdout'}
-          tabs={[
-            {
-              key: 'stdout',
-              label: 'stdout',
-              content: run.stdout,
-              truncated: run.stdoutTruncated,
-              emptyText: isRunActive(run.status) ? 'Output appears when the run finishes.' : 'Nothing was written to stdout.',
-            },
-            {
-              key: 'stderr',
-              label: 'stderr',
-              content: run.stderr,
-              truncated: run.stderrTruncated,
-              emptyText: isRunActive(run.status) ? 'Output appears when the run finishes.' : 'Nothing was written to stderr.',
-            },
-            {
-              key: 'out',
-              label: run.configSnapshot?.outputFilePath.split('/').pop() ?? 'out.json',
-              content: run.rawOutput,
-              emptyText: 'The grader did not write its output file, or the run did not get that far.',
-            },
-            ...(run.report !== null || run.configSnapshot?.reportFilePath
-              ? [
-                  {
-                    key: 'report',
-                    label: 'Report',
-                    content: run.report,
-                    truncated: run.reportTruncated,
-                    emptyText: 'The grader did not write a report file.',
-                  },
-                ]
-              : []),
-            {
-              key: 'error',
-              label: 'Error detail',
-              content: run.errorDetail,
-              emptyText: 'No error was recorded.',
-            },
-          ]}
-        />
-      </section>
-
-      {run.feedbackHtml && (
-        <section className={styles.section} aria-labelledby="feedback-title">
-          <h2 id="feedback-title" className={styles.sectionTitle}>
-            Feedback the student sees
-          </h2>
-          {/* Grader output is untrusted: an empty sandbox blocks scripts and isolates the origin */}
-          <iframe
-            className={styles.feedbackFrame}
-            sandbox=""
-            srcDoc={run.feedbackHtml}
-            title="Feedback preview"
-          />
-          <details>
-            <summary className={styles.notice}>HTML source</summary>
-            <pre className={styles.logPre}>{run.feedbackHtml}</pre>
-          </details>
-        </section>
-      )}
-
-      <section className={styles.section} aria-labelledby="files-title">
-        <h2 id="files-title" className={styles.sectionTitle}>
-          Files
-        </h2>
-        {run.submissionText !== null ? (
-          <>
-            <p className={styles.notice}>What the student submitted:</p>
-            <pre className={styles.logPre}>{run.submissionText || '(empty)'}</pre>
-            <RunDownloads
-              submissionUrl={null}
-              graderUrl={graderFileUrl}
-              graderUnavailableReason={graderUnavailableReason(run)}
+      <div className={styles.detailLayout}>
+        <div className={styles.detailMain}>
+              <section className={styles.panel} aria-labelledby="result-title">
+                <h2 id="result-title" className={styles.sectionTitle}>
+                  Result
+                </h2>
+                <dl className={styles.facts}>
+                  <dt>Status</dt>
+                  <dd>{RUN_STATUS_LABELS[run.status]}</dd>
+                  {run.errorReason && (
+                    <>
+                      <dt>Reason</dt>
+                      <dd className={styles.errorText}>{run.errorReason}</dd>
+                    </>
+                  )}
+                  {run.phase && (
+                    <>
+                      <dt>Failed while</dt>
+                      <dd>{RUN_PHASE_LABELS[run.phase]}</dd>
+                    </>
+                  )}
+                  <dt>Exit code</dt>
+                  <dd>{run.timedOut ? 'None (timed out)' : (run.exitCode ?? '–')}</dd>
+                  <dt>Grader reported</dt>
+                  <dd>{run.reportedScore ?? '–'}</dd>
+                  <dt>Final score</dt>
+                  <dd>
+                    {score ?? '–'}
+                    {wasCapped && (
+                      <span className={styles.cellSub}>
+                        Capped: the grader reported {run.reportedScore}, but the step is worth{' '}
+                        {run.stepPoints} points.
+                      </span>
+                    )}
+                  </dd>
+                </dl>
+              </section>
+          <section className={styles.panel} aria-labelledby="output-title">
+            <h2 id="output-title" className={styles.sectionTitle}>
+              Grader output
+            </h2>
+            <RunLogViewer
+              key={run.id}
+              initialKey={run.status === 'ERROR' && run.stderr ? 'stderr' : 'stdout'}
+              tabs={[
+                {
+                  key: 'stdout',
+                  label: 'stdout',
+                  content: run.stdout,
+                  truncated: run.stdoutTruncated,
+                  emptyText: isRunActive(run.status) ? 'Output appears when the run finishes.' : 'Nothing was written to stdout.',
+                },
+                {
+                  key: 'stderr',
+                  label: 'stderr',
+                  content: run.stderr,
+                  truncated: run.stderrTruncated,
+                  emptyText: isRunActive(run.status) ? 'Output appears when the run finishes.' : 'Nothing was written to stderr.',
+                },
+                {
+                  key: 'out',
+                  label: run.configSnapshot?.outputFilePath.split('/').pop() ?? 'out.json',
+                  content: run.rawOutput,
+                  emptyText: 'The grader did not write its output file, or the run did not get that far.',
+                },
+                ...(run.report !== null || run.configSnapshot?.reportFilePath
+                  ? [
+                      {
+                        key: 'report',
+                        label: 'Report',
+                        content: run.report,
+                        truncated: run.reportTruncated,
+                        emptyText: 'The grader did not write a report file.',
+                      },
+                    ]
+                  : []),
+                {
+                  key: 'error',
+                  label: 'Error detail',
+                  content: run.errorDetail,
+                  emptyText: 'No error was recorded.',
+                },
+              ]}
             />
-          </>
-        ) : (
-          <RunDownloads
-            submissionUrl={submissionFileUrl}
-            graderUrl={graderFileUrl}
-            graderUnavailableReason={graderUnavailableReason(run)}
-          />
-        )}
-      </section>
+          </section>
+          {run.feedbackHtml && (
+            <section className={styles.panel} aria-labelledby="feedback-title">
+              <h2 id="feedback-title" className={styles.sectionTitle}>
+                Feedback the student sees
+              </h2>
+              {/* Grader output is untrusted: an empty sandbox blocks scripts and isolates the origin */}
+              <iframe
+                className={styles.feedbackFrame}
+                sandbox=""
+                srcDoc={`${frameStyle}${run.feedbackHtml}`}
+                title="Feedback preview"
+              />
+              <details>
+                <summary className={styles.notice}>HTML source</summary>
+                <pre className={styles.logPre}>{run.feedbackHtml}</pre>
+              </details>
+            </section>
+          )}
+          {run.activityStatus !== 'NOT_REQUESTED' && (
+            <section className={styles.panel} aria-labelledby="activity-title">
+              <h2 id="activity-title" className={styles.sectionTitle}>
+                Activity
+              </h2>
+              <RunActivity
+                status={run.activityStatus}
+                summary={run.activitySummary}
+                bytes={run.activityBytes}
+                fileUrl={activityFileUrl}
+              />
+            </section>
+          )}
+        </div>
 
-      {run.activityStatus !== 'NOT_REQUESTED' && (
-        <section className={styles.section} aria-labelledby="activity-title">
-          <h2 id="activity-title" className={styles.sectionTitle}>
-            Activity
-          </h2>
-          <RunActivity
-            status={run.activityStatus}
-            summary={run.activitySummary}
-            bytes={run.activityBytes}
-            fileUrl={activityFileUrl}
-          />
-        </section>
-      )}
-
-      <section className={styles.section} aria-labelledby="runs-title">
-        <h2 id="runs-title" className={styles.sectionTitle}>
-          Runs of this submission
-        </h2>
-        <ul className={styles.siblingList}>
-          {run.submissionRuns.map((sibling) => (
-            <li
-              key={sibling.id}
-              className={`${styles.siblingItem} ${sibling.id === run.id ? styles.siblingCurrent : ''}`}
-            >
-              <RunStatusPill status={sibling.status} />
-              {sibling.id === run.id ? (
-                <span>Run {sibling.runNumber} (this run)</span>
-              ) : (
-                <Link href={runHref(sibling.id)} className={`${styles.backLink} ${styles.noMargin}`}>
-                  Run {sibling.runNumber}
-                </Link>
-              )}
-              <span className={`${styles.cellSub} ${styles.noMargin}`}>
-                {RUN_TRIGGER_LABELS[sibling.trigger]} · {formatDateTime(sibling.queuedAt)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <aside className={styles.detailRail}>
+              <section className={styles.panel} aria-labelledby="timeline-title">
+                <h2 id="timeline-title" className={styles.sectionTitle}>
+                  Timeline
+                </h2>
+                <dl className={styles.facts}>
+                  <dt>Queued</dt>
+                  <dd>{formatDateTime(run.queuedAt)}</dd>
+                  <dt>Started</dt>
+                  <dd>
+                    {run.startedAt
+                      ? `${formatDateTime(run.startedAt)} (waited ${formatDuration(timings.queueWaitMs)})`
+                      : `Not yet (waiting ${formatDuration(timings.queueWaitMs)})`}
+                  </dd>
+                  <dt>Finished</dt>
+                  <dd>
+                    {run.finishedAt
+                      ? `${formatDateTime(run.finishedAt)}${timings.durationMs !== null ? ` (took ${formatDuration(timings.durationMs)})` : ''}`
+                      : timings.durationMs !== null
+                        ? `Running for ${formatDuration(timings.durationMs)}`
+                        : 'Not yet'}
+                  </dd>
+                  <dt>Worker</dt>
+                  <dd className={styles.mono}>{run.workerId ?? '–'}</dd>
+                  <dt>Image</dt>
+                  <dd className={styles.mono}>{run.image ?? '–'}</dd>
+                  <dt>Grader file</dt>
+                  <dd className={styles.mono}>{run.graderFileName ?? '–'}</dd>
+                </dl>
+              </section>
+          <section className={styles.panel} aria-labelledby="files-title">
+            <h2 id="files-title" className={styles.sectionTitle}>
+              Files
+            </h2>
+            {run.submissionText !== null ? (
+              <>
+                <p className={styles.notice}>What the student submitted:</p>
+                <pre className={styles.logPre}>{run.submissionText || '(empty)'}</pre>
+                <RunDownloads
+                  submissionUrl={null}
+                  graderUrl={graderFileUrl}
+                  graderUnavailableReason={graderUnavailableReason(run)}
+                />
+              </>
+            ) : (
+              <RunDownloads
+                submissionUrl={submissionFileUrl}
+                graderUrl={graderFileUrl}
+                graderUnavailableReason={graderUnavailableReason(run)}
+              />
+            )}
+          </section>
+          {run.configSnapshot && (
+            <section className={styles.panel} aria-labelledby="config-title">
+              <h2 id="config-title" className={styles.sectionTitle}>
+                Grader config (as it was for this run)
+              </h2>
+              <dl className={styles.facts}>
+                <dt>Config</dt>
+                <dd>
+                  {run.configSnapshot.configId !== null && canOpenConfig ? (
+                    <Link href={`/teacher/grader-configs/${run.configSnapshot.configId}`} className={styles.backLink} >
+                      {run.configSnapshot.name}
+                    </Link>
+                  ) : (
+                    run.configSnapshot.name
+                  )}
+                  {run.configSnapshot.isSystemDefault && <span className={styles.staffTag}>app default</span>}
+                </dd>
+                <dt>Network</dt>
+                <dd>{run.configSnapshot.networkAccess === 'NONE' ? 'No network access' : 'Full internet access'}</dd>
+                <dt>Time limit</dt>
+                <dd>
+                  {run.configSnapshot.timeoutSeconds}s
+                  {run.configSnapshot.requestedTimeoutSeconds > run.configSnapshot.timeoutSeconds &&
+                    ` (config asked for ${run.configSnapshot.requestedTimeoutSeconds}s; capped by the platform limit)`}
+                </dd>
+                <dt>Memory limit</dt>
+                <dd>
+                  {run.configSnapshot.memoryMb} MB
+                  {run.configSnapshot.requestedMemoryMb > run.configSnapshot.memoryMb &&
+                    ` (config asked for ${run.configSnapshot.requestedMemoryMb} MB; capped by the platform limit)`}
+                </dd>
+                <dt>Activity log</dt>
+                <dd>
+                  {run.configSnapshot.recordActivity
+                    ? run.configSnapshot.recordFileOpens
+                      ? 'On, including files opened'
+                      : 'On'
+                    : 'Off'}
+                </dd>
+                <dt>Command</dt>
+                <dd className={styles.mono}>
+                  {run.configSnapshot.command} (from /workspace/{run.configSnapshot.workingDir === '.' ? '' : run.configSnapshot.workingDir})
+                </dd>
+                <dt>Folders</dt>
+                <dd className={styles.mono}>
+                  grader: {run.configSnapshot.graderDir} · student: {run.configSnapshot.studentDir}
+                </dd>
+                <dt>Files</dt>
+                <dd className={styles.mono}>
+                  in: {run.configSnapshot.inputFilePath} · out: {run.configSnapshot.outputFilePath}
+                  {run.configSnapshot.reportFilePath ? ` · report: ${run.configSnapshot.reportFilePath}` : ''}
+                </dd>
+              </dl>
+            </section>
+          )}
+          <section className={styles.panel} aria-labelledby="runs-title">
+            <h2 id="runs-title" className={styles.sectionTitle}>
+              Runs of this submission
+            </h2>
+            <ul className={styles.siblingList}>
+              {run.submissionRuns.map((sibling) => (
+                <li
+                  key={sibling.id}
+                  className={`${styles.siblingItem} ${sibling.id === run.id ? styles.siblingCurrent : ''}`}
+                >
+                  <RunStatusPill status={sibling.status} />
+                  {sibling.id === run.id ? (
+                    <span>Run {sibling.runNumber} (this run)</span>
+                  ) : (
+                    <Link href={runHref(sibling.id)} className={`${styles.backLink} ${styles.noMargin}`}>
+                      Run {sibling.runNumber}
+                    </Link>
+                  )}
+                  <span className={`${styles.cellSub} ${styles.noMargin}`}>
+                    {RUN_TRIGGER_LABELS[sibling.trigger]} · {formatDateTime(sibling.queuedAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -62,126 +62,130 @@ export function RequestLogDetailView({
             </span>
           </div>
 
-          <div className={runStyles.grid}>
-            <section className={runStyles.panel} aria-labelledby="request-who-title">
-              <h2 id="request-who-title" className={runStyles.sectionTitle}>
-                Request
-              </h2>
-              <dl className={runStyles.facts}>
-                <dt>Route</dt>
-                <dd className={runStyles.mono}>{request.route ?? 'No route matched'}</dd>
-                <dt>User</dt>
-                <dd>
-                  {request.userEmail
-                    ? `${request.userEmail} (${rolesLabel(request.userRoles) ?? 'unknown role'}, user ${request.userId ?? 'since deleted'})`
-                    : 'Not signed in'}
-                </dd>
-                <dt>IP address</dt>
-                <dd className={runStyles.mono}>{request.ip ?? '–'}</dd>
-                <dt>Browser</dt>
-                <dd>{request.userAgent ?? '–'}</dd>
-                <dt>Request ID</dt>
-                <dd className={runStyles.mono}>{request.requestId}</dd>
-              </dl>
-            </section>
+          <div className={runStyles.detailLayout}>
+            <div className={runStyles.detailMain}>
+              <section className={runStyles.panel} aria-labelledby="request-data-title">
+                <h2 id="request-data-title" className={runStyles.sectionTitle}>
+                  Request and response
+                </h2>
+                <RunLogViewer
+                  initialKey={request.responseBody ? 'response' : 'request'}
+                  tabs={[
+                    {
+                      key: 'request',
+                      label: 'Request body',
+                      content: formatBody(request.requestBody),
+                      emptyText: 'No request body.',
+                    },
+                    {
+                      key: 'response',
+                      label: 'Response body',
+                      content: formatBody(request.responseBody),
+                      emptyText: 'No response body.',
+                    },
+                    {
+                      key: 'headers',
+                      label: 'Headers',
+                      content: formatJson(request.requestHeaders),
+                      emptyText: 'No headers were recorded.',
+                    },
+                    {
+                      key: 'query',
+                      label: 'Query',
+                      content: formatJson(request.query),
+                      emptyText: 'No query parameters.',
+                    },
+                  ]}
+                />
+                <p className={runStyles.notice}>
+                  Passwords, tokens and cookies are removed before saving, and bodies are cut off after 16 KB.
+                </p>
+              </section>
 
-            <section className={runStyles.panel} aria-labelledby="request-result-title">
-              <h2 id="request-result-title" className={runStyles.sectionTitle}>
-                Result
-              </h2>
-              <dl className={runStyles.facts}>
-                <dt>Status</dt>
-                <dd>{request.statusCode}</dd>
-                <dt>Duration</dt>
-                <dd>{formatRequestDuration(request.durationMs)}</dd>
-                {request.errorMessage && (
-                  <>
-                    <dt>Failed with</dt>
-                    <dd className={runStyles.errorText}>
-                      {request.errorName}: {request.errorMessage}
-                    </dd>
-                  </>
+              <section className={runStyles.panel} aria-labelledby="request-logs-title">
+                <h2 id="request-logs-title" className={runStyles.sectionTitle}>
+                  Errors and warnings from this request
+                </h2>
+                {request.logs.length === 0 ? (
+                  <div className={runStyles.emptyState}>Nothing was logged while this request ran.</div>
+                ) : (
+                  <div className={styles.timeline}>
+                    {request.logs.map((log) => (
+                      <article key={log.id} className={styles.timelineItem}>
+                        <div className={styles.timelineHeader}>
+                          <LogLevelPill level={log.level} />
+                          <span>{LOG_SOURCE_LABELS[log.source]}</span>
+                          {log.context && <span className={runStyles.mono}>{log.context}</span>}
+                          <span className={runStyles.cellSub}>{formatDateTime(log.createdAt)}</span>
+                          {log.gradingRunId !== null && (
+                            <Link href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
+                              Grading run #{log.gradingRunId}
+                            </Link>
+                          )}
+                        </div>
+                        <div className={styles.logMessage}>{log.message}</div>
+                        {log.stack && (
+                          <details className={styles.stack}>
+                            <summary>Stack trace</summary>
+                            <pre className={runStyles.logPre}>{log.stack}</pre>
+                          </details>
+                        )}
+                      </article>
+                    ))}
+                  </div>
                 )}
-                <dt>Logged</dt>
-                <dd>
-                  {request.errorCount} error{request.errorCount === 1 ? '' : 's'}, {request.warnCount}{' '}
-                  warning{request.warnCount === 1 ? '' : 's'}
-                </dd>
-              </dl>
-            </section>
+              </section>
+            </div>
+
+            <aside className={runStyles.detailRail}>
+              <section className={runStyles.panel} aria-labelledby="request-who-title">
+                <h2 id="request-who-title" className={runStyles.sectionTitle}>
+                  Request
+                </h2>
+                <dl className={runStyles.facts}>
+                  <dt>Route</dt>
+                  <dd className={runStyles.mono}>{request.route ?? 'No route matched'}</dd>
+                  <dt>User</dt>
+                  <dd>
+                    {request.userEmail
+                      ? `${request.userEmail} (${rolesLabel(request.userRoles) ?? 'unknown role'}, user ${request.userId ?? 'since deleted'})`
+                      : 'Not signed in'}
+                  </dd>
+                  <dt>IP address</dt>
+                  <dd className={runStyles.mono}>{request.ip ?? '–'}</dd>
+                  <dt>Browser</dt>
+                  <dd>{request.userAgent ?? '–'}</dd>
+                  <dt>Request ID</dt>
+                  <dd className={runStyles.mono}>{request.requestId}</dd>
+                </dl>
+              </section>
+
+              <section className={runStyles.panel} aria-labelledby="request-result-title">
+                <h2 id="request-result-title" className={runStyles.sectionTitle}>
+                  Result
+                </h2>
+                <dl className={runStyles.facts}>
+                  <dt>Status</dt>
+                  <dd>{request.statusCode}</dd>
+                  <dt>Duration</dt>
+                  <dd>{formatRequestDuration(request.durationMs)}</dd>
+                  {request.errorMessage && (
+                    <>
+                      <dt>Failed with</dt>
+                      <dd className={runStyles.errorText}>
+                        {request.errorName}: {request.errorMessage}
+                      </dd>
+                    </>
+                  )}
+                  <dt>Logged</dt>
+                  <dd>
+                    {request.errorCount} error{request.errorCount === 1 ? '' : 's'}, {request.warnCount}{' '}
+                    warning{request.warnCount === 1 ? '' : 's'}
+                  </dd>
+                </dl>
+              </section>
+            </aside>
           </div>
-
-          <section className={runStyles.section} aria-labelledby="request-data-title">
-            <h2 id="request-data-title" className={runStyles.sectionTitle}>
-              Request and response
-            </h2>
-            <RunLogViewer
-              initialKey={request.responseBody ? 'response' : 'request'}
-              tabs={[
-                {
-                  key: 'request',
-                  label: 'Request body',
-                  content: formatBody(request.requestBody),
-                  emptyText: 'No request body.',
-                },
-                {
-                  key: 'response',
-                  label: 'Response body',
-                  content: formatBody(request.responseBody),
-                  emptyText: 'No response body.',
-                },
-                {
-                  key: 'headers',
-                  label: 'Headers',
-                  content: formatJson(request.requestHeaders),
-                  emptyText: 'No headers were recorded.',
-                },
-                {
-                  key: 'query',
-                  label: 'Query',
-                  content: formatJson(request.query),
-                  emptyText: 'No query parameters.',
-                },
-              ]}
-            />
-            <p className={runStyles.notice}>
-              Passwords, tokens and cookies are removed before saving, and bodies are cut off after 16 KB.
-            </p>
-          </section>
-
-          <section className={runStyles.section} aria-labelledby="request-logs-title">
-            <h2 id="request-logs-title" className={runStyles.sectionTitle}>
-              Errors and warnings from this request
-            </h2>
-            {request.logs.length === 0 ? (
-              <div className={runStyles.emptyState}>Nothing was logged while this request ran.</div>
-            ) : (
-              <div className={styles.timeline}>
-                {request.logs.map((log) => (
-                  <article key={log.id} className={styles.timelineItem}>
-                    <div className={styles.timelineHeader}>
-                      <LogLevelPill level={log.level} />
-                      <span>{LOG_SOURCE_LABELS[log.source]}</span>
-                      {log.context && <span className={runStyles.mono}>{log.context}</span>}
-                      <span className={runStyles.cellSub}>{formatDateTime(log.createdAt)}</span>
-                      {log.gradingRunId !== null && (
-                        <Link href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
-                          Grading run #{log.gradingRunId}
-                        </Link>
-                      )}
-                    </div>
-                    <div className={styles.logMessage}>{log.message}</div>
-                    {log.stack && (
-                      <details className={styles.stack}>
-                        <summary>Stack trace</summary>
-                        <pre className={runStyles.logPre}>{log.stack}</pre>
-                      </details>
-                    )}
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
         </>
       )}
     </div>

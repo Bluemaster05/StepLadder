@@ -1,0 +1,295 @@
+'use client';
+
+import Link from 'next/link';
+import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
+import { StepStatusPill } from './StepCard';
+import {
+  formatStepNumber,
+  type AssignmentOverview,
+  type StepDisplayItem,
+  type StepRunSummary,
+  type StepStatusDisplay,
+} from './types';
+import styles from './AssignmentPage.module.css';
+
+const RUN_STATUS: Record<StepRunSummary['status'], StepStatusDisplay> = {
+  running: { label: 'Running', variant: 'active' },
+  completed: { label: 'Completed', variant: 'done' },
+  'needs-retry': { label: 'Needs retry', variant: 'error' },
+};
+
+const VISIBLE_RUNS = 2;
+
+function isSameDay(a: Date, b: Date): boolean {
+  return a.toDateString() === b.toDateString();
+}
+
+function formatDueTime(date: Date): string {
+  return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+function dueEyebrow(due: Date | null, today: Date | null): string {
+  return due && today && isSameDay(due, today) ? 'Due today' : 'Due';
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+function percent(part: number, whole: number): number {
+  return whole > 0 ? (part / whole) * 100 : 0;
+}
+
+export interface StaffProgressPanelProps {
+  overview: AssignmentOverview;
+  href?: string;
+}
+
+export function StaffProgressPanel({ overview, href }: StaffProgressPanelProps) {
+  const { studentCount, completed, inProgress, notStarted } = overview;
+  const total = studentCount ?? 0;
+
+  return (
+    <section className={styles.panel} aria-label="Progress overview">
+      <div className={styles.panelHead}>
+        <h2 className={styles.panelTitle}>Progress overview</h2>
+      </div>
+      <p className={styles.bigStat}>
+        <span className={styles.bigNumber}>
+          {studentCount === null ? '—' : `${completed} of ${total}`}
+        </span>
+        <span className={styles.bigLabel}>students</span>
+      </p>
+      <p className={styles.panelNote}>{Math.round(percent(completed, total))}% have completed every step</p>
+      <div className={styles.progressBar}>
+        <span className={styles.progressDone} style={{ width: `${percent(completed, total)}%` }} />
+        <span className={styles.progressActive} style={{ width: `${percent(inProgress, total)}%` }} />
+      </div>
+      <div className={styles.legend}>
+        <p className={styles.legendRow}>
+          <i className={`${styles.legendDot} ${styles.dotDone}`} aria-hidden="true" />
+          Completed <span className={styles.legendValue}>{completed}</span>
+        </p>
+        <p className={styles.legendRow}>
+          <i className={`${styles.legendDot} ${styles.dotActive}`} aria-hidden="true" />
+          In progress <span className={styles.legendValue}>{inProgress}</span>
+        </p>
+        <p className={styles.legendRow}>
+          <i className={`${styles.legendDot} ${styles.dotIdle}`} aria-hidden="true" />
+          Not started <span className={styles.legendValue}>{notStarted}</span>
+        </p>
+      </div>
+      {href && (
+        <Link href={href} className={styles.panelLink}>
+          View student progress →
+        </Link>
+      )}
+    </section>
+  );
+}
+
+export interface StaffGradingPanelProps {
+  runs: StepRunSummary[];
+  steps: StepDisplayItem[];
+  graderHref?: string;
+  gradingRunsHref?: string;
+  needsGradingCount: number;
+}
+
+export function StaffGradingPanel({
+  runs,
+  steps,
+  graderHref,
+  gradingRunsHref,
+  needsGradingCount,
+}: StaffGradingPanelProps) {
+  return (
+    <section className={styles.panel} aria-label="Grading runs">
+      <div className={styles.panelHead}>
+        <h2 className={styles.panelTitle}>Grading runs</h2>
+      </div>
+      {graderHref && (
+        <Link
+          href={graderHref}
+          className={styles.primaryLink}
+          aria-label={
+            needsGradingCount > 0
+              ? `Grade submissions, ${needsGradingCount} require grading`
+              : 'Grade submissions'
+          }
+        >
+          Grade submissions
+          {needsGradingCount > 0 && <span className={styles.primaryCount}>{needsGradingCount}</span>}
+        </Link>
+      )}
+      {runs.length === 0 && <p className={styles.panelNote}>No grading runs yet.</p>}
+      {runs.slice(0, VISIBLE_RUNS).map((run) => {
+        const step = steps.find((s) => s.id === run.stepId);
+        return (
+          <div key={run.stepId} className={styles.runRow}>
+            <div className={styles.runTop}>
+              <span>
+                Step {formatStepNumber(run.stepOrder)}
+                {step?.title ? ` · ${step.title}` : ''}
+              </span>
+              <StepStatusPill status={RUN_STATUS[run.status]} />
+            </div>
+            <p className={styles.runSub}>
+              {run.processed} of {plural(run.total, 'submission')} processed
+            </p>
+          </div>
+        );
+      })}
+      {gradingRunsHref && (
+        <Link href={gradingRunsHref} className={styles.panelLink}>
+          View all grading runs →
+        </Link>
+      )}
+    </section>
+  );
+}
+
+export interface StaffDetailsPanelProps {
+  assignment: AssignmentResponseDto | null;
+  today: Date | null;
+  totalPoints: number;
+  stepCount: number;
+  onEditSettings?: () => void;
+  /** Adds a link back to the assignment page. */
+  backHref?: string;
+}
+
+export function StaffDetailsPanel({
+  assignment,
+  today,
+  totalPoints,
+  stepCount,
+  onEditSettings,
+  backHref,
+}: StaffDetailsPanelProps) {
+  const due = assignment?.due_date ? new Date(assignment.due_date) : null;
+
+  return (
+    <section className={styles.panel} aria-label="Assignment details">
+      <div className={styles.panelHead}>
+        <h2 className={styles.panelTitle}>Assignment details</h2>
+      </div>
+      <div className={styles.detailGroup}>
+        <p className={`${styles.detailEyebrow} ${styles.detailDue}`}>{dueEyebrow(due, today)}</p>
+        <p className={styles.detailValue}>
+          {due
+            ? `${due.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${formatDueTime(due)}`
+            : 'No due date'}
+        </p>
+      </div>
+      <div className={styles.detailGroup}>
+        <p className={styles.detailEyebrow}>Total points</p>
+        <p className={styles.detailValue}>
+          {plural(totalPoints, 'point')} · {plural(stepCount, 'step')}
+        </p>
+      </div>
+      {onEditSettings && (
+        <button type="button" className={styles.panelLink} onClick={onEditSettings}>
+          Edit assignment settings →
+        </button>
+      )}
+      {backHref && (
+        <Link href={backHref} className={styles.panelLink}>
+          Back to assignment →
+        </Link>
+      )}
+    </section>
+  );
+}
+
+export interface StudentProgressPanelProps {
+  steps: StepDisplayItem[];
+}
+
+export function StudentProgressPanel({ steps }: StudentProgressPanelProps) {
+  const isSubmitted = (step: StepDisplayItem) => step.isComplete || step.attemptsMade > 0;
+  const submitted = steps.filter(isSubmitted).length;
+  const remaining = steps.length - submitted;
+  const progress = Math.round(percent(submitted, steps.length));
+  const next = steps.find((step) => !isSubmitted(step));
+
+  return (
+    <section className={styles.panel} aria-label="Your progress">
+      <div className={styles.panelHead}>
+        <h2 className={styles.panelTitle}>Your progress</h2>
+      </div>
+      <p className={styles.bigStat}>
+        <span className={styles.bigNumber}>
+          {submitted} of {steps.length}
+        </span>
+        <span className={styles.bigLabel}>steps submitted</span>
+      </p>
+      <div
+        className={styles.progressBar}
+        role="progressbar"
+        aria-valuenow={progress}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <span className={styles.progressDone} style={{ width: `${progress}%` }} />
+      </div>
+      <p className={styles.panelNote}>
+        {progress}% complete · {plural(remaining, 'step')} remaining
+      </p>
+      {next && (
+        <>
+          <div className={styles.divider} />
+          <p className={styles.continueLabel}>Continue with step {formatStepNumber(next.order)}</p>
+          <p className={styles.continueTitle}>{next.title || `Step ${next.order}`}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+export interface StudentDetailsPanelProps {
+  assignment: AssignmentResponseDto | null;
+  today: Date | null;
+  pointsEarned: number;
+  totalPoints: number;
+  courseText: string;
+}
+
+export function StudentDetailsPanel({
+  assignment,
+  today,
+  pointsEarned,
+  totalPoints,
+  courseText,
+}: StudentDetailsPanelProps) {
+  const due = assignment?.due_date ? new Date(assignment.due_date) : null;
+
+  return (
+    <section className={styles.panel} aria-label="Assignment details">
+      <div className={styles.panelHead}>
+        <h2 className={styles.panelTitle}>Assignment details</h2>
+      </div>
+      <div className={styles.detailGroup}>
+        <p className={`${styles.detailEyebrow} ${styles.detailDue}`}>{dueEyebrow(due, today)}</p>
+        <p className={styles.detailValue}>
+          {due
+            ? due.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+            : 'No due date'}
+        </p>
+        {due && <p className={styles.detailSub}>{formatDueTime(due)}</p>}
+      </div>
+      <div className={styles.detailGroup}>
+        <p className={styles.detailEyebrow}>Total points</p>
+        <p className={styles.detailValue}>
+          {pointsEarned} / {plural(totalPoints, 'point')}
+        </p>
+      </div>
+      {courseText && (
+        <div className={styles.detailGroup}>
+          <p className={styles.detailEyebrow}>Course</p>
+          <p className={styles.detailValue}>{courseText}</p>
+        </div>
+      )}
+    </section>
+  );
+}

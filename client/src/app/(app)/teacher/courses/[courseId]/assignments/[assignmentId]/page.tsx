@@ -1,23 +1,24 @@
 'use client';
 
 import { Suspense, useCallback, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { updateAssignment } from '@/lib/api/assignments.api';
+import { useParams } from 'next/navigation';
 import type { StepResponseDto } from '@/lib/api/steps.api';
 import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
 import { useStepEditing } from '@/lib/hooks/useStepEditing';
 import { CreateStepModalContainer } from './CreateStepModalContainer';
-import { TeacherAssignmentView, type StepDisplayItem } from '@/app/components/assignment';
+import { useAssignmentSubmissions } from '@/lib/hooks/useAssignmentSubmissions';
+import { useAssignmentOverview } from '@/lib/hooks/useAssignmentOverview';
+import { useToday } from '@/lib/hooks/useToday';
+import { CreateAssignmentModalContainer } from '../../CreateAssignmentModalContainer';
+import { TeacherAssignmentView } from '@/app/components/assignment';
 
 function TeacherAssignmentPageContent() {
   const params = useParams();
-  const router = useRouter();
   const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
 
   const {
     assignment,
-    setAssignment,
     steps,
     setSteps,
     loading,
@@ -29,28 +30,19 @@ function TeacherAssignmentPageContent() {
 
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
   const editing = useStepEditing(steps, setSteps, expandStep);
+  const courseId = params?.courseId ? Number(params.courseId) : assignment?.course?.id ?? 0;
+  const staffSubmissions = useAssignmentSubmissions(courseId, steps.map((s) => s.id));
+  const { needsGradingCount } = staffSubmissions;
 
   // Create Step Modal State
   const [isCreateStepModalOpen, setIsCreateStepModalOpen] = useState(false);
-  const [isPublishing, setIsPublishing] = useState(false);
-
-  const handleTogglePublish = async () => {
-    if (!assignment) return;
-    const nextState = !assignment.visableToStudents;
-    try {
-      setIsPublishing(true);
-      const res = await updateAssignment(assignment.id, {
-        visableToStudents: nextState,
-      });
-      if (res.success && res.data) {
-        setAssignment((prev) => (prev ? { ...prev, visableToStudents: nextState } : null));
-      }
-    } catch {
-      // Handle error
-    } finally {
-      setIsPublishing(false);
-    }
-  };
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const overview = useAssignmentOverview(
+    assignmentId,
+    staffSubmissions.submissions,
+    staffSubmissions.authorIds
+  );
+  const today = useToday();
 
   const handleStepCreated = useCallback(
     (newStep: StepResponseDto) => {
@@ -62,13 +54,6 @@ function TeacherAssignmentPageContent() {
 
   const nextOrder = steps.length > 0 ? Math.max(...steps.map((s) => s.order)) + 1 : 1;
 
-  const handleGradeStep = (step: StepDisplayItem) => {
-    const cId = params?.courseId
-      ? Number(params.courseId)
-      : assignment?.course?.id ?? 1;
-    router.push(`/teacher/courses/${cId}/assignments/${assignmentId}/grading/${step.id}`);
-  };
-
   return (
     <TeacherAssignmentView
       assignment={assignment}
@@ -77,20 +62,28 @@ function TeacherAssignmentPageContent() {
       expandedStepIds={expandedStepIds}
       onToggleStep={(step) => toggleStep(step, true)}
       submission={submission}
-      onGradeStep={handleGradeStep}
+      today={today}
+      overview={overview}
       graderHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
+      needsGradingCount={needsGradingCount}
       gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
       progressOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
-      gradeOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
-      isPublishing={isPublishing}
-      onTogglePublish={handleTogglePublish}
+      onEditSettings={() => setIsSettingsModalOpen(true)}
+      settingsModal={
+        <CreateAssignmentModalContainer
+          isOpen={isSettingsModalOpen}
+          onClose={() => setIsSettingsModalOpen(false)}
+          courseId={params?.courseId ? Number(params.courseId) : assignment?.course?.id ?? 1}
+          assignmentId={assignmentId}
+          onAssignmentCreated={reload}
+        />
+      }
       isStepEditing={editing.isStepEditing}
       onToggleEditStep={editing.toggleEditStep}
       isEditMode={editing.isEditMode}
       getEditDraft={editing.getEditDraft}
       getEditError={editing.getEditError}
       savingStepId={editing.savingStepId}
-      onToggleEditMode={editing.toggleEditMode}
       onEditDraftChange={editing.handleEditDraftChange}
       onEditHtmlFileUpload={editing.handleEditHtmlFileUpload}
       onCancelEditStep={editing.handleCancelEditStep}

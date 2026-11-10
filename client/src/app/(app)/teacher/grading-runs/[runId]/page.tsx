@@ -23,6 +23,7 @@ export default function TeacherGradingRunPage() {
       submissionFileUrl={detail.submissionFileUrl}
       graderFileUrl={detail.graderFileUrl}
       activityFileUrl={detail.activityFileUrl}
+      canOpenConfig={true}
     />
   );
 }

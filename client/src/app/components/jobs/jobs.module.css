@@ -5,6 +5,13 @@
   white-space: nowrap;
 }
 
+.confirmActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .scheduleFields {
   display: flex;
   flex-wrap: wrap;

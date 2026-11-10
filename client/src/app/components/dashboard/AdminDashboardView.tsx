@@ -1,21 +1,428 @@
 "use client";
 
-import styles from "@/app/(app)/dashboard/dashboard.module.css";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import type { GradingHealthDto, GradingRunsSummaryDto } from "@/lib/api/grading-runs.api";
+import type { AppLogListItemDto, LoggingSettingsDto } from "@/lib/api/admin-logs.api";
+import type { PlatformJobDto } from "@/lib/api/admin-jobs.api";
+import type { GraderLimitsDto } from "@/lib/api/grader-configs.api";
+import type { UserListResponseDto } from "@/lib/api/users.api";
+import { formatDuration } from "@/app/components/grading-status";
+import { formatRelativeTime } from "@/app/components/grading-runs/types";
+import { JobStatusPill } from "@/app/components/jobs/JobStatusPill";
+import { formatUntil, jobScheduleLabel } from "@/app/components/jobs/types";
+import { LogLevelPill } from "@/app/components/admin-logs/LogPills";
+import { LOG_SOURCE_LABELS, REQUEST_LOG_MODE_LABELS } from "@/app/components/admin-logs/types";
+import styles from "./DashboardPanels.module.css";
+import adminStyles from "./AdminDashboard.module.css";
 
-export interface AdminDashboardViewProps {
-  userName: string;
+const RUNS_HREF = "/teacher/grading-runs";
+const LOGS_HREF = "/teacher/logs";
+const USERS_HREF = "/teacher/users";
+const JOBS_HREF = "/teacher/jobs";
+const CONFIGS_HREF = "/teacher/grader-configs";
+
+/** A count from one page of results; `hasMore` means there were more than the page held. */
+export interface CappedCount {
+  count: number;
+  hasMore: boolean;
 }
 
-/**
- * Home page for platform admins who don't teach. Admins have no courses, so it holds only
- * the greeting for now; the admin pages are in the sidebar.
- */
-export function AdminDashboardView({ userName }: AdminDashboardViewProps) {
+export interface AdminDashboardData {
+  userCounts: UserListResponseDto["counts"] | null;
+  health: GradingHealthDto | null;
+  summary: GradingRunsSummaryDto | null;
+  /** App errors in the last 24 hours */
+  errors: CappedCount | null;
+  /** Requests that failed with a 5xx in the last 24 hours */
+  failedRequests: CappedCount | null;
+  recentLogs: AppLogListItemDto[];
+  jobs: PlatformJobDto[];
+  limits: GraderLimitsDto | null;
+  settings: LoggingSettingsDto | null;
+  configCount: number | null;
+}
+
+export const EMPTY_ADMIN_DASHBOARD: AdminDashboardData = {
+  userCounts: null,
+  health: null,
+  summary: null,
+  errors: null,
+  failedRequests: null,
+  recentLogs: [],
+  jobs: [],
+  limits: null,
+  settings: null,
+  configCount: null,
+};
+
+export interface AdminDashboardViewProps extends AdminDashboardData {
+  userName: string;
+  /** Null until the browser's date is known */
+  today: Date | null;
+  loading: boolean;
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+function formatCapped(value: CappedCount): string {
+  return value.hasMore ? `${value.count}+` : String(value.count);
+}
+
+function StatIcon({ children }: { children: ReactNode }) {
   return (
-    <div className={styles.dashboardContainer}>
-      <div className={styles.titleWrapper}>
-        <h1 className={styles.title}>Hello, {userName}</h1>
-        <div className={styles.titleUnderline} aria-hidden="true" />
+    <svg className={styles.statIcon} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+function statusSentence(health: GradingHealthDto | null, summary: GradingRunsSummaryDto | null): string {
+  if (health && health.workersOnline === null) return "The grading queue can't be reached right now.";
+  if (health && health.workersOnline === 0) return "No grading workers are online, so autograding is paused.";
+  if (summary && summary.counts.error > 0) {
+    return `${plural(summary.counts.error, "grading run")} failed this week.`;
+  }
+  if (health || summary) return "Everything is running normally.";
+  return "Here's how the platform is doing.";
+}
+
+function percent(part: number, whole: number): number {
+  return whole > 0 ? (part / whole) * 100 : 0;
+}
+
+export function AdminDashboardView({
+  userName,
+  today,
+  loading,
+  userCounts,
+  health,
+  summary,
+  errors,
+  failedRequests,
+  recentLogs,
+  jobs,
+  limits,
+  settings,
+  configCount,
+}: AdminDashboardViewProps) {
+  const nowMs = today?.getTime() ?? 0;
+  const counts = summary?.counts;
+  const failureRate = counts && counts.total > 0 ? Math.round(percent(counts.error, counts.total)) : null;
+  const dash = loading ? "…" : "—";
+
+  const bar = counts
+    ? [
+        { key: "graded", label: "Graded", value: counts.graded, className: adminStyles.segGraded },
+        { key: "failed", label: "Failed", value: counts.error, className: adminStyles.segFailed },
+        { key: "running", label: "Running", value: counts.running, className: adminStyles.segRunning },
+        { key: "queued", label: "Queued", value: counts.queued, className: adminStyles.segQueued },
+      ]
+    : [];
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.mainColumn}>
+        <section className={`${styles.welcome} ${styles.welcomeCompact}`}>
+          <p className={styles.welcomeDate}>
+            {today?.toLocaleDateString("en-US", {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
+          </p>
+          <h1 className={styles.welcomeTitle}>Welcome back, {userName}!</h1>
+          <p className={styles.welcomeNote}>{statusSentence(health, summary)}</p>
+        </section>
+
+        <section className={styles.stats} aria-label="Summary">
+          <div className={styles.statCard}>
+            <div className={styles.statTop}>
+              <span>Users</span>
+              <StatIcon>
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
+              </StatIcon>
+            </div>
+            <p className={styles.statValue}>{userCounts?.all ?? dash}</p>
+            <p className={styles.statSub}>
+              {userCounts
+                ? `${plural(userCounts.STUDENT, "student")} · ${plural(userCounts.TEACHER, "teacher")} · ${plural(userCounts.PLATFORM_ADMIN, "admin")}`
+                : "Accounts on the platform"}
+            </p>
+          </div>
+
+          <div className={styles.statCard}>
+            <div className={styles.statTop}>
+              <span>Grading workers</span>
+              <StatIcon>
+                <rect x="3" y="4" width="18" height="12" rx="2" />
+                <line x1="8" y1="20" x2="16" y2="20" />
+                <line x1="12" y1="16" x2="12" y2="20" />
+              </StatIcon>
+            </div>
+            <p
+              className={`${styles.statValue} ${
+                health && !health.workersOnline ? adminStyles.valueWarning : ""
+              }`}
+            >
+              {health ? (health.workersOnline ?? "Offline") : dash}
+            </p>
+            <p className={styles.statSub}>
+              {health ? `${health.queued} queued · ${health.running} running` : "Online now"}
+            </p>
+          </div>
+
+          <div className={styles.statCard}>
+            <div className={styles.statTop}>
+              <span>Runs this week</span>
+              <StatIcon>
+                <circle cx="12" cy="12" r="10" />
+                <polygon points="10 8 16 12 10 16" />
+              </StatIcon>
+            </div>
+            <p className={styles.statValue}>{counts?.total ?? dash}</p>
+            <p className={styles.statSub}>
+              {counts
+                ? `${counts.error} failed${failureRate !== null ? ` · ${failureRate}% failure rate` : ""}`
+                : "Last 7 days"}
+            </p>
+          </div>
+
+          <div className={styles.statCard}>
+            <div className={styles.statTop}>
+              <span>Errors today</span>
+              <StatIcon>
+                <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </StatIcon>
+            </div>
+            <p
+              className={`${styles.statValue} ${errors && errors.count > 0 ? adminStyles.valueWarning : ""}`}
+            >
+              {errors ? formatCapped(errors) : dash}
+            </p>
+            <p className={styles.statSub}>
+              {failedRequests
+                ? `${formatCapped(failedRequests)} failed ${failedRequests.count === 1 && !failedRequests.hasMore ? "request" : "requests"} · last 24 hours`
+                : "Last 24 hours"}
+            </p>
+          </div>
+        </section>
+
+        <section aria-label="Grading pipeline">
+          <div className={styles.sectionHead}>
+            <h2 className={styles.sectionTitle}>Grading pipeline</h2>
+            <Link href={`${RUNS_HREF}?range=7d`} className={styles.textLink}>
+              View grading runs →
+            </Link>
+          </div>
+          {!counts ? (
+            <p className={styles.emptyCard}>{loading ? "Loading grading runs…" : "Grading runs couldn't be loaded."}</p>
+          ) : (
+            <div className={adminStyles.card}>
+              {counts.total === 0 ? (
+                <p className={adminStyles.muted}>No grading runs in the last 7 days.</p>
+              ) : (
+                <div
+                  className={adminStyles.bar}
+                  role="img"
+                  aria-label={bar.map((part) => `${part.value} ${part.label.toLowerCase()}`).join(", ")}
+                >
+                  {bar.map((part) => (
+                    <span
+                      key={part.key}
+                      className={`${adminStyles.segment} ${part.className}`}
+                      style={{ width: `${percent(part.value, counts.total)}%` }}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className={adminStyles.legend}>
+                {bar.map((part) => (
+                  <span key={part.key} className={adminStyles.legendItem}>
+                    <i className={`${adminStyles.legendDot} ${part.className}`} aria-hidden="true" />
+                    {part.label} <strong>{part.value}</strong>
+                  </span>
+                ))}
+              </div>
+              <dl className={adminStyles.facts}>
+                <div>
+                  <dt>Median wait</dt>
+                  <dd>{summary.medianQueueWaitMs !== null ? formatDuration(summary.medianQueueWaitMs) : "—"}</dd>
+                </div>
+                <div>
+                  <dt>Median grading time</dt>
+                  <dd>{summary.medianDurationMs !== null ? formatDuration(summary.medianDurationMs) : "—"}</dd>
+                </div>
+                <div>
+                  <dt>Oldest in queue</dt>
+                  <dd>
+                    {health?.oldestQueuedAt && today
+                      ? formatDuration(nowMs - new Date(health.oldestQueuedAt).getTime())
+                      : "—"}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )}
+        </section>
+
+        <section aria-label="Failing steps">
+          <div className={styles.sectionHead}>
+            <h2 className={styles.sectionTitle}>Failing steps</h2>
+          </div>
+          {!summary || summary.failingSteps.length === 0 ? (
+            <p className={styles.emptyCard}>
+              {loading ? "Loading…" : summary ? "No step had failed runs this week." : "Failing steps couldn't be loaded."}
+            </p>
+          ) : (
+            <div className={styles.table}>
+              <div className={`${styles.row} ${adminStyles.failRow} ${styles.rowHead}`}>
+                <span>Step</span>
+                <span>Failed</span>
+                <span>Most common error</span>
+              </div>
+              {summary.failingSteps.map((step) => (
+                <Link
+                  key={step.stepId}
+                  href={`${RUNS_HREF}?range=7d&status=ERROR&stepId=${step.stepId}`}
+                  className={`${styles.row} ${adminStyles.failRow}`}
+                >
+                  <span className={styles.rowMain}>
+                    <span className={styles.rowTitle}>
+                      {step.assignmentTitle} · Step {step.stepOrder}
+                    </span>
+                    <span className={styles.rowSub}>{step.courseTitle}</span>
+                  </span>
+                  <span className={adminStyles.failRate}>
+                    {step.failedRuns} of {step.totalRuns}
+                    <span className={styles.rowSub}>{Math.round(percent(step.failedRuns, step.totalRuns))}%</span>
+                  </span>
+                  <span className={adminStyles.clip}>{step.topError ?? "—"}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section aria-label="Recent errors and warnings">
+          <div className={styles.sectionHead}>
+            <h2 className={styles.sectionTitle}>Recent errors and warnings</h2>
+            <Link href={`${LOGS_HREF}?tab=logs`} className={styles.textLink}>
+              View logs →
+            </Link>
+          </div>
+          {recentLogs.length === 0 ? (
+            <p className={styles.emptyCard}>{loading ? "Loading logs…" : "Nothing has been logged recently."}</p>
+          ) : (
+            <div className={styles.table}>
+              {recentLogs.map((log) => (
+                <div key={log.id} className={`${styles.row} ${adminStyles.logRow}`}>
+                  <span>
+                    <LogLevelPill level={log.level} />
+                  </span>
+                  <span className={styles.rowMain}>
+                    <span className={`${styles.rowTitle} ${adminStyles.clip}`}>{log.message}</span>
+                    <span className={styles.rowSub}>
+                      {LOG_SOURCE_LABELS[log.source]}
+                      {log.context ? ` · ${log.context}` : ""}
+                    </span>
+                  </span>
+                  <span className={styles.rowSub}>{today ? formatRelativeTime(log.createdAt, nowMs) : ""}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div className={styles.rail}>
+        <section className={styles.railCard} aria-label="Jobs">
+          <div className={styles.cardHead}>
+            <h2 className={styles.railTitle}>Jobs</h2>
+            <StatIcon>
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </StatIcon>
+          </div>
+          {jobs.length === 0 && <p className={styles.railMeta}>{loading ? "Loading jobs…" : "No jobs."}</p>}
+          {jobs.map((job) => (
+            <Link key={job.key} href={`${JOBS_HREF}/${job.key}`} className={styles.configRow}>
+              <span className={styles.rowMain}>
+                <span className={adminStyles.railRowTitle}>{job.name}</span>
+                <span className={styles.rowSub}>
+                  {job.runningSince
+                    ? "Running now"
+                    : job.enabled
+                      ? `${jobScheduleLabel(job)} · next ${today ? formatUntil(job.nextRunAt, nowMs) : ""}`
+                      : "Schedule off"}
+                </span>
+              </span>
+              {job.lastRun && <JobStatusPill status={job.lastRun.status} />}
+            </Link>
+          ))}
+          <Link href={JOBS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
+            Manage jobs →
+          </Link>
+        </section>
+
+        <section className={styles.railCard} aria-label="Platform settings">
+          <div className={styles.cardHead}>
+            <h2 className={styles.railTitle}>Platform settings</h2>
+          </div>
+          <dl className={adminStyles.settings}>
+            <dt>Longest grading time</dt>
+            <dd>{limits ? `${limits.maxGraderTimeoutSeconds}s` : "—"}</dd>
+            <dt>Most grader memory</dt>
+            <dd>{limits ? `${limits.maxGraderMemoryMb} MB` : "—"}</dd>
+            <dt>Max upload size</dt>
+            <dd>{limits ? `${limits.maxUploadMb} MB` : "—"}</dd>
+            <dt>Requests recorded</dt>
+            <dd title={settings ? REQUEST_LOG_MODE_LABELS[settings.requestLogMode] : undefined}>
+              {settings ? (settings.requestLogMode === "ALL" ? "Every request" : "Failed only") : "—"}
+            </dd>
+            <dt>Logs kept for</dt>
+            <dd>{settings ? plural(settings.logRetentionDays, "day") : "—"}</dd>
+          </dl>
+          <Link href={CONFIGS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
+            Change limits →
+          </Link>
+          <Link href={LOGS_HREF} className={`${styles.textLink} ${adminStyles.secondLink}`}>
+            Change log settings →
+          </Link>
+        </section>
+
+        <section className={styles.railCard} aria-label="Shortcuts">
+          <div className={styles.cardHead}>
+            <h2 className={styles.railTitle}>Shortcuts</h2>
+          </div>
+          {[
+            { href: USERS_HREF, title: "Users", detail: userCounts ? plural(userCounts.all, "account") : "Manage accounts" },
+            {
+              href: CONFIGS_HREF,
+              title: "Grader configs",
+              detail: configCount !== null ? plural(configCount, "config") : "Autograder environments",
+            },
+            { href: LOGS_HREF, title: "Logs", detail: "Requests, errors and warnings" },
+            { href: RUNS_HREF, title: "Grading runs", detail: "Every course's autograding" },
+          ].map((link) => (
+            <Link key={link.href} href={link.href} className={styles.configRow}>
+              <span className={styles.rowMain}>
+                <span className={adminStyles.railRowTitle}>{link.title}</span>
+                <span className={styles.rowSub}>{link.detail}</span>
+              </span>
+              <span className={styles.configChevron} aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          ))}
+        </section>
       </div>
     </div>
   );

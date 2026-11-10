@@ -1,22 +1,31 @@
 'use client';
 
 import { AssignmentHeader } from './AssignmentHeader';
+import { StudentDetailsPanel, StudentProgressPanel } from './AssignmentRail';
 import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsListParts';
-import { StepCard } from './StepCard';
+import { StepCard, StepStatusPill } from './StepCard';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
 import {
+  assignmentCourseLabels,
   calculateTotalPoints,
-  countCompletedSteps,
+  getStudentStepStatus,
   isStepLocked,
+  stepTypeLabel,
   type BaseAssignmentViewProps,
   type StepDisplayItem,
 } from './types';
-import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
+import styles from './AssignmentPage.module.css';
 
 export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
   onCompleteStep?: (step: StepDisplayItem) => void;
   completingStepId?: number | null;
+}
+
+function stepMeta(step: StepDisplayItem): string {
+  const points = step.points ?? 0;
+  const score = step.grade !== null && step.grade !== undefined ? `${step.grade}/${points}` : points;
+  return `${stepTypeLabel(step)} · ${score} ${points === 1 ? 'point' : 'points'}`;
 }
 
 export function StudentAssignmentView({
@@ -26,57 +35,78 @@ export function StudentAssignmentView({
   expandedStepIds,
   onToggleStep,
   submission,
+  today,
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
-  const completedSteps = countCompletedSteps(steps);
   const { earned, total } = calculateTotalPoints(steps);
+  const { label, title } = assignmentCourseLabels(assignment);
+  const submittedCount = steps.filter((step) => step.isComplete || step.attemptsMade > 0).length;
 
   return (
-    <div className={styles.assignmentContainer}>
-      <AssignmentHeader
-        title={assignment?.title ?? 'Assignment'}
-        pointsEarned={earned}
-        totalPoints={total}
-        totalStepsCount={steps.length}
-      />
+    <div className={styles.page}>
+      <div className={styles.mainColumn}>
+        <AssignmentHeader
+          courseLabel={label}
+          courseTitle={title}
+          title={assignment?.title ?? 'Assignment'}
+        />
 
-      <StepsSectionHeader
-        rightContent={
-          <span className={styles.stepsCountText}>
-            {completedSteps}/{steps.length} steps complete
-          </span>
-        }
-      />
+        <StepsSectionHeader
+          subtitle="Open a step to view its instructions and submit your work."
+          rightContent={
+            <span className={styles.sectionCount}>
+              {submittedCount} of {steps.length} submitted
+            </span>
+          }
+        />
 
-      <div className={styles.stepsList}>
-        {loading ? (
-          <StepsLoadingState />
-        ) : steps.length === 0 ? (
-          <StepsEmptyState />
-        ) : (
-          steps.map((step, idx) => (
-            <StepCard
-              key={step.id}
-              step={step}
-              isExpanded={expandedStepIds.has(step.id)}
-              isLocked={isStepLocked(assignment, step, false, steps)}
-              isDimmed={true}
-              allowExpandWhenLocked={false}
-              onToggle={() => onToggleStep(step)}
-            >
-              <StepInstructions step={step} />
-              <StepSubmissionArea
-                step={step}
-                submission={submission}
-                onCompleteStep={onCompleteStep}
-                isCompleting={completingStepId === step.id}
-                hasNextStep={idx < steps.length - 1}
-              />
-            </StepCard>
-          ))
-        )}
+        <div className={styles.stepsList}>
+          {loading ? (
+            <StepsLoadingState />
+          ) : steps.length === 0 ? (
+            <StepsEmptyState />
+          ) : (
+            steps.map((step, idx) => {
+              const locked = isStepLocked(assignment, step, false, steps);
+              return (
+                <StepCard
+                  key={step.id}
+                  step={step}
+                  isExpanded={expandedStepIds.has(step.id)}
+                  isLocked={locked}
+                  isDimmed={true}
+                  allowExpandWhenLocked={false}
+                  onToggle={() => onToggleStep(step)}
+                  meta={stepMeta(step)}
+                  isDone={step.isComplete}
+                  status={<StepStatusPill status={getStudentStepStatus(step, locked, submission)} />}
+                >
+                  <StepInstructions step={step} />
+                  <StepSubmissionArea
+                    step={step}
+                    submission={submission}
+                    onCompleteStep={onCompleteStep}
+                    isCompleting={completingStepId === step.id}
+                    hasNextStep={idx < steps.length - 1}
+                  />
+                </StepCard>
+              );
+            })
+          )}
+        </div>
       </div>
+
+      <aside className={styles.rail}>
+        <StudentProgressPanel steps={steps} />
+        <StudentDetailsPanel
+          assignment={assignment}
+          today={today}
+          pointsEarned={earned}
+          totalPoints={total}
+          courseText={[label, title].filter(Boolean).join(' · ')}
+        />
+      </aside>
     </div>
   );
 }

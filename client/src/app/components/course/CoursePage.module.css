@@ -1,0 +1,59 @@
+.stats {
+  margin-top: 16px;
+}
+
+.list {
+  margin-top: 14px;
+}
+
+.row {
+  transition: border-color 0.15s ease;
+}
+
+.row:hover {
+  border-color: var(--primary);
+}
+
+.rowLink {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.studentProgress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.studentBar {
+  width: 120px;
+  margin-top: 0;
+}
+
+.rosterRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.rosterValue {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.panelStack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+@media (max-width: 700px) {
+  .studentProgress {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

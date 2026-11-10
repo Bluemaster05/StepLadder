@@ -151,6 +151,28 @@
   color: var(--color-bg);
 }
 
+/* "Add Student" secondary link button styled to match Add Assignment and Add Course */
+.addStudentSecondaryBtn {
+  background: transparent;
+  color: var(--color-subtext);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.15s ease;
+}
+
+.addStudentSecondaryBtn:hover {
+  color: var(--color-subtext);
+  text-decoration: underline;
+}
+
 /* Filter Tabs & Stats Bar */
 .filterTabs {
   display: flex;
@@ -411,6 +433,23 @@
 
 .menuItemIcon {
   color: var(--color-subtext);
+}
+
+.menuItemDanger {
+  color: var(--color-grading-error, #B8436A);
+}
+
+.menuItemDanger:hover {
+  background-color: rgba(184, 67, 106, 0.1);
+  color: var(--color-grading-error, #B8436A);
+}
+
+.menuItemDanger .menuItemIcon {
+  color: var(--color-grading-error, #B8436A);
+}
+
+.menuItemDanger:hover .menuItemIcon {
+  color: var(--color-grading-error, #B8436A);
 }
 
 /* Empty & Loading States */

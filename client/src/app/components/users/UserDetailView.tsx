@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import type { UserField, UserItem } from "./types";
-import { RoleList } from "./RoleList";
+import { RoleList, initialsFor } from "./RoleList";
 import runStyles from "@/app/components/grading-runs/grading-runs.module.css";
 import styles from "./users.module.css";
 
@@ -99,6 +99,9 @@ export function UserDetailView({
 
       <div className={runStyles.titleWrapper}>
         <div className={runStyles.titleRow}>
+          <span className={styles.avatar} aria-hidden="true">
+            {initialsFor(user.name)}
+          </span>
           <h1 className={runStyles.title}>
             {user.name}
             {user.isCurrentUser && <span className={styles.youTag}>(you)</span>}
@@ -113,7 +116,8 @@ export function UserDetailView({
         </p>
       )}
 
-      <section className={`${runStyles.panel} ${runStyles.section}`} aria-labelledby="account-title">
+      <div className={user.isCurrentUser ? undefined : runStyles.detailLayout}>
+      <section className={runStyles.panel} aria-labelledby="account-title">
         <h2 id="account-title" className={runStyles.sectionTitle}>
           Account
         </h2>
@@ -142,7 +146,7 @@ export function UserDetailView({
 
       {!user.isCurrentUser && (
         <section
-          className={`${runStyles.section} ${styles.dangerZone}`}
+          className={`${runStyles.panel} ${styles.dangerZone}`}
           aria-labelledby="delete-title"
         >
           <h2 id="delete-title" className={runStyles.sectionTitle}>
@@ -160,6 +164,8 @@ export function UserDetailView({
           </button>
         </section>
       )}
+
+      </div>
 
       {deleteUserModal}
     </div>

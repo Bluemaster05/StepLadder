@@ -1,37 +1,46 @@
 .header {
-  border-bottom: 1px solid var(--border);
-  background: var(--background);
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 100;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  color: var(--text);
 }
 
-.transparent {
+/* Auth pages float the wordmark over their own dark background */
+.auth {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  background: transparent;
+  --wordmark-color: var(--auth-wordmark);
+}
+
+.auth .bar {
   border-bottom: none;
 }
 
+.header :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .container {
-  max-width: 1300px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 0 32px;
-  height: 72px;
+  padding: 0 clamp(20px, 6.6vw, 96px);
+}
+
+.bar {
+  min-height: clamp(72px, 6.6vw, 95px);
+  padding: 12px 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 12px 24px;
+  border-bottom: 1px solid var(--border);
 }
 
 .logo {
-  font-family: var(--font-logo), 'Momo Signature', cursive, sans-serif;
-  font-size: 28px;
-  font-weight: 400;
-  letter-spacing: -0.5px;
-  color: #ffffff;
+  display: inline-flex;
   user-select: none;
   transition: opacity 0.2s ease;
 }
@@ -40,64 +49,79 @@
   opacity: 0.85;
 }
 
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.createAccountBtn {
+.wordmark {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  background: #e2e8f0;
-  color: #0f172a;
-  font-size: 13.5px;
-  font-weight: 600;
-  padding: 8px 18px;
-  border-radius: 9999px;
-  text-decoration: none;
-  transition: background 0.15s ease, transform 0.15s ease;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  gap: 8px;
+  font-family: var(--font-wordmark), sans-serif;
+  font-size: 25px;
+  line-height: 1;
+  color: var(--wordmark-color, var(--text));
 }
 
-.createAccountBtn:hover {
-  background: #f1f5f9;
+.wordmarkIcon {
+  display: inline-flex;
+  color: var(--primary);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.navAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 4px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.navAction:hover {
+  color: var(--accent);
+}
+
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 36px;
+  min-height: 50px;
+  padding: 0 16px 0 20px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--on-primary);
+  background: var(--primary);
+  border-radius: 4px;
+  transition: transform 0.15s ease;
+}
+
+.primaryLink:hover {
   transform: translateY(-1px);
 }
 
-.loginLink {
+.primaryLinkArrow {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: 500;
-  color: #f1f5f9;
-  padding: 6px 12px;
-  text-decoration: none;
-  transition: opacity 0.15s ease;
 }
 
-.loginLink:hover {
-  opacity: 0.75;
-}
-
-@media (max-width: 768px) {
-  .container {
-    padding: 0 20px;
-    height: 60px;
+@media (max-width: 480px) {
+  .nav {
+    width: 100%;
+    justify-content: space-between;
+    column-gap: 8px;
   }
 
-  .logo {
-    font-size: 24px;
-  }
-
-  .createAccountBtn {
-    font-size: 12px;
-    padding: 6px 14px;
-  }
-
-  .loginLink {
-    font-size: 13px;
+  .navAction {
+    gap: 6px;
+    padding: 6px 0;
   }
 }

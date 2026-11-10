@@ -1,25 +1,32 @@
 /* ========================================================= */
 /* Grading runs views (all courses, one assignment, one run)  */
-/* Tokens only, 0 radius on containers (DESIGNSPEC.md)        */
 /* ========================================================= */
 
 .container {
-  margin-left: 50px;
-  margin-right: max(65px, 8vw);
-  padding-top: 40px;
-  padding-bottom: 80px;
-  font-family: var(--font-body), Roboto, sans-serif;
-  color: var(--color-text);
+  --color-bg: var(--inset);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-subtext: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-text-on-accent: var(--on-primary);
+  --color-header-line: var(--border);
+  --color-hover-border: var(--border);
+  width: 100%;
+  max-width: 1640px;
+  padding: 28px;
+  font-family: var(--font-body), sans-serif;
+  color: var(--text);
 }
 
 .backLink {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--color-subtext);
+  color: var(--accent);
   font-size: 13px;
+  font-weight: 500;
   text-decoration: none;
-  margin-bottom: 24px;
+  margin-bottom: 14px;
 }
 
 .backLink:hover {
@@ -28,47 +35,50 @@
 }
 
 .titleWrapper {
-  margin-bottom: 24px;
+  padding: 26px 22px;
+  margin-bottom: 16px;
+  background: var(--tint);
+  border-radius: 16px;
 }
 
 .titleRow {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
   width: 100%;
 }
 
 .title {
-  font-size: clamp(28px, 3vw, 40px);
-  font-weight: 400;
   margin: 0;
-  letter-spacing: -0.5px;
-  white-space: nowrap;
+  font-family: var(--font-heading), sans-serif;
+  font-size: clamp(26px, 2.4vw, 32px);
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .titleLine {
   flex: 1;
-  height: 1px;
-  background-color: var(--color-header-line);
-  margin-left: 24px;
+  min-width: 0;
 }
 
 .subtitle {
-  font-size: 15px;
-  color: var(--color-subtext);
   margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--text);
 }
 
 .sectionTitle {
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: var(--color-subtext);
-  margin: 0 0 10px;
+  margin: 0 0 12px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text);
 }
 
 .section {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 /* ---------- Status pill ---------- */
@@ -78,12 +88,12 @@
   align-items: center;
   gap: 7px;
   padding: 3px 10px;
-  border-radius: 20px;
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-header-line);
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--color-text);
+  color: var(--text);
   white-space: nowrap;
 }
 
@@ -123,9 +133,11 @@
   align-items: center;
   gap: 6px 20px;
   padding: 12px 16px;
-  background-color: var(--color-surface);
+  margin-bottom: 16px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   font-size: 13px;
-  margin-bottom: 20px;
 }
 
 .healthItem {
@@ -150,16 +162,17 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 12px;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .counter {
-  background-color: var(--color-surface);
   padding: 14px 16px;
-  border: 1px solid transparent;
-  text-align: left;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   font-family: inherit;
   color: inherit;
+  text-align: left;
 }
 
 button.counter {
@@ -168,11 +181,12 @@ button.counter {
 
 button.counter:hover,
 .counterActive {
-  border-color: var(--color-hover-border);
+  border-color: var(--accent);
 }
 
 .counterValue {
   display: block;
+  font-family: var(--font-heading), sans-serif;
   font-size: 24px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -199,7 +213,9 @@ button.counter:hover,
   align-items: center;
   gap: 8px 16px;
   padding: 12px 16px;
-  background-color: var(--color-surface);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   font-size: 13px;
 }
 
@@ -239,24 +255,26 @@ button.counter:hover,
 /* ---------- Buttons ---------- */
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
-  padding: 7px 14px;
-  background: transparent;
-  color: var(--color-text);
-  border: 1px solid var(--color-hover-border);
-  border-radius: 0;
-  cursor: pointer;
+  color: var(--text);
   text-decoration: none;
   white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  cursor: pointer;
 }
 
 .button:hover:not(:disabled) {
-  background-color: var(--color-surface);
+  background-color: var(--inset);
 }
 
 .button:disabled {
@@ -265,13 +283,13 @@ button.counter:hover,
 }
 
 .buttonPrimary {
-  background-color: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-text-on-accent);
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .buttonPrimary:hover:not(:disabled) {
-  background-color: var(--color-accent);
+  background-color: var(--primary);
   opacity: 0.9;
 }
 
@@ -292,7 +310,11 @@ button.counter:hover,
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px 14px;
-  margin-bottom: 16px;
+  padding: 12px;
+  margin-bottom: 14px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 
 .field {
@@ -305,14 +327,15 @@ button.counter:hover,
 
 .select,
 .input {
+  min-height: 38px;
+  min-width: 140px;
+  padding: 0 10px;
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-family: inherit;
   font-size: 13px;
-  color: var(--color-text);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-header-line);
-  border-radius: 0;
-  padding: 6px 8px;
-  min-width: 140px;
+  color: var(--text);
 }
 
 .input {
@@ -344,7 +367,9 @@ button.counter:hover,
 
 .tableWrapper {
   overflow-x: auto;
-  background-color: var(--color-surface);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 
 .table {
@@ -355,11 +380,12 @@ button.counter:hover,
 }
 
 .table th {
-  text-align: left;
-  font-weight: 500;
-  color: var(--color-subtext);
   padding: 10px 12px;
-  border-bottom: 1px solid var(--color-header-line);
+  background-color: var(--inset);
+  border-bottom: 1px solid var(--border);
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: left;
   white-space: nowrap;
 }
 
@@ -374,12 +400,13 @@ button.counter:hover,
 }
 
 .rowLink {
-  color: inherit;
+  font-weight: 500;
+  color: var(--accent);
   text-decoration: none;
 }
 
 .table tbody tr:hover {
-  background-color: var(--color-bg);
+  background-color: var(--inset);
 }
 
 .cellMain {
@@ -397,9 +424,10 @@ button.counter:hover,
   display: inline-block;
   margin-left: 6px;
   padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
   font-size: 11px;
-  color: var(--color-subtext);
-  border: 1px solid var(--color-header-line);
+  color: var(--text-muted);
 }
 
 .cellError {
@@ -410,10 +438,12 @@ button.counter:hover,
 .emptyState,
 .loadingState {
   padding: 32px 16px;
-  text-align: center;
-  color: var(--color-subtext);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   font-size: 14px;
-  background-color: var(--color-surface);
+  color: var(--text-muted);
+  text-align: center;
 }
 
 .loadMore {
@@ -440,11 +470,14 @@ button.counter:hover,
 }
 
 .callout {
-  padding: 10px 14px;
+  padding: 12px 16px;
   margin-bottom: 12px;
-  background-color: var(--color-surface);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
   border-left: 3px solid var(--color-grading-queued);
+  border-radius: 8px;
   font-size: 13px;
+  line-height: 1.5;
 }
 
 .calloutWarning {
@@ -459,8 +492,10 @@ button.counter:hover,
 }
 
 .panel {
-  background-color: var(--color-surface);
-  padding: 16px;
+  padding: 18px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
 }
 
 .facts {
@@ -482,7 +517,7 @@ button.counter:hover,
 }
 
 .mono {
-  font-family: var(--font-code);
+  font-family: var(--font-mono), monospace;
   font-size: 12px;
 }
 
@@ -492,24 +527,25 @@ button.counter:hover,
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  border-bottom: 1px solid var(--color-header-line);
+  margin-bottom: 8px;
 }
 
 .logTab {
+  min-height: 34px;
+  padding: 0 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
   font-family: inherit;
   font-size: 13px;
-  padding: 8px 14px;
-  background: none;
-  border: 1px solid transparent;
-  border-bottom: none;
-  color: var(--color-subtext);
+  color: var(--text-muted);
   cursor: pointer;
 }
 
 .logTabActive {
-  color: var(--color-text);
-  background-color: var(--color-surface);
-  border-color: var(--color-header-line);
+  background-color: var(--tint);
+  border-color: var(--tint);
+  color: var(--text);
 }
 
 .logTabCount {
@@ -519,8 +555,8 @@ button.counter:hover,
 }
 
 .logBody {
-  background-color: var(--color-surface);
-  padding: 12px 16px 16px;
+  padding: 0;
+  background: none;
 }
 
 .logToolbar {
@@ -539,9 +575,9 @@ button.counter:hover,
   max-height: 480px;
   overflow: auto;
   padding: 12px;
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-header-line);
-  font-family: var(--font-code);
+  background-color: var(--inset);
+  border-radius: 8px;
+  font-family: var(--font-mono), monospace;
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -557,8 +593,9 @@ button.counter:hover,
 .feedbackFrame {
   width: 100%;
   min-height: 160px;
-  border: 1px solid var(--color-header-line);
-  background-color: var(--color-bg);
+  border: none;
+  border-radius: 8px;
+  background-color: var(--inset);
 }
 
 /* ---------- Downloads ---------- */
@@ -566,8 +603,9 @@ button.counter:hover,
 .downloadWarning {
   margin-top: 10px;
   padding: 12px 14px;
-  background-color: var(--color-bg);
+  background-color: var(--inset);
   border-left: 3px solid var(--color-grading-error);
+  border-radius: 8px;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -609,6 +647,32 @@ button.counter:hover,
   margin: 0;
 }
 
+/* ---------- Main column and rail ---------- */
+
+.detailLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  align-items: start;
+}
+
+.detailMain,
+.detailRail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.detailRail .facts {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.detailRail .facts dd {
+  margin-bottom: 8px;
+}
+
 /* ---------- Focus and small screens ---------- */
 
 .button:focus-visible,
@@ -624,22 +688,63 @@ button.counter:hover,
   outline-offset: 2px;
 }
 
+@media (max-width: 1100px) {
+  .detailLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 768px) {
   .container {
-    margin-left: 16px;
-    margin-right: 16px;
-    padding-top: 24px;
+    padding: 16px;
   }
 
-  .title {
-    white-space: normal;
-  }
-
-  .healthMeta {
-    margin-left: 0;
-  }
-
+  .healthMeta,
   .detailActions {
     margin-left: 0;
+  }
+
+  /* Tables become stacked rows; each cell's data-label names its column */
+  .tableWrapper {
+    overflow: visible;
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tbody tr {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .table td {
+    padding: 4px 0;
+    border-bottom: none;
+  }
+
+  .table td[data-label]:not([data-label=''])::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .select,
+  .input,
+  .field {
+    width: 100%;
   }
 }

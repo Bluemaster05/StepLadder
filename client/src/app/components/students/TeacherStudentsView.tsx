@@ -8,6 +8,8 @@ import type {
   StudentMemberItem,
   StudentRoleFilter,
 } from "./types";
+import { AddStudentLink } from "./AddStudentLink";
+import { ConfirmRemoveStudentModal } from "./ConfirmRemoveStudentModal";
 import styles from "@/app/(app)/teacher/courses/[courseId]/students/students.module.css";
 
 export interface TeacherStudentsViewProps {
@@ -19,6 +21,9 @@ export interface TeacherStudentsViewProps {
   loading: boolean;
   onOpenAddStudents?: () => void;
   onToggleTaRole?: (student: StudentMemberItem) => void;
+  onRemoveStudent?: (student: StudentMemberItem) => Promise<boolean | void> | void;
+  isRemoving?: boolean;
+  removeError?: string | null;
   /** Emails invited before they had an account; shown under the members as pending */
   invites?: PendingInviteItem[];
   onCancelInvite?: (invite: PendingInviteItem) => void;
@@ -43,6 +48,9 @@ export function TeacherStudentsView({
   loading,
   onOpenAddStudents,
   onToggleTaRole,
+  onRemoveStudent,
+  isRemoving = false,
+  removeError = null,
   invites = [],
   onCancelInvite,
   errorMessage,
@@ -59,6 +67,29 @@ export function TeacherStudentsView({
   const [activeMenuStudentId, setActiveMenuStudentId] = useState<number | null>(null);
   const [activeMenuInviteId, setActiveMenuInviteId] = useState<number | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+
+  // Confirm remove student modal state
+  const [studentPendingRemove, setStudentPendingRemove] = useState<StudentMemberItem | null>(null);
+
+  const handleOpenRemoveConfirm = (student: StudentMemberItem) => {
+    setActiveMenuStudentId(null);
+    setMenuPosition(null);
+    setStudentPendingRemove(student);
+  };
+
+  const handleCloseRemoveConfirm = () => {
+    if (!isRemoving) {
+      setStudentPendingRemove(null);
+    }
+  };
+
+  const handleConfirmRemove = async () => {
+    if (!studentPendingRemove || !onRemoveStudent) return;
+    const result = await onRemoveStudent(studentPendingRemove);
+    if (result !== false) {
+      setStudentPendingRemove(null);
+    }
+  };
 
   // Close 3-dot menu when clicking outside
   useEffect(() => {
@@ -157,10 +188,14 @@ export function TeacherStudentsView({
       {/* Header with Title and Horizontal Accent Line */}
       <div className={styles.titleWrapper}>
         <div className={styles.titleRow}>
-          <h1 className={styles.title}>{courseTitle} — Students</h1>
+          <h1 className={styles.title}>Students</h1>
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
-        <p className={styles.courseSubtitle}>{sequenceSubtitle}</p>
+        <p className={styles.courseSubtitle}>
+          {courseTitle && sequenceSubtitle
+            ? `${courseTitle} — ${sequenceSubtitle}`
+            : courseTitle || sequenceSubtitle}
+        </p>
       </div>
 
       {/* Toolbar: Search and Add Students */}
@@ -194,27 +229,7 @@ export function TeacherStudentsView({
 
         {rolePrefix === "teacher" && onOpenAddStudents && (
           <div className={styles.toolbarRight}>
-            <button
-              type="button"
-              className={styles.addStudentsButton}
-              onClick={onOpenAddStudents}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>Add students</span>
-            </button>
+            <AddStudentLink onAddStudent={onOpenAddStudents} />
           </div>
         )}
       </div>
@@ -347,7 +362,7 @@ export function TeacherStudentsView({
                   </div>
 
                   {/* 3-Dot Options Button (only for teachers) */}
-                  {rolePrefix === "teacher" && onToggleTaRole && (
+                  {rolePrefix === "teacher" && (onToggleTaRole || onRemoveStudent) && (
                     <button
                       type="button"
                       className={styles.menuButton}
@@ -494,6 +509,31 @@ export function TeacherStudentsView({
               {activeStudent.role === "ta" ? "Make student" : "Give TA role"}
             </span>
           </button>
+          {onRemoveStudent && (
+            <button
+              type="button"
+              className={`${styles.menuItem} ${styles.menuItemDanger}`}
+              onClick={() => handleOpenRemoveConfirm(activeStudent)}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={styles.menuItemIcon}
+              >
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="8.5" cy="7" r="4" />
+                <line x1="18" y1="8" x2="23" y2="13" />
+                <line x1="23" y1="8" x2="18" y2="13" />
+              </svg>
+              <span>Remove from course</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -534,6 +574,17 @@ export function TeacherStudentsView({
           </button>
         </div>
       )}
+
+      {/* Confirm Remove Student Modal */}
+      <ConfirmRemoveStudentModal
+        isOpen={studentPendingRemove !== null}
+        studentName={studentPendingRemove?.name}
+        studentEmail={studentPendingRemove?.email}
+        isRemoving={isRemoving}
+        error={removeError}
+        onConfirm={handleConfirmRemove}
+        onClose={handleCloseRemoveConfirm}
+      />
 
       {/* Add Students Modal */}
       {addStudentsModal}

@@ -7,6 +7,7 @@ import {
   getCourseById,
   getCourseInvites,
   getCourseMembers,
+  removeMemberFromCourse,
   updateMember,
 } from "@/lib/api/courses.api";
 import { AddStudentsModalContainer } from "./AddStudentsModalContainer";
@@ -30,6 +31,8 @@ export default function TeacherCourseStudentsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const loadTeacherStudentsData = useCallback(async () => {
     try {
@@ -119,6 +122,29 @@ export default function TeacherCourseStudentsPage() {
     }
   }
 
+  async function handleRemoveStudent(student: StudentMemberItem) {
+    setRemoveError(null);
+    setIsRemoving(true);
+    try {
+      const res = await removeMemberFromCourse(student.id);
+      if (!res.success) {
+        setRemoveError(
+          res.error?.message || `Could not remove ${student.name} from the course.`
+        );
+        return false;
+      }
+      setStudents((prev) => prev.filter((s) => s.id !== student.id));
+      return true;
+    } catch {
+      setRemoveError(
+        `Could not remove ${student.name} from the course. Please try again.`
+      );
+      return false;
+    } finally {
+      setIsRemoving(false);
+    }
+  }
+
   return (
     <TeacherStudentsView
       courseId={courseId}
@@ -128,6 +154,9 @@ export default function TeacherCourseStudentsPage() {
       loading={loading}
       onOpenAddStudents={() => setIsAddModalOpen(true)}
       onToggleTaRole={handleToggleTaRole}
+      onRemoveStudent={handleRemoveStudent}
+      isRemoving={isRemoving}
+      removeError={removeError}
       invites={invites}
       onCancelInvite={handleCancelInvite}
       errorMessage={errorMessage}

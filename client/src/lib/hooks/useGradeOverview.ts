@@ -114,7 +114,13 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
                 order: st.order,
                 title: st.title || `Step ${st.order}`,
                 points: st.points,
-                score: st.score ?? (st.isComplete ? st.points : 0),
+                score:
+                  st.score ??
+                  (st.isComplete &&
+                  (st.submissionType?.type?.toLowerCase() === 'none' ||
+                    st.gradingType?.type === 'NONE')
+                    ? st.points
+                    : 0),
                 status,
                 isComplete: st.isComplete,
                 isUnlocked: st.isUnlocked,

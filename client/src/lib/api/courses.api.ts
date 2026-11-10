@@ -195,6 +195,27 @@ export async function updateMember(membershipId: number, data: UpdateCourseMembe
     data: res,
     error: null,
   };
+}
+
+export async function removeMemberFromCourse(membershipId: number): Promise<ApiResponse<void>> {
+  const { error } = await client.DELETE('/api/courses/member/{memberId}', {
+    params: { path: { memberId: membershipId } },
+  });
+  if (error) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: (error as { error?: string })?.error ?? 'Failed to remove member from course',
+        code: (error as { statusCode?: number })?.statusCode?.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data: void 0,
+    error: null,
+  };
 }
 
 export async function getMember(membershipId: number): Promise<ApiResponse<MembershipResponseDto | null>> {

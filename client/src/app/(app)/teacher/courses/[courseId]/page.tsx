@@ -13,21 +13,28 @@ import {
   type AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
 import { getSubmissions } from '@/lib/api/submissions.api';
+import { getSteps } from '@/lib/api/steps.api';
+import { sortByDueDate } from '@/app/components/dashboard';
+import { useToday } from '@/lib/hooks/useToday';
 import { CreateAssignmentModalContainer } from './CreateAssignmentModalContainer';
 import {
   TeacherCourseView,
   formatDueDate,
-  formatSequenceSubtitle,
+  EMPTY_COURSE_LABELS,
+  toCourseHeaderLabels,
+  type CourseHeaderLabels,
+  calculateCourseNeedsGradingCount,
   type TeacherAssignmentItem,
   type TeacherCourseStats,
 } from '@/app/components/course';
+import { memberIdSet } from '@/app/components/assignment-grader/types';
 
 export default function TeacherCoursePage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
+  const today = useToday();
 
-  const [courseTitle, setCourseTitle] = useState<string>('Course Title');
-  const [sequenceSubtitle, setSequenceSubtitle] = useState<string>('Sequence 465');
+  const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
   const [stats, setStats] = useState<TeacherCourseStats>({
     enrolledStudentsCount: 0,
     taCount: 0,
@@ -52,8 +59,7 @@ export default function TeacherCoursePage() {
       }));
 
       if (courseRes.success && courseRes.data) {
-        setCourseTitle(courseRes.data.title);
-        setSequenceSubtitle(formatSequenceSubtitle(courseRes.data));
+        setCourse(toCourseHeaderLabels(courseRes.data));
       } else {
         const allCoursesRes = await getCourses().catch(() => ({
           success: false,
@@ -62,8 +68,7 @@ export default function TeacherCoursePage() {
         if (allCoursesRes.success && allCoursesRes.data) {
           const found = allCoursesRes.data.find((c) => c.id === courseId);
           if (found) {
-            setCourseTitle(found.title);
-            setSequenceSubtitle(formatSequenceSubtitle(found));
+            setCourse(toCourseHeaderLabels(found));
           }
         }
       }
@@ -71,9 +76,12 @@ export default function TeacherCoursePage() {
       // 2. Fetch Course Members (students & TAs)
       let enrolledCount = 0;
       let taCount = 0;
+      // Current members and the teacher; removed students' work isn't counted as needing grading
+      let authorIds: Set<number> | null = null;
       try {
         const membersRes = await getCourseMembers(courseId);
         if (membersRes.success && membersRes.data) {
+          authorIds = memberIdSet(membersRes.data, courseRes.success ? courseRes.data?.teacher_id : null);
           enrolledCount = membersRes.data.filter((m) => m.role === 'STUDENT').length;
           taCount = membersRes.data.filter((m) => m.role === 'TEACHING_ASSISTANT').length;
         }
@@ -81,14 +89,43 @@ export default function TeacherCoursePage() {
         // Leave counts at 0 on error
       }
 
-      // 3. Fetch Submissions (needs-grading count)
+      // 3. Fetch Assignments & Steps for course
+      let mappedAssignments: TeacherAssignmentItem[] = [];
+      const courseStepIds = new Set<number>();
+      try {
+        const assignRes = await getAssignments(courseId);
+        if (assignRes.success && assignRes.data) {
+          mappedAssignments = assignRes.data.map(
+            (assignment: AssignmentResponseDto) => ({
+              id: assignment.id,
+              title: assignment.title,
+              dueDateText: formatDueDate(assignment.due_date),
+              dueDate: assignment.due_date ?? null,
+              visableToStudents: assignment.visableToStudents ?? false,
+            })
+          );
+
+          // Get steps for all assignments to accurately identify this course's steps
+          const stepResults = await Promise.all(
+            assignRes.data.map((a) => getSteps(a.id))
+          );
+          stepResults.forEach((sRes) => {
+            if (sRes.success && sRes.data) {
+              sRes.data.forEach((st) => courseStepIds.add(st.id));
+            }
+          });
+        }
+      } catch {
+        mappedAssignments = [];
+      }
+      setAssignments(sortByDueDate(mappedAssignments));
+
+      // 4. Fetch Submissions (accurate needs-grading count for this course)
       let ungradedCount = 0;
       try {
         const subsRes = await getSubmissions();
         if (subsRes.success && subsRes.data) {
-          ungradedCount = subsRes.data.filter(
-            (s) => s.grade === null || s.grade === undefined
-          ).length;
+          ungradedCount = calculateCourseNeedsGradingCount(subsRes.data, courseStepIds, authorIds);
         }
       } catch {
         // Leave ungraded count at 0 on error
@@ -99,26 +136,6 @@ export default function TeacherCoursePage() {
         taCount,
         needsGradingCount: ungradedCount,
       });
-
-      // 4. Fetch Assignments (Targeted: no step progress required for teachers!)
-      try {
-        const assignRes = await getAssignments(courseId);
-        if (assignRes.success && assignRes.data) {
-          const mappedAssignments: TeacherAssignmentItem[] = assignRes.data.map(
-            (assignment: AssignmentResponseDto) => ({
-              id: assignment.id,
-              title: assignment.title,
-              dueDateText: formatDueDate(assignment.due_date),
-              visableToStudents: assignment.visableToStudents ?? false,
-            })
-          );
-          setAssignments(mappedAssignments);
-        } else {
-          setAssignments([]);
-        }
-      } catch {
-        setAssignments([]);
-      }
     } finally {
       setLoading(false);
     }
@@ -162,9 +179,9 @@ export default function TeacherCoursePage() {
     <>
       <TeacherCourseView
         courseId={courseId}
-        courseTitle={courseTitle}
-        sequenceSubtitle={sequenceSubtitle}
+        course={course}
         stats={stats}
+        today={today}
         assignments={assignments}
         loading={loading}
         publishingAssignmentId={publishingAssignmentId}

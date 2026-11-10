@@ -2,26 +2,38 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
-import { getCourseById, getCourses } from '@/lib/api/courses.api';
+import { getCourseById, getCourses, getCourseMembers } from '@/lib/api/courses.api';
 import {
   getAssignments,
   type AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
 import { getSubmissions } from '@/lib/api/submissions.api';
+import { getSteps } from '@/lib/api/steps.api';
+import { sortByDueDate } from '@/app/components/dashboard';
+import { useToday } from '@/lib/hooks/useToday';
 import {
   TaCourseView,
   formatDueDate,
-  formatSequenceSubtitle,
+  EMPTY_COURSE_LABELS,
+  toCourseHeaderLabels,
+  type CourseHeaderLabels,
+  calculateCourseNeedsGradingCount,
   type TaAssignmentItem,
+  type TaCourseStats,
 } from '@/app/components/course';
+import { memberIdSet } from '@/app/components/assignment-grader/types';
 
 export default function TaCoursePage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
+  const today = useToday();
 
-  const [courseTitle, setCourseTitle] = useState<string>('Course Title');
-  const [sequenceSubtitle, setSequenceSubtitle] = useState<string>('Sequence 465');
-  const [needsGradingCount, setNeedsGradingCount] = useState<number>(0);
+  const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
+  const [stats, setStats] = useState<TaCourseStats>({
+    enrolledStudentsCount: 0,
+    taCount: 0,
+    needsGradingCount: 0,
+  });
   const [assignments, setAssignments] = useState<TaAssignmentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -36,8 +48,7 @@ export default function TaCoursePage() {
       }));
 
       if (courseRes.success && courseRes.data) {
-        setCourseTitle(courseRes.data.title);
-        setSequenceSubtitle(formatSequenceSubtitle(courseRes.data));
+        setCourse(toCourseHeaderLabels(courseRes.data));
       } else {
         const allCoursesRes = await getCourses().catch(() => ({
           success: false,
@@ -46,46 +57,74 @@ export default function TaCoursePage() {
         if (allCoursesRes.success && allCoursesRes.data) {
           const found = allCoursesRes.data.find((c) => c.id === courseId);
           if (found) {
-            setCourseTitle(found.title);
-            setSequenceSubtitle(formatSequenceSubtitle(found));
+            setCourse(toCourseHeaderLabels(found));
           }
         }
       }
 
-      // 2. Fetch Submissions (needs-grading count for TA)
+      // 2. Fetch Course Members (students & TAs enrolled)
+      let enrolledCount = 0;
+      let taCount = 0;
+      // Current members and the teacher; removed students' work isn't counted as needing grading
+      let authorIds: Set<number> | null = null;
       try {
-        const subsRes = await getSubmissions();
-        if (subsRes.success && subsRes.data) {
-          const ungraded = subsRes.data.filter(
-            (s) => s.grade === null || s.grade === undefined
-          ).length;
-          setNeedsGradingCount(ungraded);
-        } else {
-          setNeedsGradingCount(0);
+        const membersRes = await getCourseMembers(courseId);
+        if (membersRes.success && membersRes.data) {
+          authorIds = memberIdSet(membersRes.data, courseRes.success ? courseRes.data?.teacher_id : null);
+          enrolledCount = membersRes.data.filter((m) => m.role === 'STUDENT').length;
+          taCount = membersRes.data.filter((m) => m.role === 'TEACHING_ASSISTANT').length;
         }
       } catch {
-        setNeedsGradingCount(0);
+        // Leave counts at 0 on error
       }
 
-      // 3. Fetch Assignments (Targeted: no step progress required for TAs)
+      // 3. Fetch Assignments & Steps for course
+      let mappedAssignments: TaAssignmentItem[] = [];
+      const courseStepIds = new Set<number>();
       try {
         const assignRes = await getAssignments(courseId);
         if (assignRes.success && assignRes.data) {
-          const mappedAssignments: TaAssignmentItem[] = assignRes.data.map(
+          mappedAssignments = assignRes.data.map(
             (assignment: AssignmentResponseDto) => ({
               id: assignment.id,
               title: assignment.title,
               dueDateText: formatDueDate(assignment.due_date),
+              dueDate: assignment.due_date ?? null,
               visableToStudents: assignment.visableToStudents ?? false,
             })
           );
-          setAssignments(mappedAssignments);
-        } else {
-          setAssignments([]);
+
+          // Get steps for all assignments to accurately identify this course's steps
+          const stepResults = await Promise.all(
+            assignRes.data.map((a) => getSteps(a.id))
+          );
+          stepResults.forEach((sRes) => {
+            if (sRes.success && sRes.data) {
+              sRes.data.forEach((st) => courseStepIds.add(st.id));
+            }
+          });
         }
       } catch {
-        setAssignments([]);
+        mappedAssignments = [];
       }
+      setAssignments(sortByDueDate(mappedAssignments));
+
+      // 4. Fetch Submissions (accurate needs-grading count for TA in this course)
+      let ungradedCount = 0;
+      try {
+        const subsRes = await getSubmissions();
+        if (subsRes.success && subsRes.data) {
+          ungradedCount = calculateCourseNeedsGradingCount(subsRes.data, courseStepIds, authorIds);
+        }
+      } catch {
+        // Leave ungraded count at 0 on error
+      }
+
+      setStats({
+        enrolledStudentsCount: enrolledCount,
+        taCount,
+        needsGradingCount: ungradedCount,
+      });
     } finally {
       setLoading(false);
     }
@@ -98,9 +137,9 @@ export default function TaCoursePage() {
   return (
     <TaCourseView
       courseId={courseId}
-      courseTitle={courseTitle}
-      sequenceSubtitle={sequenceSubtitle}
-      needsGradingCount={needsGradingCount}
+      course={course}
+      stats={stats}
+      today={today}
       assignments={assignments}
       loading={loading}
     />

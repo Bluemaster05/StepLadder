@@ -240,7 +240,7 @@ function RequestsTable({
         <tbody>
           {requests.map((req) => (
             <tr key={req.id}>
-              <td>
+              <td data-label="Request">
                 <Link href={requestHref(req.id)} className={runStyles.rowLink}>
                   <span className={`${runStyles.cellMain} ${runStyles.mono}`}>
                     {req.method} {req.path}
@@ -250,19 +250,19 @@ function RequestsTable({
                   <span className={`${runStyles.cellSub} ${runStyles.mono}`}>{req.route}</span>
                 )}
               </td>
-              <td>
+              <td data-label="Status">
                 <StatusCodePill statusCode={req.statusCode} />
               </td>
-              <td>
+              <td data-label="User">
                 <span className={runStyles.cellMain}>{req.userEmail ?? 'Not signed in'}</span>
                 {req.userRoles && req.userRoles.length > 0 && <span className={runStyles.cellSub}>{rolesLabel(req.userRoles)}</span>}
               </td>
-              <td>
+              <td data-label="When">
                 <span className={runStyles.cellMain}>{formatRelativeTime(req.createdAt, now)}</span>
                 <span className={runStyles.cellSub}>{formatDateTime(req.createdAt)}</span>
               </td>
-              <td>{formatRequestDuration(req.durationMs)}</td>
-              <td>
+              <td data-label="Duration">{formatRequestDuration(req.durationMs)}</td>
+              <td data-label="Problems">
                 {req.errorMessage && (
                   <span className={`${runStyles.cellMain} ${runStyles.cellError}`}>
                     {req.errorName}: {req.errorMessage}
@@ -318,10 +318,10 @@ function LogsTable({
             return (
               <Fragment key={log.id}>
                 <tr>
-                  <td>
+                  <td data-label="Level">
                     <LogLevelPill level={log.level} />
                   </td>
-                  <td>
+                  <td data-label="Message">
                     <button
                       type="button"
                       className={styles.logRowButton}
@@ -332,15 +332,15 @@ function LogsTable({
                     </button>
                     {log.context && <span className={runStyles.cellSub}>{log.context}</span>}
                   </td>
-                  <td>
+                  <td data-label="Source">
                     <span className={runStyles.cellMain}>{LOG_SOURCE_LABELS[log.source]}</span>
                     <span className={`${runStyles.cellSub} ${runStyles.mono}`}>{log.processId}</span>
                   </td>
-                  <td>
+                  <td data-label="When">
                     <span className={runStyles.cellMain}>{formatRelativeTime(log.createdAt, now)}</span>
                     <span className={runStyles.cellSub}>{formatDateTime(log.createdAt)}</span>
                   </td>
-                  <td>
+                  <td data-label="Linked to">
                     {log.requestId && (
                       <button
                         type="button"

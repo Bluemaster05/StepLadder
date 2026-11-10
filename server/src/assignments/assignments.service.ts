@@ -272,11 +272,10 @@ export class AssignmentsService {
           (sub) => sub.grade !== null && sub.grade !== undefined,
         );
         if (gradedSubs.length > 0) {
-          gradedSubs.sort(
-            (a, b) =>
-              (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+          const highestGrade = Math.max(
+            ...gradedSubs.map((s) => s.grade ?? 0),
           );
-          pointsEarned += gradedSubs[0].grade ?? 0;
+          pointsEarned += highestGrade;
         } else if (isComplete) {
           pointsEarned += stepMaxPoints;
         }
@@ -424,9 +423,13 @@ export class AssignmentsService {
       const gradedSubs = submissions.filter(
         (sub) => sub.grade !== null && sub.grade !== undefined,
       );
-      const score =
+      const highestGrade =
         gradedSubs.length > 0
-          ? (gradedSubs[0].grade ?? 0)
+          ? Math.max(...gradedSubs.map((s) => s.grade ?? 0))
+          : null;
+      const score =
+        highestGrade !== null
+          ? highestGrade
           : isComplete
             ? (step.points ?? 0)
             : 0;

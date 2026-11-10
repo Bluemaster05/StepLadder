@@ -1,4 +1,4 @@
 export * from "./types";
-export * from "./DashboardView";
-export * from "./AddCourseLink";
+export * from "./StudentDashboardView";
+export * from "./TeacherDashboardView";
 export * from "./AdminDashboardView";

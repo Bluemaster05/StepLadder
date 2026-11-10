@@ -13,6 +13,10 @@ import { Role } from '../users/enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
+import { Step } from '../steps/entities/step.entity';
+import { Solution } from '../submissions/entities/solution.entity';
+import { Submission } from '../submissions/entities/submission.entity';
+import { User } from '../users/entities/user.entity';
 import {
   asEntityManager,
   createMockEntityManager,
@@ -243,6 +247,103 @@ describe('AssignmentsService', () => {
         user: { id: student.id },
         role: CourseMembershipRole.TEACHING_ASSISTANT,
       });
+    });
+
+    it('calculates pointsEarned using highest grade among submissions in getStudentBreakdown', async () => {
+      const assignment = assignmentIn(teacher.id);
+      em.findOne.mockResolvedValue(assignment);
+
+      const step = Object.assign(new Step(), {
+        id: 1,
+        points: 10,
+        order: 1,
+        gradingType: { id: 1, type: 'CHECKOFF' },
+        submissionType: { id: 1, type: 'TEXT' },
+      });
+      const studentUser = Object.assign(new User(), {
+        id: 7,
+        email: 's@test.local',
+        firstName: 'Test',
+        lastName: 'Student',
+      });
+      const membership = Object.assign(new CourseMembership(), {
+        id: 10,
+        user: studentUser,
+        role: CourseMembershipRole.STUDENT,
+        course: assignment.course,
+      });
+
+      const sub1 = Object.assign(new Submission(), {
+        id: 1,
+        grade: 8,
+        createdAt: new Date('2026-01-01T10:00:00Z'),
+      });
+      const sub2 = Object.assign(new Submission(), {
+        id: 2,
+        grade: 4,
+        createdAt: new Date('2026-01-01T11:00:00Z'),
+      });
+      const solution = Object.assign(new Solution(), {
+        id: 1,
+        step,
+        user: studentUser,
+        isComplete: true,
+      });
+      solution.submissions.getItems = () => [sub1, sub2];
+
+      em.find
+        .mockResolvedValueOnce([step])
+        .mockResolvedValueOnce([membership])
+        .mockResolvedValueOnce([solution]);
+
+      const breakdown = await service.getStudentBreakdown(4, teacher);
+
+      expect(breakdown[0].pointsEarned).toBe(8);
+    });
+
+    it('calculates step score and pointsEarned using highest grade in getStudentSteps', async () => {
+      const assignment = assignmentIn(teacher.id);
+      em.findOne
+        .mockResolvedValueOnce(assignment)
+        .mockResolvedValueOnce(
+          Object.assign(new CourseMembership(), {
+            id: 10,
+            user: Object.assign(new User(), { id: 7 }),
+            role: CourseMembershipRole.STUDENT,
+          }),
+        );
+
+      const step = Object.assign(new Step(), {
+        id: 1,
+        points: 10,
+        order: 1,
+        gradingType: { id: 1, type: 'CHECKOFF' },
+        submissionType: { id: 1, type: 'TEXT' },
+      });
+
+      const sub1 = Object.assign(new Submission(), {
+        id: 1,
+        grade: 7,
+        createdAt: new Date('2026-01-01T10:00:00Z'),
+      });
+      const sub2 = Object.assign(new Submission(), {
+        id: 2,
+        grade: 3,
+        createdAt: new Date('2026-01-01T11:00:00Z'),
+      });
+      const solution = Object.assign(new Solution(), {
+        id: 1,
+        step,
+        isComplete: true,
+      });
+      solution.submissions.getItems = () => [sub1, sub2];
+
+      em.find.mockResolvedValueOnce([step]).mockResolvedValueOnce([solution]);
+
+      const progress = await service.getStudentSteps(4, 7, teacher);
+
+      expect(progress.steps[0].score).toBe(7);
+      expect(progress.pointsEarned).toBe(7);
     });
   });
 });
