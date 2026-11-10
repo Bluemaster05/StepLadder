@@ -7,7 +7,7 @@ import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
 import { useStepEditing } from '@/lib/hooks/useStepEditing';
 import { CreateStepModalContainer } from './CreateStepModalContainer';
-import { useAssignmentNeedsGrading } from '@/lib/hooks/useAssignmentNeedsGrading';
+import { useAssignmentSubmissions } from '@/lib/hooks/useAssignmentSubmissions';
 import { useAssignmentOverview } from '@/lib/hooks/useAssignmentOverview';
 import { useToday } from '@/lib/hooks/useToday';
 import { CreateAssignmentModalContainer } from '../../CreateAssignmentModalContainer';
@@ -30,12 +30,18 @@ function TeacherAssignmentPageContent() {
 
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
   const editing = useStepEditing(steps, setSteps, expandStep);
-  const needsGradingCount = useAssignmentNeedsGrading(steps.map((s) => s.id));
+  const courseId = params?.courseId ? Number(params.courseId) : assignment?.course?.id ?? 0;
+  const staffSubmissions = useAssignmentSubmissions(courseId, steps.map((s) => s.id));
+  const { needsGradingCount } = staffSubmissions;
 
   // Create Step Modal State
   const [isCreateStepModalOpen, setIsCreateStepModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-  const overview = useAssignmentOverview(assignmentId);
+  const overview = useAssignmentOverview(
+    assignmentId,
+    staffSubmissions.submissions,
+    staffSubmissions.authorIds
+  );
   const today = useToday();
 
   const handleStepCreated = useCallback(

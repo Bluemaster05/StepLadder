@@ -21,6 +21,7 @@ import {
   type TaAssignmentItem,
   type TaCourseStats,
 } from '@/app/components/course';
+import { memberIdSet } from '@/app/components/assignment-grader/types';
 
 export default function TaCoursePage() {
   const params = useParams();
@@ -64,9 +65,12 @@ export default function TaCoursePage() {
       // 2. Fetch Course Members (students & TAs enrolled)
       let enrolledCount = 0;
       let taCount = 0;
+      // Current members and the teacher; removed students' work isn't counted as needing grading
+      let authorIds: Set<number> | null = null;
       try {
         const membersRes = await getCourseMembers(courseId);
         if (membersRes.success && membersRes.data) {
+          authorIds = memberIdSet(membersRes.data, courseRes.success ? courseRes.data?.teacher_id : null);
           enrolledCount = membersRes.data.filter((m) => m.role === 'STUDENT').length;
           taCount = membersRes.data.filter((m) => m.role === 'TEACHING_ASSISTANT').length;
         }
@@ -110,7 +114,7 @@ export default function TaCoursePage() {
       try {
         const subsRes = await getSubmissions();
         if (subsRes.success && subsRes.data) {
-          ungradedCount = calculateCourseNeedsGradingCount(subsRes.data, courseStepIds);
+          ungradedCount = calculateCourseNeedsGradingCount(subsRes.data, courseStepIds, authorIds);
         }
       } catch {
         // Leave ungraded count at 0 on error

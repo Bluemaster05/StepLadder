@@ -10,6 +10,9 @@ import { listGraderConfigs } from "@/lib/api/grader-configs.api";
 import { getProfile } from "@/lib/api/auth.api";
 import type { ApiResponse } from "@/lib/api/types/ApiResponse.type";
 import { calculateCourseNeedsGradingCount } from "@/app/components/course/types";
+import { memberIdSet } from "@/app/components/assignment-grader/types";
+import type { AssignmentResponseDto } from "@/lib/api/assignments.api";
+import type { CourseResponseDto, MembershipResponseDto } from "@/lib/api/courses.api";
 import {
   DAY_MS,
   TEACHER_UPCOMING_LIMIT,
@@ -74,14 +77,29 @@ async function attempt<T>(load: () => Promise<ApiResponse<T>>): Promise<T | null
   }
 }
 
-async function loadNeedsGrading(assignmentIds: number[]): Promise<number | null> {
-  const [submissions, stepLists] = await Promise.all([
+/** Needs-grading submissions across the teacher's courses, counting only each course's current members. */
+async function loadNeedsGrading(
+  assignments: AssignmentResponseDto[],
+  courses: CourseResponseDto[],
+  rostersPromise: Promise<(MembershipResponseDto[] | null)[]>
+): Promise<number | null> {
+  const [submissions, stepLists, rosters] = await Promise.all([
     attempt(getSubmissions),
-    Promise.all(assignmentIds.map((id) => attempt(() => getSteps(id)))),
+    Promise.all(assignments.map((assignment) => attempt(() => getSteps(assignment.id)))),
+    rostersPromise,
   ]);
   if (!submissions || stepLists.some((steps) => steps === null)) return null;
-  const stepIds = new Set(stepLists.flatMap((steps) => (steps ?? []).map((step) => step.id)));
-  return calculateCourseNeedsGradingCount(submissions, stepIds);
+  return courses.reduce((total, course, index) => {
+    const stepIds = new Set(
+      assignments.flatMap((assignment, i) =>
+        assignment.course?.id === course.id ? (stepLists[i] ?? []).map((step) => step.id) : []
+      )
+    );
+    return (
+      total +
+      calculateCourseNeedsGradingCount(submissions, stepIds, memberIdSet(rosters[index], course.teacher_id))
+    );
+  }, 0);
 }
 
 async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
@@ -103,9 +121,10 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
     })
   );
 
+  const rostersPromise = Promise.all(courses.map((course) => attempt(() => getCourseMembers(course.id))));
   const [rosters, needsGrading, breakdowns, runs, summary, configs] = await Promise.all([
-    Promise.all(courses.map((course) => attempt(() => getCourseMembers(course.id)))),
-    loadNeedsGrading(published.map((assignment) => assignment.id)),
+    rostersPromise,
+    loadNeedsGrading(published, courses, rostersPromise),
     Promise.all(
       upcoming
         .slice(0, TEACHER_UPCOMING_LIMIT)

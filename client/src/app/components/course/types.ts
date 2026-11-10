@@ -44,7 +44,9 @@ export interface TaCourseStats {
  */
 export function calculateCourseNeedsGradingCount(
   submissions: SubmissionResponseDto[],
-  courseStepIds: Set<number>
+  courseStepIds: Set<number>,
+  /** Only count these users (current members); null counts everyone */
+  authorIds: Set<number> | null = null
 ): number {
   if (!submissions || submissions.length === 0 || courseStepIds.size === 0) {
     return 0;
@@ -61,6 +63,7 @@ export function calculateCourseNeedsGradingCount(
     const sId = extractId(sub.solution?.step);
     const uId = extractId(sub.solution?.user);
     if (!sId || !uId) return;
+    if (authorIds && !authorIds.has(uId)) return;
 
     const key = `${sId}_${uId}`;
     const existing = groupMap.get(key) || [];

@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { useParams } from 'next/navigation';
 import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
-import { useAssignmentNeedsGrading } from '@/lib/hooks/useAssignmentNeedsGrading';
+import { useAssignmentSubmissions } from '@/lib/hooks/useAssignmentSubmissions';
 import { useAssignmentOverview } from '@/lib/hooks/useAssignmentOverview';
 import { useToday } from '@/lib/hooks/useToday';
 import { TaAssignmentView } from '@/app/components/assignment';
@@ -16,8 +16,14 @@ function TaAssignmentPageContent() {
   const { assignment, steps, setSteps, loading, expandedStepIds, toggleStep, reload } =
     useAssignmentSteps(assignmentId);
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
-  const needsGradingCount = useAssignmentNeedsGrading(steps.map((s) => s.id));
-  const overview = useAssignmentOverview(assignmentId);
+  const courseId = params?.courseId ? Number(params.courseId) : assignment?.course?.id ?? 0;
+  const staffSubmissions = useAssignmentSubmissions(courseId, steps.map((s) => s.id));
+  const { needsGradingCount } = staffSubmissions;
+  const overview = useAssignmentOverview(
+    assignmentId,
+    staffSubmissions.submissions,
+    staffSubmissions.authorIds
+  );
   const today = useToday();
 
   return (
