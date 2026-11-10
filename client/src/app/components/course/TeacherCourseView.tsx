@@ -1,14 +1,7 @@
 'use client';
 
-import React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import LeaderboardIcon from '@mui/icons-material/Leaderboard';
-import PublishedWithChangesIcon from '@mui/icons-material/PublishedWithChanges';
-import UnpublishedIcon from '@mui/icons-material/Unpublished';
-import EditIcon from '@mui/icons-material/Edit';
 import { AssignmentHeader } from '../assignment/AssignmentHeader';
-import { ConfirmPublishModal } from '../assignment/ConfirmPublishModal';
 import { StepStatusPill } from '../assignment/StepCard';
 import { formatStepNumber } from '../assignment/types';
 import { CourseSchedule, StaffCoursePanels, StatIcon, toLadderEntries } from './CourseRail';
@@ -24,14 +17,7 @@ export interface TeacherCourseViewProps {
   assignments: TeacherAssignmentItem[];
   loading?: boolean;
   today: Date | null;
-  publishingAssignmentId?: number | null;
-  onTogglePublish: (
-    e: React.MouseEvent | undefined,
-    assignmentId: number,
-    currentPublished: boolean
-  ) => void;
   onOpenCreate: () => void;
-  onOpenEdit: (assignmentId: number) => void;
 }
 
 export function TeacherCourseView({
@@ -41,13 +27,8 @@ export function TeacherCourseView({
   assignments,
   loading = false,
   today,
-  publishingAssignmentId = null,
-  onTogglePublish,
   onOpenCreate,
-  onOpenEdit,
 }: TeacherCourseViewProps) {
-  const router = useRouter();
-  const [confirmAssignment, setConfirmAssignment] = React.useState<TeacherAssignmentItem | null>(null);
 
   const published = assignments.filter((assignment) => assignment.visableToStudents);
   const href = (assignmentId: number) => `/teacher/courses/${courseId}/assignments/${assignmentId}`;
@@ -149,64 +130,6 @@ export function TeacherCourseView({
                         : { label: 'Not published', variant: 'plain' }
                     }
                   />
-                  <button
-                    type="button"
-                    className={assignmentStyles.iconButton}
-                    aria-label={`Progress overview for ${assignment.title}`}
-                    title="Progress overview"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      router.push(
-                        `/teacher/courses/${courseId}/assignments/${assignment.id}/progress-overview`
-                      );
-                    }}
-                  >
-                    <LeaderboardIcon sx={{ fontSize: 20 }} />
-                  </button>
-
-                  <button
-                    type="button"
-                    className={assignmentStyles.iconButton}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setConfirmAssignment(assignment);
-                    }}
-                    disabled={publishingAssignmentId === assignment.id}
-                    aria-label={
-                      assignment.visableToStudents
-                        ? `Unpublish ${assignment.title}`
-                        : `Publish ${assignment.title}`
-                    }
-                    title={
-                      publishingAssignmentId === assignment.id
-                        ? 'Updating status...'
-                        : assignment.visableToStudents
-                        ? 'Assignment is published to students (click to unpublish)'
-                        : 'Assignment is not published (click to publish)'
-                    }
-                  >
-                    {assignment.visableToStudents ? (
-                      <PublishedWithChangesIcon sx={{ fontSize: 20 }} />
-                    ) : (
-                      <UnpublishedIcon sx={{ fontSize: 20 }} />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    className={assignmentStyles.iconButton}
-                    aria-label={`Edit ${assignment.title}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      onOpenEdit(assignment.id);
-                    }}
-                    title="Modify assignment"
-                  >
-                    <EditIcon sx={{ fontSize: 20 }} />
-                  </button>
                 </div>
               </Link>
             ))
@@ -235,20 +158,6 @@ export function TeacherCourseView({
           graderHref={`/courses/${courseId}/grader`}
         />
       </aside>
-
-      <ConfirmPublishModal
-        isOpen={Boolean(confirmAssignment)}
-        assignmentTitle={confirmAssignment?.title}
-        isPublishing={publishingAssignmentId === confirmAssignment?.id}
-        isUnpublish={confirmAssignment?.visableToStudents ?? false}
-        onConfirm={() => {
-          if (confirmAssignment) {
-            onTogglePublish(undefined, confirmAssignment.id, confirmAssignment.visableToStudents);
-            setConfirmAssignment(null);
-          }
-        }}
-        onClose={() => setConfirmAssignment(null)}
-      />
     </div>
   );
 }

@@ -60,6 +60,7 @@ export default function TeacherAssignmentGraderPage() {
       onDraftChange={handleDraftChange}
       onSaveGrade={handleSaveGrade}
       onRegrade={handleRegrade}
+      courseGraderHref={`/courses/${courseId}/grader`}
       gradingRunsHref={
         hasAutogradedSteps
           ? `/teacher/courses/${courseId}/assignments/${assignmentId}/grading-runs`

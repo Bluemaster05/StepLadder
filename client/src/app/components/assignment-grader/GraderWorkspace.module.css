@@ -12,6 +12,13 @@
   text-decoration: none;
 }
 
+.headerLinks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .headerLink {
   display: inline-flex;
   align-items: center;
@@ -53,7 +60,8 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
-  overflow: hidden;
+  /* Visible so the assignment search list can open past the panel's edge */
+  overflow: visible;
 }
 
 .queueControls {
@@ -119,6 +127,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  border-radius: 0 0 14px 14px;
 }
 
 .queueEmpty,

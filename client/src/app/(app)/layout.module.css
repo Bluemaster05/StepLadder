@@ -192,12 +192,6 @@
   padding-top: 4px;
 }
 
-.courseSubtitle {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
 .headerAction {
   display: inline-flex;
   align-items: center;
