@@ -26,9 +26,9 @@ export const MAX_BUILD_ZIP_ENTRIES = 200_000;
 const RECIPE_VERSION = 1;
 
 /**
- * Home folder for setup and build commands, kept in the image. Runs set HOME=/tmp (a fresh,
- * writable folder) but inherit these variables, so whatever a command installs per user
- * (pip --user, go mod download, npm -g, cargo) is still found when grading, offline.
+ * Home folder for a step's build command, kept in the grader image. Runs set HOME=/tmp (a
+ * fresh, writable folder) but inherit these variables, so whatever the build installs per
+ * user (pip --user, go mod download, npm -g, cargo) is still found when grading, offline.
  */
 export const IMAGE_HOME = '/opt/stepladder/home';
 const IMAGE_HOME_ENV = [
@@ -91,14 +91,12 @@ export function setupRecipe(
   platformTag: string,
   setupCommand: string,
 ): LayerRecipe {
-  const dockerfile = [
-    `FROM ${platformTag}`,
-    ...IMAGE_HOME_ENV,
-    // Root makes it; the grader user may add to it in a build command
-    `RUN mkdir -p ${IMAGE_HOME} && chown ${GRADER_UID}:${GRADER_GID} ${IMAGE_HOME}`,
-    runLine(setupCommand),
-    '',
-  ].join('\n');
+  // No image home here: setup runs as root and installs system-wide. Pointing root's
+  // per-user locations (PYTHONUSERBASE…) into the image home sends system installs (e.g.
+  // get-pip) somewhere Python doesn't look. The grader image adds the home for its build.
+  const dockerfile = [`FROM ${platformTag}`, runLine(setupCommand), ''].join(
+    '\n',
+  );
   return {
     kind: GraderImageKindEnum.SETUP,
     tag: `stepladder-setup:${shortHash(String(RECIPE_VERSION), dockerfile)}`,
@@ -124,7 +122,7 @@ export function graderRecipe(
   };
   const dockerfile = [
     `FROM ${parentTag}`,
-    // Already set on a setup image; repeated so a grader image on the platform image has it
+    // The build command's home, kept in the image (see IMAGE_HOME)
     ...IMAGE_HOME_ENV,
     `RUN mkdir -p ${IMAGE_HOME} && chown -R ${GRADER_UID}:${GRADER_GID} ${IMAGE_HOME}`,
     `COPY ${BUILD_ZIP_NAME} ${BUILD_EXTRACT_NAME} ${BUILD_FILES_DIR}/`,

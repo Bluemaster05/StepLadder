@@ -61,7 +61,7 @@ describe('planImages', () => {
     expect(topLayer(plan)).toBe(plan.setup);
   });
 
-  it('gives setup and build commands a home folder kept in the image', () => {
+  it('gives the build command a home folder kept in the grader image', () => {
     const plan = planImages(
       config({
         setupCommand: 'pip install --user x',
@@ -69,18 +69,15 @@ describe('planImages', () => {
       }),
       ZIP_A,
     );
-    for (const dockerfile of [
-      plan.setup?.dockerfile,
-      plan.grader?.dockerfile,
-    ]) {
-      // Runs override HOME with /tmp but keep these, so per-user installs are found offline
-      expect(dockerfile).toContain(`ENV HOME=${IMAGE_HOME}`);
-      expect(dockerfile).toContain(`PYTHONUSERBASE=${IMAGE_HOME}/.local`);
-      expect(dockerfile).toContain(`GOPATH=${IMAGE_HOME}/go`);
-      expect(dockerfile).toContain(`${IMAGE_HOME}/.local/bin:`);
-    }
-    // The grader user can write to it during the build command
+    // Runs override HOME with /tmp but keep these, so per-user installs are found offline
     const grader = plan.grader?.dockerfile ?? '';
+    expect(grader).toContain(`ENV HOME=${IMAGE_HOME}`);
+    expect(grader).toContain(`PYTHONUSERBASE=${IMAGE_HOME}/.local`);
+    expect(grader).toContain(`GOPATH=${IMAGE_HOME}/go`);
+    expect(grader).toContain(`${IMAGE_HOME}/.local/bin:`);
+    // Setup runs as root and installs system-wide; its per-user paths stay the default
+    expect(plan.setup?.dockerfile).not.toContain('PYTHONUSERBASE');
+    // The grader user can write to it during the build command
     expect(grader.indexOf(`chown -R 1000:1000 ${IMAGE_HOME}`)).toBeLessThan(
       grader.indexOf('USER node'),
     );
