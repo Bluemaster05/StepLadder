@@ -239,6 +239,7 @@ export function GraderConfigsListView({
                   className={styles.input}
                   type="number"
                   min={30}
+                  max={86400}
                   value={limitsDraft.maxBuildSeconds}
                   onChange={(e) => onLimitsDraftChange({ maxBuildSeconds: e.target.value })}
                 />
@@ -249,6 +250,7 @@ export function GraderConfigsListView({
                   className={styles.input}
                   type="number"
                   min={256}
+                  max={65536}
                   value={limitsDraft.maxBuildMemoryMb}
                   onChange={(e) => onLimitsDraftChange({ maxBuildMemoryMb: e.target.value })}
                 />
@@ -259,6 +261,7 @@ export function GraderConfigsListView({
                   className={styles.input}
                   type="number"
                   min={256}
+                  max={262144}
                   value={limitsDraft.maxImageMb}
                   onChange={(e) => onLimitsDraftChange({ maxImageMb: e.target.value })}
                 />

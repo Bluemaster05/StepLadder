@@ -69,7 +69,11 @@ export function GraderImageBuildView({ backHref, loading, loadError, build }: Gr
 
       {build.status === 'FAILED' && build.error && (
         <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          <span className={styles.calloutTitle}>The build failed.</span>
+          <span className={styles.calloutTitle}>
+            {build.retryable
+              ? 'The build hit a problem on the server. It will be tried again on the next submission.'
+              : 'The build failed.'}
+          </span>
           {build.error}
         </div>
       )}

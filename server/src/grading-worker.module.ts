@@ -25,7 +25,8 @@ import { GraderImageWorker } from './grader-images/graderImageWorker';
     // Only used to look up queued jobs when recovering orphaned submissions at startup
     GradingQueueService,
     StepCompletionService,
-    // Setup and grader images: built for runs and from the grader-images queue
+    // Setup and grader images: built for runs and from the grader-images queue (the
+    // builder queues builds a waiting run needs)
     GraderImageBuilder,
     GraderImageQueueService,
     GraderImageWorker,

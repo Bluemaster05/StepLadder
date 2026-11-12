@@ -22,7 +22,8 @@ import {
 @Entity()
 @Index({ properties: ['status'] })
 export class GraderImageBuild {
-  [OptionalProps]?: 'status' | 'logTruncated' | 'queuedAt' | 'createdAt';
+  [OptionalProps]?:
+    'status' | 'logTruncated' | 'retryable' | 'queuedAt' | 'createdAt';
 
   @PrimaryKey()
   id!: number;
@@ -63,6 +64,13 @@ export class GraderImageBuild {
   // Why the build failed, in words a teacher can act on
   @Property({ type: 'text', nullable: true })
   error?: string | null;
+
+  /**
+   * The failure wasn't the teacher's command (e.g. Docker went away or the disk filled), so
+   * the next run tries again after a short wait instead of failing on it for good.
+   */
+  @Property({ type: 'boolean', default: false })
+  retryable: boolean & Opt = false;
 
   // double, not bigint, so it reads back as a number
   @Property({ type: 'double', nullable: true })

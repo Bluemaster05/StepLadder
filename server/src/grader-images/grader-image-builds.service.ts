@@ -11,16 +11,14 @@ import { stackOf } from '../logging/stackOf';
 import { Step } from '../steps/entities/step.entity';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { GraderConfig } from '../grader-configs/entities/grader-config.entity';
-import {
-  getSystemDefaultConfig,
-  resolveConfigForStep,
-} from '../grader-configs/graderConfigStore';
+import { getSystemDefaultConfig } from '../grader-configs/graderConfigStore';
 import type { GraderConfigUsageStepDto } from '../grader-configs/dto/grader-config.dto';
 import { GraderImageBuild } from './entities/grader-image-build.entity';
 import { GraderImageBuildStatusEnum } from './enums/graderImageBuild.enum';
 import {
   type ImagePlan,
   type ImagePlanConfig,
+  type LayerRecipe,
   planImages,
   topLayer,
 } from './graderImageRecipes';
@@ -38,6 +36,13 @@ interface StepPlan {
   plan: ImagePlan;
 }
 
+/** Which autograded steps to plan. */
+type StepFilter =
+  | { ids: number[] }
+  | { teacherId: number }
+  | { config: GraderConfig }
+  | { all: true };
+
 function toSummary(row: GraderImageBuild): GraderImageBuildSummaryDto {
   return {
     id: row.id,
@@ -45,6 +50,7 @@ function toSummary(row: GraderImageBuild): GraderImageBuildSummaryDto {
     kind: row.kind,
     status: row.status,
     error: row.error ?? null,
+    retryable: row.retryable,
     sizeBytes: row.sizeBytes ?? null,
     queuedAt: row.queuedAt.toISOString(),
     startedAt: row.startedAt?.toISOString() ?? null,
@@ -99,44 +105,82 @@ export class GraderImageBuildsService {
     }
   }
 
-  /** The images an autograded step's runs use, or null for other steps. */
-  private async planStep(
-    em: EntityManager,
-    stepId: number,
-  ): Promise<StepPlan | null> {
-    const step = await em.findOne(
-      Step,
-      { id: stepId },
-      { populate: ['gradingType'] },
-    );
-    if (!step || step.gradingType.type !== GradingTypeEnum.AUTOGRADE) {
-      return null;
+  /** Autograded steps matching the filter, with their configs, in one query. */
+  private findSteps(em: EntityManager, filter: StepFilter): Promise<Step[]> {
+    const autograde = { gradingType: { type: GradingTypeEnum.AUTOGRADE } };
+    const options = {
+      populate: ['graderConfig'] as const,
+      orderBy: { id: 'asc' as const },
+    };
+    if ('ids' in filter) {
+      return em.find(Step, { ...autograde, id: { $in: filter.ids } }, options);
     }
-    const config = await resolveConfigForStep(em, stepId);
-    const zipSha = config.buildCommand?.trim()
-      ? await this.stepZipSha(em, step)
-      : null;
-    const plan = safePlan(config, zipSha);
-    return plan ? { step, plan } : null;
+    if ('teacherId' in filter) {
+      return em.find(
+        Step,
+        { ...autograde, assignment: { course: { teacher: filter.teacherId } } },
+        options,
+      );
+    }
+    if ('config' in filter) {
+      const { config } = filter;
+      return em.find(
+        Step,
+        config.isSystemDefault
+          ? {
+              ...autograde,
+              $or: [{ graderConfig: null }, { graderConfig: config.id }],
+            }
+          : { ...autograde, graderConfig: config.id },
+        options,
+      );
+    }
+    return em.find(Step, autograde, options);
   }
 
-  /** Autograded steps that grade with this config (for the default: steps without one). */
-  private async stepIdsUsing(
+  /**
+   * The images each matching step's runs use, worked out in memory from one query (plus the
+   * app default config, and a zip hash the first time a step needs one). Steps whose runs
+   * use the plain platform image are left out.
+   */
+  private async planSteps(
     em: EntityManager,
-    config: GraderConfig,
-  ): Promise<number[]> {
-    const rows = await em.execute<{ id: number }[]>(
-      `select st."id" from "step" st
-      join "grading_type" gt on gt."id" = st."grading_type_id"
-      where gt."type" = ? and ${
-        config.isSystemDefault
-          ? '(st."grader_config_id" is null or st."grader_config_id" = ?)'
-          : 'st."grader_config_id" = ?'
-      }
-      order by st."id"`,
-      [GradingTypeEnum.AUTOGRADE, config.id],
-    );
-    return rows.map((row) => Number(row.id));
+    filter: StepFilter,
+  ): Promise<StepPlan[]> {
+    const steps = await this.findSteps(em, filter);
+    const defaultConfig = steps.some((step) => !step.graderConfig)
+      ? await getSystemDefaultConfig(em)
+      : null;
+    const plans: StepPlan[] = [];
+    for (const step of steps) {
+      const config = step.graderConfig ?? defaultConfig;
+      if (!config) continue;
+      const buildCommand = step.buildCommand?.trim() || null;
+      if (!config.setupCommand?.trim() && !buildCommand) continue;
+      const zipSha = buildCommand ? await this.stepZipSha(em, step) : null;
+      const plan = safePlan(
+        {
+          image: config.image,
+          setupCommand: config.setupCommand,
+          buildCommand,
+          unwrapSingleFolder: config.unwrapSingleFolder,
+        },
+        zipSha,
+      );
+      if (plan) plans.push({ step, plan });
+    }
+    return plans;
+  }
+
+  /** Build rows by tag, in one query. */
+  private async rowsByTag(
+    em: EntityManager,
+    tags: (string | undefined)[],
+  ): Promise<Map<string, GraderImageBuild>> {
+    const wanted = tags.filter((tag): tag is string => !!tag);
+    if (wanted.length === 0) return new Map();
+    const rows = await em.find(GraderImageBuild, { tag: { $in: wanted } });
+    return new Map(rows.map((row) => [row.tag, row]));
   }
 
   // ---------------- Queueing ----------------
@@ -162,26 +206,30 @@ export class GraderImageBuildsService {
       await em.flush();
     }
     for (const row of unique) {
-      // READY and FAILED rows are left alone unless rebuilt: same inputs, same result
-      if (force || row.status === GraderImageBuildStatusEnum.QUEUED) {
+      // READY rows, and rows whose command failed, are left alone unless rebuilt: same
+      // inputs, same result. A server-side failure is worth another try.
+      const retry =
+        row.status === GraderImageBuildStatusEnum.FAILED && row.retryable;
+      if (force || row.status === GraderImageBuildStatusEnum.QUEUED || retry) {
         await this.queue.enqueueBuild(row.tag, force);
       }
     }
   }
 
-  private async rowsForStep(em: EntityManager, stepId: number) {
-    const target = await this.planStep(em, stepId);
-    if (!target?.plan.usesSetupImages) return [];
+  /** The build rows for a step's plan (created if missing), parent first. */
+  private async rowsForPlan(em: EntityManager, target: StepPlan) {
+    const layers = [target.plan.setup, target.plan.grader].filter(
+      (layer): layer is LayerRecipe => layer !== null,
+    );
     const rows: GraderImageBuild[] = [];
-    if (target.plan.setup) {
-      rows.push(await upsertBuildRow(em, target.plan.setup, null));
-    }
-    if (target.plan.grader) {
+    for (const layer of layers) {
       rows.push(
         await upsertBuildRow(
           em,
-          target.plan.grader,
-          target.step.gradingFileName ?? null,
+          layer,
+          layer === target.plan.grader
+            ? (target.step.gradingFileName ?? null)
+            : null,
         ),
       );
     }
@@ -195,7 +243,11 @@ export class GraderImageBuildsService {
   async queueForStep(stepId: number): Promise<void> {
     try {
       const em = this.em.fork();
-      await this.enqueue(em, await this.rowsForStep(em, stepId), false);
+      const rows: GraderImageBuild[] = [];
+      for (const target of await this.planSteps(em, { ids: [stepId] })) {
+        rows.push(...(await this.rowsForPlan(em, target)));
+      }
+      await this.enqueue(em, rows, false);
     } catch (err) {
       this.logger.error(
         `Could not queue image builds for step ${stepId}`,
@@ -217,8 +269,8 @@ export class GraderImageBuildsService {
       const rows: GraderImageBuild[] = [];
       const setup = safePlan(config, null)?.setup;
       if (setup) rows.push(await upsertBuildRow(em, setup, null));
-      for (const stepId of await this.stepIdsUsing(em, config)) {
-        rows.push(...(await this.rowsForStep(em, stepId)));
+      for (const target of await this.planSteps(em, { config })) {
+        rows.push(...(await this.rowsForPlan(em, target)));
       }
       await this.enqueue(em, rows, force);
     } catch (err) {
@@ -231,10 +283,6 @@ export class GraderImageBuildsService {
 
   // ---------------- Reading ----------------
 
-  private async rowByTag(em: EntityManager, tag: string | undefined) {
-    return tag ? em.findOne(GraderImageBuild, { tag }) : null;
-  }
-
   /** A config's setup image and each using step's image, for the config page. */
   async buildsForConfig(
     config: GraderConfig,
@@ -242,18 +290,27 @@ export class GraderImageBuildsService {
   ): Promise<GraderConfigBuildsDto> {
     const em = this.em.fork();
     const base = safePlan(config, null);
-    const setupRow = await this.rowByTag(em, base?.setup?.tag);
+    // A step may add its own build command, so every using step is planned
+    const plans = new Map(
+      (
+        await this.planSteps(em, { ids: steps.map((usage) => usage.stepId) })
+      ).map((target) => [target.step.id, target]),
+    );
+    const rows = await this.rowsByTag(em, [
+      base?.setup?.tag,
+      ...[...plans.values()].map((target) => topLayer(target.plan)?.tag),
+    ]);
+    const setupRow = base?.setup ? rows.get(base.setup.tag) : undefined;
     const result: GraderConfigBuildsDto = {
-      usesSetupImages: base?.usesSetupImages ?? false,
+      usesSetupImages: (base?.usesSetupImages ?? false) || plans.size > 0,
       setupImage: setupRow ? toSummary(setupRow) : null,
       steps: [],
     };
     for (const usage of steps) {
-      // A step may add its own build command, so every step is planned
-      const target = await this.planStep(em, usage.stepId);
-      if (!target?.plan.usesSetupImages) continue;
-      result.usesSetupImages = true;
-      const row = await this.rowByTag(em, topLayer(target.plan)?.tag);
+      const target = plans.get(usage.stepId);
+      if (!target) continue;
+      const top = topLayer(target.plan);
+      const row = top ? rows.get(top.tag) : undefined;
       result.steps.push({
         ...usage,
         hasGradingFile: !!target.step.gradingFileName,
@@ -285,9 +342,11 @@ export class GraderImageBuildsService {
     if (!step || !allowed) {
       throw new NotFoundException(`Step with id ${stepId} not found`);
     }
-    const target = await this.planStep(em, stepId);
+    const [target] = await this.planSteps(em, { ids: [stepId] });
     const top = target ? topLayer(target.plan) : null;
-    const row = await this.rowByTag(em, top?.tag);
+    const row = top
+      ? await em.findOne(GraderImageBuild, { tag: top.tag })
+      : null;
     return {
       graderConfigId: step.graderConfig?.id ?? null,
       buildCommand: step.buildCommand ?? null,
@@ -313,18 +372,9 @@ export class GraderImageBuildsService {
       const tag = safePlan(config, null)?.setup?.tag;
       if (tag) tags.add(tag);
     }
-    const steps = await em.execute<{ id: number }[]>(
-      `select st."id" from "step" st
-      join "grading_type" gt on gt."id" = st."grading_type_id"
-      join "assignment" a on a."id" = st."assignment_id"
-      join "course" c on c."id" = a."course_id"
-      where gt."type" = ? and c."teacher_id" = ?`,
-      [GradingTypeEnum.AUTOGRADE, user.id],
-    );
-    for (const { id } of steps) {
-      const target = await this.planStep(em, Number(id));
-      if (target?.plan.setup) tags.add(target.plan.setup.tag);
-      if (target?.plan.grader) tags.add(target.plan.grader.tag);
+    for (const target of await this.planSteps(em, { teacherId: user.id })) {
+      if (target.plan.setup) tags.add(target.plan.setup.tag);
+      if (target.plan.grader) tags.add(target.plan.grader.tag);
     }
     // Images earlier runs in their courses used, after the config or grader changed
     const used = await em.execute<{ tag: string }[]>(
@@ -376,16 +426,9 @@ export class GraderImageBuildsService {
       const tag = safePlan(config, null)?.setup?.tag;
       if (tag) tags.add(tag);
     }
-    const steps = await em.execute<{ id: number }[]>(
-      `select st."id" from "step" st
-      join "grading_type" gt on gt."id" = st."grading_type_id"
-      where gt."type" = ?`,
-      [GradingTypeEnum.AUTOGRADE],
-    );
-    for (const { id } of steps) {
-      const target = await this.planStep(em, Number(id));
-      if (target?.plan.setup) tags.add(target.plan.setup.tag);
-      if (target?.plan.grader) tags.add(target.plan.grader.tag);
+    for (const target of await this.planSteps(em, { all: true })) {
+      if (target.plan.setup) tags.add(target.plan.setup.tag);
+      if (target.plan.grader) tags.add(target.plan.grader.tag);
     }
     return tags;
   }

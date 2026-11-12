@@ -19,6 +19,12 @@ export class GraderImageBuildSummaryDto {
   status!: GraderImageBuildStatusEnum;
 
   @ApiProperty({ type: String, nullable: true }) error!: string | null;
+
+  @ApiProperty({
+    description:
+      'The failure came from the server, not the command, so it is tried again on the next run',
+  })
+  retryable!: boolean;
   @ApiProperty({ type: Number, nullable: true }) sizeBytes!: number | null;
 
   @ApiProperty({ type: String, format: 'date-time' }) queuedAt!: string;

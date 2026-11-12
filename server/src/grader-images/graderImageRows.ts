@@ -26,6 +26,10 @@ export function gradingFileSha256(fileName: string): Promise<string> {
  * The build row for a recipe, created (QUEUED) if there isn't one. A grader image's row
  * points at the most recent stored copy of its zip, so it can be rebuilt after the step
  * that first used it replaced its file.
+ *
+ * Writes go through a fork, so neither a lost insert race (the API and the worker can
+ * both create the same tag) nor an early flush touches the caller's unit of work, which
+ * may hold a grading run that is still being filled in.
  */
 export async function upsertBuildRow(
   em: EntityManager,
@@ -35,12 +39,15 @@ export async function upsertBuildRow(
   const existing = await em.findOne(GraderImageBuild, { tag: recipe.tag });
   if (existing) {
     if (zipFileName && existing.zipFileName !== zipFileName) {
+      await em
+        .fork()
+        .nativeUpdate(GraderImageBuild, { id: existing.id }, { zipFileName });
       existing.zipFileName = zipFileName;
-      await em.flush();
     }
     return existing;
   }
-  const row = em.create(GraderImageBuild, {
+  const fork = em.fork();
+  const row = fork.create(GraderImageBuild, {
     tag: recipe.tag,
     kind: recipe.kind,
     parentTag: recipe.parentTag,
@@ -50,12 +57,10 @@ export async function upsertBuildRow(
     status: GraderImageBuildStatusEnum.QUEUED,
   });
   try {
-    await em.persist(row).flush();
-    return row;
+    await fork.persist(row).flush();
   } catch (err) {
-    // Another request or the worker made it first
+    // Another request or the worker made it first; theirs is the row
     if (!(err instanceof UniqueConstraintViolationException)) throw err;
-    em.clear();
-    return em.findOneOrFail(GraderImageBuild, { tag: recipe.tag });
   }
+  return em.findOneOrFail(GraderImageBuild, { tag: recipe.tag });
 }

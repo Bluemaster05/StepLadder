@@ -9,4 +9,6 @@ export interface GradingJobData {
   runId?: number;
   // X-Request-Id of the API request that queued it, so the worker's logs link back to it
   requestId?: string;
+  // When the job first waited for its grader image to be built (ms since epoch)
+  imageWaitSince?: number;
 }

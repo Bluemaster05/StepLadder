@@ -4,6 +4,7 @@ import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderConfigDefaults';
 import { GraderImageKindEnum } from './enums/graderImageBuild.enum';
 import {
   GRADER_IMAGE_DIR,
+  IMAGE_HOME,
   isPlatformTag,
   planImages,
   topLayer,
@@ -51,11 +52,38 @@ describe('planImages', () => {
       zipSha256: null,
     });
     expect(plan.setup?.tag).toMatch(/^stepladder-setup:[0-9a-f]{16}$/);
+    const lines = plan.setup?.dockerfile.split('\n') ?? [];
+    expect(lines[0]).toBe(`FROM ${platformTag}`);
     // The newline stays inside the JSON string, so the Dockerfile keeps one RUN line
-    expect(plan.setup?.dockerfile).toBe(
-      `FROM ${platformTag}\nRUN ["bash","-e","-c","apt-get update\\napt-get install -y x"]\n`,
+    expect(lines).toContain(
+      'RUN ["bash","-e","-c","apt-get update\\napt-get install -y x"]',
     );
     expect(topLayer(plan)).toBe(plan.setup);
+  });
+
+  it('gives setup and build commands a home folder kept in the image', () => {
+    const plan = planImages(
+      config({
+        setupCommand: 'pip install --user x',
+        buildCommand: 'go mod download',
+      }),
+      ZIP_A,
+    );
+    for (const dockerfile of [
+      plan.setup?.dockerfile,
+      plan.grader?.dockerfile,
+    ]) {
+      // Runs override HOME with /tmp but keep these, so per-user installs are found offline
+      expect(dockerfile).toContain(`ENV HOME=${IMAGE_HOME}`);
+      expect(dockerfile).toContain(`PYTHONUSERBASE=${IMAGE_HOME}/.local`);
+      expect(dockerfile).toContain(`GOPATH=${IMAGE_HOME}/go`);
+      expect(dockerfile).toContain(`${IMAGE_HOME}/.local/bin:`);
+    }
+    // The grader user can write to it during the build command
+    const grader = plan.grader?.dockerfile ?? '';
+    expect(grader.indexOf(`chown -R 1000:1000 ${IMAGE_HOME}`)).toBeLessThan(
+      grader.indexOf('USER node'),
+    );
   });
 
   it('builds the grader on the setup image when there is one', () => {

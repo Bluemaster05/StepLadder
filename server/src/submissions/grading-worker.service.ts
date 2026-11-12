@@ -5,7 +5,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { Job, Worker } from 'bullmq';
+import { DelayedError, Job, Worker } from 'bullmq';
 import { GradingJobData } from './types/GradingJobData';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
@@ -42,6 +42,7 @@ import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum'
 import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
 import { createQueuedRun } from '../grading-runs/createQueuedRun';
 import {
+  getPlatformSettings,
   resolveConfigForStep,
   type ResolvedGraderConfig,
 } from '../grader-configs/graderConfigStore';
@@ -64,6 +65,10 @@ const MAX_REPORT_BYTES = 256 * 1024;
 // Grader output is parsed whole, so it must fit; anything bigger fails the run
 const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
+// A job whose grader image is still building checks again this often
+const IMAGE_WAIT_POLL_MS = 15_000;
+// Extra wait on top of the platform build limit before the run builds the image itself
+const IMAGE_WAIT_MARGIN_SECONDS = 600;
 
 /** What a run found out before it finished; saved on the GradingRun either way. */
 interface RunOutcome {
@@ -209,7 +214,7 @@ export class GradingWorker
     try {
       this.worker = new Worker<GradingJobData>(
         'grading',
-        async (job) =>
+        async (job, token) =>
           runWithLogContext(jobLogContext(job), async () => {
             const { type, content, instructorCodeName, submissionId } =
               job.data;
@@ -235,6 +240,13 @@ export class GradingWorker
               throw new StaleGradingJobError(
                 `Job does not match submission ${submissionId} (status ${submission.status}); skipping it`,
               );
+            }
+
+            // A setup or grader image that still needs building is built on the
+            // grader-images queue; this job waits for it rather than building it here,
+            // which would hold the only grading slot for the whole build
+            if (await this.waitForImage(em, job, submission, token)) {
+              throw new DelayedError();
             }
 
             const run = await this.startRun(em, job, submission);
@@ -418,6 +430,51 @@ export class GradingWorker
     if (this.worker) {
       await this.worker.close();
     }
+  }
+
+  /**
+   * True when the job was delayed to wait for its grader image. Gives up waiting (and lets
+   * the run build the image itself) after the platform's build limit plus a margin, so a
+   * lost build job can't hold a submission forever. Problems working this out are left to
+   * the run, which reports them.
+   */
+  private async waitForImage(
+    em: EntityManager,
+    job: Job<GradingJobData>,
+    submission: Submission,
+    token: string | undefined,
+  ): Promise<boolean> {
+    if (!token) return false;
+    let pending: boolean;
+    try {
+      const config = await resolveConfigForStep(
+        em,
+        submission.solution.step.id,
+      );
+      pending = await this.imageBuilder.isImagePending(
+        em,
+        config,
+        job.data.instructorCodeName,
+      );
+    } catch {
+      return false;
+    }
+    if (!pending) return false;
+
+    const waitingSince = job.data.imageWaitSince ?? Date.now();
+    const { maxBuildSeconds } = await getPlatformSettings(em);
+    const waitLimitMs = (maxBuildSeconds + IMAGE_WAIT_MARGIN_SECONDS) * 1000;
+    if (Date.now() - waitingSince > waitLimitMs) {
+      this.logger.warn(
+        `Submission ${submission.id} waited over ${Math.round(waitLimitMs / 1000)}s for its grader image; building it in the run`,
+      );
+      return false;
+    }
+    if (job.data.imageWaitSince === undefined) {
+      await job.updateData({ ...job.data, imageWaitSince: waitingSince });
+    }
+    await job.moveToDelayed(Date.now() + IMAGE_WAIT_POLL_MS, token);
+    return true;
   }
 
   /**

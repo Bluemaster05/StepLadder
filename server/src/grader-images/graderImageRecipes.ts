@@ -25,6 +25,21 @@ export const MAX_BUILD_ZIP_ENTRIES = 200_000;
 /** Bump to rebuild every setup and grader image (e.g. after changing the Dockerfiles). */
 const RECIPE_VERSION = 1;
 
+/**
+ * Home folder for setup and build commands, kept in the image. Runs set HOME=/tmp (a fresh,
+ * writable folder) but inherit these variables, so whatever a command installs per user
+ * (pip --user, go mod download, npm -g, cargo) is still found when grading, offline.
+ */
+export const IMAGE_HOME = '/opt/stepladder/home';
+const IMAGE_HOME_ENV = [
+  `ENV HOME=${IMAGE_HOME} \\`,
+  `    PYTHONUSERBASE=${IMAGE_HOME}/.local \\`,
+  `    GOPATH=${IMAGE_HOME}/go \\`,
+  `    NPM_CONFIG_PREFIX=${IMAGE_HOME}/.npm-global \\`,
+  `    CARGO_HOME=${IMAGE_HOME}/.cargo \\`,
+  `    PATH=${IMAGE_HOME}/.local/bin:${IMAGE_HOME}/.npm-global/bin:${IMAGE_HOME}/go/bin:${IMAGE_HOME}/.cargo/bin:$PATH`,
+];
+
 /** One image to build: what it's built FROM, its Dockerfile, and (grader images) its zip. */
 export interface LayerRecipe {
   kind: GraderImageKindEnum;
@@ -76,9 +91,14 @@ export function setupRecipe(
   platformTag: string,
   setupCommand: string,
 ): LayerRecipe {
-  const dockerfile = [`FROM ${platformTag}`, runLine(setupCommand), ''].join(
-    '\n',
-  );
+  const dockerfile = [
+    `FROM ${platformTag}`,
+    ...IMAGE_HOME_ENV,
+    // Root makes it; the grader user may add to it in a build command
+    `RUN mkdir -p ${IMAGE_HOME} && chown ${GRADER_UID}:${GRADER_GID} ${IMAGE_HOME}`,
+    runLine(setupCommand),
+    '',
+  ].join('\n');
   return {
     kind: GraderImageKindEnum.SETUP,
     tag: `stepladder-setup:${shortHash(String(RECIPE_VERSION), dockerfile)}`,
@@ -104,6 +124,9 @@ export function graderRecipe(
   };
   const dockerfile = [
     `FROM ${parentTag}`,
+    // Already set on a setup image; repeated so a grader image on the platform image has it
+    ...IMAGE_HOME_ENV,
+    `RUN mkdir -p ${IMAGE_HOME} && chown -R ${GRADER_UID}:${GRADER_GID} ${IMAGE_HOME}`,
     `COPY ${BUILD_ZIP_NAME} ${BUILD_EXTRACT_NAME} ${BUILD_FILES_DIR}/`,
     `RUN ${JSON.stringify([
       'python3',

@@ -8,6 +8,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
   MinLength,
@@ -290,24 +291,28 @@ export class UpdateGraderLimitsDto {
   @IsOptional()
   maxUploadMb?: number;
 
-  @ApiPropertyOptional({ example: 900 })
+  // Capped at a day: the worker's timer can't go past about 24 days, and no build should
+  @ApiPropertyOptional({ example: 900, minimum: 30, maximum: 86400 })
   @Type(() => Number)
   @IsInt()
   @Min(30)
+  @Max(86400)
   @IsOptional()
   maxBuildSeconds?: number;
 
-  @ApiPropertyOptional({ example: 2048 })
+  @ApiPropertyOptional({ example: 2048, minimum: 256, maximum: 65536 })
   @Type(() => Number)
   @IsInt()
   @Min(256)
+  @Max(65536)
   @IsOptional()
   maxBuildMemoryMb?: number;
 
-  @ApiPropertyOptional({ example: 4096 })
+  @ApiPropertyOptional({ example: 4096, minimum: 256, maximum: 262144 })
   @Type(() => Number)
   @IsInt()
   @Min(256)
+  @Max(262144)
   @IsOptional()
   maxImageMb?: number;
 }

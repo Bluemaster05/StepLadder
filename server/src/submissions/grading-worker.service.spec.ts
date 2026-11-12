@@ -2,7 +2,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { promises as fsp } from 'fs';
 import { gzipSync } from 'zlib';
-import type { Job } from 'bullmq';
+import { DelayedError, type Job } from 'bullmq';
 import { Logger } from '@nestjs/common';
 import type { EntityManager } from '@mikro-orm/postgresql';
 import {
@@ -47,7 +47,7 @@ import { createQueuedRun } from '../grading-runs/createQueuedRun';
 import { stub } from '../test-utils/stub';
 import type { GraderImageBuilder } from '../grader-images/graderImageBuilder';
 
-type Processor = (job: Job<GradingJobData>) => Promise<unknown>;
+type Processor = (job: Job<GradingJobData>, token?: string) => Promise<unknown>;
 type Listener = (...args: unknown[]) => void;
 
 const h = vi.hoisted(() => {
@@ -91,7 +91,15 @@ const h = vi.hoisted(() => {
   >(() =>
     Promise.resolve({ tag: 'platform:test', graderBaked: false, build: null }),
   );
-  return { FakeWorker, startContainer, warmGraderImages, imageForRun };
+  // No image is waiting to be built unless a test says so
+  const isImagePending = vi.fn(() => Promise.resolve(false));
+  return {
+    FakeWorker,
+    startContainer,
+    warmGraderImages,
+    imageForRun,
+    isImagePending,
+  };
 });
 
 vi.mock('bullmq', async (importOriginal) => ({
@@ -119,6 +127,7 @@ vi.mock('./prepareWorkspace', async (importOriginal) => ({
 vi.mock('./cleanupWorkspace', () => ({ cleanupWorkspace: vi.fn() }));
 vi.mock('../grader-configs/graderConfigStore', () => ({
   resolveConfigForStep: vi.fn(),
+  getPlatformSettings: vi.fn(() => Promise.resolve({ maxBuildSeconds: 900 })),
 }));
 vi.mock('../grading-runs/createQueuedRun', () => ({
   createQueuedRun: vi.fn(),
@@ -272,6 +281,7 @@ interface FakeJob {
   attemptsMade: number;
   opts: { attempts?: number };
   updateData: ReturnType<typeof vi.fn>;
+  moveToDelayed: ReturnType<typeof vi.fn>;
 }
 
 function makeJob(data: Partial<GradingJobData> = {}): FakeJob {
@@ -288,6 +298,7 @@ function makeJob(data: Partial<GradingJobData> = {}): FakeJob {
     attemptsMade: 0,
     opts: { attempts: 1 },
     updateData: vi.fn(async () => {}),
+    moveToDelayed: vi.fn(async () => {}),
   };
 }
 
@@ -407,7 +418,10 @@ describe('GradingWorker', () => {
       stub<EntityManager>(em),
       stub<StepCompletionService>(stepCompletion),
       stub<GradingQueueService>({ queue }),
-      stub<GraderImageBuilder>({ imageForRun: h.imageForRun }),
+      stub<GraderImageBuilder>({
+        imageForRun: h.imageForRun,
+        isImagePending: h.isImagePending,
+      }),
     );
   }
 
@@ -420,7 +434,7 @@ describe('GradingWorker', () => {
   function processor(): Processor {
     const fn = currentWorker().processor;
     if (typeof fn !== 'function') throw new Error('No processor');
-    return (job) => Promise.resolve(fn(job));
+    return (job, token) => Promise.resolve(fn(job, token));
   }
 
   function handler(event: string): Listener {
@@ -974,6 +988,44 @@ describe('GradingWorker', () => {
         );
         expect(cleanupWorkspace).toHaveBeenCalledWith(JOB_DIR);
       }
+
+      it('waits for a grader image that is still building instead of building it in the grading slot', async () => {
+        h.isImagePending.mockResolvedValueOnce(true);
+        const job = makeJob();
+
+        await expect(
+          processor()(asJob(job), 'lock-token'),
+        ).rejects.toBeInstanceOf(DelayedError);
+        expect(job.moveToDelayed).toHaveBeenCalledWith(
+          expect.any(Number),
+          'lock-token',
+        );
+        expect(job.updateData).toHaveBeenCalledTimes(1);
+        const [saved] = job.updateData.mock.calls[0] as [GradingJobData];
+        expect(saved).toEqual({
+          ...job.data,
+          imageWaitSince: saved.imageWaitSince,
+        });
+        expect(typeof saved.imageWaitSince).toBe('number');
+        // Nothing was started: the run and submission stay queued
+        expect(h.startContainer).not.toHaveBeenCalled();
+        expect(h.imageForRun).not.toHaveBeenCalled();
+        expect(submission.status).toBe(GradingStatusEnum.QUEUED);
+      });
+
+      it('builds the image in the run after waiting longer than the build limit', async () => {
+        h.isImagePending.mockResolvedValueOnce(true);
+        graderWrites({}, result({ exitCode: 1 }));
+        // Waiting since longer ago than 900 s plus the 600 s margin
+        const job = makeJob({ imageWaitSince: Date.now() - 1_600_000 });
+
+        await expect(processor()(asJob(job), 'lock-token')).rejects.toThrow(
+          'Grader exited with code 1',
+        );
+        expect(job.moveToDelayed).not.toHaveBeenCalled();
+        expect(h.imageForRun).toHaveBeenCalled();
+        expect(h.startContainer).toHaveBeenCalled();
+      });
 
       it('fails in the SETUP phase, before any container, when the grader image failed to build', async () => {
         const reason =

@@ -2570,6 +2570,8 @@ export interface components {
             kind: components["schemas"]["GraderImageKindEnum"];
             status: components["schemas"]["GraderImageBuildStatusEnum"];
             error: string | null;
+            /** @description The failure came from the server, not the command, so it is tried again on the next run */
+            retryable: boolean;
             sizeBytes: number | null;
             /** Format: date-time */
             queuedAt: string;
@@ -2693,6 +2695,8 @@ export interface components {
             kind: components["schemas"]["GraderImageKindEnum"];
             status: components["schemas"]["GraderImageBuildStatusEnum"];
             error: string | null;
+            /** @description The failure came from the server, not the command, so it is tried again on the next run */
+            retryable: boolean;
             sizeBytes: number | null;
             /** Format: date-time */
             queuedAt: string;

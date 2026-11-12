@@ -10,6 +10,7 @@ import {
   dockerStatusCode,
   ensurePlatformImage,
   imageExists,
+  inFlightBuild,
   isApprovedGraderImage,
   platformImageFor,
 } from '../submissions/graderImages';
@@ -30,14 +31,21 @@ import {
 import {
   BUILD_EXTRACT_NAME,
   BUILD_ZIP_NAME,
+  type ImagePlan,
   isPlatformTag,
+  type LayerRecipe,
   planImages,
 } from './graderImageRecipes';
 import { gradingFileSha256, upsertBuildRow } from './graderImageRows';
+import { GraderImageQueueService } from './graderImageQueue';
 
 const BYTES_PER_MB = 1024 * 1024;
 export const MAX_BUILD_LOG_CHARS = 256 * 1024;
 const MAX_ERROR_CHARS = 2000;
+/** A build that failed for a server reason (not the command) is tried again after this. */
+export const RETRY_FAILED_BUILD_AFTER_MS = 60_000;
+/** How often a running build's log is saved, so the build page can follow it. */
+const LOG_SAVE_INTERVAL_MS = 5_000;
 
 /** The image a grading run will use, and the build row that made it (if any). */
 export interface RunImageChoice extends RunImage {
@@ -48,11 +56,15 @@ export interface RunImageChoice extends RunImage {
 class BuildLog {
   private text = '';
   truncated = false;
+  changed = false;
 
   append(chunk: string) {
     const room = MAX_BUILD_LOG_CHARS - this.text.length;
     if (chunk.length > room) this.truncated = true;
-    if (room > 0) this.text += chunk.slice(0, room);
+    if (room > 0) {
+      this.text += chunk.slice(0, room);
+      this.changed = true;
+    }
   }
 
   toString() {
@@ -76,6 +88,27 @@ function messageOf(err: unknown): string {
 }
 
 /**
+ * A failure the teacher has to fix: a command exited non-zero, the image is too big, or the
+ * grading file is gone. Anything else (Docker unreachable, disk full) is the server's and is
+ * retried.
+ */
+class TeacherBuildError extends Error {}
+
+function unapprovedImage(image: string): GradingError {
+  return new GradingError(
+    `The grader image "${image}" is no longer approved; pick another image in the step's grader config`,
+  );
+}
+
+/** Whether a failed build is waiting out its retry delay rather than failed for good. */
+function retryDue(row: GraderImageBuild, now = Date.now()): boolean {
+  return (
+    row.retryable &&
+    (row.finishedAt?.getTime() ?? 0) <= now - RETRY_FAILED_BUILD_AFTER_MS
+  );
+}
+
+/**
  * Builds setup and grader images in the worker process (the only one with the Docker
  * socket) and records each build on its GraderImageBuild row. Grading runs and the
  * grader-images queue both come through here, so a tag is only ever built once at a time.
@@ -86,22 +119,21 @@ export class GraderImageBuilder {
   // Stored grading files never change (a new upload gets a new name), so hashes can be kept
   private readonly zipHashes = new Map<string, string>();
 
-  constructor(private readonly entityManager: EntityManager) {}
+  constructor(
+    private readonly entityManager: EntityManager,
+    private readonly queue: GraderImageQueueService,
+  ) {}
 
-  /**
-   * Which image a run uses, building any missing layer first. Throws a GradingError the
-   * student can read if a layer failed to build: the build isn't retried per submission,
-   * only when the teacher changes the config or the grader, or asks for a rebuild.
-   */
-  async imageForRun(
-    em: EntityManager,
+  /** The images a run needs. Throws a GradingError the student can read. */
+  private async planForRun(
     config: ResolvedGraderConfig,
     graderFileName: string,
-  ): Promise<RunImageChoice> {
-    const docker = getDocker();
-    const needsZip = !!config.buildCommand?.trim();
+  ): Promise<ImagePlan> {
+    if (!isApprovedGraderImage(config.image)) {
+      throw unapprovedImage(config.image);
+    }
     let zipSha: string | null = null;
-    if (needsZip) {
+    if (config.buildCommand?.trim()) {
       try {
         zipSha = await this.zipSha(graderFileName);
       } catch (err) {
@@ -111,45 +143,106 @@ export class GraderImageBuilder {
         );
       }
     }
-    const plan = planImages(config, zipSha);
+    return planImages(config, zipSha);
+  }
+
+  /** The build rows for a plan, parent first; empty for the plain platform image. */
+  private async rowsFor(
+    em: EntityManager,
+    plan: ImagePlan,
+    graderFileName: string,
+  ): Promise<GraderImageBuild[]> {
+    const layers = [plan.setup, plan.grader].filter(
+      (layer): layer is LayerRecipe => layer !== null,
+    );
+    const rows: GraderImageBuild[] = [];
+    for (const layer of layers) {
+      rows.push(
+        await upsertBuildRow(
+          em,
+          layer,
+          layer.kind === GraderImageKindEnum.GRADER ? graderFileName : null,
+        ),
+      );
+    }
+    return rows;
+  }
+
+  /**
+   * Whether a run should wait for its image instead of building it in the grading slot.
+   * When a layer still needs building this queues the build on the grader-images queue and
+   * returns true; the grading job is then delayed and checks again. A failed layer returns
+   * false, so the run goes on to fail with the reason.
+   */
+  async isImagePending(
+    em: EntityManager,
+    config: ResolvedGraderConfig,
+    graderFileName: string,
+  ): Promise<boolean> {
+    const plan = await this.planForRun(config, graderFileName);
+    if (!plan.usesSetupImages) return false;
+    const rows = await this.rowsFor(em, plan, graderFileName);
+    const docker = getDocker();
+    for (const row of rows) {
+      if (row.status === GraderImageBuildStatusEnum.READY) {
+        if (await imageExists(docker, row.tag)) continue;
+      } else if (
+        row.status === GraderImageBuildStatusEnum.FAILED &&
+        !retryDue(row)
+      ) {
+        return false;
+      }
+      // Missing, queued, building or due a retry: build it off the grading slot.
+      // The top layer's job builds the ones under it first.
+      await this.queue.enqueueBuild(rows[rows.length - 1].tag);
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Which image a run uses, building any missing layer first. Throws a GradingError the
+   * student can read if a layer failed to build. A command that failed isn't retried per
+   * submission, only when the teacher changes the config or grader or asks for a rebuild;
+   * a server-side failure is retried after a short wait.
+   */
+  async imageForRun(
+    em: EntityManager,
+    config: ResolvedGraderConfig,
+    graderFileName: string,
+  ): Promise<RunImageChoice> {
+    const plan = await this.planForRun(config, graderFileName);
     if (!plan.usesSetupImages) {
+      // Checked in planForRun too; repeated here to narrow the type
       if (!isApprovedGraderImage(config.image)) {
-        throw new GradingError(
-          `The grader image "${config.image}" is no longer approved; pick another image in the step's grader config`,
-        );
+        throw unapprovedImage(config.image);
       }
       const image = platformImageFor(config.image);
-      await ensurePlatformImage(docker, image);
+      await ensurePlatformImage(getDocker(), image);
       return { tag: image.tag, graderBaked: false, build: null };
     }
 
-    // Parent row first, so the grader row's parent can be found by tag
-    if (plan.setup) await upsertBuildRow(em, plan.setup, null);
-    const top = plan.grader ?? plan.setup;
-    if (!top) {
-      throw new GradingError("This step's grader image couldn't be planned");
-    }
-    const row = await upsertBuildRow(
-      em,
-      top,
-      top.kind === GraderImageKindEnum.GRADER ? graderFileName : null,
-    );
-
+    const rows = await this.rowsFor(em, plan, graderFileName);
+    const top = rows[rows.length - 1];
     let ready: GraderImageBuild;
     try {
-      ready = await this.ensure(em, row, false);
+      ready = await this.ensure(em, top, false);
     } catch (err) {
       if (err instanceof GraderImageFailedError) {
         throw new GradingError(
-          err.build.kind === GraderImageKindEnum.SETUP
-            ? "The grader's setup command failed when its image was built. Your teacher can see why on the grader config."
-            : "The grader's build command failed when its image was built. Your teacher can see why on the grader config.",
+          err.build.retryable
+            ? "The grader's image couldn't be built because of a problem on the server. Try submitting again in a few minutes."
+            : err.build.kind === GraderImageKindEnum.SETUP
+              ? "The grader's setup command failed when its image was built. Your teacher can see why on the grader config."
+              : "The grader's build command failed when its image was built. Your teacher can see why on the grader config.",
           { cause: new Error(err.build.error ?? 'Build failed') },
         );
       }
       throw err;
     }
-    ready.lastUsedAt = new Date();
+    // Every layer the run stands on counts as used, so pruning keeps them together
+    const now = new Date();
+    for (const row of rows) row.lastUsedAt = now;
     await em.flush();
     return {
       tag: ready.tag,
@@ -220,22 +313,28 @@ export class GraderImageBuilder {
     await this.ensureParent(em, row.parentTag);
     const docker = getDocker();
 
-    if (!force) {
+    if (force) {
+      // A rebuild from scratch waits for any normal build of this tag, then runs its own,
+      // so it isn't satisfied by the cached build it was meant to replace
+      await inFlightBuild(row.tag)?.catch(() => undefined);
+      await buildOnce(`${row.tag}#nocache`, () => this.build(row.id, true));
+    } else {
       if (await imageExists(docker, row.tag)) {
         if (row.status !== GraderImageBuildStatusEnum.READY) {
           // Built by a job whose row update was lost, or rebuilt by hand
           row.status = GraderImageBuildStatusEnum.READY;
           row.error = null;
+          row.retryable = false;
           await em.flush();
         }
         return row;
       }
-      if (row.status === GraderImageBuildStatusEnum.FAILED) {
+      if (row.status === GraderImageBuildStatusEnum.FAILED && !retryDue(row)) {
         throw new GraderImageFailedError(row);
       }
+      await buildOnce(row.tag, () => this.build(row.id, false));
     }
 
-    await buildOnce(row.tag, () => this.build(row.id, force));
     // The build may have run in another context (another run, or the queue)
     await em.refresh(row);
     if (row.status !== GraderImageBuildStatusEnum.READY) {
@@ -272,6 +371,7 @@ export class GraderImageBuilder {
     parent: GraderImageBuild,
   ) {
     row.status = GraderImageBuildStatusEnum.FAILED;
+    row.retryable = parent.retryable;
     row.error = `The setup image it builds on failed: ${parent.error ?? 'see its log'}`;
     row.finishedAt = new Date();
     await em.flush();
@@ -285,30 +385,50 @@ export class GraderImageBuilder {
     const limits = await getPlatformSettings(em);
     const docker = getDocker();
 
-    row.status = GraderImageBuildStatusEnum.BUILDING;
-    row.startedAt = new Date();
-    row.finishedAt = null;
-    row.error = null;
-    row.log = null;
-    row.logTruncated = false;
-    row.sizeBytes = null;
-    await em.flush();
-
     const log = new BuildLog();
     const controller = new AbortController();
     let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, limits.maxBuildSeconds * 1000);
-    const context = await fs.mkdtemp(path.join(os.tmpdir(), 'grader-build-'));
+    let timer: NodeJS.Timeout | undefined;
+    let logSaver: NodeJS.Timeout | undefined;
+    let context: string | undefined;
 
     try {
+      row.status = GraderImageBuildStatusEnum.BUILDING;
+      row.startedAt = new Date();
+      row.finishedAt = null;
+      row.error = null;
+      row.retryable = false;
+      row.log = null;
+      row.logTruncated = false;
+      row.sizeBytes = null;
+      await em.flush();
+
+      timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, limits.maxBuildSeconds * 1000);
+      // Save the log as it grows, so the build page can follow a long build
+      logSaver = setInterval(() => {
+        if (!log.changed) return;
+        log.changed = false;
+        void em
+          .fork()
+          .nativeUpdate(
+            GraderImageBuild,
+            { id: buildId, status: GraderImageBuildStatusEnum.BUILDING },
+            { log: log.toString(), logTruncated: log.truncated },
+          )
+          .catch(() => undefined);
+      }, LOG_SAVE_INTERVAL_MS);
+
+      context = await fs.mkdtemp(path.join(os.tmpdir(), 'grader-build-'));
       const files = ['Dockerfile'];
       await fs.writeFile(path.join(context, 'Dockerfile'), row.dockerfile);
       if (row.kind === GraderImageKindEnum.GRADER) {
         if (!row.zipFileName) {
-          throw new Error('No grading file is recorded for this image');
+          throw new TeacherBuildError(
+            'No grading file is recorded for this image; upload the grader again',
+          );
         }
         try {
           await fs.copyFile(
@@ -316,7 +436,7 @@ export class GraderImageBuilder {
             path.join(context, BUILD_ZIP_NAME),
           );
         } catch {
-          throw new Error(
+          throw new TeacherBuildError(
             'The grading file for this image is missing; upload the grader again',
           );
         }
@@ -346,8 +466,13 @@ export class GraderImageBuilder {
         docker.modem.followProgress(
           stream,
           (err: Error | null, output: unknown[]) => {
-            const failure = err?.message ?? buildError(output ?? []);
-            if (failure) reject(new Error(failure));
+            if (err) {
+              reject(err);
+              return;
+            }
+            // Docker reports a step that exited non-zero as an error event
+            const failed = buildError(output ?? []);
+            if (failed) reject(new TeacherBuildError(failed));
             else resolve();
           },
           (event: unknown) => {
@@ -366,7 +491,7 @@ export class GraderImageBuilder {
           .getImage(row.tag)
           .remove()
           .catch(() => {});
-        throw new Error(
+        throw new TeacherBuildError(
           `The image is ${Math.ceil(info.Size / BYTES_PER_MB)} MB, over the platform limit of ${limits.maxImageMb} MB`,
         );
       }
@@ -374,21 +499,31 @@ export class GraderImageBuilder {
       row.sizeBytes = info.Size;
     } catch (err) {
       row.status = GraderImageBuildStatusEnum.FAILED;
+      // A timeout or a refused command is the teacher's (or the limit's) to change;
+      // anything else came from the server and is tried again
+      row.retryable = !timedOut && !(err instanceof TeacherBuildError);
       row.error = (
         timedOut
           ? `The build took longer than ${limits.maxBuildSeconds} seconds (the platform limit)`
-          : messageOf(err)
+          : row.retryable
+            ? `The build couldn't finish because of a server problem (${messageOf(err)}). It will be tried again.`
+            : messageOf(err)
       ).slice(0, MAX_ERROR_CHARS);
-      if (!timedOut) {
+      if (row.retryable) {
+        this.logger.error(`Image build ${row.tag} failed`, stackOf(err));
+      } else if (!timedOut) {
         this.logger.warn(`Image build ${row.tag} failed: ${row.error}`);
       }
     } finally {
       clearTimeout(timer);
-      await fs
-        .rm(context, { recursive: true, force: true })
-        .catch((err: unknown) =>
-          this.logger.warn('Could not remove a build context', stackOf(err)),
-        );
+      clearInterval(logSaver);
+      if (context) {
+        await fs
+          .rm(context, { recursive: true, force: true })
+          .catch((err: unknown) =>
+            this.logger.warn('Could not remove a build context', stackOf(err)),
+          );
+      }
       row.log = log.toString();
       row.logTruncated = log.truncated;
       row.finishedAt = new Date();
@@ -406,7 +541,7 @@ export class GraderImageBuilder {
   }
 }
 
-/** A layer's latest build failed (and isn't being retried). */
+/** A layer's latest build failed (and isn't due a retry). */
 export class GraderImageFailedError extends Error {
   constructor(readonly build: GraderImageBuild) {
     super(

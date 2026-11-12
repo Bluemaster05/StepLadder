@@ -108,6 +108,11 @@ export function buildOnce(
   return running;
 }
 
+/** The build of this tag running in this process, if any. */
+export function inFlightBuild(tag: string): Promise<void> | undefined {
+  return builds.get(tag);
+}
+
 /** Whether the image is in the local image store. */
 export async function imageExists(
   docker: Docker,

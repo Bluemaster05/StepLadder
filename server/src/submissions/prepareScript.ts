@@ -89,10 +89,15 @@ max_mb = args["maxUnzippedBytes"] // (1024 * 1024)
 ${ZIP_HELPERS}
 
 def tree_size(root):
+    # What the files take up in the in-memory workspace: tmpfs stores each one in whole
+    # pages, so many small files (node_modules) use far more than their byte sizes
+    page = 4096
     total = 0
-    for directory, _subdirs, files in os.walk(root):
+    for directory, subdirs, files in os.walk(root):
+        total += page * len(subdirs)
         for name in files:
-            total += os.lstat(os.path.join(directory, name)).st_size
+            size = os.lstat(os.path.join(directory, name)).st_size
+            total += max(page, (size + page - 1) // page * page)
     return total
 
 
