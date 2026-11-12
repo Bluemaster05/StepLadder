@@ -14,23 +14,42 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { NetworkAccessEnum } from '../enums/networkAccess.enum';
-import { APPROVED_GRADER_IMAGES } from '../graderConfigDefaults';
+import {
+  APPROVED_GRADER_IMAGES,
+  GRADER_CONFIG_EXPORT_FORMAT,
+  GRADER_CONFIG_EXPORT_VERSION,
+  MAX_COMMAND_LENGTH,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_NAME_LENGTH,
+  MAX_NOTES_LENGTH,
+  MAX_PATH_LENGTH,
+  MAX_SETUP_COMMAND_LENGTH,
+  MAX_TEXT_ANSWER_FILE_NAME_LENGTH,
+  MIN_MEMORY_MB,
+  MIN_TIMEOUT_SECONDS,
+  NetworkAccessEnum,
+} from '@stepladder/grading-core';
 
-export const MAX_SETUP_COMMAND_LENGTH = 4000;
-export const MAX_NOTES_LENGTH = 10000;
+// The decorators below document the API and catch bad fields early; the grading core's
+// validateGraderConfig holds every rule, and the service runs it before saving.
+export {
+  GRADER_CONFIG_EXPORT_FORMAT,
+  GRADER_CONFIG_EXPORT_VERSION,
+  MAX_NOTES_LENGTH,
+  MAX_SETUP_COMMAND_LENGTH,
+};
 
 /** Everything a teacher sets on a grader config. Paths are relative to /workspace. */
 export class CreateGraderConfigDto {
   @ApiProperty({ example: 'Node tests, 5 minutes' })
   @IsString()
   @MinLength(1)
-  @MaxLength(80)
+  @MaxLength(MAX_NAME_LENGTH)
   name!: string;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsString()
-  @MaxLength(500)
+  @MaxLength(MAX_DESCRIPTION_LENGTH)
   @IsOptional()
   description?: string | null;
 
@@ -68,7 +87,7 @@ export class CreateGraderConfigDto {
   })
   @Type(() => Number)
   @IsInt()
-  @Min(1)
+  @Min(MIN_TIMEOUT_SECONDS)
   timeoutSeconds!: number;
 
   @ApiProperty({
@@ -77,7 +96,7 @@ export class CreateGraderConfigDto {
   })
   @Type(() => Number)
   @IsInt()
-  @Min(64)
+  @Min(MIN_MEMORY_MB)
   memoryMb!: number;
 
   @ApiProperty({
@@ -85,7 +104,7 @@ export class CreateGraderConfigDto {
     example: 'teachers/assignment.json',
   })
   @IsString()
-  @MaxLength(200)
+  @MaxLength(MAX_PATH_LENGTH)
   inputFilePath!: string;
 
   @ApiProperty({
@@ -93,7 +112,7 @@ export class CreateGraderConfigDto {
     example: 'out/out.json',
   })
   @IsString()
-  @MaxLength(200)
+  @MaxLength(MAX_PATH_LENGTH)
   outputFilePath!: string;
 
   @ApiPropertyOptional({
@@ -104,7 +123,7 @@ export class CreateGraderConfigDto {
     example: 'out/report.txt',
   })
   @IsString()
-  @MaxLength(200)
+  @MaxLength(MAX_PATH_LENGTH)
   @IsOptional()
   reportFilePath?: string | null;
 
@@ -113,7 +132,7 @@ export class CreateGraderConfigDto {
     example: 'student',
   })
   @IsString()
-  @MaxLength(200)
+  @MaxLength(MAX_PATH_LENGTH)
   studentDir!: string;
 
   @ApiProperty({
@@ -121,7 +140,7 @@ export class CreateGraderConfigDto {
     example: 'teachers',
   })
   @IsString()
-  @MaxLength(200)
+  @MaxLength(MAX_PATH_LENGTH)
   graderDir!: string;
 
   @ApiProperty({
@@ -130,7 +149,7 @@ export class CreateGraderConfigDto {
     example: 'answer.txt',
   })
   @IsString()
-  @MaxLength(100)
+  @MaxLength(MAX_TEXT_ANSWER_FILE_NAME_LENGTH)
   textAnswerFileName!: string;
 
   @ApiPropertyOptional({
@@ -151,7 +170,7 @@ export class CreateGraderConfigDto {
   })
   @IsString()
   @MinLength(1)
-  @MaxLength(500)
+  @MaxLength(MAX_COMMAND_LENGTH)
   command!: string;
 
   @ApiProperty({
@@ -159,7 +178,7 @@ export class CreateGraderConfigDto {
     example: '.',
   })
   @IsString()
-  @MaxLength(200)
+  @MaxLength(MAX_PATH_LENGTH)
   workingDir!: string;
 
   @ApiProperty({
@@ -316,9 +335,6 @@ export class UpdateGraderLimitsDto {
   @IsOptional()
   maxImageMb?: number;
 }
-
-export const GRADER_CONFIG_EXPORT_FORMAT = 'stepladder-grader-config';
-export const GRADER_CONFIG_EXPORT_VERSION = 1;
 
 /**
  * A grader config as a JSON file, so a teacher can keep it with their grader's source and

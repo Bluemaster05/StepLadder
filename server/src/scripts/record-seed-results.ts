@@ -6,8 +6,7 @@
  *   yarn seed:record              record everything
  *   yarn seed:record http-api     only recordings whose key contains "http-api"
  *
- * Mirrors GradingWorker's steps (prepare, run, read the report, activity log and
- * out.json) and its error messages, so the seed shows what a live run would.
+ * Grades with the same gradeRun as GradingWorker, so the seed shows what a live run would.
  */
 import 'dotenv/config';
 import { promises as fs } from 'fs';
@@ -18,24 +17,12 @@ import {
   DEFAULT_PLATFORM_LIMITS,
 } from '../grader-configs/graderConfigDefaults';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
-import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum';
 import {
-  ActivityStatusEnum,
-  diffSnapshots,
-  parseActivityLogFile,
-  type WorkspaceSnapshot,
-} from '../submissions/activityLog';
-import { cleanupWorkspace } from '../submissions/cleanupWorkspace';
-import { GradingContainer } from '../submissions/dockerRunner';
-import {
+  getJobDir,
+  gradeRun,
   GradingError,
-  toGradingErrorReason,
-} from '../submissions/gradingError';
-import {
-  type JobFiles,
-  prepareWorkspace,
-} from '../submissions/prepareWorkspace';
-import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+  type StudentAnswer,
+} from '@stepladder/grading-core';
 import {
   buildCaseUpload,
   buildGraderZip,
@@ -53,10 +40,6 @@ import {
 
 // Graders score out of this; the seeder rescales to each step's points
 const RECORD_POINTS = 100;
-// Same caps as GradingWorker
-const MAX_RAW_OUTPUT_CHARS = 64 * 1024;
-const MAX_REPORT_BYTES = 256 * 1024;
-const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 
 function configFor(grader: GraderId): ResolvedGraderConfig {
   const key = GRADERS[grader].config;
@@ -84,17 +67,6 @@ function slug(key: string): string {
   return key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '');
 }
 
-function detailOf(err: unknown): string {
-  if (err instanceof GradingError) {
-    const cause: unknown = err.cause;
-    if (cause instanceof Error) {
-      return `${err.message}\nCaused by: ${cause.message}`;
-    }
-    return err.message;
-  }
-  return err instanceof Error ? (err.stack ?? err.message) : String(err);
-}
-
 async function record(
   index: number,
   grader: GraderId,
@@ -105,213 +77,112 @@ async function record(
   const config = configFor(grader);
   const upload = await buildCaseUpload(caseId);
 
-  const graderFileName = `record-${slug(grader)}.zip`;
-  await fs.writeFile(
-    path.join(storageRoot, 'gradingfiles', graderFileName),
-    await buildGraderZip(grader),
-  );
-  let type = SubmissionTypeEnum.PlainText;
-  let content = '';
+  const graderZip = path.join(storageRoot, `record-${slug(grader)}.zip`);
+  await fs.writeFile(graderZip, await buildGraderZip(grader));
+  let answer: StudentAnswer;
   if ('zip' in upload) {
-    type = SubmissionTypeEnum.FileUpload;
-    content = `record-${slug(caseId)}.zip`;
-    await fs.writeFile(
-      path.join(storageRoot, 'submissions', content),
-      upload.zip,
-    );
+    const zipPath = path.join(storageRoot, `record-${slug(caseId)}.zip`);
+    await fs.writeFile(zipPath, upload.zip);
+    answer = { kind: 'zip', zipPath };
   } else {
-    content = upload.text;
+    answer = { kind: 'text', text: upload.text };
   }
 
+  const started = Date.now();
+  const graded = await gradeRun({
+    config,
+    graderZip,
+    answer,
+    totalPoints: RECORD_POINTS,
+    // Job folders are named after this; keep clear of real submission ids
+    jobDir: getJobDir(900_000 + index),
+    activityLogPath: path.join(RECORDED_ACTIVITY_DIR, `${slug(key)}.log.gz`),
+    label: key,
+  });
+  const outcome = graded.outcome;
   const run: RecordedRun = {
     grader,
     case: caseId,
     fixtureHash: await fixtureHash(grader, caseId),
-    durationMs: 0,
-    phase: GradingRunPhaseEnum.PREPARE,
+    durationMs: Date.now() - started,
+    phase: outcome.phase ?? null,
     errorReason: null,
     errorDetail: null,
-    exitCode: null,
-    timedOut: false,
-    stdout: null,
-    stderr: null,
-    stdoutTruncated: false,
-    stderrTruncated: false,
-    report: null,
-    reportTruncated: false,
-    rawOutput: null,
+    exitCode: outcome.exitCode ?? null,
+    timedOut: outcome.timedOut ?? false,
+    stdout: outcome.stdout ?? null,
+    stderr: outcome.stderr ?? null,
+    stdoutTruncated: outcome.stdoutTruncated ?? false,
+    stderrTruncated: outcome.stderrTruncated ?? false,
+    report: outcome.report ?? null,
+    reportTruncated: outcome.reportTruncated ?? false,
+    rawOutput: outcome.rawOutput ?? null,
     result: null,
-    activity: null,
+    activity: outcome.activity
+      ? {
+          status: outcome.activity.status,
+          fileName: outcome.activity.fileName ?? null,
+          bytes: outcome.activity.bytes ?? null,
+          summary: outcome.activity.summary ?? null,
+        }
+      : null,
   };
 
-  const started = Date.now();
-  let container: GradingContainer | undefined;
-  let jobDir: string | undefined;
-  try {
-    let files: JobFiles;
-    try {
-      files = await prepareWorkspace({
-        // Job folders are named after this; keep clear of real submission ids
-        submissionId: 900_000 + index,
-        type,
-        content,
-        graderFileName,
-        totalPoints: RECORD_POINTS,
-        config,
-      });
-      jobDir = files.jobDir;
-    } catch (err) {
-      throw new GradingError(
-        'Could not prepare the grading workspace (the submission or grading file is missing or unreadable)',
-        { cause: err },
-      );
-    }
-
-    container = await GradingContainer.start(files, config);
-    await container.prepare();
-
-    run.phase = GradingRunPhaseEnum.RUN;
-    let before: WorkspaceSnapshot | null = null;
-    if (config.recordActivity) {
-      before = await container.snapshotWorkspace().catch(() => null);
-      run.activity = {
-        status: ActivityStatusEnum.FAILED,
-        fileName: null,
-        bytes: null,
-        summary: null,
-      };
-    }
-    const result = await container.run();
-    Object.assign(run, {
-      exitCode: result.exitCode,
-      timedOut: result.timedOut,
-      stdout: result.stdout,
-      stderr: result.stderr,
-      stdoutTruncated: result.stdoutTruncated,
-      stderrTruncated: result.stderrTruncated,
-    });
-
-    if (config.reportFilePath) {
-      const report = await container
-        .readFile(config.reportFilePath, MAX_REPORT_BYTES)
-        .catch(() => null);
-      if (report) {
-        run.report = report.content.toString('utf8');
-        run.reportTruncated = report.truncated;
-      }
-    }
-
-    if (config.recordActivity) {
-      if (result.hostKilled) {
-        run.activity = {
-          status: ActivityStatusEnum.LOST,
-          fileName: null,
-          bytes: null,
-          summary: null,
-        };
-      } else {
-        const fileName = `${slug(key)}.log.gz`;
-        const destination = path.join(RECORDED_ACTIVITY_DIR, fileName);
-        const after = await container.snapshotWorkspace();
-        const saved = await container.saveActivityLog(destination);
-        if (saved.status === ActivityStatusEnum.FAILED) {
-          await fs.rm(destination, { force: true });
-        } else {
-          const parser = await parseActivityLogFile(destination);
-          const changes = before && after ? diffSnapshots(before, after) : [];
-          const incomplete =
-            !before || !after || before.truncated || after.truncated;
-          run.activity = {
-            status: saved.status,
-            fileName,
-            bytes: saved.bytes,
-            summary: parser.summary(changes, config.graderDir, incomplete),
-          };
-        }
-      }
-    }
-
-    if (result.timedOut) {
-      throw new GradingError(
-        `Grading timed out after ${config.timeoutSeconds} seconds`,
-      );
-    }
-    if (result.exitCode !== 0) {
-      throw new GradingError(`Grader exited with code ${result.exitCode}`);
-    }
-
-    run.phase = GradingRunPhaseEnum.READ_OUTPUT;
-    const outputName = config.outputFilePath;
-    const file = await container.readFile(outputName, MAX_OUTPUT_BYTES);
-    if (!file) {
-      throw new GradingError(`Grader did not write ${outputName}`);
-    }
-    const raw = file.content.toString('utf8');
-    run.rawOutput = raw.slice(0, MAX_RAW_OUTPUT_CHARS);
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch (err) {
-      throw new GradingError(`Grader output ${outputName} is not valid JSON`, {
-        cause: err,
-      });
-    }
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      !('score' in parsed) ||
-      !('feedbackHtml' in parsed) ||
-      typeof parsed.score !== 'number' ||
-      parsed.score < 0 ||
-      typeof parsed.feedbackHtml !== 'string'
-    ) {
-      throw new GradingError(
-        'Grader output must be {"score": <non-negative number>, "feedbackHtml": <string>}',
-      );
-    }
-    // The seed graders also report what the score is out of, for rescaling
-    const breakdown =
-      'breakdown' in parsed &&
-      typeof parsed.breakdown === 'object' &&
-      parsed.breakdown !== null
-        ? (parsed.breakdown as { earned?: unknown; possible?: unknown })
-        : {};
-    if (
-      typeof breakdown.earned !== 'number' ||
-      typeof breakdown.possible !== 'number'
-    ) {
-      throw new Error(
-        `${key}: seed graders must write breakdown: { earned, possible } to out.json`,
-      );
-    }
-    run.phase = null;
-    run.result = {
-      earned: breakdown.earned,
-      possible: breakdown.possible,
-      feedbackHtml: parsed.feedbackHtml,
-    };
-  } catch (err) {
-    if (!(err instanceof GradingError)) {
+  if (!graded.ok) {
+    if (!(graded.error instanceof GradingError)) {
       // A problem with this script or Docker, not a grading result worth seeding
-      if (err instanceof Error && err.message.startsWith(key)) throw err;
-      console.error(`  unexpected error for ${key}:`, err);
+      console.error(`  unexpected error for ${key}:`, graded.error);
     }
-    run.errorReason = toGradingErrorReason(err);
-    run.errorDetail = detailOf(err);
-  } finally {
-    await container?.remove();
-    if (jobDir) await cleanupWorkspace(jobDir);
-    run.durationMs = Date.now() - started;
+    run.errorReason = graded.reason;
+    run.errorDetail = graded.detail;
+    return run;
   }
+
+  // The seed graders also report what the score is out of, for rescaling
+  const breakdown = breakdownOf(outcome.rawOutput);
+  if (!breakdown) {
+    throw new Error(
+      `${key}: seed graders must write breakdown: { earned, possible } to out.json`,
+    );
+  }
+  run.result = { ...breakdown, feedbackHtml: graded.rawFeedbackHtml };
   return run;
+}
+
+/** The { earned, possible } a seed grader writes next to its score. */
+function breakdownOf(
+  rawOutput: string | null | undefined,
+): { earned: number; possible: number } | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawOutput ?? '');
+  } catch {
+    return null;
+  }
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !('breakdown' in parsed) ||
+    typeof parsed.breakdown !== 'object' ||
+    parsed.breakdown === null
+  ) {
+    return null;
+  }
+  const { breakdown } = parsed;
+  if (
+    !('earned' in breakdown) ||
+    !('possible' in breakdown) ||
+    typeof breakdown.earned !== 'number' ||
+    typeof breakdown.possible !== 'number'
+  ) {
+    return null;
+  }
+  return { earned: breakdown.earned, possible: breakdown.possible };
 }
 
 async function main() {
   const filter = process.argv[2];
   const storageRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'seed-record-'));
-  process.env.STORAGE_DIR = storageRoot;
-  await fs.mkdir(path.join(storageRoot, 'gradingfiles'), { recursive: true });
-  await fs.mkdir(path.join(storageRoot, 'submissions'), { recursive: true });
   await fs.mkdir(RECORDED_ACTIVITY_DIR, { recursive: true });
 
   let results: RecordedResults = {};

@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { GradingWorkerModule } from './grading-worker.module';
 import { DbLogger } from './logging/dbLogger';
 import { LogSourceEnum } from './logging/enums/logSource.enum';
+import { useNestLoggerForGradingCore } from './logging/gradingCoreLogger';
 
 /**
  * Grading worker process. Runs autograde jobs from the Redis queue that the API fills,
@@ -10,6 +11,8 @@ import { LogSourceEnum } from './logging/enums/logSource.enum';
  * this process needs access to the Docker socket.
  */
 async function bootstrap() {
+  // Before the app starts, so the grading core's startup lines are buffered with Nest's
+  useNestLoggerForGradingCore();
   const app = await NestFactory.createApplicationContext(GradingWorkerModule, {
     bufferLogs: true,
   });

@@ -1,0 +1,20 @@
+{
+  "name": "stepladder",
+  "private": true,
+  "packageManager": "yarn@4.12.0",
+  "workspaces": [
+    "client",
+    "server",
+    "desktop",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:core": "yarn workspace @stepladder/grading-core build",
+    "dev:server": "yarn build:core && concurrently -k -n core,api \"yarn workspace @stepladder/grading-core dev\" \"yarn workspace web-services-project start:dev\"",
+    "dev:worker": "yarn build:core && concurrently -k -n core,worker \"yarn workspace @stepladder/grading-core dev\" \"yarn workspace web-services-project start:worker:dev\"",
+    "test": "yarn workspace @stepladder/grading-core test:run && yarn workspace web-services-project test:run"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

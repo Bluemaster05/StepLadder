@@ -1,0 +1,606 @@
+import Docker from 'dockerode';
+import { getLogger } from '../util/logger';
+import { stackOf } from '../util/stackOf';
+import * as os from 'os';
+import { createWriteStream, type WriteStream } from 'fs';
+import { Writable } from 'stream';
+import type { ResolvedGraderConfig } from '../config/resolvedConfig';
+import { NetworkAccessEnum } from '../config/networkAccess';
+import { APPROVED_GRADER_IMAGES } from '../config/defaults';
+import {
+  ensurePlatformImage,
+  isApprovedGraderImage,
+  platformImageFor,
+} from '../images/platformImages';
+import {
+  CONTAINER_GRADER_ZIP,
+  CONTAINER_JOB_INPUT,
+  CONTAINER_STUDENT_ZIP,
+  CONTAINER_WORKSPACE,
+  containerWorkspacePath,
+  type JobFiles,
+  prepareScriptArgs,
+} from './prepareWorkspace';
+import { PREPARE_SCRIPT } from './prepareScript';
+import { GRADER_IMAGE_DIR } from '../images/recipes';
+import { GradingError } from './gradingError';
+import {
+  ActivityStatusEnum,
+  MAX_SNAPSHOT_ENTRIES,
+  parseSnapshot,
+  SNAPSHOT_SCRIPT,
+  traceSet,
+  type WorkspaceSnapshot,
+} from './activityLog';
+
+const logger = getLogger('DockerRunner');
+const isWindows = os.platform() === 'win32';
+
+const docker = isWindows
+  ? new Docker()
+  : new Docker({ socketPath: '/var/run/docker.sock' });
+
+/** The Docker client grading uses; image builds share it. */
+export function getDocker(): Docker {
+  return docker;
+}
+
+/** The image a run uses, when it isn't simply the config's platform image. */
+export interface RunImage {
+  tag: string;
+  /** The grader zip is already unpacked (and built) in the image, at GRADER_IMAGE_DIR. */
+  graderBaked: boolean;
+}
+
+// Keep at most this much of each of stdout and stderr per run
+const MAX_STREAM_BYTES = 256 * 1024;
+// After the grader stops, wait this long for its last output to arrive
+const LOG_DRAIN_MS = 2000;
+// Unpacking the zips gets its own time limit, on top of the grader's
+export const PREPARE_TIMEOUT_SECONDS = 120;
+// A zip with more entries than this is refused before anything is unpacked
+export const MAX_ZIP_ENTRIES = 20_000;
+// Extra time before the host gives up on a grader that ignored its own timeout
+const TIMEOUT_GRACE_SECONDS = 15;
+const BYTES_PER_MB = 1024 * 1024;
+// Exit codes from coreutils timeout: timed out, or killed after ignoring the signal
+const TIMEOUT_EXIT_CODE = 124;
+const KILLED_EXIT_CODE = 137;
+/** The grader command runs as this user (node in the Node images), never as root. */
+export const GRADER_UID = 1000;
+export const GRADER_GID = 1000;
+// Same user by name, for strace -u; every approved image has it
+const GRADER_USER = 'node';
+
+// Activity logs are written to a root-only in-memory folder the grader can't touch
+const AUDIT_DIR = '/audit';
+const AUDIT_LOG = `${AUDIT_DIR}/activity.log`;
+export const MAX_ACTIVITY_LOG_MB = 64;
+// The gzipped copy kept in storage
+export const MAX_SAVED_ACTIVITY_LOG_BYTES = 20 * 1024 * 1024;
+
+/** Collects a stream's output, keeping only the first `limit` bytes. */
+export class CappedOutput extends Writable {
+  private readonly chunks: Buffer[] = [];
+  private size = 0;
+  truncated = false;
+
+  constructor(private readonly limit = MAX_STREAM_BYTES) {
+    super();
+  }
+
+  _write(
+    chunk: Buffer,
+    _encoding: BufferEncoding,
+    callback: (error?: Error | null) => void,
+  ) {
+    const room = this.limit - this.size;
+    if (chunk.length > room) {
+      this.truncated = true;
+    }
+    if (room > 0) {
+      const part = chunk.length > room ? chunk.subarray(0, room) : chunk;
+      this.chunks.push(part);
+      this.size += part.length;
+    }
+    callback();
+  }
+
+  buffer(): Buffer {
+    return Buffer.concat(this.chunks);
+  }
+
+  text(): string {
+    return this.buffer().toString('utf8');
+  }
+}
+
+export interface ContainerResult {
+  // null when the run timed out and the container was killed
+  exitCode: number | null;
+  timedOut: boolean;
+  stdout: string;
+  stderr: string;
+  stdoutTruncated: boolean;
+  stderrTruncated: boolean;
+  // The host killed the container, so nothing more can be read from it
+  hostKilled: boolean;
+}
+
+export interface SavedActivityLog {
+  status: ActivityStatusEnum;
+  // Bytes written to the destination (gzipped)
+  bytes: number;
+}
+
+/** Writes a stream to a file, stopping after `limit` bytes. */
+class CappedFileOutput extends Writable {
+  private size = 0;
+  truncated = false;
+  // A failed open or write (e.g. a full disk); later writes are dropped
+  fileError: Error | null = null;
+
+  constructor(
+    private readonly file: WriteStream,
+    private readonly limit: number,
+  ) {
+    super();
+    // Without a listener a file error would crash the worker
+    file.on('error', (err) => {
+      this.fileError ??= err;
+    });
+  }
+
+  get bytes() {
+    return this.size;
+  }
+
+  _write(
+    chunk: Buffer,
+    _encoding: BufferEncoding,
+    callback: (error?: Error | null) => void,
+  ) {
+    const room = this.limit - this.size;
+    if (chunk.length > room) {
+      this.truncated = true;
+    }
+    if (room <= 0 || this.fileError) {
+      callback();
+      return;
+    }
+    const part = chunk.length > room ? chunk.subarray(0, room) : chunk;
+    this.size += part.length;
+    // Errors are kept in fileError rather than failing the stream feeding this
+    this.file.write(part, () => callback());
+  }
+
+  _final(callback: (error?: Error | null) => void) {
+    if (this.fileError) {
+      this.file.destroy();
+      callback();
+      return;
+    }
+    // end's callback also runs on an error, so finish whichever comes first, once
+    let done = false;
+    const finish = () => {
+      if (!done) {
+        done = true;
+        callback();
+      }
+    };
+    this.file.once('error', finish);
+    this.file.end(finish);
+  }
+}
+
+export interface ContainerFile {
+  content: Buffer;
+  truncated: boolean;
+}
+
+const NETWORK_MODES: Record<NetworkAccessEnum, string> = {
+  [NetworkAccessEnum.NONE]: 'none',
+  [NetworkAccessEnum.FULL]: 'bridge',
+};
+
+interface ExecResult {
+  exitCode: number | null;
+  // The host gave up waiting and killed the container
+  killed: boolean;
+}
+
+/**
+ * A throwaway container for one grading run, set up as the step's grader config says.
+ *
+ * Nothing in it can write to the host: the root filesystem is read-only, the job's inputs
+ * and zips are mounted read-only, and the only writable places (/workspace and /tmp) are
+ * in-memory folders capped at the config's memory limit. The zips are unpacked in there
+ * (prepare), the grader runs (run), and the worker reads results back out (readFile).
+ */
+export class GradingContainer {
+  private constructor(
+    private readonly container: Docker.Container,
+    private readonly files: JobFiles,
+    private readonly config: ResolvedGraderConfig,
+    private readonly graderBaked = false,
+  ) {}
+
+  /**
+   * `runImage` is a setup or grader image the caller already made sure exists; without
+   * it the run uses the config's platform image, built here if missing.
+   */
+  static async start(
+    files: JobFiles,
+    config: ResolvedGraderConfig,
+    runImage?: RunImage,
+  ): Promise<GradingContainer> {
+    // Configs are checked when saved, but the approved list can shrink afterwards
+    if (!isApprovedGraderImage(config.image)) {
+      throw new GradingError(
+        `The grader image "${config.image}" is no longer approved; pick another image in the step's grader config`,
+      );
+    }
+    let imageTag: string;
+    if (runImage) {
+      imageTag = runImage.tag;
+    } else {
+      const image = platformImageFor(config.image);
+      await ensurePlatformImage(docker, image);
+      imageTag = image.tag;
+    }
+    const graderBaked = runImage?.graderBaked ?? false;
+
+    const binds = [`${files.jobDir}:${CONTAINER_JOB_INPUT}:ro`];
+    // A grader image already holds the grader, so its zip isn't needed
+    if (!graderBaked) {
+      binds.push(`${files.graderZip}:${CONTAINER_GRADER_ZIP}:ro`);
+    }
+    if (files.studentZip) {
+      binds.push(`${files.studentZip}:${CONTAINER_STUDENT_ZIP}:ro`);
+    }
+    // In-memory, so it also counts against the memory limit
+    const scratch = `rw,exec,nosuid,size=${config.memoryMb}m,mode=1777`;
+    const tmpfs: Record<string, string> = {
+      [CONTAINER_WORKSPACE]: scratch,
+      '/tmp': scratch,
+    };
+    // Only root's platform steps hold these; the grader runs as uid 1000 with none.
+    // CHOWN hands the workspace to the grader; DAC_OVERRIDE lets root still read results
+    // and list the workspace after the grader locks files with chmod. Root strace (traced
+    // runs only) also needs the rest to start and follow the grader as another user.
+    const capabilities = ['CHOWN', 'DAC_OVERRIDE'];
+    if (config.recordActivity) {
+      tmpfs[AUDIT_DIR] =
+        `rw,noexec,nosuid,size=${MAX_ACTIVITY_LOG_MB}m,mode=0700`;
+      capabilities.push('SETUID', 'SETGID', 'SYS_PTRACE');
+    }
+    // The container only idles; the work happens in execs. It stops on its own if the
+    // worker dies before removing it.
+    const lifetimeSeconds =
+      PREPARE_TIMEOUT_SECONDS +
+      config.timeoutSeconds +
+      TIMEOUT_GRACE_SECONDS +
+      60;
+
+    const container = await docker.createContainer({
+      Image: imageTag,
+      Entrypoint: ['sleep'],
+      Cmd: [String(lifetimeSeconds)],
+      Env: ['HOME=/tmp'],
+      WorkingDir: CONTAINER_WORKSPACE,
+      HostConfig: {
+        Binds: binds,
+        Tmpfs: tmpfs,
+        ReadonlyRootfs: true,
+
+        NetworkMode: NETWORK_MODES[config.networkAccess],
+
+        Memory: config.memoryMb * BYTES_PER_MB,
+        CpuShares: 512,
+        PidsLimit: 128,
+
+        // Removed in remove(); AutoRemove could delete it before results are read
+        AutoRemove: false,
+
+        SecurityOpt: ['no-new-privileges'],
+        CapDrop: ['ALL'],
+        CapAdd: capabilities,
+      },
+    });
+
+    const grading = new GradingContainer(container, files, config, graderBaked);
+    try {
+      await container.start();
+    } catch (err) {
+      await grading.remove();
+      throw err;
+    }
+    return grading;
+  }
+
+  /** Unpack the zips and lay out the workspace. Throws a GradingError the student can read. */
+  async prepare(): Promise<void> {
+    const args = prepareScriptArgs(
+      this.files,
+      this.config,
+      this.config.memoryMb * BYTES_PER_MB,
+      MAX_ZIP_ENTRIES,
+      { uid: GRADER_UID, gid: GRADER_GID },
+      this.graderBaked ? GRADER_IMAGE_DIR : null,
+    );
+    const stderr = new CappedOutput(16 * 1024);
+    const { exitCode, killed } = await this.exec(
+      ['python3', '-c', PREPARE_SCRIPT, JSON.stringify(args)],
+      new CappedOutput(16 * 1024),
+      stderr,
+      PREPARE_TIMEOUT_SECONDS,
+    );
+    if (exitCode === 0) {
+      return;
+    }
+
+    const reason = stderr.text().trim().split('\n').at(-1) ?? '';
+    if (killed) {
+      throw new GradingError(
+        `Unpacking the files took longer than ${PREPARE_TIMEOUT_SECONDS} seconds`,
+      );
+    }
+    if (exitCode === KILLED_EXIT_CODE) {
+      throw new GradingError(
+        `The files are too large once unzipped (more than ${this.config.memoryMb} MB)`,
+      );
+    }
+    // Exit codes 1 and 2 come with a reason written for the student
+    if ((exitCode === 1 || exitCode === 2) && reason) {
+      throw new GradingError(reason);
+    }
+    throw new GradingError(
+      `Could not unpack the files (exit code ${exitCode})`,
+      { cause: new Error(stderr.text()) },
+    );
+  }
+
+  /** Run the grader's command, held to the config's time limit. */
+  async run(): Promise<ContainerResult> {
+    const stdout = new CappedOutput();
+    const stderr = new CappedOutput();
+    const started = Date.now();
+    const { timeoutSeconds } = this.config;
+
+    // timeout signals the command's whole process group, then kills it if it lingers
+    const command = [
+      'timeout',
+      '--kill-after=5',
+      String(timeoutSeconds),
+      'bash',
+      '-c',
+      this.config.command,
+    ];
+    const traced = this.config.recordActivity;
+    const { exitCode, killed } = await this.exec(
+      // strace runs as root and starts the command as the grader user, following every
+      // process it starts; it exits with the command's exit code
+      traced
+        ? [
+            'strace',
+            '-f',
+            '-tt',
+            '-T',
+            '--seccomp-bpf',
+            '-e',
+            `trace=${traceSet(this.config.recordFileOpens)}`,
+            '-s',
+            '256',
+            '-u',
+            GRADER_USER,
+            '-o',
+            AUDIT_LOG,
+            '--',
+            ...command,
+          ]
+        : command,
+      stdout,
+      stderr,
+      timeoutSeconds + TIMEOUT_GRACE_SECONDS,
+      containerWorkspacePath(this.config.workingDir),
+      traced ? 'root' : `${GRADER_UID}:${GRADER_GID}`,
+    );
+
+    // If strace couldn't start, the command never ran: don't blame the grader for it
+    if (traced && !killed && exitCode !== 0 && !(await this.hasActivityLog())) {
+      throw new GradingError(
+        'The activity log could not be started, so the grader did not run',
+        { cause: new Error(stderr.text()) },
+      );
+    }
+
+    const ranFullTime = Date.now() - started >= timeoutSeconds * 1000;
+    const timedOut =
+      killed ||
+      exitCode === TIMEOUT_EXIT_CODE ||
+      (exitCode === KILLED_EXIT_CODE && ranFullTime);
+
+    return {
+      exitCode: timedOut ? null : exitCode,
+      timedOut,
+      stdout: stdout.text(),
+      stderr: stderr.text(),
+      stdoutTruncated: stdout.truncated,
+      stderrTruncated: stderr.truncated,
+      hostKilled: killed,
+    };
+  }
+
+  /** Every workspace entry with its size and ctime, or null if it couldn't be listed. */
+  async snapshotWorkspace(): Promise<WorkspaceSnapshot | null> {
+    const out = new CappedOutput(16 * 1024 * 1024);
+    const { exitCode } = await this.exec(
+      [
+        'python3',
+        '-c',
+        SNAPSHOT_SCRIPT,
+        CONTAINER_WORKSPACE,
+        String(MAX_SNAPSHOT_ENTRIES),
+      ],
+      out,
+      new CappedOutput(4 * 1024),
+      60,
+    );
+    if (exitCode !== 0 || out.truncated) {
+      return null;
+    }
+    return parseSnapshot(out.text());
+  }
+
+  /** Copy the activity log out of the container, gzipped, to `destination` on the host. */
+  async saveActivityLog(destination: string): Promise<SavedActivityLog> {
+    const size = new CappedOutput(64);
+    const stat = await this.exec(
+      ['stat', '-c', '%s', AUDIT_LOG],
+      size,
+      new CappedOutput(4 * 1024),
+      30,
+    );
+    if (stat.exitCode !== 0) {
+      return { status: ActivityStatusEnum.FAILED, bytes: 0 };
+    }
+    const rawBytes = Number(size.text().trim());
+    if (size.text().trim() === '' || !Number.isFinite(rawBytes)) {
+      return { status: ActivityStatusEnum.FAILED, bytes: 0 };
+    }
+    // strace stops writing when its folder is full, so a full folder means a cut-off log
+    const rawFull = rawBytes >= MAX_ACTIVITY_LOG_MB * 1024 * 1024 - 64 * 1024;
+
+    const saved = new CappedFileOutput(
+      createWriteStream(destination),
+      MAX_SAVED_ACTIVITY_LOG_BYTES,
+    );
+    const gzip = await this.exec(
+      ['gzip', '-c', AUDIT_LOG],
+      saved,
+      new CappedOutput(4 * 1024),
+      120,
+    );
+    await new Promise<void>((resolve) => saved.end(() => resolve()));
+    if (gzip.exitCode !== 0 || saved.fileError) {
+      return { status: ActivityStatusEnum.FAILED, bytes: saved.bytes };
+    }
+    return {
+      status:
+        rawFull || saved.truncated
+          ? ActivityStatusEnum.TRUNCATED
+          : ActivityStatusEnum.RECORDED,
+      bytes: saved.bytes,
+    };
+  }
+
+  private async hasActivityLog(): Promise<boolean> {
+    const { exitCode } = await this.exec(
+      ['test', '-s', AUDIT_LOG],
+      new CappedOutput(64),
+      new CappedOutput(64),
+      30,
+    );
+    return exitCode === 0;
+  }
+
+  /** Up to `maxBytes` of a workspace file, or null when it doesn't exist. */
+  async readFile(
+    relative: string,
+    maxBytes: number,
+  ): Promise<ContainerFile | null> {
+    // One byte past the cap, to tell a file that fits from one that doesn't
+    const content = new CappedOutput(maxBytes + 1);
+    const { exitCode } = await this.exec(
+      ['head', '-c', String(maxBytes + 1), containerWorkspacePath(relative)],
+      content,
+      new CappedOutput(4 * 1024),
+      30,
+    );
+    if (exitCode !== 0) {
+      return null;
+    }
+    const bytes = content.buffer();
+    return {
+      content: bytes.subarray(0, maxBytes),
+      truncated: bytes.length > maxBytes,
+    };
+  }
+
+  async remove(): Promise<void> {
+    await this.container.remove({ force: true }).catch((err: unknown) => {
+      logger.error('Failed to remove grading container', stackOf(err));
+    });
+  }
+
+  /**
+   * Run a command in the container, waiting at most `timeoutSeconds`. If it runs over,
+   * the whole container is killed, since an exec can't be stopped on its own.
+   */
+  private async exec(
+    cmd: string[],
+    stdout: Writable,
+    stderr: Writable,
+    timeoutSeconds: number,
+    workingDir = CONTAINER_WORKSPACE,
+    // Platform steps (unpacking, reading results) run as root; the grader doesn't
+    user = 'root',
+  ): Promise<ExecResult> {
+    const exec = await this.container.exec({
+      Cmd: cmd,
+      AttachStdout: true,
+      AttachStderr: true,
+      WorkingDir: workingDir,
+      Env: ['HOME=/tmp'],
+      User: user,
+    });
+    const stream = await exec.start({ hijack: true, stdin: false });
+    const ended = new Promise<void>((resolve) => {
+      stream.on('end', resolve);
+      stream.on('close', resolve);
+      stream.on('error', (err) => {
+        logger.error('Grading exec stream error', stackOf(err));
+        resolve();
+      });
+    });
+    // Without a TTY, Docker multiplexes stdout and stderr into one framed stream
+    docker.modem.demuxStream(stream, stdout, stderr);
+
+    let timeoutHandle: NodeJS.Timeout | undefined;
+    try {
+      const finished = await Promise.race([
+        ended.then(() => true),
+        new Promise<false>((resolve) => {
+          timeoutHandle = setTimeout(
+            () => resolve(false),
+            timeoutSeconds * 1000,
+          );
+        }),
+      ]);
+      if (!finished) {
+        await this.container.kill().catch(() => {});
+        // The stream ends once the container stops; don't lose the last output
+        await Promise.race([
+          ended,
+          new Promise<void>((resolve) => setTimeout(resolve, LOG_DRAIN_MS)),
+        ]);
+        return { exitCode: null, killed: true };
+      }
+    } finally {
+      clearTimeout(timeoutHandle);
+    }
+
+    const { ExitCode } = await exec.inspect();
+    return { exitCode: ExitCode ?? null, killed: false };
+  }
+}
+
+/**
+ * Build any missing platform grader images ahead of the first run, so a student's first
+ * submission doesn't wait for a build. Runs also build on demand if this hasn't finished.
+ */
+export async function warmGraderImages(): Promise<void> {
+  for (const approved of APPROVED_GRADER_IMAGES) {
+    await ensurePlatformImage(docker, platformImageFor(approved));
+  }
+}

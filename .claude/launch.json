@@ -2,28 +2,64 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "api",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": [
+        "dev:server"
+      ],
+      "port": 4000
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": [
+        "workspace",
+        "client",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
       "name": "server",
       "runtimeExecutable": "yarn",
-      "runtimeArgs": ["--cwd", "server", "start:dev"],
+      "runtimeArgs": [
+        "--cwd",
+        "server",
+        "start:dev"
+      ],
       "port": 4000
     },
     {
       "name": "client",
       "runtimeExecutable": "yarn",
-      "runtimeArgs": ["--cwd", "client", "dev"],
+      "runtimeArgs": [
+        "--cwd",
+        "client",
+        "dev"
+      ],
       "port": 3000
     },
     {
       "name": "server-npm",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "server", "run", "start:dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "server",
+        "run",
+        "start:dev"
+      ],
       "port": 4000,
       "autoPort": false
     },
     {
       "name": "client-npm",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "client", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "client",
+        "run",
+        "dev"
+      ],
       "port": 3000
     }
   ]

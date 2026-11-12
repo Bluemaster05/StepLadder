@@ -1,7 +1,16 @@
+import { fileURLToPath } from 'url';
 import { defineConfig } from 'vitest/config';
 
 // Runs the unit and e2e suites together so coverage is reported for the whole server
 export default defineConfig({
+  resolve: {
+    // Tests run the grading core from source, so they don't need it built first
+    alias: {
+      '@stepladder/grading-core': fileURLToPath(
+        new URL('../packages/grading-core/src/index.ts', import.meta.url),
+      ),
+    },
+  },
   test: {
     projects: [
       { extends: './vitest.config.mts', test: { name: 'unit' } },

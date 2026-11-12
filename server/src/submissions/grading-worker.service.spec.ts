@@ -31,17 +31,23 @@ import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.e
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
-import { GradingError, StaleGradingJobError } from './gradingError';
+import { StaleGradingJobError } from './staleGradingJobError';
 import {
-  type GradingContainer,
+  ActivityStatusEnum,
+  cleanupWorkspace,
   type ContainerFile,
   type ContainerResult,
+  getJobDir,
+  type GradingContainer,
+  GradingError,
+  type JobFiles,
+  prepareWorkspace,
+  resetLoggerFactory,
   type SavedActivityLog,
-} from './dockerRunner';
-import { ActivityStatusEnum, type WorkspaceSnapshot } from './activityLog';
+  type WorkspaceSnapshot,
+} from '@stepladder/grading-core';
+import { useNestLoggerForGradingCore } from '../logging/gradingCoreLogger';
 import { removeOrphanedActivityLogs } from './activityLogFiles';
-import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
-import { cleanupWorkspace } from './cleanupWorkspace';
 import { resolveConfigForStep } from '../grader-configs/graderConfigStore';
 import { createQueuedRun } from '../grading-runs/createQueuedRun';
 import { stub } from '../test-utils/stub';
@@ -115,16 +121,28 @@ vi.mock('@mikro-orm/postgresql', async (importOriginal) => ({
   }),
 }));
 
-vi.mock('./dockerRunner', () => ({
-  GradingContainer: { start: h.startContainer },
-  warmGraderImages: h.warmGraderImages,
+// The worker grades through the grading core's gradeRun, which runs for real here. Its
+// Docker, workspace and clean-up steps are mocked at their source modules (the core is
+// loaded from source in tests), so these cases cover the worker and gradeRun together.
+vi.mock(
+  '../../../packages/grading-core/src/run/dockerRunner',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    GradingContainer: { start: h.startContainer },
+    warmGraderImages: h.warmGraderImages,
+  }),
+);
+vi.mock(
+  '../../../packages/grading-core/src/run/prepareWorkspace',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    prepareWorkspace: vi.fn(),
+    getJobDir: vi.fn(),
+  }),
+);
+vi.mock('../../../packages/grading-core/src/run/cleanupWorkspace', () => ({
+  cleanupWorkspace: vi.fn(),
 }));
-vi.mock('./prepareWorkspace', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./prepareWorkspace')>()),
-  prepareWorkspace: vi.fn(),
-  getJobDir: vi.fn(),
-}));
-vi.mock('./cleanupWorkspace', () => ({ cleanupWorkspace: vi.fn() }));
 vi.mock('../grader-configs/graderConfigStore', () => ({
   resolveConfigForStep: vi.fn(),
   getPlatformSettings: vi.fn(() => Promise.resolve({ maxBuildSeconds: 900 })),
@@ -500,6 +518,8 @@ describe('GradingWorker', () => {
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => {});
     loggerLog = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+    // As in main.ts and worker.ts: the core's log lines go through Nest's logger
+    useNestLoggerForGradingCore();
   });
 
   afterEach(() => {
@@ -508,6 +528,7 @@ describe('GradingWorker', () => {
     loggerError.mockRestore();
     loggerWarn.mockRestore();
     loggerLog.mockRestore();
+    resetLoggerFactory();
   });
 
   describe('lifecycle', () => {
@@ -745,10 +766,12 @@ describe('GradingWorker', () => {
 
         expect(resolveConfigForStep).toHaveBeenCalledWith(em, STEP_ID);
         expect(prepareWorkspace).toHaveBeenCalledWith({
-          submissionId: SUBMISSION_ID,
-          type: SubmissionTypeEnum.FileUpload,
-          content: 'upload-abc.zip',
-          graderFileName: 'grader-xyz.zip',
+          jobDir: JOB_DIR,
+          graderZip: path.join(storageDir, 'gradingfiles', 'grader-xyz.zip'),
+          answer: {
+            kind: 'zip',
+            zipPath: path.join(storageDir, 'submissions', 'upload-abc.zip'),
+          },
           totalPoints: 10,
           config,
         });

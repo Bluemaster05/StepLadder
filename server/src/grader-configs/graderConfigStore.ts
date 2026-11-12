@@ -8,41 +8,19 @@ import {
 import {
   BUILT_IN_GRADER_CONFIG,
   DEFAULT_PLATFORM_LIMITS,
-} from './graderConfigDefaults';
-import { NetworkAccessEnum } from './enums/networkAccess.enum';
+  resolveGraderConfig,
+  type ResolvedGraderConfig,
+} from '@stepladder/grading-core';
 import { Step } from '../steps/entities/step.entity';
 
-/**
- * The config a run actually used, after caps were applied. Stored on every grading run,
- * so a run still shows its environment after the config is edited or deleted.
- */
-export interface ResolvedGraderConfig {
-  configId: number | null;
-  name: string;
-  isSystemDefault: boolean;
-  image: string;
-  networkAccess: NetworkAccessEnum;
-  timeoutSeconds: number;
-  memoryMb: number;
-  // What the config asked for, when a platform cap lowered it
-  requestedTimeoutSeconds: number;
-  requestedMemoryMb: number;
-  inputFilePath: string;
-  outputFilePath: string;
-  reportFilePath: string | null;
-  studentDir: string;
-  graderDir: string;
-  textAnswerFileName: string;
-  command: string;
-  workingDir: string;
-  unwrapSingleFolder: boolean;
-  recordActivity: boolean;
-  recordFileOpens: boolean;
-  // Optional: snapshots saved before setup images existed don't have them
-  setupCommand?: string | null;
-  // The step's build command (it lives on the step, not the config)
-  buildCommand?: string | null;
-}
+// A config's rules live in the grading core, which the desktop grader app shares
+export {
+  type GraderConfigPaths,
+  normalizeWorkspacePath,
+  resolveGraderConfig,
+  type ResolvedGraderConfig,
+  validateGraderConfigPaths,
+} from '@stepladder/grading-core';
 
 /** The app-wide default config, created with the built-in values if it doesn't exist yet. */
 export async function getSystemDefaultConfig(
@@ -81,39 +59,6 @@ export async function getPlatformSettings(
   return created;
 }
 
-export function resolveGraderConfig(
-  config: GraderConfig,
-  limits: PlatformSettings,
-): ResolvedGraderConfig {
-  return {
-    configId: config.id,
-    name: config.name,
-    isSystemDefault: config.isSystemDefault,
-    image: config.image,
-    networkAccess: config.networkAccess,
-    timeoutSeconds: Math.min(
-      config.timeoutSeconds,
-      limits.maxGraderTimeoutSeconds,
-    ),
-    memoryMb: Math.min(config.memoryMb, limits.maxGraderMemoryMb),
-    requestedTimeoutSeconds: config.timeoutSeconds,
-    requestedMemoryMb: config.memoryMb,
-    inputFilePath: config.inputFilePath,
-    outputFilePath: config.outputFilePath,
-    reportFilePath: config.reportFilePath ?? null,
-    studentDir: config.studentDir,
-    graderDir: config.graderDir,
-    textAnswerFileName: config.textAnswerFileName,
-    command: config.command,
-    workingDir: config.workingDir,
-    unwrapSingleFolder: config.unwrapSingleFolder,
-    recordActivity: config.recordActivity,
-    recordFileOpens: config.recordActivity && config.recordFileOpens,
-    setupCommand: config.setupCommand ?? null,
-    buildCommand: null,
-  };
-}
-
 /** The config a step grades with right now: its own, or the app default. */
 export async function resolveConfigForStep(
   em: EntityManager,
@@ -129,122 +74,4 @@ export async function resolveConfigForStep(
     ...resolveGraderConfig(config, await getPlatformSettings(em)),
     buildCommand: step.buildCommand?.trim() || null,
   };
-}
-
-// ---------------- Validation ----------------
-
-const SAFE_PATH = /^[A-Za-z0-9._\-/]+$/;
-const MAX_PATH_LENGTH = 200;
-
-export interface GraderConfigPaths {
-  inputFilePath: string;
-  outputFilePath: string;
-  reportFilePath?: string | null;
-  studentDir: string;
-  graderDir: string;
-  textAnswerFileName: string;
-  workingDir: string;
-}
-
-/** Normalize a workspace-relative path: no leading "./", no trailing or doubled slashes. */
-export function normalizeWorkspacePath(value: string): string {
-  const parts = value
-    .trim()
-    .split('/')
-    .filter((part) => part !== '' && part !== '.');
-  return parts.length === 0 ? '.' : parts.join('/');
-}
-
-function isInside(child: string, parent: string): boolean {
-  return child === parent || child.startsWith(`${parent}/`);
-}
-
-function checkPath(
-  label: string,
-  raw: string,
-  errors: string[],
-  { allowRoot }: { allowRoot: boolean },
-): string {
-  const value = raw.trim();
-  if (value === '') {
-    errors.push(`${label} is required`);
-    return value;
-  }
-  if (value.length > MAX_PATH_LENGTH) {
-    errors.push(`${label} must be at most ${MAX_PATH_LENGTH} characters`);
-  }
-  if (value.startsWith('/') || value.includes('\\')) {
-    errors.push(
-      `${label} must be a relative path inside the workspace (use forward slashes, no leading /)`,
-    );
-  }
-  if (!SAFE_PATH.test(value)) {
-    errors.push(
-      `${label} may only contain letters, numbers, ".", "_", "-" and "/"`,
-    );
-  }
-  const normalized = normalizeWorkspacePath(value);
-  if (normalized.split('/').includes('..')) {
-    errors.push(`${label} can't use ".." to leave the workspace`);
-  }
-  if (!allowRoot && normalized === '.') {
-    errors.push(`${label} can't be the workspace root`);
-  }
-  return normalized;
-}
-
-/**
- * Checks a config's paths. The files the app and grader use to talk must stay out of the
- * student's folder: otherwise a student could ship their own results file in their zip.
- */
-export function validateGraderConfigPaths(paths: GraderConfigPaths): string[] {
-  const errors: string[] = [];
-  const studentDir = checkPath('Student folder', paths.studentDir, errors, {
-    allowRoot: false,
-  });
-  const graderDir = checkPath('Grader folder', paths.graderDir, errors, {
-    allowRoot: false,
-  });
-  const input = checkPath('Input file', paths.inputFilePath, errors, {
-    allowRoot: false,
-  });
-  const output = checkPath('Output file', paths.outputFilePath, errors, {
-    allowRoot: false,
-  });
-  checkPath('Working directory', paths.workingDir, errors, { allowRoot: true });
-  const report = paths.reportFilePath?.trim()
-    ? checkPath('Report file', paths.reportFilePath, errors, {
-        allowRoot: false,
-      })
-    : null;
-
-  if (!/^[A-Za-z0-9._-]+$/.test(paths.textAnswerFileName.trim())) {
-    errors.push(
-      'Text answer file name must be a plain file name (letters, numbers, ".", "_", "-")',
-    );
-  }
-
-  if (isInside(studentDir, graderDir) || isInside(graderDir, studentDir)) {
-    errors.push(
-      "The student folder and grader folder can't be the same or inside each other",
-    );
-  }
-  for (const [label, file] of [
-    ['Input file', input],
-    ['Output file', output],
-    ['Report file', report],
-  ] as const) {
-    if (file && isInside(file, studentDir)) {
-      errors.push(
-        `${label} can't be inside the student folder, or a student could supply it in their submission`,
-      );
-    }
-  }
-  if (output === input) {
-    errors.push("The input and output files can't be the same file");
-  }
-  if (report && (report === input || report === output)) {
-    errors.push("The report file can't be the input or output file");
-  }
-  return errors;
 }

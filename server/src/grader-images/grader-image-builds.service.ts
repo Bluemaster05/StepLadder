@@ -21,7 +21,7 @@ import {
   type LayerRecipe,
   planImages,
   topLayer,
-} from './graderImageRecipes';
+} from '@stepladder/grading-core';
 import { gradingFileSha256, upsertBuildRow } from './graderImageRows';
 import { GraderImageQueueService } from './graderImageQueue';
 import {

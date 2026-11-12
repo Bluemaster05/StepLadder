@@ -14,6 +14,15 @@ This is a full-stack web application that allows students to submit and view ass
 
 ### Backend
 
+# Repo Layout
+- One Yarn 4 workspace (root `package.json`): `client/`, `server/`, `packages/grading-core/`, and `desktop/` (the future Electron app). Run `yarn install` from the root only; there are no per-folder lockfiles.
+- `packages/grading-core` (`@stepladder/grading-core`) is the grading pipeline shared by the server and the desktop app: running a grader in Docker (`gradeRun`), grader config rules (`validateGraderConfig`, defaults, the config file format), image recipes and builds (`buildLayerImage`), and feedback sanitizing.
+  - It must not depend on Nest, MikroORM or BullMQ. Callers own storage, queues and database writes: the server's `GradingWorker` loads the submission, calls `gradeRun`, then saves the result.
+  - It logs through `getLogger`; the server routes that to Nest's logger (`useNestLoggerForGradingCore`).
+  - New grading or config rules go in the core, not in the server, so the website and the desktop app can't drift apart.
+  - Bump `GRADING_CORE_VERSION` (and the package's `version`) whenever a change could grade the same submission differently. The desktop app compares it with `GET /api/grading-core/version`.
+- Server tests load the core from source (a vitest alias), so they don't need it built. The server's `build`/`start*` scripts build it first; `yarn dev:server` / `yarn dev:worker` at the root also rebuild it on change.
+
 # TypeScript Rules
 - Never use `as any` for type assertions. Always use proper type casting or type guards.
 

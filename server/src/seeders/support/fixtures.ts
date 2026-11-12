@@ -7,8 +7,10 @@ import {
   BUILT_IN_GRADER_CONFIG,
 } from '../../grader-configs/graderConfigDefaults';
 import { GradingRunPhaseEnum } from '../../grading-runs/enums/gradingRunPhase.enum';
-import type { ActivitySummary } from '../../submissions/activityLog';
-import { ActivityStatusEnum } from '../../submissions/activityLog';
+import {
+  ActivityStatusEnum,
+  type ActivitySummary,
+} from '@stepladder/grading-core';
 import { getStorageRoot } from '../../common/functions/storagePaths';
 import { zipDirectory } from './zip';
 

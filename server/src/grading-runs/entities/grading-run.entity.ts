@@ -17,7 +17,7 @@ import type { ResolvedGraderConfig } from '../../grader-configs/graderConfigStor
 import {
   ActivityStatusEnum,
   type ActivitySummary,
-} from '../../submissions/activityLog';
+} from '@stepladder/grading-core';
 
 /**
  * One execution of the autograder for a submission. A submission can have several:

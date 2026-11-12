@@ -27,7 +27,7 @@ import { Submission } from '../src/submissions/entities/submission.entity';
 import {
   ActivityStatusEnum,
   type ActivitySummary,
-} from '../src/submissions/activityLog';
+} from '@stepladder/grading-core';
 import { getActivityLogsDir } from '../src/common/functions/storagePaths';
 
 const configBody = {

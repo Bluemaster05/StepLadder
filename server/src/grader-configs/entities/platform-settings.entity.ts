@@ -5,6 +5,7 @@ import {
   PrimaryKey,
   Property,
 } from '@mikro-orm/decorators/legacy';
+import { DEFAULT_BUILD_LIMITS } from '@stepladder/grading-core';
 import { RequestLogModeEnum } from '../../logging/enums/requestLogMode.enum';
 
 export const PLATFORM_SETTINGS_ID = 1;
@@ -50,16 +51,16 @@ export class PlatformSettings {
   logRetentionDays: number = 30;
 
   /** Longest a grader setup or build image may take to build. */
-  @Property({ type: 'integer', default: 900 })
-  maxBuildSeconds: number = 900;
+  @Property({ type: 'integer', default: DEFAULT_BUILD_LIMITS.maxBuildSeconds })
+  maxBuildSeconds: number = DEFAULT_BUILD_LIMITS.maxBuildSeconds;
 
   /** Memory a grader image build may use, in MB. */
-  @Property({ type: 'integer', default: 2048 })
-  maxBuildMemoryMb: number = 2048;
+  @Property({ type: 'integer', default: DEFAULT_BUILD_LIMITS.maxBuildMemoryMb })
+  maxBuildMemoryMb: number = DEFAULT_BUILD_LIMITS.maxBuildMemoryMb;
 
   /** Largest grader image a build may produce, in MB; bigger ones are removed and fail. */
-  @Property({ type: 'integer', default: 4096 })
-  maxImageMb: number = 4096;
+  @Property({ type: 'integer', default: DEFAULT_BUILD_LIMITS.maxImageMb })
+  maxImageMb: number = DEFAULT_BUILD_LIMITS.maxImageMb;
 
   @Property({ onUpdate: () => new Date() })
   updatedAt: Date = new Date();

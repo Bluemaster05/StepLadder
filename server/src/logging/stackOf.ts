@@ -1,5 +1,2 @@
-/** A thrown value as the stack argument of logger.error(message, stack). */
-export function stackOf(err: unknown): string {
-  if (err instanceof Error) return err.stack ?? err.message;
-  return String(err);
-}
+// Lives in the grading core, so its log lines are written the same way
+export { stackOf } from '@stepladder/grading-core';

@@ -6,8 +6,11 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { DbLogger } from './logging/dbLogger';
 import { LogSourceEnum } from './logging/enums/logSource.enum';
+import { useNestLoggerForGradingCore } from './logging/gradingCoreLogger';
 
 async function bootstrap() {
+  // Before the app starts, so the grading core's startup lines are buffered with Nest's
+  useNestLoggerForGradingCore();
   // Logs from startup are held until the database logger takes over
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(new DbLogger(LogSourceEnum.API));
@@ -35,7 +38,7 @@ async function bootstrap() {
 
   const config = new DocumentBuilder()
     .setTitle('StepLadder Backend API')
-    .setDescription("Backend for the StepLadder assignment platform")
+    .setDescription('Backend for the StepLadder assignment platform')
     .setVersion('1.0')
     .addCookieAuth(
       'access_token',

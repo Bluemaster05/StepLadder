@@ -5,7 +5,7 @@ import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
 import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
 import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
-import { ActivityStatusEnum } from '../../submissions/activityLog';
+import { ActivityStatusEnum } from '@stepladder/grading-core';
 
 /** Something the activity log saw, with how often. */
 export class ActivityEntryDto {

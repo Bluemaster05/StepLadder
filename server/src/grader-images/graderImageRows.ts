@@ -7,7 +7,7 @@ import {
 } from '@mikro-orm/core';
 import { GraderImageBuild } from './entities/grader-image-build.entity';
 import { GraderImageBuildStatusEnum } from './enums/graderImageBuild.enum';
-import type { LayerRecipe } from './graderImageRecipes';
+import { type LayerRecipe } from '@stepladder/grading-core';
 import { getGradingFilesDir } from '../common/functions/storagePaths';
 
 /** sha256 of a stored grading file. */

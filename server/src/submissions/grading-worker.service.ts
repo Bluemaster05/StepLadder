@@ -8,22 +8,21 @@ import {
 import { DelayedError, Job, Worker } from 'bullmq';
 import { GradingJobData } from './types/GradingJobData';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
-import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
-import { getQueuePrefix, getRedisConnection } from './redisConnection';
-import { cleanupWorkspace } from './cleanupWorkspace';
-import { Submission } from './entities/submission.entity';
-import { GradingContainer, warmGraderImages } from './dockerRunner';
-import type { ContainerResult } from './dockerRunner';
 import {
-  ActivityStatusEnum,
-  diffSnapshots,
-  parseActivityLogFile,
-  type ActivitySummary,
-  type WorkspaceSnapshot,
-} from './activityLog';
+  cleanupWorkspace,
+  errorDetailOf,
+  getJobDir,
+  gradeRun,
+  GradingError,
+  GradingRunPhaseEnum,
+  type RunOutcome,
+  toGradingErrorReason,
+  warmGraderImages,
+} from '@stepladder/grading-core';
+import { getQueuePrefix, getRedisConnection } from './redisConnection';
+import { Submission } from './entities/submission.entity';
 import { getActivityLogsDir } from '../common/functions/storagePaths';
 import { removeOrphanedActivityLogs } from './activityLogFiles';
-import { promises as fs } from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { StepCompletionService } from './step-completion.service';
@@ -32,19 +31,14 @@ import {
   FINAL_GRADING_STATUSES,
   GradingStatusEnum,
 } from './enums/gradingStatus.enum';
-import {
-  GradingError,
-  StaleGradingJobError,
-  toGradingErrorReason,
-} from './gradingError';
+import { StaleGradingJobError } from './staleGradingJobError';
+import { storedGradingFilePath, studentAnswerFor } from './gradingFiles';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
-import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum';
 import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
 import { createQueuedRun } from '../grading-runs/createQueuedRun';
 import {
   getPlatformSettings,
   resolveConfigForStep,
-  type ResolvedGraderConfig,
 } from '../grader-configs/graderConfigStore';
 import {
   currentLogContext,
@@ -58,50 +52,11 @@ import { GraderImageBuilder } from '../grader-images/graderImageBuilder';
 
 // Skip submissions queued this recently: create() saves the submission just before adding its job
 const ORPHAN_GRACE_MS = 60_000;
-const MAX_RAW_OUTPUT_CHARS = 64 * 1024;
-const MAX_ERROR_DETAIL_CHARS = 16 * 1024;
-// Same cap as each of stdout and stderr
-const MAX_REPORT_BYTES = 256 * 1024;
-// Grader output is parsed whole, so it must fit; anything bigger fails the run
-const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 // A job whose grader image is still building checks again this often
 const IMAGE_WAIT_POLL_MS = 15_000;
 // Extra wait on top of the platform build limit before the run builds the image itself
 const IMAGE_WAIT_MARGIN_SECONDS = 600;
-
-/** What a run found out before it finished; saved on the GradingRun either way. */
-interface RunOutcome {
-  phase?: GradingRunPhaseEnum | null;
-  exitCode?: number | null;
-  timedOut?: boolean;
-  stdout?: string;
-  stderr?: string;
-  stdoutTruncated?: boolean;
-  stderrTruncated?: boolean;
-  rawOutput?: string | null;
-  reportedScore?: number | null;
-  report?: string | null;
-  reportTruncated?: boolean;
-  activity?: ActivityRecord;
-}
-
-interface ActivityRecord {
-  status: ActivityStatusEnum;
-  fileName?: string | null;
-  bytes?: number | null;
-  summary?: ActivitySummary | null;
-}
-
-function describeCause(cause: unknown): string {
-  if (cause instanceof Error) return cause.message;
-  if (typeof cause === 'string') return cause;
-  try {
-    return JSON.stringify(cause);
-  } catch {
-    return 'unknown cause';
-  }
-}
 
 /** Logs while a job runs are tagged with its run, submission and the request that queued it. */
 function jobLogContext(job: Job<GradingJobData>): LogContext {
@@ -113,23 +68,6 @@ function jobLogContext(job: Job<GradingJobData>): LogContext {
     errorCount: 0,
     warnCount: 0,
   };
-}
-
-/** Staff-only explanation of a failure: the message plus whatever caused it. */
-function errorDetailOf(err: unknown): string {
-  let detail: string;
-  if (err instanceof GradingError) {
-    const cause: unknown = err.cause;
-    detail =
-      cause === undefined
-        ? err.message
-        : `${err.message}\nCaused by: ${describeCause(cause)}`;
-  } else if (err instanceof Error) {
-    detail = err.stack ?? err.message;
-  } else {
-    detail = String(err);
-  }
-  return detail.slice(0, MAX_ERROR_DETAIL_CHARS);
 }
 
 @Injectable()
@@ -263,8 +201,8 @@ export class GradingWorker
 
             const totalPoints = submission.solution.step.points;
             const jobDir = getJobDir(submissionId);
-            const outcome: RunOutcome = { phase: GradingRunPhaseEnum.PREPARE };
-            let container: GradingContainer | undefined;
+            let outcome: RunOutcome = { phase: GradingRunPhaseEnum.PREPARE };
+            let gradingStarted = false;
 
             try {
               // The step's config as it is now, so a re-run picks up config fixes
@@ -289,73 +227,30 @@ export class GradingWorker
               await em.flush();
               outcome.phase = GradingRunPhaseEnum.PREPARE;
 
-              let files: JobFiles;
-              try {
-                files = await prepareWorkspace({
-                  submissionId,
-                  type,
-                  content,
-                  graderFileName: instructorCodeName,
-                  totalPoints,
-                  config,
-                });
-              } catch (err) {
-                throw new GradingError(
-                  'Could not prepare the grading workspace (the submission or grading file is missing or unreadable)',
-                  { cause: err },
-                );
-              }
-
-              container = await GradingContainer.start(files, config, runImage);
-              // Unzips inside the container, so a zip bomb can only fill its capped space
-              await container.prepare();
-
-              outcome.phase = GradingRunPhaseEnum.RUN;
-              let before: WorkspaceSnapshot | null = null;
-              if (config.recordActivity) {
-                before = await container.snapshotWorkspace().catch(() => null);
-                // Replaced once the log is saved; stays FAILED if the run never gets there
-                outcome.activity = { status: ActivityStatusEnum.FAILED };
-              }
-              const result = await container.run();
-              Object.assign(outcome, result);
-              // Kept whatever happened next: a report is most useful when the run failed
-              Object.assign(outcome, await this.readReport(container, config));
-              if (config.recordActivity) {
-                outcome.activity = await this.saveActivity(
-                  container,
-                  run,
-                  config,
-                  before,
-                  result,
-                );
-              }
-              if (result.timedOut) {
-                throw new GradingError(
-                  `Grading timed out after ${config.timeoutSeconds} seconds`,
-                );
-              }
-              if (result.exitCode !== 0) {
-                throw new GradingError(
-                  `Grader exited with code ${result.exitCode}`,
-                );
-              }
-
-              outcome.phase = GradingRunPhaseEnum.READ_OUTPUT;
-              const parsed = await this.readGradingOutput(
-                container,
+              // The same run the desktop grader app does; it cleans up after itself
+              gradingStarted = true;
+              const graded = await gradeRun({
                 config,
-                outcome,
-              );
-              outcome.phase = null;
-              outcome.reportedScore = parsed.score;
+                runImage,
+                graderZip: storedGradingFilePath(instructorCodeName),
+                answer: studentAnswerFor(type, content),
+                totalPoints,
+                jobDir,
+                activityLogPath: path.join(
+                  getActivityLogsDir(),
+                  `run-${run.id}.log.gz`,
+                ),
+                label: `run ${run.id}`,
+              });
+              outcome = graded.outcome;
+              if (!graded.ok) throw graded.error;
 
               // Cap score at total points if it exceeds
-              const finalScore = Math.min(parsed.score, totalPoints);
+              const finalScore = Math.min(graded.score, totalPoints);
               await this.applyGrade(
                 submissionId,
                 finalScore,
-                parsed.feedbackHtml,
+                graded.rawFeedbackHtml,
                 em,
                 { run, outcome },
               );
@@ -372,8 +267,8 @@ export class GradingWorker
               );
               throw err;
             } finally {
-              await container?.remove();
-              await cleanupWorkspace(jobDir);
+              // A crashed earlier attempt may have left its folder behind
+              if (!gradingStarted) await cleanupWorkspace(jobDir);
             }
           }),
         {
@@ -540,117 +435,6 @@ export class GradingWorker
       graderFileName: instructorCodeName,
     });
     return run;
-  }
-
-  /**
-   * Save the run's activity log and summarize it. Best effort: a problem here is recorded
-   * on the run but never changes its grade.
-   */
-  private async saveActivity(
-    container: GradingContainer,
-    run: GradingRun,
-    config: ResolvedGraderConfig,
-    before: WorkspaceSnapshot | null,
-    result: ContainerResult,
-  ): Promise<ActivityRecord> {
-    // The log lived in the container's memory, which went with it
-    if (result.hostKilled) {
-      return { status: ActivityStatusEnum.LOST };
-    }
-    const fileName = `run-${run.id}.log.gz`;
-    const destination = path.join(getActivityLogsDir(), fileName);
-    try {
-      const after = await container.snapshotWorkspace();
-      await fs.mkdir(getActivityLogsDir(), { recursive: true });
-      const saved = await container.saveActivityLog(destination);
-      if (saved.status === ActivityStatusEnum.FAILED) {
-        await fs.rm(destination, { force: true });
-        return { status: ActivityStatusEnum.FAILED };
-      }
-
-      const parser = await parseActivityLogFile(destination);
-      const changes = before && after ? diffSnapshots(before, after) : [];
-      const snapshotsIncomplete =
-        !before || !after || before.truncated || after.truncated;
-      return {
-        status: saved.status,
-        fileName,
-        bytes: saved.bytes,
-        summary: parser.summary(changes, config.graderDir, snapshotsIncomplete),
-      };
-    } catch (err) {
-      this.logger.error(
-        `Failed to save the activity log for run ${run.id}`,
-        stackOf(err),
-      );
-      await fs.rm(destination, { force: true }).catch(() => undefined);
-      return { status: ActivityStatusEnum.FAILED };
-    }
-  }
-
-  /** The config's optional report file, capped, if the grader wrote one. */
-  private async readReport(
-    container: GradingContainer,
-    config: ResolvedGraderConfig,
-  ): Promise<Pick<RunOutcome, 'report' | 'reportTruncated'>> {
-    if (!config.reportFilePath) return {};
-    // Best effort: after a timeout the container may already be killed, and losing the
-    // report must not hide why the run failed
-    const file = await container
-      .readFile(config.reportFilePath, MAX_REPORT_BYTES)
-      .catch(() => null);
-    // Optional: the grader didn't write one
-    if (!file) return {};
-    return {
-      report: file.content.toString('utf8'),
-      reportTruncated: file.truncated,
-    };
-  }
-
-  private async readGradingOutput(
-    container: GradingContainer,
-    config: ResolvedGraderConfig,
-    outcome: RunOutcome,
-  ): Promise<{ score: number; feedbackHtml: string }> {
-    const outputName = config.outputFilePath;
-    const file = await container.readFile(outputName, MAX_OUTPUT_BYTES);
-    if (!file) {
-      throw new GradingError(`Grader did not write ${outputName}`);
-    }
-    if (file.truncated) {
-      throw new GradingError(
-        `Grader output ${outputName} is larger than ${MAX_OUTPUT_BYTES / 1024 / 1024} MB`,
-      );
-    }
-    const raw = file.content.toString('utf8');
-    outcome.rawOutput = raw.slice(0, MAX_RAW_OUTPUT_CHARS);
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch (err) {
-      throw new GradingError(`Grader output ${outputName} is not valid JSON`, {
-        cause: err,
-      });
-    }
-
-    //Validate grading output
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      !('score' in parsed) ||
-      !('feedbackHtml' in parsed) ||
-      typeof parsed.score !== 'number' ||
-      !Number.isFinite(parsed.score) ||
-      parsed.score < 0 ||
-      typeof parsed.feedbackHtml !== 'string'
-    ) {
-      throw new GradingError(
-        'Grader output must be {"score": <non-negative number>, "feedbackHtml": <string>}',
-      );
-    }
-
-    return { score: parsed.score, feedbackHtml: parsed.feedbackHtml };
   }
 
   /** Save what the run found, whether it succeeded or failed. */

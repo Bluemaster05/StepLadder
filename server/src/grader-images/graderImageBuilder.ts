@@ -1,45 +1,36 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
-import { promises as fs } from 'fs';
-import * as os from 'os';
 import * as path from 'path';
-import { getDocker, type RunImage } from '../submissions/dockerRunner';
 import {
-  buildError,
+  APPROVED_GRADER_IMAGES,
+  buildLayerImage,
   buildOnce,
+  BuildTimeoutError,
   dockerStatusCode,
   ensurePlatformImage,
+  getDocker,
+  GraderImageKindEnum,
+  GradingError,
+  type ImagePlan,
   imageExists,
   inFlightBuild,
   isApprovedGraderImage,
-  platformImageFor,
-} from '../submissions/graderImages';
-import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderConfigDefaults';
-import {
-  getPlatformSettings,
-  type ResolvedGraderConfig,
-} from '../grader-configs/graderConfigStore';
-import { GradingError } from '../submissions/gradingError';
-import { GRADER_EXTRACT_SCRIPT } from '../submissions/prepareScript';
-import { getGradingFilesDir } from '../common/functions/storagePaths';
-import { stackOf } from '../logging/stackOf';
-import { GraderImageBuild } from './entities/grader-image-build.entity';
-import {
-  GraderImageBuildStatusEnum,
-  GraderImageKindEnum,
-} from './enums/graderImageBuild.enum';
-import {
-  BUILD_EXTRACT_NAME,
-  BUILD_ZIP_NAME,
-  type ImagePlan,
   isPlatformTag,
   type LayerRecipe,
   planImages,
-} from './graderImageRecipes';
+  platformImageFor,
+  type ResolvedGraderConfig,
+  type RunImage,
+  stackOf,
+  TeacherBuildError,
+} from '@stepladder/grading-core';
+import { getPlatformSettings } from '../grader-configs/graderConfigStore';
+import { getGradingFilesDir } from '../common/functions/storagePaths';
+import { GraderImageBuild } from './entities/grader-image-build.entity';
+import { GraderImageBuildStatusEnum } from './enums/graderImageBuild.enum';
 import { gradingFileSha256, upsertBuildRow } from './graderImageRows';
 import { GraderImageQueueService } from './graderImageQueue';
 
-const BYTES_PER_MB = 1024 * 1024;
 export const MAX_BUILD_LOG_CHARS = 256 * 1024;
 const MAX_ERROR_CHARS = 2000;
 /** A build that failed for a server reason (not the command) is tried again after this. */
@@ -72,27 +63,9 @@ class BuildLog {
   }
 }
 
-/** A progress message from Docker's build API. */
-interface BuildEvent {
-  stream?: string;
-  status?: string;
-  error?: string;
-}
-
-function isBuildEvent(value: unknown): value is BuildEvent {
-  return typeof value === 'object' && value !== null;
-}
-
 function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
-
-/**
- * A failure the teacher has to fix: a command exited non-zero, the image is too big, or the
- * grading file is gone. Anything else (Docker unreachable, disk full) is the server's and is
- * retried.
- */
-class TeacherBuildError extends Error {}
 
 function unapprovedImage(image: string): GradingError {
   return new GradingError(
@@ -383,14 +356,9 @@ export class GraderImageBuilder {
     const em = this.entityManager.fork();
     const row = await em.findOneOrFail(GraderImageBuild, { id: buildId });
     const limits = await getPlatformSettings(em);
-    const docker = getDocker();
 
     const log = new BuildLog();
-    const controller = new AbortController();
-    let timedOut = false;
-    let timer: NodeJS.Timeout | undefined;
     let logSaver: NodeJS.Timeout | undefined;
-    let context: string | undefined;
 
     try {
       row.status = GraderImageBuildStatusEnum.BUILDING;
@@ -403,10 +371,6 @@ export class GraderImageBuilder {
       row.sizeBytes = null;
       await em.flush();
 
-      timer = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, limits.maxBuildSeconds * 1000);
       // Save the log as it grows, so the build page can follow a long build
       logSaver = setInterval(() => {
         if (!log.changed) return;
@@ -421,93 +385,31 @@ export class GraderImageBuilder {
           .catch(() => undefined);
       }, LOG_SAVE_INTERVAL_MS);
 
-      context = await fs.mkdtemp(path.join(os.tmpdir(), 'grader-build-'));
-      const files = ['Dockerfile'];
-      await fs.writeFile(path.join(context, 'Dockerfile'), row.dockerfile);
-      if (row.kind === GraderImageKindEnum.GRADER) {
-        if (!row.zipFileName) {
-          throw new TeacherBuildError(
-            'No grading file is recorded for this image; upload the grader again',
-          );
-        }
-        try {
-          await fs.copyFile(
-            path.join(getGradingFilesDir(), path.basename(row.zipFileName)),
-            path.join(context, BUILD_ZIP_NAME),
-          );
-        } catch {
-          throw new TeacherBuildError(
-            'The grading file for this image is missing; upload the grader again',
-          );
-        }
-        await fs.writeFile(
-          path.join(context, BUILD_EXTRACT_NAME),
-          GRADER_EXTRACT_SCRIPT,
-        );
-        files.push(BUILD_ZIP_NAME, BUILD_EXTRACT_NAME);
-      }
-
-      const memory = limits.maxBuildMemoryMb * BYTES_PER_MB;
-      const stream = await docker.buildImage(
-        { context, src: files },
+      const { sizeBytes } = await buildLayerImage(
+        getDocker(),
         {
-          t: row.tag,
-          memory,
-          memswap: memory,
-          cpushares: 512,
-          rm: true,
-          forcerm: true,
-          nocache: force,
+          tag: row.tag,
+          kind: row.kind,
+          dockerfile: row.dockerfile,
+          graderZip: row.zipFileName
+            ? path.join(getGradingFilesDir(), path.basename(row.zipFileName))
+            : null,
           labels: { 'stepladder.build': String(row.id) },
-          abortSignal: controller.signal,
         },
+        { limits, force, onLog: (chunk) => log.append(chunk) },
       );
-      await new Promise<void>((resolve, reject) => {
-        docker.modem.followProgress(
-          stream,
-          (err: Error | null, output: unknown[]) => {
-            if (err) {
-              reject(err);
-              return;
-            }
-            // Docker reports a step that exited non-zero as an error event
-            const failed = buildError(output ?? []);
-            if (failed) reject(new TeacherBuildError(failed));
-            else resolve();
-          },
-          (event: unknown) => {
-            if (!isBuildEvent(event)) return;
-            if (event.stream) log.append(event.stream);
-            else if (event.error) log.append(`${event.error}\n`);
-            else if (event.status) log.append(`${event.status}\n`);
-          },
-        );
-      });
-
-      const info = await docker.getImage(row.tag).inspect();
-      const maxBytes = limits.maxImageMb * BYTES_PER_MB;
-      if (info.Size > maxBytes) {
-        await docker
-          .getImage(row.tag)
-          .remove()
-          .catch(() => {});
-        throw new TeacherBuildError(
-          `The image is ${Math.ceil(info.Size / BYTES_PER_MB)} MB, over the platform limit of ${limits.maxImageMb} MB`,
-        );
-      }
       row.status = GraderImageBuildStatusEnum.READY;
-      row.sizeBytes = info.Size;
+      row.sizeBytes = sizeBytes;
     } catch (err) {
+      const timedOut = err instanceof BuildTimeoutError;
       row.status = GraderImageBuildStatusEnum.FAILED;
       // A timeout or a refused command is the teacher's (or the limit's) to change;
       // anything else came from the server and is tried again
       row.retryable = !timedOut && !(err instanceof TeacherBuildError);
       row.error = (
-        timedOut
-          ? `The build took longer than ${limits.maxBuildSeconds} seconds (the platform limit)`
-          : row.retryable
-            ? `The build couldn't finish because of a server problem (${messageOf(err)}). It will be tried again.`
-            : messageOf(err)
+        row.retryable
+          ? `The build couldn't finish because of a server problem (${messageOf(err)}). It will be tried again.`
+          : messageOf(err)
       ).slice(0, MAX_ERROR_CHARS);
       if (row.retryable) {
         this.logger.error(`Image build ${row.tag} failed`, stackOf(err));
@@ -515,15 +417,7 @@ export class GraderImageBuilder {
         this.logger.warn(`Image build ${row.tag} failed: ${row.error}`);
       }
     } finally {
-      clearTimeout(timer);
       clearInterval(logSaver);
-      if (context) {
-        await fs
-          .rm(context, { recursive: true, force: true })
-          .catch((err: unknown) =>
-            this.logger.warn('Could not remove a build context', stackOf(err)),
-          );
-      }
       row.log = log.toString();
       row.logTruncated = log.truncated;
       row.finishedAt = new Date();

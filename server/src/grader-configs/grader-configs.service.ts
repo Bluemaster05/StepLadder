@@ -12,16 +12,18 @@ import { User } from '../users/entities/user.entity';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { GraderConfig } from './entities/grader-config.entity';
 import {
-  getPlatformSettings,
-  getSystemDefaultConfig,
-  normalizeWorkspacePath,
-  validateGraderConfigPaths,
-} from './graderConfigStore';
-import { APPROVED_GRADER_IMAGES } from './graderConfigDefaults';
-import {
-  CreateGraderConfigDto,
+  APPROVED_GRADER_IMAGES,
   GRADER_CONFIG_EXPORT_FORMAT,
   GRADER_CONFIG_EXPORT_VERSION,
+  normalizeWorkspacePath,
+  validateGraderConfig,
+} from '@stepladder/grading-core';
+import {
+  getPlatformSettings,
+  getSystemDefaultConfig,
+} from './graderConfigStore';
+import {
+  CreateGraderConfigDto,
   GraderConfigExportDto,
   GraderConfigResponseDto,
   GraderConfigUsageStepDto,
@@ -204,23 +206,15 @@ export class GraderConfigsService {
     }));
   }
 
-  /** Normalize and check a config's values; throws 400 listing every problem. */
+  /**
+   * Check a config's values against every config rule; throws 400 listing every problem.
+   * The rules live in the grading core, so the desktop grader app checks configs the same way.
+   */
   private async validate(values: CreateGraderConfigDto): Promise<void> {
-    const errors = validateGraderConfigPaths(values);
-    const limits = await getPlatformSettings(this.em);
-    if (values.timeoutSeconds > limits.maxGraderTimeoutSeconds) {
-      errors.push(
-        `Time limit can be at most ${limits.maxGraderTimeoutSeconds} seconds (the platform maximum)`,
-      );
-    }
-    if (values.memoryMb > limits.maxGraderMemoryMb) {
-      errors.push(
-        `Memory limit can be at most ${limits.maxGraderMemoryMb} MB (the platform maximum)`,
-      );
-    }
-    if (!values.name.trim()) {
-      errors.push('Name is required');
-    }
+    const errors = validateGraderConfig(
+      { ...values },
+      await getPlatformSettings(this.em),
+    );
     if (errors.length > 0) {
       throw new BadRequestException(errors);
     }

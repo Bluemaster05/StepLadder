@@ -1,7 +1,16 @@
 import swc from 'unplugin-swc';
+import { fileURLToPath } from 'url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  resolve: {
+    // Tests run the grading core from source, so they don't need it built first
+    alias: {
+      '@stepladder/grading-core': fileURLToPath(
+        new URL('../packages/grading-core/src/index.ts', import.meta.url),
+      ),
+    },
+  },
   test: {
     globals: true,
     environment: 'node',
