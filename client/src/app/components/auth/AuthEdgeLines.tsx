@@ -74,6 +74,11 @@ export default function AuthEdgeLines() {
       pointer.x += (pointer.targetX - pointer.x) * 0.05;
       pointer.y += (pointer.targetY - pointer.y) * 0.05;
 
+      // Re-read every frame so the lines follow the theme toggle live
+      const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+      const lineRgb = isDark ? '255, 255, 255' : '20, 25, 30';
+      const lineAlpha = isDark ? 0.78 : 0.45;
+
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, width, height);
@@ -90,7 +95,7 @@ export default function AuthEdgeLines() {
 
       ctx.save();
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = `rgba(255, 255, 255, ${0.78 * ease})`;
+      ctx.strokeStyle = `rgba(${lineRgb}, ${lineAlpha * ease})`;
 
       // Draw vertical line from top to bottom
       const vDrawHeight = height * ease;
@@ -119,7 +124,7 @@ export default function AuthEdgeLines() {
 
       ctx.save();
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = `rgba(255, 255, 255, ${0.78 * ease})`;
+      ctx.strokeStyle = `rgba(${lineRgb}, ${lineAlpha * ease})`;
 
       // Animate line tracing from bottom to top-right
       const curEndX = startX + (endX - startX) * ease;
@@ -132,7 +137,7 @@ export default function AuthEdgeLines() {
 
       // Subtle intersection glow / nodule
       if (ease > 0.85) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.fillStyle = `rgba(${lineRgb}, ${isDark ? 0.9 : 0.6})`;
         ctx.beginPath();
         ctx.arc(verticalX, intersectY, 1.8, 0, Math.PI * 2);
         ctx.fill();

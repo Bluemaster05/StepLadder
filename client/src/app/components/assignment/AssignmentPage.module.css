@@ -451,11 +451,11 @@
 }
 
 .progressDone {
-  background: var(--accent);
+  background: var(--progress-done);
 }
 
 .progressActive {
-  background: var(--primary);
+  background: var(--progress-active);
 }
 
 .legend {
@@ -484,11 +484,11 @@
 }
 
 .dotDone {
-  background: var(--accent);
+  background: var(--progress-done);
 }
 
 .dotActive {
-  background: var(--primary);
+  background: var(--progress-active);
 }
 
 .dotIdle {

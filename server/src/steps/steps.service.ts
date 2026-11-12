@@ -37,6 +37,7 @@ import {
 import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from './enums/stepContentType.enum';
+import { isSolutionComplete } from './step-completion.rule';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
@@ -493,7 +494,13 @@ export class StepsService {
 
       const attemptsMade = solution?.attempts ?? attempts.length;
 
-      let isComplete = solution?.isComplete ?? false;
+      // Stored completion, or the rule (passing score / every attempt used) on the
+      // attempts and grades, so rows saved under older rules read correctly
+      const isComplete = isSolutionComplete(step, solution);
+      if (solution && isComplete !== solution.isComplete) {
+        solution.isComplete = isComplete;
+        await this.em.flush();
+      }
 
       const gradedAttempts = attempts.filter(
         (a) => a.grade !== null && a.grade !== undefined,
@@ -502,22 +509,6 @@ export class StepsService {
         gradedAttempts.length > 0
           ? Math.max(...gradedAttempts.map((a) => a.grade!))
           : null;
-
-      // If min_score is configured, step is complete ONLY if min_score is met or max_attempts reached
-      if (step.min_score != null && step.min_score > 0) {
-        const reachedMaxAttempts =
-          step.max_attempts != null && attemptsMade >= step.max_attempts;
-        const meetsMinScore =
-          highestGrade !== null && highestGrade >= step.min_score;
-
-        if (!meetsMinScore && !reachedMaxAttempts) {
-          isComplete = false;
-          if (solution && solution.isComplete) {
-            solution.isComplete = false;
-            await this.em.flush();
-          }
-        }
-      }
 
       // A step is unlocked if:
       // - Assignment is FREE mode, or
@@ -618,28 +609,21 @@ export class StepsService {
 
     const previousSteps = steps.slice(0, currentIndex);
     const prevStepIds = previousSteps.map((s) => s.id);
-    const prevSolutions = await this.em.find(Solution, {
-      step: { $in: prevStepIds },
-      user: { id: user.id },
-    });
+    const prevSolutions = await this.em.find(
+      Solution,
+      {
+        step: { $in: prevStepIds },
+        user: { id: user.id },
+      },
+      { populate: ['submissions'] },
+    );
 
     const solutionMap = new Map(prevSolutions.map((s) => [s.step.id, s]));
 
+    // Each earlier step needs its passing score or every attempt used (see meetsStepRequirement)
     for (const prev of previousSteps) {
-      const sol = solutionMap.get(prev.id);
-      if (!sol || !sol.isComplete) {
+      if (!isSolutionComplete(prev, solutionMap.get(prev.id))) {
         return false;
-      }
-      if (prev.min_score != null && prev.min_score > 0) {
-        const reachedMax =
-          prev.max_attempts != null && sol.attempts >= prev.max_attempts;
-        const passingSubmissionsCount = await this.em.count(Submission, {
-          solution: { id: sol.id },
-          grade: { $gte: prev.min_score },
-        });
-        if (passingSubmissionsCount === 0 && !reachedMax) {
-          return false;
-        }
       }
     }
 

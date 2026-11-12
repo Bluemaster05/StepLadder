@@ -21,7 +21,11 @@ export default function Header({ variant = "default", signedInNav }: HeaderProps
           <Link href="/" className={styles.logo}>
             <Wordmark />
           </Link>
-          {!isAuth && (
+          {isAuth ? (
+            <nav className={styles.nav}>
+              <ThemeToggle />
+            </nav>
+          ) : (
             <nav className={styles.nav}>
               <ThemeToggle />
               {signedInNav ?? (

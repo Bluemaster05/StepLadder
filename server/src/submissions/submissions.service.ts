@@ -37,8 +37,6 @@ import {
   IN_PROGRESS_GRADING_STATUSES,
 } from './enums/gradingStatus.enum';
 import { GradingStatusResponseDto } from './dto/grading-status-response.dto';
-import { Assignment } from '../assignments/entities/assignment.entity';
-import { Solution } from './entities/solution.entity';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
 import {
   activityLogsOfSubmission,
@@ -207,6 +205,9 @@ export class SubmissionsService {
         );
       }
     }
+
+    // Using the last attempt finishes the step and unlocks the next one
+    await this.stepCompletionService.evaluateStepCompletion(solution);
 
     return await this.findOne(submission.id, userPayload);
   }
@@ -567,124 +568,5 @@ export class SubmissionsService {
     );
 
     return await this.em.populate(submission, ['solution', 'gradedBy']);
-  }
-
-  /**
-   * Check if a step is unlocked for a user in a SEQUENTIAL assignment.
-   * A step is unlocked if:
-   * - Assignment is FREE mode, or
-   * - It's the first step (order === 1), or
-   * - All previous steps are complete for this user
-   */
-  async isStepUnlocked(
-    user: JwtPayload,
-    step: Step,
-    assignment: Assignment,
-  ): Promise<boolean> {
-    if (assignment.stepProgressionMode === StepProgressionModeEnum.FREE) {
-      return true;
-    }
-
-    // First step is always unlocked
-    if (step.order === 1) {
-      return true;
-    }
-
-    // Get all steps with lower order from the same assignment
-    const previousSteps = await this.em.find(Step, {
-      assignment: { id: assignment.id },
-      order: { $lt: step.order },
-    });
-
-    // All previous steps must be complete
-    for (const prevStep of previousSteps) {
-      const sol = await this.em.findOne(Solution, {
-        step: { id: prevStep.id },
-        user: { id: user.id },
-      });
-      if (!sol || !sol.isComplete) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  /**
-   * Evaluate whether a step is complete based on its completion criterion.
-   * Updates the Solution.isComplete field if the criterion is met.
-   */
-  async evaluateStepCompletion(solution: Solution): Promise<boolean> {
-    const populatedSolution = await this.em.populate(solution, [
-      'step',
-      'submissions',
-    ]);
-    const stepEntity = populatedSolution.step;
-    const criterion = stepEntity.completionCriterion;
-    const unlockedAttempts = stepEntity.unlockedAttempts;
-
-    if (!criterion) {
-      return solution.isComplete;
-    }
-
-    const gradedSubmissions = [...populatedSolution.submissions].filter(
-      (
-        s,
-      ): s is import('../submissions/entities/submission.entity').Submission & {
-        grade: number;
-      } => s.grade !== null && s.grade !== undefined,
-    );
-
-    const attemptsCount = solution.attempts;
-    const reachedMaxAttempts =
-      stepEntity.max_attempts != null &&
-      attemptsCount >= stepEntity.max_attempts;
-
-    const highestGrade =
-      gradedSubmissions.length > 0
-        ? Math.max(...gradedSubmissions.map((s) => s.grade))
-        : null;
-
-    const meetsMinScore =
-      stepEntity.min_score != null && stepEntity.min_score > 0
-        ? highestGrade !== null && highestGrade >= stepEntity.min_score
-        : gradedSubmissions.length > 0;
-
-    let isComplete = false;
-
-    // If step has a min_score configured:
-    // It is ONLY complete if student meets min_score OR reaches max_attempts (with a graded submission)
-    if (stepEntity.min_score != null && stepEntity.min_score > 0) {
-      isComplete =
-        meetsMinScore || (reachedMaxAttempts && gradedSubmissions.length > 0);
-    } else {
-      switch (criterion) {
-        case StepCompletionCriterionEnum.MANUAL_CHECKOFF:
-          // Complete if at least one submission has been graded (any TA/teacher grade marks it complete)
-          isComplete = gradedSubmissions.length > 0;
-          break;
-
-        case StepCompletionCriterionEnum.FULL_POINTS:
-          // Complete if at least one submission has full points (includes auto-grade) or reached max attempts
-          isComplete =
-            gradedSubmissions.some((s) => s.grade === stepEntity.points) ||
-            (reachedMaxAttempts && gradedSubmissions.length > 0);
-          break;
-
-        case StepCompletionCriterionEnum.ATTEMPT_THRESHOLD:
-          // Complete if attempts reach the threshold
-          if (unlockedAttempts !== null && unlockedAttempts !== undefined) {
-            isComplete = solution.attempts >= unlockedAttempts;
-          }
-          break;
-      }
-    }
-
-    if (isComplete !== solution.isComplete) {
-      solution.isComplete = isComplete;
-      await this.em.flush();
-    }
-
-    return isComplete;
   }
 }

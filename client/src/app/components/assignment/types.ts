@@ -330,15 +330,13 @@ export function isStepLocked(
       const prevReachedMax =
         prevStep?.max_attempts != null && prevAttempts >= prevStep.max_attempts;
       const prevPassed =
+        prevMinScore != null &&
+        prevMinScore > 0 &&
         prevStep?.grade !== null &&
         prevStep?.grade !== undefined &&
-        (prevMinScore != null && prevMinScore > 0
-          ? prevStep.grade >= prevMinScore
-          : true);
-      const prevSatisfied =
-        prevMinScore != null && prevMinScore > 0
-          ? prevPassed || prevReachedMax
-          : prevStep?.isComplete;
+        prevStep.grade >= prevMinScore;
+      // Same rule as the server: passing score reached or every attempt used
+      const prevSatisfied = Boolean(prevStep?.isComplete) || prevPassed || prevReachedMax;
       if (!prevSatisfied) {
         return true;
       }

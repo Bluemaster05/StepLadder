@@ -1,0 +1,79 @@
+import { describe, it, expect } from 'vitest';
+import { meetsStepRequirement } from './step-completion.rule';
+import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
+
+const { MANUAL_CHECKOFF, FULL_POINTS, ATTEMPT_THRESHOLD } =
+  StepCompletionCriterionEnum;
+
+const step = (
+  overrides: Parameters<typeof meetsStepRequirement>[0] | object,
+) => ({
+  completionCriterion: MANUAL_CHECKOFF,
+  points: 10,
+  min_score: undefined,
+  max_attempts: undefined,
+  unlockedAttempts: undefined,
+  ...overrides,
+});
+
+describe('meetsStepRequirement', () => {
+  describe('with a passing score', () => {
+    const s = step({ min_score: 7, max_attempts: 3 });
+
+    it('passes once any grade reaches the passing score', () => {
+      expect(meetsStepRequirement(s, 2, [4, 7])).toBe(true);
+    });
+
+    it('does not pass below the passing score while attempts remain', () => {
+      expect(meetsStepRequirement(s, 2, [4, 6])).toBe(false);
+    });
+
+    it('passes once every attempt is used, whatever the grades', () => {
+      expect(meetsStepRequirement(s, 3, [2, 3, 4])).toBe(true);
+    });
+
+    it('passes on the last attempt before it is graded', () => {
+      expect(meetsStepRequirement(s, 3, [2, 3])).toBe(true);
+    });
+
+    it('overrides a full-points criterion', () => {
+      expect(
+        meetsStepRequirement(
+          step({ completionCriterion: FULL_POINTS, min_score: 7 }),
+          1,
+          [8],
+        ),
+      ).toBe(true);
+    });
+
+    it('never passes on attempts alone without an attempt limit', () => {
+      expect(meetsStepRequirement(step({ min_score: 7 }), 20, [1])).toBe(false);
+    });
+  });
+
+  describe('without a passing score', () => {
+    it('passes a checkoff step once anything is graded', () => {
+      expect(meetsStepRequirement(step({}), 1, [])).toBe(false);
+      expect(meetsStepRequirement(step({}), 1, [0])).toBe(true);
+    });
+
+    it('still passes once every attempt is used', () => {
+      expect(
+        meetsStepRequirement(
+          step({ completionCriterion: FULL_POINTS, max_attempts: 2 }),
+          2,
+          [5, 6],
+        ),
+      ).toBe(true);
+    });
+
+    it('keeps the attempt threshold criterion', () => {
+      const s = step({
+        completionCriterion: ATTEMPT_THRESHOLD,
+        unlockedAttempts: 2,
+      });
+      expect(meetsStepRequirement(s, 1, [])).toBe(false);
+      expect(meetsStepRequirement(s, 2, [])).toBe(true);
+    });
+  });
+});

@@ -1,280 +1,399 @@
 /* ========================================================= */
-/* Create Step Modal Styles                                  */
-/* CSS variables only */
+/* Create Step Modal                                          */
+/* Palette tokens only (see globals.css)                      */
 /* ========================================================= */
 
 .backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(4px);
   z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 32px 16px;
-  overflow-y: auto;
+  background-color: rgba(0, 0, 0, 0.55);
 }
 
 .modalContainer {
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-hover-border);
-  border-radius: 8px;
-  width: 100%;
-  max-width: 840px;
-  max-height: 90vh;
   position: relative;
-  padding: 36px 40px;
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-}
-
-/* Custom scrollbar for modal */
-.modalContainer::-webkit-scrollbar {
-  width: 6px;
-}
-
-.modalContainer::-webkit-scrollbar-track {
-  background: var(--color-surface);
-}
-
-.modalContainer::-webkit-scrollbar-thumb {
-  background: var(--color-header-line);
-}
-
-.modalContainer::-webkit-scrollbar-thumb:hover {
-  background: var(--color-accent);
-}
-
-/* Close button (top right) */
-.closeButton {
-  position: absolute;
-  top: 22px;
-  right: 22px;
-  background: none;
-  border: none;
-  color: var(--color-subtext);
-  cursor: pointer;
-  padding: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.15s ease;
-  border-radius: 8px;
-}
-
-.closeButton:hover {
-  color: var(--color-text);
-}
-
-/* Title row with horizontal underline */
-.titleRow {
-  display: flex;
-  align-items: center;
   width: 100%;
-  margin-bottom: 28px;
-  padding-right: 32px;
+  max-width: 760px;
+  max-height: calc(100vh - 64px);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text);
+  overflow: hidden;
+}
+
+.modalContainer :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Header ---------- */
+
+.header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 28px 32px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
 }
 
 .modalTitle {
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: clamp(22px, 2.5vw, 28px);
-  font-weight: 400;
-  color: var(--color-text);
   margin: 0;
-  white-space: nowrap;
-  letter-spacing: -0.5px;
+  font-family: var(--font-heading), var(--font-body), sans-serif;
+  font-size: clamp(22px, 2.5vw, 26px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text);
 }
 
-.titleLine {
-  flex: 1;
-  height: 1px;
-  background-color: var(--color-header-line);
-  margin-left: 16px;
+.closeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
+
+.closeButton:hover {
+  background-color: var(--inset);
+  color: var(--text);
+}
+
+/* ---------- Form layout ---------- */
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  flex: 1;
+  min-height: 0;
 }
 
-/* Form Grid Rows */
-.formRow {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 32px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.section + .section {
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.sectionHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-family: var(--font-heading), var(--font-body), sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
 }
 
 .formRowTwoCol {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: 16px 20px;
 }
 
 .fieldGroup {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .label {
-  font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
   font-weight: 500;
-  color: var(--color-text);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  color: var(--text);
 }
 
 .requiredStar {
+  margin-left: 3px;
   color: var(--color-grading-error);
-  margin-left: 4px;
 }
+
+.hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.unit {
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.inlineField {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- Controls ---------- */
 
 .input,
 .select {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-header-line);
-  border-radius: 8px;
-  color: var(--color-text);
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 13px;
-  padding: 8px 12px;
-  outline: none;
   width: 100%;
+  padding: 9px 12px;
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
   transition: border-color 0.15s ease;
 }
 
 .input:focus,
 .select:focus {
-  border-color: var(--color-accent);
+  border-color: var(--accent);
+}
+
+.inputShort {
+  width: 96px;
 }
 
 .select {
   cursor: pointer;
-}
-
-.attemptsToggleWrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .checkboxLabel {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
-  color: var(--color-text);
+  color: var(--text);
   cursor: pointer;
   user-select: none;
 }
 
 .checkbox {
-  accent-color: var(--color-accent);
   width: 15px;
   height: 15px;
-  border-radius: 8px;
+  accent-color: var(--accent);
   cursor: pointer;
-}
-
-.unlimitedAttemptsHint {
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 12px;
-  color: var(--color-subtext);
-  font-style: italic;
-  padding-top: 2px;
 }
 
 .fileInputWrapper {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
-.fileSelectBtn {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-hover-border);
-  border-radius: 8px;
-  color: var(--color-text);
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 7px 14px;
-  cursor: pointer;
+.fileSelectBtn,
+.htmlUploadBtn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.15s ease;
+  flex-shrink: 0;
+  padding: 8px 14px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
 }
 
-.fileSelectBtn:hover {
-  border-color: var(--color-accent);
+.fileSelectBtn:hover,
+.htmlUploadBtn:hover {
+  border-color: var(--accent);
 }
 
 .fileNameDisplay {
-  font-size: 12px;
-  color: var(--color-subtext);
   overflow: hidden;
+  font-size: 12px;
+  color: var(--text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 240px;
 }
 
-/* Content Type Switcher (Rich Text vs Full-Page HTML) */
+/* ---------- Points panel ---------- */
+
+.pointsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  background-color: var(--tint);
+  border-radius: 12px;
+}
+
+.pointsInputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 20px;
+  margin-bottom: 6px;
+}
+
+.scoreBar {
+  position: relative;
+  height: 8px;
+  background-color: var(--primary);
+  border-radius: 999px;
+}
+
+/* Portion of the range below the passing score */
+.scoreBarFail {
+  display: block;
+  height: 100%;
+  background-color: var(--text-muted);
+  opacity: 0.45;
+  border-radius: 999px 0 0 999px;
+  transition: width 0.2s ease;
+}
+
+.scoreBarMarker {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  background-color: var(--accent);
+  border-radius: 1px;
+  transition: left 0.2s ease;
+}
+
+.scoreScale {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  height: 14px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.scorePassLabel {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.pointsSummary {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.unlockRule {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.unlockList {
+  margin: 0;
+  padding: 10px 12px 10px 28px;
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+/* ---------- Instructions ---------- */
+
 .contentTypeToggle {
   display: flex;
-  align-items: center;
   gap: 2px;
-  margin-bottom: 4px;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-header-line);
-  padding: 2px;
-  width: fit-content;
+  padding: 3px;
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
 .contentTypeBtn {
+  padding: 5px 12px;
   background: transparent;
   border: none;
-  border-radius: 8px;
-  font-family: var(--font-body), Roboto, sans-serif;
+  border-radius: 6px;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 500;
-  color: var(--color-subtext);
-  padding: 5px 12px;
+  color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .contentTypeBtn:hover:not(.contentTypeBtnActive) {
-  color: var(--color-text);
+  color: var(--text);
 }
 
 .contentTypeBtnActive {
-  background-color: var(--color-accent);
-  color: var(--color-text-on-accent);
-  font-weight: 600;
+  background-color: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .htmlUploadSection {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  width: 100%;
 }
 
 .htmlUploadBox {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-header-line);
-  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 14px 16px;
+  background-color: var(--inset);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
 }
 
 .htmlUploadActions {
@@ -284,58 +403,36 @@
   gap: 12px;
 }
 
-.htmlUploadBtn {
-  background-color: var(--color-bg);
-  color: var(--color-text);
-  border: 1px solid var(--color-hover-border);
-  border-radius: 8px;
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 7px 14px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.15s ease;
-}
-
-.htmlUploadBtn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-text);
-}
-
 .uploadedFileTag {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-accent);
   padding: 4px 10px;
-  font-family: var(--font-body), Roboto, sans-serif;
+  background-color: var(--tint);
+  border-radius: 999px;
   font-size: 12px;
-  color: var(--color-text);
+  color: var(--text);
 }
 
 .uploadedFileName {
-  font-weight: 500;
   max-width: 220px;
   overflow: hidden;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .clearFileBtn {
-  background: none;
-  border: none;
-  color: var(--color-subtext);
-  cursor: pointer;
-  padding: 0 2px;
-  font-size: 12px;
-  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 0 2px;
+  background: none;
+  border: none;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
   transition: color 0.15s ease;
 }
 
@@ -343,294 +440,176 @@
   color: var(--color-grading-error);
 }
 
-.htmlUploadPrompt {
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 12px;
-  color: var(--color-subtext);
-}
-
 .htmlRawToggleBtn {
+  align-self: flex-start;
+  padding: 0;
   background: none;
   border: none;
-  color: var(--color-subtext);
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 11px;
-  text-decoration: underline;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--accent);
   cursor: pointer;
-  padding: 0;
-  align-self: flex-start;
-  transition: color 0.15s ease;
 }
 
 .htmlRawToggleBtn:hover {
-  color: var(--color-text);
-}
-
-.rawHtmlContainer {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  text-decoration: underline;
 }
 
 .htmlTextarea {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-header-line);
+  width: 100%;
+  min-height: 120px;
+  padding: 10px 12px;
+  background-color: var(--inset);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  color: var(--color-text);
+  color: var(--text);
   font-family: var(--font-code);
   font-size: 12px;
   line-height: 1.5;
-  padding: 10px 12px;
-  min-height: 120px;
-  resize: vertical;
   outline: none;
-  width: 100%;
-  transition: border-color 0.15s ease;
+  resize: vertical;
 }
 
 .htmlTextarea:focus {
-  border-color: var(--color-accent);
+  border-color: var(--accent);
 }
 
-/* Live Preview Container */
 .htmlPreviewContainer {
-  border: 1px solid var(--color-header-line);
-  background-color: var(--color-bg);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }
 
 .htmlPreviewHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   padding: 8px 12px;
-  background-color: var(--color-surface);
-  border-bottom: 1px solid var(--color-header-line);
+  background-color: var(--inset);
+  border-bottom: 1px solid var(--border);
 }
 
 .htmlPreviewTitle {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-body), Roboto, sans-serif;
   font-size: 12px;
   font-weight: 500;
-  color: var(--color-text);
+  color: var(--text-muted);
 }
 
-.htmlPreviewBadge {
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--color-subtext);
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-header-line);
-  padding: 2px 6px;
-}
+/* ---------- Error ---------- */
 
-.htmlPreviewBody {
-  width: 100%;
-}
-
-/* Error message banner */
 .errorMessage {
-  background-color: rgba(225, 119, 154, 0.15);
-  border-left: 3px solid var(--color-grading-error);
-  color: var(--color-text);
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 13px;
   padding: 10px 14px;
+  background-color: var(--inset);
+  border: 1px solid var(--color-grading-error);
+  border-left-width: 3px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text);
 }
 
-/* Modal Actions (Cancel & Create) */
+/* ---------- Footer ---------- */
+
 .modalActions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
-  margin-top: 12px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-header-line);
+  padding: 16px 32px;
+  background-color: var(--surface);
+  border-top: 1px solid var(--border);
 }
 
-.cancelButton {
-  background: transparent;
-  color: var(--color-subtext);
-  border: 1px solid var(--color-hover-border);
-  border-radius: 8px;
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 13px;
-  font-weight: 500;
-  padding: 9px 20px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.cancelButton:hover {
-  color: var(--color-text);
-  border-color: var(--color-text);
-}
-
-.createButton {
-  background-color: var(--color-accent);
-  color: var(--color-text-on-accent);
-  border: none;
-  border-radius: 8px;
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 10px 24px;
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.createButton:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.createButton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.actionsRight {
+  display: flex;
+  gap: 10px;
 }
 
 .saveAsDraftBtn {
-  background: transparent;
-  color: var(--color-subtext);
+  padding: 8px 4px;
+  background: none;
   border: none;
-  border-radius: 8px;
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 13px;
+  font-family: inherit;
+  font-size: 14px;
   font-weight: 500;
-  padding: 8px 12px;
+  color: var(--accent);
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: underline;
-  transition: opacity 0.15s ease, color 0.15s ease;
 }
 
 .saveAsDraftBtn:hover:not(:disabled) {
-  color: var(--color-text);
+  text-decoration: underline;
 }
 
-.saveAsDraftBtn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-@media (max-width: 640px) {
-  .modalContainer {
-    padding: 24px 20px;
-  }
-
-  .formRow,
-  .formRowTwoCol {
-    grid-template-columns: 1fr;
-  }
-}
-/* Redesign: matches the Create Course modal and maps older color names to the palette */
-.backdrop {
-  --color-bg: var(--surface);
-  --color-surface: var(--inset);
-  --color-text: var(--text);
-  --color-subtext: var(--text-muted);
-  --color-accent: var(--accent);
-  --color-text-on-accent: var(--surface);
-  --color-header-line: var(--border);
-  --color-hover-border: var(--border);
-  background-color: rgba(0, 0, 0, 0.55);
-  backdrop-filter: none;
-}
-
-.modalContainer {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: none;
-  color: var(--text);
-}
-
-.modalContainer :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.modalContainer input:not([type="checkbox"]):not([type="radio"]),
-.modalContainer select,
-.modalContainer textarea {
-  border-radius: 8px;
-}
-
-.closeButton {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: 8px;
-}
-
-.closeButton:hover:not(:disabled) {
-  background-color: var(--inset);
-  color: var(--text);
+.cancelButton,
+.createButton {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .cancelButton {
-  min-height: 44px;
-  padding: 0 20px;
   background-color: transparent;
   border: 1px solid var(--border);
-  border-radius: 4px;
-  font-size: 14px;
-  font-weight: 500;
   color: var(--text);
 }
 
 .cancelButton:hover:not(:disabled) {
   background-color: var(--inset);
-  border-color: var(--border);
-  color: var(--text);
 }
 
 .createButton {
-  min-height: 44px;
-  padding: 0 20px;
   background-color: var(--primary);
   border: none;
-  border-radius: 4px;
-  font-size: 14px;
-  font-weight: 500;
   color: var(--on-primary);
+  transition: transform 0.15s ease;
 }
 
-/* Keeps the close button centered on the title: padding-top + (44px - 36px) / 2 */
-.titleRow {
-  height: 44px;
+.createButton:hover:not(:disabled) {
+  transform: translateY(-1px);
 }
 
-.closeButton {
-  top: 40px;
+.saveAsDraftBtn:disabled,
+.cancelButton:disabled,
+.createButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 @media (max-width: 640px) {
-  .closeButton {
-    top: 28px;
-    right: 16px;
+  .backdrop {
+    padding: 0;
+    align-items: stretch;
   }
-}
 
-/* The form below can overflow; the title row must keep its full height */
-.titleRow {
-  flex-shrink: 0;
-}
+  .modalContainer {
+    max-height: 100vh;
+    border-radius: 0;
+  }
 
-@media (max-width: 768px) {
-  .titleLine {
-    display: none;
+  .header,
+  .body {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .modalActions {
+    flex-wrap: wrap;
+    padding: 14px 20px;
+  }
+
+  .actionsRight {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .formRowTwoCol,
+  .pointsInputs {
+    grid-template-columns: 1fr;
   }
 }

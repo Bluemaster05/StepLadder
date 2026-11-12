@@ -15,6 +15,7 @@ import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
+import { isSolutionComplete } from '../steps/step-completion.rule';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Step } from '../steps/entities/step.entity';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
@@ -259,7 +260,7 @@ export class AssignmentsService {
         totalPoints += stepMaxPoints;
 
         const solution = solutionMap.get(step.id);
-        const isComplete = solution?.isComplete ?? false;
+        const isComplete = isSolutionComplete(step, solution);
 
         if (isComplete) {
           completedSteps++;
@@ -376,7 +377,7 @@ export class AssignmentsService {
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i];
       const sol = solutionMap.get(step.id);
-      const isComplete = sol?.isComplete ?? false;
+      const isComplete = isSolutionComplete(step, sol);
 
       if (isComplete) {
         completedSteps++;
@@ -392,14 +393,14 @@ export class AssignmentsService {
 
     const stepDetails: StudentStepDetailDto[] = steps.map((step, index) => {
       const solution = solutionMap.get(step.id);
-      const isComplete = solution?.isComplete ?? false;
+      const isComplete = isSolutionComplete(step, solution);
 
       const isUnlocked =
         assignment.stepProgressionMode === StepProgressionModeEnum.FREE ||
         index === 0 ||
         steps
           .slice(0, index)
-          .every((prev) => solutionMap.get(prev.id)?.isComplete);
+          .every((prev) => isSolutionComplete(prev, solutionMap.get(prev.id)));
 
       const isCurrent = !allComplete && currentStepIndex === index;
 

@@ -109,6 +109,32 @@ describe('StepCompletionService', () => {
     });
   });
 
+  describe('passing score or every attempt used', () => {
+    const step = {
+      completionCriterion: StepCompletionCriterionEnum.MANUAL_CHECKOFF,
+      min_score: 7,
+      max_attempts: 3,
+    };
+
+    it('is not complete below the passing score while attempts remain', async () => {
+      await expect(
+        service.evaluateStepCompletion(solutionFor(step, [5, 6])),
+      ).resolves.toBe(false);
+    });
+
+    it('is complete once a grade reaches the passing score', async () => {
+      await expect(
+        service.evaluateStepCompletion(solutionFor(step, [5, 7])),
+      ).resolves.toBe(true);
+    });
+
+    it('is complete once every attempt is used, even below the passing score', async () => {
+      await expect(
+        service.evaluateStepCompletion(solutionFor(step, [1, 2, null])),
+      ).resolves.toBe(true);
+    });
+  });
+
   it('leaves the solution alone when the step has no criterion', async () => {
     const solution = solutionFor({ completionCriterion: undefined }, [10], {
       isComplete: true,

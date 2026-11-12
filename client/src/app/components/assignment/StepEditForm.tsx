@@ -120,6 +120,9 @@ export function StepEditForm({
               })
             }
           />
+          <span className={styles.unlimitedAttemptsHint}>
+            The next step unlocks at this score, or once the student uses every attempt.
+          </span>
         </div>
 
         <div className={styles.editFieldGroup}>
