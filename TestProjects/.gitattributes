@@ -1,0 +1,3 @@
+# Grading files must keep LF endings: a CRLF run in the Linux grading container breaks
+# shell scripts, and the zips would change between machines
+* text eol=lf

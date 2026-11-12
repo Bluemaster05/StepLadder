@@ -383,6 +383,12 @@ export function AdminDashboardView({
             <dd>{limits ? `${limits.maxGraderMemoryMb} MB` : "—"}</dd>
             <dt>Max upload size</dt>
             <dd>{limits ? `${limits.maxUploadMb} MB` : "—"}</dd>
+            <dt>Longest image build</dt>
+            <dd>{limits ? `${limits.maxBuildSeconds}s` : "—"}</dd>
+            <dt>Image build memory</dt>
+            <dd>{limits ? `${limits.maxBuildMemoryMb} MB` : "—"}</dd>
+            <dt>Largest grader image</dt>
+            <dd>{limits ? `${limits.maxImageMb} MB` : "—"}</dd>
             <dt>Requests recorded</dt>
             <dd title={settings ? REQUEST_LOG_MODE_LABELS[settings.requestLogMode] : undefined}>
               {settings ? (settings.requestLogMode === "ALL" ? "Every request" : "Failed only") : "—"}

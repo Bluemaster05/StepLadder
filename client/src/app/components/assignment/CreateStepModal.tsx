@@ -55,6 +55,8 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
     setAutogradeFile,
     graderConfigId,
     setGraderConfigId,
+    buildCommand,
+    setBuildCommand,
     graderConfigOptions,
     isAutograde,
     isSubmitting,
@@ -352,6 +354,22 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
                 selectClassName={styles.select}
                 manageHref="/teacher/grader-configs"
               />
+              <label className={styles.label} htmlFor="step-build-command">
+                <span>Build command</span>
+              </label>
+              <textarea
+                id="step-build-command"
+                className={styles.htmlTextarea}
+                rows={2}
+                value={buildCommand}
+                onChange={(e) => setBuildCommand(e.target.value)}
+                placeholder="e.g. npm ci"
+                spellCheck={false}
+              />
+              <span className={styles.unlimitedAttemptsHint}>
+                Optional. Runs once per grader zip, with internet, inside your unpacked grader.
+                Install dependencies or compile here; every run reuses the result.
+              </span>
             </div>
           )}
 

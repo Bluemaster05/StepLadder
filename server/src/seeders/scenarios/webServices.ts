@@ -59,6 +59,10 @@ export async function seedWebServices(
   });
   b.course({ title: 'Minimal Course', teacher: dakota });
 
+  // A config with setup and build commands, ready for the ds-stack-pytest zip (yarn seed:zips).
+  // No seeded step uses it, so it builds the first time it's saved or rebuilt
+  b.graderConfig(dakota, 'pythonSetup');
+
   // --- A1: free order, past due, autograded file + text --------------------------
   const warmup = b.assignment(course, {
     title: 'JavaScript Warm-up',

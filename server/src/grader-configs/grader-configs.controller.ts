@@ -18,12 +18,14 @@ import { Role } from '../users/enums/role.enum';
 import { GraderConfigsService } from './grader-configs.service';
 import {
   CreateGraderConfigDto,
+  GraderConfigExportDto,
   GraderConfigResponseDto,
   GraderConfigUsageStepDto,
   GraderLimitsDto,
   UpdateGraderConfigDto,
   UpdateGraderLimitsDto,
 } from './dto/grader-config.dto';
+import { GraderConfigBuildsDto } from '../grader-images/dto/grader-image-build.dto';
 
 // Teachers and platform admins only (checked in the service); TAs and students get 403
 @Controller('grader-configs')
@@ -74,6 +76,34 @@ export class GraderConfigsController {
     return this.graderConfigsService.create(user, dto);
   }
 
+  @Post('import')
+  @ApiOperation({
+    summary:
+      'Create a config owned by the current teacher from an exported JSON file',
+  })
+  @ApiResponse({ status: 201, type: GraderConfigResponseDto })
+  @ApiResponse({ status: 400, type: ErrorResponseDto })
+  importConfig(
+    @CurrentUser() user: JwtPayload,
+    @Body() file: GraderConfigExportDto,
+  ): Promise<GraderConfigResponseDto> {
+    return this.graderConfigsService.importConfig(user, file);
+  }
+
+  @Get(':id/export')
+  @ApiOperation({
+    summary: 'The config as a JSON file to keep with a grader and import later',
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiResponse({ status: 200, type: GraderConfigExportDto })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  exportConfig(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<GraderConfigExportDto> {
+    return this.graderConfigsService.exportConfig(id, user);
+  }
+
   @Get(':id')
   @ApiParam({ name: 'id', type: Number })
   @ApiResponse({ status: 200, type: GraderConfigResponseDto })
@@ -96,6 +126,36 @@ export class GraderConfigsController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<GraderConfigUsageStepDto[]> {
     return this.graderConfigsService.usage(id, user);
+  }
+
+  @Get(':id/builds')
+  @ApiOperation({
+    summary:
+      "The config's setup image and the image each using step runs on, with build status",
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiResponse({ status: 200, type: GraderConfigBuildsDto })
+  builds(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<GraderConfigBuildsDto> {
+    return this.graderConfigsService.builds(id, user);
+  }
+
+  @Post(':id/rebuild')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      "Build the config's setup and grader images again from scratch (config owner, or admins for the default)",
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiResponse({ status: 200, type: GraderConfigBuildsDto })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  rebuild(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<GraderConfigBuildsDto> {
+    return this.graderConfigsService.rebuild(id, user);
   }
 
   @Patch(':id')

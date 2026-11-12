@@ -27,6 +27,14 @@ export default function TeacherGraderConfigPage() {
       usageHref={form.usageHref}
       onDuplicate={form.onDuplicate}
       isDuplicating={form.isDuplicating}
+      onExport={form.onExport}
+      exporting={form.exporting}
+      exportError={form.exportError}
+      builds={form.builds}
+      buildHref={form.buildHref}
+      onRebuild={form.onRebuild}
+      rebuilding={form.rebuilding}
+      rebuildMessage={form.rebuildMessage}
     />
   );
 }

@@ -89,8 +89,45 @@ async function buildImage(docker: Docker, image: PlatformImage) {
   }
 }
 
-// One build per tag at a time, shared by every run that needs it
+// One build per tag at a time, shared by every run (and image job) in this process
 const builds = new Map<string, Promise<void>>();
+
+/**
+ * Run `build` for this tag unless a build of it is already running, in which case wait
+ * for that one. Used for platform, setup and grader images alike.
+ */
+export function buildOnce(
+  tag: string,
+  build: () => Promise<void>,
+): Promise<void> {
+  let running = builds.get(tag);
+  if (!running) {
+    running = build().finally(() => builds.delete(tag));
+    builds.set(tag, running);
+  }
+  return running;
+}
+
+/** The build of this tag running in this process, if any. */
+export function inFlightBuild(tag: string): Promise<void> | undefined {
+  return builds.get(tag);
+}
+
+/** Whether the image is in the local image store. */
+export async function imageExists(
+  docker: Docker,
+  tag: string,
+): Promise<boolean> {
+  try {
+    await docker.getImage(tag).inspect();
+    return true;
+  } catch (err) {
+    if (getStatusCode(err) === 404) {
+      return false;
+    }
+    throw err;
+  }
+}
 
 /**
  * Make sure the platform image exists, building it if it doesn't. Nobody has to build it
@@ -100,19 +137,10 @@ export async function ensurePlatformImage(
   docker: Docker,
   image: PlatformImage,
 ): Promise<void> {
-  try {
-    await docker.getImage(image.tag).inspect();
+  if (await imageExists(docker, image.tag)) {
     return;
-  } catch (err) {
-    if (getStatusCode(err) !== 404) {
-      throw err;
-    }
   }
-
-  let build = builds.get(image.tag);
-  if (!build) {
-    build = buildImage(docker, image).finally(() => builds.delete(image.tag));
-    builds.set(image.tag, build);
-  }
-  await build;
+  await buildOnce(image.tag, () => buildImage(docker, image));
 }
+
+export { getStatusCode as dockerStatusCode };

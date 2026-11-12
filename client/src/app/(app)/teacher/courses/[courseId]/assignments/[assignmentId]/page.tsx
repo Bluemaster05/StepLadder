@@ -94,6 +94,7 @@ function TeacherAssignmentPageContent() {
       deletingStepId={editing.deletingStepId}
       graderConfigOptions={editing.graderConfigOptions}
       platformMaxUploadMb={editing.platformMaxUploadMb}
+      getGraderBuild={editing.getGraderBuild}
       onOpenCreateStep={() => {
         editing.exitAllEditing();
         setIsCreateStepModalOpen(true);

@@ -30,6 +30,7 @@ import {
   asEntityManager,
   createMockEntityManager,
 } from '../test-utils/mock-entity-manager';
+import type { GraderImageBuildsService } from '../grader-images/grader-image-builds.service';
 import { stub } from '../test-utils/stub';
 
 vi.mock('@mikro-orm/postgresql', async (importOriginal) => {
@@ -89,6 +90,7 @@ describe('StepsService', () => {
   let assignmentsFindOne: ReturnType<typeof vi.fn>;
   let saveFile: ReturnType<typeof vi.fn>;
   let resolveForStep: ReturnType<typeof vi.fn>;
+  let queueForStep: ReturnType<typeof vi.fn>;
   let service: StepsService;
 
   const file = stub<Express.Multer.File>({ buffer: Buffer.from('zip') });
@@ -136,6 +138,7 @@ describe('StepsService', () => {
     assignmentsFindOne = vi.fn().mockResolvedValue(makeAssignment());
     saveFile = vi.fn().mockResolvedValue('30_123.zip');
     resolveForStep = vi.fn().mockResolvedValue({ id: 5 });
+    queueForStep = vi.fn().mockResolvedValue(undefined);
 
     service = new StepsService(
       asEntityManager(em),
@@ -146,6 +149,7 @@ describe('StepsService', () => {
       stub<AssignmentsService>({ findOne: assignmentsFindOne }),
       stub<StepsGradingStorageService>({ saveFile }),
       stub<GraderConfigsService>({ resolveForStep }),
+      stub<GraderImageBuildsService>({ queueForStep }),
     );
   });
 

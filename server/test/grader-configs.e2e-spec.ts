@@ -475,6 +475,115 @@ describe('GraderConfigsController (e2e)', () => {
     ).expect(204);
   });
 
+  describe('notes, export and import', () => {
+    const notes =
+      'Step build command: npm ci\nUpload grader.zip with tests/ at the top level';
+
+    it('saves notes and keeps them in an export that imports back as a new config', async () => {
+      const created = await (
+        await send(teacher, 'post', '/api/grader-configs', {
+          ...validConfig,
+          name: 'Exported',
+          notes: `  ${notes}  `,
+          setupCommand: 'pip install pytest',
+        })
+      ).expect(201);
+      expect(created.body.notes).toBe(notes);
+
+      const exported = await teacher
+        .get(`/api/grader-configs/${created.body.id}/export`)
+        .expect(200);
+      expect(exported.body).toMatchObject({
+        format: 'stepladder-grader-config',
+        version: 1,
+        config: {
+          name: 'Exported',
+          notes,
+          setupCommand: 'pip install pytest',
+          inputFilePath: 'config/input.json',
+        },
+      });
+      expect(typeof exported.body.exportedAt).toBe('string');
+      // Nothing about the owner or the database row goes into the file
+      expect(exported.body.config).not.toHaveProperty('id');
+      expect(exported.body.config).not.toHaveProperty('canEdit');
+
+      const imported = await (
+        await send(
+          otherTeacher,
+          'post',
+          '/api/grader-configs/import',
+          exported.body,
+        )
+      ).expect(201);
+      expect(imported.body).toMatchObject({
+        name: 'Exported',
+        notes,
+        setupCommand: 'pip install pytest',
+        canEdit: true,
+        isSystemDefault: false,
+      });
+      expect(imported.body.id).not.toBe(created.body.id);
+    });
+
+    it('exports the app default, but only configs the user can see', async () => {
+      const res = await teacher
+        .get(`/api/grader-configs/${defaultConfigId}/export`)
+        .expect(200);
+      expect(res.body.config.name).toBe('App default');
+      await teacher
+        .get(`/api/grader-configs/${otherTeacherConfigId}/export`)
+        .expect(404);
+      await student.get(`/api/grader-configs/${configId}/export`).expect(403);
+    });
+
+    it('refuses files that are not valid configs, saying why', async () => {
+      const file = {
+        format: 'stepladder-grader-config',
+        version: 1,
+        config: { ...validConfig, name: 'Imported' },
+      };
+      const cases: [object, string][] = [
+        [{ ...file, format: 'something-else' }, 'format must be'],
+        [{ ...file, version: 2 }, 'version must be 1'],
+        [{ format: file.format, version: 1 }, 'config must be an object'],
+        [
+          { ...file, config: { ...file.config, sneaky: true } },
+          'property sneaky should not exist',
+        ],
+        [
+          { ...file, config: { ...file.config, studentDir: '../escape' } },
+          'Student folder can',
+        ],
+        [
+          { ...file, config: { ...file.config, timeoutSeconds: 999999 } },
+          'platform maximum',
+        ],
+        [
+          { ...file, config: { ...file.config, image: 'ubuntu:latest' } },
+          'image must be one of',
+        ],
+      ];
+      for (const [body, message] of cases) {
+        const res = await (
+          await send(teacher, 'post', '/api/grader-configs/import', body)
+        ).expect(400);
+        expect(JSON.stringify(res.body.message)).toContain(message);
+      }
+    });
+
+    it('only lets teachers import', async () => {
+      const res = await (
+        await send(student, 'post', '/api/grader-configs/import', {
+          format: 'stepladder-grader-config',
+          version: 1,
+          config: validConfig,
+        })
+      ).expect(403);
+      expect(res.body.message).toContain('Only teachers');
+    });
+  });
+
   it('shows the run config snapshot to the teacher but not to TAs', async () => {
     const submissionRes = await student
       .post('/api/submissions')

@@ -94,6 +94,12 @@ describe('Platform jobs (e2e)', () => {
           runningSince: null,
           lastRun: null,
         }),
+        expect.objectContaining({
+          key: 'prune-grader-images',
+          name: 'Remove unused grader images',
+          enabled: true,
+          everyMinutes: 24 * 60,
+        }),
       ]);
     });
 
@@ -429,7 +435,10 @@ describe('Platform jobs (e2e)', () => {
     Object.assign(runner, { synced: false });
 
     const res = await admin.get('/api/admin/jobs').expect(200);
-    expect((res.body as PlatformJobDto[]).map((job) => job.key)).toEqual([KEY]);
+    expect((res.body as PlatformJobDto[]).map((job) => job.key)).toEqual([
+      KEY,
+      'prune-grader-images',
+    ]);
     // Put back what beforeEach expects
     await setRow({ nextRunAt: new Date(Date.now() + DAY_MS) });
   });

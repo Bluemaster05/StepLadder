@@ -11,6 +11,14 @@ import {
 import { updateStep, deleteStep } from '@/lib/api/steps.api';
 import { getGraderLimits, listGraderConfigs } from '@/lib/api/grader-configs.api';
 import { toConfigOptions, type GraderConfigOption } from '@/app/components/grader-configs/types';
+import {
+  getStepGraderBuild,
+  isBuildUnfinished,
+  type StepGraderBuildDto,
+} from '@/lib/api/grader-images.api';
+
+// How often an open step editor checks on a grader image that is still building
+const GRADER_BUILD_POLL_MS = 5000;
 import type { JSONContent } from '@/app/components/rich-text';
 import {
   DEFAULT_STEP_EDIT_DRAFT,
@@ -40,6 +48,8 @@ export function initDraftFromStep(step: StepDisplayItem): StepEditDraft {
     contentType: isHtml ? 'HTML' : 'RICH_TEXT',
     step_json: initialJson,
     graderConfigId: step.graderConfig ?? null,
+    // Not in step responses; the editor shows the saved one until this is edited
+    buildCommand: null,
   };
 }
 
@@ -58,6 +68,49 @@ export function useStepEditing(
   const [editErrors, setEditErrors] = useState<Record<number, string | null>>({});
   const [graderConfigOptions, setGraderConfigOptions] = useState<GraderConfigOption[]>([]);
   const [platformMaxUploadMb, setPlatformMaxUploadMb] = useState<number | null>(null);
+  const [graderBuilds, setGraderBuilds] = useState<Record<number, StepGraderBuildDto>>({});
+
+  const loadGraderBuild = useCallback(async (stepId: number) => {
+    try {
+      const res = await getStepGraderBuild(stepId);
+      if (res.success) setGraderBuilds((prev) => ({ ...prev, [stepId]: res.data }));
+    } catch {
+      // The image status is extra; editing works without it
+    }
+  }, []);
+
+  // The grader image of each autograded step being edited (reloaded after a save changes the step)
+  useEffect(() => {
+    let cancelled = false;
+    for (const stepId of editingStepIds) {
+      const step = steps.find((s) => s.id === stepId);
+      if (step?.gradingType?.type !== 'AUTOGRADE') continue;
+      getStepGraderBuild(stepId)
+        .then((res) => {
+          if (!cancelled && res.success) setGraderBuilds((prev) => ({ ...prev, [stepId]: res.data }));
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [editingStepIds, steps]);
+
+  const buildingStepIds = [...editingStepIds]
+    .filter((stepId) => isBuildUnfinished(graderBuilds[stepId]?.build))
+    .join(',');
+  useEffect(() => {
+    if (!buildingStepIds) return;
+    const timer = setInterval(() => {
+      for (const stepId of buildingStepIds.split(',')) void loadGraderBuild(Number(stepId));
+    }, GRADER_BUILD_POLL_MS);
+    return () => clearInterval(timer);
+  }, [buildingStepIds, loadGraderBuild]);
+
+  const getGraderBuild = useCallback(
+    (stepId: number): StepGraderBuildDto | null => graderBuilds[stepId] ?? null,
+    [graderBuilds]
+  );
 
   // Choices for autograded steps' grader config, loaded once any step enters edit mode
   useEffect(() => {
@@ -247,6 +300,9 @@ export function useStepEditing(
         min_score: finalMinScore,
         max_attempts: finalMaxAttempts,
         max_upload_mb: isFileUploadStep ? Number(draft.max_upload_mb) : undefined,
+        // Only when edited; an empty string clears it
+        build_command:
+          isAutogradeStep && draft.buildCommand !== null ? draft.buildCommand.trim() : undefined,
         ...instructions,
         content_type: draft.contentType,
         grader_config_id: isAutogradeStep ? draft.graderConfigId : undefined,
@@ -377,6 +433,7 @@ export function useStepEditing(
     editDrafts,
     graderConfigOptions,
     platformMaxUploadMb,
+    getGraderBuild,
     savingStepId,
     deletingStepId,
     editErrors,

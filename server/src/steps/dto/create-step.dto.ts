@@ -8,8 +8,11 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  MaxLength,
   Min,
 } from 'class-validator';
+
+export const MAX_BUILD_COMMAND_LENGTH = 4000;
 import { type Express } from 'express';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
@@ -139,6 +142,18 @@ export class CreateStepDto {
   @IsPositive()
   @IsOptional()
   grader_config_id?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Autograded steps: runs once per grading file, as the grader user and with internet, in the unpacked grader (bash -e -c). The result is built into the grader image. Install dependencies or compile here. Empty clears it.',
+    type: String,
+    nullable: true,
+    example: 'npm ci',
+  })
+  @IsString()
+  @MaxLength(MAX_BUILD_COMMAND_LENGTH)
+  @IsOptional()
+  build_command?: string | null;
 
   @ApiPropertyOptional({
     description:

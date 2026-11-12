@@ -31,7 +31,7 @@ export const RECORDED_ACTIVITY_DIR = path.join(
 
 // --- Grader configs -------------------------------------------------------------
 
-export type SeedConfigKey = 'default' | 'webApi' | 'python';
+export type SeedConfigKey = 'default' | 'webApi' | 'python' | 'pythonSetup';
 
 /** Teacher-owned grader configs, besides the app default. */
 export const SEED_GRADER_CONFIGS = {
@@ -75,6 +75,34 @@ export const SEED_GRADER_CONFIGS = {
     recordActivity: false,
     recordFileOpens: false,
   },
+  // Built once into an image: pytest isn't in the base image
+  pythonSetup: {
+    name: 'Python + pytest (setup image)',
+    description:
+      'Installs pytest once with a setup command, so runs use it without internet. Pairs with the ds-stack-pytest grader zip (yarn seed:zips) and the build command in GRADERS.',
+    image: APPROVED_GRADER_IMAGES[0],
+    networkAccess: NetworkAccessEnum.NONE,
+    timeoutSeconds: 60,
+    memoryMb: 256,
+    inputFilePath: 'grader/input.json',
+    outputFilePath: 'results/out.json',
+    reportFilePath: null,
+    studentDir: 'submission',
+    graderDir: 'grader',
+    textAnswerFileName: 'answer.txt',
+    // pip rather than apt: Debian bullseye's archives (the base image) are being retired
+    setupCommand: [
+      'curl -fsSL https://bootstrap.pypa.io/pip/3.9/get-pip.py -o /tmp/get-pip.py',
+      'python3 /tmp/get-pip.py --no-cache-dir',
+      'python3 -m pip install --no-cache-dir pytest==8.3.3',
+      'rm /tmp/get-pip.py',
+    ].join('\n'),
+    command: 'python3 grader/grade.py grader/input.json',
+    workingDir: '.',
+    unwrapSingleFolder: true,
+    recordActivity: false,
+    recordFileOpens: false,
+  },
 } as const;
 
 // --- Graders --------------------------------------------------------------------
@@ -86,11 +114,14 @@ export type GraderId =
   | 'py-basics'
   | 'ds-stack'
   | 'ds-stack-broken'
-  | 'output-broken';
+  | 'output-broken'
+  | 'ds-stack-pytest';
 
 export interface GraderFixture {
   description: string;
   config: SeedConfigKey;
+  /** The step's build command, for graders that need one. */
+  buildCommand?: string;
 }
 
 export const GRADERS: Record<GraderId, GraderFixture> = {
@@ -124,6 +155,13 @@ export const GRADERS: Record<GraderId, GraderFixture> = {
     description:
       'Node: writes plain text instead of JSON, so every run fails reading output',
     config: 'default',
+  },
+  // Not on a seeded step (no recordings): upload it by hand to try setup images
+  'ds-stack-pytest': {
+    description:
+      'Python: the stack tests run with pytest, which its config installs in a setup image',
+    config: 'pythonSetup',
+    buildCommand: 'python3 -m py_compile grade.py tests/test_stack.py',
   },
 };
 

@@ -5,14 +5,20 @@ import {
   IsEnum,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import { NetworkAccessEnum } from '../enums/networkAccess.enum';
 import { APPROVED_GRADER_IMAGES } from '../graderConfigDefaults';
+
+export const MAX_SETUP_COMMAND_LENGTH = 4000;
+export const MAX_NOTES_LENGTH = 10000;
 
 /** Everything a teacher sets on a grader config. Paths are relative to /workspace. */
 export class CreateGraderConfigDto {
@@ -27,6 +33,17 @@ export class CreateGraderConfigDto {
   @MaxLength(500)
   @IsOptional()
   description?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      "The teacher's notes, e.g. the build command and grader zip each step needs. Not used for grading.",
+    type: String,
+    nullable: true,
+  })
+  @IsString()
+  @MaxLength(MAX_NOTES_LENGTH)
+  @IsOptional()
+  notes?: string | null;
 
   @ApiProperty({
     description:
@@ -116,6 +133,18 @@ export class CreateGraderConfigDto {
   @MaxLength(100)
   textAnswerFileName!: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Runs once, as root and with internet, when the setup image is built (bash -e -c). Install runtimes and tools here.',
+    type: String,
+    nullable: true,
+    example: 'apt-get update && apt-get install -y python3-pip',
+  })
+  @IsString()
+  @MaxLength(MAX_SETUP_COMMAND_LENGTH)
+  @IsOptional()
+  setupCommand?: string | null;
+
   @ApiProperty({
     description: 'Command that starts the grader, run with bash -c',
     example: 'bash teachers/run.sh',
@@ -165,6 +194,7 @@ export class GraderConfigResponseDto {
   @ApiProperty() id!: number;
   @ApiProperty() name!: string;
   @ApiProperty({ type: String, nullable: true }) description!: string | null;
+  @ApiProperty({ type: String, nullable: true }) notes!: string | null;
 
   @ApiProperty({ description: 'The app-wide default config' })
   isSystemDefault!: boolean;
@@ -193,6 +223,7 @@ export class GraderConfigResponseDto {
   @ApiProperty() studentDir!: string;
   @ApiProperty() graderDir!: string;
   @ApiProperty() textAnswerFileName!: string;
+  @ApiProperty({ type: String, nullable: true }) setupCommand!: string | null;
   @ApiProperty() command!: string;
   @ApiProperty() workingDir!: string;
   @ApiProperty() unwrapSingleFolder!: boolean;
@@ -223,6 +254,17 @@ export class GraderLimitsDto {
   })
   maxUploadMb!: number;
 
+  @ApiProperty({
+    description: 'Longest a setup or build image may take to build, in seconds',
+  })
+  maxBuildSeconds!: number;
+
+  @ApiProperty({ description: 'Memory a setup or build image build may use' })
+  maxBuildMemoryMb!: number;
+
+  @ApiProperty({ description: 'Largest image a build may produce, in MB' })
+  maxImageMb!: number;
+
   @ApiProperty({ type: [String] })
   approvedImages!: string[];
 }
@@ -248,4 +290,65 @@ export class UpdateGraderLimitsDto {
   @Min(1)
   @IsOptional()
   maxUploadMb?: number;
+
+  // Capped at a day: the worker's timer can't go past about 24 days, and no build should
+  @ApiPropertyOptional({ example: 900, minimum: 30, maximum: 86400 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(30)
+  @Max(86400)
+  @IsOptional()
+  maxBuildSeconds?: number;
+
+  @ApiPropertyOptional({ example: 2048, minimum: 256, maximum: 65536 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(256)
+  @Max(65536)
+  @IsOptional()
+  maxBuildMemoryMb?: number;
+
+  @ApiPropertyOptional({ example: 4096, minimum: 256, maximum: 262144 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(256)
+  @Max(262144)
+  @IsOptional()
+  maxImageMb?: number;
+}
+
+export const GRADER_CONFIG_EXPORT_FORMAT = 'stepladder-grader-config';
+export const GRADER_CONFIG_EXPORT_VERSION = 1;
+
+/**
+ * A grader config as a JSON file, so a teacher can keep it with their grader's source and
+ * import it again. Import checks it exactly like saving a config: unknown fields, bad paths
+ * and values over the platform limits are all refused.
+ */
+export class GraderConfigExportDto {
+  @ApiProperty({
+    enum: [GRADER_CONFIG_EXPORT_FORMAT],
+    example: GRADER_CONFIG_EXPORT_FORMAT,
+  })
+  @IsIn([GRADER_CONFIG_EXPORT_FORMAT], {
+    message: `format must be "${GRADER_CONFIG_EXPORT_FORMAT}"`,
+  })
+  format!: typeof GRADER_CONFIG_EXPORT_FORMAT;
+
+  @ApiProperty({ enum: [GRADER_CONFIG_EXPORT_VERSION], example: 1 })
+  @IsIn([GRADER_CONFIG_EXPORT_VERSION], {
+    message: `version must be ${GRADER_CONFIG_EXPORT_VERSION}`,
+  })
+  version!: number;
+
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @IsString()
+  @IsOptional()
+  exportedAt?: string;
+
+  @ApiProperty({ type: CreateGraderConfigDto })
+  @IsObject({ message: 'config must be an object' })
+  @ValidateNested()
+  @Type(() => CreateGraderConfigDto)
+  config!: CreateGraderConfigDto;
 }

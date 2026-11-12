@@ -1,0 +1,25 @@
+{
+  "format": "stepladder-grader-config",
+  "version": 1,
+  "config": {
+    "name": "TestProjects: Go 1.23",
+    "description": "Installs the Go toolchain once in a setup image; runs hidden go tests offline.",
+    "notes": "Step setup\n- Submission type: File upload. Grading: Autograde. Points: 10.\n- Grader file: zip the contents of TestProjects/go/teacher (go.mod, cmd/, testdata/). Leave out bin/.\n- Build command: GOTOOLCHAIN=local CGO_ENABLED=0 go build -o bin/grade ./cmd/grade\n\nStudents submit a zip containing solution.go (package solution).\nExpected: students/full-pass 10, students/half-pass 5, students/fail 0.\nMemory is 1536 MB because go test keeps its build cache in the in-memory /tmp.",
+    "image": "node:20-bullseye",
+    "networkAccess": "NONE",
+    "inputFilePath": "grader/input.json",
+    "outputFilePath": "results/out.json",
+    "reportFilePath": null,
+    "studentDir": "submission",
+    "graderDir": "grader",
+    "textAnswerFileName": "answer.txt",
+    "workingDir": ".",
+    "unwrapSingleFolder": true,
+    "recordActivity": false,
+    "recordFileOpens": false,
+    "timeoutSeconds": 180,
+    "memoryMb": 1536,
+    "setupCommand": "curl -fsSL https://go.dev/dl/go1.23.4.linux-amd64.tar.gz -o /tmp/go.tgz\ntar -C /usr/local -xzf /tmp/go.tgz\nrm /tmp/go.tgz\nln -s /usr/local/go/bin/go /usr/local/bin/go\ngo version",
+    "command": "grader/bin/grade grader/input.json"
+  }
+}

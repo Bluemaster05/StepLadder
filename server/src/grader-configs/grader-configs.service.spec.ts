@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { GraderConfigsService } from './grader-configs.service';
+import type { GraderImageBuildsService } from '../grader-images/grader-image-builds.service';
+import { stub } from '../test-utils/stub';
 import { GraderConfig } from './entities/grader-config.entity';
 import { PlatformSettings } from './entities/platform-settings.entity';
 import { NetworkAccessEnum } from './enums/networkAccess.enum';
@@ -102,6 +104,10 @@ describe('GraderConfigsService', () => {
     execute: ReturnType<typeof vi.fn>;
   };
   let service: GraderConfigsService;
+  let imageBuilds: {
+    queueForConfig: ReturnType<typeof vi.fn>;
+    buildsForConfig: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -126,7 +132,18 @@ describe('GraderConfigsService', () => {
     em.create.mockImplementation((_entity: unknown, data: object) =>
       Object.assign(new GraderConfig(), data),
     );
-    service = new GraderConfigsService(asEntityManager(em));
+    imageBuilds = {
+      queueForConfig: vi.fn().mockResolvedValue(undefined),
+      buildsForConfig: vi.fn().mockResolvedValue({
+        usesSetupImages: false,
+        setupImage: null,
+        steps: [],
+      }),
+    };
+    service = new GraderConfigsService(
+      asEntityManager(em),
+      stub<GraderImageBuildsService>(imageBuilds),
+    );
   });
 
   describe('access', () => {
@@ -492,6 +509,9 @@ describe('GraderConfigsService', () => {
         maxGraderTimeoutSeconds: 600,
         maxGraderMemoryMb: 2048,
         maxUploadMb: 500,
+        maxBuildSeconds: 900,
+        maxBuildMemoryMb: 2048,
+        maxImageMb: 4096,
         approvedImages: [...APPROVED_GRADER_IMAGES],
       });
     });

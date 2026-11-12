@@ -331,6 +331,23 @@ export function GradingRunDetailView({
                   <dd className={styles.mono}>{run.workerId ?? '–'}</dd>
                   <dt>Image</dt>
                   <dd className={styles.mono}>{run.image ?? '–'}</dd>
+                  {run.imageBuildId !== null && run.imageTag && (
+                    <>
+                      <dt>Built image</dt>
+                      <dd className={styles.mono}>
+                        {canOpenConfig && run.configSnapshot?.configId != null ? (
+                          <Link
+                            href={`/teacher/grader-configs/${run.configSnapshot.configId}/builds/${run.imageBuildId}`}
+                            className={styles.backLink}
+                          >
+                            {run.imageTag}
+                          </Link>
+                        ) : (
+                          run.imageTag
+                        )}
+                      </dd>
+                    </>
+                  )}
                   <dt>Grader file</dt>
                   <dd className={styles.mono}>{run.graderFileName ?? '–'}</dd>
                 </dl>
