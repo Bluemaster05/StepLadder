@@ -154,6 +154,8 @@ describe('graderConfigStore', () => {
         unwrapSingleFolder: false,
         recordActivity: false,
         recordFileOpens: false,
+        setupCommand: null,
+        buildCommand: null,
       });
     });
 

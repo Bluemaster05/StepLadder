@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   createGraderConfig,
   duplicateGraderConfig,
+  exportGraderConfig,
   getGraderConfig,
   getGraderConfigUsage,
   getGraderLimits,
@@ -20,6 +21,21 @@ import {
   type GraderConfigDraft,
 } from '@/app/components/grader-configs/types';
 import { GRADER_CONFIGS_PATH } from './useGraderConfigs';
+import {
+  getGraderConfigBuilds,
+  isBuildUnfinished,
+  rebuildGraderConfig,
+  type GraderConfigBuildsDto,
+  type GraderImageBuildSummaryDto,
+} from '@/lib/api/grader-images.api';
+
+// How often the page checks on image builds that are still queued or building
+const BUILD_POLL_MS = 5000;
+
+function hasUnfinishedBuild(builds: GraderConfigBuildsDto | null): boolean {
+  if (!builds) return false;
+  return isBuildUnfinished(builds.setupImage) || builds.steps.some((step) => isBuildUnfinished(step.build));
+}
 
 const SAVED_NOTICE_MS = 2500;
 
@@ -39,6 +55,42 @@ export function useGraderConfigForm(configId: number | null) {
   const [saveErrors, setSaveErrors] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
   const [isDuplicating, setIsDuplicating] = useState(false);
+  const [builds, setBuilds] = useState<GraderConfigBuildsDto | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [rebuilding, setRebuilding] = useState(false);
+  const [rebuildMessage, setRebuildMessage] = useState<string | null>(null);
+
+  const loadBuilds = useCallback(async () => {
+    if (configId === null) return;
+    try {
+      const res = await getGraderConfigBuilds(configId);
+      if (res.success) setBuilds(res.data);
+    } catch {
+      // Build status is extra; the form still works without it
+    }
+  }, [configId]);
+
+  useEffect(() => {
+    if (configId === null) return;
+    let cancelled = false;
+    getGraderConfigBuilds(configId)
+      .then((res) => {
+        if (!cancelled && res.success) setBuilds(res.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [configId]);
+
+  // Keep checking while something is queued or building
+  const buildsPending = hasUnfinishedBuild(builds);
+  useEffect(() => {
+    if (!buildsPending) return;
+    const timer = setInterval(() => void loadBuilds(), BUILD_POLL_MS);
+    return () => clearInterval(timer);
+  }, [buildsPending, loadBuilds]);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,6 +154,8 @@ export function useGraderConfigForm(configId: number | null) {
       }
       setConfig(res.data);
       setDraft(draftFromConfig(res.data));
+      // Saving queues builds for any setup or build command that changed
+      void loadBuilds();
       setSaved(true);
       setTimeout(() => setSaved(false), SAVED_NOTICE_MS);
     } catch {
@@ -109,7 +163,7 @@ export function useGraderConfigForm(configId: number | null) {
     } finally {
       setSaving(false);
     }
-  }, [draft, configId, router]);
+  }, [draft, configId, router, loadBuilds]);
 
   const onDuplicate = useCallback(async () => {
     if (configId === null) return;
@@ -124,6 +178,51 @@ export function useGraderConfigForm(configId: number | null) {
       setIsDuplicating(false);
     }
   }, [configId, router]);
+
+  /** Downloads the saved config as <name>.grader-config.json. */
+  const onExport = useCallback(async () => {
+    if (configId === null) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const res = await exportGraderConfig(configId);
+      if (!res.success) {
+        setExportError(res.error.message);
+        return;
+      }
+      const slug = res.data.config.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'grader';
+      const blob = new Blob([JSON.stringify(res.data, null, 2) + '\n'], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${slug}.grader-config.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError('Could not reach the server.');
+    } finally {
+      setExporting(false);
+    }
+  }, [configId]);
+
+  const onRebuild = useCallback(async () => {
+    if (configId === null) return;
+    setRebuilding(true);
+    setRebuildMessage(null);
+    try {
+      const res = await rebuildGraderConfig(configId);
+      if (res.success) {
+        setBuilds(res.data);
+        setRebuildMessage('Rebuild queued. This can take a few minutes.');
+      } else {
+        setRebuildMessage(res.error.message);
+      }
+    } catch {
+      setRebuildMessage('Could not reach the server.');
+    } finally {
+      setRebuilding(false);
+    }
+  }, [configId]);
 
   return {
     mode: configId === null ? ('create' as const) : ('edit' as const),
@@ -143,5 +242,13 @@ export function useGraderConfigForm(configId: number | null) {
       `/teacher/courses/${step.courseId}/assignments/${step.assignmentId}`,
     onDuplicate,
     isDuplicating,
+    onExport,
+    exporting,
+    exportError,
+    builds,
+    buildHref: (build: GraderImageBuildSummaryDto) => `${GRADER_CONFIGS_PATH}/${configId}/builds/${build.id}`,
+    onRebuild,
+    rebuilding,
+    rebuildMessage,
   };
 }

@@ -63,6 +63,7 @@ describe('prepareScriptArgs', () => {
       maxEntries: 10,
       owner: { uid: 1000, gid: 1000 },
       graderZip: CONTAINER_GRADER_ZIP,
+      graderFrom: null,
       studentZip: CONTAINER_STUDENT_ZIP,
       graderDir: 'teachers',
       studentDir: 'student',

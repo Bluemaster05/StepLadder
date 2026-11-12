@@ -6,6 +6,7 @@ import { SubmissionTypeModule } from '../submission-type/submission-type.module'
 import { StepsGradingStorageService } from './steps-grading-storage.service';
 import { AssignmentsModule } from '../assignments/assignments.module';
 import { GraderConfigsModule } from '../grader-configs/grader-configs.module';
+import { GraderImagesModule } from '../grader-images/grader-images.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { GraderConfigsModule } from '../grader-configs/grader-configs.module';
     SubmissionTypeModule,
     AssignmentsModule,
     GraderConfigsModule,
+    GraderImagesModule,
   ],
   controllers: [StepsController],
   providers: [StepsService, StepsGradingStorageService],

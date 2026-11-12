@@ -53,6 +53,18 @@ export class Step {
   @Property({ nullable: true })
   gradingFileName?: string;
 
+  // sha256 of the grading file, so steps with the same zip share a grader image
+  @Property({ type: 'text', nullable: true, hidden: true })
+  gradingFileSha256?: string | null;
+
+  /**
+   * Runs once per grading file, with internet, in the unpacked grader (e.g. `npm ci`); the
+   * result is built into the step's grader image. Hidden from step responses (students get
+   * steps too); teachers read it from GET /grader-image-builds/steps/:id.
+   */
+  @Property({ type: 'text', nullable: true, hidden: true })
+  buildCommand?: string | null;
+
   @Enum(() => StepCompletionCriterionEnum)
   completionCriterion: StepCompletionCriterionEnum =
     StepCompletionCriterionEnum.MANUAL_CHECKOFF;

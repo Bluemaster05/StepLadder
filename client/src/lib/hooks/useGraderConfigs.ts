@@ -7,8 +7,10 @@ import {
   deleteGraderConfig,
   duplicateGraderConfig,
   getGraderLimits,
+  importGraderConfig,
   listGraderConfigs,
   updateGraderLimits,
+  type GraderConfigExportDto,
   type GraderConfigResponseDto,
   type GraderLimitsDto,
 } from '@/lib/api/grader-configs.api';
@@ -16,11 +18,29 @@ import type { PlatformLimitsDraft } from '@/app/components/grader-configs/types'
 
 export const GRADER_CONFIGS_PATH = '/teacher/grader-configs';
 
+/**
+ * Just enough shape to send to the server, which checks every field. Anything else is
+ * reported here, before a request, so a wrong file gets a plain message.
+ */
+function isExportFile(value: unknown): value is GraderConfigExportDto {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'format' in value &&
+    'config' in value &&
+    typeof value.config === 'object' &&
+    value.config !== null
+  );
+}
+
 function limitsToDraft(limits: GraderLimitsDto): PlatformLimitsDraft {
   return {
     maxGraderTimeoutSeconds: String(limits.maxGraderTimeoutSeconds),
     maxGraderMemoryMb: String(limits.maxGraderMemoryMb),
     maxUploadMb: String(limits.maxUploadMb),
+    maxBuildSeconds: String(limits.maxBuildSeconds),
+    maxBuildMemoryMb: String(limits.maxBuildMemoryMb),
+    maxImageMb: String(limits.maxImageMb),
   };
 }
 
@@ -53,6 +73,9 @@ export function useGraderConfigs() {
     maxGraderTimeoutSeconds: '',
     maxGraderMemoryMb: '',
     maxUploadMb: '',
+    maxBuildSeconds: '',
+    maxBuildMemoryMb: '',
+    maxImageMb: '',
   });
   const [busyConfigId, setBusyConfigId] = useState<number | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -83,6 +106,43 @@ export function useGraderConfigs() {
       cancelled = true;
     };
   }, [refreshToken]);
+
+  const [importing, setImporting] = useState(false);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+
+  const onImport = useCallback(
+    async (file: File) => {
+      setImporting(true);
+      setImportErrors([]);
+      setActionMessage(null);
+      try {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(await file.text());
+        } catch {
+          setImportErrors([`${file.name} isn't valid JSON.`]);
+          return;
+        }
+        if (!isExportFile(parsed)) {
+          setImportErrors([
+            'This isn\'t an exported grader config. It needs "format": "stepladder-grader-config", a "version" and a "config" object.',
+          ]);
+          return;
+        }
+        const res = await importGraderConfig(parsed);
+        if (res.success) {
+          router.push(`${GRADER_CONFIGS_PATH}/${res.data.id}`);
+        } else {
+          setImportErrors(res.error.message.split('\n'));
+        }
+      } catch {
+        setImportErrors(['Could not reach the server.']);
+      } finally {
+        setImporting(false);
+      }
+    },
+    [router]
+  );
 
   const onDuplicate = useCallback(
     async (id: number) => {
@@ -130,6 +190,9 @@ export function useGraderConfigs() {
         maxGraderTimeoutSeconds: Number(limitsDraft.maxGraderTimeoutSeconds),
         maxGraderMemoryMb: Number(limitsDraft.maxGraderMemoryMb),
         maxUploadMb: Number(limitsDraft.maxUploadMb),
+        maxBuildSeconds: Number(limitsDraft.maxBuildSeconds),
+        maxBuildMemoryMb: Number(limitsDraft.maxBuildMemoryMb),
+        maxImageMb: Number(limitsDraft.maxImageMb),
       });
       if (res.success) {
         setLimits(res.data);
@@ -146,6 +209,9 @@ export function useGraderConfigs() {
   }, [limitsDraft]);
 
   return {
+    onImport,
+    importing,
+    importErrors,
     configs,
     loading: !loaded,
     error,

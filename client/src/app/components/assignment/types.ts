@@ -104,6 +104,11 @@ export interface StepEditDraft {
   step_json: JSONContent | null;
   /** Autograded steps: null means the app default config. */
   graderConfigId: number | null;
+  /**
+   * Autograded steps: the build command as edited. Null until the teacher changes it; the
+   * saved one comes from the step's grader image info (step responses leave it out).
+   */
+  buildCommand: string | null;
 }
 
 export const DEFAULT_STEP_EDIT_DRAFT: StepEditDraft = {
@@ -117,6 +122,7 @@ export const DEFAULT_STEP_EDIT_DRAFT: StepEditDraft = {
   contentType: 'RICH_TEXT',
   step_json: null,
   graderConfigId: null,
+  buildCommand: null,
 };
 
 export interface StepFeedback {
@@ -448,6 +454,8 @@ export interface CreateStepFormState {
   /** Autograded steps: null means the app default config. */
   graderConfigId: number | null;
   setGraderConfigId: Dispatch<SetStateAction<number | null>>;
+  buildCommand: string;
+  setBuildCommand: Dispatch<SetStateAction<string>>;
   graderConfigOptions: GraderConfigOption[];
   isAutograde: boolean;
   isSubmitting: boolean;

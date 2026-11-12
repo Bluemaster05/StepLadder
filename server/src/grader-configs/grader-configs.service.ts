@@ -20,12 +20,17 @@ import {
 import { APPROVED_GRADER_IMAGES } from './graderConfigDefaults';
 import {
   CreateGraderConfigDto,
+  GRADER_CONFIG_EXPORT_FORMAT,
+  GRADER_CONFIG_EXPORT_VERSION,
+  GraderConfigExportDto,
   GraderConfigResponseDto,
   GraderConfigUsageStepDto,
   GraderLimitsDto,
   UpdateGraderConfigDto,
   UpdateGraderLimitsDto,
 } from './dto/grader-config.dto';
+import { GraderImageBuildsService } from '../grader-images/grader-image-builds.service';
+import { GraderConfigBuildsDto } from '../grader-images/dto/grader-image-build.dto';
 
 /**
  * Grader configs for teachers: each teacher manages their own and can view (and copy) the
@@ -34,7 +39,10 @@ import {
  */
 @Injectable()
 export class GraderConfigsService {
-  constructor(private readonly em: EntityManager) {}
+  constructor(
+    private readonly em: EntityManager,
+    private readonly imageBuilds: GraderImageBuildsService,
+  ) {}
 
   private requireAuthor(user: JwtPayload) {
     if (!hasAnyRole(user, Role.TEACHER, Role.PLATFORM_ADMIN)) {
@@ -110,6 +118,7 @@ export class GraderConfigsService {
       id: config.id,
       name: config.name,
       description: config.description ?? null,
+      notes: config.notes ?? null,
       isSystemDefault: config.isSystemDefault,
       canEdit: this.canEdit(config, user),
       usageCount,
@@ -123,6 +132,7 @@ export class GraderConfigsService {
       studentDir: config.studentDir,
       graderDir: config.graderDir,
       textAnswerFileName: config.textAnswerFileName,
+      setupCommand: config.setupCommand ?? null,
       command: config.command,
       workingDir: config.workingDir,
       unwrapSingleFolder: config.unwrapSingleFolder,
@@ -221,6 +231,7 @@ export class GraderConfigsService {
       ...values,
       name: values.name.trim(),
       description: values.description?.trim() || null,
+      notes: values.notes?.trim() || null,
       inputFilePath: normalizeWorkspacePath(values.inputFilePath),
       outputFilePath: normalizeWorkspacePath(values.outputFilePath),
       reportFilePath: values.reportFilePath?.trim()
@@ -229,6 +240,7 @@ export class GraderConfigsService {
       studentDir: normalizeWorkspacePath(values.studentDir),
       graderDir: normalizeWorkspacePath(values.graderDir),
       textAnswerFileName: values.textAnswerFileName.trim(),
+      setupCommand: values.setupCommand?.trim() || null,
       command: values.command.trim(),
       workingDir: normalizeWorkspacePath(values.workingDir),
       recordActivity: values.recordActivity ?? false,
@@ -251,6 +263,7 @@ export class GraderConfigsService {
       owner: this.em.getReference(User, user.id),
     });
     await this.em.persist(config).flush();
+    await this.imageBuilds.queueForConfig(config.id);
     return this.withUsage(config, user);
   }
 
@@ -258,6 +271,7 @@ export class GraderConfigsService {
     const values: CreateGraderConfigDto = {
       name: config.name,
       description: config.description ?? null,
+      notes: config.notes ?? null,
       image: config.image,
       networkAccess: config.networkAccess,
       timeoutSeconds: config.timeoutSeconds,
@@ -268,6 +282,7 @@ export class GraderConfigsService {
       studentDir: config.studentDir,
       graderDir: config.graderDir,
       textAnswerFileName: config.textAnswerFileName,
+      setupCommand: config.setupCommand ?? null,
       command: config.command,
       workingDir: config.workingDir,
       unwrapSingleFolder: config.unwrapSingleFolder,
@@ -294,7 +309,54 @@ export class GraderConfigsService {
     await this.validate(merged);
     wrap(config).assign(this.normalized(merged));
     await this.em.flush();
+    // Only images whose inputs changed get new tags; the rest are already built
+    await this.imageBuilds.queueForConfig(config.id);
     return this.withUsage(config, user);
+  }
+
+  /** The config's setup image and each using step's image, with their build status. */
+  async builds(id: number, user: JwtPayload): Promise<GraderConfigBuildsDto> {
+    const config = await this.findVisible(id, user);
+    return this.imageBuilds.buildsForConfig(config, await this.usage(id, user));
+  }
+
+  /** Build the config's images again from scratch (e.g. for newer packages, or a retry). */
+  async rebuild(id: number, user: JwtPayload): Promise<GraderConfigBuildsDto> {
+    const config = await this.findVisible(id, user);
+    if (!this.canEdit(config, user)) {
+      throw new ForbiddenException(
+        config.isSystemDefault
+          ? 'Only platform admins can rebuild the app default config'
+          : 'You can only rebuild your own grader configs',
+      );
+    }
+    await this.imageBuilds.queueForConfig(config.id, true);
+    return this.builds(id, user);
+  }
+
+  /** The config as a JSON file the teacher can keep with their grader and import later. */
+  async exportConfig(
+    id: number,
+    user: JwtPayload,
+  ): Promise<GraderConfigExportDto> {
+    const config = await this.findVisible(id, user);
+    return {
+      format: GRADER_CONFIG_EXPORT_FORMAT,
+      version: GRADER_CONFIG_EXPORT_VERSION,
+      exportedAt: new Date().toISOString(),
+      config: this.current(config),
+    };
+  }
+
+  /**
+   * A new config owned by the user from an exported file. The file was already checked
+   * field by field (the DTO); this applies the same path and limit checks as saving.
+   */
+  async importConfig(
+    user: JwtPayload,
+    file: GraderConfigExportDto,
+  ): Promise<GraderConfigResponseDto> {
+    return this.create(user, file.config);
   }
 
   /** Copy a config (e.g. the default) into a new one owned by the user. */
@@ -310,6 +372,7 @@ export class GraderConfigsService {
       owner: this.em.getReference(User, user.id),
     });
     await this.em.persist(copy).flush();
+    await this.imageBuilds.queueForConfig(copy.id);
     return this.withUsage(copy, user);
   }
 
@@ -341,6 +404,9 @@ export class GraderConfigsService {
       maxGraderTimeoutSeconds: settings.maxGraderTimeoutSeconds,
       maxGraderMemoryMb: settings.maxGraderMemoryMb,
       maxUploadMb: settings.maxUploadMb,
+      maxBuildSeconds: settings.maxBuildSeconds,
+      maxBuildMemoryMb: settings.maxBuildMemoryMb,
+      maxImageMb: settings.maxImageMb,
       approvedImages: [...APPROVED_GRADER_IMAGES],
     };
   }
@@ -360,6 +426,15 @@ export class GraderConfigsService {
       }),
       ...(dto.maxUploadMb !== undefined && {
         maxUploadMb: dto.maxUploadMb,
+      }),
+      ...(dto.maxBuildSeconds !== undefined && {
+        maxBuildSeconds: dto.maxBuildSeconds,
+      }),
+      ...(dto.maxBuildMemoryMb !== undefined && {
+        maxBuildMemoryMb: dto.maxBuildMemoryMb,
+      }),
+      ...(dto.maxImageMb !== undefined && {
+        maxImageMb: dto.maxImageMb,
       }),
     });
     await this.em.flush();

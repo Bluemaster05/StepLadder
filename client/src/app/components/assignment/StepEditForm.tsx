@@ -6,6 +6,9 @@ import { HtmlViewer } from '@/app/components/html-viewer';
 import { getStepSubmissionTypeName, type StepDisplayItem, type StepEditDraft } from './types';
 import { GraderConfigSelect } from '@/app/components/grader-configs/GraderConfigSelect';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
+import { ImageBuildStatusPill } from '@/app/components/grading-runs/ImageBuildStatusPill';
+import type { StepGraderBuildDto } from '@/lib/api/grader-images.api';
+import Link from 'next/link';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
 
 export interface StepEditFormProps {
@@ -25,6 +28,32 @@ export interface StepEditFormProps {
   graderConfigOptions?: GraderConfigOption[];
   /** Platform-wide upload maximum in MB, for the upload limit hint. */
   platformMaxUploadMb?: number | null;
+  /** The image this step's runs use, when its config has a setup or build command. */
+  graderBuild?: StepGraderBuildDto | null;
+}
+
+/** The saved step's grader image: built once from its config's setup and build commands. */
+function GraderImageStatus({
+  graderBuild,
+  graderConfigOptions,
+}: {
+  graderBuild: StepGraderBuildDto;
+  graderConfigOptions: GraderConfigOption[];
+}) {
+  const configId =
+    graderBuild.graderConfigId ?? graderConfigOptions.find((option) => option.isSystemDefault)?.id ?? null;
+  const { build } = graderBuild;
+  return (
+    <div className={styles.graderImageStatus} role="status">
+      <span>Grader image</span>
+      <ImageBuildStatusPill status={build?.status ?? null} />
+      {build && configId !== null && (
+        <Link href={`/teacher/grader-configs/${configId}/builds/${build.id}`}>
+          {build.status === 'FAILED' ? 'Why it failed' : 'View log'}
+        </Link>
+      )}
+    </div>
+  );
 }
 
 export function StepEditForm({
@@ -42,6 +71,7 @@ export function StepEditForm({
   onDelete,
   graderConfigOptions = [],
   platformMaxUploadMb = null,
+  graderBuild = null,
 }: StepEditFormProps) {
   const isAutograde = step.gradingType?.type === 'AUTOGRADE';
   const isFileUpload = getStepSubmissionTypeName(step) === 'FileUpload';
@@ -99,6 +129,30 @@ export function StepEditForm({
               selectClassName={styles.editInput}
               manageHref="/teacher/grader-configs"
             />
+            {graderBuild?.usesSetupImages && (
+              <GraderImageStatus graderBuild={graderBuild} graderConfigOptions={graderConfigOptions} />
+            )}
+          </div>
+        )}
+
+        {isAutograde && (
+          <div className={`${styles.editFieldGroup} ${styles.editFieldGroupFull}`}>
+            <label className={styles.editLabel} htmlFor={`edit-build-command-${step.id}`}>
+              Build command
+            </label>
+            <textarea
+              id={`edit-build-command-${step.id}`}
+              className={`${styles.editTextarea} ${styles.editTextareaShort}`}
+              rows={2}
+              value={draft.buildCommand ?? graderBuild?.buildCommand ?? ''}
+              onChange={(e) => onDraftChange({ buildCommand: e.target.value })}
+              placeholder="e.g. npm ci"
+              spellCheck={false}
+            />
+            <span className={styles.unlimitedAttemptsHint}>
+              Optional. Runs once per grader zip, with internet, inside your unpacked grader. Install
+              dependencies or compile here; every run reuses the result.
+            </span>
           </div>
         )}
 

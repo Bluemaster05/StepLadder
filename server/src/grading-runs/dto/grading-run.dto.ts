@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt, IsPositive } from 'class-validator';
 import { Type } from 'class-transformer';
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
@@ -323,6 +323,12 @@ export class GraderConfigSnapshotDto {
   @ApiProperty() unwrapSingleFolder!: boolean;
   @ApiProperty() recordActivity!: boolean;
   @ApiProperty() recordFileOpens!: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  setupCommand?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  buildCommand?: string | null;
 }
 
 export class GradingRunDetailDto extends GradingRunListItemDto {
@@ -340,6 +346,21 @@ export class GradingRunDetailDto extends GradingRunListItemDto {
 
   @ApiProperty({ type: String, nullable: true })
   image!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The Docker image the run used: the platform image, or one built from the config's setup or build command",
+  })
+  imageTag!: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'The setup or grader image build behind imageTag, if any',
+  })
+  imageBuildId!: number | null;
 
   @ApiProperty({ type: String, nullable: true })
   graderFileName!: string | null;

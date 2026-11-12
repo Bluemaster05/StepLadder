@@ -15,6 +15,9 @@ export default function TeacherGraderConfigsPage() {
       configHref={page.configHref}
       onDuplicate={page.onDuplicate}
       onDelete={page.onDelete}
+      onImport={page.onImport}
+      importing={page.importing}
+      importErrors={page.importErrors}
       busyConfigId={page.busyConfigId}
       actionMessage={page.actionMessage}
       isAdmin={page.isAdmin}

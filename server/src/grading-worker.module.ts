@@ -6,6 +6,9 @@ import { GradingWorker } from './submissions/grading-worker.service';
 import { GradingQueueService } from './submissions/grading-queue.service';
 import { StepCompletionService } from './submissions/step-completion.service';
 import { LogStorageModule } from './logging/logStorage.module';
+import { GraderImageBuilder } from './grader-images/graderImageBuilder';
+import { GraderImageQueueService } from './grader-images/graderImageQueue';
+import { GraderImageWorker } from './grader-images/graderImageWorker';
 
 /**
  * Everything the grading worker process needs, and nothing else: no HTTP server,
@@ -22,6 +25,10 @@ import { LogStorageModule } from './logging/logStorage.module';
     // Only used to look up queued jobs when recovering orphaned submissions at startup
     GradingQueueService,
     StepCompletionService,
+    // Setup and grader images: built for runs and from the grader-images queue
+    GraderImageBuilder,
+    GraderImageQueueService,
+    GraderImageWorker,
   ],
 })
 export class GradingWorkerModule {}

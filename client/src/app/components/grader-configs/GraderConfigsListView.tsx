@@ -18,6 +18,10 @@ export interface GraderConfigsListViewProps {
   configHref: (id: number) => string;
   onDuplicate: (id: number) => void;
   onDelete: (id: number) => void;
+  /** Create a config from an exported JSON file. */
+  onImport: (file: File) => void;
+  importing: boolean;
+  importErrors: string[];
   busyConfigId: number | null;
   actionMessage: string | null;
   // Platform admins only
@@ -38,6 +42,9 @@ export function GraderConfigsListView({
   configHref,
   onDuplicate,
   onDelete,
+  onImport,
+  importing,
+  importErrors,
   busyConfigId,
   actionMessage,
   isAdmin,
@@ -57,6 +64,21 @@ export function GraderConfigsListView({
         <div className={styles.titleRow}>
           <h1 className={styles.title}>Grader configs</h1>
           <div className={styles.titleLine} aria-hidden="true" />
+          <label className={`${styles.button} ${importing ? styles.buttonDisabled : ''}`}>
+            {importing ? 'Importing...' : 'Import JSON'}
+            <input
+              type="file"
+              accept="application/json,.json"
+              className={styles.visuallyHidden}
+              disabled={importing}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // Cleared so picking the same file again still triggers an import
+                e.target.value = '';
+                if (file) onImport(file);
+              }}
+            />
+          </label>
           <Link href={newHref} className={`${styles.button} ${styles.buttonPrimary}`}>
             New config
           </Link>
@@ -71,6 +93,16 @@ export function GraderConfigsListView({
       {error && (
         <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
           {error}
+        </div>
+      )}
+      {importErrors.length > 0 && (
+        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
+          <span className={styles.calloutTitle}>That file couldn&apos;t be imported.</span>
+          <ul className={styles.errorList}>
+            {importErrors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
         </div>
       )}
       {actionMessage && (
@@ -167,7 +199,8 @@ export function GraderConfigsListView({
             </h2>
             <p className={styles.panelIntro}>
               No grader config can ask for more than this, and no step can accept bigger uploads.
-              Lowering a limit also holds existing configs and steps to it.
+              Lowering a limit also holds existing configs and steps to it. The build limits apply
+              when a config&apos;s setup or build command is built into an image.
             </p>
             <div className={styles.limitsForm}>
               <label className={styles.field}>
@@ -198,6 +231,36 @@ export function GraderConfigsListView({
                   min={1}
                   value={limitsDraft.maxUploadMb}
                   onChange={(e) => onLimitsDraftChange({ maxUploadMb: e.target.value })}
+                />
+              </label>
+              <label className={styles.field}>
+                <span className={styles.label}>Longest image build (seconds)</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={30}
+                  value={limitsDraft.maxBuildSeconds}
+                  onChange={(e) => onLimitsDraftChange({ maxBuildSeconds: e.target.value })}
+                />
+              </label>
+              <label className={styles.field}>
+                <span className={styles.label}>Image build memory (MB)</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={256}
+                  value={limitsDraft.maxBuildMemoryMb}
+                  onChange={(e) => onLimitsDraftChange({ maxBuildMemoryMb: e.target.value })}
+                />
+              </label>
+              <label className={styles.field}>
+                <span className={styles.label}>Largest built image (MB)</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={256}
+                  value={limitsDraft.maxImageMb}
+                  onChange={(e) => onLimitsDraftChange({ maxImageMb: e.target.value })}
                 />
               </label>
               <button

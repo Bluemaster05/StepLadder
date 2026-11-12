@@ -106,3 +106,24 @@ export async function updateGraderLimits(
   if (error || !data) return failure(error, 'Failed to save grading limits');
   return { success: true, data, error: null };
 }
+
+type GraderConfigExportDto = components['schemas']['GraderConfigExportDto'];
+export type { GraderConfigExportDto };
+
+/** The config as a JSON file (format "stepladder-grader-config"). */
+export async function exportGraderConfig(id: number): Promise<ApiResponse<GraderConfigExportDto>> {
+  const { data, error } = await client.GET('/api/grader-configs/{id}/export', {
+    params: { path: { id } },
+  });
+  if (error || !data) return failure(error, 'Failed to export the grader config');
+  return { success: true, data, error: null };
+}
+
+/** Creates a new config from an exported file. The server checks every field. */
+export async function importGraderConfig(
+  file: GraderConfigExportDto
+): Promise<ApiResponse<GraderConfigResponseDto>> {
+  const { data, error } = await client.POST('/api/grader-configs/import', { body: file });
+  if (error || !data) return failure(error, 'Failed to import the grader config');
+  return { success: true, data, error: null };
+}

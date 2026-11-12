@@ -71,6 +71,7 @@ export function useCreateStepForm({
 
   const [autogradeFile, setAutogradeFile] = useState<File | null>(null);
   const [graderConfigId, setGraderConfigId] = useState<number | null>(null);
+  const [buildCommand, setBuildCommand] = useState('');
   const [graderConfigOptions, setGraderConfigOptions] = useState<GraderConfigOption[]>([]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -119,6 +120,7 @@ export function useCreateStepForm({
         setShowRawHtmlTextarea(false);
         setAutogradeFile(null);
         setGraderConfigId(null);
+        setBuildCommand('');
 
         if (subRes.success && subRes.data) {
           setSubmissionTypes(subRes.data);
@@ -230,6 +232,7 @@ export function useCreateStepForm({
       unlocked_attempts:
         completionCriterion === 'ATTEMPT_THRESHOLD' ? Number(unlockedAttempts) : undefined,
       grader_config_id: isAutograde ? graderConfigId : undefined,
+      build_command: isAutograde && buildCommand.trim() ? buildCommand.trim() : undefined,
     };
 
     try {
@@ -283,6 +286,7 @@ export function useCreateStepForm({
       unlocked_attempts:
         completionCriterion === 'ATTEMPT_THRESHOLD' ? Number(unlockedAttempts) : undefined,
       grader_config_id: isAutograde ? graderConfigId : undefined,
+      build_command: isAutograde && buildCommand.trim() ? buildCommand.trim() : undefined,
       is_draft: true,
     };
 
@@ -343,6 +347,8 @@ export function useCreateStepForm({
     setAutogradeFile,
     graderConfigId,
     setGraderConfigId,
+    buildCommand,
+    setBuildCommand,
     graderConfigOptions,
     isAutograde,
     isSubmitting,

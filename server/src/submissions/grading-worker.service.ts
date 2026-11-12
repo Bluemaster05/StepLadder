@@ -53,6 +53,7 @@ import {
 import { LogSourceEnum } from '../logging/enums/logSource.enum';
 import { stackOf } from '../logging/stackOf';
 import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
+import { GraderImageBuilder } from '../grader-images/graderImageBuilder';
 
 // Skip submissions queued this recently: create() saves the submission just before adding its job
 const ORPHAN_GRACE_MS = 60_000;
@@ -137,6 +138,7 @@ export class GradingWorker
     private readonly entityManager: EntityManager,
     private readonly stepCompletionService: StepCompletionService,
     private readonly gradingQueueService: GradingQueueService,
+    private readonly imageBuilder: GraderImageBuilder,
   ) {}
 
   async onApplicationBootstrap() {
@@ -261,6 +263,20 @@ export class GradingWorker
               wrap(run).assign({ configSnapshot: config, image: config.image });
               await em.flush();
 
+              outcome.phase = GradingRunPhaseEnum.SETUP;
+              // The platform image, or the config's setup/grader image (built if missing)
+              const runImage = await this.imageBuilder.imageForRun(
+                em,
+                config,
+                instructorCodeName,
+              );
+              wrap(run).assign({
+                imageTag: runImage.tag,
+                imageBuild: runImage.build,
+              });
+              await em.flush();
+              outcome.phase = GradingRunPhaseEnum.PREPARE;
+
               let files: JobFiles;
               try {
                 files = await prepareWorkspace({
@@ -278,7 +294,7 @@ export class GradingWorker
                 );
               }
 
-              container = await GradingContainer.start(files, config);
+              container = await GradingContainer.start(files, config, runImage);
               // Unzips inside the container, so a zip bomb can only fill its capped space
               await container.prepare();
 

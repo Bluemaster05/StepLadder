@@ -40,6 +40,13 @@ export class GraderConfig {
   @Property({ type: 'text', nullable: true })
   description?: string | null;
 
+  /**
+   * The teacher's own notes, e.g. the build command and files each step needs. Shown only to
+   * people who can open the config, and kept in exports.
+   */
+  @Property({ type: 'text', nullable: true })
+  notes?: string | null;
+
   @Property({ type: 'boolean', default: false })
   isSystemDefault: boolean = false;
 
@@ -84,6 +91,12 @@ export class GraderConfig {
   // Where a text step's answer is written, inside studentDir
   @Property({ type: 'text' })
   textAnswerFileName!: string;
+
+  // --- Setup (built into an image once, not run per submission; steps add a build command) ---
+
+  /** Runs as root, with internet, when the setup image is built: runtimes and tools. */
+  @Property({ type: 'text', nullable: true })
+  setupCommand?: string | null;
 
   // --- Running ---
 

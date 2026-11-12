@@ -46,6 +46,14 @@
    yarn start:dev
    ```
 
+7. In another terminal, start the grading worker. It grades submissions and builds grader
+   images, so it needs Docker running. Building an image from a grader config's setup or
+   build command also needs internet access on this machine.
+
+   ```bash
+   yarn start:worker:dev
+   ```
+
 ### 2. Frontend (Client)
 
 Open a **separate** terminal and navigate to the client directory:
@@ -84,4 +92,4 @@ Serve the client and API from one origin (e.g. nginx proxying `/api` to the API 
    yarn install && NEXT_PUBLIC_API_URL= yarn build
    ```
 
-4. Run the API (`yarn start:prod`), the grading worker (`yarn start:worker:prod`, needs access to the Docker socket) and the client (`yarn start`).
+4. Run the API (`yarn start:prod`), the grading worker (`yarn start:worker:prod`, needs access to the Docker socket, and outbound internet to build images from grader configs' setup and build commands) and the client (`yarn start`).

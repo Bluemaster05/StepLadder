@@ -7,6 +7,13 @@ import type {
 } from '@/lib/api/grader-configs.api';
 
 export type { GraderConfigResponseDto, GraderConfigUsageStepDto, GraderLimitsDto, NetworkAccess };
+export type {
+  GraderConfigBuildsDto,
+  GraderImageBuildDto,
+  GraderImageBuildSummaryDto,
+  GraderImageBuildStatus,
+  GraderImageKind,
+} from '@/lib/api/grader-images.api';
 
 export const NETWORK_OPTIONS: NetworkAccess[] = ['NONE', 'FULL'];
 
@@ -19,6 +26,7 @@ export const NETWORK_LABELS: Record<NetworkAccess, string> = {
 export interface GraderConfigDraft {
   name: string;
   description: string;
+  notes: string;
   image: string;
   networkAccess: NetworkAccess;
   timeoutSeconds: string;
@@ -29,6 +37,7 @@ export interface GraderConfigDraft {
   studentDir: string;
   graderDir: string;
   textAnswerFileName: string;
+  setupCommand: string;
   command: string;
   workingDir: string;
   unwrapSingleFolder: boolean;
@@ -40,6 +49,7 @@ export function draftFromConfig(config: GraderConfigResponseDto, name = config.n
   return {
     name,
     description: config.description ?? '',
+    notes: config.notes ?? '',
     image: config.image,
     networkAccess: config.networkAccess,
     timeoutSeconds: String(config.timeoutSeconds),
@@ -50,6 +60,7 @@ export function draftFromConfig(config: GraderConfigResponseDto, name = config.n
     studentDir: config.studentDir,
     graderDir: config.graderDir,
     textAnswerFileName: config.textAnswerFileName,
+    setupCommand: config.setupCommand ?? '',
     command: config.command,
     workingDir: config.workingDir,
     unwrapSingleFolder: config.unwrapSingleFolder,
@@ -62,6 +73,7 @@ export function draftToBody(draft: GraderConfigDraft): CreateGraderConfigDto {
   return {
     name: draft.name.trim(),
     description: draft.description.trim() || null,
+    notes: draft.notes.trim() || null,
     image: draft.image,
     networkAccess: draft.networkAccess,
     timeoutSeconds: Number(draft.timeoutSeconds),
@@ -72,6 +84,7 @@ export function draftToBody(draft: GraderConfigDraft): CreateGraderConfigDto {
     studentDir: draft.studentDir.trim(),
     graderDir: draft.graderDir.trim(),
     textAnswerFileName: draft.textAnswerFileName.trim(),
+    setupCommand: draft.setupCommand.trim() || null,
     command: draft.command.trim(),
     workingDir: draft.workingDir.trim() || '.',
     unwrapSingleFolder: draft.unwrapSingleFolder,
@@ -110,6 +123,9 @@ export interface PlatformLimitsDraft {
   maxGraderTimeoutSeconds: string;
   maxGraderMemoryMb: string;
   maxUploadMb: string;
+  maxBuildSeconds: string;
+  maxBuildMemoryMb: string;
+  maxImageMb: string;
 }
 
 /** One choice in a step's grader config dropdown. */

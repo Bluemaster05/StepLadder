@@ -45,6 +45,7 @@ import { cleanupWorkspace } from './cleanupWorkspace';
 import { resolveConfigForStep } from '../grader-configs/graderConfigStore';
 import { createQueuedRun } from '../grading-runs/createQueuedRun';
 import { stub } from '../test-utils/stub';
+import type { GraderImageBuilder } from '../grader-images/graderImageBuilder';
 
 type Processor = (job: Job<GradingJobData>) => Promise<unknown>;
 type Listener = (...args: unknown[]) => void;
@@ -80,7 +81,17 @@ const h = vi.hoisted(() => {
       ) => Promise<GradingContainer>
     >();
   const warmGraderImages = vi.fn<() => Promise<void>>(() => Promise.resolve());
-  return { FakeWorker, startContainer, warmGraderImages };
+  // The platform image unless a test says otherwise; building images is covered elsewhere
+  const imageForRun = vi.fn<
+    () => Promise<{
+      tag: string;
+      graderBaked: boolean;
+      build: { id: number } | null;
+    }>
+  >(() =>
+    Promise.resolve({ tag: 'platform:test', graderBaked: false, build: null }),
+  );
+  return { FakeWorker, startContainer, warmGraderImages, imageForRun };
 });
 
 vi.mock('bullmq', async (importOriginal) => ({
@@ -396,6 +407,7 @@ describe('GradingWorker', () => {
       stub<EntityManager>(em),
       stub<StepCompletionService>(stepCompletion),
       stub<GradingQueueService>({ queue }),
+      stub<GraderImageBuilder>({ imageForRun: h.imageForRun }),
     );
   }
 
@@ -726,7 +738,11 @@ describe('GradingWorker', () => {
           totalPoints: 10,
           config,
         });
-        expect(h.startContainer).toHaveBeenCalledWith(JOB_FILES, config);
+        expect(h.startContainer).toHaveBeenCalledWith(JOB_FILES, config, {
+          tag: 'platform:test',
+          graderBaked: false,
+          build: null,
+        });
         expect(container.prepare).toHaveBeenCalledTimes(1);
         expect(container.run).toHaveBeenCalledTimes(1);
         // No report path configured, so only the output is read
@@ -818,7 +834,11 @@ describe('GradingWorker', () => {
           ),
         );
 
-        expect(h.startContainer).toHaveBeenCalledWith(textFiles, config);
+        expect(h.startContainer).toHaveBeenCalledWith(textFiles, config, {
+          tag: 'platform:test',
+          graderBaked: false,
+          build: null,
+        });
         expect(submission.status).toBe(GradingStatusEnum.GRADED);
       });
 
@@ -954,6 +974,42 @@ describe('GradingWorker', () => {
         );
         expect(cleanupWorkspace).toHaveBeenCalledWith(JOB_DIR);
       }
+
+      it('fails in the SETUP phase, before any container, when the grader image failed to build', async () => {
+        const reason =
+          "The grader's setup command failed when its image was built. Your teacher can see why on the grader config.";
+        h.imageForRun.mockRejectedValueOnce(
+          new GradingError(reason, { cause: new Error('apt-get: exit 100') }),
+        );
+        await expectFailure({
+          reason,
+          phase: GradingRunPhaseEnum.SETUP,
+          containerStarted: false,
+        });
+        expect(h.startContainer).not.toHaveBeenCalled();
+        expect(run.errorDetail).toContain('apt-get: exit 100');
+      });
+
+      it('runs on the built image and records it on the run', async () => {
+        const build = { id: 7 };
+        const runImage = {
+          tag: 'stepladder-build:0123456789abcdef',
+          graderBaked: true,
+          build,
+        };
+        h.imageForRun.mockResolvedValueOnce(runImage);
+        graderWrites({}, result({ exitCode: 1 }));
+        await expect(processor()(asJob(makeJob()))).rejects.toThrow(
+          'Grader exited with code 1',
+        );
+        expect(h.startContainer).toHaveBeenCalledWith(
+          JOB_FILES,
+          config,
+          runImage,
+        );
+        expect(run.imageTag).toBe(runImage.tag);
+        expect(run.imageBuild).toBe(build);
+      });
 
       it('reports a timeout during the RUN phase and keeps the output', async () => {
         graderWrites(
@@ -1299,8 +1355,9 @@ describe('GradingWorker', () => {
       it('still removes the container and cleans up when recording the error fails', async () => {
         graderWrites({}, result({ exitCode: 1 }));
         const dbErr = new Error('db down');
-        // First flush starts the run, second saves the config snapshot
+        // First flush starts the run, second saves the config snapshot, third the image
         em.flush
+          .mockResolvedValueOnce(undefined)
           .mockResolvedValueOnce(undefined)
           .mockResolvedValueOnce(undefined)
           .mockRejectedValueOnce(dbErr);

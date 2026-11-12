@@ -10,6 +10,8 @@ import {
   type GraderConfigUsageStepDto,
   type GraderLimitsDto,
 } from './types';
+import { ImageBuildStatusPill } from '@/app/components/grading-runs/ImageBuildStatusPill';
+import type { GraderConfigBuildsDto, GraderImageBuildSummaryDto } from './types';
 import styles from './grader-configs.module.css';
 
 export interface GraderConfigFormViewProps {
@@ -31,6 +33,16 @@ export interface GraderConfigFormViewProps {
   usageHref: (step: GraderConfigUsageStepDto) => string;
   onDuplicate?: () => void;
   isDuplicating?: boolean;
+  /** Download the saved config as a JSON file (edit mode). */
+  onExport?: () => void;
+  exporting?: boolean;
+  exportError?: string | null;
+  /** Setup and grader image builds, when editing a config with a setup or build command. */
+  builds?: GraderConfigBuildsDto | null;
+  buildHref?: (build: GraderImageBuildSummaryDto) => string;
+  onRebuild?: () => void;
+  rebuilding?: boolean;
+  rebuildMessage?: string | null;
 }
 
 function TextField({
@@ -101,6 +113,34 @@ function ContractPreview({ draft }: { draft: GraderConfigDraft }) {
   return <pre className={styles.tree}>{lines.join('\n')}</pre>;
 }
 
+function BuildRow({
+  label,
+  build,
+  buildHref,
+  note = null,
+}: {
+  label: string;
+  build: GraderImageBuildSummaryDto | null;
+  buildHref?: (build: GraderImageBuildSummaryDto) => string;
+  note?: string | null;
+}) {
+  return (
+    <li className={styles.buildRow}>
+      <span className={styles.buildLabel}>{label}</span>
+      <span className={styles.buildStatus}>
+        <ImageBuildStatusPill status={build?.status ?? null} />
+        {build && buildHref && (
+          <Link href={buildHref(build)} className={styles.usageLink}>
+            {build.status === 'FAILED' ? 'Why it failed' : 'Log'}
+          </Link>
+        )}
+      </span>
+      {note && <span className={styles.hint}>{note}</span>}
+      {build?.status === 'FAILED' && build.error && <span className={styles.buildError}>{build.error}</span>}
+    </li>
+  );
+}
+
 export function GraderConfigFormView({
   mode,
   backHref,
@@ -118,6 +158,14 @@ export function GraderConfigFormView({
   usageHref,
   onDuplicate,
   isDuplicating = false,
+  onExport,
+  exporting = false,
+  exportError = null,
+  builds = null,
+  buildHref,
+  onRebuild,
+  rebuilding = false,
+  rebuildMessage = null,
 }: GraderConfigFormViewProps) {
   const back = (
     <Link href={backHref} className={styles.backLink}>
@@ -220,6 +268,20 @@ export function GraderConfigFormView({
                   disabled={readOnly}
                 />
               </label>
+              <label className={`${styles.field} ${styles.fieldWide}`}>
+                <span className={styles.label}>Notes (optional)</span>
+                <textarea
+                  className={`${styles.textarea} ${styles.notesTextarea}`}
+                  value={draft.notes}
+                  onChange={(e) => onChange({ notes: e.target.value })}
+                  disabled={readOnly}
+                  placeholder={'e.g. Step build command: npm ci && npm run build\nUpload grader.zip with tests/ at the top level'}
+                />
+                <span className={styles.hint}>
+                  For you: what steps using this config need, like their build command. Not used
+                  for grading, and kept when you export the config.
+                </span>
+              </label>
             </div>
           </section>
 
@@ -295,6 +357,39 @@ export function GraderConfigFormView({
                 Student code runs in the same container as your grader, so with full access it can
                 download tools, send data out, or reach other machines. Only turn this on if your
                 grader really needs the internet while it runs.
+              </div>
+            )}
+          </section>
+
+          <section className={styles.panel} aria-labelledby="setup-title">
+            <h2 id="setup-title" className={styles.sectionTitle}>
+              Setup
+            </h2>
+            <p className={`${styles.hint} ${styles.panelIntro}`}>
+              The setup command runs once and is saved into the grader&apos;s image, not on every
+              submission. It has internet access while it runs and stops at the first line that
+              fails. Each step can add its own build command for its grader zip.
+            </p>
+            <div className={styles.fieldGrid}>
+              <label className={`${styles.field} ${styles.fieldWide}`}>
+                <span className={styles.label}>Setup command (optional)</span>
+                <textarea
+                  className={`${styles.textarea} ${styles.mono}`}
+                  value={draft.setupCommand}
+                  onChange={(e) => onChange({ setupCommand: e.target.value })}
+                  disabled={readOnly}
+                  placeholder="e.g. apt-get update && apt-get install -y python3-pip"
+                  spellCheck={false}
+                />
+                <span className={styles.hint}>
+                  Runs as root when the image is built. Install runtimes and tools here.
+                </span>
+              </label>
+            </div>
+            {draft.setupCommand.trim() && (
+              <div className={`${styles.callout} ${styles.calloutInPanel}`} role="note">
+                Grading runs still use the network setting above. Saving builds the image in the
+                background; submissions wait for it the first time.
               </div>
             )}
           </section>
@@ -389,12 +484,68 @@ export function GraderConfigFormView({
             </section>
           )}
 
+          {mode === 'edit' && onExport && (
+            <section className={styles.panel} aria-labelledby="export-title">
+              <h2 id="export-title" className={styles.sectionTitle}>
+                JSON file
+              </h2>
+              <p className={styles.hint}>
+                Download the saved config, notes included, to keep with your grader&apos;s source.
+                Import it from the Grader configs page.
+              </p>
+              <div className={styles.formActions}>
+                <button type="button" className={styles.button} onClick={onExport} disabled={exporting}>
+                  {exporting ? 'Exporting...' : 'Export JSON'}
+                </button>
+              </div>
+              {exportError && (
+                <p className={styles.hint} role="alert">
+                  {exportError}
+                </p>
+              )}
+            </section>
+          )}
+
           <section className={styles.panel}>
             <h2 id="contract-title" className={styles.sectionTitle}>
               What your grader receives
             </h2>
             <ContractPreview draft={draft} />
           </section>
+
+          {mode === 'edit' && builds?.usesSetupImages && (
+            <section className={styles.panel} aria-labelledby="image-title">
+              <h2 id="image-title" className={styles.sectionTitle}>
+                Image
+              </h2>
+              <ul className={styles.buildList}>
+                {builds.setupImage !== null || draft.setupCommand.trim() ? (
+                  <BuildRow label="Setup image" build={builds.setupImage} buildHref={buildHref} />
+                ) : null}
+                {builds.steps.map((step) => (
+                  <BuildRow
+                    key={step.stepId}
+                    label={`${step.assignmentTitle} › Step ${step.stepOrder}`}
+                    build={step.build}
+                    buildHref={buildHref}
+                    note={step.hasGradingFile ? null : 'No grader zip uploaded yet'}
+                  />
+                ))}
+              </ul>
+              {!readOnly && onRebuild && (
+                <div className={styles.formActions}>
+                  <button type="button" className={styles.button} onClick={onRebuild} disabled={rebuilding}>
+                    {rebuilding ? 'Starting...' : 'Rebuild from scratch'}
+                  </button>
+                </div>
+              )}
+              {rebuildMessage && (
+                <p className={styles.hint} role="status">
+                  {rebuildMessage}
+                </p>
+              )}
+            </section>
+          )}
 
           {mode === 'edit' && usage && (
             <section className={styles.panel} aria-labelledby="usage-title">

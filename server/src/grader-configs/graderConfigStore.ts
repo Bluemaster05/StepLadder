@@ -38,6 +38,10 @@ export interface ResolvedGraderConfig {
   unwrapSingleFolder: boolean;
   recordActivity: boolean;
   recordFileOpens: boolean;
+  // Optional: snapshots saved before setup images existed don't have them
+  setupCommand?: string | null;
+  // The step's build command (it lives on the step, not the config)
+  buildCommand?: string | null;
 }
 
 /** The app-wide default config, created with the built-in values if it doesn't exist yet. */
@@ -105,6 +109,8 @@ export function resolveGraderConfig(
     unwrapSingleFolder: config.unwrapSingleFolder,
     recordActivity: config.recordActivity,
     recordFileOpens: config.recordActivity && config.recordFileOpens,
+    setupCommand: config.setupCommand ?? null,
+    buildCommand: null,
   };
 }
 
@@ -119,7 +125,10 @@ export async function resolveConfigForStep(
     { populate: ['graderConfig'] },
   );
   const config = step.graderConfig ?? (await getSystemDefaultConfig(em));
-  return resolveGraderConfig(config, await getPlatformSettings(em));
+  return {
+    ...resolveGraderConfig(config, await getPlatformSettings(em)),
+    buildCommand: step.buildCommand?.trim() || null,
+  };
 }
 
 // ---------------- Validation ----------------
