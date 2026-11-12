@@ -1,0 +1,25 @@
+{
+  "format": "stepladder-grader-config",
+  "version": 1,
+  "config": {
+    "name": "TestProjects: Python + pytest",
+    "description": "Installs pytest once in a setup image; runs pytest tests on inventory.py.",
+    "notes": "Step setup\n- Submission type: File upload. Grading: Autograde. Points: 10.\n- Grader file: zip the contents of TestProjects/python/teacher (grade.py and tests/ at the top).\n- Build command: python3 -m py_compile grade.py tests/test_inventory.py\n\nStudents submit a zip containing inventory.py.\nExpected: students/full-pass 10, students/half-pass 5, students/fail 0.",
+    "image": "node:20-bullseye",
+    "networkAccess": "NONE",
+    "inputFilePath": "grader/input.json",
+    "outputFilePath": "results/out.json",
+    "reportFilePath": null,
+    "studentDir": "submission",
+    "graderDir": "grader",
+    "textAnswerFileName": "answer.txt",
+    "workingDir": ".",
+    "unwrapSingleFolder": true,
+    "recordActivity": false,
+    "recordFileOpens": false,
+    "timeoutSeconds": 120,
+    "memoryMb": 512,
+    "setupCommand": "curl -fsSL https://bootstrap.pypa.io/pip/3.9/get-pip.py -o /tmp/get-pip.py\npython3 /tmp/get-pip.py --no-cache-dir\npython3 -m pip install --no-cache-dir pytest==8.3.3\nrm /tmp/get-pip.py",
+    "command": "python3 grader/grade.py grader/input.json"
+  }
+}
