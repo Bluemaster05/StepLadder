@@ -1,0 +1,81 @@
+.wrapper {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.input {
+  width: 100%;
+  padding-right: 30px;
+  background-image: none;
+  text-overflow: ellipsis;
+}
+
+/* Magnifying glass drawn with borders, so no image or icon font is needed */
+.wrapper::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 50%;
+  transform: translateY(-60%);
+  pointer-events: none;
+}
+
+.wrapper::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 4px;
+  height: 1.5px;
+  background: var(--text-muted);
+  transform: translateY(3px) rotate(45deg);
+  pointer-events: none;
+}
+
+.list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 100%;
+  max-width: min(420px, 90vw);
+  max-height: 260px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.option,
+.empty {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.option {
+  color: var(--text);
+  cursor: pointer;
+}
+
+.optionActive {
+  background: var(--inset);
+}
+
+.optionSelected {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.empty {
+  color: var(--text-muted);
+}

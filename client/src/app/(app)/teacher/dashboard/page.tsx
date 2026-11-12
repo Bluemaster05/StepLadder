@@ -46,6 +46,8 @@ interface TeacherDashboardData {
   stats: TeacherDashboardStats;
   /** Teachers who are also platform admins get a link to the admin dashboard */
   platformHref: string | null;
+  /** The grader for every course */
+  graderHref: string | null;
 }
 
 const EMPTY_DATA: TeacherDashboardData = {
@@ -56,6 +58,7 @@ const EMPTY_DATA: TeacherDashboardData = {
   configs: [],
   configCount: null,
   platformHref: null,
+  graderHref: null,
   stats: {
     students: null,
     needsGrading: null,
@@ -89,17 +92,15 @@ async function loadNeedsGrading(
     rostersPromise,
   ]);
   if (!submissions || stepLists.some((steps) => steps === null)) return null;
-  return courses.reduce((total, course, index) => {
+  const counts = courses.map((course, index) => {
     const stepIds = new Set(
       assignments.flatMap((assignment, i) =>
         assignment.course?.id === course.id ? (stepLists[i] ?? []).map((step) => step.id) : []
       )
     );
-    return (
-      total +
-      calculateCourseNeedsGradingCount(submissions, stepIds, memberIdSet(rosters[index], course.teacher_id))
-    );
-  }, 0);
+    return calculateCourseNeedsGradingCount(submissions, stepIds, memberIdSet(rosters[index], course.teacher_id));
+  });
+  return counts.reduce((sum, count) => sum + count, 0);
 }
 
 async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
@@ -167,6 +168,7 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
       .map(toGradeConfigSummary),
     configCount: configs ? configs.length : null,
     platformHref: profile?.roles.includes("PLATFORM_ADMIN") ? "/admin/dashboard" : null,
+    graderHref: courses.length > 0 ? "/teacher/grader" : null,
     stats: {
       students: studentCounts.some((count) => count === null)
         ? null

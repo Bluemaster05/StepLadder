@@ -14,6 +14,8 @@ import {
 } from "./types";
 import styles from "@/app/(app)/layout.module.css";
 
+const ASSIGNMENTS_HREF = "/teacher/assignments";
+
 function NavGlyph({ children }: { children: ReactNode }) {
   return (
     <span className={styles.navIcon}>
@@ -117,6 +119,8 @@ export function AppShell({
   // And platform jobs
   const jobsHref = user.roles.includes("platform_admin") ? "/teacher/jobs" : null;
   const isJobs = pathname.startsWith("/teacher/jobs");
+  // Every assignment across the courses a teacher teaches or TAs
+  const isAssignmentsList = pathname === ASSIGNMENTS_HREF;
 
   const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
   const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
@@ -297,7 +301,11 @@ export function AppShell({
                   Overview
                 </Link>
                 <span className={styles.breadcrumbSeparator}>/</span>
-                {isLogs && logsHref ? (
+                {isAssignmentsList ? (
+                  <span className={styles.breadcrumbCurrent}>Assignments</span>
+                ) : pathname === "/teacher/grader" ? (
+                  <span className={styles.breadcrumbCurrent}>Grader</span>
+                ) : isLogs && logsHref ? (
                   requestLogIdMatch ? (
                     <>
                       <Link href={logsHref} className={styles.breadcrumbLink}>
@@ -476,9 +484,6 @@ export function AppShell({
                             }`}
                         >
                           <span>{course.title}</span>
-                          {effectiveCourseId !== null && course.subtitle && (
-                            <span className={styles.courseSubtitle}>{course.subtitle}</span>
-                          )}
                         </Link>
                       );
                     })
@@ -489,9 +494,10 @@ export function AppShell({
           )}
           {isTeacherUser && !isAdminOnly && (
             <Link
-              href="/teacher/courses"
+              href={ASSIGNMENTS_HREF}
               onClick={() => setMobileOpen(false)}
-              className={styles.navItem}
+              className={`${styles.navItem} ${isAssignmentsList ? styles.navItemActive : ""}`}
+              aria-current={isAssignmentsList ? "page" : undefined}
             >
               <NavGlyph>
                 <rect x="5" y="4" width="14" height="17" rx="2" />

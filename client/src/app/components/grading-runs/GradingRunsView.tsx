@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { GradingHealthDto, GradingRunsSummaryDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
+import { SearchableSelect } from '@/app/components/searchable-select';
 import { RunStatusPill } from './RunStatusPill';
 import {
   DEFAULT_RUN_FILTERS,
@@ -285,21 +286,16 @@ export function GradingRunsView({
               </label>
               <label className={styles.field}>
                 Assignment
-                <select
-                  className={styles.select}
-                  value={filters.assignmentId ?? ''}
+                <SearchableSelect
+                  inputClassName={styles.select}
+                  placeholder="Search assignments"
+                  value={filters.assignmentId === null ? '' : String(filters.assignmentId)}
                   disabled={filters.courseId === null}
-                  onChange={(e) =>
-                    set({ assignmentId: e.target.value ? Number(e.target.value) : null, stepId: null })
-                  }
-                >
-                  <option value="">All assignments</option>
-                  {filterOptions.assignments.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+                  allOption={{ value: '', label: 'All assignments' }}
+                  options={filterOptions.assignments.map((o) => ({ value: String(o.id), label: o.label }))}
+                  emptyText="No assignments match"
+                  onChange={(next) => set({ assignmentId: next ? Number(next) : null, stepId: null })}
+                />
               </label>
             </>
           )}

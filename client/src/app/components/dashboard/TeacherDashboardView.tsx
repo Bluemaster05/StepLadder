@@ -41,6 +41,8 @@ export interface TeacherDashboardViewProps {
   stats: TeacherDashboardStats;
   /** Set for teachers who are also platform admins */
   platformHref?: string | null;
+  /** The course-wide grader to open from the Requires grading card */
+  graderHref?: string | null;
   onAddCourse: () => void;
   createCourseModal: ReactNode;
 }
@@ -79,6 +81,7 @@ export function TeacherDashboardView({
   configCount,
   stats,
   platformHref,
+  graderHref,
   onAddCourse,
   createCourseModal,
 }: TeacherDashboardViewProps) {
@@ -147,8 +150,8 @@ export function TeacherDashboardView({
               </StatIcon>
             </div>
             <p className={`${styles.statValue} ${styles.statValueAccent}`}>{stats.needsGrading ?? "—"}</p>
-            <Link href={COURSES_HREF} className={styles.statLink}>
-              View assignments
+            <Link href={graderHref ?? COURSES_HREF} className={styles.statLink}>
+              {graderHref ? "Open grader" : "View assignments"}
             </Link>
           </div>
 
