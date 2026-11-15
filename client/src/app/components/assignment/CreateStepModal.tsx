@@ -213,7 +213,9 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
                           : st.type === 'PlainText'
                           ? 'Plain text response'
                           : st.type === 'FileUpload'
-                          ? 'Code / file upload'
+                          ? 'Code upload (.zip)'
+                          : st.type === 'File'
+                          ? 'File upload (image, PDF, document, zip...)'
                           : 'Nothing (no submission)'}
                       </option>
                     ))}

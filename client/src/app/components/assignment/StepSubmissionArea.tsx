@@ -22,6 +22,11 @@ import {
   useNow,
 } from '@/app/components/grading-status';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
+import {
+  CODE_UPLOAD_ACCEPT,
+  FILE_SUBMISSION_ACCEPT,
+  isFileSubmissionType,
+} from '@/lib/submissionFiles';
 
 export interface StepSubmissionAreaProps {
   step: StepDisplayItem;
@@ -62,6 +67,7 @@ export function StepSubmissionArea({
   const [isReattempting, setIsReattempting] = useState(false);
 
   const subType = getStepSubmissionTypeName(step);
+  const isCodeUpload = subType === 'FileUpload';
 
   const statusFromProgress = step.submissionStatus ?? 'IN_PROGRESS';
   const isAwaitingGrading = statusFromProgress === 'SUBMITTED_FOR_REVIEW';
@@ -421,14 +427,14 @@ export function StepSubmissionArea({
             </div>
           )}
 
-          {subType === 'FileUpload' && (
+          {isFileSubmissionType(subType) && (
             <>
               <div className={styles.uploadRow}>
                 <div className={styles.fileInputGroup}>
                   <label className={styles.fileInputLabel}>
                     <input
                       type="file"
-                      accept=".zip,application/zip,application/x-zip-compressed"
+                      accept={isCodeUpload ? CODE_UPLOAD_ACCEPT : FILE_SUBMISSION_ACCEPT}
                       className={styles.fileInputHidden}
                       onChange={(e) =>
                         onFileSelect(
@@ -459,7 +465,9 @@ export function StepSubmissionArea({
                       <span>
                         {codeFiles[step.id]
                           ? codeFiles[step.id]!.name
-                          : 'Choose a .zip file...'}
+                          : isCodeUpload
+                          ? 'Choose a .zip file...'
+                          : 'Choose a file...'}
                       </span>
                     </span>
                   </label>
@@ -517,7 +525,10 @@ export function StepSubmissionArea({
                     : 'Unlimited attempts'}
                 </span>
                 {step.maxUploadMb != null && (
-                  <span>Zip file, up to {step.maxUploadMb} MB</span>
+                  <span>
+                    {isCodeUpload ? 'Zip file' : 'Image, PDF, document or zip'}, up to{' '}
+                    {step.maxUploadMb} MB
+                  </span>
                 )}
                 {step.points !== undefined && (
                   <span>Worth: {step.points} points</span>

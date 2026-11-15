@@ -43,6 +43,16 @@ import {
   removeActivityLogs,
 } from './activityLogFiles';
 import { BYTES_PER_MB } from '../common/uploads/zip-upload.interceptor';
+import {
+  assertFileFitsStep,
+  isFileSubmissionType,
+  originalSubmissionFileName,
+  submissionFileMimeType,
+} from './submissionFiles';
+import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { getSubmissionsDir } from '../common/functions/storagePaths';
+import { promises as fs } from 'fs';
+import path from 'path';
 import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
@@ -132,6 +142,8 @@ export class SubmissionsService {
       );
     }
 
+    assertFileFitsStep(step.submissionType.type, file);
+
     if (file) {
       // The upload was already cut off at the platform maximum; this is the step's own cap
       const platform = await getPlatformSettings(this.em);
@@ -164,6 +176,7 @@ export class SubmissionsService {
         file,
         createSubmissionDto.step_id,
         userPayload.id,
+        step.submissionType.type,
       );
     }
     solution.attempts = (solution.attempts ?? 0) + 1;
@@ -455,6 +468,40 @@ export class SubmissionsService {
       throw new NotFoundException(`Submission with id ${id} not found`);
     }
     return await this.em.populate(submission, ['solution', 'gradedBy']);
+  }
+
+  /**
+   * The file a student handed in on a code upload or file step, for the student who sent
+   * it and the course's staff.
+   */
+  async submissionFile(
+    id: number,
+    user: JwtPayload,
+  ): Promise<{ filePath: string; fileName: string; mimeType: string }> {
+    const submission = await this.findOne(id, user);
+    await this.em.populate(submission, ['solution.step.submissionType']);
+    const type = submission.solution.step.submissionType.type;
+    if (!isFileSubmissionType(type) || !submission.content) {
+      throw new NotFoundException('This submission has no uploaded file');
+    }
+    // Stored names are server-generated; basename keeps a bad value from escaping the folder
+    const filePath = path.join(
+      getSubmissionsDir(),
+      path.basename(submission.content),
+    );
+    try {
+      await fs.access(filePath);
+    } catch {
+      throw new NotFoundException('The uploaded file is no longer stored');
+    }
+    return {
+      filePath,
+      fileName: originalSubmissionFileName(submission.content),
+      mimeType:
+        type === SubmissionTypeEnum.File
+          ? submissionFileMimeType(submission.content)
+          : 'application/zip',
+    };
   }
 
   async update(

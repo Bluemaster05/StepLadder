@@ -130,6 +130,7 @@ const JOB_FILES: JobFiles = {
   jobDir: JOB_DIR,
   graderZip: '/data/grading-files/grader-xyz.zip',
   studentZip: '/data/submissions/upload-abc.zip',
+  studentFile: null,
   hasTextAnswer: false,
 };
 

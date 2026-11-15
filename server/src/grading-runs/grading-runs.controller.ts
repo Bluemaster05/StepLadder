@@ -138,10 +138,12 @@ export class GradingRunsController {
   }
 
   @Get(':id/files/submission')
-  @ApiOperation({ summary: "Download the student's uploaded zip for this run" })
+  @ApiOperation({
+    summary: "Download the student's uploaded file for this run",
+  })
   @ApiParam({ name: 'id', type: Number })
-  @ApiProduces('application/zip')
-  @ApiResponse({ status: 200, description: 'The zip file' })
+  @ApiProduces('application/octet-stream')
+  @ApiResponse({ status: 200, description: 'The uploaded file' })
   @ApiResponse({ status: 404, type: ErrorResponseDto })
   async submissionFile(
     @CurrentUser() user: JwtPayload,
@@ -149,8 +151,8 @@ export class GradingRunsController {
   ): Promise<StreamableFile> {
     const file = await this.gradingRunsService.submissionFile(user, id);
     return new StreamableFile(createReadStream(file.filePath), {
-      type: 'application/zip',
-      disposition: `attachment; filename="${file.downloadName}"`,
+      type: file.mimeType,
+      disposition: `attachment; filename="${file.downloadName.replace(/[^ -~]|"/g, '_')}"`,
     });
   }
 

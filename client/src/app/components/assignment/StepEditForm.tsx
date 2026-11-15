@@ -1,5 +1,6 @@
 'use client';
 
+import { isFileSubmissionType } from '@/lib/submissionFiles';
 import type { ChangeEvent } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { HtmlViewer } from '@/app/components/html-viewer';
@@ -44,7 +45,7 @@ export function StepEditForm({
   platformMaxUploadMb = null,
 }: StepEditFormProps) {
   const isAutograde = step.gradingType?.type === 'AUTOGRADE';
-  const isFileUpload = getStepSubmissionTypeName(step) === 'FileUpload';
+  const isFileUpload = isFileSubmissionType(getStepSubmissionTypeName(step));
   return (
     <div className={styles.stepEditForm}>
       {error && (

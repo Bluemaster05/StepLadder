@@ -94,6 +94,9 @@ def main():
         if args["unwrapSingleFolder"]:
             unwrap_single_folder(student)
 
+    if args.get("studentFile"):
+        copy_in(args["studentFile"]["from"], args["studentFile"]["to"])
+
     if args["textAnswer"]:
         copy_in(args["textAnswer"]["from"], args["textAnswer"]["to"])
     copy_in(args["inputFrom"], args["inputFilePath"])

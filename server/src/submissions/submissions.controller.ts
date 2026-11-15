@@ -10,8 +10,11 @@ import {
   UseInterceptors,
   UploadedFile,
   Query,
+  Res,
+  StreamableFile,
   ParseArrayPipe,
   BadRequestException,
+  ParseBoolPipe,
 } from '@nestjs/common';
 import {
   MAX_STATUS_IDS_PER_REQUEST,
@@ -25,14 +28,16 @@ import { CourseRoles } from '../auth/course-roles.decorator';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
-import { type Express } from 'express';
-import { ZipFilePipe } from '../common/uploads/zip-file.pipe';
+import { type Express, type Response } from 'express';
+import { createReadStream } from 'fs';
+import { isInlineType } from '../assignments/attachments/attachment-file.pipe';
 import { ZipUploadInterceptor } from '../common/uploads/zip-upload.interceptor';
 import {
   ApiBody,
   ApiConsumes,
   ApiOperation,
   ApiParam,
+  ApiProduces,
   ApiQuery,
   ApiResponse,
 } from '@nestjs/swagger';
@@ -51,7 +56,7 @@ export class SubmissionsController {
   @ApiOperation({ summary: 'Create a new submission' })
   @ApiBody({
     description:
-      'The data for creating a new submission. The file field should be a zip file containing the submitted files.',
+      'The data for creating a new submission. Code upload steps take a zip in the file field; file steps take one image, PDF, document, text or zip file.',
     type: CreateSubmissionDto,
   })
   @ApiResponse({
@@ -89,7 +94,7 @@ export class SubmissionsController {
   create(
     @CurrentUser() user: JwtPayload,
     @Body() createSubmissionDto: CreateSubmissionDto,
-    @UploadedFile(new ZipFilePipe()) file?: Express.Multer.File,
+    @UploadedFile() file?: Express.Multer.File,
   ) {
     return this.submissionsService.create(createSubmissionDto, user, file);
   }
@@ -153,6 +158,36 @@ export class SubmissionsController {
       throw new BadRequestException('ids must be positive integers');
     }
     return this.submissionsService.getGradingStatuses(ids, user);
+  }
+
+  @Get(':id/file')
+  @ApiOperation({
+    summary:
+      'Open or download the file handed in with a submission. Images and PDFs open in place unless download=true.',
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiQuery({ name: 'download', required: false, type: Boolean })
+  @ApiProduces('application/octet-stream')
+  @ApiResponse({ status: 200, description: 'The file' })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  async file(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Query('download', new ParseBoolPipe({ optional: true }))
+    download: boolean | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const file = await this.submissionsService.submissionFile(id, user);
+    // Header values must be Latin-1; filename* carries the exact name
+    const asciiName = file.fileName.replace(/[^ -~]|"/g, '_');
+    const inline = !download && isInlineType(file.mimeType);
+    // The client runs on another port of the same site, so let it embed images
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return new StreamableFile(createReadStream(file.filePath), {
+      type: file.mimeType,
+      disposition: `${inline ? 'inline' : 'attachment'}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+    });
   }
 
   @Get(':id/status')

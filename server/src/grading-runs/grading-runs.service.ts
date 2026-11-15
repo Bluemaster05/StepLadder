@@ -17,6 +17,11 @@ import {
   GradingStatusEnum,
 } from '../submissions/enums/gradingStatus.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import {
+  isFileSubmissionType,
+  originalSubmissionFileName,
+  submissionFileMimeType,
+} from '../submissions/submissionFiles';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Submission } from '../submissions/entities/submission.entity';
 import { SubmissionsService } from '../submissions/submissions.service';
@@ -416,7 +421,7 @@ export class GradingRunsService {
       },
     );
 
-    const isFileUpload = submissionType === SubmissionTypeEnum.FileUpload;
+    const isFileUpload = isFileSubmissionType(submissionType);
     const isText =
       submissionType === SubmissionTypeEnum.PlainText ||
       submissionType === SubmissionTypeEnum.RichText;
@@ -508,18 +513,15 @@ export class GradingRunsService {
   async submissionFile(
     user: JwtPayload,
     runId: number,
-  ): Promise<{ filePath: string; downloadName: string }> {
+  ): Promise<{ filePath: string; downloadName: string; mimeType: string }> {
     const row = await this.findVisibleRun(user, runId);
     const submission = await this.em.findOneOrFail(
       Submission,
       { id: row.submission_id },
       { populate: ['solution.step.submissionType'] },
     );
-    if (
-      submission.solution.step.submissionType.type !==
-        SubmissionTypeEnum.FileUpload ||
-      !submission.content
-    ) {
+    const type = submission.solution.step.submissionType.type;
+    if (!isFileSubmissionType(type) || !submission.content) {
       throw new NotFoundException('This submission has no uploaded file');
     }
     const filePath = this.submissionPath(submission.content);
@@ -527,9 +529,17 @@ export class GradingRunsService {
       throw new NotFoundException('The uploaded file is no longer stored');
     }
     const handle = row.student_email.split('@')[0].replace(/[^\w.-]/g, '_');
+    const prefix = `submission-${row.submission_id}-${handle}`;
     return {
       filePath,
-      downloadName: `submission-${row.submission_id}-${handle}.zip`,
+      downloadName:
+        type === SubmissionTypeEnum.File
+          ? `${prefix}-${originalSubmissionFileName(submission.content)}`
+          : `${prefix}.zip`,
+      mimeType:
+        type === SubmissionTypeEnum.File
+          ? submissionFileMimeType(submission.content)
+          : 'application/zip',
     };
   }
 

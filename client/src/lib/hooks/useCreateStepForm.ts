@@ -1,5 +1,6 @@
 'use client';
 
+import { isFileSubmissionType } from '@/lib/submissionFiles';
 import { useState, useEffect, type ChangeEvent, type SubmitEvent } from 'react';
 import {
   createStep,
@@ -175,8 +176,9 @@ export function useCreateStepForm({
 
   const selectedGradingType = gradingTypes.find((g) => g.id === gradingTypeId);
   const isAutograde = selectedGradingType?.type === 'AUTOGRADE';
-  const isFileUpload =
-    submissionTypes.find((s) => s.id === submissionTypeId)?.type === 'FileUpload';
+  const isFileUpload = isFileSubmissionType(
+    submissionTypes.find((s) => s.id === submissionTypeId)?.type
+  );
 
   // Instructions go in the field that matches the content type
   const getInstructionFields = (): Pick<CreateStepDto, 'step_html' | 'step_rich_text'> => {

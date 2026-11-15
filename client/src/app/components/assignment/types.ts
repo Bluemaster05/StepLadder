@@ -213,10 +213,11 @@ export function formatStepNumber(order: number): string {
   return String(order).padStart(2, '0');
 }
 
-/** "Written response", "File upload" or "No submission". */
+/** "Written response", "Code upload", "File upload" or "No submission". */
 export function stepTypeLabel(step: StepDisplayItem): string {
   const type = getStepSubmissionTypeName(step);
-  if (type === 'FileUpload') return 'File upload';
+  if (type === 'FileUpload') return 'Code upload';
+  if (type === 'File') return 'File upload';
   if (type === 'None') return 'No submission';
   return 'Written response';
 }
@@ -389,7 +390,8 @@ export function getStepSubmissionTypeName(step: StepDisplayItem): SubmissionType
   if (typeStr === 'richtext') return 'RichText';
   if (typeStr === 'plaintext') return 'PlainText';
   if (typeStr === 'none') return 'None';
-  if (typeStr === 'fileupload' || typeStr === 'file') return 'FileUpload';
+  if (typeStr === 'fileupload') return 'FileUpload';
+  if (typeStr === 'file') return 'File';
 
   // Fallback by ID if type relation is unpopulated:
   // 1 = None, 2 = FileUpload, 3 = PlainText, 4 = RichText

@@ -1,0 +1,91 @@
+import { BadRequestException } from '@nestjs/common';
+import path from 'path';
+import {
+  ATTACHMENT_TYPES,
+  attachmentExtension,
+} from '../assignments/attachments/attachment-file.pipe';
+import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { isZipUpload } from '../common/uploads/zip-file.pipe';
+
+/** Submission types whose answer is an uploaded file rather than text. */
+export function isFileSubmissionType(type: SubmissionTypeEnum): boolean {
+  return (
+    type === SubmissionTypeEnum.FileUpload || type === SubmissionTypeEnum.File
+  );
+}
+
+/**
+ * File types a student may hand in on a File step: the same list teachers may attach
+ * (images, PDFs, documents, text, zip). Types a browser would run are left out on purpose.
+ */
+export const SUBMISSION_FILE_TYPES = ATTACHMENT_TYPES;
+
+/** Checks the upload against what the step accepts. Throws a message the student can read. */
+export function assertFileFitsStep(
+  type: SubmissionTypeEnum,
+  file: Express.Multer.File | undefined,
+): void {
+  if (!isFileSubmissionType(type)) {
+    if (file) {
+      throw new BadRequestException(
+        'This step takes a written answer, not a file.',
+      );
+    }
+    return;
+  }
+  // A missing file is left to the step's grading, as before file types were checked
+  if (!file) {
+    return;
+  }
+  if (type === SubmissionTypeEnum.FileUpload && !isZipUpload(file)) {
+    throw new BadRequestException(
+      'Invalid file type. This step takes your code as a .zip file.',
+    );
+  }
+  if (
+    type === SubmissionTypeEnum.File &&
+    !(attachmentExtension(file.originalname) in SUBMISSION_FILE_TYPES)
+  ) {
+    throw new BadRequestException(
+      'This file type is not allowed. Submit an image, PDF, Office document, text file or zip file.',
+    );
+  }
+}
+
+// Stored as "<step>_<user>_<time>__<original name>", so the name can be shown later
+const STORED_NAME = /^\d+_\d+_\d+__(.+)$/;
+
+/** A name safe on disk and in a Content-Disposition header. */
+function cleanName(name: string): string {
+  const base = path
+    .basename(name)
+    .replace(/[^\w.\- ()]/g, '_')
+    .trim();
+  return base.slice(-100) || 'file';
+}
+
+export function storedSubmissionFileName(
+  type: SubmissionTypeEnum,
+  stepId: number,
+  userId: number,
+  originalName: string,
+  now = Date.now(),
+): string {
+  const prefix = `${stepId}_${userId}_${now}`;
+  return type === SubmissionTypeEnum.File
+    ? `${prefix}__${cleanName(originalName)}`
+    : `${prefix}.zip`;
+}
+
+/** The name the student uploaded, or the stored name for zips saved before names were kept. */
+export function originalSubmissionFileName(storedName: string): string {
+  const base = path.basename(storedName);
+  return STORED_NAME.exec(base)?.[1] ?? base;
+}
+
+export function submissionFileMimeType(storedName: string): string {
+  return (
+    SUBMISSION_FILE_TYPES[attachmentExtension(storedName)] ??
+    'application/octet-stream'
+  );
+}

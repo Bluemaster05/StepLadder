@@ -144,6 +144,7 @@ function makeFiles(overrides: Partial<JobFiles> = {}): JobFiles {
     jobDir: '/tmp/submission-7',
     graderZip: '/data/grading-files/grader-1.zip',
     studentZip: '/data/submissions/student-7.zip',
+    studentFile: null,
     hasTextAnswer: false,
     ...overrides,
   };

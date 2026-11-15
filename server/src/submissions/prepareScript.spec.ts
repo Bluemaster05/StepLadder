@@ -63,6 +63,7 @@ describe.skipIf(!python)(
       config?: Partial<ResolvedGraderConfig>;
       graderZip?: string;
       studentZip?: string | null;
+      studentFile?: { hostPath: string; name: string };
       textAnswer?: string;
       maxUnzippedBytes?: number;
       maxEntries?: number;
@@ -86,7 +87,13 @@ describe.skipIf(!python)(
       }
 
       const args = prepareScriptArgs(
-        { jobDir: inputDir, graderZip, studentZip, hasTextAnswer },
+        {
+          jobDir: inputDir,
+          graderZip,
+          studentZip,
+          studentFile: options.studentFile ?? null,
+          hasTextAnswer,
+        },
         config,
         options.maxUnzippedBytes ?? 10 * 1024 * 1024,
         options.maxEntries ?? 1000,
@@ -102,6 +109,10 @@ describe.skipIf(!python)(
         textAnswer: args.textAnswer && {
           ...args.textAnswer,
           from: path.join(inputDir, 'answer.txt'),
+        },
+        studentFile: args.studentFile && {
+          ...args.studentFile,
+          from: options.studentFile!.hostPath,
         },
       };
       const result = spawnSync(
@@ -222,6 +233,19 @@ describe.skipIf(!python)(
           'utf8',
         ),
       ).toBe('<p>my answer</p>\nline 2');
+    });
+
+    it('copies a file submission into the student folder as is', async () => {
+      const hostPath = path.join(root, 'upload.bin');
+      await fs.writeFile(hostPath, 'png bytes');
+      const result = await run({
+        studentZip: null,
+        studentFile: { hostPath, name: 'diagram.png' },
+      });
+      expect(result.status).toBe(0);
+      expect(await listTree(path.join(workspace, 'student'))).toEqual([
+        'diagram.png',
+      ]);
     });
 
     it('leaves the student folder empty when there is nothing to submit', async () => {

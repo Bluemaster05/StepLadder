@@ -1,0 +1,75 @@
+import { BadRequestException } from '@nestjs/common';
+import { describe, it, expect } from 'vitest';
+import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import {
+  assertFileFitsStep,
+  originalSubmissionFileName,
+  storedSubmissionFileName,
+  submissionFileMimeType,
+} from './submissionFiles';
+
+const upload = (originalname: string, mimetype = 'application/octet-stream') =>
+  ({ originalname, mimetype }) as Express.Multer.File;
+
+describe('assertFileFitsStep', () => {
+  it('takes only zips on code upload steps', () => {
+    expect(() =>
+      assertFileFitsStep(SubmissionTypeEnum.FileUpload, upload('work.zip')),
+    ).not.toThrow();
+    expect(() =>
+      assertFileFitsStep(SubmissionTypeEnum.FileUpload, upload('photo.png')),
+    ).toThrow(BadRequestException);
+  });
+
+  it('takes images, documents and zips on file steps', () => {
+    for (const name of ['photo.PNG', 'report.pdf', 'notes.docx', 'work.zip']) {
+      expect(() =>
+        assertFileFitsStep(SubmissionTypeEnum.File, upload(name)),
+      ).not.toThrow();
+    }
+  });
+
+  it('refuses types a browser would run on file steps', () => {
+    for (const name of ['page.html', 'icon.svg', 'run.exe']) {
+      expect(() =>
+        assertFileFitsStep(SubmissionTypeEnum.File, upload(name)),
+      ).toThrow(BadRequestException);
+    }
+  });
+
+  it('refuses a file on text steps', () => {
+    expect(() =>
+      assertFileFitsStep(SubmissionTypeEnum.PlainText, upload('a.png')),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      assertFileFitsStep(SubmissionTypeEnum.PlainText, undefined),
+    ).not.toThrow();
+  });
+});
+
+describe('stored submission file names', () => {
+  it('keeps the original name for file steps and reads it back', () => {
+    const stored = storedSubmissionFileName(
+      SubmissionTypeEnum.File,
+      3,
+      7,
+      '../My "Diagram".png',
+      1234,
+    );
+    expect(stored).toBe('3_7_1234__My _Diagram_.png');
+    expect(originalSubmissionFileName(stored)).toBe('My _Diagram_.png');
+    expect(submissionFileMimeType(stored)).toBe('image/png');
+  });
+
+  it('names code uploads as before', () => {
+    const stored = storedSubmissionFileName(
+      SubmissionTypeEnum.FileUpload,
+      3,
+      7,
+      'anything.zip',
+      1234,
+    );
+    expect(stored).toBe('3_7_1234.zip');
+    expect(originalSubmissionFileName(stored)).toBe('3_7_1234.zip');
+  });
+});

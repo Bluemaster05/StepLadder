@@ -7,6 +7,7 @@ import {
   getSubmissionsDir,
 } from '../common/functions/storagePaths';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
+import { originalSubmissionFileName } from './submissionFiles';
 
 export function getJobDir(submissionId: number) {
   return path.join(os.tmpdir(), `submission-${submissionId}`);
@@ -19,6 +20,8 @@ export const CONTAINER_JOB_INPUT = '/grading-input';
 /** The zips, each mounted read-only and unpacked inside the container. */
 export const CONTAINER_GRADER_ZIP = '/grading-files/grader.zip';
 export const CONTAINER_STUDENT_ZIP = '/grading-files/student.zip';
+/** A File step's upload, mounted read-only and copied into the student folder as is. */
+export const CONTAINER_STUDENT_FILE = '/grading-files/student-file';
 
 const INPUT_FILE_NAME = 'input.json';
 const TEXT_ANSWER_FILE_NAME = 'answer.txt';
@@ -53,6 +56,8 @@ export interface JobFiles {
   jobDir: string;
   graderZip: string;
   studentZip: string | null;
+  /** A File step's upload and the name it gets in the student folder. */
+  studentFile: { hostPath: string; name: string } | null;
   hasTextAnswer: boolean;
 }
 
@@ -72,6 +77,12 @@ export function prepareScriptArgs(
     owner,
     graderZip: CONTAINER_GRADER_ZIP,
     studentZip: files.studentZip ? CONTAINER_STUDENT_ZIP : null,
+    studentFile: files.studentFile
+      ? {
+          from: CONTAINER_STUDENT_FILE,
+          to: path.posix.join(config.studentDir, files.studentFile.name),
+        }
+      : null,
     graderDir: config.graderDir,
     studentDir: config.studentDir,
     unwrapSingleFolder: config.unwrapSingleFolder,
@@ -113,6 +124,13 @@ export async function prepareWorkspace(job: WorkspaceJob): Promise<JobFiles> {
     await fs.access(studentZip);
   }
 
+  let studentFile: JobFiles['studentFile'] = null;
+  if (job.type === SubmissionTypeEnum.File) {
+    const hostPath = path.join(getSubmissionsDir(), path.basename(job.content));
+    await fs.access(hostPath);
+    studentFile = { hostPath, name: originalSubmissionFileName(job.content) };
+  }
+
   const hasTextAnswer =
     job.type === SubmissionTypeEnum.PlainText ||
     job.type === SubmissionTypeEnum.RichText;
@@ -136,6 +154,11 @@ export async function prepareWorkspace(job: WorkspaceJob): Promise<JobFiles> {
       report: config.reportFilePath
         ? containerWorkspacePath(config.reportFilePath)
         : null,
+      studentFile: studentFile
+        ? containerWorkspacePath(
+            path.posix.join(config.studentDir, studentFile.name),
+          )
+        : null,
       textAnswer: hasTextAnswer
         ? containerWorkspacePath(
             path.posix.join(config.studentDir, config.textAnswerFileName),
@@ -148,5 +171,5 @@ export async function prepareWorkspace(job: WorkspaceJob): Promise<JobFiles> {
     JSON.stringify(input, null, 2),
   );
 
-  return { jobDir, graderZip, studentZip, hasTextAnswer };
+  return { jobDir, graderZip, studentZip, studentFile, hasTextAnswer };
 }

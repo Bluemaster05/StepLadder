@@ -164,11 +164,19 @@ describe('SubmissionsService', () => {
     });
 
     it('queues an autograded submission with the grader file and records the job id', async () => {
-      const file = stub<Express.Multer.File>({ buffer: Buffer.from('zip') });
+      const file = stub<Express.Multer.File>({
+        buffer: Buffer.from('zip'),
+        originalname: 'work.zip',
+      });
 
       await service.create({ step_id: 3 }, student, file);
 
-      expect(saveFile).toHaveBeenCalledWith(file, 3, student.id);
+      expect(saveFile).toHaveBeenCalledWith(
+        file,
+        3,
+        student.id,
+        SubmissionTypeEnum.FileUpload,
+      );
       const created = em.create.mock.calls.find(([e]) => e === Submission);
       expect(created?.[1]).toMatchObject({
         content: '3_7_123.zip',
@@ -317,7 +325,10 @@ describe('SubmissionsService', () => {
 
     it("refuses a file over the step's upload limit, before counting an attempt", async () => {
       stepsFindOne.mockResolvedValue(makeStep({ maxUploadMb: 2 }));
-      const big = stub<Express.Multer.File>({ size: 2 * 1024 * 1024 + 1 });
+      const big = stub<Express.Multer.File>({
+        size: 2 * 1024 * 1024 + 1,
+        originalname: 'work.zip',
+      });
 
       await expect(
         service.create({ step_id: 3 }, student, big),
@@ -333,7 +344,10 @@ describe('SubmissionsService', () => {
     it('holds the step to a lowered platform maximum', async () => {
       stepsFindOne.mockResolvedValue(makeStep({ maxUploadMb: 50 }));
       em.findOne.mockResolvedValueOnce({ id: 1, maxUploadMb: 10 });
-      const file = stub<Express.Multer.File>({ size: 11 * 1024 * 1024 });
+      const file = stub<Express.Multer.File>({
+        size: 11 * 1024 * 1024,
+        originalname: 'work.zip',
+      });
 
       await expect(
         service.create({ step_id: 3 }, student, file),
@@ -342,9 +356,17 @@ describe('SubmissionsService', () => {
 
     it('keeps a file exactly at the limit', async () => {
       stepsFindOne.mockResolvedValue(makeStep({ maxUploadMb: 2 }));
-      const file = stub<Express.Multer.File>({ size: 2 * 1024 * 1024 });
+      const file = stub<Express.Multer.File>({
+        size: 2 * 1024 * 1024,
+        originalname: 'work.zip',
+      });
       await service.create({ step_id: 3 }, student, file);
-      expect(saveFile).toHaveBeenCalledWith(file, 3, student.id);
+      expect(saveFile).toHaveBeenCalledWith(
+        file,
+        3,
+        student.id,
+        SubmissionTypeEnum.FileUpload,
+      );
     });
 
     it('refuses steps with grading type NONE', async () => {

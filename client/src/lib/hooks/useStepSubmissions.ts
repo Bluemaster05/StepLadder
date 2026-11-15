@@ -247,7 +247,7 @@ export function useStepSubmissions(
         ...prev,
         [step.id]: {
           success: false,
-          message: 'Please select a code file first.',
+          message: 'Please select a file first.',
         },
       }));
       return;
