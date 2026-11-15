@@ -4,6 +4,7 @@ import { useState, type ChangeEvent, type ReactNode } from 'react';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import EditIcon from '@mui/icons-material/Edit';
 import { AssignmentHeader } from './AssignmentHeader';
+import { AssignmentResources } from './AssignmentResources';
 import { StaffDetailsPanel, StaffGradingPanel, StaffProgressPanel } from './AssignmentRail';
 import { ConfirmDeleteStepModal } from './ConfirmDeleteStepModal';
 import {
@@ -22,6 +23,7 @@ import {
   staffAssignmentMeta,
   staffStepMeta,
   type AssignmentOverview,
+  type AttachmentItem,
   type BaseAssignmentViewProps,
   type StepDisplayItem,
   type StepEditDraft,
@@ -30,6 +32,12 @@ import styles from './AssignmentPage.module.css';
 
 export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   overview: AssignmentOverview;
+
+  // Assignment attachments
+  /** Value for the attachment file picker's `accept`. */
+  attachmentAccept: string;
+  onUploadAttachments: (files: File[]) => void;
+  onRemoveAttachment: (attachment: AttachmentItem) => void;
 
   // Step editing
   isStepEditing?: (stepId: number) => boolean;
@@ -78,6 +86,10 @@ export function TeacherAssignmentView({
   onToggleStep,
   submission,
   today,
+  attachments,
+  attachmentAccept,
+  onUploadAttachments,
+  onRemoveAttachment,
   overview,
   isStepEditing,
   onToggleEditStep,
@@ -154,6 +166,16 @@ export function TeacherAssignmentView({
               </>
             )
           }
+        />
+
+        <AssignmentResources
+          attachments={attachments}
+          subtitle="Files for the whole assignment, such as handouts, images and starter files. Students and TAs can open and download them."
+          manage={{
+            accept: attachmentAccept,
+            onUpload: onUploadAttachments,
+            onRemove: onRemoveAttachment,
+          }}
         />
 
         <StepsSectionHeader

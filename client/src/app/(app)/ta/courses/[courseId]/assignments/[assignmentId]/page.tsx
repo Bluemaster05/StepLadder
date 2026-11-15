@@ -7,6 +7,7 @@ import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
 import { useAssignmentSubmissions } from '@/lib/hooks/useAssignmentSubmissions';
 import { useAssignmentOverview } from '@/lib/hooks/useAssignmentOverview';
 import { useToday } from '@/lib/hooks/useToday';
+import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
 import { TaAssignmentView } from '@/app/components/assignment';
 
 function TaAssignmentPageContent() {
@@ -25,6 +26,7 @@ function TaAssignmentPageContent() {
     staffSubmissions.authorIds
   );
   const today = useToday();
+  const attachments = useAssignmentAttachments(assignmentId);
 
   return (
     <TaAssignmentView
@@ -35,6 +37,7 @@ function TaAssignmentPageContent() {
       onToggleStep={(step) => toggleStep(step, true)}
       submission={submission}
       today={today}
+      attachments={attachments.state}
       overview={overview}
       graderHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
       needsGradingCount={needsGradingCount}

@@ -7,6 +7,8 @@ import {
 import { CreateAssignmentDto } from './dto/create-assignment.dto';
 import { UpdateAssignmentDto } from './dto/update-assignment.dto';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import { promises as fs } from 'fs';
+import { getAssignmentAttachmentsFolder } from '../common/functions/storagePaths';
 import { Assignment } from './entities/assignment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { CoursesService } from '../courses/courses.service';
@@ -154,6 +156,11 @@ export class AssignmentsService {
     try {
       this.em.remove(assignment);
       await this.em.flush();
+      // Attachment rows went with the assignment (on delete cascade); clear their files too
+      await fs.rm(getAssignmentAttachmentsFolder(id), {
+        recursive: true,
+        force: true,
+      });
       return assignment;
     } catch {
       throw new ConflictException(

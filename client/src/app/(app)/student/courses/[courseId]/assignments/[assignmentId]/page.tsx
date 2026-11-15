@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
 import { useToday } from '@/lib/hooks/useToday';
+import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
 import { StudentAssignmentView } from '@/app/components/assignment';
 import { completeStep } from '@/lib/api/steps.api';
 import type { StepDisplayItem } from '@/app/components/assignment/types';
@@ -26,6 +27,7 @@ function StudentAssignmentPageContent() {
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
   const [completingStepId, setCompletingStepId] = useState<number | null>(null);
   const today = useToday();
+  const attachments = useAssignmentAttachments(assignmentId);
 
   const handleCompleteStep = async (step: StepDisplayItem) => {
     try {
@@ -79,6 +81,7 @@ function StudentAssignmentPageContent() {
       onToggleStep={(step) => toggleStep(step)}
       submission={submission}
       today={today}
+      attachments={attachments.state}
       onCompleteStep={handleCompleteStep}
       completingStepId={completingStepId}
     />

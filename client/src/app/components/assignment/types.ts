@@ -152,6 +152,8 @@ export interface BaseAssignmentViewProps {
   submission: StepSubmissionState;
   /** Null until the browser's date is known */
   today: Date | null;
+  /** Files attached to the whole assignment. */
+  attachments: AttachmentsState;
 }
 
 export type StepRunStatus = 'running' | 'completed' | 'needs-retry';
@@ -454,4 +456,35 @@ export interface CreateStepFormState {
   clearHtmlFile: () => void;
   handleSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
   handleSaveAsDraft: () => Promise<void>;
+}
+
+/** An assignment attachment with the links the page opens it by. */
+export interface AttachmentItem {
+  id: number;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  /** Images and PDFs open in the browser; the rest download. */
+  isInline: boolean;
+  createdAt: string;
+  viewUrl: string;
+  downloadUrl: string;
+}
+
+export interface AttachmentsState {
+  items: AttachmentItem[];
+  loading: boolean;
+  error: string | null;
+  /** Names of files still uploading. */
+  uploadingNames: string[];
+  removingId: number | null;
+}
+
+/** "120 KB", "2.1 MB". */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  const mb = kb / 1024;
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }
