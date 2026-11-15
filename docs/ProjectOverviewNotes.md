@@ -16,5 +16,5 @@
 - grader configs - flag or something to show that tests have started running, currently the time limit might end up being too short (may end the session before testing begins)
 - show logs from the test runner to the teacher
 - file navigation for adding test files & navigating to student code
-- check source code for what happens when you recieve a higher point total than the minimum
+- ✅ check source code for what happens when you recieve a higher point total than the minimum - you proceed to the next step (added explanation of how step progression works w attempt limit in step creation)
 
