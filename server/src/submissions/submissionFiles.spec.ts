@@ -37,6 +37,17 @@ describe('assertFileFitsStep', () => {
     }
   });
 
+  it('requires a file on file steps', () => {
+    for (const type of [
+      SubmissionTypeEnum.FileUpload,
+      SubmissionTypeEnum.File,
+    ]) {
+      expect(() => assertFileFitsStep(type, undefined)).toThrow(
+        BadRequestException,
+      );
+    }
+  });
+
   it('refuses a file on text steps', () => {
     expect(() =>
       assertFileFitsStep(SubmissionTypeEnum.PlainText, upload('a.png')),

@@ -29,6 +29,7 @@ import { Role } from '../users/enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { SubmissionType } from '../submission-type/entities/submission-type.entity';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { GradingStatusEnum } from './enums/gradingStatus.enum';
@@ -97,6 +98,12 @@ describe('SubmissionsService', () => {
 
   const gradingType = (id: number, type: GradingTypeEnum) =>
     Object.assign(new GradingType(), { id, type });
+
+  // Steps that take a written answer, so no file is needed
+  const textType = Object.assign(new SubmissionType(), {
+    id: 3,
+    type: SubmissionTypeEnum.PlainText,
+  });
 
   const makeAssignment = (mode = StepProgressionModeEnum.FREE): Assignment =>
     Object.assign(new Assignment(), { id: 2, stepProgressionMode: mode });
@@ -208,6 +215,7 @@ describe('SubmissionsService', () => {
         makeStep({
           gradingType: gradingType(2, GradingTypeEnum.CHECKOFF),
           gradingFileName: undefined,
+          submissionType: textType,
         }),
       );
 
@@ -229,6 +237,7 @@ describe('SubmissionsService', () => {
     it('rolls back the attempt and returns 503 when the queue is down', async () => {
       const solution = makeSolution({ attempts: 2 });
       findSolution.mockResolvedValue(solution);
+      stepsFindOne.mockResolvedValue(makeStep({ submissionType: textType }));
       queueAdd.mockRejectedValue(new Error('ECONNREFUSED'));
 
       await expect(
@@ -264,7 +273,9 @@ describe('SubmissionsService', () => {
         makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
       );
       const unlocked = isStepUnlocked;
-      stepsFindOne.mockResolvedValue(makeStep({ max_attempts: 1 }));
+      stepsFindOne.mockResolvedValue(
+        makeStep({ max_attempts: 1, submissionType: textType }),
+      );
       findSolution.mockResolvedValue(makeSolution({ attempts: 5 }));
 
       await service.create({ step_id: 3, content: 'x' }, admin);
@@ -379,10 +390,12 @@ describe('SubmissionsService', () => {
     });
 
     it('refuses an autograded step that has no grader file', async () => {
-      stepsFindOne.mockResolvedValue(makeStep({ gradingFileName: undefined }));
-      await expect(service.create({ step_id: 3 }, student)).rejects.toThrow(
-        'No grading file configured for step id 3',
+      stepsFindOne.mockResolvedValue(
+        makeStep({ gradingFileName: undefined, submissionType: textType }),
       );
+      await expect(
+        service.create({ step_id: 3, content: 'x' }, student),
+      ).rejects.toThrow('No grading file configured for step id 3');
       expect(createSolution).not.toHaveBeenCalled();
     });
   });

@@ -33,9 +33,9 @@ export function assertFileFitsStep(
     }
     return;
   }
-  // A missing file is left to the step's grading, as before file types were checked
+  // Without a file, the text content would be stored and later read as a stored file name
   if (!file) {
-    return;
+    throw new BadRequestException('Upload a file for this step.');
   }
   if (type === SubmissionTypeEnum.FileUpload && !isZipUpload(file)) {
     throw new BadRequestException(

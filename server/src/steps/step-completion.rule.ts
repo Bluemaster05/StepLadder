@@ -15,8 +15,8 @@ type StepRuleFields = Pick<
  * The one rule for whether a student has finished a step, which in a sequential
  * assignment also unlocks the next step. A step is finished when the student:
  * - has used every attempt (when the step limits attempts), or
- * - has reached the step's passing score (min_score), or
- * - with no passing score set, has met the step's completion criterion.
+ * - has met the step's completion criterion and, when one is set, reached its passing
+ *   score (min_score). The passing score adds to the criterion; it never replaces it.
  *
  * Steps without a criterion are left to whatever marked them complete (e.g. "mark complete").
  */
@@ -31,9 +31,19 @@ export function meetsStepRequirement(
 
   if (step.min_score != null && step.min_score > 0) {
     const passingScore = step.min_score;
-    return grades.some((g) => g >= passingScore);
+    if (!grades.some((g) => g >= passingScore)) {
+      return false;
+    }
   }
 
+  return meetsCriterion(step, attempts, grades);
+}
+
+function meetsCriterion(
+  step: StepRuleFields,
+  attempts: number,
+  grades: readonly number[],
+): boolean {
   switch (step.completionCriterion) {
     case StepCompletionCriterionEnum.MANUAL_CHECKOFF:
       return grades.length > 0;

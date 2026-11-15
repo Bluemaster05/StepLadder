@@ -36,14 +36,21 @@ describe('meetsStepRequirement', () => {
       expect(meetsStepRequirement(s, 3, [2, 3])).toBe(true);
     });
 
-    it('overrides a full-points criterion', () => {
-      expect(
-        meetsStepRequirement(
-          step({ completionCriterion: FULL_POINTS, min_score: 7 }),
-          1,
-          [8],
-        ),
-      ).toBe(true);
+    it('still needs a full-points criterion met', () => {
+      const s = step({ completionCriterion: FULL_POINTS, min_score: 7 });
+      expect(meetsStepRequirement(s, 1, [8])).toBe(false);
+      expect(meetsStepRequirement(s, 2, [8, 10])).toBe(true);
+    });
+
+    it('still needs an attempt threshold met', () => {
+      const s = step({
+        completionCriterion: ATTEMPT_THRESHOLD,
+        unlockedAttempts: 3,
+        min_score: 7,
+      });
+      expect(meetsStepRequirement(s, 1, [9])).toBe(false);
+      expect(meetsStepRequirement(s, 3, [9])).toBe(true);
+      expect(meetsStepRequirement(s, 3, [5])).toBe(false);
     });
 
     it('never passes on attempts alone without an attempt limit', () => {
