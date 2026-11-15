@@ -21,6 +21,7 @@ import { AppLog } from './logging/entities/app-log.entity';
 import { RequestLog } from './logging/entities/request-log.entity';
 import { PlatformJob } from './jobs/entities/platform-job.entity';
 import { JobRun } from './jobs/entities/job-run.entity';
+import { GraderImageBuild } from './grader-images/entities/grader-image-build.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -49,6 +50,7 @@ export default defineConfig({
     RequestLog,
     PlatformJob,
     JobRun,
+    GraderImageBuild,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

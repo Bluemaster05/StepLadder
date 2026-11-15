@@ -304,6 +304,9 @@ export class SeedBuilder {
       }),
       gradingFileName: meta.graderFileName,
       graderConfig: meta.config ?? null,
+      buildCommand: input.grader
+        ? (GRADERS[input.grader].buildCommand ?? null)
+        : null,
     });
     this.stepMeta.set(step, meta);
     const courseSteps = this.courseSteps.get(assignment.course) ?? [];

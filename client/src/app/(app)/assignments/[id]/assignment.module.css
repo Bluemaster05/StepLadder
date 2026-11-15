@@ -585,6 +585,20 @@
   display: block;
 }
 
+.graderImageStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--color-subtext);
+}
+
+.graderImageStatus a {
+  color: var(--accent);
+}
+
 .editInput {
   background-color: var(--color-bg);
   border: 1px solid var(--color-header-line);
@@ -633,6 +647,14 @@
   outline: none;
   width: 100%;
   transition: border-color 0.15s ease;
+}
+
+.editTextareaShort {
+  min-height: 0;
+}
+
+.editFieldGroupFull {
+  grid-column: 1 / -1;
 }
 
 .editTextarea:focus {

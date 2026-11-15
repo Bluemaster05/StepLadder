@@ -69,13 +69,16 @@ export function prepareScriptArgs(
   maxEntries: number,
   // Who the workspace is handed to once it's laid out: the user the grader runs as
   owner: { uid: number; gid: number } | null,
+  // Copy the grader from this folder in the image instead of unpacking its zip
+  graderFrom: string | null = null,
 ) {
   return {
     workspace: CONTAINER_WORKSPACE,
     maxUnzippedBytes,
     maxEntries,
     owner,
-    graderZip: CONTAINER_GRADER_ZIP,
+    graderZip: graderFrom ? null : CONTAINER_GRADER_ZIP,
+    graderFrom,
     studentZip: files.studentZip ? CONTAINER_STUDENT_ZIP : null,
     studentFile: files.studentFile
       ? {

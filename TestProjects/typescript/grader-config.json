@@ -1,0 +1,25 @@
+{
+  "format": "stepladder-grader-config",
+  "version": 1,
+  "config": {
+    "name": "TestProjects: TypeScript",
+    "description": "Node is in the base image, so no setup command; the step build installs and compiles the grader.",
+    "notes": "Step setup\n- Submission type: File upload. Grading: Autograde. Points: 10.\n- Grader file: zip the contents of TestProjects/typescript/teacher (package.json, package-lock.json, tsconfig.json, src/). Leave out node_modules/ and dist/.\n- Build command: npm ci --no-audit --no-fund && npm run build\n\nStudents submit a zip containing textStats.ts.\nExpected: students/full-pass 10, students/half-pass 5, students/fail 0.",
+    "image": "node:20-bullseye",
+    "networkAccess": "NONE",
+    "inputFilePath": "grader/input.json",
+    "outputFilePath": "results/out.json",
+    "reportFilePath": null,
+    "studentDir": "submission",
+    "graderDir": "grader",
+    "textAnswerFileName": "answer.txt",
+    "workingDir": ".",
+    "unwrapSingleFolder": true,
+    "recordActivity": false,
+    "recordFileOpens": false,
+    "timeoutSeconds": 120,
+    "memoryMb": 512,
+    "setupCommand": null,
+    "command": "node grader/dist/grade.js grader/input.json"
+  }
+}

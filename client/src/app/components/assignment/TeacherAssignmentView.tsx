@@ -15,6 +15,7 @@ import {
 } from './StepsListParts';
 import { StepCard, StepEditButton, StepStatusPill } from './StepCard';
 import { StepEditForm } from './StepEditForm';
+import type { StepGraderBuildDto } from '@/lib/api/grader-images.api';
 import { StaffStepBody } from './StaffStepBody';
 import {
   assignmentCourseLabels,
@@ -76,6 +77,8 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   graderConfigOptions?: GraderConfigOption[];
   /** Platform-wide upload maximum in MB, for file upload steps being edited. */
   platformMaxUploadMb?: number | null;
+  /** The grader image of an autograded step being edited, once loaded. */
+  getGraderBuild?: (stepId: number) => StepGraderBuildDto | null;
 }
 
 export function TeacherAssignmentView({
@@ -115,6 +118,7 @@ export function TeacherAssignmentView({
   progressOverviewHref,
   graderConfigOptions,
   platformMaxUploadMb,
+  getGraderBuild,
 }: TeacherAssignmentViewProps) {
   const [stepPendingDelete, setStepPendingDelete] = useState<StepDisplayItem | null>(null);
 
@@ -230,6 +234,7 @@ export function TeacherAssignmentView({
                       onDelete={onDeleteStep ? () => handleOpenDeleteConfirm(step) : undefined}
                       graderConfigOptions={graderConfigOptions}
                       platformMaxUploadMb={platformMaxUploadMb}
+                      graderBuild={getGraderBuild?.(step.id) ?? null}
                     />
                   ) : (
                     <StaffStepBody step={step} submission={submission} />

@@ -182,7 +182,8 @@ From the `medium` profile, Dakota's **Web Services** course has invited two emai
 | Published assignment with no steps | `xavier` / `okafor` | Database Systems → Course Overview |
 | Teacher with no courses | `newteacher` | n/a |
 | Cross-teacher student (two teachers' courses) | `alice`, `ben`, `sam` | n/a |
-| Grader configs owned by a teacher | `dakota` (Web API grader), `rivera` (Python grader) | Grader config settings |
+| Grader configs owned by a teacher | `dakota` (Web API grader, Python + pytest), `rivera` (Python grader) | Grader config settings |
+| Config with setup and build commands (not used by a step yet) | `dakota` | Python + pytest (setup image) |
 
 ## Try it live
 
@@ -198,6 +199,14 @@ These need the API, the worker, Redis and Docker running.
 4. **Submit any case yourself.** As `emma`, upload anything from
    `storage/seed-zips/submissions/js-warmup/` to the warm-up (e.g. `corrupt.zip` for an
    unpacking error) or `http-api/infinite-loop.zip` to REST API Basics for a timeout.
+5. **Build a grader image.** As `dakota`, add an autograded file-upload step that uses the
+   "Python + pytest (setup image)" config and the grader `graders/ds-stack-pytest.zip`, with
+   the build command `python3 -m py_compile grade.py tests/test_stack.py`.
+   Saving queues the setup image (pytest, installed with internet) and the grader image;
+   follow them on the config's Image panel. Then submit
+   `submissions/ds-stack/partial.zip` as `student`: it grades 2/4 with no network, and a
+   second submission doesn't install anything again. The worker host needs internet for
+   the build.
 
 ## The fixtures
 
@@ -220,6 +229,7 @@ seed-data/
 | `ds-stack` | Python grader (report) | `Stack` class | perfect (4/4), partial (2/4), missing-class (0) |
 | `ds-stack-broken` | Python grader (report) | Same, with a typo | always exits 1 |
 | `output-broken` | App default | Writes plain text to `out/out.json` | always an output error |
+| `ds-stack-pytest` | Python + pytest (setup image), plus a step build command | `Stack` class, with pytest from the setup image | not recorded; for trying setup images by hand |
 
 The `manual/` cases (`project-site`, `design-doc`) are uploads for check-offs and hand
 grading; nothing grades them automatically.

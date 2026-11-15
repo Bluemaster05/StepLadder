@@ -614,6 +614,40 @@ export interface paths {
         patch: operations["GraderConfigsController_updateLimits"];
         trace?: never;
     };
+    "/api/grader-configs/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a config owned by the current teacher from an exported JSON file */
+        post: operations["GraderConfigsController_importConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grader-configs/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The config as a JSON file to keep with a grader and import later */
+        get: operations["GraderConfigsController_exportConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grader-configs/{id}": {
         parameters: {
             query?: never;
@@ -649,6 +683,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grader-configs/{id}/builds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The config's setup image and the image each using step runs on, with build status */
+        get: operations["GraderConfigsController_builds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grader-configs/{id}/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build the config's setup and grader images again from scratch (config owner, or admins for the default) */
+        post: operations["GraderConfigsController_rebuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grader-configs/{id}/duplicate": {
         parameters: {
             query?: never;
@@ -660,6 +728,40 @@ export interface paths {
         put?: never;
         /** Copy a config into a new one owned by the current teacher */
         post: operations["GraderConfigsController_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grader-image-builds/steps/{stepId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The image an autograded step's runs use (course teacher or admin) */
+        get: operations["GraderImagesController_forStep"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grader-image-builds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One setup or grader image build, with its log */
+        get: operations["GraderImagesController_findOne"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2105,6 +2207,11 @@ export interface components {
              */
             grader_config_id?: number | null;
             /**
+             * @description Autograded steps: runs once per grading file, as the grader user and with internet, in the unpacked grader (bash -e -c). The result is built into the grader image. Install dependencies or compile here. Empty clears it.
+             * @example npm ci
+             */
+            build_command?: string | null;
+            /**
              * @description Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)
              * @example 3
              */
@@ -2282,6 +2389,11 @@ export interface components {
              */
             grader_config_id?: number | null;
             /**
+             * @description Autograded steps: runs once per grading file, as the grader user and with internet, in the unpacked grader (bash -e -c). The result is built into the grader image. Install dependencies or compile here. Empty clears it.
+             * @example npm ci
+             */
+            build_command?: string | null;
+            /**
              * @description Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)
              * @example 3
              */
@@ -2386,6 +2498,7 @@ export interface components {
             id: number;
             name: string;
             description: string | null;
+            notes: string | null;
             /** @description The app-wide default config */
             isSystemDefault: boolean;
             /** @description The current user may change this config */
@@ -2402,6 +2515,7 @@ export interface components {
             studentDir: string;
             graderDir: string;
             textAnswerFileName: string;
+            setupCommand: string | null;
             command: string;
             workingDir: string;
             unwrapSingleFolder: boolean;
@@ -2417,6 +2531,12 @@ export interface components {
             maxGraderMemoryMb: number;
             /** @description Largest upload in MB; also the most a step may allow students */
             maxUploadMb: number;
+            /** @description Longest a setup or build image may take to build, in seconds */
+            maxBuildSeconds: number;
+            /** @description Memory a setup or build image build may use */
+            maxBuildMemoryMb: number;
+            /** @description Largest image a build may produce, in MB */
+            maxImageMb: number;
             approvedImages: string[];
         };
         UpdateGraderLimitsDto: {
@@ -2426,11 +2546,19 @@ export interface components {
             maxGraderMemoryMb?: number;
             /** @example 500 */
             maxUploadMb?: number;
+            /** @example 900 */
+            maxBuildSeconds?: number;
+            /** @example 2048 */
+            maxBuildMemoryMb?: number;
+            /** @example 4096 */
+            maxImageMb?: number;
         };
         CreateGraderConfigDto: {
             /** @example Node tests, 5 minutes */
             name: string;
             description?: string | null;
+            /** @description The teacher's notes, e.g. the build command and grader zip each step needs. Not used for grading. */
+            notes?: string | null;
             /**
              * @description Container image, from the approved list (see GET /grader-configs/limits)
              * @example node:20-bullseye
@@ -2479,6 +2607,11 @@ export interface components {
              */
             textAnswerFileName: string;
             /**
+             * @description Runs once, as root and with internet, when the setup image is built (bash -e -c). Install runtimes and tools here.
+             * @example apt-get update && apt-get install -y python3-pip
+             */
+            setupCommand?: string | null;
+            /**
              * @description Command that starts the grader, run with bash -c
              * @example bash teachers/run.sh
              */
@@ -2501,6 +2634,21 @@ export interface components {
              */
             recordFileOpens: boolean;
         };
+        GraderConfigExportDto: {
+            /**
+             * @example stepladder-grader-config
+             * @enum {string}
+             */
+            format: "stepladder-grader-config";
+            /**
+             * @example 1
+             * @enum {number}
+             */
+            version: 1;
+            /** Format: date-time */
+            exportedAt?: string;
+            config: components["schemas"]["CreateGraderConfigDto"];
+        };
         GraderConfigUsageStepDto: {
             stepId: number;
             stepOrder: number;
@@ -2509,10 +2657,53 @@ export interface components {
             courseId: number;
             courseTitle: string;
         };
+        /** @enum {string} */
+        GraderImageKindEnum: "SETUP" | "GRADER";
+        /** @enum {string} */
+        GraderImageBuildStatusEnum: "QUEUED" | "BUILDING" | "READY" | "FAILED";
+        GraderImageBuildSummaryDto: {
+            id: number;
+            tag: string;
+            kind: components["schemas"]["GraderImageKindEnum"];
+            status: components["schemas"]["GraderImageBuildStatusEnum"];
+            error: string | null;
+            /** @description The failure came from the server, not the command, so it is tried again on the next run */
+            retryable: boolean;
+            sizeBytes: number | null;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+        };
+        GraderConfigStepBuildDto: {
+            stepId: number;
+            stepOrder: number;
+            assignmentId: number;
+            assignmentTitle: string;
+            courseId: number;
+            courseTitle: string;
+            /** @description The step has a grading file uploaded */
+            hasGradingFile: boolean;
+            /** @description The image the step's runs use (its grader image, or the config's setup image); null until it is first queued */
+            build: components["schemas"]["GraderImageBuildSummaryDto"] | null;
+        };
+        GraderConfigBuildsDto: {
+            /** @description The config has a setup command, or a step using it has a build command, so runs use built images */
+            usesSetupImages: boolean;
+            /** @description The setup command's image; null without a setup command */
+            setupImage: components["schemas"]["GraderImageBuildSummaryDto"] | null;
+            steps: components["schemas"]["GraderConfigStepBuildDto"][];
+        };
         UpdateGraderConfigDto: {
             /** @example Node tests, 5 minutes */
             name?: string;
             description?: string | null;
+            /** @description The teacher's notes, e.g. the build command and grader zip each step needs. Not used for grading. */
+            notes?: string | null;
             /**
              * @description Container image, from the approved list (see GET /grader-configs/limits)
              * @example node:20-bullseye
@@ -2561,6 +2752,11 @@ export interface components {
              */
             textAnswerFileName?: string;
             /**
+             * @description Runs once, as root and with internet, when the setup image is built (bash -e -c). Install runtimes and tools here.
+             * @example apt-get update && apt-get install -y python3-pip
+             */
+            setupCommand?: string | null;
+            /**
              * @description Command that starts the grader, run with bash -c
              * @example bash teachers/run.sh
              */
@@ -2582,6 +2778,34 @@ export interface components {
              * @default false
              */
             recordFileOpens: boolean;
+        };
+        StepGraderBuildDto: {
+            graderConfigId: number | null;
+            /** @description The step's build command (kept out of step responses, which students also get) */
+            buildCommand: string | null;
+            usesSetupImages: boolean;
+            build: components["schemas"]["GraderImageBuildSummaryDto"] | null;
+        };
+        GraderImageBuildDto: {
+            id: number;
+            tag: string;
+            kind: components["schemas"]["GraderImageKindEnum"];
+            status: components["schemas"]["GraderImageBuildStatusEnum"];
+            error: string | null;
+            /** @description The failure came from the server, not the command, so it is tried again on the next run */
+            retryable: boolean;
+            sizeBytes: number | null;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            dockerfile: string;
+            log: string | null;
+            logTruncated: boolean;
         };
         CreateSubmissionDto: {
             /**
@@ -2792,7 +3016,7 @@ export interface components {
          * @description Which part of the run failed
          * @enum {string}
          */
-        GradingRunPhaseEnum: "PREPARE" | "RUN" | "READ_OUTPUT";
+        GradingRunPhaseEnum: "SETUP" | "PREPARE" | "RUN" | "READ_OUTPUT";
         GradingRunListItemDto: {
             /** @example 42 */
             id: number;
@@ -2968,6 +3192,8 @@ export interface components {
             unwrapSingleFolder: boolean;
             recordActivity: boolean;
             recordFileOpens: boolean;
+            setupCommand?: string | null;
+            buildCommand?: string | null;
         };
         GradingRunSiblingDto: {
             id: number;
@@ -3024,6 +3250,10 @@ export interface components {
             jobId: string | null;
             workerId: string | null;
             image: string | null;
+            /** @description The Docker image the run used: the platform image, or one built from the config's setup or build command */
+            imageTag: string | null;
+            /** @description The setup or grader image build behind imageTag, if any */
+            imageBuildId: number | null;
             graderFileName: string | null;
             /** @description The grading file this run used can still be downloaded */
             graderFileAvailable: boolean;
@@ -5779,6 +6009,66 @@ export interface operations {
             };
         };
     };
+    GraderConfigsController_importConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GraderConfigExportDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderConfigResponseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_exportConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderConfigExportDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     GraderConfigsController_findOne: {
         parameters: {
             query?: never;
@@ -5897,6 +6187,56 @@ export interface operations {
             };
         };
     };
+    GraderConfigsController_builds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderConfigBuildsDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_rebuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderConfigBuildsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     GraderConfigsController_duplicate: {
         parameters: {
             query?: never;
@@ -5914,6 +6254,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GraderConfigResponseDto"];
+                };
+            };
+        };
+    };
+    GraderImagesController_forStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stepId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepGraderBuildDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderImagesController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderImageBuildDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

@@ -12,6 +12,7 @@ import { User } from '../../users/entities/user.entity';
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
 import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
+import { GraderImageBuild } from '../../grader-images/entities/grader-image-build.entity';
 import type { ResolvedGraderConfig } from '../../grader-configs/graderConfigStore';
 import {
   ActivityStatusEnum,
@@ -80,6 +81,14 @@ export class GradingRun {
 
   @Property({ nullable: true, type: 'text' })
   image?: string | null;
+
+  // The Docker image the run actually used: the platform image, or a setup/grader image
+  @Property({ nullable: true, type: 'text' })
+  imageTag?: string | null;
+
+  // The build that made imageTag, when it came from a config's setup or build command
+  @ManyToOne(() => GraderImageBuild, { nullable: true, deleteRule: 'set null' })
+  imageBuild?: Rel<GraderImageBuild> | null;
 
   // hostname:pid of the worker process that ran it
   @Property({ nullable: true, type: 'text' })

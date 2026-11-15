@@ -1,14 +1,17 @@
+# Ports are published on the host's loopback only, so grading and image-build containers
+# (which run on Docker's bridge network) can't reach the database or the unauthenticated
+# Redis through the bridge gateway.
 services:
   postgres-test:
     image: postgres:17
     env_file: .env.test
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
   postgres:
     image: postgres:17
     env_file: .env
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
@@ -16,7 +19,7 @@ services:
       image: redis:7
       container_name: redis
       ports:
-        - "6379:6379"
+        - "127.0.0.1:6379:6379"
       restart: unless-stopped
 volumes:
   pgdata:

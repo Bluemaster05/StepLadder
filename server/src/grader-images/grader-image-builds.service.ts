@@ -1,0 +1,435 @@
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { EntityManager } from '@mikro-orm/postgresql';
+import { JwtPayload } from '../common/types/JwtPayload.interface';
+import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
+import { stackOf } from '../logging/stackOf';
+import { Step } from '../steps/entities/step.entity';
+import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
+import { GraderConfig } from '../grader-configs/entities/grader-config.entity';
+import { getSystemDefaultConfig } from '../grader-configs/graderConfigStore';
+import type { GraderConfigUsageStepDto } from '../grader-configs/dto/grader-config.dto';
+import { GraderImageBuild } from './entities/grader-image-build.entity';
+import { GraderImageBuildStatusEnum } from './enums/graderImageBuild.enum';
+import {
+  type ImagePlan,
+  type ImagePlanConfig,
+  type LayerRecipe,
+  planImages,
+  topLayer,
+} from './graderImageRecipes';
+import { gradingFileSha256, upsertBuildRow } from './graderImageRows';
+import { GraderImageQueueService } from './graderImageQueue';
+import {
+  GraderConfigBuildsDto,
+  GraderImageBuildDto,
+  GraderImageBuildSummaryDto,
+  StepGraderBuildDto,
+} from './dto/grader-image-build.dto';
+
+interface StepPlan {
+  step: Step;
+  plan: ImagePlan;
+}
+
+/** Which autograded steps to plan. */
+type StepFilter =
+  | { ids: number[] }
+  | { teacherId: number }
+  | { config: GraderConfig }
+  | { all: true };
+
+function toSummary(row: GraderImageBuild): GraderImageBuildSummaryDto {
+  return {
+    id: row.id,
+    tag: row.tag,
+    kind: row.kind,
+    status: row.status,
+    error: row.error ?? null,
+    retryable: row.retryable,
+    sizeBytes: row.sizeBytes ?? null,
+    queuedAt: row.queuedAt.toISOString(),
+    startedAt: row.startedAt?.toISOString() ?? null,
+    finishedAt: row.finishedAt?.toISOString() ?? null,
+    lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+  };
+}
+
+/** A plan, or null when the config's image is no longer approved (runs fail on that anyway). */
+function safePlan(
+  config: ImagePlanConfig,
+  zipSha: string | null,
+): ImagePlan | null {
+  try {
+    return planImages(config, zipSha);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The API's side of setup and grader images: works out which images a config or step
+ * needs, records them, and queues builds for the worker. Nothing here talks to Docker.
+ */
+@Injectable()
+export class GraderImageBuildsService {
+  private readonly logger = new Logger(GraderImageBuildsService.name);
+
+  constructor(
+    private readonly em: EntityManager,
+    private readonly queue: GraderImageQueueService,
+  ) {}
+
+  // ---------------- Planning ----------------
+
+  /** The step's grading file hash, worked out and saved the first time it's needed. */
+  private async stepZipSha(
+    em: EntityManager,
+    step: Step,
+  ): Promise<string | null> {
+    if (!step.gradingFileName) return null;
+    if (step.gradingFileSha256) return step.gradingFileSha256;
+    try {
+      step.gradingFileSha256 = await gradingFileSha256(step.gradingFileName);
+      await em.flush();
+      return step.gradingFileSha256;
+    } catch (err) {
+      this.logger.warn(
+        `Could not hash grading file for step ${step.id}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return null;
+    }
+  }
+
+  /** Autograded steps matching the filter, with their configs, in one query. */
+  private findSteps(em: EntityManager, filter: StepFilter): Promise<Step[]> {
+    const autograde = { gradingType: { type: GradingTypeEnum.AUTOGRADE } };
+    const options = {
+      populate: ['graderConfig'] as const,
+      orderBy: { id: 'asc' as const },
+    };
+    if ('ids' in filter) {
+      return em.find(Step, { ...autograde, id: { $in: filter.ids } }, options);
+    }
+    if ('teacherId' in filter) {
+      return em.find(
+        Step,
+        { ...autograde, assignment: { course: { teacher: filter.teacherId } } },
+        options,
+      );
+    }
+    if ('config' in filter) {
+      const { config } = filter;
+      return em.find(
+        Step,
+        config.isSystemDefault
+          ? {
+              ...autograde,
+              $or: [{ graderConfig: null }, { graderConfig: config.id }],
+            }
+          : { ...autograde, graderConfig: config.id },
+        options,
+      );
+    }
+    return em.find(Step, autograde, options);
+  }
+
+  /**
+   * The images each matching step's runs use, worked out in memory from one query (plus the
+   * app default config, and a zip hash the first time a step needs one). Steps whose runs
+   * use the plain platform image are left out.
+   */
+  private async planSteps(
+    em: EntityManager,
+    filter: StepFilter,
+  ): Promise<StepPlan[]> {
+    const steps = await this.findSteps(em, filter);
+    const defaultConfig = steps.some((step) => !step.graderConfig)
+      ? await getSystemDefaultConfig(em)
+      : null;
+    const plans: StepPlan[] = [];
+    for (const step of steps) {
+      const config = step.graderConfig ?? defaultConfig;
+      if (!config) continue;
+      const buildCommand = step.buildCommand?.trim() || null;
+      if (!config.setupCommand?.trim() && !buildCommand) continue;
+      const zipSha = buildCommand ? await this.stepZipSha(em, step) : null;
+      const plan = safePlan(
+        {
+          image: config.image,
+          setupCommand: config.setupCommand,
+          buildCommand,
+          unwrapSingleFolder: config.unwrapSingleFolder,
+        },
+        zipSha,
+      );
+      if (plan) plans.push({ step, plan });
+    }
+    return plans;
+  }
+
+  /** Build rows by tag, in one query. */
+  private async rowsByTag(
+    em: EntityManager,
+    tags: (string | undefined)[],
+  ): Promise<Map<string, GraderImageBuild>> {
+    const wanted = tags.filter((tag): tag is string => !!tag);
+    if (wanted.length === 0) return new Map();
+    const rows = await em.find(GraderImageBuild, { tag: { $in: wanted } });
+    return new Map(rows.map((row) => [row.tag, row]));
+  }
+
+  // ---------------- Queueing ----------------
+
+  /** Queue the rows (parents first). A rebuild queues every one again, built from scratch. */
+  private async enqueue(
+    em: EntityManager,
+    rows: GraderImageBuild[],
+    force: boolean,
+  ) {
+    const seen = new Set<string>();
+    const unique = rows.filter(
+      (row) => !seen.has(row.tag) && seen.add(row.tag),
+    );
+    if (force) {
+      for (const row of unique) {
+        if (row.status !== GraderImageBuildStatusEnum.BUILDING) {
+          row.status = GraderImageBuildStatusEnum.QUEUED;
+          row.error = null;
+          row.queuedAt = new Date();
+        }
+      }
+      await em.flush();
+    }
+    for (const row of unique) {
+      // READY rows, and rows whose command failed, are left alone unless rebuilt: same
+      // inputs, same result. A server-side failure is worth another try.
+      const retry =
+        row.status === GraderImageBuildStatusEnum.FAILED && row.retryable;
+      if (force || row.status === GraderImageBuildStatusEnum.QUEUED || retry) {
+        await this.queue.enqueueBuild(row.tag, force);
+      }
+    }
+  }
+
+  /** The build rows for a step's plan (created if missing), parent first. */
+  private async rowsForPlan(em: EntityManager, target: StepPlan) {
+    const layers = [target.plan.setup, target.plan.grader].filter(
+      (layer): layer is LayerRecipe => layer !== null,
+    );
+    const rows: GraderImageBuild[] = [];
+    for (const layer of layers) {
+      rows.push(
+        await upsertBuildRow(
+          em,
+          layer,
+          layer === target.plan.grader
+            ? (target.step.gradingFileName ?? null)
+            : null,
+        ),
+      );
+    }
+    return rows;
+  }
+
+  /**
+   * Queue the images a step needs, after its grading file or config changed. Never throws:
+   * a step still saves when Redis is down, and the worker queues leftover builds on start.
+   */
+  async queueForStep(stepId: number): Promise<void> {
+    try {
+      const em = this.em.fork();
+      const rows: GraderImageBuild[] = [];
+      for (const target of await this.planSteps(em, { ids: [stepId] })) {
+        rows.push(...(await this.rowsForPlan(em, target)));
+      }
+      await this.enqueue(em, rows, false);
+    } catch (err) {
+      this.logger.error(
+        `Could not queue image builds for step ${stepId}`,
+        stackOf(err),
+      );
+    }
+  }
+
+  /**
+   * Queue the images a config needs: its setup image, and a grader image for each step
+   * using it. `force` rebuilds them all from scratch (e.g. to pick up newer packages).
+   * Never throws for queueing problems, so saving a config still works without Redis.
+   */
+  async queueForConfig(configId: number, force = false): Promise<void> {
+    try {
+      const em = this.em.fork();
+      const config = await em.findOne(GraderConfig, { id: configId });
+      if (!config) return;
+      const rows: GraderImageBuild[] = [];
+      const setup = safePlan(config, null)?.setup;
+      if (setup) rows.push(await upsertBuildRow(em, setup, null));
+      for (const target of await this.planSteps(em, { config })) {
+        rows.push(...(await this.rowsForPlan(em, target)));
+      }
+      await this.enqueue(em, rows, force);
+    } catch (err) {
+      this.logger.error(
+        `Could not queue image builds for config ${configId}`,
+        stackOf(err),
+      );
+    }
+  }
+
+  // ---------------- Reading ----------------
+
+  /** A config's setup image and each using step's image, for the config page. */
+  async buildsForConfig(
+    config: GraderConfig,
+    steps: GraderConfigUsageStepDto[],
+  ): Promise<GraderConfigBuildsDto> {
+    const em = this.em.fork();
+    const base = safePlan(config, null);
+    // A step may add its own build command, so every using step is planned
+    const plans = new Map(
+      (
+        await this.planSteps(em, { ids: steps.map((usage) => usage.stepId) })
+      ).map((target) => [target.step.id, target]),
+    );
+    const rows = await this.rowsByTag(em, [
+      base?.setup?.tag,
+      ...[...plans.values()].map((target) => topLayer(target.plan)?.tag),
+    ]);
+    const setupRow = base?.setup ? rows.get(base.setup.tag) : undefined;
+    const result: GraderConfigBuildsDto = {
+      usesSetupImages: (base?.usesSetupImages ?? false) || plans.size > 0,
+      setupImage: setupRow ? toSummary(setupRow) : null,
+      steps: [],
+    };
+    for (const usage of steps) {
+      const target = plans.get(usage.stepId);
+      if (!target) continue;
+      const top = topLayer(target.plan);
+      const row = top ? rows.get(top.tag) : undefined;
+      result.steps.push({
+        ...usage,
+        hasGradingFile: !!target.step.gradingFileName,
+        build: row ? toSummary(row) : null,
+      });
+    }
+    return result;
+  }
+
+  private requireAuthor(user: JwtPayload) {
+    if (!hasAnyRole(user, Role.TEACHER, Role.PLATFORM_ADMIN)) {
+      throw new ForbiddenException('Only teachers can view grader images');
+    }
+  }
+
+  /** The image a step's runs use, for the step editor. The course's teacher or an admin. */
+  async forStep(stepId: number, user: JwtPayload): Promise<StepGraderBuildDto> {
+    this.requireAuthor(user);
+    const em = this.em.fork();
+    const step = await em.findOne(
+      Step,
+      { id: stepId },
+      { populate: ['assignment.course'] },
+    );
+    const allowed =
+      step &&
+      (hasRole(user, Role.PLATFORM_ADMIN) ||
+        step.assignment.course.teacher.id === user.id);
+    if (!step || !allowed) {
+      throw new NotFoundException(`Step with id ${stepId} not found`);
+    }
+    const [target] = await this.planSteps(em, { ids: [stepId] });
+    const top = target ? topLayer(target.plan) : null;
+    const row = top
+      ? await em.findOne(GraderImageBuild, { tag: top.tag })
+      : null;
+    return {
+      graderConfigId: step.graderConfig?.id ?? null,
+      buildCommand: step.buildCommand ?? null,
+      usesSetupImages: target?.plan.usesSetupImages ?? false,
+      build: row ? toSummary(row) : null,
+    };
+  }
+
+  /**
+   * Tags the user may see: setup images of their configs and the app default, and the
+   * images of steps in courses they teach. Builds are shared by tag, so this is checked
+   * against what the user's own configs and steps would use.
+   */
+  private async visibleTags(
+    em: EntityManager,
+    user: JwtPayload,
+  ): Promise<Set<string>> {
+    const tags = new Set<string>();
+    const configs = await em.find(GraderConfig, {
+      $or: [{ owner: user.id }, { isSystemDefault: true }],
+    });
+    for (const config of configs) {
+      const tag = safePlan(config, null)?.setup?.tag;
+      if (tag) tags.add(tag);
+    }
+    for (const target of await this.planSteps(em, { teacherId: user.id })) {
+      if (target.plan.setup) tags.add(target.plan.setup.tag);
+      if (target.plan.grader) tags.add(target.plan.grader.tag);
+    }
+    // Images earlier runs in their courses used, after the config or grader changed
+    const used = await em.execute<{ tag: string }[]>(
+      `select distinct b."tag" from "grading_run" r
+      join "grader_image_build" b on b."id" = r."image_build_id"
+      join "submission" s on s."id" = r."submission_id"
+      join "solution" sol on sol."id" = s."solution_id"
+      join "step" st on st."id" = sol."step_id"
+      join "assignment" a on a."id" = st."assignment_id"
+      join "course" c on c."id" = a."course_id"
+      where c."teacher_id" = ?`,
+      [user.id],
+    );
+    for (const { tag } of used) tags.add(tag);
+    return tags;
+  }
+
+  /** One build with its Dockerfile and log. */
+  async findOne(id: number, user: JwtPayload): Promise<GraderImageBuildDto> {
+    this.requireAuthor(user);
+    const em = this.em.fork();
+    const row = await em.findOne(GraderImageBuild, { id });
+    const allowed =
+      row &&
+      (hasRole(user, Role.PLATFORM_ADMIN) ||
+        (await this.visibleTags(em, user)).has(row.tag));
+    if (!row || !allowed) {
+      throw new NotFoundException(`Image build with id ${id} not found`);
+    }
+    return {
+      ...toSummary(row),
+      dockerfile: row.dockerfile,
+      log: row.log ?? null,
+      logTruncated: row.logTruncated,
+    };
+  }
+
+  // ---------------- Pruning ----------------
+
+  /** Every tag a current config or autograded step would use. */
+  async currentTags(): Promise<Set<string>> {
+    const em = this.em.fork();
+    const tags = new Set<string>();
+    const configs = await em.find(GraderConfig, {});
+    if (!configs.some((c) => c.isSystemDefault)) {
+      configs.push(await getSystemDefaultConfig(em));
+    }
+    for (const config of configs) {
+      const tag = safePlan(config, null)?.setup?.tag;
+      if (tag) tags.add(tag);
+    }
+    for (const target of await this.planSteps(em, { all: true })) {
+      if (target.plan.setup) tags.add(target.plan.setup.tag);
+      if (target.plan.grader) tags.add(target.plan.grader.tag);
+    }
+    return tags;
+  }
+}

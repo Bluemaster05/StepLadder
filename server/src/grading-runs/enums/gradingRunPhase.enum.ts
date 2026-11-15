@@ -1,5 +1,7 @@
 /** Which part of a grading run failed. */
 export enum GradingRunPhaseEnum {
+  /** Building or finding the image from the config's setup and build commands. */
+  SETUP = 'SETUP',
   /** Unzipping the submission and grader into the workspace. */
   PREPARE = 'PREPARE',
   /** Running the grader container. */

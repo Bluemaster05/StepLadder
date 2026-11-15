@@ -433,6 +433,8 @@ export class GradingRunsService {
       jobId: run.jobId ?? null,
       workerId: run.workerId ?? null,
       image: run.image ?? null,
+      imageTag: run.imageTag ?? null,
+      imageBuildId: run.imageBuild?.id ?? null,
       graderFileName: run.graderFileName ?? null,
       graderFileAvailable: run.graderFileName
         ? await fileExists(this.graderPath(run.graderFileName))

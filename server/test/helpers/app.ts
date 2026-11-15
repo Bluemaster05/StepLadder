@@ -9,6 +9,7 @@ import { DbLogger } from '../../src/logging/dbLogger';
 import { LogSourceEnum } from '../../src/logging/enums/logSource.enum';
 import { LogWriter } from '../../src/logging/logWriter.service';
 import { JobRunner } from '../../src/jobs/jobRunner.service';
+import { GraderImageQueueService } from '../../src/grader-images/graderImageQueue';
 
 export interface TestApp {
   app: INestApplication<App>;
@@ -47,6 +48,7 @@ export async function createTestApp(
   const close = async () => {
     // No worker runs in tests, so clear any grading jobs the file queued
     await app.get(GradingQueueService).queue.obliterate({ force: true });
+    await app.get(GraderImageQueueService).queue.obliterate({ force: true });
     // Save pending logs while the database is still open
     await app.get(LogWriter).flush();
     await orm.close(true);

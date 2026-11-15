@@ -75,6 +75,7 @@ export const RUN_TRIGGER_LABELS: Record<GradingRunTrigger, string> = {
 };
 
 export const RUN_PHASE_LABELS: Record<GradingRunPhase, string> = {
+  SETUP: 'Setting up the grader image',
   PREPARE: 'Preparing the workspace',
   RUN: 'Running the grader',
   READ_OUTPUT: 'Reading out/out.json',

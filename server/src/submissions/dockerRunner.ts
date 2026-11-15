@@ -23,6 +23,7 @@ import {
   prepareScriptArgs,
 } from './prepareWorkspace';
 import { PREPARE_SCRIPT } from './prepareScript';
+import { GRADER_IMAGE_DIR } from '../grader-images/graderImageRecipes';
 import { GradingError } from './gradingError';
 import {
   ActivityStatusEnum,
@@ -39,6 +40,18 @@ const isWindows = os.platform() === 'win32';
 const docker = isWindows
   ? new Docker()
   : new Docker({ socketPath: '/var/run/docker.sock' });
+
+/** The Docker client grading uses; image builds share it. */
+export function getDocker(): Docker {
+  return docker;
+}
+
+/** The image a run uses, when it isn't simply the config's platform image. */
+export interface RunImage {
+  tag: string;
+  /** The grader zip is already unpacked (and built) in the image, at GRADER_IMAGE_DIR. */
+  graderBaked: boolean;
+}
 
 // Keep at most this much of each of stdout and stderr per run
 const MAX_STREAM_BYTES = 256 * 1024;
@@ -210,11 +223,17 @@ export class GradingContainer {
     private readonly container: Docker.Container,
     private readonly files: JobFiles,
     private readonly config: ResolvedGraderConfig,
+    private readonly graderBaked = false,
   ) {}
 
+  /**
+   * `runImage` is a setup or grader image the caller already made sure exists; without
+   * it the run uses the config's platform image, built here if missing.
+   */
   static async start(
     files: JobFiles,
     config: ResolvedGraderConfig,
+    runImage?: RunImage,
   ): Promise<GradingContainer> {
     // Configs are checked when saved, but the approved list can shrink afterwards
     if (!isApprovedGraderImage(config.image)) {
@@ -222,13 +241,21 @@ export class GradingContainer {
         `The grader image "${config.image}" is no longer approved; pick another image in the step's grader config`,
       );
     }
-    const image = platformImageFor(config.image);
-    await ensurePlatformImage(docker, image);
+    let imageTag: string;
+    if (runImage) {
+      imageTag = runImage.tag;
+    } else {
+      const image = platformImageFor(config.image);
+      await ensurePlatformImage(docker, image);
+      imageTag = image.tag;
+    }
+    const graderBaked = runImage?.graderBaked ?? false;
 
-    const binds = [
-      `${files.jobDir}:${CONTAINER_JOB_INPUT}:ro`,
-      `${files.graderZip}:${CONTAINER_GRADER_ZIP}:ro`,
-    ];
+    const binds = [`${files.jobDir}:${CONTAINER_JOB_INPUT}:ro`];
+    // A grader image already holds the grader, so its zip isn't needed
+    if (!graderBaked) {
+      binds.push(`${files.graderZip}:${CONTAINER_GRADER_ZIP}:ro`);
+    }
     if (files.studentZip) {
       binds.push(`${files.studentZip}:${CONTAINER_STUDENT_ZIP}:ro`);
     }
@@ -260,7 +287,7 @@ export class GradingContainer {
       60;
 
     const container = await docker.createContainer({
-      Image: image.tag,
+      Image: imageTag,
       Entrypoint: ['sleep'],
       Cmd: [String(lifetimeSeconds)],
       Env: ['HOME=/tmp'],
@@ -285,7 +312,7 @@ export class GradingContainer {
       },
     });
 
-    const grading = new GradingContainer(container, files, config);
+    const grading = new GradingContainer(container, files, config, graderBaked);
     try {
       await container.start();
     } catch (err) {
@@ -303,6 +330,7 @@ export class GradingContainer {
       this.config.memoryMb * BYTES_PER_MB,
       MAX_ZIP_ENTRIES,
       { uid: GRADER_UID, gid: GRADER_GID },
+      this.graderBaked ? GRADER_IMAGE_DIR : null,
     );
     const stderr = new CappedOutput(16 * 1024);
     const { exitCode, killed } = await this.exec(

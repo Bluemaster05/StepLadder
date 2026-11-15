@@ -41,6 +41,8 @@ import { isSolutionComplete } from './step-completion.rule';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
+import { GraderImageBuildsService } from '../grader-images/grader-image-builds.service';
+import { gradingFileSha256 } from '../grader-images/graderImageRows';
 import {
   isRichTextDoc,
   sanitizeStepHtml,
@@ -111,7 +113,17 @@ export class StepsService {
     private readonly assignmentsService: AssignmentsService,
     private readonly stepsGradingStorageService: StepsGradingStorageService,
     private readonly graderConfigsService: GraderConfigsService,
+    private readonly imageBuilds: GraderImageBuildsService,
   ) {}
+
+  /** The stored grading file's sha256, or null if it can't be read (worked out later). */
+  private async gradingFileHash(fileName: string): Promise<string | null> {
+    try {
+      return await gradingFileSha256(fileName);
+    } catch {
+      return null;
+    }
+  }
 
   async create(
     createStepDto: CreateStepDto,
@@ -203,6 +215,7 @@ export class StepsService {
         createStepDto.completion_criterion ??
         StepCompletionCriterionEnum.MANUAL_CHECKOFF,
       unlockedAttempts: createStepDto.unlocked_attempts ?? null,
+      buildCommand: createStepDto.build_command?.trim() || null,
       ...(createStepDto.max_upload_mb !== undefined && {
         maxUploadMb: createStepDto.max_upload_mb,
       }),
@@ -218,8 +231,10 @@ export class StepsService {
       );
       wrap(step).assign({
         gradingFileName: fileName,
+        gradingFileSha256: await this.gradingFileHash(fileName),
       });
       await this.em.flush();
+      await this.imageBuilds.queueForStep(step.id);
     }
 
     return await this.findOne(step.id, user);
@@ -372,6 +387,7 @@ export class StepsService {
       is_draft: _is_draft,
       file: _file,
       grader_config_id,
+      build_command,
       max_upload_mb,
       step_html,
       step_rich_text,
@@ -407,6 +423,9 @@ export class StepsService {
         unlockedAttempts: unlocked_attempts,
       }),
       ...(max_upload_mb !== undefined && { maxUploadMb: max_upload_mb }),
+      ...(build_command !== undefined && {
+        buildCommand: build_command?.trim() || null,
+      }),
     });
 
     if (file) {
@@ -414,10 +433,17 @@ export class StepsService {
         file,
         step.id,
       );
-      wrap(step).assign({ gradingFileName: fileName });
+      wrap(step).assign({
+        gradingFileName: fileName,
+        gradingFileSha256: await this.gradingFileHash(fileName),
+      });
     }
 
     await this.em.flush();
+    // A new grader, config or build command may need a setup or grader image built
+    if (file || grader_config_id !== undefined || build_command !== undefined) {
+      await this.imageBuilds.queueForStep(step.id);
+    }
     return await this.findOne(step.id, user);
   }
 
