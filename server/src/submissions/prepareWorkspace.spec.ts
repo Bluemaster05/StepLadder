@@ -49,6 +49,7 @@ describe('prepareScriptArgs', () => {
     jobDir: '/host/job',
     graderZip: '/host/grader.zip',
     studentZip: '/host/work.zip',
+    studentFile: null,
     hasTextAnswer: false,
   };
 
@@ -65,6 +66,7 @@ describe('prepareScriptArgs', () => {
       graderZip: CONTAINER_GRADER_ZIP,
       graderFrom: null,
       studentZip: CONTAINER_STUDENT_ZIP,
+      studentFile: null,
       graderDir: 'teachers',
       studentDir: 'student',
       unwrapSingleFolder: true,
@@ -145,6 +147,7 @@ describe('prepareWorkspace', () => {
       jobDir: getJobDir(submissionId),
       graderZip: path.join(storageRoot, 'gradingfiles', 'grader.zip'),
       studentZip: path.join(storageRoot, 'submissions', 'work.zip'),
+      studentFile: null,
       hasTextAnswer: false,
     });
     // Nothing is unzipped on the host
@@ -163,9 +166,31 @@ describe('prepareWorkspace', () => {
         input: '/workspace/teachers/assignment.json',
         output: '/workspace/out/out.json',
         report: null,
+        studentFile: null,
         textAnswer: null,
       },
     });
+  });
+
+  it('hands a File submission over unzipped, under the name the student gave it', async () => {
+    const stored = '3_7_1234__my diagram.png';
+    await fs.writeFile(path.join(storageRoot, 'submissions', stored), 'png');
+
+    const files = await prepareWorkspace(
+      makeJob({ type: SubmissionTypeEnum.File, content: stored }),
+    );
+
+    expect(files).toMatchObject({
+      studentZip: null,
+      studentFile: {
+        hostPath: path.join(storageRoot, 'submissions', stored),
+        name: 'my diagram.png',
+      },
+      hasTextAnswer: false,
+    });
+    expect((await readInput()).paths.studentFile).toBe(
+      '/workspace/student/my diagram.png',
+    );
   });
 
   it.each([SubmissionTypeEnum.PlainText, SubmissionTypeEnum.RichText])(

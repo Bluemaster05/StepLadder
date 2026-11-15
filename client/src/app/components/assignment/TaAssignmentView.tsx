@@ -1,6 +1,7 @@
 'use client';
 
 import { AssignmentHeader } from './AssignmentHeader';
+import { AssignmentResources } from './AssignmentResources';
 import { StaffDetailsPanel, StaffGradingPanel, StaffProgressPanel } from './AssignmentRail';
 import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsListParts';
 import { StepCard } from './StepCard';
@@ -36,6 +37,7 @@ export function TaAssignmentView({
   onToggleStep,
   submission,
   today,
+  attachments,
   overview,
   graderHref,
   needsGradingCount = 0,
@@ -54,6 +56,13 @@ export function TaAssignmentView({
           title={assignment?.title ?? 'Assignment'}
           meta={staffAssignmentMeta(steps.length, total, overview.studentCount)}
         />
+
+        {(attachments.loading || attachments.items.length > 0 || attachments.error) && (
+          <AssignmentResources
+            attachments={attachments}
+            subtitle="Files the teacher attached for students. Images and PDFs open in a new tab."
+          />
+        )}
 
         <StepsSectionHeader subtitle="Review instructions and submissions for each step." />
 

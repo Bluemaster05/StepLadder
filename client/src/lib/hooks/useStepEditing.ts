@@ -1,5 +1,6 @@
 'use client';
 
+import { isFileSubmissionType } from '@/lib/submissionFiles';
 import {
   useCallback,
   useEffect,
@@ -251,7 +252,7 @@ export function useStepEditing(
     if (!step) return;
 
     const isAutogradeStep = step.gradingType?.type === 'AUTOGRADE';
-    const isFileUploadStep = getStepSubmissionTypeName(step) === 'FileUpload';
+    const isFileUploadStep = isFileSubmissionType(getStepSubmissionTypeName(step));
     const draft = editDrafts[stepId] ?? initDraftFromStep(step);
 
     const isCurrentlyDraft = Boolean(step.isDraft);

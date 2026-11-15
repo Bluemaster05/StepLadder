@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Solution } from './entities/solution.entity';
-import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
+import { meetsStepRequirement } from '../steps/step-completion.rule';
 
 /**
  * Decides whether a student's step is complete. Only needs the database, so both the API
@@ -12,8 +12,8 @@ export class StepCompletionService {
   constructor(private readonly em: EntityManager) {}
 
   /**
-   * Evaluate whether a step is complete based on its completion criterion.
-   * Updates the Solution.isComplete field if the criterion is met.
+   * Evaluate whether a step is complete (passing score reached, every attempt used, or
+   * the step's completion criterion met) and store the result on Solution.isComplete.
    */
   async evaluateStepCompletion(
     solution: Solution,
@@ -24,40 +24,20 @@ export class StepCompletionService {
       'submissions',
     ]);
     const stepEntity = populatedSolution.step;
-    const criterion = stepEntity.completionCriterion;
-    const unlockedAttempts = stepEntity.unlockedAttempts;
 
-    if (!criterion) {
+    if (!stepEntity.completionCriterion) {
       return solution.isComplete;
     }
 
-    let isComplete = false;
-
-    switch (criterion) {
-      case StepCompletionCriterionEnum.MANUAL_CHECKOFF:
-        // Complete if at least one submission has been graded (any TA/teacher grade marks it complete)
-        isComplete = [...populatedSolution.submissions].some(
-          (s) => s.grade !== null && s.grade !== undefined,
-        );
-        break;
-
-      case StepCompletionCriterionEnum.FULL_POINTS:
-        // Complete if at least one submission has full points (includes auto-grade)
-        isComplete = [...populatedSolution.submissions].some(
-          (s) =>
-            s.grade !== null &&
-            s.grade !== undefined &&
-            s.grade === stepEntity.points,
-        );
-        break;
-
-      case StepCompletionCriterionEnum.ATTEMPT_THRESHOLD:
-        // Complete if attempts reach the threshold
-        if (unlockedAttempts !== null && unlockedAttempts !== undefined) {
-          isComplete = solution.attempts >= unlockedAttempts;
-        }
-        break;
-    }
+    const grades = [...populatedSolution.submissions]
+      .map((s) => s.grade)
+      .filter((g): g is number => g !== null && g !== undefined);
+    // Passing score or every attempt used; see meetsStepRequirement
+    const isComplete = meetsStepRequirement(
+      stepEntity,
+      solution.attempts ?? 0,
+      grades,
+    );
 
     if (isComplete !== solution.isComplete) {
       solution.isComplete = isComplete;

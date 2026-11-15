@@ -158,6 +158,8 @@ export interface BaseAssignmentViewProps {
   submission: StepSubmissionState;
   /** Null until the browser's date is known */
   today: Date | null;
+  /** Files attached to the whole assignment. */
+  attachments: AttachmentsState;
 }
 
 export type StepRunStatus = 'running' | 'completed' | 'needs-retry';
@@ -217,10 +219,11 @@ export function formatStepNumber(order: number): string {
   return String(order).padStart(2, '0');
 }
 
-/** "Written response", "File upload" or "No submission". */
+/** "Written response", "Code upload", "File upload" or "No submission". */
 export function stepTypeLabel(step: StepDisplayItem): string {
   const type = getStepSubmissionTypeName(step);
-  if (type === 'FileUpload') return 'File upload';
+  if (type === 'FileUpload') return 'Code upload';
+  if (type === 'File') return 'File upload';
   if (type === 'None') return 'No submission';
   return 'Written response';
 }
@@ -336,15 +339,13 @@ export function isStepLocked(
       const prevReachedMax =
         prevStep?.max_attempts != null && prevAttempts >= prevStep.max_attempts;
       const prevPassed =
+        prevMinScore != null &&
+        prevMinScore > 0 &&
         prevStep?.grade !== null &&
         prevStep?.grade !== undefined &&
-        (prevMinScore != null && prevMinScore > 0
-          ? prevStep.grade >= prevMinScore
-          : true);
-      const prevSatisfied =
-        prevMinScore != null && prevMinScore > 0
-          ? prevPassed || prevReachedMax
-          : prevStep?.isComplete;
+        prevStep.grade >= prevMinScore;
+      // Same rule as the server: passing score reached or every attempt used
+      const prevSatisfied = Boolean(prevStep?.isComplete) || prevPassed || prevReachedMax;
       if (!prevSatisfied) {
         return true;
       }
@@ -395,7 +396,8 @@ export function getStepSubmissionTypeName(step: StepDisplayItem): SubmissionType
   if (typeStr === 'richtext') return 'RichText';
   if (typeStr === 'plaintext') return 'PlainText';
   if (typeStr === 'none') return 'None';
-  if (typeStr === 'fileupload' || typeStr === 'file') return 'FileUpload';
+  if (typeStr === 'fileupload') return 'FileUpload';
+  if (typeStr === 'file') return 'File';
 
   // Fallback by ID if type relation is unpopulated:
   // 1 = None, 2 = FileUpload, 3 = PlainText, 4 = RichText
@@ -464,4 +466,35 @@ export interface CreateStepFormState {
   clearHtmlFile: () => void;
   handleSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
   handleSaveAsDraft: () => Promise<void>;
+}
+
+/** An assignment attachment with the links the page opens it by. */
+export interface AttachmentItem {
+  id: number;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  /** Images and PDFs open in the browser; the rest download. */
+  isInline: boolean;
+  createdAt: string;
+  viewUrl: string;
+  downloadUrl: string;
+}
+
+export interface AttachmentsState {
+  items: AttachmentItem[];
+  loading: boolean;
+  error: string | null;
+  /** Names of files still uploading. */
+  uploadingNames: string[];
+  removingId: number | null;
+}
+
+/** "120 KB", "2.1 MB". */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  const mb = kb / 1024;
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }

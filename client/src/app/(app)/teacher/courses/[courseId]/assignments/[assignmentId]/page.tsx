@@ -10,6 +10,8 @@ import { CreateStepModalContainer } from './CreateStepModalContainer';
 import { useAssignmentSubmissions } from '@/lib/hooks/useAssignmentSubmissions';
 import { useAssignmentOverview } from '@/lib/hooks/useAssignmentOverview';
 import { useToday } from '@/lib/hooks/useToday';
+import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
+import { ATTACHMENT_ACCEPT } from '@/lib/api/assignment-attachments.api';
 import { CreateAssignmentModalContainer } from '../../CreateAssignmentModalContainer';
 import { TeacherAssignmentView } from '@/app/components/assignment';
 
@@ -43,6 +45,7 @@ function TeacherAssignmentPageContent() {
     staffSubmissions.authorIds
   );
   const today = useToday();
+  const attachments = useAssignmentAttachments(assignmentId);
 
   const handleStepCreated = useCallback(
     (newStep: StepResponseDto) => {
@@ -63,6 +66,14 @@ function TeacherAssignmentPageContent() {
       onToggleStep={(step) => toggleStep(step, true)}
       submission={submission}
       today={today}
+      attachments={attachments.state}
+      attachmentAccept={ATTACHMENT_ACCEPT}
+      onUploadAttachments={(files) => void attachments.upload(files)}
+      onRemoveAttachment={(attachment) => {
+        if (window.confirm(`Remove ${attachment.fileName} from this assignment?`)) {
+          void attachments.remove(attachment.id);
+        }
+      }}
       overview={overview}
       graderHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
       needsGradingCount={needsGradingCount}

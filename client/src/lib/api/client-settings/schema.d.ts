@@ -387,6 +387,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assignments/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List an assignment's attachments */
+        get: operations["AssignmentAttachmentsController_list"];
+        put?: never;
+        /** Attach a file to an assignment (teacher only) */
+        post: operations["AssignmentAttachmentsController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/attachments/{attachmentId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open or download an attachment. Images and PDFs open in place unless download=true. */
+        get: operations["AssignmentAttachmentsController_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an attachment (teacher only) */
+        delete: operations["AssignmentAttachmentsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/steps": {
         parameters: {
             query?: never;
@@ -755,6 +807,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/submissions/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open or download the file handed in with a submission. Images and PDFs open in place unless download=true. */
+        get: operations["SubmissionsController_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/submissions/{id}/status": {
         parameters: {
             query?: never;
@@ -951,7 +1020,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the student's uploaded zip for this run */
+        /** Download the student's uploaded file for this run */
         get: operations["GradingRunsController_submissionFile"];
         put?: never;
         post?: never;
@@ -1815,7 +1884,7 @@ export interface components {
              * @description The name of the submission type
              * @enum {string}
              */
-            type: "RichText" | "PlainText" | "FileUpload" | "None";
+            type: "RichText" | "PlainText" | "FileUpload" | "File" | "None";
         };
         /**
          * @description Grading status of the submission
@@ -2050,6 +2119,34 @@ export interface components {
              * @enum {string}
              */
             step_progression_mode?: "FREE" | "SEQUENTIAL";
+        };
+        AssignmentAttachmentResponseDto: {
+            /** @example 1 */
+            id: number;
+            /** @example 1 */
+            assignmentId: number;
+            /**
+             * @description Name the file was uploaded under
+             * @example spec.pdf
+             */
+            fileName: string;
+            /** @example application/pdf */
+            mimeType: string;
+            /**
+             * @description Size in bytes
+             * @example 204800
+             */
+            sizeBytes: number;
+            /**
+             * @description Whether a browser can show the file in place (images and PDFs)
+             * @example true
+             */
+            isInline: boolean;
+            /**
+             * Format: date-time
+             * @example 2026-11-15T12:00:00.000Z
+             */
+            createdAt: string;
         };
         CreateStepDto: {
             /**
@@ -2726,7 +2823,7 @@ export interface components {
             step_id: number;
             /**
              * Format: binary
-             * @description The file for the submission, if applicable. This should be a zip file containing the submitted files.
+             * @description The file for the submission, if applicable: a zip of code for code upload steps, or one image, PDF, document, text or zip file for file steps.
              */
             file?: string;
         };
@@ -5169,6 +5266,148 @@ export interface operations {
             };
         };
     };
+    AssignmentAttachmentsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentAttachmentResponseDto"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AssignmentAttachmentsController_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentAttachmentResponseDto"];
+                };
+            };
+            /** @description No file, or a file type that is not allowed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AssignmentAttachmentsController_file: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AssignmentAttachmentsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     StepsController_findAll: {
         parameters: {
             query: {
@@ -6113,7 +6352,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        /** @description The data for creating a new submission. The file field should be a zip file containing the submitted files. */
+        /** @description The data for creating a new submission. Code upload steps take a zip in the file field; file steps take one image, PDF, document, text or zip file. */
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["CreateSubmissionDto"];
@@ -6213,6 +6452,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SubmissionsController_file: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };
@@ -6800,7 +7069,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The zip file */
+            /** @description The uploaded file */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6812,7 +7081,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/zip": components["schemas"]["ErrorResponseDto"];
+                    "application/octet-stream": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

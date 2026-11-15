@@ -1,6 +1,7 @@
 'use client';
 
 import { AssignmentHeader } from './AssignmentHeader';
+import { AssignmentResources } from './AssignmentResources';
 import { StudentDetailsPanel, StudentProgressPanel } from './AssignmentRail';
 import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsListParts';
 import { StepCard, StepStatusPill } from './StepCard';
@@ -36,6 +37,7 @@ export function StudentAssignmentView({
   onToggleStep,
   submission,
   today,
+  attachments,
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
@@ -51,6 +53,13 @@ export function StudentAssignmentView({
           courseTitle={title}
           title={assignment?.title ?? 'Assignment'}
         />
+
+        {attachments.items.length > 0 && (
+          <AssignmentResources
+            attachments={attachments}
+            subtitle="Files from your teacher for this assignment. Images and PDFs open in a new tab."
+          />
+        )}
 
         <StepsSectionHeader
           subtitle="Open a step to view its instructions and submit your work."

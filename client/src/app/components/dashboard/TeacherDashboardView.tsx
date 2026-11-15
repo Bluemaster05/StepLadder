@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRightIcon } from "../header/icons";
-import { COURSE_ICONS } from "./courseIcons";
+import { courseIconFor } from "./courseIcons";
 import { DashboardCalendar } from "./DashboardCalendar";
 import { DashboardLadder, type LadderEntry } from "./DashboardLadder";
 import {
@@ -196,7 +196,7 @@ export function TeacherDashboardView({
             <p className={styles.emptyCard}>{loading ? "Loading courses…" : "No courses yet"}</p>
           ) : (
             <div className={styles.courses}>
-              {courses.map((course, index) => (
+              {courses.map((course) => (
                 <Link key={course.id} href={`/teacher/courses/${course.id}`} className={styles.courseCard}>
                   <span className={styles.courseTop}>
                     <svg
@@ -206,7 +206,7 @@ export function TeacherDashboardView({
                       viewBox="0 0 24 24"
                       aria-hidden="true"
                     >
-                      {COURSE_ICONS[index % COURSE_ICONS.length]}
+                      {courseIconFor(course.id)}
                     </svg>
                     <span className={styles.courseLabel}>{course.label}</span>
                     <span className={styles.courseArrow}>

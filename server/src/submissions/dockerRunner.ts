@@ -16,6 +16,7 @@ import {
   CONTAINER_GRADER_ZIP,
   CONTAINER_JOB_INPUT,
   CONTAINER_STUDENT_ZIP,
+  CONTAINER_STUDENT_FILE,
   CONTAINER_WORKSPACE,
   containerWorkspacePath,
   type JobFiles,
@@ -257,6 +258,9 @@ export class GradingContainer {
     }
     if (files.studentZip) {
       binds.push(`${files.studentZip}:${CONTAINER_STUDENT_ZIP}:ro`);
+    }
+    if (files.studentFile) {
+      binds.push(`${files.studentFile.hostPath}:${CONTAINER_STUDENT_FILE}:ro`);
     }
     // In-memory, so it also counts against the memory limit
     const scratch = `rw,exec,nosuid,size=${config.memoryMb}m,mode=1777`;

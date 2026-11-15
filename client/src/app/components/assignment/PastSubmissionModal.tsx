@@ -11,6 +11,11 @@ import {
 } from './types';
 import { GRADING_STATUS_LABELS } from '@/app/components/grading-status';
 import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
+import {
+  isFileSubmissionType,
+  submissionFileUrl,
+  submittedFileName,
+} from '@/lib/submissionFiles';
 import { formatUserName } from '@/lib/userName';
 
 export interface PastSubmissionModalProps {
@@ -169,8 +174,14 @@ export function PastSubmissionModal({
               </pre>
             )}
 
-            {subType === 'FileUpload' && (
-              <div className={styles.fileSubmissionBox}>
+            {isFileSubmissionType(subType) && (
+              <a
+                className={`${styles.fileSubmissionBox} ${styles.fileSubmissionLink}`}
+                href={submissionFileUrl(attempt.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open the submitted file"
+              >
                 <svg
                   width="28"
                   height="28"
@@ -187,11 +198,14 @@ export function PastSubmissionModal({
                 </svg>
                 <div className={styles.fileSubmissionDetails}>
                   <span className={styles.fileSubmissionName}>
-                    {attempt.content ? attempt.content.split('/').pop() : 'Uploaded Archive'}
+                    {submittedFileName(attempt.content) ??
+                      (subType === 'FileUpload' ? 'Uploaded archive' : 'Uploaded file')}
                   </span>
-                  <span className={styles.fileSubmissionHint}>File submission archive</span>
+                  <span className={styles.fileSubmissionHint}>
+                    {subType === 'FileUpload' ? 'Code upload (.zip)' : 'Uploaded file'} · click to open
+                  </span>
                 </div>
-              </div>
+              </a>
             )}
           </div>
         </div>

@@ -1858,6 +1858,21 @@
   color: var(--color-text);
 }
 
+.fileSubmissionLink {
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.fileSubmissionLink:hover .fileSubmissionName {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.fileSubmissionLink:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 .fileSubmissionDetails {
   display: flex;
   flex-direction: column;

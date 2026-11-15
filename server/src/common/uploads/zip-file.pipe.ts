@@ -7,6 +7,15 @@ const ALLOWED_ZIP_MIMES = [
   'multipart/x-zip',
 ];
 
+/** True when the upload's type or extension says it is a zip. */
+export function isZipUpload(file: Express.Multer.File): boolean {
+  const isZipMime =
+    ALLOWED_ZIP_MIMES.includes(file.mimetype) ||
+    !!file.mimetype?.startsWith('application/zip');
+  const isZipExt = file.originalname?.toLowerCase().endsWith('.zip');
+  return isZipMime || !!isZipExt;
+}
+
 /**
  * Accepts only zip uploads. Size is enforced earlier, while the upload streams in
  * (see ZipUploadInterceptor), and per step by the service that keeps the file.
@@ -18,12 +27,7 @@ export class ZipFilePipe implements PipeTransform {
       return undefined;
     }
 
-    const isZipMime =
-      ALLOWED_ZIP_MIMES.includes(value.mimetype) ||
-      value.mimetype.startsWith('application/zip');
-    const isZipExt = value.originalname?.toLowerCase().endsWith('.zip');
-
-    if (!isZipMime && !isZipExt) {
+    if (!isZipUpload(value)) {
       throw new BadRequestException(
         'Invalid file type. Only ZIP files are allowed.',
       );

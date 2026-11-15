@@ -4,13 +4,12 @@
   color: var(--text);
 }
 
-/* Auth pages float the wordmark over their own dark background */
+/* Auth pages float the header over their own background */
 .auth {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  --wordmark-color: var(--auth-wordmark);
 }
 
 .auth .bar {

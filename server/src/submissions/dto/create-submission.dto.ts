@@ -25,7 +25,7 @@ export class CreateSubmissionDto {
 
   @ApiPropertyOptional({
     description:
-      'The file for the submission, if applicable. This should be a zip file containing the submitted files.',
+      'The file for the submission, if applicable: a zip of code for code upload steps, or one image, PDF, document, text or zip file for file steps.',
     type: 'string',
     format: 'binary',
   })

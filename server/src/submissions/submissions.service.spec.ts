@@ -29,6 +29,7 @@ import { Role } from '../users/enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { SubmissionType } from '../submission-type/entities/submission-type.entity';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { GradingStatusEnum } from './enums/gradingStatus.enum';
@@ -98,6 +99,12 @@ describe('SubmissionsService', () => {
   const gradingType = (id: number, type: GradingTypeEnum) =>
     Object.assign(new GradingType(), { id, type });
 
+  // Steps that take a written answer, so no file is needed
+  const textType = Object.assign(new SubmissionType(), {
+    id: 3,
+    type: SubmissionTypeEnum.PlainText,
+  });
+
   const makeAssignment = (mode = StepProgressionModeEnum.FREE): Assignment =>
     Object.assign(new Assignment(), { id: 2, stepProgressionMode: mode });
 
@@ -164,11 +171,19 @@ describe('SubmissionsService', () => {
     });
 
     it('queues an autograded submission with the grader file and records the job id', async () => {
-      const file = stub<Express.Multer.File>({ buffer: Buffer.from('zip') });
+      const file = stub<Express.Multer.File>({
+        buffer: Buffer.from('zip'),
+        originalname: 'work.zip',
+      });
 
       await service.create({ step_id: 3 }, student, file);
 
-      expect(saveFile).toHaveBeenCalledWith(file, 3, student.id);
+      expect(saveFile).toHaveBeenCalledWith(
+        file,
+        3,
+        student.id,
+        SubmissionTypeEnum.FileUpload,
+      );
       const created = em.create.mock.calls.find(([e]) => e === Submission);
       expect(created?.[1]).toMatchObject({
         content: '3_7_123.zip',
@@ -200,6 +215,7 @@ describe('SubmissionsService', () => {
         makeStep({
           gradingType: gradingType(2, GradingTypeEnum.CHECKOFF),
           gradingFileName: undefined,
+          submissionType: textType,
         }),
       );
 
@@ -221,6 +237,7 @@ describe('SubmissionsService', () => {
     it('rolls back the attempt and returns 503 when the queue is down', async () => {
       const solution = makeSolution({ attempts: 2 });
       findSolution.mockResolvedValue(solution);
+      stepsFindOne.mockResolvedValue(makeStep({ submissionType: textType }));
       queueAdd.mockRejectedValue(new Error('ECONNREFUSED'));
 
       await expect(
@@ -256,7 +273,9 @@ describe('SubmissionsService', () => {
         makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
       );
       const unlocked = isStepUnlocked;
-      stepsFindOne.mockResolvedValue(makeStep({ max_attempts: 1 }));
+      stepsFindOne.mockResolvedValue(
+        makeStep({ max_attempts: 1, submissionType: textType }),
+      );
       findSolution.mockResolvedValue(makeSolution({ attempts: 5 }));
 
       await service.create({ step_id: 3, content: 'x' }, admin);
@@ -317,7 +336,10 @@ describe('SubmissionsService', () => {
 
     it("refuses a file over the step's upload limit, before counting an attempt", async () => {
       stepsFindOne.mockResolvedValue(makeStep({ maxUploadMb: 2 }));
-      const big = stub<Express.Multer.File>({ size: 2 * 1024 * 1024 + 1 });
+      const big = stub<Express.Multer.File>({
+        size: 2 * 1024 * 1024 + 1,
+        originalname: 'work.zip',
+      });
 
       await expect(
         service.create({ step_id: 3 }, student, big),
@@ -333,7 +355,10 @@ describe('SubmissionsService', () => {
     it('holds the step to a lowered platform maximum', async () => {
       stepsFindOne.mockResolvedValue(makeStep({ maxUploadMb: 50 }));
       em.findOne.mockResolvedValueOnce({ id: 1, maxUploadMb: 10 });
-      const file = stub<Express.Multer.File>({ size: 11 * 1024 * 1024 });
+      const file = stub<Express.Multer.File>({
+        size: 11 * 1024 * 1024,
+        originalname: 'work.zip',
+      });
 
       await expect(
         service.create({ step_id: 3 }, student, file),
@@ -342,9 +367,17 @@ describe('SubmissionsService', () => {
 
     it('keeps a file exactly at the limit', async () => {
       stepsFindOne.mockResolvedValue(makeStep({ maxUploadMb: 2 }));
-      const file = stub<Express.Multer.File>({ size: 2 * 1024 * 1024 });
+      const file = stub<Express.Multer.File>({
+        size: 2 * 1024 * 1024,
+        originalname: 'work.zip',
+      });
       await service.create({ step_id: 3 }, student, file);
-      expect(saveFile).toHaveBeenCalledWith(file, 3, student.id);
+      expect(saveFile).toHaveBeenCalledWith(
+        file,
+        3,
+        student.id,
+        SubmissionTypeEnum.FileUpload,
+      );
     });
 
     it('refuses steps with grading type NONE', async () => {
@@ -357,10 +390,12 @@ describe('SubmissionsService', () => {
     });
 
     it('refuses an autograded step that has no grader file', async () => {
-      stepsFindOne.mockResolvedValue(makeStep({ gradingFileName: undefined }));
-      await expect(service.create({ step_id: 3 }, student)).rejects.toThrow(
-        'No grading file configured for step id 3',
+      stepsFindOne.mockResolvedValue(
+        makeStep({ gradingFileName: undefined, submissionType: textType }),
       );
+      await expect(
+        service.create({ step_id: 3, content: 'x' }, student),
+      ).rejects.toThrow('No grading file configured for step id 3');
       expect(createSolution).not.toHaveBeenCalled();
     });
   });

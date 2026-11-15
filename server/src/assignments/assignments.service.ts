@@ -7,6 +7,8 @@ import {
 import { CreateAssignmentDto } from './dto/create-assignment.dto';
 import { UpdateAssignmentDto } from './dto/update-assignment.dto';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import { promises as fs } from 'fs';
+import { getAssignmentAttachmentsFolder } from '../common/functions/storagePaths';
 import { Assignment } from './entities/assignment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { CoursesService } from '../courses/courses.service';
@@ -15,6 +17,7 @@ import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
+import { isSolutionComplete } from '../steps/step-completion.rule';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Step } from '../steps/entities/step.entity';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
@@ -153,6 +156,11 @@ export class AssignmentsService {
     try {
       this.em.remove(assignment);
       await this.em.flush();
+      // Attachment rows went with the assignment (on delete cascade); clear their files too
+      await fs.rm(getAssignmentAttachmentsFolder(id), {
+        recursive: true,
+        force: true,
+      });
       return assignment;
     } catch {
       throw new ConflictException(
@@ -259,7 +267,7 @@ export class AssignmentsService {
         totalPoints += stepMaxPoints;
 
         const solution = solutionMap.get(step.id);
-        const isComplete = solution?.isComplete ?? false;
+        const isComplete = isSolutionComplete(step, solution);
 
         if (isComplete) {
           completedSteps++;
@@ -376,7 +384,7 @@ export class AssignmentsService {
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i];
       const sol = solutionMap.get(step.id);
-      const isComplete = sol?.isComplete ?? false;
+      const isComplete = isSolutionComplete(step, sol);
 
       if (isComplete) {
         completedSteps++;
@@ -392,14 +400,14 @@ export class AssignmentsService {
 
     const stepDetails: StudentStepDetailDto[] = steps.map((step, index) => {
       const solution = solutionMap.get(step.id);
-      const isComplete = solution?.isComplete ?? false;
+      const isComplete = isSolutionComplete(step, solution);
 
       const isUnlocked =
         assignment.stepProgressionMode === StepProgressionModeEnum.FREE ||
         index === 0 ||
         steps
           .slice(0, index)
-          .every((prev) => solutionMap.get(prev.id)?.isComplete);
+          .every((prev) => isSolutionComplete(prev, solutionMap.get(prev.id)));
 
       const isCurrent = !allComplete && currentStepIndex === index;
 

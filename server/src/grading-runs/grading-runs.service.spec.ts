@@ -672,12 +672,24 @@ describe('GradingRunsService', () => {
         // basename keeps a bad stored value inside the submissions folder
         filePath: path.join(getSubmissionsDir(), '30_7_1.zip'),
         downloadName: 'submission-30-jane.doe_cs.zip',
+        mimeType: 'application/zip',
       });
       expect(em.findOneOrFail).toHaveBeenCalledWith(
         Submission,
         { id: 30 },
         { populate: ['solution.step.submissionType'] },
       );
+    });
+
+    it('returns a File submission under its original name and type', async () => {
+      em.execute.mockResolvedValueOnce([makeRow()]);
+      mockSubmission(SubmissionTypeEnum.File, '30_7_1__diagram.png');
+
+      await expect(service.submissionFile(teacher, 10)).resolves.toEqual({
+        filePath: path.join(getSubmissionsDir(), '30_7_1__diagram.png'),
+        downloadName: 'submission-30-jane.doe_cs-diagram.png',
+        mimeType: 'image/png',
+      });
     });
 
     it('404s a submission that is not a file upload', async () => {

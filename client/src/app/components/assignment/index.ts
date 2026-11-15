@@ -2,6 +2,7 @@ export * from './types';
 export * from './AssignmentHeader';
 export * from './TeacherAssignmentControls';
 export * from './StepsListParts';
+export * from './AssignmentResources';
 export * from './StepCard';
 export * from './StepEditForm';
 export * from './StepInstructions';

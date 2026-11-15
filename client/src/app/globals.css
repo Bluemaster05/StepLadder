@@ -86,7 +86,8 @@
   --hero-headline: #14191E;
   --hero-line: #D7D0C8;
   --hero-mark: #7351A8;
-  --auth-wordmark: #FFFFFF; /* auth pages stay dark until they are redesigned */
+  --progress-done: var(--accent);
+  --progress-active: var(--primary);
   color-scheme: light;
 }
 
@@ -103,6 +104,8 @@
   --hero-headline: #FFFFFF;
   --hero-line: #FFFFFF;
   --hero-mark: #AB89F1;
+  --progress-done: #AB89F1;
+  --progress-active: #6B55A3; /* dimmer purple so it reads apart from done */
   color-scheme: dark;
 }
 

@@ -14,6 +14,32 @@ export interface CreateStepModalProps {
   form: CreateStepFormState;
 }
 
+function pointsLabel(n: number): string {
+  return `${n} ${n === 1 ? 'point' : 'points'}`;
+}
+
+/** Plain-language summary of how this step is scored, shown under the points inputs. */
+function describeScoring(
+  points: number,
+  minScore: number | null,
+  isUngraded: boolean,
+  maxAttempts: number | null
+): string {
+  if (isUngraded) {
+    return `Ungraded. Students get all ${pointsLabel(points)} once they complete the step.`;
+  }
+  const attemptsNote =
+    maxAttempts != null ? ` Using all ${maxAttempts} attempts also moves them on, whatever their score.` : '';
+  if (points <= 0) {
+    return `This step is worth 0 points, so it will not count toward the assignment grade.${attemptsNote}`;
+  }
+  if (minScore == null || minScore <= 0) {
+    return `Students can earn up to ${pointsLabel(points)}. Any graded attempt passes the step.${attemptsNote}`;
+  }
+  const percent = Math.round((Math.min(minScore, points) / points) * 100);
+  return `Students can earn up to ${pointsLabel(points)}. They need at least ${minScore} (${percent}%) to pass and unlock the next step.${attemptsNote}`;
+}
+
 export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps) {
   const {
     title,
@@ -37,10 +63,6 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
     setSubmissionTypeId,
     gradingTypeId,
     setGradingTypeId,
-    completionCriterion,
-    setCompletionCriterion,
-    unlockedAttempts,
-    setUnlockedAttempts,
     contentType,
     setContentType,
     richTextJson,
@@ -97,6 +119,12 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
     }
   };
 
+  const isUngraded = gradingTypes.find((g) => g.id === gradingTypeId)?.type === 'NONE';
+  const passPercent =
+    !isUngraded && points > 0 && minScore != null && minScore > 0
+      ? Math.min(100, (minScore / points) * 100)
+      : 0;
+
   return (
     <div
       className={styles.backdrop}
@@ -106,418 +134,442 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
       aria-labelledby="create-step-title"
     >
       <div className={styles.modalContainer}>
-        {/* Close Button */}
-        <button
-          type="button"
-          className={styles.closeButton}
-          onClick={onClose}
-          aria-label="Close modal"
-          title="Close (Esc)"
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {/* Header */}
+        <header className={styles.header}>
+          <div>
+            <p className={styles.eyebrow}>Step {order}</p>
+            <h2 id="create-step-title" className={styles.modalTitle}>
+              Create step
+            </h2>
+          </div>
+          <button
+            type="button"
+            className={styles.closeButton}
+            onClick={onClose}
+            aria-label="Close modal"
+            title="Close (Esc)"
           >
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </header>
 
-        {/* Title Row with Horizontal Underline */}
-        <div className={styles.titleRow}>
-          <h2 id="create-step-title" className={styles.modalTitle}>
-            Create Step
-          </h2>
-          <div className={styles.titleLine} />
-        </div>
-
-        {/* Error Alert */}
-        {errorMessage && (
-          <div className={styles.errorMessage} role="alert">
-            {errorMessage}
-          </div>
-        )}
-
-        {/* Form */}
         <form className={styles.form} onSubmit={handleSubmit}>
-          {/* Row 1: Step Title */}
-          <div className={styles.fieldGroup}>
-            <label className={styles.label} htmlFor="step-title-input">
-              <span>Step Title<span className={styles.requiredStar}>*</span></span>
-            </label>
-            <input
-              id="step-title-input"
-              className={styles.input}
-              type="text"
-              required
-              placeholder={`Step ${order}: Introduction`}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              autoFocus
-            />
-          </div>
-
-          {/* Row 2: Points & Minimum Score to Pass */}
-          <div className={styles.formRowTwoCol}>
-            <div className={styles.fieldGroup}>
-              <label className={styles.label} htmlFor="step-points-input">
-                <span>Points<span className={styles.requiredStar}>*</span></span>
-              </label>
-              <NumberSpinner
-                id="step-points-input"
-                min={0}
-                required
-                value={points}
-                onChange={(val) => setPoints(val ?? 0)}
-                aria-label="Step points"
-              />
-            </div>
-
-            <div className={styles.fieldGroup}>
-              <label className={styles.label} htmlFor="step-min-score-input">
-                <span>Minimum score to pass</span>
-              </label>
-              <NumberSpinner
-                id="step-min-score-input"
-                min={0}
-                max={points}
-                placeholder="0"
-                allowNull
-                value={minScore}
-                onChange={(val) => setMinScore(val)}
-                aria-label="Minimum score to pass"
-              />
-            </div>
-          </div>
-
-          {/* Row 2b: Attempt Limits */}
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>
-              <span>Attempt Limits</span>
-            </label>
-            <div className={styles.attemptsToggleWrapper}>
-              <label className={styles.checkboxLabel}>
-                <input
-                  type="checkbox"
-                  className={styles.checkbox}
-                  checked={limitAttempts}
-                  onChange={(e) => setLimitAttempts(e.target.checked)}
-                />
-                <span>Limit number of attempts</span>
-              </label>
-              {limitAttempts ? (
-                <input
-                  id="step-attempts-input"
-                  className={styles.input}
-                  type="number"
-                  min="1"
-                  required
-                  value={maxAttempts}
-                  onChange={(e) => setMaxAttempts(Number(e.target.value))}
-                />
-              ) : (
-                <span className={styles.unlimitedAttemptsHint}>
-                  Unlimited attempts allowed
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Row 3: Submission Type & Grading Type */}
-          <div className={styles.formRowTwoCol}>
-            <div className={styles.fieldGroup}>
-              <label className={styles.label} htmlFor="step-submission-type">
-                <span>Submission Format<span className={styles.requiredStar}>*</span></span>
-              </label>
-              <select
-                id="step-submission-type"
-                className={styles.select}
-                value={submissionTypeId ?? ''}
-                onChange={(e) => setSubmissionTypeId(Number(e.target.value))}
-              >
-                {submissionTypes.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.type === 'RichText'
-                      ? 'Rich Text Response'
-                      : st.type === 'PlainText'
-                      ? 'Plain Text Response'
-                      : st.type === 'FileUpload'
-                      ? 'Code / File Upload'
-                      : 'None (No Submission Required)'}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className={styles.fieldGroup}>
-              <label className={styles.label} htmlFor="step-grading-type">
-                <span>Grading Mode<span className={styles.requiredStar}>*</span></span>
-              </label>
-              <select
-                id="step-grading-type"
-                className={styles.select}
-                value={gradingTypeId ?? ''}
-                onChange={(e) => setGradingTypeId(Number(e.target.value))}
-              >
-                {gradingTypes.map((gt) => (
-                  <option key={gt.id} value={gt.id}>
-                    {gt.type === 'CHECKOFF'
-                      ? 'Manual Checkoff'
-                      : gt.type === 'AUTOGRADE'
-                      ? 'Autograde (Test Runner)'
-                      : 'None / Ungraded'}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Upload size limit (file upload steps only) */}
-          {isFileUpload && (
-            <div className={styles.fieldGroup}>
-              <label className={styles.label} htmlFor="step-max-upload-input">
-                <span>Max Upload Size (MB)</span>
-              </label>
-              <div className={styles.attemptsToggleWrapper}>
-                <input
-                  id="step-max-upload-input"
-                  className={styles.input}
-                  type="number"
-                  min="1"
-                  max={platformMaxUploadMb ?? undefined}
-                  required
-                  value={maxUploadMb}
-                  onChange={(e) => setMaxUploadMb(Number(e.target.value))}
-                />
-                {platformMaxUploadMb != null && (
-                  <span className={styles.unlimitedAttemptsHint}>
-                    Up to {platformMaxUploadMb} MB
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Optional Autograde File Upload (if AUTOGRADE selected) */}
-          {isAutograde && (
-            <div className={styles.fieldGroup}>
-              <label className={styles.label} htmlFor="step-autograde-file">
-                <span>Autograde Test Suite (.zip)<span className={styles.requiredStar}>*</span></span>
-              </label>
-              <div className={styles.fileInputWrapper}>
-                <input
-                  ref={fileInputRef}
-                  id="step-autograde-file"
-                  type="file"
-                  accept=".zip,.tar,.gz"
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) setAutogradeFile(file);
-                  }}
-                />
-                <button
-                  type="button"
-                  className={styles.fileSelectBtn}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="17 8 12 3 7 8" />
-                    <line x1="12" y1="3" x2="12" y2="15" />
-                  </svg>
-                  <span>{autogradeFile ? 'Change File' : 'Select ZIP File'}</span>
-                </button>
-                <span className={styles.fileNameDisplay}>
-                  {autogradeFile ? autogradeFile.name : 'No test suite file chosen'}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {isAutograde && (
-            <div className={styles.fieldGroup}>
-              <label className={styles.label} htmlFor="step-grader-config">
-                <span>Grader Config</span>
-              </label>
-              <GraderConfigSelect
-                id="step-grader-config"
-                value={graderConfigId}
-                options={graderConfigOptions}
-                onChange={setGraderConfigId}
-                selectClassName={styles.select}
-                manageHref="/teacher/grader-configs"
-              />
-              <label className={styles.label} htmlFor="step-build-command">
-                <span>Build command</span>
-              </label>
-              <textarea
-                id="step-build-command"
-                className={styles.htmlTextarea}
-                rows={2}
-                value={buildCommand}
-                onChange={(e) => setBuildCommand(e.target.value)}
-                placeholder="e.g. npm ci"
-                spellCheck={false}
-              />
-              <span className={styles.unlimitedAttemptsHint}>
-                Optional. Runs once per grader zip, with internet, inside your unpacked grader.
-                Install dependencies or compile here; every run reuses the result.
-              </span>
-            </div>
-          )}
-
-          {/* Row 4: Completion Criterion */}
-          <div className={styles.formRowTwoCol}>
-            <div className={styles.fieldGroup}>
-              <label className={styles.label} htmlFor="step-completion-criterion">
-                <span>Unlock / Completion Rule</span>
-              </label>
-              <select
-                id="step-completion-criterion"
-                className={styles.select}
-                value={completionCriterion}
-                onChange={(e) =>
-                  setCompletionCriterion(
-                    e.target.value as 'MANUAL_CHECKOFF' | 'ATTEMPT_THRESHOLD'
-                  )
-                }
-              >
-                <option value="MANUAL_CHECKOFF">Manual Checkoff / Passing Grade</option>
-                <option value="ATTEMPT_THRESHOLD">Unlock Next Step After Attempt Threshold</option>
-              </select>
-            </div>
-
-            {completionCriterion === 'ATTEMPT_THRESHOLD' && (
-              <div className={styles.fieldGroup}>
-                <label className={styles.label} htmlFor="step-unlocked-attempts">
-                  <span>Threshold Attempts</span>
-                </label>
-                <input
-                  id="step-unlocked-attempts"
-                  className={styles.input}
-                  type="number"
-                  min="1"
-                  value={unlockedAttempts}
-                  onChange={(e) => setUnlockedAttempts(Number(e.target.value))}
-                />
+          <div className={styles.body}>
+            {errorMessage && (
+              <div className={styles.errorMessage} role="alert">
+                {errorMessage}
               </div>
             )}
-          </div>
 
-          {/* Instructions Format & Editor */}
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>Instructions Format</label>
-            <div className={styles.contentTypeToggle} role="tablist" aria-label="Instructions format">
-              <button
-                type="button"
-                className={`${styles.contentTypeBtn} ${
-                  contentType === 'RICH_TEXT' ? styles.contentTypeBtnActive : ''
-                }`}
-                onClick={() => setContentType('RICH_TEXT')}
-                role="tab"
-                aria-selected={contentType === 'RICH_TEXT'}
-              >
-                Rich Text (TipTap JSON)
-              </button>
-              <button
-                type="button"
-                className={`${styles.contentTypeBtn} ${
-                  contentType === 'HTML' ? styles.contentTypeBtnActive : ''
-                }`}
-                onClick={() => setContentType('HTML')}
-                role="tab"
-                aria-selected={contentType === 'HTML'}
-              >
-                Full-Page HTML
-              </button>
-            </div>
-          </div>
+            {/* Basics */}
+            <section className={styles.section}>
+              <div className={styles.fieldGroup}>
+                <label className={styles.label} htmlFor="step-title-input">
+                  Step title<span className={styles.requiredStar} aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="step-title-input"
+                  className={styles.input}
+                  type="text"
+                  required
+                  placeholder={`Step ${order}: Introduction`}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  autoFocus
+                />
+              </div>
+            </section>
 
-          {/* Instructions Content Input */}
-          {contentType === 'RICH_TEXT' ? (
-            <div className={styles.fieldGroup}>
-              <label className={styles.label}>Step Instructions (Rich Text)</label>
-              <RichTextEditor
-                initialContent={richTextJson}
-                onChange={(json) => setRichTextJson(json)}
-                placeholder="Write clear instructions, format text, add code blocks or paste images..."
-                minHeight="180px"
-                maxHeight="320px"
-              />
-            </div>
-          ) : (
-            <div className={styles.fieldGroup}>
-              <label className={styles.label}>
-                <span>Step Instructions (Full-Page HTML)</span>
-              </label>
-
-              <div className={styles.htmlUploadSection}>
-                <div className={styles.htmlUploadBox}>
-                  <input
-                    ref={htmlFileInputRef}
-                    id="step-html-file-upload"
-                    type="file"
-                    accept=".html,.htm"
-                    style={{ display: 'none' }}
-                    onChange={handleHtmlFileUpload}
-                  />
-
-                  <div className={styles.htmlUploadActions}>
-                    <button
-                      type="button"
-                      className={styles.htmlUploadBtn}
-                      onClick={() => htmlFileInputRef.current?.click()}
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="17 8 12 3 7 8" />
-                        <line x1="12" y1="3" x2="12" y2="15" />
-                      </svg>
-                      <span>{uploadedHtmlFileName ? 'Replace HTML File' : 'Upload HTML File'}</span>
-                    </button>
-
-                    {uploadedHtmlFileName ? (
-                      <div className={styles.uploadedFileTag}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <polyline points="16 18 22 12 16 6" />
-                          <polyline points="8 6 2 12 8 18" />
-                        </svg>
-                        <span className={styles.uploadedFileName}>{uploadedHtmlFileName}</span>
-                        <button
-                          type="button"
-                          className={styles.clearFileBtn}
-                          onClick={handleClearHtmlFile}
-                          title="Remove uploaded HTML file"
-                          aria-label="Remove uploaded HTML file"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    ) : (
-                      <span className={styles.htmlUploadPrompt}>
-                        Upload a .html file to render full instructions for students.
-                      </span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    className={styles.htmlRawToggleBtn}
-                    onClick={() => setShowRawHtmlTextarea((prev) => !prev)}
+            {/* Submission & grading */}
+            <section className={styles.section} aria-labelledby="section-submission">
+              <h3 id="section-submission" className={styles.sectionTitle}>
+                Submission and grading
+              </h3>
+              <div className={styles.formRowTwoCol}>
+                <div className={styles.fieldGroup}>
+                  <label className={styles.label} htmlFor="step-submission-type">
+                    What students submit<span className={styles.requiredStar} aria-hidden="true">*</span>
+                  </label>
+                  <select
+                    id="step-submission-type"
+                    className={styles.select}
+                    value={submissionTypeId ?? ''}
+                    onChange={(e) => setSubmissionTypeId(Number(e.target.value))}
                   >
-                    {showRawHtmlTextarea ? 'Hide Raw HTML' : 'View / Edit Raw HTML'}
-                  </button>
+                    {submissionTypes.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.type === 'RichText'
+                          ? 'Rich text response'
+                          : st.type === 'PlainText'
+                          ? 'Plain text response'
+                          : st.type === 'FileUpload'
+                          ? 'Code upload (.zip)'
+                          : st.type === 'File'
+                          ? 'File upload (image, PDF, document, zip...)'
+                          : 'Nothing (no submission)'}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                {showRawHtmlTextarea && (
-                  <div className={styles.rawHtmlContainer}>
+                <div className={styles.fieldGroup}>
+                  <label className={styles.label} htmlFor="step-grading-type">
+                    How it is graded<span className={styles.requiredStar} aria-hidden="true">*</span>
+                  </label>
+                  <select
+                    id="step-grading-type"
+                    className={styles.select}
+                    value={gradingTypeId ?? ''}
+                    onChange={(e) => setGradingTypeId(Number(e.target.value))}
+                  >
+                    {gradingTypes.map((gt) => (
+                      <option key={gt.id} value={gt.id}>
+                        {gt.type === 'CHECKOFF'
+                          ? 'Manual checkoff'
+                          : gt.type === 'AUTOGRADE'
+                          ? 'Autograde (test runner)'
+                          : 'Ungraded'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {isFileUpload && (
+                <div className={styles.fieldGroup}>
+                  <label className={styles.label} htmlFor="step-max-upload-input">
+                    Max upload size
+                  </label>
+                  <div className={styles.inlineField}>
+                    <input
+                      id="step-max-upload-input"
+                      className={`${styles.input} ${styles.inputShort}`}
+                      type="number"
+                      min="1"
+                      max={platformMaxUploadMb ?? undefined}
+                      required
+                      value={maxUploadMb}
+                      onChange={(e) => setMaxUploadMb(Number(e.target.value))}
+                    />
+                    <span className={styles.unit}>MB</span>
+                    {platformMaxUploadMb != null && (
+                      <span className={styles.hint}>Up to {platformMaxUploadMb} MB</span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {isAutograde && (
+                <div className={styles.formRowTwoCol}>
+                  <div className={styles.fieldGroup}>
+                    <label className={styles.label} htmlFor="step-autograde-file">
+                      Test suite (.zip)<span className={styles.requiredStar} aria-hidden="true">*</span>
+                    </label>
+                    <div className={styles.fileInputWrapper}>
+                      <input
+                        ref={fileInputRef}
+                        id="step-autograde-file"
+                        type="file"
+                        accept=".zip,.tar,.gz"
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) setAutogradeFile(file);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className={styles.fileSelectBtn}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                          <polyline points="17 8 12 3 7 8" />
+                          <line x1="12" y1="3" x2="12" y2="15" />
+                        </svg>
+                        <span>{autogradeFile ? 'Change file' : 'Choose file'}</span>
+                      </button>
+                      <span className={styles.fileNameDisplay}>
+                        {autogradeFile ? autogradeFile.name : 'No file chosen'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.fieldGroup}>
+                    <label className={styles.label} htmlFor="step-grader-config">
+                      Grader config
+                    </label>
+                    <GraderConfigSelect
+                      id="step-grader-config"
+                      value={graderConfigId}
+                      options={graderConfigOptions}
+                      onChange={setGraderConfigId}
+                      selectClassName={styles.select}
+                      manageHref="/teacher/grader-configs"
+                    />
+                  </div>
+
+                  <div className={styles.fieldGroup}>
+                    <label className={styles.label} htmlFor="step-build-command">
+                      Build command
+                    </label>
+                    <textarea
+                      id="step-build-command"
+                      className={styles.htmlTextarea}
+                      rows={2}
+                      value={buildCommand}
+                      onChange={(e) => setBuildCommand(e.target.value)}
+                      placeholder="e.g. npm ci"
+                      spellCheck={false}
+                    />
+                    <span className={styles.hint}>
+                      Optional. Runs once per grader zip, with internet, inside your unpacked grader.
+                      Install dependencies or compile here; every run reuses the result.
+                    </span>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Points */}
+            <section className={styles.section} aria-labelledby="section-points">
+              <h3 id="section-points" className={styles.sectionTitle}>
+                Points
+              </h3>
+              <div className={styles.pointsPanel}>
+                <div className={styles.pointsInputs}>
+                  <div className={styles.fieldGroup}>
+                    <label className={styles.label} htmlFor="step-points-input">
+                      Worth<span className={styles.requiredStar} aria-hidden="true">*</span>
+                    </label>
+                    <div className={styles.inlineField}>
+                      <NumberSpinner
+                        id="step-points-input"
+                        min={0}
+                        required
+                        value={points}
+                        onChange={(val) => setPoints(val ?? 0)}
+                        aria-label="Step points"
+                      />
+                      <span className={styles.unit}>points</span>
+                    </div>
+                    <span className={styles.hint}>Most a student can earn on this step.</span>
+                  </div>
+
+                  <div className={styles.fieldGroup}>
+                    <label className={styles.label} htmlFor="step-min-score-input">
+                      Passing score
+                    </label>
+                    <div className={styles.inlineField}>
+                      <NumberSpinner
+                        id="step-min-score-input"
+                        min={0}
+                        max={points}
+                        placeholder="0"
+                        allowNull
+                        disabled={isUngraded}
+                        value={minScore}
+                        onChange={(val) => setMinScore(val)}
+                        aria-label="Minimum score to pass"
+                      />
+                      <span className={styles.unit}>of {points}</span>
+                    </div>
+                    <span className={styles.hint}>
+                      {isUngraded ? 'Not used for ungraded steps.' : 'Leave at 0 to pass with any grade.'}
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  className={styles.scoreBar}
+                  aria-hidden="true"
+                >
+                  <span className={styles.scoreBarFail} style={{ width: `${passPercent}%` }} />
+                  {passPercent > 0 && (
+                    <span className={styles.scoreBarMarker} style={{ left: `${passPercent}%` }} />
+                  )}
+                </div>
+                <div className={styles.scoreScale} aria-hidden="true">
+                  <span>0</span>
+                  {passPercent > 8 && passPercent < 92 && (
+                    <span className={styles.scorePassLabel} style={{ left: `${passPercent}%` }}>
+                      pass {minScore}
+                    </span>
+                  )}
+                  <span>{points}</span>
+                </div>
+
+                <p className={styles.pointsSummary} aria-live="polite">
+                  {describeScoring(points, minScore, isUngraded, limitAttempts ? maxAttempts : null)}
+                </p>
+              </div>
+            </section>
+
+            {/* Attempts & unlocking */}
+            <section className={styles.section} aria-labelledby="section-attempts">
+              <h3 id="section-attempts" className={styles.sectionTitle}>
+                Attempts and unlocking
+              </h3>
+              <div className={styles.formRowTwoCol}>
+                <div className={styles.fieldGroup}>
+                  <span className={styles.label}>Attempt limit</span>
+                  <label className={styles.checkboxLabel}>
+                    <input
+                      type="checkbox"
+                      className={styles.checkbox}
+                      checked={limitAttempts}
+                      onChange={(e) => setLimitAttempts(e.target.checked)}
+                    />
+                    <span>Limit number of attempts</span>
+                  </label>
+                  {limitAttempts ? (
+                    <div className={styles.inlineField}>
+                      <input
+                        id="step-attempts-input"
+                        className={`${styles.input} ${styles.inputShort}`}
+                        type="number"
+                        min="1"
+                        required
+                        aria-label="Maximum attempts"
+                        value={maxAttempts}
+                        onChange={(e) => setMaxAttempts(Number(e.target.value))}
+                      />
+                      <span className={styles.unit}>attempts</span>
+                    </div>
+                  ) : (
+                    <span className={styles.hint}>Unlimited attempts</span>
+                  )}
+                </div>
+
+                <div className={styles.unlockRule}>
+                  <span className={styles.label}>Next step unlocks when</span>
+                  <ul className={styles.unlockList}>
+                    <li>
+                      {isUngraded
+                        ? 'the student completes this step'
+                        : minScore != null && minScore > 0
+                        ? `the student scores at least ${minScore} of ${points}`
+                        : 'the student gets any grade'}
+                    </li>
+                    {limitAttempts && <li>or the student uses all {maxAttempts} attempts</li>}
+                  </ul>
+                  <span className={styles.hint}>Applies when the assignment&apos;s steps are sequential.</span>
+                </div>
+              </div>
+            </section>
+
+            {/* Instructions */}
+            <section className={styles.section} aria-labelledby="section-instructions">
+              <div className={styles.sectionHeaderRow}>
+                <h3 id="section-instructions" className={styles.sectionTitle}>
+                  Instructions
+                </h3>
+                <div className={styles.contentTypeToggle} role="tablist" aria-label="Instructions format">
+                  <button
+                    type="button"
+                    className={`${styles.contentTypeBtn} ${
+                      contentType === 'RICH_TEXT' ? styles.contentTypeBtnActive : ''
+                    }`}
+                    onClick={() => setContentType('RICH_TEXT')}
+                    role="tab"
+                    aria-selected={contentType === 'RICH_TEXT'}
+                  >
+                    Rich text
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.contentTypeBtn} ${
+                      contentType === 'HTML' ? styles.contentTypeBtnActive : ''
+                    }`}
+                    onClick={() => setContentType('HTML')}
+                    role="tab"
+                    aria-selected={contentType === 'HTML'}
+                  >
+                    Full-page HTML
+                  </button>
+                </div>
+              </div>
+
+              {contentType === 'RICH_TEXT' ? (
+                <RichTextEditor
+                  initialContent={richTextJson}
+                  onChange={(json) => setRichTextJson(json)}
+                  placeholder="Write clear instructions, format text, add code blocks or paste images..."
+                  minHeight="180px"
+                  maxHeight="320px"
+                />
+              ) : (
+                <div className={styles.htmlUploadSection}>
+                  <div className={styles.htmlUploadBox}>
+                    <input
+                      ref={htmlFileInputRef}
+                      id="step-html-file-upload"
+                      type="file"
+                      accept=".html,.htm"
+                      style={{ display: 'none' }}
+                      onChange={handleHtmlFileUpload}
+                    />
+
+                    <div className={styles.htmlUploadActions}>
+                      <button
+                        type="button"
+                        className={styles.htmlUploadBtn}
+                        onClick={() => htmlFileInputRef.current?.click()}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                          <polyline points="17 8 12 3 7 8" />
+                          <line x1="12" y1="3" x2="12" y2="15" />
+                        </svg>
+                        <span>{uploadedHtmlFileName ? 'Replace HTML file' : 'Upload HTML file'}</span>
+                      </button>
+
+                      {uploadedHtmlFileName ? (
+                        <div className={styles.uploadedFileTag}>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <polyline points="16 18 22 12 16 6" />
+                            <polyline points="8 6 2 12 8 18" />
+                          </svg>
+                          <span className={styles.uploadedFileName}>{uploadedHtmlFileName}</span>
+                          <button
+                            type="button"
+                            className={styles.clearFileBtn}
+                            onClick={handleClearHtmlFile}
+                            title="Remove uploaded HTML file"
+                            aria-label="Remove uploaded HTML file"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ) : (
+                        <span className={styles.hint}>
+                          Upload a .html file to show full instructions to students.
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className={styles.htmlRawToggleBtn}
+                      onClick={() => setShowRawHtmlTextarea((prev) => !prev)}
+                    >
+                      {showRawHtmlTextarea ? 'Hide raw HTML' : 'View / edit raw HTML'}
+                    </button>
+                  </div>
+
+                  {showRawHtmlTextarea && (
                     <textarea
                       id="create-step-html"
                       className={styles.htmlTextarea}
@@ -531,22 +583,18 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
                       }}
                       placeholder="Type HTML document or paste raw code for students..."
                     />
-                  </div>
-                )}
+                  )}
 
-                {/* Live Preview for Teacher */}
-                <div className={styles.htmlPreviewContainer}>
-                  <div className={styles.htmlPreviewHeader}>
-                    <div className={styles.htmlPreviewTitle}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                        <circle cx="12" cy="12" r="3" />
-                      </svg>
-                      <span>Live Preview (Student View)</span>
+                  <div className={styles.htmlPreviewContainer}>
+                    <div className={styles.htmlPreviewHeader}>
+                      <div className={styles.htmlPreviewTitle}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                        <span>Preview (student view)</span>
+                      </div>
                     </div>
-                    <span className={styles.htmlPreviewBadge}>Isolated Frame</span>
-                  </div>
-                  <div className={styles.htmlPreviewBody}>
                     <HtmlViewer
                       html={htmlContent}
                       fallbackText="No HTML uploaded yet. Upload a .html file above to preview how it will appear to students."
@@ -555,11 +603,11 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
                     />
                   </div>
                 </div>
-              </div>
-            </div>
-          )}
+              )}
+            </section>
+          </div>
 
-          {/* Actions (Save as draft, Cancel & Create) */}
+          {/* Footer actions */}
           <div className={styles.modalActions}>
             <button
               type="button"
@@ -569,21 +617,19 @@ export function CreateStepModal({ isOpen, onClose, form }: CreateStepModalProps)
             >
               Save as draft
             </button>
-            <button
-              type="button"
-              className={styles.cancelButton}
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className={styles.createButton}
-              disabled={isSubmitting}
-            >
-              {isSubmitting ? 'Creating Step...' : 'Create Step'}
-            </button>
+            <div className={styles.actionsRight}>
+              <button
+                type="button"
+                className={styles.cancelButton}
+                onClick={onClose}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </button>
+              <button type="submit" className={styles.createButton} disabled={isSubmitting}>
+                {isSubmitting ? 'Creating step...' : 'Create step'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

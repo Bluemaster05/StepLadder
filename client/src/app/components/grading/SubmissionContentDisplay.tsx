@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { RichTextViewer, type JSONContent } from "@/app/components/rich-text";
 import styles from "./StepGradingView.module.css";
+import { submissionFileUrl, submittedFileName } from "@/lib/submissionFiles";
 
 export function SubmissionContentDisplay({
   content,
@@ -17,14 +18,15 @@ export function SubmissionContentDisplay({
     return <div className={styles.contentBox}>(Empty submission content)</div>;
   }
 
-  if (content.endsWith(".zip")) {
+  const fileName = submittedFileName(content);
+  if (fileName) {
     return (
       <a
-        href={`/api/submissions/${submissionId}`}
+        href={submissionFileUrl(submissionId)}
         target="_blank"
         rel="noopener noreferrer"
         className={styles.fileDownloadBox}
-        title="Download submission zip"
+        title="Open or download the submitted file"
       >
         <svg
           width="16"
@@ -40,7 +42,7 @@ export function SubmissionContentDisplay({
           <polyline points="7 10 12 15 17 10" />
           <line x1="12" y1="15" x2="12" y2="3" />
         </svg>
-        <span>{content}</span>
+        <span>{fileName}</span>
       </a>
     );
   }

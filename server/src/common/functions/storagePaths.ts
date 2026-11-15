@@ -36,3 +36,13 @@ export function getUploadTempDir(): string {
 export function getActivityLogsDir(): string {
   return path.join(getStorageRoot(), 'activity-logs');
 }
+
+/** Files teachers attach to an assignment, one folder per assignment. */
+export function getAssignmentAttachmentsDir(): string {
+  return path.join(getStorageRoot(), 'assignment-attachments');
+}
+
+/** Folder holding one assignment's attachments. */
+export function getAssignmentAttachmentsFolder(assignmentId: number): string {
+  return path.join(getAssignmentAttachmentsDir(), String(assignmentId));
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { isFileSubmissionType } from '@/lib/submissionFiles';
 import type { ChangeEvent } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { HtmlViewer } from '@/app/components/html-viewer';
@@ -74,7 +75,7 @@ export function StepEditForm({
   graderBuild = null,
 }: StepEditFormProps) {
   const isAutograde = step.gradingType?.type === 'AUTOGRADE';
-  const isFileUpload = getStepSubmissionTypeName(step) === 'FileUpload';
+  const isFileUpload = isFileSubmissionType(getStepSubmissionTypeName(step));
   return (
     <div className={styles.stepEditForm}>
       {error && (
@@ -174,6 +175,9 @@ export function StepEditForm({
               })
             }
           />
+          <span className={styles.unlimitedAttemptsHint}>
+            The next step unlocks at this score, or once the student uses every attempt.
+          </span>
         </div>
 
         <div className={styles.editFieldGroup}>

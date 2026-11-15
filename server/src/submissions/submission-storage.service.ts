@@ -5,6 +5,8 @@ import path from 'path';
 import dirExists from '../common/functions/dirExists';
 import { getSubmissionsDir } from '../common/functions/storagePaths';
 import { moveUploadedFile } from '../common/uploads/moveUploadedFile';
+import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { storedSubmissionFileName } from './submissionFiles';
 
 @Injectable()
 export class SubmissionStorageService {
@@ -28,11 +30,12 @@ export class SubmissionStorageService {
     file: Express.Multer.File,
     stepId: number,
     userId: number,
+    type: SubmissionTypeEnum = SubmissionTypeEnum.FileUpload,
   ): Promise<string> {
     await this.createBasePathIfNotExists();
     const filePath = path.join(
       this.basePath,
-      `${stepId}_${userId}_${Date.now()}.zip`,
+      storedSubmissionFileName(type, stepId, userId, file.originalname ?? ''),
     );
     await moveUploadedFile(file, filePath);
     const fileName = path.basename(filePath);

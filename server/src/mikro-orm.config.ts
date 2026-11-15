@@ -7,6 +7,7 @@ import { Course } from './courses/entities/course.entity';
 import { CourseMembership } from './courses/entities/course-membership.entity';
 import { CourseInvite } from './courses/entities/course-invite.entity';
 import { Assignment } from './assignments/entities/assignment.entity';
+import { AssignmentAttachment } from './assignments/entities/assignment-attachment.entity';
 import { Step } from './steps/entities/step.entity';
 import { SubmissionType } from './submission-type/entities/submission-type.entity';
 import { GradingType } from './grading-type/entities/grading-type.entity';
@@ -35,6 +36,7 @@ export default defineConfig({
     CourseMembership,
     CourseInvite,
     Assignment,
+    AssignmentAttachment,
     Step,
     SubmissionType,
     GradingType,

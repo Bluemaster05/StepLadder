@@ -15,6 +15,7 @@ import { Assignment } from '../../assignments/entities/assignment.entity';
 import { Step } from '../../steps/entities/step.entity';
 import { StepCompletionCriterionEnum } from '../../steps/enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from '../../steps/enums/stepContentType.enum';
+import { meetsStepRequirement } from '../../steps/step-completion.rule';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
 import { SubmissionType } from '../../submission-type/entities/submission-type.entity';
 import { SubmissionTypeEnum } from '../../submission-type/enums/SubmissionType.enum';
@@ -604,7 +605,7 @@ export class SeedBuilder {
 
   // --- Finishing -------------------------------------------------------------------
 
-  /** Same rules as StepCompletionService, applied once everything is created. */
+  /** Same rule as StepCompletionService, applied once everything is created. */
   private evaluateCompletion() {
     for (const [solution, submissions] of this.solutionSubmissions) {
       const step = solution.step;
@@ -612,26 +613,11 @@ export class SeedBuilder {
       const grades = submissions
         .map((s) => s.grade)
         .filter((g): g is number => g !== null && g !== undefined);
-      switch (step.completionCriterion) {
-        case StepCompletionCriterionEnum.MANUAL_CHECKOFF:
-          solution.isComplete = grades.length > 0;
-          break;
-        case StepCompletionCriterionEnum.FULL_POINTS:
-          solution.isComplete = grades.some((g) => g === step.points);
-          break;
-        case StepCompletionCriterionEnum.ATTEMPT_THRESHOLD:
-          solution.isComplete =
-            step.unlockedAttempts != null &&
-            solution.attempts >= step.unlockedAttempts;
-          break;
-      }
-      // A minimum score also has to be met, unless every attempt is used (StepsService)
-      if (step.min_score != null && step.min_score > 0) {
-        const metMinimum = grades.some((g) => g >= step.min_score!);
-        const usedAll =
-          step.max_attempts != null && solution.attempts >= step.max_attempts;
-        if (!metMinimum && !usedAll) solution.isComplete = false;
-      }
+      solution.isComplete = meetsStepRequirement(
+        step,
+        solution.attempts,
+        grades,
+      );
     }
   }
 

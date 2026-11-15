@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRightIcon } from "../header/icons";
-import { COURSE_ICONS } from "./courseIcons";
+import { courseIconFor } from "./courseIcons";
 import { DashboardCalendar } from "./DashboardCalendar";
 import { DashboardLadder, type LadderEntry } from "./DashboardLadder";
 import {
@@ -105,7 +105,7 @@ export function StudentDashboardView({
             <p className={styles.emptyCard}>{loading ? "Loading courses…" : "No courses yet"}</p>
           ) : (
             <div className={styles.courses}>
-              {courses.map((course, index) => (
+              {courses.map((course) => (
                 <Link
                   key={course.id}
                   href={`/${course.role}/courses/${course.id}`}
@@ -119,7 +119,7 @@ export function StudentDashboardView({
                       viewBox="0 0 24 24"
                       aria-hidden="true"
                     >
-                      {COURSE_ICONS[index % COURSE_ICONS.length]}
+                      {courseIconFor(course.id)}
                     </svg>
                     <span className={styles.courseLabel}>{course.label}</span>
                     {course.role === "ta" && <span className={styles.badge}>TA</span>}

@@ -37,14 +37,22 @@ import {
   IN_PROGRESS_GRADING_STATUSES,
 } from './enums/gradingStatus.enum';
 import { GradingStatusResponseDto } from './dto/grading-status-response.dto';
-import { Assignment } from '../assignments/entities/assignment.entity';
-import { Solution } from './entities/solution.entity';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
 import {
   activityLogsOfSubmission,
   removeActivityLogs,
 } from './activityLogFiles';
 import { BYTES_PER_MB } from '../common/uploads/zip-upload.interceptor';
+import {
+  assertFileFitsStep,
+  isFileSubmissionType,
+  originalSubmissionFileName,
+  submissionFileMimeType,
+} from './submissionFiles';
+import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { getSubmissionsDir } from '../common/functions/storagePaths';
+import { promises as fs } from 'fs';
+import path from 'path';
 import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
@@ -134,6 +142,8 @@ export class SubmissionsService {
       );
     }
 
+    assertFileFitsStep(step.submissionType.type, file);
+
     if (file) {
       // The upload was already cut off at the platform maximum; this is the step's own cap
       const platform = await getPlatformSettings(this.em);
@@ -166,6 +176,7 @@ export class SubmissionsService {
         file,
         createSubmissionDto.step_id,
         userPayload.id,
+        step.submissionType.type,
       );
     }
     solution.attempts = (solution.attempts ?? 0) + 1;
@@ -207,6 +218,9 @@ export class SubmissionsService {
         );
       }
     }
+
+    // Using the last attempt finishes the step and unlocks the next one
+    await this.stepCompletionService.evaluateStepCompletion(solution);
 
     return await this.findOne(submission.id, userPayload);
   }
@@ -456,6 +470,40 @@ export class SubmissionsService {
     return await this.em.populate(submission, ['solution', 'gradedBy']);
   }
 
+  /**
+   * The file a student handed in on a code upload or file step, for the student who sent
+   * it and the course's staff.
+   */
+  async submissionFile(
+    id: number,
+    user: JwtPayload,
+  ): Promise<{ filePath: string; fileName: string; mimeType: string }> {
+    const submission = await this.findOne(id, user);
+    await this.em.populate(submission, ['solution.step.submissionType']);
+    const type = submission.solution.step.submissionType.type;
+    if (!isFileSubmissionType(type) || !submission.content) {
+      throw new NotFoundException('This submission has no uploaded file');
+    }
+    // Stored names are server-generated; basename keeps a bad value from escaping the folder
+    const filePath = path.join(
+      getSubmissionsDir(),
+      path.basename(submission.content),
+    );
+    try {
+      await fs.access(filePath);
+    } catch {
+      throw new NotFoundException('The uploaded file is no longer stored');
+    }
+    return {
+      filePath,
+      fileName: originalSubmissionFileName(submission.content),
+      mimeType:
+        type === SubmissionTypeEnum.File
+          ? submissionFileMimeType(submission.content)
+          : 'application/zip',
+    };
+  }
+
   async update(
     id: number,
     updateSubmissionDto: UpdateSubmissionDto,
@@ -567,124 +615,5 @@ export class SubmissionsService {
     );
 
     return await this.em.populate(submission, ['solution', 'gradedBy']);
-  }
-
-  /**
-   * Check if a step is unlocked for a user in a SEQUENTIAL assignment.
-   * A step is unlocked if:
-   * - Assignment is FREE mode, or
-   * - It's the first step (order === 1), or
-   * - All previous steps are complete for this user
-   */
-  async isStepUnlocked(
-    user: JwtPayload,
-    step: Step,
-    assignment: Assignment,
-  ): Promise<boolean> {
-    if (assignment.stepProgressionMode === StepProgressionModeEnum.FREE) {
-      return true;
-    }
-
-    // First step is always unlocked
-    if (step.order === 1) {
-      return true;
-    }
-
-    // Get all steps with lower order from the same assignment
-    const previousSteps = await this.em.find(Step, {
-      assignment: { id: assignment.id },
-      order: { $lt: step.order },
-    });
-
-    // All previous steps must be complete
-    for (const prevStep of previousSteps) {
-      const sol = await this.em.findOne(Solution, {
-        step: { id: prevStep.id },
-        user: { id: user.id },
-      });
-      if (!sol || !sol.isComplete) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  /**
-   * Evaluate whether a step is complete based on its completion criterion.
-   * Updates the Solution.isComplete field if the criterion is met.
-   */
-  async evaluateStepCompletion(solution: Solution): Promise<boolean> {
-    const populatedSolution = await this.em.populate(solution, [
-      'step',
-      'submissions',
-    ]);
-    const stepEntity = populatedSolution.step;
-    const criterion = stepEntity.completionCriterion;
-    const unlockedAttempts = stepEntity.unlockedAttempts;
-
-    if (!criterion) {
-      return solution.isComplete;
-    }
-
-    const gradedSubmissions = [...populatedSolution.submissions].filter(
-      (
-        s,
-      ): s is import('../submissions/entities/submission.entity').Submission & {
-        grade: number;
-      } => s.grade !== null && s.grade !== undefined,
-    );
-
-    const attemptsCount = solution.attempts;
-    const reachedMaxAttempts =
-      stepEntity.max_attempts != null &&
-      attemptsCount >= stepEntity.max_attempts;
-
-    const highestGrade =
-      gradedSubmissions.length > 0
-        ? Math.max(...gradedSubmissions.map((s) => s.grade))
-        : null;
-
-    const meetsMinScore =
-      stepEntity.min_score != null && stepEntity.min_score > 0
-        ? highestGrade !== null && highestGrade >= stepEntity.min_score
-        : gradedSubmissions.length > 0;
-
-    let isComplete = false;
-
-    // If step has a min_score configured:
-    // It is ONLY complete if student meets min_score OR reaches max_attempts (with a graded submission)
-    if (stepEntity.min_score != null && stepEntity.min_score > 0) {
-      isComplete =
-        meetsMinScore || (reachedMaxAttempts && gradedSubmissions.length > 0);
-    } else {
-      switch (criterion) {
-        case StepCompletionCriterionEnum.MANUAL_CHECKOFF:
-          // Complete if at least one submission has been graded (any TA/teacher grade marks it complete)
-          isComplete = gradedSubmissions.length > 0;
-          break;
-
-        case StepCompletionCriterionEnum.FULL_POINTS:
-          // Complete if at least one submission has full points (includes auto-grade) or reached max attempts
-          isComplete =
-            gradedSubmissions.some((s) => s.grade === stepEntity.points) ||
-            (reachedMaxAttempts && gradedSubmissions.length > 0);
-          break;
-
-        case StepCompletionCriterionEnum.ATTEMPT_THRESHOLD:
-          // Complete if attempts reach the threshold
-          if (unlockedAttempts !== null && unlockedAttempts !== undefined) {
-            isComplete = solution.attempts >= unlockedAttempts;
-          }
-          break;
-      }
-    }
-
-    if (isComplete !== solution.isComplete) {
-      solution.isComplete = isComplete;
-      await this.em.flush();
-    }
-
-    return isComplete;
   }
 }
