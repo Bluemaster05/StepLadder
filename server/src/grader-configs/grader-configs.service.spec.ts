@@ -513,6 +513,19 @@ describe('GraderConfigsService', () => {
         maxBuildMemoryMb: 2048,
         maxImageMb: 4096,
         approvedImages: [...APPROVED_GRADER_IMAGES],
+        images: expect.any(Array),
+      });
+    });
+
+    it('describes every approved image, in the same order', async () => {
+      const { images, approvedImages } = await service.limits(teacher);
+      expect(images.map((image) => image.image)).toEqual(approvedImages);
+      expect(images.find((image) => image.image === 'ubuntu:24.04')).toEqual({
+        image: 'ubuntu:24.04',
+        name: 'Ubuntu (minimal)',
+        environment: 'Ubuntu 24.04 LTS',
+        description: expect.stringContaining('setup command'),
+        included: expect.arrayContaining(['Python 3.12', 'apt-get']),
       });
     });
 

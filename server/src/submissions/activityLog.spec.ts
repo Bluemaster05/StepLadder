@@ -164,6 +164,25 @@ describe('ActivityLogParser', () => {
     return parser.summary([], 'teachers', false);
   };
 
+  it("leaves out the launcher's own exec, but not a later one", () => {
+    const summary = parse(
+      '10  12:00:00.000001 execve("/usr/bin/setpriv", ["/usr/bin/setpriv", "--reuid=1000"], 0x1 /* 3 vars */) = 0 <0.000100>',
+      '10  12:00:00.000002 execve("/usr/bin/timeout", ["timeout", "45"], 0x1 /* 3 vars */) = 0 <0.000100>',
+      '11  12:00:00.000003 execve("/usr/bin/setpriv", ["setpriv"], 0x1 /* 3 vars */) = 0 <0.000100>',
+    );
+    expect(summary.programs).toEqual([
+      { detail: '/usr/bin/timeout', result: '0', count: 1 },
+      { detail: '/usr/bin/setpriv', result: '0', count: 1 },
+    ]);
+  });
+
+  it('keeps the first program of a log from before the launcher', () => {
+    const summary = parse(
+      '10  12:00:00.000001 execve("/usr/bin/timeout", ["timeout", "45"], 0x1 /* 3 vars */) = 0 <0.000100>',
+    );
+    expect(summary.programs.map((p) => p.detail)).toEqual(['/usr/bin/timeout']);
+  });
+
   it('summarizes a real strace log', async () => {
     const parser = new ActivityLogParser();
     for (const line of (await fs.readFile(SAMPLE, 'utf8')).split('\n')) {

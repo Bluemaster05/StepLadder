@@ -27,6 +27,7 @@ import { GRADER_IMAGE_DIR } from '../grader-images/graderImageRecipes';
 import { GradingError } from './gradingError';
 import {
   ActivityStatusEnum,
+  GRADER_LAUNCHER,
   MAX_SNAPSHOT_ENTRIES,
   parseSnapshot,
   SNAPSHOT_SCRIPT,
@@ -70,8 +71,6 @@ const KILLED_EXIT_CODE = 137;
 /** The grader command runs as this user (node in the Node images), never as root. */
 export const GRADER_UID = 1000;
 export const GRADER_GID = 1000;
-// Same user by name, for strace -u; every approved image has it
-const GRADER_USER = 'node';
 
 // Activity logs are written to a root-only in-memory folder the grader can't touch
 const AUDIT_DIR = '/audit';
@@ -218,6 +217,17 @@ interface ExecResult {
  * in-memory folders capped at the config's memory limit. The zips are unpacked in there
  * (prepare), the grader runs (run), and the worker reads results back out (readFile).
  */
+/** Run a command as the grader user, from root, with no supplementary groups. */
+export function dropToGraderUser(command: string[]): string[] {
+  return [
+    GRADER_LAUNCHER,
+    `--reuid=${GRADER_UID}`,
+    `--regid=${GRADER_GID}`,
+    '--clear-groups',
+    ...command,
+  ];
+}
+
 export class GradingContainer {
   private constructor(
     private readonly container: Docker.Container,
@@ -372,7 +382,7 @@ export class GradingContainer {
     const { timeoutSeconds } = this.config;
 
     // timeout signals the command's whole process group, then kills it if it lingers
-    const command = [
+    const command: string[] = [
       'timeout',
       '--kill-after=5',
       String(timeoutSeconds),
@@ -382,8 +392,9 @@ export class GradingContainer {
     ];
     const traced = this.config.recordActivity;
     const { exitCode, killed } = await this.exec(
-      // strace runs as root and starts the command as the grader user, following every
-      // process it starts; it exits with the command's exit code
+      // strace runs as root, following every process the command starts; it exits with
+      // the command's exit code. setpriv drops to the grader user rather than strace -u,
+      // which strace 6 can't combine with --seccomp-bpf (exec fails with ENOSYS).
       traced
         ? [
             'strace',
@@ -395,12 +406,10 @@ export class GradingContainer {
             `trace=${traceSet(this.config.recordFileOpens)}`,
             '-s',
             '256',
-            '-u',
-            GRADER_USER,
             '-o',
             AUDIT_LOG,
             '--',
-            ...command,
+            ...dropToGraderUser(command),
           ]
         : command,
       stdout,
@@ -602,9 +611,19 @@ export class GradingContainer {
 /**
  * Build any missing platform grader images ahead of the first run, so a student's first
  * submission doesn't wait for a build. Runs also build on demand if this hasn't finished.
+ * One at a time; an image that fails doesn't stop the rest, and the first failure is
+ * passed on for the caller to log once all have been tried.
  */
 export async function warmGraderImages(): Promise<void> {
+  const failures: unknown[] = [];
   for (const approved of APPROVED_GRADER_IMAGES) {
-    await ensurePlatformImage(docker, platformImageFor(approved));
+    try {
+      await ensurePlatformImage(docker, platformImageFor(approved));
+    } catch (err) {
+      failures.push(err);
+    }
+  }
+  if (failures.length > 0) {
+    throw failures[0];
   }
 }

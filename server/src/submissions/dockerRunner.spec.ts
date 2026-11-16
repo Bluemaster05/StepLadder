@@ -976,11 +976,13 @@ describe('GradingContainer.run with the activity log on', () => {
       `trace=${traceSet(recordFileOpens)}`,
       '-s',
       '256',
-      '-u',
-      'node',
       '-o',
       '/audit/activity.log',
       '--',
+      '/usr/bin/setpriv',
+      '--reuid=1000',
+      '--regid=1000',
+      '--clear-groups',
       'timeout',
       '--kill-after=5',
       '45',
@@ -1524,5 +1526,14 @@ describe('warmGraderImages', () => {
   it('passes on a build failure for the caller to log', async () => {
     ensurePlatformImage.mockRejectedValue(new Error('no network'));
     await expect(warmGraderImages()).rejects.toThrow('no network');
+  });
+
+  it('still builds the other images when one fails', async () => {
+    ensurePlatformImage.mockRejectedValueOnce(new Error('no network'));
+    await expect(warmGraderImages()).rejects.toThrow('no network');
+    expect(ensurePlatformImage).toHaveBeenCalledWith(
+      h.docker,
+      platformImageFor('ubuntu:24.04'),
+    );
   });
 });
