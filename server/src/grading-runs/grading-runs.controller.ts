@@ -32,6 +32,7 @@ import {
   RerunRunResponseDto,
   RerunLatestDto,
   RerunLatestResponseDto,
+  SubmissionDetailDto,
 } from './dto/grading-run.dto';
 
 // Access is checked in the service: teachers and TAs see runs in their own courses only
@@ -135,6 +136,43 @@ export class GradingRunsController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<GradingRunDetailDto> {
     return this.gradingRunsService.detail(user, id);
+  }
+
+  @Get('submissions/:submissionId')
+  @ApiOperation({
+    summary: 'One submission with all of its grading runs',
+    description:
+      "Includes the student's other submissions on the same step. Teachers and TAs of the course only.",
+  })
+  @ApiParam({ name: 'submissionId', type: Number })
+  @ApiResponse({ status: 200, type: SubmissionDetailDto })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  submissionDetail(
+    @CurrentUser() user: JwtPayload,
+    @Param('submissionId', ParseIntPipe) submissionId: number,
+  ): Promise<SubmissionDetailDto> {
+    return this.gradingRunsService.submissionDetail(user, submissionId);
+  }
+
+  @Get('submissions/:submissionId/file')
+  @ApiOperation({ summary: "Download a submission's uploaded file" })
+  @ApiParam({ name: 'submissionId', type: Number })
+  @ApiProduces('application/octet-stream')
+  @ApiResponse({ status: 200, description: 'The uploaded file' })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  async submissionUploadFile(
+    @CurrentUser() user: JwtPayload,
+    @Param('submissionId', ParseIntPipe) submissionId: number,
+  ): Promise<StreamableFile> {
+    const file = await this.gradingRunsService.submissionUploadFile(
+      user,
+      submissionId,
+    );
+    return new StreamableFile(createReadStream(file.filePath), {
+      type: file.mimeType,
+      disposition: `attachment; filename="${file.downloadName.replace(/[^ -~]|"/g, '_')}"`,
+    });
   }
 
   @Get(':id/files/submission')

@@ -47,20 +47,26 @@ import {
   GradingRunsSummaryDto,
   RerunRunResponseDto,
   RerunLatestResponseDto,
+  SubmissionDetailDto,
 } from './dto/grading-run.dto';
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_SUBMISSION_TEXT_CHARS = 64 * 1024;
 
-// Joins from a run to everything the views show and scoping needs
-const RUN_JOINS = `
-  from "grading_run" r
-  join "submission" s on s."id" = r."submission_id"
+// Joins from a submission (s) to everything the views show and scoping needs
+const SUBMISSION_PARENT_JOINS = `
   join "solution" sol on sol."id" = s."solution_id"
   join "user" u on u."id" = sol."user_id"
   join "step" st on st."id" = sol."step_id"
   join "assignment" a on a."id" = st."assignment_id"
   join "course" c on c."id" = a."course_id"`;
+
+const RUN_JOINS = `
+  from "grading_run" r
+  join "submission" s on s."id" = r."submission_id"${SUBMISSION_PARENT_JOINS}`;
+
+const SUBMISSION_JOINS = `
+  from "submission" s${SUBMISSION_PARENT_JOINS}`;
 
 // The submitting user is the course's teacher or one of its TAs
 const IS_STAFF_SUBMISSION = `(sol."user_id" = c."teacher_id" or exists (
@@ -79,6 +85,29 @@ const LIST_COLUMNS = `
   a."id" as "assignment_id", a."title" as "assignment_title",
   st."id" as "step_id", st."order" as "step_order", st."points" as "step_points",
   ${IS_STAFF_SUBMISSION} as "is_staff_submission"`;
+
+const SUBMISSION_COLUMNS = `
+  s."id", u."id" as "student_id", u."email" as "student_email",
+  ${STUDENT_NAME} as "student_name",
+  c."id" as "course_id", c."title" as "course_title",
+  a."id" as "assignment_id", a."title" as "assignment_title",
+  st."id" as "step_id", st."order" as "step_order", st."points" as "step_points",
+  ${IS_STAFF_SUBMISSION} as "is_staff_submission"`;
+
+interface SubmissionRow {
+  id: number;
+  student_id: number;
+  student_email: string;
+  student_name: string;
+  course_id: number;
+  course_title: string;
+  assignment_id: number;
+  assignment_title: string;
+  step_id: number;
+  step_order: number;
+  step_points: number;
+  is_staff_submission: boolean;
+}
 
 interface SqlWhere {
   sql: string;
@@ -140,6 +169,14 @@ async function fileExists(filePath: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** The step is autograded and the submission isn't being graded. Needs solution.step.gradingType. */
+function canRerun(submission: Submission): boolean {
+  return (
+    submission.solution.step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
+    FINAL_GRADING_STATUSES.includes(submission.status)
+  );
 }
 
 /**
@@ -411,7 +448,6 @@ export class GradingRunsService {
       },
     );
     const submission = run.submission;
-    const submissionType = submission.solution.step.submissionType.type;
     const siblings = await this.em.find(
       GradingRun,
       { submission: submission.id },
@@ -420,11 +456,6 @@ export class GradingRunsService {
         orderBy: { runNumber: 'desc' },
       },
     );
-
-    const isFileUpload = isFileSubmissionType(submissionType);
-    const isText =
-      submissionType === SubmissionTypeEnum.PlainText ||
-      submissionType === SubmissionTypeEnum.RichText;
 
     return {
       ...this.toListItem(row, new Date()),
@@ -439,13 +470,7 @@ export class GradingRunsService {
       graderFileAvailable: run.graderFileName
         ? await fileExists(this.graderPath(run.graderFileName))
         : false,
-      submissionFileAvailable:
-        isFileUpload && submission.content
-          ? await fileExists(this.submissionPath(submission.content))
-          : false,
-      submissionText: isText
-        ? (submission.content ?? '').slice(0, MAX_SUBMISSION_TEXT_CHARS)
-        : null,
+      ...(await this.submissionContent(submission)),
       reportedScore: run.reportedScore ?? null,
       feedbackHtml: run.feedbackHtml ?? null,
       rawOutput: run.rawOutput ?? null,
@@ -467,10 +492,7 @@ export class GradingRunsService {
         hasRole(user, Role.PLATFORM_ADMIN) || row.course_teacher_id === user.id
           ? (run.configSnapshot ?? null)
           : null,
-      canRerun:
-        submission.solution.step.gradingType.type ===
-          GradingTypeEnum.AUTOGRADE &&
-        FINAL_GRADING_STATUSES.includes(submission.status),
+      canRerun: canRerun(submission),
       submissionRuns: siblings.map((s) => ({
         id: s.id,
         runNumber: s.runNumber,
@@ -478,6 +500,113 @@ export class GradingRunsService {
         status: s.status,
         queuedAt: s.queuedAt.toISOString(),
       })),
+    };
+  }
+
+  /** The answer of a text step, or whether an uploaded file is still stored. Needs solution.step.submissionType. */
+  private async submissionContent(submission: Submission) {
+    const type = submission.solution.step.submissionType.type;
+    const isText =
+      type === SubmissionTypeEnum.PlainText ||
+      type === SubmissionTypeEnum.RichText;
+    return {
+      submissionFileAvailable:
+        isFileSubmissionType(type) && submission.content
+          ? await fileExists(this.submissionPath(submission.content))
+          : false,
+      submissionText: isText
+        ? (submission.content ?? '').slice(0, MAX_SUBMISSION_TEXT_CHARS)
+        : null,
+    };
+  }
+
+  /** The submission's columns, if the user may see its runs. */
+  private async findVisibleSubmission(
+    user: JwtPayload,
+    submissionId: number,
+  ): Promise<SubmissionRow> {
+    await this.requireStaff(user);
+    const where = this.buildWhere(user, {});
+    const rows = await this.em.execute<SubmissionRow[]>(
+      `select ${SUBMISSION_COLUMNS} ${SUBMISSION_JOINS} where ${where.sql} and s."id" = ?`,
+      [...where.params, submissionId],
+    );
+    if (!rows[0]) {
+      throw new NotFoundException(
+        `Submission with id ${submissionId} not found`,
+      );
+    }
+    return rows[0];
+  }
+
+  /** One submission with every run of it and the student's other attempts on the step. */
+  async submissionDetail(
+    user: JwtPayload,
+    submissionId: number,
+  ): Promise<SubmissionDetailDto> {
+    const row = await this.findVisibleSubmission(user, submissionId);
+    const submission = await this.em.findOneOrFail(
+      Submission,
+      { id: submissionId },
+      {
+        populate: [
+          'gradedBy',
+          'solution.step.submissionType',
+          'solution.step.gradingType',
+        ],
+      },
+    );
+    const runRows = await this.em.execute<ListRow[]>(
+      `select ${LIST_COLUMNS} ${RUN_JOINS} where s."id" = ? order by r."run_number" desc`,
+      [submissionId],
+    );
+    const attempts = await this.em.find(
+      Submission,
+      { solution: submission.solution.id },
+      {
+        fields: ['id', 'status', 'grade', 'createdAt'],
+        orderBy: { id: 'asc' },
+      },
+    );
+    const now = new Date();
+    const attemptDtos = attempts.map((a, i) => ({
+      id: a.id,
+      attemptNumber: i + 1,
+      status: a.status,
+      grade: a.grade ?? null,
+      submittedAt: (a.createdAt ?? now).toISOString(),
+    }));
+
+    return {
+      id: submission.id,
+      attemptNumber:
+        attemptDtos.find((a) => a.id === submission.id)?.attemptNumber ??
+        attemptDtos.length,
+      status: submission.status,
+      grade: submission.grade ?? null,
+      gradingError: submission.gradingError ?? null,
+      submittedAt: (submission.createdAt ?? now).toISOString(),
+      gradedByName: submission.gradedBy?.fullName ?? null,
+      gradedByEmail: submission.gradedBy?.email ?? null,
+      feedbackHtml: submission.feedback_html || null,
+      isAutograded:
+        submission.solution.step.gradingType.type === GradingTypeEnum.AUTOGRADE,
+      submissionType: submission.solution.step.submissionType.type,
+      ...(await this.submissionContent(submission)),
+      canRerun: canRerun(submission),
+      isStaffSubmission: row.is_staff_submission,
+      studentId: row.student_id,
+      studentEmail: row.student_email,
+      studentName: row.student_name,
+      courseId: row.course_id,
+      courseTitle: row.course_title,
+      assignmentId: row.assignment_id,
+      assignmentTitle: row.assignment_title,
+      stepId: row.step_id,
+      stepOrder: row.step_order,
+      stepPoints: row.step_points,
+      runs: runRows.map((r) => this.toListItem(r, now)),
+      attempts: attemptDtos,
     };
   }
 
@@ -517,9 +646,25 @@ export class GradingRunsService {
     runId: number,
   ): Promise<{ filePath: string; downloadName: string; mimeType: string }> {
     const row = await this.findVisibleRun(user, runId);
+    return this.uploadedFile(row.submission_id, row.student_email);
+  }
+
+  /** Path, download name and type of a submission's uploaded file. */
+  async submissionUploadFile(
+    user: JwtPayload,
+    submissionId: number,
+  ): Promise<{ filePath: string; downloadName: string; mimeType: string }> {
+    const row = await this.findVisibleSubmission(user, submissionId);
+    return this.uploadedFile(row.id, row.student_email);
+  }
+
+  private async uploadedFile(
+    submissionId: number,
+    studentEmail: string,
+  ): Promise<{ filePath: string; downloadName: string; mimeType: string }> {
     const submission = await this.em.findOneOrFail(
       Submission,
-      { id: row.submission_id },
+      { id: submissionId },
       { populate: ['solution.step.submissionType'] },
     );
     const type = submission.solution.step.submissionType.type;
@@ -530,8 +675,8 @@ export class GradingRunsService {
     if (!(await fileExists(filePath))) {
       throw new NotFoundException('The uploaded file is no longer stored');
     }
-    const handle = row.student_email.split('@')[0].replace(/[^\w.-]/g, '_');
-    const prefix = `submission-${row.submission_id}-${handle}`;
+    const handle = studentEmail.split('@')[0].replace(/[^\w.-]/g, '_');
+    const prefix = `submission-${submissionId}-${handle}`;
     return {
       filePath,
       downloadName:

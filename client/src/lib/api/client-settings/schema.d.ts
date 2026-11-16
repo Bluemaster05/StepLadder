@@ -1013,6 +1013,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grading-runs/submissions/{submissionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One submission with all of its grading runs
+         * @description Includes the student's other submissions on the same step. Teachers and TAs of the course only.
+         */
+        get: operations["GradingRunsController_submissionDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grading-runs/submissions/{submissionId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a submission's uploaded file */
+        get: operations["GradingRunsController_submissionUploadFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grading-runs/{id}/files/submission": {
         parameters: {
             query?: never;
@@ -3287,6 +3324,57 @@ export interface components {
             canRerun: boolean;
             /** @description All runs of this submission, newest first */
             submissionRuns: components["schemas"]["GradingRunSiblingDto"][];
+        };
+        /** @enum {string} */
+        SubmissionTypeEnum: "RichText" | "PlainText" | "FileUpload" | "File" | "None";
+        SubmissionAttemptDto: {
+            id: number;
+            /** @description Which submission this was on the step, from 1 */
+            attemptNumber: number;
+            status: components["schemas"]["GradingStatusEnum"];
+            grade: number | null;
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        SubmissionDetailDto: {
+            id: number;
+            /** @description Which submission this was on the step, from 1 */
+            attemptNumber: number;
+            status: components["schemas"]["GradingStatusEnum"];
+            grade: number | null;
+            gradingError: string | null;
+            /** Format: date-time */
+            submittedAt: string;
+            /** @description Who graded or checked it off by hand; null when autograded */
+            gradedByName: string | null;
+            gradedByEmail: string | null;
+            /** @description The feedback the student sees now; null when there is none */
+            feedbackHtml: string | null;
+            isAutograded: boolean;
+            submissionType: components["schemas"]["SubmissionTypeEnum"];
+            /** @description The answer for text steps, cut off at 64 KiB; null for other step types */
+            submissionText: string | null;
+            /** @description The uploaded zip can be downloaded */
+            submissionFileAvailable: boolean;
+            /** @description Re-running is allowed: the step is autograded and the submission is graded or failed */
+            canRerun: boolean;
+            /** @description Submitted by the course's teacher or a TA */
+            isStaffSubmission: boolean;
+            studentId: number;
+            studentEmail: string;
+            /** @description The student's first and last name */
+            studentName: string;
+            courseId: number;
+            courseTitle: string;
+            assignmentId: number;
+            assignmentTitle: string;
+            stepId: number;
+            stepOrder: number;
+            stepPoints: number;
+            /** @description Every grading run of this submission, newest first */
+            runs: components["schemas"]["GradingRunListItemDto"][];
+            /** @description All of the student's submissions on this step, this one included, oldest first */
+            attempts: components["schemas"]["SubmissionAttemptDto"][];
         };
         RegisterDto: {
             /**
@@ -7054,6 +7142,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_submissionDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submissionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionDetailDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradingRunsController_submissionUploadFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submissionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The uploaded file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

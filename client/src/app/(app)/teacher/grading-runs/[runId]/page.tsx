@@ -16,6 +16,7 @@ export default function TeacherGradingRunPage() {
       error={detail.error}
       backLinks={detail.backLinks}
       runHref={detail.runHref}
+      submissionHref={detail.submissionHref}
       gradingPageHref={detail.gradingPageHref}
       onRerun={detail.onRerun}
       isRerunning={detail.isRerunning}

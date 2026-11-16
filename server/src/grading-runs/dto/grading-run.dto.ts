@@ -6,6 +6,7 @@ import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
 import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
 import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
 import { ActivityStatusEnum } from '../../submissions/activityLog';
+import { SubmissionTypeEnum } from '../../submission-type/enums/SubmissionType.enum';
 
 /** Something the activity log saw, with how often. */
 export class ActivityEntryDto {
@@ -467,6 +468,115 @@ export class GradingRunDetailDto extends GradingRunListItemDto {
     description: 'All runs of this submission, newest first',
   })
   submissionRuns!: GradingRunSiblingDto[];
+}
+
+/** Another submission the same student made on the same step. */
+export class SubmissionAttemptDto {
+  @ApiProperty() id!: number;
+
+  @ApiProperty({ description: 'Which submission this was on the step, from 1' })
+  attemptNumber!: number;
+
+  @ApiProperty({ enum: GradingStatusEnum, enumName: 'GradingStatusEnum' })
+  status!: GradingStatusEnum;
+
+  @ApiProperty({ type: Number, nullable: true })
+  grade!: number | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  submittedAt!: string;
+}
+
+/** One submission with all of its grading runs, for teachers and TAs. */
+export class SubmissionDetailDto {
+  @ApiProperty() id!: number;
+
+  @ApiProperty({ description: 'Which submission this was on the step, from 1' })
+  attemptNumber!: number;
+
+  @ApiProperty({ enum: GradingStatusEnum, enumName: 'GradingStatusEnum' })
+  status!: GradingStatusEnum;
+
+  @ApiProperty({ type: Number, nullable: true })
+  grade!: number | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  gradingError!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  submittedAt!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Who graded or checked it off by hand; null when autograded',
+  })
+  gradedByName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  gradedByEmail!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The feedback the student sees now; null when there is none',
+  })
+  feedbackHtml!: string | null;
+
+  @ApiProperty()
+  isAutograded!: boolean;
+
+  @ApiProperty({ enum: SubmissionTypeEnum, enumName: 'SubmissionTypeEnum' })
+  submissionType!: SubmissionTypeEnum;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The answer for text steps, cut off at 64 KiB; null for other step types',
+  })
+  submissionText!: string | null;
+
+  @ApiProperty({ description: 'The uploaded zip can be downloaded' })
+  submissionFileAvailable!: boolean;
+
+  @ApiProperty({
+    description:
+      'Re-running is allowed: the step is autograded and the submission is graded or failed',
+  })
+  canRerun!: boolean;
+
+  @ApiProperty({
+    description: "Submitted by the course's teacher or a TA",
+  })
+  isStaffSubmission!: boolean;
+
+  @ApiProperty() studentId!: number;
+  @ApiProperty() studentEmail!: string;
+
+  @ApiProperty({ description: "The student's first and last name" })
+  studentName!: string;
+
+  @ApiProperty() courseId!: number;
+  @ApiProperty() courseTitle!: string;
+  @ApiProperty() assignmentId!: number;
+  @ApiProperty() assignmentTitle!: string;
+  @ApiProperty() stepId!: number;
+  @ApiProperty() stepOrder!: number;
+  @ApiProperty() stepPoints!: number;
+
+  @ApiProperty({
+    type: [GradingRunListItemDto],
+    description: 'Every grading run of this submission, newest first',
+  })
+  runs!: GradingRunListItemDto[];
+
+  @ApiProperty({
+    type: [SubmissionAttemptDto],
+    description:
+      "All of the student's submissions on this step, this one included, oldest first",
+  })
+  attempts!: SubmissionAttemptDto[];
 }
 
 export class RerunLatestDto {

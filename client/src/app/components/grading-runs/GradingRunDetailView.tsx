@@ -27,6 +27,8 @@ export interface GradingRunDetailViewProps {
   error: string | null;
   backLinks: { href: string; label: string }[];
   runHref: (runId: number) => string;
+  /** The page of the submission this run graded. */
+  submissionHref: string | null;
   gradingPageHref: string | null;
   onRerun: () => void;
   isRerunning: boolean;
@@ -44,6 +46,7 @@ export function GradingRunDetailView({
   error,
   backLinks,
   runHref,
+  submissionHref,
   gradingPageHref,
   onRerun,
   isRerunning,
@@ -119,8 +122,14 @@ export function GradingRunDetailView({
           {RUN_TRIGGER_LABELS[run.trigger]}
           {run.requestedByName || run.requestedByEmail
             ? ` by ${run.requestedByName || run.requestedByEmail}`
-            : ''} · run {run.runNumber} of this
-          submission
+            : ''} · run {run.runNumber} of{' '}
+          {submissionHref ? (
+            <Link href={submissionHref} className={`${styles.backLink} ${styles.noMargin}`}>
+              submission #{run.submissionId}
+            </Link>
+          ) : (
+            'this submission'
+          )}
         </span>
         <div className={styles.detailActions}>
           {run.canRerun &&

@@ -371,6 +371,51 @@ describe('GradingRunsController (e2e)', () => {
     await ta.get(`/api/grading-runs/${studentRunId}/files/grader`).expect(200);
   });
 
+  it('shows a submission with its runs to staff of the course only', async () => {
+    const res = await teacher
+      .get(`/api/grading-runs/submissions/${studentSubmissionId}`)
+      .expect(200);
+    expect(res.body).toMatchObject({
+      id: studentSubmissionId,
+      attemptNumber: 1,
+      status: GradingStatusEnum.ERROR,
+      gradingError: 'Grader exited with code 1',
+      studentEmail: emails.student,
+      stepId,
+      isAutograded: true,
+      submissionFileAvailable: true,
+      canRerun: true,
+    });
+    expect(res.body.runs).toEqual([
+      expect.objectContaining({
+        id: studentRunId,
+        status: GradingStatusEnum.ERROR,
+        submissionId: studentSubmissionId,
+      }),
+    ]);
+    expect(res.body.attempts).toEqual([
+      expect.objectContaining({ id: studentSubmissionId, attemptNumber: 1 }),
+    ]);
+
+    await ta
+      .get(`/api/grading-runs/submissions/${studentSubmissionId}`)
+      .expect(200);
+    const file = await ta
+      .get(`/api/grading-runs/submissions/${studentSubmissionId}/file`)
+      .expect(200);
+    expect(file.headers['content-type']).toContain('application/zip');
+
+    await otherTeacher
+      .get(`/api/grading-runs/submissions/${studentSubmissionId}`)
+      .expect(404);
+    await otherTeacher
+      .get(`/api/grading-runs/submissions/${studentSubmissionId}/file`)
+      .expect(404);
+    await student
+      .get(`/api/grading-runs/submissions/${studentSubmissionId}`)
+      .expect(403);
+  });
+
   /** The teacher's own submission from earlier, which stays queued (no worker runs here). */
   const staffSubmissionId = async () =>
     (
