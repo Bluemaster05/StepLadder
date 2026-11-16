@@ -104,7 +104,9 @@ export function AppShell({
     : userCourses.some((c) => c.role === "ta")
     ? "/ta/grading-runs"
     : null;
-  const isGradingRuns = pathname.includes("/grading-runs");
+  // A submission's page shows its runs, so it sits under grading runs
+  const submissionIdMatch = pathname.match(/^\/(?:teacher|ta)\/submissions\/(\d+)/);
+  const isGradingRuns = pathname.includes("/grading-runs") || submissionIdMatch !== null;
   // Grader configs are for teachers (and platform admins) only
   const graderConfigsHref = isTeacherUser ? "/teacher/grader-configs" : null;
   const isGraderConfigs = pathname.startsWith("/teacher/grader-configs");
@@ -346,13 +348,15 @@ export function AppShell({
                     </>
                   )
                 ) : isGradingRuns && gradingRunsHref ? (
-                  runIdMatch ? (
+                  runIdMatch || submissionIdMatch ? (
                     <>
                       <Link href={gradingRunsHref} className={styles.breadcrumbLink}>
                         Grading runs
                       </Link>
                       <span className={styles.breadcrumbSeparator}>/</span>
-                      <span className={styles.breadcrumbCurrent}>Run #{runIdMatch[1]}</span>
+                      <span className={styles.breadcrumbCurrent}>
+                        {runIdMatch ? `Run #${runIdMatch[1]}` : `Submission #${submissionIdMatch?.[1]}`}
+                      </span>
                     </>
                   ) : (
                     <span className={styles.breadcrumbCurrent}>Grading runs</span>

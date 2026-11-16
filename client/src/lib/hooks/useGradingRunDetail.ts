@@ -102,8 +102,10 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
     gradingPageHref: run
       ? `/${role}/courses/${run.courseId}/assignments/${run.assignmentId}/grading/${run.stepId}`
       : null,
+    submissionHref: run ? `/${role}/submissions/${run.submissionId}` : null,
     backLinks: run
       ? [
+          { href: `/${role}/submissions/${run.submissionId}`, label: `Submission #${run.submissionId}` },
           {
             href: `/${role}/courses/${run.courseId}/assignments/${run.assignmentId}/grading-runs`,
             label: `${run.assignmentTitle} runs`,

@@ -1,0 +1,323 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import type { SubmissionDetailDto } from '@/lib/api/grading-runs.api';
+import { formatDuration, useNow } from '@/app/components/grading-status';
+import { RunStatusPill } from './RunStatusPill';
+import { RunDownloads } from './RunDownloads';
+import { useFrameThemeStyle } from './useFrameThemeStyle';
+import { isFileSubmissionType } from '@/lib/submissionFiles';
+import {
+  RUN_STATUS_LABELS,
+  RUN_TRIGGER_LABELS,
+  formatDateTime,
+  formatRelativeTime,
+  formatScore,
+  isRunActive,
+  liveRunTimings,
+  runLocationLabel,
+} from './types';
+import styles from './grading-runs.module.css';
+
+export interface SubmissionDetailViewProps {
+  submission: SubmissionDetailDto | null;
+  loading: boolean;
+  error: string | null;
+  backLinks: { href: string; label: string }[];
+  runHref: (runId: number) => string;
+  submissionHref: (submissionId: number) => string;
+  gradingPageHref: string | null;
+  canRerun: boolean;
+  onRerun: () => void;
+  isRerunning: boolean;
+  rerunError: string | null;
+  submissionFileUrl: string | null;
+}
+
+/** One submission: its result, what was submitted, every grading run, and the student's other attempts. */
+export function SubmissionDetailView({
+  submission,
+  loading,
+  error,
+  backLinks,
+  runHref,
+  submissionHref,
+  gradingPageHref,
+  canRerun,
+  onRerun,
+  isRerunning,
+  rerunError,
+  submissionFileUrl,
+}: SubmissionDetailViewProps) {
+  const ticking =
+    submission !== null &&
+    (isRunActive(submission.status) || submission.runs.some((run) => isRunActive(run.status)));
+  const now = useNow(ticking);
+  const frameStyle = useFrameThemeStyle();
+  // UI-only: re-running a graded submission replaces its grade, so it asks first
+  const [confirmingRerun, setConfirmingRerun] = useState(false);
+
+  const header =
+    backLinks.length > 0 ? (
+      <div className={styles.downloadButtons}>
+        {backLinks.map((link) => (
+          <Link key={link.href} href={link.href} className={styles.backLink}>
+            <span aria-hidden="true">←</span> {link.label}
+          </Link>
+        ))}
+      </div>
+    ) : null;
+
+  if (!submission) {
+    return (
+      <div className={styles.container}>
+        {header}
+        {loading ? (
+          <div className={styles.loadingState}>Loading submission...</div>
+        ) : (
+          <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
+            {error ?? 'This submission could not be found.'}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const score = formatScore(submission.grade, submission.stepPoints);
+
+  return (
+    <div className={styles.container}>
+      {header}
+
+      <div className={styles.titleWrapper}>
+        <div className={styles.titleRow}>
+          <h1 className={styles.title}>Submission #{submission.id}</h1>
+          <div className={styles.titleLine} aria-hidden="true" />
+        </div>
+        <p className={styles.subtitle}>{runLocationLabel(submission)}</p>
+      </div>
+
+      <div className={styles.detailHeader}>
+        <RunStatusPill status={submission.status} />
+        <span>
+          {submission.studentName
+            ? `${submission.studentName} (${submission.studentEmail})`
+            : submission.studentEmail}
+          {submission.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
+        </span>
+        <span className={`${styles.notice} ${styles.noMargin}`}>
+          Attempt {submission.attemptNumber} of {submission.attempts.length} · submitted{' '}
+          {formatDateTime(submission.submittedAt)}
+        </span>
+        <div className={styles.detailActions}>
+          {canRerun &&
+            (confirmingRerun ? (
+              <>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonPrimary}`}
+                  onClick={() => {
+                    setConfirmingRerun(false);
+                    onRerun();
+                  }}
+                >
+                  Re-run and replace the grade
+                </button>
+                <button type="button" className={styles.button} onClick={() => setConfirmingRerun(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonPrimary}`}
+                onClick={submission.status === 'GRADED' ? () => setConfirmingRerun(true) : onRerun}
+                disabled={isRerunning}
+                title="Grade this submission again with the step's current grader. The student's attempts are not used up."
+              >
+                {isRerunning ? 'Re-queuing...' : 'Re-run grading'}
+              </button>
+            ))}
+          {gradingPageHref && (
+            <Link href={gradingPageHref} className={styles.button}>
+              Open grading page
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {rerunError && (
+        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
+          {rerunError}
+        </div>
+      )}
+      {error && (
+        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
+          {error}
+        </div>
+      )}
+
+      <div className={styles.detailLayout}>
+        <div className={styles.detailMain}>
+          <section className={styles.panel} aria-labelledby="runs-title">
+            <h2 id="runs-title" className={styles.sectionTitle}>
+              Grading runs
+            </h2>
+            {submission.runs.length === 0 ? (
+              <p className={`${styles.notice} ${styles.noMargin}`}>
+                {submission.isAutograded
+                  ? 'This submission has not been run through the grader.'
+                  : 'This step is graded by hand, so the submission has no grading runs.'}
+              </p>
+            ) : (
+              <div className={styles.tableWrapper}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Run</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Queued</th>
+                      <th scope="col">Wait</th>
+                      <th scope="col">Grading time</th>
+                      <th scope="col">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {submission.runs.map((run) => {
+                      const timings = liveRunTimings(run, now);
+                      const runScore = formatScore(run.finalScore, run.stepPoints);
+                      return (
+                        <tr key={run.id}>
+                          <td data-label="Run">
+                            <Link href={runHref(run.id)} className={styles.rowLink}>
+                              <span className={styles.cellMain}>Run {run.runNumber}</span>
+                            </Link>
+                            <span className={styles.cellSub}>
+                              #{run.id} · {RUN_TRIGGER_LABELS[run.trigger]}
+                            </span>
+                          </td>
+                          <td data-label="Status">
+                            <RunStatusPill status={run.status} />
+                          </td>
+                          <td data-label="Queued">
+                            <span className={styles.cellMain}>{formatRelativeTime(run.queuedAt, now)}</span>
+                            <span className={styles.cellSub}>{formatDateTime(run.queuedAt)}</span>
+                          </td>
+                          <td data-label="Wait">{formatDuration(timings.queueWaitMs)}</td>
+                          <td data-label="Grading time">
+                            {timings.durationMs === null ? '–' : formatDuration(timings.durationMs)}
+                          </td>
+                          <td data-label="Result">
+                            {run.status === 'ERROR' ? (
+                              <span className={styles.cellError}>{run.errorReason ?? 'Failed'}</span>
+                            ) : runScore ? (
+                              <span>{runScore}</span>
+                            ) : (
+                              <span className={styles.cellSub}>–</span>
+                            )}
+                            {run.graderChanged && <span className={styles.cellSub}>older grader</span>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          {submission.feedbackHtml && (
+            <section className={styles.panel} aria-labelledby="feedback-title">
+              <h2 id="feedback-title" className={styles.sectionTitle}>
+                Feedback the student sees
+              </h2>
+              {/* Feedback can come from a grader, so it's untrusted: an empty sandbox blocks scripts */}
+              <iframe
+                className={styles.feedbackFrame}
+                sandbox=""
+                srcDoc={`${frameStyle}${submission.feedbackHtml}`}
+                title="Feedback preview"
+              />
+              <details>
+                <summary className={styles.notice}>HTML source</summary>
+                <pre className={styles.logPre}>{submission.feedbackHtml}</pre>
+              </details>
+            </section>
+          )}
+        </div>
+
+        <aside className={styles.detailRail}>
+          <section className={styles.panel} aria-labelledby="result-title">
+            <h2 id="result-title" className={styles.sectionTitle}>
+              Result
+            </h2>
+            <dl className={styles.facts}>
+              <dt>Status</dt>
+              <dd>{RUN_STATUS_LABELS[submission.status]}</dd>
+              {submission.gradingError && (
+                <>
+                  <dt>Reason</dt>
+                  <dd className={styles.errorText}>{submission.gradingError}</dd>
+                </>
+              )}
+              <dt>Grade</dt>
+              <dd>{score ?? '–'}</dd>
+              <dt>Graded by</dt>
+              <dd>
+                {submission.gradedByName || submission.gradedByEmail
+                  ? submission.gradedByName || submission.gradedByEmail
+                  : submission.isAutograded
+                    ? 'Autograder'
+                    : '–'}
+              </dd>
+            </dl>
+          </section>
+          <section className={styles.panel} aria-labelledby="files-title">
+            <h2 id="files-title" className={styles.sectionTitle}>
+              Submitted
+            </h2>
+            {submission.submissionText !== null ? (
+              <pre className={styles.logPre}>{submission.submissionText || '(empty)'}</pre>
+            ) : isFileSubmissionType(submission.submissionType) ? (
+              <RunDownloads
+                submissionUrl={submissionFileUrl}
+                graderUrl={null}
+                graderUnavailableReason={null}
+              />
+            ) : (
+              <p className={`${styles.notice} ${styles.noMargin}`}>
+                This step doesn&apos;t take any files or text.
+              </p>
+            )}
+          </section>
+          <section className={styles.panel} aria-labelledby="attempts-title">
+            <h2 id="attempts-title" className={styles.sectionTitle}>
+              Attempts on this step
+            </h2>
+            <ul className={styles.siblingList}>
+              {submission.attempts.map((attempt) => (
+                <li
+                  key={attempt.id}
+                  className={`${styles.siblingItem} ${attempt.id === submission.id ? styles.siblingCurrent : ''}`}
+                >
+                  <RunStatusPill status={attempt.status} />
+                  {attempt.id === submission.id ? (
+                    <span>Attempt {attempt.attemptNumber} (this one)</span>
+                  ) : (
+                    <Link href={submissionHref(attempt.id)} className={`${styles.backLink} ${styles.noMargin}`}>
+                      Attempt {attempt.attemptNumber}
+                    </Link>
+                  )}
+                  <span className={`${styles.cellSub} ${styles.noMargin}`}>
+                    {formatScore(attempt.grade, submission.stepPoints) ?? 'No grade'} ·{' '}
+                    {formatDateTime(attempt.submittedAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

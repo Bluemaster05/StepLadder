@@ -15,6 +15,8 @@ type ActivityStatus = components['schemas']['ActivityStatusEnum'];
 type ActivitySummaryDto = components['schemas']['ActivitySummaryDto'];
 type ActivityEntryDto = components['schemas']['ActivityEntryDto'];
 type WorkspaceChangeDto = components['schemas']['WorkspaceChangeDto'];
+type SubmissionDetailDto = components['schemas']['SubmissionDetailDto'];
+type SubmissionAttemptDto = components['schemas']['SubmissionAttemptDto'];
 
 type GradingRunsListQuery = NonNullable<
   operations['GradingRunsController_list']['parameters']['query']
@@ -39,6 +41,8 @@ export type {
   ActivitySummaryDto,
   ActivityEntryDto,
   WorkspaceChangeDto,
+  SubmissionDetailDto,
+  SubmissionAttemptDto,
   GradingRunsListQuery,
   GradingRunsFilterQuery,
   GradingRunsScopeQuery,
@@ -90,6 +94,17 @@ export async function getGradingRun(id: number): Promise<ApiResponse<GradingRunD
   return { success: true, data, error: null };
 }
 
+/** One submission with all of its grading runs and the student's other attempts on the step. */
+export async function getSubmissionDetail(
+  submissionId: number
+): Promise<ApiResponse<SubmissionDetailDto>> {
+  const { data, error } = await client.GET('/api/grading-runs/submissions/{submissionId}', {
+    params: { path: { submissionId } },
+  });
+  if (error || !data) return failure(error, 'Failed to load the submission');
+  return { success: true, data, error: null };
+}
+
 /** Grade each student's latest submission on a step again with its current grader. */
 export async function rerunLatest(stepId: number): Promise<ApiResponse<RerunLatestResponseDto>> {
   const { data, error } = await client.POST('/api/grading-runs/rerun-latest', {
@@ -111,4 +126,9 @@ export async function rerunGradingRun(id: number): Promise<ApiResponse<number>> 
 /** Link that downloads a file a run used. The browser sends the session cookie. */
 export function gradingRunFileUrl(id: number, file: 'submission' | 'grader' | 'activity'): string {
   return apiUrl(`/api/grading-runs/${id}/files/${file}`);
+}
+
+/** Link that downloads a submission's uploaded zip. */
+export function submissionUploadFileUrl(submissionId: number): string {
+  return apiUrl(`/api/grading-runs/submissions/${submissionId}/file`);
 }

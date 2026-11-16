@@ -654,6 +654,215 @@ describe('GradingRunsService', () => {
     });
   });
 
+  describe('submissionDetail', () => {
+    const submissionRow = (overrides: Record<string, unknown> = {}) => ({
+      id: 30,
+      student_id: 7,
+      student_email: 'jane.doe+cs@test.local',
+      student_name: 'Jane Doe',
+      course_id: 1,
+      course_title: 'CS',
+      assignment_id: 2,
+      assignment_title: 'HW1',
+      step_id: 3,
+      step_order: 1,
+      step_points: 10,
+      is_staff_submission: false,
+      ...overrides,
+    });
+
+    const makeSubmission = (
+      type: SubmissionTypeEnum,
+      overrides: Partial<Submission> = {},
+      gradingType = GradingTypeEnum.AUTOGRADE,
+    ): Submission =>
+      Object.assign(new Submission(), {
+        id: 30,
+        status: GradingStatusEnum.GRADED,
+        grade: 8,
+        feedback_html: '<p>Nice</p>',
+        content: '30_7_1.zip',
+        createdAt: new Date('2026-09-30T11:59:00.000Z'),
+        solution: {
+          id: 4,
+          step: {
+            submissionType: { type },
+            gradingType: { type: gradingType },
+          },
+        },
+        ...overrides,
+      });
+
+    const attempt = (id: number, status = GradingStatusEnum.GRADED) =>
+      Object.assign(new Submission(), {
+        id,
+        status,
+        grade: null,
+        createdAt: new Date('2026-09-30T11:00:00.000Z'),
+      });
+
+    it('404s a submission the user cannot see, without loading it', async () => {
+      await expect(service.submissionDetail(teacher, 30)).rejects.toThrow(
+        new NotFoundException('Submission with id 30 not found'),
+      );
+      expect(executed(0).sql).toContain('from "submission" s');
+      expect(executed(0).params).toEqual([5, 5, 'TEACHING_ASSISTANT', 30]);
+      expect(em.findOneOrFail).not.toHaveBeenCalled();
+    });
+
+    it('forbids students who TA nothing', async () => {
+      em.execute.mockResolvedValueOnce([{ n: 0 }]);
+      await expect(service.submissionDetail(ta, 30)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('returns the submission with its runs, newest first, and every attempt', async () => {
+      em.execute
+        .mockResolvedValueOnce([submissionRow()])
+        .mockResolvedValueOnce([
+          makeRow({ id: 11, run_number: 2 }),
+          makeRow({ id: 10, run_number: 1, status: 'ERROR' }),
+        ]);
+      em.findOneOrFail.mockResolvedValue(
+        makeSubmission(SubmissionTypeEnum.FileUpload, {
+          gradedBy: Object.assign(new User(), {
+            email: 'ta@test.local',
+            firstName: 'Tess',
+            lastName: 'Ay',
+          }),
+        }),
+      );
+      em.find.mockResolvedValue([
+        attempt(29, GradingStatusEnum.ERROR),
+        attempt(30),
+        attempt(31),
+      ]);
+
+      const result = await service.submissionDetail(teacher, 30);
+
+      expect(executed(1).sql).toContain('order by r."run_number" desc');
+      expect(executed(1).params).toEqual([30]);
+      expect(em.find).toHaveBeenCalledWith(
+        Submission,
+        { solution: 4 },
+        expect.objectContaining({ orderBy: { id: 'asc' } }),
+      );
+      expect(access).toHaveBeenCalledWith(
+        path.join(getSubmissionsDir(), '30_7_1.zip'),
+      );
+      expect(result).toMatchObject({
+        id: 30,
+        attemptNumber: 2,
+        status: GradingStatusEnum.GRADED,
+        grade: 8,
+        gradingError: null,
+        submittedAt: '2026-09-30T11:59:00.000Z',
+        gradedByEmail: 'ta@test.local',
+        gradedByName: 'Tess Ay',
+        feedbackHtml: '<p>Nice</p>',
+        isAutograded: true,
+        submissionType: SubmissionTypeEnum.FileUpload,
+        submissionText: null,
+        submissionFileAvailable: true,
+        canRerun: true,
+        studentName: 'Jane Doe',
+        courseTitle: 'CS',
+        stepPoints: 10,
+      });
+      expect(result.runs.map((r) => [r.id, r.runNumber])).toEqual([
+        [11, 2],
+        [10, 1],
+      ]);
+      expect(result.runs[1]).toMatchObject({
+        status: 'ERROR',
+        submissionId: 30,
+      });
+      expect(result.attempts).toEqual([
+        {
+          id: 29,
+          attemptNumber: 1,
+          status: GradingStatusEnum.ERROR,
+          grade: null,
+          submittedAt: '2026-09-30T11:00:00.000Z',
+        },
+        expect.objectContaining({ id: 30, attemptNumber: 2 }),
+        expect.objectContaining({ id: 31, attemptNumber: 3 }),
+      ]);
+    });
+
+    it('shows a checked-off text answer with no runs, and no rerun', async () => {
+      em.execute
+        .mockResolvedValueOnce([submissionRow()])
+        .mockResolvedValueOnce([]);
+      em.findOneOrFail.mockResolvedValue(
+        makeSubmission(
+          SubmissionTypeEnum.PlainText,
+          { content: 'my answer', feedback_html: '', grade: undefined },
+          GradingTypeEnum.CHECKOFF,
+        ),
+      );
+      em.find.mockResolvedValue([attempt(30)]);
+
+      const result = await service.submissionDetail(teacher, 30);
+      expect(result).toMatchObject({
+        attemptNumber: 1,
+        grade: null,
+        feedbackHtml: null,
+        gradedByName: null,
+        isAutograded: false,
+        submissionText: 'my answer',
+        submissionFileAvailable: false,
+        canRerun: false,
+        runs: [],
+      });
+      expect(access).not.toHaveBeenCalled();
+    });
+
+    it('offers no rerun while the submission is being graded', async () => {
+      em.execute
+        .mockResolvedValueOnce([submissionRow()])
+        .mockResolvedValueOnce([makeRow({ status: 'RUNNING' })]);
+      em.findOneOrFail.mockResolvedValue(
+        makeSubmission(SubmissionTypeEnum.None, {
+          status: GradingStatusEnum.RUNNING,
+        }),
+      );
+      em.find.mockResolvedValue([attempt(30)]);
+      expect((await service.submissionDetail(teacher, 30)).canRerun).toBe(
+        false,
+      );
+    });
+  });
+
+  describe('submissionUploadFile', () => {
+    it('returns the zip of a visible submission', async () => {
+      em.execute.mockResolvedValueOnce([
+        { id: 30, student_email: 'jane.doe+cs@test.local' },
+      ]);
+      em.findOneOrFail.mockResolvedValue(
+        Object.assign(new Submission(), {
+          id: 30,
+          content: '30_7_1.zip',
+          solution: {
+            step: { submissionType: { type: SubmissionTypeEnum.FileUpload } },
+          },
+        }),
+      );
+      await expect(service.submissionUploadFile(teacher, 30)).resolves.toEqual({
+        filePath: path.join(getSubmissionsDir(), '30_7_1.zip'),
+        downloadName: 'submission-30-jane.doe_cs.zip',
+        mimeType: 'application/zip',
+      });
+    });
+
+    it('404s a submission the user cannot see', async () => {
+      await expect(service.submissionUploadFile(teacher, 30)).rejects.toThrow(
+        new NotFoundException('Submission with id 30 not found'),
+      );
+    });
+  });
+
   describe('submissionFile', () => {
     const mockSubmission = (type: SubmissionTypeEnum, content?: string) =>
       em.findOneOrFail.mockResolvedValue(
