@@ -8,6 +8,7 @@ type CreateGraderConfigDto = components['schemas']['CreateGraderConfigDto'];
 type UpdateGraderConfigDto = components['schemas']['UpdateGraderConfigDto'];
 type GraderConfigUsageStepDto = components['schemas']['GraderConfigUsageStepDto'];
 type GraderLimitsDto = components['schemas']['GraderLimitsDto'];
+type GraderImageDto = components['schemas']['GraderImageDto'];
 type UpdateGraderLimitsDto = components['schemas']['UpdateGraderLimitsDto'];
 type NetworkAccess = components['schemas']['NetworkAccessEnum'];
 
@@ -17,6 +18,7 @@ export type {
   UpdateGraderConfigDto,
   GraderConfigUsageStepDto,
   GraderLimitsDto,
+  GraderImageDto,
   UpdateGraderLimitsDto,
   NetworkAccess,
 };

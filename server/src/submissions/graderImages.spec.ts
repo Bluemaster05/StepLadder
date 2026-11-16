@@ -10,13 +10,16 @@ import {
   type PlatformImage,
 } from './graderImages';
 import { stub } from '../test-utils/stub';
+import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderImageCatalog';
 
 type ProgressDone = (err: Error | null, output: unknown[]) => void;
 
 describe('platformImageFor', () => {
   it('tags the image by name and a hash of its Dockerfile', () => {
     const image = platformImageFor('node:20-bullseye');
-    expect(image.tag).toMatch(/^stepladder-grader-node-20-bullseye:[0-9a-f]{12}$/);
+    expect(image.tag).toMatch(
+      /^stepladder-grader-node-20-bullseye:[0-9a-f]{12}$/,
+    );
     expect(image.dockerfile).toContain('FROM node:20-bullseye');
     expect(image.dockerfile).toContain('strace');
   });
@@ -26,11 +29,53 @@ describe('platformImageFor', () => {
       platformImageFor('node:20-bullseye').tag,
     );
   });
+
+  it('keeps the node:20-bullseye tag, so existing setup images still find their parent', () => {
+    expect(platformImageFor('node:20-bullseye').tag).toBe(
+      'stepladder-grader-node-20-bullseye:e2970fadaa2e',
+    );
+  });
+
+  it.each(APPROVED_GRADER_IMAGES)(
+    'builds %s from its public image and adds strace',
+    (image) => {
+      const { tag, dockerfile } = platformImageFor(image);
+      expect(dockerfile.startsWith(`FROM ${image}\n`)).toBe(true);
+      expect(dockerfile).toMatch(/apt-get install .*\bstrace\b/);
+      expect(tag).toMatch(/^stepladder-grader-[a-z0-9-]+:[0-9a-f]{12}$/);
+    },
+  );
+
+  it('gives every approved image its own tag', () => {
+    const tags = APPROVED_GRADER_IMAGES.map(
+      (image) => platformImageFor(image).tag,
+    );
+    expect(new Set(tags).size).toBe(tags.length);
+  });
+
+  it('adds python3 and a uid 1000 node user where the base image lacks them', () => {
+    const ubuntu = platformImageFor('ubuntu:24.04').dockerfile;
+    expect(ubuntu).toMatch(/apt-get install .*\bpython3\b/);
+    // Ubuntu's own uid 1000 user goes first, so node can take that uid
+    expect(ubuntu.indexOf('userdel --remove ubuntu')).toBeGreaterThan(-1);
+    expect(ubuntu.indexOf('userdel --remove ubuntu')).toBeLessThan(
+      ubuntu.indexOf('useradd --uid 1000'),
+    );
+    expect(platformImageFor('python:3.12-slim-trixie').dockerfile).toContain(
+      'useradd --uid 1000 --gid node',
+    );
+    // The Node images already have the node user
+    expect(platformImageFor('node:24-trixie').dockerfile).not.toContain(
+      'useradd',
+    );
+  });
 });
 
 describe('isApprovedGraderImage', () => {
   it('accepts approved images only', () => {
     expect(isApprovedGraderImage('node:20-bullseye')).toBe(true);
+    expect(isApprovedGraderImage('ubuntu:24.04')).toBe(true);
+    expect(isApprovedGraderImage('ubuntu:latest')).toBe(false);
     expect(isApprovedGraderImage('evil/image:latest')).toBe(false);
   });
 });

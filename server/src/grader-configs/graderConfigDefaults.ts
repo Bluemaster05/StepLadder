@@ -1,11 +1,12 @@
 import { NetworkAccessEnum } from './enums/networkAccess.enum';
+import { DEFAULT_GRADER_IMAGE } from './graderImageCatalog';
 
-/**
- * Images a grader config may use. Other languages can be added here later; each image
- * needs python3 and coreutils (sleep, timeout, head), which grading uses to unpack the
- * zips and run the grader inside the container.
- */
-export const APPROVED_GRADER_IMAGES = ['node:20-bullseye'] as const;
+export {
+  APPROVED_GRADER_IMAGES,
+  DEFAULT_GRADER_IMAGE,
+  GRADER_IMAGE_CATALOG,
+  type ApprovedGraderImage,
+} from './graderImageCatalog';
 
 /**
  * The app-wide default config's initial values: exactly how grading worked before
@@ -15,7 +16,7 @@ export const BUILT_IN_GRADER_CONFIG = {
   name: 'App default',
   description:
     'Used by every autograded step that does not choose its own config.',
-  image: APPROVED_GRADER_IMAGES[0],
+  image: DEFAULT_GRADER_IMAGE,
   networkAccess: NetworkAccessEnum.NONE,
   timeoutSeconds: 200,
   memoryMb: 512,

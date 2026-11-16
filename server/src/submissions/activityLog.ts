@@ -56,6 +56,12 @@ export const SECURITY_CALLS = [
 ];
 const FILE_OPEN_CALLS = ['open', 'openat', 'openat2', 'creat'];
 
+/**
+ * Traced runs start the command through this (see dropToGraderUser); its own exec, the
+ * log's first program, is the platform's and is left out of the summary.
+ */
+export const GRADER_LAUNCHER = '/usr/bin/setpriv';
+
 /** The strace -e trace= value for a run. */
 export function traceSet(recordFileOpens: boolean): string {
   return [
@@ -332,6 +338,7 @@ export class ActivityLogParser {
   };
   // Calls split across lines by another process's output: pid -> call name and first half
   private readonly pending = new Map<string, { call: string; args: string }>();
+  private sawProgram = false;
 
   addLine(line: string): void {
     const match = CALL_LINE.exec(line);
@@ -368,7 +375,12 @@ export class ActivityLogParser {
     const result = resultOf(rest);
     // Failed execs are mostly a shell trying each folder on PATH; only launches count
     if (category === 'programs' && result !== '0') return;
-    this.counters[category].add(detailOf(call, category, rest), result);
+    const detail = detailOf(call, category, rest);
+    if (category === 'programs' && !this.sawProgram) {
+      this.sawProgram = true;
+      if (detail === GRADER_LAUNCHER) return;
+    }
+    this.counters[category].add(detail, result);
   }
 
   summary(

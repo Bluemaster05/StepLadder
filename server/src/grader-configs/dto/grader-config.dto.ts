@@ -241,6 +241,31 @@ export class GraderConfigUsageStepDto {
   @ApiProperty() courseTitle!: string;
 }
 
+/** An approved grader image and what it comes with. */
+export class GraderImageDto {
+  @ApiProperty({ example: 'python:3.12-slim-bookworm' })
+  image!: string;
+
+  @ApiProperty({ example: 'Python 3.12' })
+  name!: string;
+
+  @ApiProperty({
+    description: 'The main runtime and operating system',
+    example: 'Python 3.12 on Debian 12 (slim)',
+  })
+  environment!: string;
+
+  @ApiProperty()
+  description!: string;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Tools available without a setup command',
+    example: ['Python 3.12', 'pip'],
+  })
+  included!: string[];
+}
+
 export class GraderLimitsDto {
   @ApiProperty({ description: 'Most seconds a grader config may allow' })
   maxGraderTimeoutSeconds!: number;
@@ -267,6 +292,13 @@ export class GraderLimitsDto {
 
   @ApiProperty({ type: [String] })
   approvedImages!: string[];
+
+  @ApiProperty({
+    type: () => [GraderImageDto],
+    description:
+      'The approved images with what each one includes, in display order',
+  })
+  images!: GraderImageDto[];
 }
 
 export class UpdateGraderLimitsDto {

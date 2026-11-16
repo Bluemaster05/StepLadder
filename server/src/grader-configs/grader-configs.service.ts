@@ -17,7 +17,10 @@ import {
   normalizeWorkspacePath,
   validateGraderConfigPaths,
 } from './graderConfigStore';
-import { APPROVED_GRADER_IMAGES } from './graderConfigDefaults';
+import {
+  APPROVED_GRADER_IMAGES,
+  GRADER_IMAGE_CATALOG,
+} from './graderConfigDefaults';
 import {
   CreateGraderConfigDto,
   GRADER_CONFIG_EXPORT_FORMAT,
@@ -408,6 +411,10 @@ export class GraderConfigsService {
       maxBuildMemoryMb: settings.maxBuildMemoryMb,
       maxImageMb: settings.maxImageMb,
       approvedImages: [...APPROVED_GRADER_IMAGES],
+      images: GRADER_IMAGE_CATALOG.map((entry) => ({
+        ...entry,
+        included: [...entry.included],
+      })),
     };
   }
 

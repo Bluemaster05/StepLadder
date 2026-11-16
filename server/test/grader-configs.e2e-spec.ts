@@ -285,6 +285,14 @@ describe('GraderConfigsController (e2e)', () => {
         image: 'python:3.12',
       })
     ).expect(400);
+    const ubuntu = await (
+      await send(teacher, 'post', '/api/grader-configs', {
+        ...validConfig,
+        name: 'Ubuntu config',
+        image: 'ubuntu:24.04',
+      })
+    ).expect(201);
+    expect(ubuntu.body.image).toBe('ubuntu:24.04');
     await (
       await send(teacher, 'post', '/api/grader-configs', {
         ...validConfig,
@@ -353,7 +361,16 @@ describe('GraderConfigsController (e2e)', () => {
     ).expect(200);
     expect(res.body).toMatchObject({
       maxGraderMemoryMb: 256,
-      approvedImages: ['node:20-bullseye'],
+      approvedImages: expect.arrayContaining([
+        'node:20-bullseye',
+        'ubuntu:24.04',
+      ]),
+    });
+    expect(res.body.images[0]).toMatchObject({
+      image: 'node:20-bullseye',
+      name: expect.any(String),
+      environment: expect.any(String),
+      included: expect.arrayContaining(['Node.js 20']),
     });
 
     const tooBig = await (

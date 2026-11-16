@@ -61,10 +61,13 @@ $ yarn run start:worker:prod
 Without a worker running, submissions stay `QUEUED` until one starts. Both processes read and
 write uploads under `STORAGE_DIR` (default `./storage`), so point them at the same folder.
 
-Graders run in a platform image (`node:20-bullseye` plus `strace`, defined in
-`src/submissions/graderImages.ts`). The worker builds it on startup if it's missing, which takes
-about a minute and needs internet access the first time; changing the Dockerfile there makes
-the next run build a new image. Saved activity logs (for grader configs with the activity log
+Graders run in a platform image: an approved public image (Node.js, Python, Java, .NET, C/C++
+or a minimal Ubuntu, listed with their details in `src/grader-configs/graderImageCatalog.ts`)
+plus what grading needs (`python3`, `strace` and a `node` user with uid 1000), defined in
+`src/submissions/graderImages.ts`. The worker builds any missing ones on startup, which needs
+internet access and several GB of downloads the first time; changing a Dockerfile there makes
+the next run build a new image. To check every image can really grade, run
+`GRADER_IMAGE_SMOKE=1 yarn vitest run src/submissions/graderImages.docker.spec.ts` (needs Docker). Saved activity logs (for grader configs with the activity log
 on) are kept under `STORAGE_DIR/activity-logs` and deleted with their runs.
 
 ## Create staff accounts

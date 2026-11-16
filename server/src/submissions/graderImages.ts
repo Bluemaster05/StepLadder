@@ -3,23 +3,75 @@ import { createHash } from 'crypto';
 import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderConfigDefaults';
+import {
+  APPROVED_GRADER_IMAGES,
+  type ApprovedGraderImage,
+} from '../grader-configs/graderImageCatalog';
 
-export type ApprovedGraderImage = (typeof APPROVED_GRADER_IMAGES)[number];
+export type { ApprovedGraderImage };
+
+/** Install packages with apt, leaving no package lists behind. */
+function aptInstall(packages: string[]): string[] {
+  return [
+    'RUN apt-get update \\',
+    ` && apt-get install -y --no-install-recommends ${packages.join(' ')} \\`,
+    ' && rm -rf /var/lib/apt/lists/*',
+  ];
+}
+
+/** Add the grader user: `node`, uid/gid 1000, which the run and strace -u expect. */
+const ADD_NODE_USER = [
+  'RUN groupadd --gid 1000 node \\',
+  ' && useradd --uid 1000 --gid node --shell /bin/bash --create-home node',
+];
 
 /**
- * What each approved image actually runs as: the public image plus the tools grading needs
- * (strace, for the activity log). Configs keep saving the public name; runs use the built
- * platform image.
+ * Ubuntu 23.04+ images ship an `ubuntu` user holding uid 1000; remove it so the grader
+ * user can have that uid.
+ */
+const REPLACE_UBUNTU_USER = [
+  'RUN if id ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi',
+  ...ADD_NODE_USER,
+];
+
+function dockerfile(from: string, ...steps: string[][]): string {
+  return [`FROM ${from}`, ...steps.flat(), ''].join('\n');
+}
+
+/**
+ * What each approved image actually runs as: the public image plus what grading needs
+ * (python3, coreutils, strace and a `node` user with uid 1000; see graderImageCatalog).
+ * Configs keep saving the public name; runs use the built platform image.
  */
 const DOCKERFILES: Record<ApprovedGraderImage, string> = {
-  'node:20-bullseye': [
-    'FROM node:20-bullseye',
-    'RUN apt-get update \\',
-    ' && apt-get install -y --no-install-recommends strace \\',
-    ' && rm -rf /var/lib/apt/lists/*',
-    '',
-  ].join('\n'),
+  'node:20-bullseye': dockerfile('node:20-bullseye', aptInstall(['strace'])),
+  'node:24-trixie': dockerfile('node:24-trixie', aptInstall(['strace'])),
+  'python:3.12-slim-trixie': dockerfile(
+    'python:3.12-slim-trixie',
+    aptInstall(['strace']),
+    ADD_NODE_USER,
+  ),
+  'eclipse-temurin:21-jdk-noble': dockerfile(
+    'eclipse-temurin:21-jdk-noble',
+    aptInstall(['python3', 'strace']),
+    REPLACE_UBUNTU_USER,
+  ),
+  'mcr.microsoft.com/dotnet/sdk:10.0-noble': dockerfile(
+    'mcr.microsoft.com/dotnet/sdk:10.0-noble',
+    aptInstall(['python3', 'strace']),
+    ['ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1'],
+    REPLACE_UBUNTU_USER,
+  ),
+  'gcc:14-trixie': dockerfile(
+    'gcc:14-trixie',
+    aptInstall(['python3', 'strace']),
+    ADD_NODE_USER,
+  ),
+  'ubuntu:24.04': dockerfile(
+    'ubuntu:24.04',
+    aptInstall(['python3', 'strace', 'ca-certificates']),
+    REPLACE_UBUNTU_USER,
+  ),
 };
 
 export interface PlatformImage {

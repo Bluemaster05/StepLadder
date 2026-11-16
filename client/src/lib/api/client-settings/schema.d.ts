@@ -2561,6 +2561,26 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        GraderImageDto: {
+            /** @example python:3.12-slim-bookworm */
+            image: string;
+            /** @example Python 3.12 */
+            name: string;
+            /**
+             * @description The main runtime and operating system
+             * @example Python 3.12 on Debian 12 (slim)
+             */
+            environment: string;
+            description: string;
+            /**
+             * @description Tools available without a setup command
+             * @example [
+             *       "Python 3.12",
+             *       "pip"
+             *     ]
+             */
+            included: string[];
+        };
         GraderLimitsDto: {
             /** @description Most seconds a grader config may allow */
             maxGraderTimeoutSeconds: number;
@@ -2575,6 +2595,8 @@ export interface components {
             /** @description Largest image a build may produce, in MB */
             maxImageMb: number;
             approvedImages: string[];
+            /** @description The approved images with what each one includes, in display order */
+            images: components["schemas"]["GraderImageDto"][];
         };
         UpdateGraderLimitsDto: {
             /** @example 600 */

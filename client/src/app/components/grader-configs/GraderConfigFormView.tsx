@@ -11,6 +11,7 @@ import {
   type GraderLimitsDto,
 } from './types';
 import { ImageBuildStatusPill } from '@/app/components/grading-runs/ImageBuildStatusPill';
+import { GraderImagePicker } from './GraderImagePicker';
 import type { GraderConfigBuildsDto, GraderImageBuildSummaryDto } from './types';
 import styles from './grader-configs.module.css';
 
@@ -290,22 +291,12 @@ export function GraderConfigFormView({
               Environment
             </h2>
             <div className={styles.fieldGrid}>
-              <label className={styles.field}>
-                <span className={styles.label}>Image</span>
-                <select
-                  className={styles.select}
-                  value={draft.image}
-                  onChange={(e) => onChange({ image: e.target.value })}
-                  disabled={readOnly}
-                >
-                  {(limits?.approvedImages ?? [draft.image]).map((image) => (
-                    <option key={image} value={image}>
-                      {image}
-                    </option>
-                  ))}
-                </select>
-                <span className={styles.hint}>More images can be added to the approved list later.</span>
-              </label>
+              <GraderImagePicker
+                images={limits?.images ?? null}
+                value={draft.image}
+                onChange={(image) => onChange({ image })}
+                disabled={readOnly}
+              />
               <label className={styles.field}>
                 <span className={styles.label}>Time limit (seconds)</span>
                 <input
