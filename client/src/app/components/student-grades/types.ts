@@ -22,6 +22,10 @@ export interface StudentAssignmentGradeItem {
 export interface StudentGradesViewProps {
   rolePrefix: StudentGradesRolePrefix;
   courseId: number;
+  /** "Web Services"; empty until the course loads */
+  courseTitle?: string;
+  /** "Sequence 465" or the term */
+  courseLabel?: string;
   studentId: number;
   studentName: string;
   studentEmail: string;
@@ -33,8 +37,62 @@ export interface StudentGradesViewProps {
   onToggleStep: (assignmentId: number, stepId: number) => void;
 }
 
+export type AssignmentGradeStatus = 'Completed' | 'In progress' | 'Not started';
+
+export function assignmentGradeStatus(assignment: StudentAssignmentGradeItem): AssignmentGradeStatus {
+  if (assignment.isComplete) return 'Completed';
+  return assignment.completedSteps > 0 || assignment.pointsEarned > 0 ? 'In progress' : 'Not started';
+}
+
+/** Whole percent of a/b, or null when there is nothing to score. */
+export function percentOf(earned: number, total: number): number | null {
+  return total > 0 ? Math.round((earned / total) * 100) : null;
+}
+
+export interface StudentGradesSummary {
+  pointsEarned: number;
+  totalPoints: number;
+  completedSteps: number;
+  totalSteps: number;
+  completed: number;
+  inProgress: number;
+  notStarted: number;
+}
+
+export function summarizeGrades(assignments: StudentAssignmentGradeItem[]): StudentGradesSummary {
+  const summary: StudentGradesSummary = {
+    pointsEarned: 0,
+    totalPoints: 0,
+    completedSteps: 0,
+    totalSteps: 0,
+    completed: 0,
+    inProgress: 0,
+    notStarted: 0,
+  };
+  for (const assignment of assignments) {
+    summary.pointsEarned += assignment.pointsEarned;
+    summary.totalPoints += assignment.totalPoints;
+    summary.completedSteps += assignment.completedSteps;
+    summary.totalSteps += assignment.totalSteps;
+    const status = assignmentGradeStatus(assignment);
+    if (status === 'Completed') summary.completed++;
+    else if (status === 'In progress') summary.inProgress++;
+    else summary.notStarted++;
+  }
+  return summary;
+}
+
 export type {
   GradeOverviewRolePrefix,
   StudentOverviewItem,
   StudentStepProgressItem,
 };
+
+/** "Sequence 465", or the term when there is no sequence number. */
+export function courseGradesLabel(
+  course: { sequence_number?: number | string | null; semester?: string | null; year?: number | null } | null
+): string {
+  if (!course) return '';
+  if (course.sequence_number) return `Sequence ${course.sequence_number}`;
+  return course.semester && course.year ? `${course.semester} ${course.year}` : '';
+}

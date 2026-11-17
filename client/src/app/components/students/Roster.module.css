@@ -1,0 +1,395 @@
+/* Roster pages: one course's members, and everyone across your courses.
+   Layout, hero, cards and panels come from AssignmentPage.module.css; this adds the roster pieces. */
+
+.stats {
+  margin-top: 16px;
+}
+
+/* "+ Add students" in the hero corner */
+.heroButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--surface);
+  cursor: pointer;
+}
+
+.heroButton:hover {
+  opacity: 0.9;
+}
+
+/* Toolbar: search, course select, role chips */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin: 18px 0 14px;
+}
+
+.control {
+  flex: 1 1 200px;
+  max-width: 320px;
+  min-height: 40px;
+  padding: 0 12px;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.control::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.chip:hover {
+  color: var(--text);
+}
+
+.chipActive,
+.chipActive:hover {
+  background: var(--tint);
+  border-color: var(--tint);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.chipCount {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.error {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--color-grading-error);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--color-grading-error);
+}
+
+/* A person row */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  overflow: visible;
+  transition: border-color 0.15s ease;
+}
+
+/* The whole card is a button that opens the person's details */
+.rowButton {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowButton:hover .rowTitle {
+  color: var(--accent);
+}
+
+.rowChevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.rowPending {
+  background: none;
+  border-style: dashed;
+}
+
+.avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--tint);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-tint);
+}
+
+.avatarTa {
+  background: var(--color-role-ta);
+  color: var(--on-primary);
+}
+
+.avatarPending {
+  background: none;
+  border: 1.5px dashed var(--border);
+  color: var(--text-muted);
+}
+
+.rowMain {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rowTitle {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.rowMeta {
+  font-size: 13px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.rowRight {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+/* Role pill: student / TA / pending */
+.role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  background: var(--inset);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.role::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-role-student);
+}
+
+.roleTa::before {
+  background: var(--color-role-ta);
+}
+
+.rolePending {
+  color: var(--text-muted);
+}
+
+.rolePending::before {
+  background: none;
+  border: 1.5px solid var(--text-muted);
+  box-sizing: border-box;
+}
+
+/* Course tags on the all-students page */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  padding: 4px 10px;
+  background: var(--inset);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.tag::before {
+  content: "";
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-role-student);
+}
+
+.tagTa::before {
+  background: var(--color-role-ta);
+}
+
+.tagTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tagRole {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Rail */
+.summaryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.summaryRow:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.summaryLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.summaryValue {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-role-student);
+}
+
+.dotTa {
+  background: var(--color-role-ta);
+}
+
+.dotPending {
+  background: none;
+  border: 1.5px solid var(--text-muted);
+}
+
+/* Share of students vs TAs vs pending */
+.mixBar {
+  display: flex;
+  height: 8px;
+  margin: 4px 0 14px;
+  overflow: hidden;
+  background: var(--inset);
+  border-radius: 999px;
+}
+
+.mixStudents {
+  background: var(--color-role-student);
+}
+
+.mixTas {
+  background: var(--color-role-ta);
+}
+
+.linkList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.railLink {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.railLink:hover {
+  text-decoration: underline;
+}
+
+.courseRow {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.courseRow:first-of-type {
+  border-top: none;
+  padding-top: 4px;
+}
+
+.courseTitle {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.courseTitle:hover {
+  color: var(--accent);
+}
+
+.courseMeta {
+  margin: 2px 0 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 700px) {
+  .control {
+    max-width: none;
+  }
+
+  .tags {
+    justify-content: flex-start;
+    margin-left: 52px;
+  }
+}

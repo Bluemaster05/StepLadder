@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useStudentGrades } from '@/lib/hooks/useStudentGrades';
-import { StudentGradesView } from '@/app/components/student-grades';
+import { StudentGradesView, courseGradesLabel } from '@/app/components/student-grades';
 
 export default function TeacherStudentGradesPage() {
   const params = useParams();
@@ -25,6 +25,8 @@ export default function TeacherStudentGradesPage() {
     <StudentGradesView
       rolePrefix="teacher"
       courseId={courseId}
+      courseTitle={course?.title ?? ''}
+      courseLabel={courseGradesLabel(course)}
       studentId={studentId}
       studentName={studentName}
       studentEmail={studentEmail}

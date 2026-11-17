@@ -1,15 +1,208 @@
-.backLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 13px;
-  color: var(--color-subtext, #a2a2a2);
-  text-decoration: none;
-  margin-bottom: 24px;
-  transition: color 0.15s ease;
+/* Grade overview: one student's work in one course.
+   Layout, hero, cards and panels come from AssignmentPage.module.css; this adds the grade pieces. */
+
+.sectionHead {
+  margin-bottom: 12px;
 }
 
-.backLink:hover {
-  color: var(--color-text, #f8f4f4);
+/* Assignment card header */
+.headerButton {
+  width: 100%;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.metaLine {
+  display: block;
+}
+
+.cardProgress {
+  display: flex;
+  height: 4px;
+  margin-top: 8px;
+  max-width: 260px;
+  overflow: hidden;
+  background: var(--inset);
+  border-radius: 999px;
+}
+
+.cardProgressFill {
+  background: var(--progress-done);
+}
+
+.score {
+  min-width: 64px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 17px;
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.scoreTotal {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Steps inside an open assignment */
+.steps {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 18px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.stepsNote {
+  padding: 14px 0 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.step {
+  border-bottom: 1px solid var(--border);
+}
+
+.stepButton {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  padding: 12px 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stepButton:hover .stepName {
+  color: var(--accent);
+}
+
+.stepOrder {
+  flex-shrink: 0;
+  width: 26px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.stepName {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.stepRight {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.stepAttempts {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.stepScore {
+  min-width: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stepDetail {
+  padding: 0 0 14px 38px;
+}
+
+.stepsFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 12px;
+}
+
+.footerLink {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.footerLink:hover {
+  text-decoration: underline;
+}
+
+/* Rail: the student */
+.person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: var(--tint);
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-tint);
+}
+
+.personName {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.personEmail {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.linkList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.railLink {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.railLink:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 700px) {
+  .steps {
+    padding: 4px 14px 14px;
+  }
+
+  .stepDetail {
+    padding-left: 0;
+  }
+
+  .cardProgress {
+    max-width: none;
+  }
 }

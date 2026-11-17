@@ -1,0 +1,220 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  getCourseInvites,
+  getCourseMembers,
+  getCourses,
+  removeMemberFromCourse,
+  updateMember,
+  type CourseResponseDto,
+} from "@/lib/api/courses.api";
+import type { ApiResponse } from "@/lib/api/types/ApiResponse.type";
+import {
+  AllStudentsView,
+  toStudentMemberItem,
+  type RosterCourse,
+  type RosterEnrollment,
+  type RosterPerson,
+  type RosterViewerRole,
+} from "@/app/components/students";
+
+interface AllStudentsData {
+  people: RosterPerson[];
+  courses: RosterCourse[];
+}
+
+/** Runs one request; a failure leaves just that part of the page empty. */
+async function attempt<T>(load: () => Promise<ApiResponse<T>>): Promise<T | null> {
+  try {
+    const res = await load();
+    return res.success ? res.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Courses the user teaches or TAs, and the route prefix for each. */
+function staffRole(course: CourseResponseDto): RosterViewerRole | null {
+  const role = (course.role ?? "TEACHER").toUpperCase();
+  if (role === "TEACHER") return "teacher";
+  if (role === "TEACHING_ASSISTANT") return "ta";
+  return null;
+}
+
+function courseLabel(course: CourseResponseDto): string {
+  if (course.sequence_number) return `Sequence ${course.sequence_number}`;
+  return course.semester && course.year ? `${course.semester} ${course.year}` : "";
+}
+
+async function loadTeacherStudentsOverviewData(): Promise<AllStudentsData> {
+  const courses = ((await attempt(getCourses)) ?? []).flatMap((course) => {
+    const role = staffRole(course);
+    return role ? [{ course, role }] : [];
+  });
+
+  // Only teachers can see a course's invites
+  const [rosters, inviteLists] = await Promise.all([
+    Promise.all(courses.map(({ course }) => attempt(() => getCourseMembers(course.id)))),
+    Promise.all(
+      courses.map(({ course, role }) =>
+        role === "teacher" ? attempt(() => getCourseInvites(course.id)) : Promise.resolve(null)
+      )
+    ),
+  ]);
+
+  const people = new Map<number, RosterPerson>();
+  courses.forEach(({ course, role }, index) => {
+    for (const member of (rosters[index] ?? []).map(toStudentMemberItem)) {
+      const person = people.get(member.userId) ?? {
+        userId: member.userId,
+        name: member.name,
+        email: member.email,
+        accountRoles: member.accountRoles,
+        accountCreatedAt: member.accountCreatedAt,
+        enrollments: [],
+      };
+      person.enrollments.push({
+        membershipId: member.id,
+        joinedAt: member.joinedAt,
+        courseId: course.id,
+        courseTitle: course.title,
+        viewerRole: role,
+        role: member.role,
+      });
+      people.set(member.userId, person);
+    }
+  });
+
+  return {
+    people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    courses: courses.map(({ course, role }, index) => {
+      const members = rosters[index];
+      const tas = members ? members.filter((m) => m.role === "TEACHING_ASSISTANT").length : null;
+      return {
+        id: course.id,
+        title: course.title,
+        label: courseLabel(course),
+        role,
+        studentCount: members && tas !== null ? members.length - tas : null,
+        taCount: tas,
+        pendingCount: inviteLists[index]?.length ?? null,
+      };
+    }),
+  };
+}
+
+/** Sets one membership's role, leaving everyone else as they were. */
+function withRole(people: RosterPerson[], membershipId: number, role: RosterEnrollment["role"]): RosterPerson[] {
+  return people.map((person) =>
+    person.enrollments.some((e) => e.membershipId === membershipId)
+      ? {
+          ...person,
+          enrollments: person.enrollments.map((e) => (e.membershipId === membershipId ? { ...e, role } : e)),
+        }
+      : person
+  );
+}
+
+/** Student and TA counts per course, recounted after a change. */
+function recount(courses: RosterCourse[], people: RosterPerson[]): RosterCourse[] {
+  return courses.map((course) => {
+    if (course.studentCount === null) return course;
+    const roles = people.flatMap((p) => p.enrollments.filter((e) => e.courseId === course.id).map((e) => e.role));
+    return {
+      ...course,
+      studentCount: roles.filter((role) => role === "student").length,
+      taCount: roles.filter((role) => role === "ta").length,
+    };
+  });
+}
+
+export default function TeacherStudentsOverviewPage() {
+  const [data, setData] = useState<AllStudentsData>({ people: [], courses: [] });
+  const [loading, setLoading] = useState(true);
+  const [busyMembershipId, setBusyMembershipId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
+  function applyPeople(update: (people: RosterPerson[]) => RosterPerson[]) {
+    setData((prev) => {
+      const people = update(prev.people);
+      return { people, courses: recount(prev.courses, people) };
+    });
+  }
+
+  // Student <-> TA in one course; shown at once, put back if the request fails
+  async function handleToggleTaRole(person: RosterPerson, enrollment: RosterEnrollment) {
+    const nextRole = enrollment.role === "ta" ? "student" : "ta";
+    setActionError(null);
+    setBusyMembershipId(enrollment.membershipId);
+    applyPeople((people) => withRole(people, enrollment.membershipId, nextRole));
+    let failed = false;
+    try {
+      const res = await updateMember(enrollment.membershipId, {
+        role: nextRole === "ta" ? "TEACHING_ASSISTANT" : "STUDENT",
+      });
+      failed = !res.success;
+    } catch {
+      failed = true;
+    }
+    if (failed) {
+      applyPeople((people) => withRole(people, enrollment.membershipId, enrollment.role));
+      setActionError(`Could not change ${person.name}'s role in ${enrollment.courseTitle}. Please try again.`);
+    }
+    setBusyMembershipId(null);
+  }
+
+  async function handleRemoveMember(person: RosterPerson, enrollment: RosterEnrollment) {
+    setRemoveError(null);
+    setIsRemoving(true);
+    try {
+      const res = await removeMemberFromCourse(enrollment.membershipId);
+      if (!res.success) {
+        setRemoveError(res.error?.message || `Could not remove ${person.name} from ${enrollment.courseTitle}.`);
+        return false;
+      }
+      applyPeople((people) =>
+        people.flatMap((p) => {
+          const enrollments = p.enrollments.filter((e) => e.membershipId !== enrollment.membershipId);
+          return enrollments.length > 0 ? [{ ...p, enrollments }] : [];
+        })
+      );
+      return true;
+    } catch {
+      setRemoveError(`Could not remove ${person.name} from ${enrollment.courseTitle}. Please try again.`);
+      return false;
+    } finally {
+      setIsRemoving(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    loadTeacherStudentsOverviewData()
+      .then((loaded) => {
+        if (!cancelled) setData(loaded);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <AllStudentsView
+      loading={loading}
+      {...data}
+      onToggleTaRole={handleToggleTaRole}
+      onRemoveMember={handleRemoveMember}
+      isRemoving={isRemoving}
+      removeError={removeError}
+      busyMembershipId={busyMembershipId}
+      actionError={actionError}
+    />
+  );
+}

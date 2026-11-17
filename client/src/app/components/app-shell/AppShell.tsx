@@ -15,6 +15,7 @@ import {
 import styles from "@/app/(app)/layout.module.css";
 
 const ASSIGNMENTS_HREF = "/teacher/assignments";
+const STUDENTS_HREF = "/teacher/students";
 
 function NavGlyph({ children }: { children: ReactNode }) {
   return (
@@ -123,6 +124,8 @@ export function AppShell({
   const isJobs = pathname.startsWith("/teacher/jobs");
   // Every assignment across the courses a teacher teaches or TAs
   const isAssignmentsList = pathname === ASSIGNMENTS_HREF;
+  // Everyone in those courses
+  const isStudentsList = pathname === STUDENTS_HREF;
 
   const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
   const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
@@ -305,6 +308,8 @@ export function AppShell({
                 <span className={styles.breadcrumbSeparator}>/</span>
                 {isAssignmentsList ? (
                   <span className={styles.breadcrumbCurrent}>Assignments</span>
+                ) : isStudentsList ? (
+                  <span className={styles.breadcrumbCurrent}>Students</span>
                 ) : pathname === "/teacher/grader" ? (
                   <span className={styles.breadcrumbCurrent}>Grader</span>
                 ) : isLogs && logsHref ? (
@@ -510,6 +515,21 @@ export function AppShell({
                 <line x1="9" y1="16" x2="15" y2="16" />
               </NavGlyph>
               Assignments
+            </Link>
+          )}
+          {isTeacherUser && !isAdminOnly && (
+            <Link
+              href={STUDENTS_HREF}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isStudentsList ? styles.navItemActive : ""}`}
+              aria-current={isStudentsList ? "page" : undefined}
+            >
+              <NavGlyph>
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
+              </NavGlyph>
+              Students
             </Link>
           )}
           {gradingRunsHref && (
