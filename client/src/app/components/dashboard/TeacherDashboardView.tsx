@@ -106,7 +106,7 @@ export function TeacherDashboardView({
           })
           .slice(0, LADDER_LIMIT);
 
-  const studentsHref = courses.length > 0 ? `/teacher/courses/${courses[0].id}/students` : COURSES_HREF;
+  const studentsHref = "/teacher/students";
 
   return (
     <div className={styles.page}>

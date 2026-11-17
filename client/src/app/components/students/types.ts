@@ -87,3 +87,56 @@ export interface AddStudentsState {
   inviteResults: InviteResultItem[];
   onInvite: () => void;
 }
+
+/** Up to two letters for a person's avatar: "Ada Lovelace" -> "AL", "ada@x.edu" -> "A". */
+export function rosterInitials(nameOrEmail: string): string {
+  const words = nameOrEmail.split("@")[0].split(/[\s._-]+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? "?")[0];
+  return letters.toUpperCase();
+}
+
+export function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/* ---- All students (every course you teach or TA) ---- */
+
+/** Route prefix for a course: whether you teach it or TA it. */
+export type RosterViewerRole = "teacher" | "ta";
+
+export type AllStudentsRoleFilter = "all" | StudentMemberRole;
+
+export interface RosterCourse {
+  id: number;
+  title: string;
+  /** "Sequence 465" or the term */
+  label: string;
+  role: RosterViewerRole;
+  /** Null when the course's members couldn't be loaded */
+  studentCount: number | null;
+  taCount: number | null;
+  /** Emails invited but not signed up yet; null when not loaded (TAs can't see invites) */
+  pendingCount: number | null;
+}
+
+/** One course a person is in, and their role there. */
+export interface RosterEnrollment {
+  courseId: number;
+  courseTitle: string;
+  viewerRole: RosterViewerRole;
+  role: StudentMemberRole;
+}
+
+/** A person across all of your courses. */
+export interface RosterPerson {
+  userId: number;
+  name: string;
+  email: string;
+  enrollments: RosterEnrollment[];
+}
+
+/** Their grades in that course when they are a student there; the course roster for a TA. */
+export function enrollmentHref(userId: number, enrollment: RosterEnrollment): string {
+  const course = `/${enrollment.viewerRole}/courses/${enrollment.courseId}/students`;
+  return enrollment.role === "student" ? `${course}/${userId}/grades` : course;
+}

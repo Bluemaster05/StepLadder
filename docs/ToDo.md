@@ -12,9 +12,22 @@
 
 ### Create Views for the project. (Mostly Shinny)
 
+- check the behavior of ui of a MULTI (like 20) step assignments for a grader page
+- student roster page & grader/progress overview page redesign
+- student view: view attempt components make different
+- add animation for opening next step
+- submitting step for grading behavior weird (check if still weird)
+- viewing attempts in grading overview - should be most recent at the top (check)
+- the student info popup inside view students page should open top left instead of bottom bc the last students get cut off by screen (check)
+- overdue flag/due in __ days card for users
+- fix student/ta/teacher dashboard for mobile (check)
+- separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable
+- when you click to create new step, i want to exit editing mode if it's on
+- change sidebar grading runs to "all grading runs"
+- what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.." (check)
+- change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed..
 
-
-- light mode color fix (shinny)
+- ✅ light mode color fix (shinny)
 - ✅ edit mode for each step
 - ✅ "Progress Overview" RENAME for grade overview INSIDE assignment page, "Grade Overview" for ALL grade/students inside student (shinny)
 - ✅ **bug**: when a student user reattempts a step and submits it, the view automatically give student full credit even when previous attempt wasn't full credit
@@ -25,27 +38,13 @@
 - ✅ add student modal should not show alr enrolled students
 - ✅ simplify/clean up grader pages - too many boxes and lines and everything going on (two-pane grader, PR #36)
 - ✅ centeralized page for all steps needing grading
-- submitting step for grading behavior weird
-- ROUND EGDES switch!
+- ✅ ROUND EGDES switch!
 - ✅ maybe switch the buttons at the top in assignment to be icons & then we can have notification bubbles next to them (e.g. grading needed num)
 - ✅ add a progress overview link to the course dashboard main page (next to the assignments) and change the published status to a icon
-- viewing attempts in grading overview - should be most recent at the top
-- what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.."
 - ✅ no endpoint for removing student from course? (still none as of 10/26. The Users page tells admins to remove a student from their courses before changing their role, so this blocks that too)
-- the student info popup inside view students page should open top left instead of bottom bc the last students get cut off by screen
 - ✅ platform admin dashboard (filled in with PR #36)
-- move line to be middle of text in assignment
--- replace "create assignment box" to metrics card
-- overdue flag/due in __ days card for users
-- button consistency
-- change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed..
-- add animation for opening next step
+- ✅ button consistency
 - ✅ redesign create step modal lwk (tabbed step editor, PR #46)
-- fix student/ta/teacher dashboard for mobile
-- the line in the middle of create assignment modal is off
-- separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable
-- when you click to create new step, i want to exit editing mode if it's on
-- change sidebar grading runs to "all grading runs"
 
 
 #### Teacher
