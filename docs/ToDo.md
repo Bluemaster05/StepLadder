@@ -23,7 +23,7 @@
 - ✅ change dashboard view for ta and teacher
 - ✅ get rid of the no submission required box
 - ✅ add student modal should not show alr enrolled students
-- simplify/clean up grader pages - too many boxes and lines and everything going on
+- ✅ simplify/clean up grader pages - too many boxes and lines and everything going on (two-pane grader, PR #36)
 - ✅ centeralized page for all steps needing grading
 - submitting step for grading behavior weird
 - ROUND EGDES switch!
@@ -33,14 +33,14 @@
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.."
 - ✅ no endpoint for removing student from course? (still none as of 10/26. The Users page tells admins to remove a student from their courses before changing their role, so this blocks that too)
 - the student info popup inside view students page should open top left instead of bottom bc the last students get cut off by screen
-- platform admin dashboard (page exists as of PR #9 but is blank; needs content)
+- ✅ platform admin dashboard (filled in with PR #36)
 - move line to be middle of text in assignment
 -- replace "create assignment box" to metrics card
 - overdue flag/due in __ days card for users
 - button consistency
 - change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed..
 - add animation for opening next step
-- redesign create step modal lwk
+- ✅ redesign create step modal lwk (tabbed step editor, PR #46)
 - fix student/ta/teacher dashboard for mobile
 - the line in the middle of create assignment modal is off
 - separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable
@@ -75,7 +75,7 @@
 
 - Manage Users ✅ (Users page: create, search, per-user page for role/name/email/password and delete. PRs #8, #13, #14, #17)
 - Invite Teachers ❌ (admins can already create teacher accounts from the Users page; no emailed invite yet)
-- View Platform Statistics ❌
+- View Platform Statistics ✅ (platform admin dashboard, PR #36)
 - View Logs ✅ (PR #6)
 - Platform Jobs ✅ (PR #11)
 - Manage Platform Settings 🔄 - hold
@@ -116,4 +116,4 @@
 
 ## Global
 
-- Clean up code smells. (Generated as anys and as unknowns) - 🔄 - on temp hold (10/26: no `as any` left; 21 `as unknown as` remain)
+- Clean up code smells. (Generated as anys and as unknowns) - 🔄 - on temp hold (11/17: no `as any` left; 22 `as unknown as` remain)

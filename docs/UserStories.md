@@ -40,12 +40,12 @@
 4. As a TA, I want to be able to check-off student steps so that I can help students proceed in their assignments. ✅
 5. As a TA, I want to be able to view the grades for each assignment so that I can see how students are doing. ✅
 6. As a TA, I want to be able to flag submissions that are similar to others so I can see if students are cheating and sharing solutions.
-7. As a TA, I want to see stats in a course to let me know what students are ready to be checked off so I can prioritize them.
+7. As a TA, I want to see stats in a course to let me know what students are ready to be checked off so I can prioritize them. ✅
 8. As a TA, I want to be able to see all steps in an assignment where the steps are sequentiall unlocked so I can see what the students will be doing before they do it. ✅
-9. As a TA, I want to see a section on the assignment to be able to inform me of how to grade a submission before check-off so that the instructor can tell me information I need to look for.
+9. As a TA, I want to see a section on the assignment to be able to inform me of how to grade a submission before check-off so that the instructor can tell me information I need to look for. ✅
 
 ## Platform Admins
 
 1. As a platform admin, I want to be able to invite teachers to the platform so that I can add new teachers to the system.
-2. As a platform admin, I want to be able to view all the platform statistics so that I can see how the platform is being used.
+2. As a platform admin, I want to be able to view all the platform statistics so that I can see how the platform is being used. ✅
 3. As a platform admin, I want to be able to change platform level settings so that I can manage the platform.
