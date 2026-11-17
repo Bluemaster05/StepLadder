@@ -1,0 +1,278 @@
+/* Details for one person on a roster: their account, their courses, and what you can change. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 560px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text);
+  animation: fadeIn 0.15s ease-out;
+}
+
+.dialog :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  background: var(--tint);
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.avatarTa {
+  background: var(--color-role-ta);
+  color: var(--on-primary);
+}
+
+.avatarPending {
+  background: none;
+  border: 1.5px dashed var(--border);
+  color: var(--text-muted);
+}
+
+.identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.close {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 36px;
+  height: 36px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--inset);
+  color: var(--text);
+}
+
+.sectionLabel {
+  margin-bottom: 8px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Account facts */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fact {
+  padding: 10px 12px;
+  background: var(--inset);
+  border-radius: 10px;
+}
+
+.factLabel {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.factValue {
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Courses */
+.courses {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.course {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.courseTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.courseTitle {
+  flex: 1 1 160px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.courseMeta {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.courseActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--inset);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.buttonPrimary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+
+.buttonPrimary:hover:not(:disabled) {
+  background: var(--accent);
+  opacity: 0.9;
+}
+
+.buttonDanger {
+  margin-left: auto;
+  border-color: transparent;
+  color: var(--color-grading-error);
+}
+
+.buttonDanger:hover:not(:disabled) {
+  background: var(--inset);
+}
+
+.note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.error {
+  padding: 10px 14px;
+  border: 1px solid var(--color-grading-error);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--color-grading-error);
+}
+
+@media (max-width: 560px) {
+  .dialog {
+    padding: 18px;
+  }
+
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Role change confirmation */
+.confirmText {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.confirmText strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

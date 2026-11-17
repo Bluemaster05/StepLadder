@@ -4,13 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
 import {
-  enrollmentHref,
   plural,
-  rosterInitials,
   type AllStudentsRoleFilter,
   type RosterCourse,
+  type RosterEnrollment,
   type RosterPerson,
 } from "./types";
+import { RosterRow } from "./RosterRow";
+import { RosterPersonDialogs } from "./StudentDetailsModal";
 import assignmentStyles from "@/app/components/assignment/AssignmentPage.module.css";
 import panelStyles from "@/app/components/dashboard/DashboardPanels.module.css";
 import styles from "./Roster.module.css";
@@ -25,6 +26,16 @@ export interface AllStudentsViewProps {
   loading: boolean;
   people: RosterPerson[];
   courses: RosterCourse[];
+  /** Student <-> TA in one course you teach */
+  onToggleTaRole?: (person: RosterPerson, enrollment: RosterEnrollment) => void;
+  /** Removes them from one course you teach; resolves false when it failed */
+  onRemoveMember?: (person: RosterPerson, enrollment: RosterEnrollment) => Promise<boolean | void> | void;
+  isRemoving?: boolean;
+  removeError?: string | null;
+  /** Membership with a role change in flight */
+  busyMembershipId?: number | null;
+  /** Shown in the details dialog when a role change fails */
+  actionError?: string | null;
 }
 
 /** Sums a count over courses; null when any course's count is missing. */
@@ -36,8 +47,21 @@ function sumCounts(courses: RosterCourse[], pick: (course: RosterCourse) => numb
 }
 
 /** Everyone in the courses you teach or TA, one row per person. */
-export function AllStudentsView({ loading, people, courses }: AllStudentsViewProps) {
+export function AllStudentsView({
+  loading,
+  people,
+  courses,
+  onToggleTaRole,
+  onRemoveMember,
+  isRemoving,
+  removeError,
+  busyMembershipId,
+  actionError,
+}: AllStudentsViewProps) {
   const [search, setSearch] = useState("");
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  // Read from the latest list, so the dialog shows role changes and closes if they leave every course
+  const selected = people.find((person) => person.userId === selectedUserId) ?? null;
   const [courseFilter, setCourseFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState<AllStudentsRoleFilter>("all");
 
@@ -164,35 +188,30 @@ export function AllStudentsView({ loading, people, courses }: AllStudentsViewPro
             visible.map((person) => {
               const onlyTa = person.enrollments.every((e) => e.role === "ta");
               return (
-                <div key={person.userId} className={`${assignmentStyles.stepCard} ${styles.row}`}>
-                  <span className={`${styles.avatar} ${onlyTa ? styles.avatarTa : ""}`} aria-hidden="true">
-                    {rosterInitials(person.name || person.email)}
-                  </span>
-                  <div className={styles.rowMain}>
-                    <span className={styles.rowTitle}>{person.name}</span>
-                    <span className={styles.rowMeta}>{person.email}</span>
-                  </div>
-                  <div className={styles.tags}>
-                    {person.enrollments.map((enrollment) => {
-                      const isTa = enrollment.role === "ta";
-                      return (
-                        <Link
-                          key={enrollment.courseId}
-                          href={enrollmentHref(person.userId, enrollment)}
-                          className={`${styles.tag} ${isTa ? styles.tagTa : ""}`}
-                          title={
-                            isTa
-                              ? `${enrollment.courseTitle} roster`
-                              : `${person.name}'s grades in ${enrollment.courseTitle}`
-                          }
-                        >
-                          <span className={styles.tagTitle}>{enrollment.courseTitle}</span>
-                          {isTa && <span className={styles.tagRole}>TA</span>}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
+                <RosterRow
+                  key={person.userId}
+                  title={person.name}
+                  subtitle={person.email}
+                  variant={onlyTa ? "ta" : "student"}
+                  label={`View details for ${person.name}`}
+                  onOpen={() => setSelectedUserId(person.userId)}
+                  aside={
+                    <span className={styles.tags}>
+                      {person.enrollments.map((enrollment) => {
+                        const isTa = enrollment.role === "ta";
+                        return (
+                          <span
+                            key={enrollment.membershipId}
+                            className={`${styles.tag} ${isTa ? styles.tagTa : ""}`}
+                          >
+                            <span className={styles.tagTitle}>{enrollment.courseTitle}</span>
+                            {isTa && <span className={styles.tagRole}>TA</span>}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  }
+                />
               );
             })
           )}
@@ -229,6 +248,17 @@ export function AllStudentsView({ loading, people, courses }: AllStudentsViewPro
           ))}
         </section>
       </aside>
+
+      <RosterPersonDialogs
+        person={selected}
+        onClose={() => setSelectedUserId(null)}
+        onToggleTaRole={onToggleTaRole}
+        onRemoveMember={onRemoveMember}
+        isRemoving={isRemoving}
+        removeError={removeError}
+        busyMembershipId={busyMembershipId}
+        actionError={actionError}
+      />
     </div>
   );
 }

@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useState, useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
 import {
+  memberToRosterPerson,
   plural,
-  rosterInitials,
   type PendingInviteItem,
+  type RosterEnrollment,
+  type RosterPerson,
   type StudentMemberItem,
   type StudentRoleFilter,
 } from "./types";
-import { ConfirmRemoveStudentModal } from "./ConfirmRemoveStudentModal";
+import { RosterRow } from "./RosterRow";
+import { PendingInviteModal, RosterPersonDialogs } from "./StudentDetailsModal";
 import assignmentStyles from "@/app/components/assignment/AssignmentPage.module.css";
+import panelStyles from "@/app/components/dashboard/DashboardPanels.module.css";
 import styles from "./Roster.module.css";
 
 export interface TeacherStudentsViewProps {
@@ -34,55 +38,7 @@ export interface TeacherStudentsViewProps {
   addStudentsModal?: ReactNode;
 }
 
-const MENU_WIDTH = 230;
-/** Room the tallest menu needs (header and three items); with less below its button, it opens above. */
-const MENU_HEIGHT = 200;
-
-/** Fixed to the window: either `top` (opens down) or `bottom` (opens up) is set. */
-interface MenuPosition {
-  top?: number;
-  bottom?: number;
-  left: number;
-}
-
-/** Where the options menu opens: under its button, or above it when there's no room below. */
-function menuPositionFor(button: HTMLElement): MenuPosition {
-  const rect = button.getBoundingClientRect();
-  const left = Math.max(Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 16), 16);
-  return rect.bottom + 6 + MENU_HEIGHT <= window.innerHeight
-    ? { top: rect.bottom + 6, left }
-    : { bottom: window.innerHeight - rect.top + 6, left };
-}
-
-function DotsIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <circle cx="12" cy="5" r="2" />
-      <circle cx="12" cy="12" r="2" />
-      <circle cx="12" cy="19" r="2" />
-    </svg>
-  );
-}
-
-function MenuIcon({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {children}
-    </svg>
-  );
-}
-
-/** One course's roster: students, TAs and pending invites. */
+/** One course's roster, laid out like the all-courses Students page; each card opens the person's details. */
 export function TeacherStudentsView({
   rolePrefix = "teacher",
   courseId,
@@ -102,104 +58,62 @@ export function TeacherStudentsView({
 }: TeacherStudentsViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setRoleFilter] = useState<StudentRoleFilter>("all");
+  const [selectedMembershipId, setSelectedMembershipId] = useState<number | null>(null);
+  const [selectedInviteId, setSelectedInviteId] = useState<number | null>(null);
+
   // Back to All once the last invite is gone, since the Pending chip goes with it
-  const roleFilter =
-    selectedFilter === "pending" && invites.length === 0 ? "all" : selectedFilter;
-
-  // Options menu state
-  const [activeMenuStudentId, setActiveMenuStudentId] = useState<number | null>(null);
-  const [activeMenuInviteId, setActiveMenuInviteId] = useState<number | null>(null);
-  const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
-
-  // Confirm remove student modal state
-  const [studentPendingRemove, setStudentPendingRemove] = useState<StudentMemberItem | null>(null);
-
+  const roleFilter = selectedFilter === "pending" && invites.length === 0 ? "all" : selectedFilter;
   const isTeacher = rolePrefix === "teacher";
-  const canManageMembers = isTeacher && Boolean(onToggleTaRole || onRemoveStudent);
   const courseHref = `/${rolePrefix}/courses/${courseId}`;
-  const gradesHref = (student: StudentMemberItem) =>
-    `${courseHref}/students/${student.userId || student.id}/grades`;
 
-  function closeMenu() {
-    setActiveMenuStudentId(null);
-    setActiveMenuInviteId(null);
-    setMenuPosition(null);
-  }
+  const people = useMemo(
+    () =>
+      students.map((student) =>
+        memberToRosterPerson(student, { id: courseId, title: courseTitle, viewerRole: rolePrefix })
+      ),
+    [students, courseId, courseTitle, rolePrefix]
+  );
+  const studentByMembership = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
 
-  // Close the menu on any outside click, scroll or resize (it is fixed to the window)
-  useEffect(() => {
-    window.addEventListener("click", closeMenu);
-    window.addEventListener("resize", closeMenu);
-    window.addEventListener("scroll", closeMenu, true);
-    return () => {
-      window.removeEventListener("click", closeMenu);
-      window.removeEventListener("resize", closeMenu);
-      window.removeEventListener("scroll", closeMenu, true);
-    };
-  }, []);
-
-  const handleOpenRemoveConfirm = (student: StudentMemberItem) => {
-    closeMenu();
-    setStudentPendingRemove(student);
-  };
-
-  const handleCloseRemoveConfirm = () => {
-    if (!isRemoving) {
-      setStudentPendingRemove(null);
-    }
-  };
-
-  const handleConfirmRemove = async () => {
-    if (!studentPendingRemove || !onRemoveStudent) return;
-    const result = await onRemoveStudent(studentPendingRemove);
-    if (result !== false) {
-      setStudentPendingRemove(null);
-    }
-  };
-
-  // Close the menu, then hand the role edit (Student <-> TA) to the container
-  function handleToggleTaRole(student: StudentMemberItem) {
-    closeMenu();
-    onToggleTaRole?.(student);
-  }
-
-  function handleCancelInvite(invite: PendingInviteItem) {
-    closeMenu();
-    onCancelInvite?.(invite);
-  }
+  // Read from the latest list, so the dialog shows role changes and closes once they're removed
+  const selectedPerson =
+    people.find((person) => person.enrollments[0].membershipId === selectedMembershipId) ?? null;
+  const selectedInvite = invites.find((invite) => invite.id === selectedInviteId) ?? null;
 
   const query = searchQuery.toLowerCase().trim();
 
   // Students first, then TAs, each by name
-  const filteredStudents = useMemo(() => {
-    return students
-      .filter((s) => {
-        if (roleFilter === "pending") return false;
-        if (roleFilter !== "all" && s.role !== roleFilter) return false;
-        return !query || s.name.toLowerCase().includes(query) || s.email.toLowerCase().includes(query);
-      })
-      .sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === "student" ? -1 : 1));
-  }, [students, roleFilter, query]);
+  const visiblePeople = useMemo(
+    () =>
+      people
+        .filter((person) => {
+          const role = person.enrollments[0].role;
+          if (roleFilter === "pending") return false;
+          if (roleFilter !== "all" && role !== roleFilter) return false;
+          return !query || person.name.toLowerCase().includes(query) || person.email.toLowerCase().includes(query);
+        })
+        .sort((a, b) => {
+          const ra = a.enrollments[0].role;
+          const rb = b.enrollments[0].role;
+          return ra === rb ? a.name.localeCompare(b.name) : ra === "student" ? -1 : 1;
+        }),
+    [people, roleFilter, query]
+  );
 
-  const filteredInvites = useMemo(() => {
+  const visibleInvites = useMemo(() => {
     if (roleFilter !== "all" && roleFilter !== "pending") return [];
-    return invites.filter((i) => !query || i.email.toLowerCase().includes(query));
+    return invites.filter((invite) => !query || invite.email.toLowerCase().includes(query));
   }, [invites, roleFilter, query]);
 
   const studentCount = students.filter((s) => s.role === "student").length;
   const taCount = students.length - studentCount;
-  const total = students.length + invites.length;
-
-  const activeStudent = students.find((s) => s.id === activeMenuStudentId) ?? null;
-  const activeInvite = invites.find((i) => i.id === activeMenuInviteId) ?? null;
+  const dash = loading ? "…" : "—";
 
   const filters: { value: StudentRoleFilter; label: string; count: number }[] = [
-    { value: "all", label: "All", count: total },
+    { value: "all", label: "All", count: students.length + invites.length },
     { value: "student", label: "Students", count: studentCount },
     { value: "ta", label: "TAs", count: taCount },
-    ...(invites.length > 0
-      ? [{ value: "pending" as const, label: "Pending", count: invites.length }]
-      : []),
+    ...(invites.length > 0 ? [{ value: "pending" as const, label: "Pending", count: invites.length }] : []),
   ];
 
   const emptyMessage = searchQuery
@@ -214,7 +128,26 @@ export function TeacherStudentsView({
             ? "No one is enrolled yet. Use Add students to enroll or invite them."
             : "No one is enrolled in this course yet.";
 
-  const share = (count: number) => (total > 0 ? `${(count / total) * 100}%` : "0%");
+  // The dialogs work on people and enrollments; the container works on members
+  function memberFor(enrollment: RosterEnrollment): StudentMemberItem | undefined {
+    return studentByMembership.get(enrollment.membershipId);
+  }
+
+  const handleToggleTaRole =
+    isTeacher && onToggleTaRole
+      ? (_person: RosterPerson, enrollment: RosterEnrollment) => {
+          const member = memberFor(enrollment);
+          if (member) onToggleTaRole(member);
+        }
+      : undefined;
+
+  const handleRemoveMember =
+    isTeacher && onRemoveStudent
+      ? async (_person: RosterPerson, enrollment: RosterEnrollment) => {
+          const member = memberFor(enrollment);
+          return member ? onRemoveStudent(member) : false;
+        }
+      : undefined;
 
   return (
     <div className={assignmentStyles.page}>
@@ -243,6 +176,39 @@ export function TeacherStudentsView({
           }
         />
 
+        <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
+          <div className={panelStyles.statCard}>
+            <div className={panelStyles.statTop}>
+              <span>Students</span>
+            </div>
+            <p className={panelStyles.statValue}>{loading ? dash : studentCount}</p>
+            <p className={panelStyles.statSub}>Enrolled in this course</p>
+          </div>
+          <div className={panelStyles.statCard}>
+            <div className={panelStyles.statTop}>
+              <span>Teaching assistants</span>
+            </div>
+            <p className={panelStyles.statValue}>{loading ? dash : taCount}</p>
+            <p className={panelStyles.statSub}>Can grade and check off</p>
+          </div>
+          <div className={panelStyles.statCard}>
+            <div className={panelStyles.statTop}>
+              <span>Members</span>
+            </div>
+            <p className={panelStyles.statValue}>{loading ? dash : students.length}</p>
+            <p className={panelStyles.statSub}>Students and TAs</p>
+          </div>
+          <div className={panelStyles.statCard}>
+            <div className={panelStyles.statTop}>
+              <span>Pending invites</span>
+            </div>
+            <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
+              {loading || !isTeacher ? dash : invites.length}
+            </p>
+            <p className={panelStyles.statSub}>{isTeacher ? "Waiting to sign up" : "Visible to the teacher"}</p>
+          </div>
+        </section>
+
         <div className={styles.toolbar}>
           <input
             type="search"
@@ -262,7 +228,7 @@ export function TeacherStudentsView({
                 onClick={() => setRoleFilter(filter.value)}
               >
                 {filter.label}
-                <span className={styles.chipCount}>{filter.count}</span>
+                {!loading && <span className={styles.chipCount}>{filter.count}</span>}
               </button>
             ))}
           </div>
@@ -277,165 +243,62 @@ export function TeacherStudentsView({
         <div className={assignmentStyles.stepsList}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading roster…</div>
-          ) : filteredStudents.length === 0 && filteredInvites.length === 0 ? (
+          ) : visiblePeople.length === 0 && visibleInvites.length === 0 ? (
             <div className={assignmentStyles.notice}>{emptyMessage}</div>
           ) : (
             <>
-              {filteredStudents.map((student) => {
-                const isTa = student.role === "ta";
-                const menuOpen = activeMenuStudentId === student.id;
-                const identity = (
-                  <>
-                    <span className={styles.rowTitle}>{student.name}</span>
-                    <span className={styles.rowMeta}>{student.email}</span>
-                  </>
-                );
+              {visiblePeople.map((person) => {
+                const enrollment = person.enrollments[0];
+                const isTa = enrollment.role === "ta";
                 return (
-                  <div
-                    key={student.id}
-                    className={`${assignmentStyles.stepCard} ${styles.row} ${!isTa ? styles.rowLinked : ""}`}
-                  >
-                    <span className={`${styles.avatar} ${isTa ? styles.avatarTa : ""}`} aria-hidden="true">
-                      {rosterInitials(student.name || student.email)}
-                    </span>
-                    {isTa ? (
-                      <div className={styles.rowMain}>{identity}</div>
-                    ) : (
-                      <Link
-                        href={gradesHref(student)}
-                        className={styles.rowMain}
-                        title={`View ${student.name}'s grade overview`}
-                      >
-                        {identity}
-                      </Link>
-                    )}
-                    <div className={styles.rowRight}>
-                      {!isTa && (
-                        <Link href={gradesHref(student)} className={styles.rowLink}>
-                          Grades →
-                        </Link>
-                      )}
-                      <span className={`${styles.role} ${isTa ? styles.roleTa : ""}`}>
-                        {isTa ? "TA" : "Student"}
+                  <RosterRow
+                    key={enrollment.membershipId}
+                    title={person.name}
+                    subtitle={person.email}
+                    variant={isTa ? "ta" : "student"}
+                    label={`View details for ${person.name}`}
+                    onOpen={() => setSelectedMembershipId(enrollment.membershipId)}
+                    aside={
+                      <span className={styles.rowRight}>
+                        <span className={`${styles.role} ${isTa ? styles.roleTa : ""}`}>
+                          {isTa ? "TA" : "Student"}
+                        </span>
                       </span>
-                      {canManageMembers && (
-                        <button
-                          type="button"
-                          className={`${styles.menuButton} ${menuOpen ? styles.menuButtonOpen : ""}`}
-                          aria-label={`Options for ${student.name}`}
-                          aria-haspopup="menu"
-                          aria-expanded={menuOpen}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            if (menuOpen) {
-                              closeMenu();
-                            } else {
-                              setActiveMenuInviteId(null);
-                              setActiveMenuStudentId(student.id);
-                              setMenuPosition(menuPositionFor(e.currentTarget));
-                            }
-                          }}
-                        >
-                          <DotsIcon />
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                    }
+                  />
                 );
               })}
-
-              {filteredInvites.map((invite) => {
-                const menuOpen = activeMenuInviteId === invite.id;
-                return (
-                  <div
-                    key={`invite-${invite.id}`}
-                    className={`${assignmentStyles.stepCard} ${styles.row} ${styles.rowPending}`}
-                  >
-                    <span className={`${styles.avatar} ${styles.avatarPending}`} aria-hidden="true">
-                      {rosterInitials(invite.email)}
-                    </span>
-                    <div className={styles.rowMain}>
-                      <span className={styles.rowTitle}>{invite.email}</span>
-                      <span className={styles.rowMeta}>Joins when they sign up</span>
-                    </div>
-                    <div className={styles.rowRight}>
+              {visibleInvites.map((invite) => (
+                <RosterRow
+                  key={`invite-${invite.id}`}
+                  title={invite.email}
+                  subtitle="Joins when they sign up"
+                  variant="pending"
+                  label={`View pending invite for ${invite.email}`}
+                  onOpen={() => setSelectedInviteId(invite.id)}
+                  aside={
+                    <span className={styles.rowRight}>
                       <span className={`${styles.role} ${styles.rolePending}`}>Pending</span>
-                      {isTeacher && onCancelInvite && (
-                        <button
-                          type="button"
-                          className={`${styles.menuButton} ${menuOpen ? styles.menuButtonOpen : ""}`}
-                          aria-label={`Options for ${invite.email}`}
-                          aria-haspopup="menu"
-                          aria-expanded={menuOpen}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            if (menuOpen) {
-                              closeMenu();
-                            } else {
-                              setActiveMenuStudentId(null);
-                              setActiveMenuInviteId(invite.id);
-                              setMenuPosition(menuPositionFor(e.currentTarget));
-                            }
-                          }}
-                        >
-                          <DotsIcon />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+                    </span>
+                  }
+                />
+              ))}
             </>
           )}
         </div>
       </div>
 
       <aside className={assignmentStyles.rail}>
-        <section className={assignmentStyles.panel} aria-label="Roster summary">
-          <div className={assignmentStyles.panelHead}>
-            <h2 className={assignmentStyles.panelTitle}>Summary</h2>
-          </div>
-          <div className={styles.mixBar} aria-hidden="true">
-            <span className={styles.mixStudents} style={{ width: share(studentCount) }} />
-            <span className={styles.mixTas} style={{ width: share(taCount) }} />
-          </div>
-          <p className={styles.summaryRow}>
-            <span className={styles.summaryLabel}>
-              <span className={styles.dot} aria-hidden="true" />
-              Students
-            </span>
-            <span className={styles.summaryValue}>{loading ? "…" : studentCount}</span>
-          </p>
-          <p className={styles.summaryRow}>
-            <span className={styles.summaryLabel}>
-              <span className={`${styles.dot} ${styles.dotTa}`} aria-hidden="true" />
-              Teaching assistants
-            </span>
-            <span className={styles.summaryValue}>{loading ? "…" : taCount}</span>
-          </p>
-          {isTeacher && (
-            <p className={styles.summaryRow}>
-              <span className={styles.summaryLabel}>
-                <span className={`${styles.dot} ${styles.dotPending}`} aria-hidden="true" />
-                Pending invites
-              </span>
-              <span className={styles.summaryValue}>{loading ? "…" : invites.length}</span>
-            </p>
-          )}
-          {isTeacher && onOpenAddStudents && (
-            <button type="button" className={assignmentStyles.panelLink} onClick={onOpenAddStudents}>
-              Add or invite students →
-            </button>
-          )}
-        </section>
-
         <section className={assignmentStyles.panel} aria-label="Course links">
           <div className={assignmentStyles.panelHead}>
             <h2 className={assignmentStyles.panelTitle}>Course</h2>
           </div>
           <div className={styles.linkList}>
+            {isTeacher && onOpenAddStudents && (
+              <button type="button" className={`${assignmentStyles.textButton} ${styles.railLink}`} onClick={onOpenAddStudents}>
+                Add or invite students →
+              </button>
+            )}
             <Link href={courseHref} className={styles.railLink}>
               Back to course →
             </Link>
@@ -448,103 +311,31 @@ export function TeacherStudentsView({
               </Link>
             )}
           </div>
+          <p className={assignmentStyles.panelNote}>Select anyone on the roster to see their details and grades.</p>
         </section>
       </aside>
 
-      {/* Options menu for a member */}
-      {activeStudent && menuPosition && (
-        <div
-          className={styles.menu}
-          role="menu"
-          style={menuPosition}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className={styles.menuHeader}>
-            <div className={styles.menuLabel}>
-              {activeStudent.role === "ta" ? "Teaching assistant" : "Student"}
-            </div>
-            <div className={styles.menuEmail}>{activeStudent.email}</div>
-          </div>
-          {activeStudent.role === "student" && (
-            <Link href={gradesHref(activeStudent)} className={styles.menuItem} role="menuitem">
-              <MenuIcon>
-                <path d="M3 3v18h18" />
-                <polyline points="7 14 11 10 15 13 20 8" />
-              </MenuIcon>
-              <span>View grades</span>
-            </Link>
-          )}
-          {onToggleTaRole && (
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.menuItem}
-              onClick={() => handleToggleTaRole(activeStudent)}
-            >
-              <MenuIcon>
-                <polyline points="16 3 21 3 21 8" />
-                <line x1="4" y1="20" x2="21" y2="3" />
-                <polyline points="21 16 21 21 16 21" />
-                <line x1="15" y1="15" x2="21" y2="21" />
-                <line x1="4" y1="4" x2="9" y2="9" />
-              </MenuIcon>
-              <span>{activeStudent.role === "ta" ? "Make student" : "Give TA role"}</span>
-            </button>
-          )}
-          {onRemoveStudent && (
-            <button
-              type="button"
-              role="menuitem"
-              className={`${styles.menuItem} ${styles.menuItemDanger}`}
-              onClick={() => handleOpenRemoveConfirm(activeStudent)}
-            >
-              <MenuIcon>
-                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="8.5" cy="7" r="4" />
-                <line x1="18" y1="8" x2="23" y2="13" />
-                <line x1="23" y1="8" x2="18" y2="13" />
-              </MenuIcon>
-              <span>Remove from course</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Options menu for a pending invite */}
-      {activeInvite && menuPosition && (
-        <div
-          className={styles.menu}
-          role="menu"
-          style={menuPosition}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className={styles.menuHeader}>
-            <div className={styles.menuLabel}>Pending invite</div>
-            <div className={styles.menuEmail}>{activeInvite.email}</div>
-          </div>
-          <button
-            type="button"
-            role="menuitem"
-            className={`${styles.menuItem} ${styles.menuItemDanger}`}
-            onClick={() => handleCancelInvite(activeInvite)}
-          >
-            <MenuIcon>
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </MenuIcon>
-            <span>Cancel invite</span>
-          </button>
-        </div>
-      )}
-
-      <ConfirmRemoveStudentModal
-        isOpen={studentPendingRemove !== null}
-        studentName={studentPendingRemove?.name}
-        studentEmail={studentPendingRemove?.email}
+      <RosterPersonDialogs
+        person={selectedPerson}
+        onClose={() => setSelectedMembershipId(null)}
+        onToggleTaRole={handleToggleTaRole}
+        onRemoveMember={handleRemoveMember}
         isRemoving={isRemoving}
-        error={removeError}
-        onConfirm={handleConfirmRemove}
-        onClose={handleCloseRemoveConfirm}
+        removeError={removeError}
+      />
+
+      <PendingInviteModal
+        invite={selectedInvite}
+        courseTitle={courseTitle}
+        onClose={() => setSelectedInviteId(null)}
+        onCancelInvite={
+          isTeacher && onCancelInvite
+            ? (invite) => {
+                setSelectedInviteId(null);
+                onCancelInvite(invite);
+              }
+            : undefined
+        }
       />
 
       {addStudentsModal}

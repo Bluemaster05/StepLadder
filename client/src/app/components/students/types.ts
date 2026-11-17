@@ -17,6 +17,12 @@ export interface StudentMemberItem {
   name: string;
   email: string;
   role: StudentMemberRole;
+  /** When they joined the course */
+  joinedAt?: string | null;
+  /** Platform roles on their account, e.g. ["student"] */
+  accountRoles?: string[];
+  /** When their account was created */
+  accountCreatedAt?: string | null;
 }
 
 export function formatStudentsSequence(course: CourseResponseDto): string {
@@ -37,6 +43,9 @@ export function toStudentMemberItem(m: MembershipResponseDto): StudentMemberItem
     name: formatUserName(m.user, "Student"),
     email,
     role: roleType,
+    joinedAt: m.createdAt ?? null,
+    accountRoles: m.user?.roles ? [...m.user.roles] : [],
+    accountCreatedAt: m.user?.createdAt ?? null,
   };
 }
 
@@ -121,10 +130,13 @@ export interface RosterCourse {
 
 /** One course a person is in, and their role there. */
 export interface RosterEnrollment {
+  /** Course membership ID: what role changes and removals act on */
+  membershipId: number;
   courseId: number;
   courseTitle: string;
   viewerRole: RosterViewerRole;
   role: StudentMemberRole;
+  joinedAt?: string | null;
 }
 
 /** A person across all of your courses. */
@@ -132,7 +144,53 @@ export interface RosterPerson {
   userId: number;
   name: string;
   email: string;
+  accountRoles?: string[];
+  accountCreatedAt?: string | null;
   enrollments: RosterEnrollment[];
+}
+
+/** One course's member as a person with a single enrollment, for the shared row and modal. */
+export function memberToRosterPerson(
+  member: StudentMemberItem,
+  course: { id: number; title: string; viewerRole: RosterViewerRole }
+): RosterPerson {
+  return {
+    userId: member.userId,
+    name: member.name,
+    email: member.email,
+    accountRoles: member.accountRoles,
+    accountCreatedAt: member.accountCreatedAt,
+    enrollments: [
+      {
+        membershipId: member.id,
+        courseId: course.id,
+        courseTitle: course.title,
+        viewerRole: course.viewerRole,
+        role: member.role,
+        joinedAt: member.joinedAt,
+      },
+    ],
+  };
+}
+
+/** "Student", "Teacher, Platform admin" */
+export function formatAccountRoles(roles: string[] | undefined): string {
+  if (!roles || roles.length === 0) return "—";
+  return roles
+    .map((role) => {
+      const words = role.toLowerCase().replace(/_/g, " ");
+      return words.charAt(0).toUpperCase() + words.slice(1);
+    })
+    .join(", ");
+}
+
+/** "Nov 3, 2026", or a dash when unknown. */
+export function formatRosterDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** Their grades in that course when they are a student there; the course roster for a TA. */

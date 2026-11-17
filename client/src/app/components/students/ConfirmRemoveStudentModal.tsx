@@ -7,6 +7,8 @@ export interface ConfirmRemoveStudentModalProps {
   isOpen: boolean;
   studentName?: string;
   studentEmail?: string;
+  /** Names the course in the question; "this course" when left out */
+  courseTitle?: string;
   isRemoving?: boolean;
   error?: string | null;
   onConfirm: () => void;
@@ -17,6 +19,7 @@ export function ConfirmRemoveStudentModal({
   isOpen,
   studentName,
   studentEmail,
+  courseTitle,
   isRemoving = false,
   error = null,
   onConfirm,
@@ -107,7 +110,7 @@ export function ConfirmRemoveStudentModal({
             <span className={styles.stepTitleHighlight}>
               {studentName || 'this student'}
             </span>
-            {studentEmail ? ` (${studentEmail})` : ''} from this course?
+            {studentEmail ? ` (${studentEmail})` : ''} from {courseTitle || 'this course'}?
           </p>
           <p className={styles.modalSubtext}>
             They will lose access to all assignments, class materials, and progress in this course.

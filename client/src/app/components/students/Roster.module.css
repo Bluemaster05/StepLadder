@@ -112,8 +112,22 @@
   transition: border-color 0.15s ease;
 }
 
-.rowLinked:hover {
-  border-color: var(--primary);
+/* The whole card is a button that opens the person's details */
+.rowButton {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowButton:hover .rowTitle {
+  color: var(--accent);
+}
+
+.rowChevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
 }
 
 .rowPending {
@@ -163,10 +177,6 @@
   overflow-wrap: anywhere;
 }
 
-a.rowMain:hover .rowTitle {
-  color: var(--accent);
-}
-
 .rowMeta {
   font-size: 13px;
   color: var(--text-muted);
@@ -179,17 +189,6 @@ a.rowMain:hover .rowTitle {
   align-items: center;
   gap: 12px;
   margin-left: auto;
-}
-
-.rowLink {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-.rowLink:hover {
-  text-decoration: underline;
 }
 
 /* Role pill: student / TA / pending */
@@ -252,10 +251,6 @@ a.rowMain:hover .rowTitle {
   text-decoration: none;
 }
 
-.tag:hover {
-  border-color: var(--primary);
-}
-
 .tag::before {
   content: "";
   flex-shrink: 0;
@@ -279,90 +274,6 @@ a.rowMain:hover .rowTitle {
   font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
-}
-
-/* Options menu */
-.menuButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: none;
-  border: none;
-  border-radius: 8px;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.menuButton:hover,
-.menuButtonOpen {
-  background: var(--inset);
-  color: var(--text);
-}
-
-.menu {
-  position: fixed;
-  z-index: 1100;
-  display: flex;
-  flex-direction: column;
-  width: 230px;
-  padding: 6px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
-}
-
-.menuHeader {
-  padding: 8px 10px 10px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--border);
-}
-
-.menuLabel {
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.menuEmail {
-  margin-top: 4px;
-  font-size: 13px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.menuItem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  background: none;
-  border: none;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--text);
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.menuItem:hover {
-  background: var(--inset);
-}
-
-.menuItem svg {
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-.menuItemDanger,
-.menuItemDanger svg {
-  color: var(--color-grading-error);
 }
 
 /* Rail */

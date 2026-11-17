@@ -5,6 +5,8 @@ import {
   getCourseInvites,
   getCourseMembers,
   getCourses,
+  removeMemberFromCourse,
+  updateMember,
   type CourseResponseDto,
 } from "@/lib/api/courses.api";
 import type { ApiResponse } from "@/lib/api/types/ApiResponse.type";
@@ -12,6 +14,7 @@ import {
   AllStudentsView,
   toStudentMemberItem,
   type RosterCourse,
+  type RosterEnrollment,
   type RosterPerson,
   type RosterViewerRole,
 } from "@/app/components/students";
@@ -67,9 +70,13 @@ async function loadTeacherStudentsOverviewData(): Promise<AllStudentsData> {
         userId: member.userId,
         name: member.name,
         email: member.email,
+        accountRoles: member.accountRoles,
+        accountCreatedAt: member.accountCreatedAt,
         enrollments: [],
       };
       person.enrollments.push({
+        membershipId: member.id,
+        joinedAt: member.joinedAt,
         courseId: course.id,
         courseTitle: course.title,
         viewerRole: role,
@@ -97,9 +104,91 @@ async function loadTeacherStudentsOverviewData(): Promise<AllStudentsData> {
   };
 }
 
+/** Sets one membership's role, leaving everyone else as they were. */
+function withRole(people: RosterPerson[], membershipId: number, role: RosterEnrollment["role"]): RosterPerson[] {
+  return people.map((person) =>
+    person.enrollments.some((e) => e.membershipId === membershipId)
+      ? {
+          ...person,
+          enrollments: person.enrollments.map((e) => (e.membershipId === membershipId ? { ...e, role } : e)),
+        }
+      : person
+  );
+}
+
+/** Student and TA counts per course, recounted after a change. */
+function recount(courses: RosterCourse[], people: RosterPerson[]): RosterCourse[] {
+  return courses.map((course) => {
+    if (course.studentCount === null) return course;
+    const roles = people.flatMap((p) => p.enrollments.filter((e) => e.courseId === course.id).map((e) => e.role));
+    return {
+      ...course,
+      studentCount: roles.filter((role) => role === "student").length,
+      taCount: roles.filter((role) => role === "ta").length,
+    };
+  });
+}
+
 export default function TeacherStudentsOverviewPage() {
   const [data, setData] = useState<AllStudentsData>({ people: [], courses: [] });
   const [loading, setLoading] = useState(true);
+  const [busyMembershipId, setBusyMembershipId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
+  function applyPeople(update: (people: RosterPerson[]) => RosterPerson[]) {
+    setData((prev) => {
+      const people = update(prev.people);
+      return { people, courses: recount(prev.courses, people) };
+    });
+  }
+
+  // Student <-> TA in one course; shown at once, put back if the request fails
+  async function handleToggleTaRole(person: RosterPerson, enrollment: RosterEnrollment) {
+    const nextRole = enrollment.role === "ta" ? "student" : "ta";
+    setActionError(null);
+    setBusyMembershipId(enrollment.membershipId);
+    applyPeople((people) => withRole(people, enrollment.membershipId, nextRole));
+    let failed = false;
+    try {
+      const res = await updateMember(enrollment.membershipId, {
+        role: nextRole === "ta" ? "TEACHING_ASSISTANT" : "STUDENT",
+      });
+      failed = !res.success;
+    } catch {
+      failed = true;
+    }
+    if (failed) {
+      applyPeople((people) => withRole(people, enrollment.membershipId, enrollment.role));
+      setActionError(`Could not change ${person.name}'s role in ${enrollment.courseTitle}. Please try again.`);
+    }
+    setBusyMembershipId(null);
+  }
+
+  async function handleRemoveMember(person: RosterPerson, enrollment: RosterEnrollment) {
+    setRemoveError(null);
+    setIsRemoving(true);
+    try {
+      const res = await removeMemberFromCourse(enrollment.membershipId);
+      if (!res.success) {
+        setRemoveError(res.error?.message || `Could not remove ${person.name} from ${enrollment.courseTitle}.`);
+        return false;
+      }
+      applyPeople((people) =>
+        people.flatMap((p) => {
+          const enrollments = p.enrollments.filter((e) => e.membershipId !== enrollment.membershipId);
+          return enrollments.length > 0 ? [{ ...p, enrollments }] : [];
+        })
+      );
+      return true;
+    } catch {
+      setRemoveError(`Could not remove ${person.name} from ${enrollment.courseTitle}. Please try again.`);
+      return false;
+    } finally {
+      setIsRemoving(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -116,5 +205,16 @@ export default function TeacherStudentsOverviewPage() {
     };
   }, []);
 
-  return <AllStudentsView loading={loading} {...data} />;
+  return (
+    <AllStudentsView
+      loading={loading}
+      {...data}
+      onToggleTaRole={handleToggleTaRole}
+      onRemoveMember={handleRemoveMember}
+      isRemoving={isRemoving}
+      removeError={removeError}
+      busyMembershipId={busyMembershipId}
+      actionError={actionError}
+    />
+  );
 }
