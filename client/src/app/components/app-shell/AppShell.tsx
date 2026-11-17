@@ -568,7 +568,14 @@ export function AppShell({
               href={logsHref}
               onClick={() => setMobileOpen(false)}
               className={`${styles.navItem} ${isLogs ? styles.navItemActive : ""}`}
+              aria-current={isLogs ? "page" : undefined}
             >
+              <NavGlyph>
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="8" y1="13" x2="16" y2="13" />
+                <line x1="8" y1="17" x2="13" y2="17" />
+              </NavGlyph>
               Logs
             </Link>
           )}
@@ -577,7 +584,13 @@ export function AppShell({
               href={usersHref}
               onClick={() => setMobileOpen(false)}
               className={`${styles.navItem} ${isUsers ? styles.navItemActive : ""}`}
+              aria-current={isUsers ? "page" : undefined}
             >
+              <NavGlyph>
+                <circle cx="12" cy="12" r="10" />
+                <circle cx="12" cy="10" r="3" />
+                <path d="M6.2 18.4a7 7 0 0 1 11.6 0" />
+              </NavGlyph>
               Users
             </Link>
           )}
@@ -586,7 +599,13 @@ export function AppShell({
               href={jobsHref}
               onClick={() => setMobileOpen(false)}
               className={`${styles.navItem} ${isJobs ? styles.navItemActive : ""}`}
+              aria-current={isJobs ? "page" : undefined}
             >
+              <NavGlyph>
+                <circle cx="12" cy="13" r="8" />
+                <polyline points="12 9 12 13 14.5 15.5" />
+                <line x1="9" y1="2" x2="15" y2="2" />
+              </NavGlyph>
               Jobs
             </Link>
           )}
