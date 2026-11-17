@@ -1,0 +1,146 @@
+import type {
+  LabDto,
+  LabRunDetailDto,
+  LabRunSummaryDto,
+  LabSampleDto,
+  LabSampleKind,
+  LabSettingsResponseDto,
+  LabSummaryDto,
+  UpdateLabDto,
+} from '@/lib/api/labs.api';
+import {
+  GRADER_CONFIG_TABS,
+  draftProblems,
+  draftToSettings,
+  type GraderConfigDraft,
+  type GraderConfigProblem,
+  type GraderLimitsDto,
+} from '@/app/components/grader-configs/types';
+import { formatDuration } from '@/app/components/grading-status/types';
+
+export type {
+  LabDto,
+  LabRunDetailDto,
+  LabRunSummaryDto,
+  LabSampleDto,
+  LabSampleKind,
+  LabSettingsResponseDto,
+  LabSummaryDto,
+};
+
+export const PLAYGROUND_PATH = '/teacher/playground';
+
+export function labHref(labId: number): string {
+  return `${PLAYGROUND_PATH}/${labId}`;
+}
+
+export function labRunHref(labId: number, runId: number): string {
+  return `${PLAYGROUND_PATH}/${labId}/runs/${runId}`;
+}
+
+/** The lab's editable fields. The config draft's name is the lab's name. */
+export interface LabDraft {
+  config: GraderConfigDraft;
+  buildCommand: string;
+  totalPoints: string;
+}
+
+export function labToDraft(lab: LabDto): LabDraft {
+  const s = lab.settings;
+  return {
+    config: {
+      name: lab.name,
+      description: '',
+      notes: '',
+      image: s.image,
+      networkAccess: s.networkAccess,
+      timeoutSeconds: String(s.timeoutSeconds),
+      memoryMb: String(s.memoryMb),
+      inputFilePath: s.inputFilePath,
+      outputFilePath: s.outputFilePath,
+      reportFilePath: s.reportFilePath ?? '',
+      studentDir: s.studentDir,
+      graderDir: s.graderDir,
+      textAnswerFileName: s.textAnswerFileName,
+      setupCommand: s.setupCommand ?? '',
+      command: s.command,
+      workingDir: s.workingDir,
+      unwrapSingleFolder: s.unwrapSingleFolder,
+      recordActivity: s.recordActivity,
+      recordFileOpens: s.recordFileOpens,
+    },
+    buildCommand: lab.buildCommand ?? '',
+    totalPoints: String(lab.totalPoints),
+  };
+}
+
+export function draftToLabUpdate(draft: LabDraft): UpdateLabDto {
+  return {
+    name: draft.config.name.trim(),
+    settings: draftToSettings(draft.config),
+    buildCommand: draft.buildCommand.trim() || null,
+    totalPoints: Number(draft.totalPoints),
+  };
+}
+
+/** The config tabs a lab shows; its name and points sit above them instead of "Name and notes". */
+export const LAB_TABS = GRADER_CONFIG_TABS.filter((tab) => tab.id !== 'basics');
+
+/** Problems to fix before the lab can be saved or run. */
+export function labDraftProblems(draft: LabDraft, limits: GraderLimitsDto | null): GraderConfigProblem[] {
+  const problems = draftProblems(draft.config, limits).filter((p) => p.tab !== 'basics');
+  const points = Number(draft.totalPoints);
+  if (!Number.isInteger(points) || points < 0) {
+    problems.push({ tab: 'environment', message: 'Points must be a whole number, 0 or more.' });
+  }
+  return problems;
+}
+
+export function labNameProblem(draft: LabDraft): string | null {
+  return draft.config.name.trim() ? null : 'Give the lab a name.';
+}
+
+export const SAMPLE_KIND_LABELS: Record<LabSampleKind, string> = {
+  ZIP: 'Zip',
+  FILE: 'File',
+  TEXT: 'Text',
+};
+
+export const SAMPLE_KIND_HINTS: Record<LabSampleKind, string> = {
+  ZIP: 'A zip of code, unpacked into the student folder.',
+  FILE: 'One file, placed in the student folder as uploaded.',
+  TEXT: "A text answer, written to the config's text answer file.",
+};
+
+export function isLabRunActive(run: Pick<LabRunSummaryDto, 'status'> | null | undefined): boolean {
+  return run?.status === 'QUEUED' || run?.status === 'RUNNING';
+}
+
+/** What a run is doing right now, in a few words. */
+export function labRunActivityLabel(run: LabRunSummaryDto): string {
+  if (run.status === 'QUEUED') return run.phase === 'SETUP' ? 'Building image...' : 'Waiting...';
+  if (run.status === 'RUNNING') {
+    if (run.phase === 'SETUP') return 'Building image...';
+    if (run.phase === 'PREPARE') return 'Preparing...';
+    return 'Running...';
+  }
+  return '';
+}
+
+/** "8 / 10" or "8", with the duration when it finished. */
+export function labRunResultLabel(run: LabRunSummaryDto, totalPoints: number): string {
+  if (run.status === 'ERROR') return run.errorReason ?? 'Failed';
+  if (run.status !== 'GRADED') return labRunActivityLabel(run);
+  const score = run.score === null ? '–' : `${formatScore(run.score)} / ${totalPoints}`;
+  return run.durationMs === null ? score : `${score} · ${formatDuration(run.durationMs)}`;
+}
+
+export function formatScore(score: number): string {
+  return Number.isInteger(score) ? String(score) : score.toFixed(2);
+}
+
+/** Whether a graded run's score matches what the teacher expected. */
+export function scoreMatchesExpected(run: LabRunSummaryDto | null, expected: number | null): boolean | null {
+  if (expected === null || !run || run.status !== 'GRADED' || run.score === null) return null;
+  return Math.abs(run.score - expected) < 1e-9;
+}

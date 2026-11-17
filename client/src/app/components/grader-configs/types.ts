@@ -70,11 +70,11 @@ export function draftFromConfig(config: GraderConfigResponseDto, name = config.n
   };
 }
 
-export function draftToBody(draft: GraderConfigDraft): CreateGraderConfigDto {
+/** A config's settings: everything but its name, description and notes. */
+export type GraderSettingsBody = Omit<CreateGraderConfigDto, 'name' | 'description' | 'notes'>;
+
+export function draftToSettings(draft: GraderConfigDraft): GraderSettingsBody {
   return {
-    name: draft.name.trim(),
-    description: draft.description.trim() || null,
-    notes: draft.notes.trim() || null,
     image: draft.image,
     networkAccess: draft.networkAccess,
     timeoutSeconds: Number(draft.timeoutSeconds),
@@ -92,6 +92,15 @@ export function draftToBody(draft: GraderConfigDraft): CreateGraderConfigDto {
     recordActivity: draft.recordActivity,
     // Only takes effect with the activity log on; the server forces it off otherwise
     recordFileOpens: draft.recordActivity && draft.recordFileOpens,
+  };
+}
+
+export function draftToBody(draft: GraderConfigDraft): CreateGraderConfigDto {
+  return {
+    name: draft.name.trim(),
+    description: draft.description.trim() || null,
+    notes: draft.notes.trim() || null,
+    ...draftToSettings(draft),
   };
 }
 

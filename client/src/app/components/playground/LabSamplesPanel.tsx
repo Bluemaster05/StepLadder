@@ -1,0 +1,150 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { RunStatusPill } from '@/app/components/grading-runs/RunStatusPill';
+import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
+import {
+  SAMPLE_KIND_LABELS,
+  formatScore,
+  isLabRunActive,
+  labRunResultLabel,
+  scoreMatchesExpected,
+  type LabSampleDto,
+} from './types';
+import styles from './playground.module.css';
+
+export interface LabSamplesPanelProps {
+  samples: LabSampleDto[];
+  totalPoints: number;
+  hasGrader: boolean;
+  runHref: (runId: number) => string;
+  /** Runs the given samples, or all of them. Saves unsaved settings first. */
+  onRun: (sampleIds?: number[]) => void;
+  /** A run request is on its way. */
+  starting: boolean;
+  onAddSample: () => void;
+  onDeleteSample: (sampleId: number) => void;
+  busySampleId: number | null;
+}
+
+export function LabSamplesPanel({
+  samples,
+  totalPoints,
+  hasGrader,
+  runHref,
+  onRun,
+  starting,
+  onAddSample,
+  onDeleteSample,
+  busySampleId,
+}: LabSamplesPanelProps) {
+  // UI-only: which sample is waiting for delete confirmation
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const canRun = hasGrader && !starting;
+
+  return (
+    <section className={configStyles.panel} aria-labelledby="samples-title">
+      <div className={styles.panelHeader}>
+        <h2 id="samples-title" className={configStyles.sectionTitle}>
+          Samples
+        </h2>
+        <div className={styles.graderRow}>
+          <button type="button" className={configStyles.button} onClick={onAddSample}>
+            Add sample
+          </button>
+          <button
+            type="button"
+            className={`${configStyles.button} ${configStyles.buttonPrimary}`}
+            onClick={() => onRun()}
+            disabled={!canRun || samples.length === 0}
+            title={hasGrader ? 'Run every sample with the current settings' : 'Upload a grader zip first'}
+          >
+            {starting ? 'Starting...' : 'Run all'}
+          </button>
+        </div>
+      </div>
+
+      {samples.length === 0 ? (
+        <p className={configStyles.hint}>
+          Add a few submissions to try the grader on: one that should pass, one that should fail, maybe
+          an empty one.
+        </p>
+      ) : (
+        <ul className={styles.sampleList}>
+          {samples.map((sample) => {
+            const run = sample.latestRun;
+            const match = scoreMatchesExpected(run, sample.expectedScore);
+            return (
+              <li key={sample.id} className={styles.sampleRow}>
+                <span className={styles.sampleName}>{sample.name}</span>
+                <div className={styles.sampleActions}>
+                  <button
+                    type="button"
+                    className={`${configStyles.button} ${styles.smallButton}`}
+                    onClick={() => onRun([sample.id])}
+                    disabled={!canRun || isLabRunActive(run)}
+                  >
+                    Run
+                  </button>
+                  {confirmDeleteId === sample.id ? (
+                    <>
+                      <button
+                        type="button"
+                        className={`${configStyles.button} ${configStyles.buttonDanger} ${styles.smallButton}`}
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          onDeleteSample(sample.id);
+                        }}
+                      >
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        className={`${configStyles.button} ${styles.smallButton}`}
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        Keep
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`${configStyles.button} ${styles.smallButton}`}
+                      onClick={() => setConfirmDeleteId(sample.id)}
+                      disabled={busySampleId === sample.id}
+                      aria-label={`Delete ${sample.name}`}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+                <div className={styles.sampleMeta}>
+                  <span className={configStyles.tag}>{SAMPLE_KIND_LABELS[sample.kind]}</span>
+                  {sample.originalName && <span className={styles.graderName}>{sample.originalName}</span>}
+                  {sample.expectedScore !== null && (
+                    <span className={match === false ? styles.expectMiss : match ? styles.expectMatch : undefined}>
+                      expects {formatScore(sample.expectedScore)}
+                      {match === false && run?.score != null && ` (got ${formatScore(run.score)})`}
+                    </span>
+                  )}
+                </div>
+                {run && (
+                  <div className={styles.sampleMeta}>
+                    <RunStatusPill status={run.status} />
+                    <Link
+                      href={runHref(run.id)}
+                      className={run.status === 'ERROR' ? `${styles.resultLink} ${styles.resultError}` : styles.resultLink}
+                    >
+                      {labRunResultLabel(run, totalPoints)}
+                    </Link>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

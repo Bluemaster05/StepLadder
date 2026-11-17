@@ -75,6 +75,7 @@ export const LOG_LEVEL_LABELS: Record<LogLevel, string> = {
 export const LOG_SOURCE_LABELS: Record<LogSource, string> = {
   API: 'API',
   WORKER: 'Grading worker',
+  SANDBOX: 'Playground sandbox',
 };
 
 export const REQUEST_LOG_MODE_LABELS: Record<RequestLogMode, string> = {

@@ -1,0 +1,197 @@
+/* ========================================================= */
+/* Grading playground: labs, samples and runs                 */
+/* Panels, buttons and fields come from grader-configs and     */
+/* grading-runs; this file only lays them out.                 */
+/* ========================================================= */
+
+.labLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  gap: 16px;
+  align-items: start;
+}
+
+.labMain,
+.labRail {
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .labLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.labHeaderFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: 12px;
+  padding: 18px 18px 14px;
+}
+
+@media (max-width: 560px) {
+  .labHeaderFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.saveBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+/* In the settings panel, which has no padding of its own (the tabs have it) */
+.settingsSaveBar {
+  margin: 0;
+  padding: 14px 18px;
+}
+
+.saveState {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.saveStateDirty {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.panelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.panelHeader h2 {
+  margin: 0;
+}
+
+.graderRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.graderName {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sampleList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sampleRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.sampleName {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.sampleMeta {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.sampleActions {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.smallButton {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.expectMatch {
+  color: var(--color-grading-graded);
+}
+
+.expectMiss {
+  color: var(--color-grading-error);
+  font-weight: 500;
+}
+
+.resultLink {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.resultLink:hover {
+  text-decoration: underline;
+}
+
+.resultError {
+  color: var(--color-grading-error);
+  overflow-wrap: anywhere;
+}
+
+.labList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.newLabForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+@media (max-width: 760px) {
+  .newLabForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kindChoice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+textarea.sampleTextarea {
+  min-height: 140px;
+}
