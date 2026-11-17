@@ -2,17 +2,23 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
+import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
+import { rosterInitials } from '@/app/components/students/types';
 import { AssignmentGradeRow } from './AssignmentGradeRow';
-import type {
-  StudentGradesViewProps,
-  StudentOverviewItem,
+import {
+  summarizeGrades,
+  type StudentGradesViewProps,
+  type StudentOverviewItem,
 } from './types';
-import overviewStyles from '@/app/components/grade-overview/GradeOverviewView.module.css';
-import localStyles from './StudentGradesView.module.css';
+import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
+import styles from './StudentGradesView.module.css';
 
+/** One student's grades in one course: every assignment, opening to its steps and attempts. */
 export function StudentGradesView({
   rolePrefix,
   courseId,
+  courseTitle = '',
+  courseLabel = '',
   studentId,
   studentName,
   studentEmail,
@@ -38,61 +44,110 @@ export function StudentGradesView({
     [studentId, studentName, studentEmail]
   );
 
-  return (
-    <div className={overviewStyles.container}>
-      {/* Back Link to Students List */}
-      <Link
-        href={`/${rolePrefix}/courses/${courseId}/students`}
-        className={localStyles.backLink}
-        aria-label="Back to students list"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <line x1="19" y1="12" x2="5" y2="12" />
-          <polyline points="12 19 5 12 12 5" />
-        </svg>
-        <span>Back to students</span>
-      </Link>
+  const summary = useMemo(() => summarizeGrades(assignments), [assignments]);
+  const dash = loading ? '…' : '—';
+  const rosterHref = `/${rolePrefix}/courses/${courseId}/students`;
+  const share = (count: number) =>
+    assignments.length > 0 ? `${(count / assignments.length) * 100}%` : '0%';
 
-      {/* Header: Grade Overview with student name under it */}
-      <div className={overviewStyles.titleWrapper}>
-        <h1 className={overviewStyles.title}>Grade Overview</h1>
-        {studentName && (
-          <p className={overviewStyles.subtitle}>{studentName}</p>
-        )}
+  return (
+    <div className={assignmentStyles.page}>
+      <div className={assignmentStyles.mainColumn}>
+        <AssignmentHeader
+          courseLabel="Grade overview"
+          courseTitle={courseTitle}
+          title={studentName || 'Student'}
+          meta={
+            loading
+              ? undefined
+              : [studentEmail, courseLabel].filter(Boolean).join(' · ') || undefined
+          }
+        />
+
+        <div className={`${assignmentStyles.sectionHead} ${styles.sectionHead}`}>
+          <h2 className={assignmentStyles.sectionTitle}>Assignments</h2>
+          {!loading && assignments.length > 0 && (
+            <span className={assignmentStyles.sectionCount}>
+              {summary.completed} of {assignments.length} complete
+            </span>
+          )}
+        </div>
+
+        <div className={assignmentStyles.stepsList}>
+          {loading ? (
+            <div className={assignmentStyles.notice}>Loading grades…</div>
+          ) : assignments.length === 0 ? (
+            <div className={assignmentStyles.notice}>This course has no assignments yet.</div>
+          ) : (
+            assignments.map((assignment) => (
+              <AssignmentGradeRow
+                key={assignment.id}
+                assignment={assignment}
+                student={studentItem}
+                isExpanded={expandedAssignmentIds.has(assignment.id)}
+                onToggle={() => onToggleAssignment(assignment.id)}
+                expandedStepIds={expandedStepIds}
+                onToggleStep={(stepId) => onToggleStep(assignment.id, stepId)}
+                rolePrefix={rolePrefix}
+                courseId={courseId}
+              />
+            ))
+          )}
+        </div>
       </div>
 
-      {/* Assignments List */}
-      {loading ? (
-        <div className={overviewStyles.loadingState}>Loading assignments...</div>
-      ) : assignments.length === 0 ? (
-        <div className={overviewStyles.emptyState}>No assignments found in this course.</div>
-      ) : (
-        <div className={overviewStyles.overviewList}>
-          {assignments.map((assignment) => (
-            <AssignmentGradeRow
-              key={assignment.id}
-              assignment={assignment}
-              student={studentItem}
-              isExpanded={expandedAssignmentIds.has(assignment.id)}
-              onToggle={() => onToggleAssignment(assignment.id)}
-              expandedStepIds={expandedStepIds}
-              onToggleStep={(stepId) => onToggleStep(assignment.id, stepId)}
-              rolePrefix={rolePrefix}
-              courseId={courseId}
-            />
-          ))}
-        </div>
-      )}
+      <aside className={assignmentStyles.rail}>
+        <section className={assignmentStyles.panel} aria-label="Student">
+          <div className={styles.person}>
+            <span className={styles.avatar} aria-hidden="true">
+              {rosterInitials(studentName || studentEmail || '?')}
+            </span>
+            <div>
+              <p className={styles.personName}>{studentName || 'Student'}</p>
+              {studentEmail && <p className={styles.personEmail}>{studentEmail}</p>}
+            </div>
+          </div>
+          <div className={styles.linkList}>
+            <Link href={rosterHref} className={styles.railLink}>
+              Back to roster →
+            </Link>
+            <Link href={`/${rolePrefix}/courses/${courseId}`} className={styles.railLink}>
+              Course page →
+            </Link>
+          </div>
+        </section>
+
+        <section className={assignmentStyles.panel} aria-label="Progress">
+          <div className={assignmentStyles.panelHead}>
+            <h2 className={assignmentStyles.panelTitle}>Progress</h2>
+          </div>
+          <div className={assignmentStyles.bigStat}>
+            <span className={assignmentStyles.bigNumber}>{loading ? dash : summary.completed}</span>
+            <span className={assignmentStyles.bigLabel}>of {assignments.length} assignments complete</span>
+          </div>
+          <div className={assignmentStyles.progressBar} aria-hidden="true">
+            <span className={assignmentStyles.progressDone} style={{ width: share(summary.completed) }} />
+            <span className={assignmentStyles.progressActive} style={{ width: share(summary.inProgress) }} />
+          </div>
+          <div className={assignmentStyles.legend}>
+            <p className={assignmentStyles.legendRow}>
+              <span className={`${assignmentStyles.legendDot} ${assignmentStyles.dotDone}`} aria-hidden="true" />
+              Completed
+              <span className={assignmentStyles.legendValue}>{summary.completed}</span>
+            </p>
+            <p className={assignmentStyles.legendRow}>
+              <span className={`${assignmentStyles.legendDot} ${assignmentStyles.dotActive}`} aria-hidden="true" />
+              In progress
+              <span className={assignmentStyles.legendValue}>{summary.inProgress}</span>
+            </p>
+            <p className={assignmentStyles.legendRow}>
+              <span className={`${assignmentStyles.legendDot} ${assignmentStyles.dotIdle}`} aria-hidden="true" />
+              Not started
+              <span className={assignmentStyles.legendValue}>{summary.notStarted}</span>
+            </p>
+          </div>
+        </section>
+      </aside>
     </div>
   );
 }

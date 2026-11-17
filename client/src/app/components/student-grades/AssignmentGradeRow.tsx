@@ -1,12 +1,20 @@
 'use client';
 
-import { StepProgressRow } from '@/app/components/grade-overview';
-import type {
-  StudentGradesRolePrefix,
-  StudentOverviewItem,
-  StudentAssignmentGradeItem,
+import Link from 'next/link';
+import { StepSubmissionsOverview } from '@/app/components/grade-overview/StepSubmissionsOverview';
+import { StepStatusPill } from '@/app/components/assignment/StepCard';
+import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assignment/types';
+import {
+  assignmentGradeStatus,
+  percentOf,
+  type AssignmentGradeStatus,
+  type StudentGradesRolePrefix,
+  type StudentOverviewItem,
+  type StudentAssignmentGradeItem,
+  type StudentStepProgressItem,
 } from './types';
-import styles from '@/app/components/grade-overview/GradeOverviewView.module.css';
+import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
+import styles from './StudentGradesView.module.css';
 
 export interface AssignmentGradeRowProps {
   assignment: StudentAssignmentGradeItem;
@@ -19,6 +27,87 @@ export interface AssignmentGradeRowProps {
   courseId: number;
 }
 
+/** Completed, In progress and Not started as the shared status pill. */
+export function gradeStatusPill(status: AssignmentGradeStatus): StepStatusDisplay {
+  if (status === 'Completed') return { label: status, variant: 'done' };
+  if (status === 'In progress') return { label: status, variant: 'active' };
+  return { label: status, variant: 'plain' };
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      className={`${assignmentStyles.chevron} ${open ? assignmentStyles.chevronOpen : ''}`}
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+function attemptsLabel(step: StudentStepProgressItem): string {
+  if (step.attemptsCount === 0) return 'No attempts';
+  const max = step.maxAttempts ? ` of ${step.maxAttempts}` : '';
+  return `${step.attemptsCount}${max} attempt${step.attemptsCount === 1 && !max ? '' : 's'}`;
+}
+
+interface StepGradeRowProps {
+  step: StudentStepProgressItem;
+  student: StudentOverviewItem;
+  isExpanded: boolean;
+  onToggle: () => void;
+  rolePrefix: StudentGradesRolePrefix;
+  courseId: number;
+  assignmentId: number;
+}
+
+function StepGradeRow({
+  step,
+  student,
+  isExpanded,
+  onToggle,
+  rolePrefix,
+  courseId,
+  assignmentId,
+}: StepGradeRowProps) {
+  return (
+    <div className={styles.step}>
+      <button type="button" className={styles.stepButton} onClick={onToggle} aria-expanded={isExpanded}>
+        <span className={styles.stepOrder}>{formatStepNumber(step.order)}</span>
+        <span className={styles.stepName}>{step.title || `Step ${step.order}`}</span>
+        <span className={styles.stepRight}>
+          <span className={styles.stepAttempts}>{attemptsLabel(step)}</span>
+          <StepStatusPill status={gradeStatusPill(step.status)} />
+          <span className={styles.stepScore}>
+            {step.score}/{step.points}
+          </span>
+          <Chevron open={isExpanded} />
+        </span>
+      </button>
+      {isExpanded && (
+        <div className={styles.stepDetail}>
+          <StepSubmissionsOverview
+            step={step}
+            student={student}
+            rolePrefix={rolePrefix}
+            courseId={courseId}
+            assignmentId={assignmentId}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One assignment's score for the student; opens to show each step and its attempts. */
 export function AssignmentGradeRow({
   assignment,
   student,
@@ -29,69 +118,68 @@ export function AssignmentGradeRow({
   rolePrefix,
   courseId,
 }: AssignmentGradeRowProps) {
+  const status = assignmentGradeStatus(assignment);
+  const percent = percentOf(assignment.completedSteps, assignment.totalSteps) ?? 0;
+  const meta =
+    assignment.totalSteps > 0
+      ? `${assignment.completedSteps} of ${assignment.totalSteps} steps complete`
+      : 'No steps yet';
+
   return (
-    <div className={styles.studentRowContainer}>
-      {/* Assignment Main Row */}
+    <div className={`${assignmentStyles.stepCard} ${isExpanded ? assignmentStyles.stepCardExpanded : ''}`}>
       <button
         type="button"
-        className={`${styles.studentRow} ${isExpanded ? styles.studentRowExpanded : ''}`}
+        className={`${assignmentStyles.stepHeader} ${styles.headerButton}`}
         onClick={onToggle}
         aria-expanded={isExpanded}
       >
-        <div className={styles.studentNameCol}>
-          <span className={styles.studentName}>
-            {assignment.title}
+        <span className={assignmentStyles.stepHeading}>
+          <span className={assignmentStyles.stepTitle}>{assignment.title}</span>
+          <span className={`${assignmentStyles.stepMeta} ${styles.metaLine}`}>{meta}</span>
+          {assignment.totalSteps > 0 && (
+            <span className={styles.cardProgress} aria-hidden="true">
+              <span className={styles.cardProgressFill} style={{ width: `${percent}%` }} />
+            </span>
+          )}
+        </span>
+        <span className={assignmentStyles.stepRight}>
+          <StepStatusPill status={gradeStatusPill(status)} />
+          <span className={styles.score}>
+            {assignment.pointsEarned}
+            <span className={styles.scoreTotal}>/{assignment.totalPoints}</span>
           </span>
-        </div>
-
-        <div className={styles.studentScoreCol}>
-          <span className={styles.studentPoints}>
-            {assignment.pointsEarned}/{assignment.totalPoints}
-          </span>
-
-          <svg
-            className={`${styles.studentChevron} ${
-              isExpanded ? styles.studentChevronExpanded : ''
-            }`}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
-        </div>
+          <Chevron open={isExpanded} />
+        </span>
       </button>
 
-      {/* Expanded Steps List */}
       {isExpanded && (
-        <div className={styles.stepsContainer}>
+        <div className={styles.steps}>
           {assignment.isLoadingSteps ? (
-            <div className={styles.stepsLoading}>Loading steps...</div>
-          ) : !assignment.steps || assignment.steps.length === 0 ? (
-            <div className={styles.stepsEmpty}>No steps found for this assignment.</div>
+            <p className={styles.stepsNote}>Loading steps…</p>
+          ) : assignment.steps.length === 0 ? (
+            <p className={styles.stepsNote}>This assignment has no steps yet.</p>
           ) : (
-            assignment.steps.map((step) => {
-              const stepKey = `${assignment.id}_${step.id}`;
-              const isStepExpanded = expandedStepIds.has(stepKey);
-
-              return (
-                <StepProgressRow
-                  key={step.id}
-                  step={step}
-                  student={student}
-                  isExpanded={isStepExpanded}
-                  onToggle={() => onToggleStep(step.id)}
-                  rolePrefix={rolePrefix}
-                  courseId={courseId}
-                  assignmentId={assignment.id}
-                />
-              );
-            })
+            assignment.steps.map((step) => (
+              <StepGradeRow
+                key={step.id}
+                step={step}
+                student={student}
+                isExpanded={expandedStepIds.has(`${assignment.id}_${step.id}`)}
+                onToggle={() => onToggleStep(step.id)}
+                rolePrefix={rolePrefix}
+                courseId={courseId}
+                assignmentId={assignment.id}
+              />
+            ))
           )}
+          <div className={styles.stepsFooter}>
+            <Link
+              href={`/${rolePrefix}/courses/${courseId}/assignments/${assignment.id}`}
+              className={styles.footerLink}
+            >
+              Open assignment →
+            </Link>
+          </div>
         </div>
       )}
     </div>
