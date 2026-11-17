@@ -5,15 +5,20 @@ import { useParams } from 'next/navigation';
 import type { StepResponseDto } from '@/lib/api/steps.api';
 import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
-import { useStepEditing } from '@/lib/hooks/useStepEditing';
-import { CreateStepModalContainer } from './CreateStepModalContainer';
+import { useStepDeletion } from '@/lib/hooks/useStepDeletion';
+import { StepEditorModalContainer } from './StepEditorModalContainer';
 import { useAssignmentSubmissions } from '@/lib/hooks/useAssignmentSubmissions';
 import { useAssignmentOverview } from '@/lib/hooks/useAssignmentOverview';
 import { useToday } from '@/lib/hooks/useToday';
 import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
+import { useAssignmentInstructions } from '@/lib/hooks/useAssignmentInstructions';
 import { ATTACHMENT_ACCEPT } from '@/lib/api/assignment-attachments.api';
 import { CreateAssignmentModalContainer } from '../../CreateAssignmentModalContainer';
-import { TeacherAssignmentView } from '@/app/components/assignment';
+import {
+  ConfirmDeleteStepModal,
+  TeacherAssignmentView,
+  type AttachmentItem,
+} from '@/app/components/assignment';
 
 function TeacherAssignmentPageContent() {
   const params = useParams();
@@ -21,6 +26,7 @@ function TeacherAssignmentPageContent() {
 
   const {
     assignment,
+    setAssignment,
     steps,
     setSteps,
     loading,
@@ -31,13 +37,15 @@ function TeacherAssignmentPageContent() {
   } = useAssignmentSteps(assignmentId);
 
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
-  const editing = useStepEditing(steps, setSteps, expandStep);
   const courseId = params?.courseId ? Number(params.courseId) : assignment?.course?.id ?? 0;
   const staffSubmissions = useAssignmentSubmissions(courseId, steps.map((s) => s.id));
   const { needsGradingCount } = staffSubmissions;
 
-  // Create Step Modal State
-  const [isCreateStepModalOpen, setIsCreateStepModalOpen] = useState(false);
+  // The step editor: a new step (null) or a draft step being finished
+  const [stepEditor, setStepEditor] = useState<{ isOpen: boolean; step: StepResponseDto | null }>({
+    isOpen: false,
+    step: null,
+  });
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const overview = useAssignmentOverview(
     assignmentId,
@@ -46,14 +54,31 @@ function TeacherAssignmentPageContent() {
   );
   const today = useToday();
   const attachments = useAssignmentAttachments(assignmentId);
+  const instructionsEditing = useAssignmentInstructions(assignment, (saved) =>
+    setAssignment((prev) => (prev ? { ...prev, ...saved, course: prev.course } : saved))
+  );
 
-  const handleStepCreated = useCallback(
-    (newStep: StepResponseDto) => {
+  const handleStepSaved = useCallback(
+    (savedStep: StepResponseDto) => {
       reload();
-      expandStep(newStep.id);
+      expandStep(savedStep.id);
     },
     [reload, expandStep]
   );
+
+  const closeStepEditor = useCallback(() => setStepEditor((prev) => ({ ...prev, isOpen: false })), []);
+
+  // Deleting happens from the step editor, which closes once the step is gone
+  const deletion = useStepDeletion((stepId) => {
+    setSteps((prev) => prev.filter((s) => s.id !== stepId));
+    closeStepEditor();
+  });
+
+  const confirmRemove = (attachment: AttachmentItem, where: string) => {
+    if (window.confirm(`Remove ${attachment.fileName} from this ${where}?`)) {
+      void attachments.remove(attachment);
+    }
+  };
 
   const nextOrder = steps.length > 0 ? Math.max(...steps.map((s) => s.order)) + 1 : 1;
 
@@ -67,13 +92,12 @@ function TeacherAssignmentPageContent() {
       submission={submission}
       today={today}
       attachments={attachments.state}
+      stepAttachments={attachments.forPlace}
       attachmentAccept={ATTACHMENT_ACCEPT}
       onUploadAttachments={(files) => void attachments.upload(files)}
-      onRemoveAttachment={(attachment) => {
-        if (window.confirm(`Remove ${attachment.fileName} from this assignment?`)) {
-          void attachments.remove(attachment.id);
-        }
-      }}
+      onAddAttachmentLink={(link) => attachments.addLink(link)}
+      onRemoveAttachment={(attachment) => confirmRemove(attachment, 'assignment')}
+      instructionsEditing={instructionsEditing}
       overview={overview}
       graderHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
       needsGradingCount={needsGradingCount}
@@ -89,36 +113,31 @@ function TeacherAssignmentPageContent() {
           onAssignmentCreated={reload}
         />
       }
-      isStepEditing={editing.isStepEditing}
-      onToggleEditStep={editing.toggleEditStep}
-      isEditMode={editing.isEditMode}
-      getEditDraft={editing.getEditDraft}
-      getEditError={editing.getEditError}
-      savingStepId={editing.savingStepId}
-      onEditDraftChange={editing.handleEditDraftChange}
-      onEditHtmlFileUpload={editing.handleEditHtmlFileUpload}
-      onCancelEditStep={editing.handleCancelEditStep}
-      onSaveStep={editing.handleSaveStep}
-      onPublishStep={editing.handlePublishStep}
-      onSaveDraftStep={editing.handleSaveDraftStep}
-      onDeleteStep={editing.handleDeleteStep}
-      deletingStepId={editing.deletingStepId}
-      graderConfigOptions={editing.graderConfigOptions}
-      platformMaxUploadMb={editing.platformMaxUploadMb}
-      getGraderBuild={editing.getGraderBuild}
-      onOpenCreateStep={() => {
-        editing.exitAllEditing();
-        setIsCreateStepModalOpen(true);
-      }}
-
+      onOpenCreateStep={() => setStepEditor({ isOpen: true, step: null })}
+      onOpenStepEditor={(step) => setStepEditor({ isOpen: true, step })}
       createStepModal={
-        <CreateStepModalContainer
-          isOpen={isCreateStepModalOpen}
-          onClose={() => setIsCreateStepModalOpen(false)}
-          assignmentId={assignmentId}
-          nextOrder={nextOrder}
-          onStepCreated={handleStepCreated}
-        />
+        <>
+          <StepEditorModalContainer
+            isOpen={stepEditor.isOpen}
+            onClose={closeStepEditor}
+            step={stepEditor.step}
+            assignmentId={assignmentId}
+            nextOrder={nextOrder}
+            onStepSaved={handleStepSaved}
+            attachments={attachments}
+            onRequestDelete={deletion.request}
+            isCovered={deletion.pending !== null}
+          />
+          {/* After the editor, so it shows on top of it */}
+          <ConfirmDeleteStepModal
+            isOpen={deletion.pending !== null}
+            stepTitle={deletion.pending?.title ?? ''}
+            isDeleting={deletion.isDeleting}
+            error={deletion.error}
+            onConfirm={() => void deletion.confirm()}
+            onClose={deletion.cancel}
+          />
+        </>
       }
     />
   );

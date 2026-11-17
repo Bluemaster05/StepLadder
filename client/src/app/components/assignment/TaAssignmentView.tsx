@@ -2,9 +2,10 @@
 
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
+import { AssignmentInstructions } from './AssignmentInstructions';
 import { StaffDetailsPanel, StaffGradingPanel, StaffProgressPanel } from './AssignmentRail';
 import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsListParts';
-import { StepCard } from './StepCard';
+import { StepCard, StepStatusPill } from './StepCard';
 import { StaffStepBody } from './StaffStepBody';
 import {
   assignmentCourseLabels,
@@ -38,6 +39,7 @@ export function TaAssignmentView({
   submission,
   today,
   attachments,
+  stepAttachments,
   overview,
   graderHref,
   needsGradingCount = 0,
@@ -57,10 +59,15 @@ export function TaAssignmentView({
           meta={staffAssignmentMeta(steps.length, total, overview.studentCount)}
         />
 
+        <AssignmentInstructions
+          format={assignment?.instructionsFormat}
+          content={assignment?.instructions}
+        />
+
         {(attachments.loading || attachments.items.length > 0 || attachments.error) && (
           <AssignmentResources
             attachments={attachments}
-            subtitle="Files the teacher attached for students. Images and PDFs open in a new tab."
+            subtitle="Files and links the teacher attached for students. Images and PDFs open in a new tab."
           />
         )}
 
@@ -82,8 +89,12 @@ export function TaAssignmentView({
                 isDimmed={false}
                 onToggle={() => onToggleStep(step)}
                 meta={staffStepMeta(step, overview)}
+                isDraft={Boolean(step.isDraft)}
+                status={
+                  step.isDraft ? <StepStatusPill status={{ label: 'Draft', variant: 'plain' }} /> : undefined
+                }
               >
-                <StaffStepBody step={step} submission={submission} />
+                <StaffStepBody step={step} submission={submission} attachments={stepAttachments(step.id)} />
               </StepCard>
             ))
           )}

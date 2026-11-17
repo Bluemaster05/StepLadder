@@ -82,6 +82,7 @@ function StudentAssignmentPageContent() {
       submission={submission}
       today={today}
       attachments={attachments.state}
+      stepAttachments={attachments.forPlace}
       onCompleteStep={handleCompleteStep}
       completingStepId={completingStepId}
     />

@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EntityManager, QueryOrder, wrap } from '@mikro-orm/postgresql';
+import {
+  EntityManager,
+  QueryOrder,
+  wrap,
+  type EntityDTO,
+} from '@mikro-orm/postgresql';
 import { CreateStepDto } from './dto/create-step.dto';
 import { UpdateStepDto } from './dto/update-step.dto';
 import { Step } from './entities/step.entity';
@@ -47,6 +52,33 @@ import {
   isRichTextDoc,
   sanitizeStepHtml,
 } from '../common/functions/sanitizeHtml';
+import {
+  ContentFormatEnum,
+  normalizeContent,
+  updateContent,
+} from '../common/content/contentFormat';
+import { promises as fs } from 'fs';
+import path from 'path';
+import {
+  AssignmentAttachment,
+  AttachmentKindEnum,
+} from '../assignments/entities/assignment-attachment.entity';
+import { getAssignmentAttachmentsFolder } from '../common/functions/storagePaths';
+
+/** A step as sent to the course's teacher and TAs: with its grading notes. */
+export type StaffStep = EntityDTO<Step> & {
+  gradingNotes: string | null;
+  gradingNotesFormat: ContentFormatEnum;
+};
+
+/** Adds the grading notes, which the entity hides from serialized responses. */
+export function withGradingNotes(step: Step): StaffStep {
+  return {
+    ...wrap(step).toObject(),
+    gradingNotes: step.gradingNotes ?? null,
+    gradingNotesFormat: step.gradingNotesFormat,
+  };
+}
 
 /**
  * Works out the step's content type and writes the instructions to the
@@ -220,6 +252,13 @@ export class StepsService {
         maxUploadMb: createStepDto.max_upload_mb,
       }),
       graderConfig,
+      gradingNotesFormat:
+        createStepDto.grading_notes_format ?? ContentFormatEnum.RICH_TEXT,
+      gradingNotes: normalizeContent(
+        createStepDto.grading_notes_format ?? ContentFormatEnum.RICH_TEXT,
+        createStepDto.grading_notes,
+        'grading_notes',
+      ),
     });
     this.em.persist(step);
     await this.em.flush();
@@ -237,7 +276,7 @@ export class StepsService {
       await this.imageBuilds.queueForStep(step.id);
     }
 
-    return await this.findOne(step.id, user);
+    return withGradingNotes(await this.findOne(step.id, user));
   }
 
   /** A step's upload limit can't be more than the platform allows anyone to upload. */
@@ -251,7 +290,10 @@ export class StepsService {
     }
   }
 
-  async findAll(user: JwtPayload, assignmentId: number) {
+  async findAll(
+    user: JwtPayload,
+    assignmentId: number,
+  ): Promise<Array<Step | StaffStep>> {
     const assignment = await this.assignmentsService.findOne(
       assignmentId,
       user,
@@ -265,7 +307,7 @@ export class StepsService {
       })) > 0;
 
     if (hasAnyRole(user, Role.TEACHER, Role.PLATFORM_ADMIN) || isTa) {
-      return await this.em.find(
+      const steps = await this.em.find(
         Step,
         { assignment: { id: assignmentId } },
         {
@@ -273,6 +315,7 @@ export class StepsService {
           populate: ['gradingType', 'submissionType'],
         },
       );
+      return steps.map(withGradingNotes);
     }
 
     // Return all steps accessible to the user (enrolled students for published assignments)
@@ -325,6 +368,18 @@ export class StepsService {
       throw new NotFoundException(`Step with id ${id} not found`);
     }
     return await this.em.populate(step, ['gradingType', 'submissionType']);
+  }
+
+  /** A step for a response: with grading notes when the user is course staff. */
+  async findOneForUser(
+    id: number,
+    user: JwtPayload,
+  ): Promise<Step | StaffStep> {
+    const step = await this.findOne(id, user);
+    await this.em.populate(step, ['assignment.course']);
+    return (await this.assignmentsService.isCourseStaff(step.assignment, user))
+      ? withGradingNotes(step)
+      : step;
   }
 
   async update(
@@ -391,8 +446,18 @@ export class StepsService {
       max_upload_mb,
       step_html,
       step_rich_text,
+      grading_notes,
+      grading_notes_format,
       ...scalarFields
     } = updateStepDto;
+    const notes = updateContent(
+      {
+        format: step.gradingNotesFormat,
+        content: step.gradingNotes ?? null,
+      },
+      { format: grading_notes_format, content: grading_notes },
+      'grading_notes',
+    );
     const content = stepContent(
       { content_type, step_html, step_rich_text },
       step.contentType,
@@ -410,6 +475,8 @@ export class StepsService {
     wrap(step).assign({
       ...scalarFields,
       ...content,
+      gradingNotesFormat: notes.format,
+      gradingNotes: notes.content,
       ...(updateStepDto.title !== undefined && {
         title: updateStepDto.title?.trim(),
       }),
@@ -444,7 +511,7 @@ export class StepsService {
     if (file || grader_config_id !== undefined || build_command !== undefined) {
       await this.imageBuilds.queueForStep(step.id);
     }
-    return await this.findOne(step.id, user);
+    return withGradingNotes(await this.findOne(step.id, user));
   }
 
   /**
@@ -790,9 +857,23 @@ export class StepsService {
 
   async remove(id: number, user: JwtPayload) {
     const step = await this.findOne(id, user);
+    const assignmentId = step.assignment.id;
+    // The rows go with the step (on delete cascade); their files are removed after
+    const files = await this.em.find(AssignmentAttachment, {
+      step: step.id,
+      kind: AttachmentKindEnum.FILE,
+    });
     try {
       this.em.remove(step);
       await this.em.flush();
+      const folder = getAssignmentAttachmentsFolder(assignmentId);
+      await Promise.all(
+        files.flatMap((file) =>
+          file.storedName
+            ? [fs.rm(path.join(folder, file.storedName), { force: true })]
+            : [],
+        ),
+      );
       return step;
     } catch {
       throw new ConflictException(

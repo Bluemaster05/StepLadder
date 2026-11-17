@@ -15,6 +15,7 @@ import { Solution } from '../../submissions/entities/solution.entity';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 import { DEFAULT_STEP_MAX_UPLOAD_MB } from '../../grader-configs/graderConfigDefaults';
+import { ContentFormatEnum } from '../../common/content/contentFormat';
 
 @Entity()
 export class Step {
@@ -37,6 +38,21 @@ export class Step {
   /** Serialized TipTap document, used when contentType is RICH_TEXT. */
   @Property({ type: 'text', nullable: true })
   step_rich_text?: string | null;
+
+  /**
+   * Reminders for the teacher and TAs on what to look for when grading, in
+   * `gradingNotesFormat`. Hidden from step responses because students get steps too;
+   * StepsService adds them for course staff.
+   */
+  @Property({ type: 'text', nullable: true, hidden: true })
+  gradingNotes?: string | null;
+
+  @Enum({
+    items: () => ContentFormatEnum,
+    default: ContentFormatEnum.RICH_TEXT,
+    hidden: true,
+  })
+  gradingNotesFormat: ContentFormatEnum & Opt = ContentFormatEnum.RICH_TEXT;
 
   @Property()
   points!: number;

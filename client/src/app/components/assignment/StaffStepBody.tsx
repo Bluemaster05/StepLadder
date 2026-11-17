@@ -1,8 +1,11 @@
 'use client';
 
+import { GradingNotes } from '@/app/components/grading-notes';
+import { AssignmentResources } from './AssignmentResources';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
 import {
+  type AttachmentsState,
   getStepSubmissionTypeName,
   gradingTypeLabel,
   stepTypeLabel,
@@ -14,15 +17,26 @@ import styles from './AssignmentPage.module.css';
 export interface StaffStepBodyProps {
   step: StepDisplayItem;
   submission: StepSubmissionState;
+  /** The step's files and links. */
+  attachments: AttachmentsState;
 }
 
 /** The read-only view of a step for teachers and TAs, with their test submission tucked away. */
-export function StaffStepBody({ step, submission }: StaffStepBodyProps) {
+export function StaffStepBody({ step, submission, attachments }: StaffStepBodyProps) {
   const showTestArea = getStepSubmissionTypeName(step) !== 'None';
 
   return (
     <>
+      <GradingNotes format={step.gradingNotesFormat} content={step.gradingNotes} collapsed />
       <StepInstructions step={step} label="Instructions shown to students" />
+      {attachments.items.length > 0 && (
+        <AssignmentResources
+          attachments={attachments}
+          title="Files and links"
+          headingId={`step-${step.id}-resources`}
+          compact
+        />
+      )}
       <div className={styles.detailBoxes}>
         <div className={styles.detailBox}>
           <p className={styles.detailLabel}>Submission</p>

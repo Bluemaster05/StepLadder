@@ -38,6 +38,7 @@ function TaAssignmentPageContent() {
       submission={submission}
       today={today}
       attachments={attachments.state}
+      stepAttachments={attachments.forPlace}
       overview={overview}
       graderHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
       needsGradingCount={needsGradingCount}

@@ -1,6 +1,7 @@
 'use client';
 
 import type { SubmissionResponseDto } from '@/lib/api/submissions.api';
+import { GradingNotes } from '@/app/components/grading-notes';
 import { isScoredAutomatically } from './graderDisplay';
 import { feedbackDraftOf, isSubmissionGraded, type GradeDraft, type StepSubmissionItem } from './types';
 import styles from './GraderWorkspace.module.css';
@@ -66,6 +67,8 @@ export function GradingPanel({
   return (
     <aside className={styles.gradingPanel} aria-label="Grading">
       <h3 className={styles.panelHeading}>Grade attempt {latestAttemptNumber}</h3>
+
+      <GradingNotes format={item.step.gradingNotesFormat} content={item.step.gradingNotes} />
 
       {isViewingOlder && (
         <p className={styles.olderNotice}>

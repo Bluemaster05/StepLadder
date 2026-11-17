@@ -1,4 +1,9 @@
 import {
+  ContentFormatEnum,
+  type StoredContent,
+  updateContent,
+} from '../common/content/contentFormat';
+import {
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -30,6 +35,22 @@ import {
   StudentStepDetailDto,
 } from './dto/student-assignment-progress.dto';
 
+/** The assignment's instructions after a create or update. */
+function instructionFields(
+  current: StoredContent,
+  dto: {
+    instructions?: string | null;
+    instructions_format?: ContentFormatEnum;
+  },
+) {
+  const { format, content } = updateContent(
+    current,
+    { format: dto.instructions_format, content: dto.instructions },
+    'instructions',
+  );
+  return { instructionsFormat: format, instructions: content };
+}
+
 @Injectable()
 export class AssignmentsService {
   constructor(
@@ -51,6 +72,10 @@ export class AssignmentsService {
       stepProgressionMode:
         createAssignmentDto.step_progression_mode ??
         StepProgressionModeEnum.FREE,
+      ...instructionFields(
+        { format: ContentFormatEnum.RICH_TEXT, content: null },
+        createAssignmentDto,
+      ),
     });
     this.em.persist(assignment);
     await this.em.flush();
@@ -132,7 +157,13 @@ export class AssignmentsService {
     currentUser: JwtPayload,
   ) {
     const assignment = await this.findOne(id, currentUser);
-    const { step_progression_mode, course_id, ...rest } = updateAssignmentDto;
+    const {
+      step_progression_mode,
+      course_id,
+      instructions,
+      instructions_format,
+      ...rest
+    } = updateAssignmentDto;
     if (course_id !== undefined) {
       const courseDto = await this.coursesService.findOne(
         course_id,
@@ -145,9 +176,38 @@ export class AssignmentsService {
       ...(step_progression_mode !== undefined && {
         stepProgressionMode: step_progression_mode,
       }),
+      ...instructionFields(
+        {
+          format: assignment.instructionsFormat,
+          content: assignment.instructions ?? null,
+        },
+        { instructions, instructions_format },
+      ),
     });
     await this.em.flush();
     return assignment;
+  }
+
+  /**
+   * Whether the user teaches or TAs the course of an assignment they could open.
+   * Course staff see draft steps, step grading notes and attachments on draft steps.
+   */
+  async isCourseStaff(
+    assignment: Assignment,
+    currentUser: JwtPayload,
+  ): Promise<boolean> {
+    if (
+      hasRole(currentUser, Role.TEACHER) &&
+      assignment.course.teacher.id === currentUser.id
+    ) {
+      return true;
+    }
+    const taCount = await this.em.count(CourseMembership, {
+      course: assignment.course,
+      user: currentUser.id,
+      role: CourseMembershipRole.TEACHING_ASSISTANT,
+    });
+    return taCount > 0;
   }
 
   async remove(id: number, currentUser: JwtPayload) {
@@ -280,9 +340,7 @@ export class AssignmentsService {
           (sub) => sub.grade !== null && sub.grade !== undefined,
         );
         if (gradedSubs.length > 0) {
-          const highestGrade = Math.max(
-            ...gradedSubs.map((s) => s.grade ?? 0),
-          );
+          const highestGrade = Math.max(...gradedSubs.map((s) => s.grade ?? 0));
           pointsEarned += highestGrade;
         } else if (isComplete) {
           pointsEarned += stepMaxPoints;

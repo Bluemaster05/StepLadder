@@ -40,6 +40,8 @@ export interface StepCardProps {
   isDimmed?: boolean;
   /** When true, allows expanding/toggling the card even when isLocked is true (used for staff views). Defaults to false. */
   allowExpandWhenLocked?: boolean;
+  /** A draft step (staff views): drawn dashed, since students can't see it yet. */
+  isDraft?: boolean;
 }
 
 export function StepCard({
@@ -54,6 +56,7 @@ export function StepCard({
   children,
   isDimmed = false,
   allowExpandWhenLocked = false,
+  isDraft = false,
 }: StepCardProps) {
   const canToggle = !isLocked || allowExpandWhenLocked;
 
@@ -61,7 +64,7 @@ export function StepCard({
     <div
       className={`${styles.stepCard} ${isExpanded ? styles.stepCardExpanded : ''} ${
         isLocked && isDimmed ? styles.stepCardDimmed : ''
-      }`}
+      } ${isDraft ? styles.stepCardDraft : ''}`}
     >
       <div
         className={`${styles.stepHeader} ${canToggle ? '' : styles.stepHeaderDisabled}`}

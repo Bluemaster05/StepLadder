@@ -1,0 +1,210 @@
+/* Content editor and viewer. Palette tokens only (see globals.css) */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.formatToggle {
+  display: flex;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.formatBtn {
+  padding: 5px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.formatBtn:hover:not(.formatBtnActive) {
+  color: var(--text);
+}
+
+.formatBtnActive {
+  background-color: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.plainTextarea,
+.htmlTextarea {
+  width: 100%;
+  padding: 10px 12px;
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  outline: none;
+  resize: vertical;
+}
+
+.plainTextarea {
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.htmlTextarea {
+  min-height: 120px;
+  font-family: var(--font-code);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.plainTextarea:focus,
+.htmlTextarea:focus {
+  border-color: var(--accent);
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.htmlSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.htmlUploadBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background-color: var(--inset);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.htmlUploadActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.htmlUploadBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 8px 14px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.htmlUploadBtn:hover {
+  border-color: var(--accent);
+}
+
+.hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.uploadedFileTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background-color: var(--tint);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.uploadedFileName {
+  max-width: 220px;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clearFileBtn {
+  padding: 0 2px;
+  background: none;
+  border: none;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.clearFileBtn:hover {
+  color: var(--color-grading-error);
+}
+
+.rawToggleBtn {
+  align-self: flex-start;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.rawToggleBtn:hover {
+  text-decoration: underline;
+}
+
+.previewContainer {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.previewHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background-color: var(--inset);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* ---------- Viewer ---------- */
+
+.plainText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fallback {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}

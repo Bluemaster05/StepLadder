@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CourseResponseDto } from '../../courses/dto/course-response.dto';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
+import { ContentFormatEnum } from '../../common/content/contentFormat';
 
 export class AssignmentResponseDto {
   @ApiProperty({
@@ -44,4 +45,17 @@ export class AssignmentResponseDto {
     example: 'FREE',
   })
   stepProgressionMode?: StepProgressionModeEnum;
+  @ApiPropertyOptional({
+    description:
+      'Overview shown above the steps, in instructionsFormat (a TipTap JSON doc, sanitized HTML or plain text)',
+    type: String,
+    nullable: true,
+  })
+  instructions?: string | null;
+  @ApiProperty({
+    description: 'Format of instructions',
+    enum: ContentFormatEnum,
+    example: ContentFormatEnum.RICH_TEXT,
+  })
+  instructionsFormat!: ContentFormatEnum;
 }
