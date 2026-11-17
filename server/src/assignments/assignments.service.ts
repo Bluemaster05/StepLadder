@@ -503,6 +503,7 @@ export class AssignmentsService {
       return {
         id: step.id,
         order: step.order,
+        title: step.title,
         points: step.points,
         max_attempts: step.max_attempts,
         contentType: step.contentType,
