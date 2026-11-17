@@ -1,0 +1,518 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import { randomUUID } from 'crypto';
+import { promises as fs } from 'fs';
+import * as path from 'path';
+import type { JwtPayload } from '../common/types/JwtPayload.interface';
+import { User } from '../users/entities/user.entity';
+import { GraderConfig } from '../grader-configs/entities/grader-config.entity';
+import { GraderConfigsService } from '../grader-configs/grader-configs.service';
+import {
+  getPlatformSettings,
+  getSystemDefaultConfig,
+} from '../grader-configs/graderConfigStore';
+import {
+  checkGraderSettings,
+  normalizeGraderSettings,
+  pickGraderSettings,
+} from '../grader-configs/graderConfigValues';
+import {
+  getGradingFilesDir,
+  getLabRunDir,
+  getLabSamplesDir,
+} from '../common/functions/storagePaths';
+import { moveUploadedFile } from '../common/uploads/moveUploadedFile';
+import { isZipUpload } from '../common/uploads/zip-file.pipe';
+import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
+import { currentLogContext } from '../logging/logContext';
+import { stackOf } from '../logging/stackOf';
+import { Lab } from './entities/lab.entity';
+import { LabSample } from './entities/lab-sample.entity';
+import { LabRun } from './entities/lab-run.entity';
+import { LabSampleKindEnum } from './enums/labSampleKind.enum';
+import { LabRunQueueService } from './lab-run-queue.service';
+import {
+  CreateLabDto,
+  CreateLabSampleDto,
+  LabDto,
+  LabRunDetailDto,
+  LabRunsResponseDto,
+  LabSampleDto,
+  LabSummaryDto,
+  RunLabDto,
+  SavedLabConfigDto,
+  SaveLabConfigDto,
+  UpdateLabDto,
+  UpdateLabSampleDto,
+} from './dto/lab.dto';
+import { toLabRunDetail, toLabRunSummary } from './labRunDto';
+
+/** At most this many of a lab's runs may wait or run at once. */
+export const MAX_ACTIVE_RUNS_PER_LAB = 25;
+export const MAX_SAMPLES_PER_LAB = 50;
+
+/**
+ * The grading playground for teachers: labs, their samples and runs. Each teacher sees only
+ * their own labs; anyone else gets a 404. Runs are queued here and run by the sandbox
+ * process (see LabRunWorker).
+ */
+@Injectable()
+export class LabsService {
+  private readonly logger = new Logger(LabsService.name);
+
+  constructor(
+    private readonly em: EntityManager,
+    private readonly queue: LabRunQueueService,
+    private readonly configs: GraderConfigsService,
+  ) {}
+
+  private async findOwned(id: number, user: JwtPayload): Promise<Lab> {
+    const lab = await this.em.findOne(
+      Lab,
+      { id, owner: user.id },
+      { populate: ['sourceConfig'] },
+    );
+    if (!lab) {
+      throw new NotFoundException(`Lab with id ${id} not found`);
+    }
+    return lab;
+  }
+
+  private async findSample(lab: Lab, sampleId: number): Promise<LabSample> {
+    const sample = await this.em.findOne(LabSample, {
+      id: sampleId,
+      lab: lab.id,
+    });
+    if (!sample) {
+      throw new NotFoundException(`Sample with id ${sampleId} not found`);
+    }
+    return sample;
+  }
+
+  async list(user: JwtPayload): Promise<LabSummaryDto[]> {
+    const labs = await this.em.find(
+      Lab,
+      { owner: user.id },
+      { orderBy: { updatedAt: 'desc' } },
+    );
+    // At most MAX_SAMPLES_PER_LAB each, so counting the rows here is cheap
+    const counts = new Map<number, number>();
+    if (labs.length > 0) {
+      const samples = await this.em.find(
+        LabSample,
+        { lab: { $in: labs.map((lab) => lab.id) } },
+        { fields: ['lab'] },
+      );
+      for (const sample of samples) {
+        counts.set(sample.lab.id, (counts.get(sample.lab.id) ?? 0) + 1);
+      }
+    }
+    return labs.map((lab) => ({
+      id: lab.id,
+      name: lab.name,
+      image: lab.settings.image,
+      sampleCount: counts.get(lab.id) ?? 0,
+      hasGrader: !!lab.graderFileName,
+      updatedAt: lab.updatedAt.toISOString(),
+    }));
+  }
+
+  async findOne(id: number, user: JwtPayload): Promise<LabDto> {
+    return this.toDto(await this.findOwned(id, user), user);
+  }
+
+  async create(user: JwtPayload, dto: CreateLabDto): Promise<LabDto> {
+    let source: GraderConfig;
+    if (dto.fromConfigId !== undefined) {
+      // Throws 404 for a config this teacher can't see
+      await this.configs.findOne(dto.fromConfigId, user);
+      source = await this.em.findOneOrFail(GraderConfig, dto.fromConfigId);
+    } else {
+      source = await getSystemDefaultConfig(this.em);
+    }
+    const lab = this.em.create(Lab, {
+      owner: this.em.getReference(User, user.id),
+      name: dto.name.trim(),
+      settings: pickGraderSettings(source),
+      sourceConfig: dto.fromConfigId !== undefined ? source : null,
+    });
+    await this.em.persist(lab).flush();
+    return this.toDto(lab, user);
+  }
+
+  async update(id: number, user: JwtPayload, dto: UpdateLabDto) {
+    const lab = await this.findOwned(id, user);
+    if (dto.settings) {
+      const merged = { ...lab.settings, ...dto.settings };
+      const errors = checkGraderSettings(
+        merged,
+        await getPlatformSettings(this.em),
+      );
+      if (errors.length > 0) {
+        throw new BadRequestException(errors);
+      }
+      lab.settings = normalizeGraderSettings(merged);
+    }
+    if (dto.name !== undefined) lab.name = dto.name.trim();
+    if (dto.buildCommand !== undefined) {
+      lab.buildCommand = dto.buildCommand?.trim() || null;
+    }
+    if (dto.totalPoints !== undefined) lab.totalPoints = dto.totalPoints;
+    // A settings-only change must still move updatedAt, which onUpdate misses for json
+    lab.updatedAt = new Date();
+    await this.em.flush();
+    return this.toDto(lab, user);
+  }
+
+  async remove(id: number, user: JwtPayload): Promise<void> {
+    const lab = await this.findOwned(id, user);
+    const runIds = await this.runIdsOf({ lab: lab.id });
+    const graderFile = lab.graderFileName;
+    await this.em.remove(lab).flush();
+    // Files after the rows, so a failed delete never leaves rows pointing at nothing
+    await this.removeFiles([
+      getLabSamplesDir(id),
+      ...runIds.map((runId) => getLabRunDir(runId)),
+      ...(graderFile
+        ? [path.join(getGradingFilesDir(), path.basename(graderFile))]
+        : []),
+    ]);
+  }
+
+  async uploadGrader(
+    id: number,
+    user: JwtPayload,
+    file: Express.Multer.File | undefined,
+  ): Promise<LabDto> {
+    if (!file) {
+      throw new BadRequestException('Upload the grader as a zip in "file"');
+    }
+    const lab = await this.findOwned(id, user);
+    const dir = getGradingFilesDir();
+    await fs.mkdir(dir, { recursive: true });
+    // A new name for every upload: image builds cache by file name
+    const fileName = `lab-${lab.id}_${Date.now()}.zip`;
+    await moveUploadedFile(file, path.join(dir, fileName));
+    const previous = lab.graderFileName;
+    lab.graderFileName = fileName;
+    lab.graderOriginalName = path.basename(file.originalname);
+    lab.updatedAt = new Date();
+    await this.em.flush();
+    if (previous) {
+      await this.removeFiles([path.join(dir, path.basename(previous))]);
+    }
+    return this.toDto(lab, user);
+  }
+
+  /** The lab's grader zip on disk, for downloading. */
+  async graderPath(
+    id: number,
+    user: JwtPayload,
+  ): Promise<{ path: string; name: string }> {
+    const lab = await this.findOwned(id, user);
+    if (!lab.graderFileName) {
+      throw new NotFoundException('This lab has no grader yet');
+    }
+    return {
+      path: path.join(getGradingFilesDir(), path.basename(lab.graderFileName)),
+      name: lab.graderOriginalName ?? 'grader.zip',
+    };
+  }
+
+  async addSample(
+    id: number,
+    user: JwtPayload,
+    dto: CreateLabSampleDto,
+    file: Express.Multer.File | undefined,
+  ): Promise<LabSampleDto> {
+    const lab = await this.findOwned(id, user);
+    const count = await this.em.count(LabSample, { lab: lab.id });
+    if (count >= MAX_SAMPLES_PER_LAB) {
+      throw new ConflictException(
+        `A lab can have at most ${MAX_SAMPLES_PER_LAB} samples`,
+      );
+    }
+    const sample = this.em.create(LabSample, {
+      lab,
+      name: dto.name.trim(),
+      kind: dto.kind,
+      expectedScore: dto.expectedScore ?? null,
+      sortOrder: count,
+    });
+    if (dto.kind === LabSampleKindEnum.TEXT) {
+      sample.textContent = dto.textContent ?? '';
+    } else {
+      if (!file) {
+        throw new BadRequestException('Upload the sample in "file"');
+      }
+      if (dto.kind === LabSampleKindEnum.ZIP && !isZipUpload(file)) {
+        throw new BadRequestException('A zip sample must be a .zip file');
+      }
+      const dir = getLabSamplesDir(lab.id);
+      await fs.mkdir(dir, { recursive: true });
+      const fileName = `${randomUUID()}.upload`;
+      await moveUploadedFile(file, path.join(dir, fileName));
+      sample.fileName = fileName;
+      sample.originalName = safeFileName(file.originalname);
+    }
+    lab.updatedAt = new Date();
+    await this.em.persist(sample).flush();
+    return this.toSampleDto(sample, null);
+  }
+
+  async updateSample(
+    id: number,
+    sampleId: number,
+    user: JwtPayload,
+    dto: UpdateLabSampleDto,
+  ): Promise<LabSampleDto> {
+    const lab = await this.findOwned(id, user);
+    const sample = await this.findSample(lab, sampleId);
+    if (dto.name !== undefined) sample.name = dto.name.trim();
+    if (dto.expectedScore !== undefined) {
+      sample.expectedScore = dto.expectedScore;
+    }
+    if (dto.textContent !== undefined) {
+      if (sample.kind !== LabSampleKindEnum.TEXT) {
+        throw new BadRequestException('Only a text sample has text to change');
+      }
+      sample.textContent = dto.textContent;
+    }
+    await this.em.flush();
+    const latest = await this.latestRuns(lab.id);
+    return this.toSampleDto(sample, latest.get(sample.id) ?? null);
+  }
+
+  async removeSample(
+    id: number,
+    sampleId: number,
+    user: JwtPayload,
+  ): Promise<void> {
+    const lab = await this.findOwned(id, user);
+    const sample = await this.findSample(lab, sampleId);
+    const runIds = await this.runIdsOf({ sample: sample.id });
+    const fileName = sample.fileName;
+    await this.em.remove(sample).flush();
+    await this.removeFiles([
+      ...(fileName
+        ? [path.join(getLabSamplesDir(lab.id), path.basename(fileName))]
+        : []),
+      ...runIds.map((runId) => getLabRunDir(runId)),
+    ]);
+  }
+
+  /** Queue a run of the lab's current settings and grader on each sample asked for. */
+  async run(
+    id: number,
+    user: JwtPayload,
+    dto: RunLabDto,
+  ): Promise<LabRunsResponseDto> {
+    const lab = await this.findOwned(id, user);
+    if (!lab.graderFileName) {
+      throw new BadRequestException('Upload a grader zip before running');
+    }
+    const samples = await this.em.find(
+      LabSample,
+      {
+        lab: lab.id,
+        ...(dto.sampleIds ? { id: { $in: dto.sampleIds } } : {}),
+      },
+      { orderBy: { sortOrder: 'asc', id: 'asc' } },
+    );
+    if (samples.length === 0) {
+      throw new BadRequestException(
+        dto.sampleIds ? 'No such samples in this lab' : 'Add a sample first',
+      );
+    }
+    const active = await this.em.count(LabRun, {
+      lab: lab.id,
+      status: { $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING] },
+    });
+    if (active + samples.length > MAX_ACTIVE_RUNS_PER_LAB) {
+      throw new ConflictException(
+        `At most ${MAX_ACTIVE_RUNS_PER_LAB} runs per lab can wait or run at once; wait for some to finish`,
+      );
+    }
+
+    const runs = samples.map((sample) =>
+      this.em.create(LabRun, {
+        lab,
+        sample,
+        graderFileName: lab.graderFileName,
+      }),
+    );
+    await this.em.persist(runs).flush();
+    const requestId = currentLogContext()?.requestId;
+    for (const run of runs) {
+      try {
+        run.jobId =
+          (await this.queue.enqueue({ runId: run.id, requestId })) ?? null;
+      } catch (err) {
+        this.logger.error(`Failed to queue lab run ${run.id}`, stackOf(err));
+        wrap(run).assign({
+          status: GradingStatusEnum.ERROR,
+          finishedAt: new Date(),
+          errorReason: 'The run could not be queued; try again in a moment',
+          errorDetail: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    await this.em.flush();
+    return { items: runs.map(toLabRunSummary) };
+  }
+
+  /** The lab's runs, newest first, optionally for one sample. */
+  async runs(
+    id: number,
+    user: JwtPayload,
+    sampleId?: number,
+  ): Promise<LabRunsResponseDto> {
+    const lab = await this.findOwned(id, user);
+    const runs = await this.em.find(
+      LabRun,
+      { lab: lab.id, ...(sampleId !== undefined ? { sample: sampleId } : {}) },
+      { orderBy: { queuedAt: 'desc', id: 'desc' }, limit: 100 },
+    );
+    return { items: runs.map(toLabRunSummary) };
+  }
+
+  async runDetail(
+    id: number,
+    runId: number,
+    user: JwtPayload,
+  ): Promise<LabRunDetailDto> {
+    const lab = await this.findOwned(id, user);
+    const run = await this.em.findOne(
+      LabRun,
+      { id: runId, lab: lab.id },
+      { populate: ['sample'] },
+    );
+    if (!run) {
+      throw new NotFoundException(`Run with id ${runId} not found`);
+    }
+    return toLabRunDetail(run);
+  }
+
+  /** Save the lab's settings as a new config, or onto the config it came from. */
+  async saveConfig(
+    id: number,
+    user: JwtPayload,
+    dto: SaveLabConfigDto,
+  ): Promise<SavedLabConfigDto> {
+    const lab = await this.findOwned(id, user);
+    if (dto.mode === 'new') {
+      const name = dto.name?.trim();
+      if (!name) {
+        throw new BadRequestException('Name the new config');
+      }
+      const created = await this.configs.create(user, {
+        ...lab.settings,
+        name,
+        description: null,
+        notes: lab.buildCommand
+          ? `Build command used in the playground:\n${lab.buildCommand}`
+          : null,
+      });
+      lab.sourceConfig = this.em.getReference(GraderConfig, created.id);
+      await this.em.flush();
+      return { configId: created.id, name: created.name };
+    }
+    if (!lab.sourceConfig) {
+      throw new BadRequestException(
+        'This lab was not started from a saved config',
+      );
+    }
+    // GraderConfigsService refuses configs this teacher can't change
+    const updated = await this.configs.update(
+      lab.sourceConfig.id,
+      user,
+      lab.settings,
+    );
+    return { configId: updated.id, name: updated.name };
+  }
+
+  // ---------------- helpers ----------------
+
+  private async runIdsOf(where: { lab?: number; sample?: number }) {
+    const rows = await this.em.find(LabRun, where, { fields: ['id'] });
+    return rows.map((row) => row.id);
+  }
+
+  private async removeFiles(paths: string[]) {
+    await Promise.all(
+      paths.map((target) =>
+        fs
+          .rm(target, { recursive: true, force: true })
+          .catch((err: unknown) =>
+            this.logger.error(`Failed to delete ${target}`, stackOf(err)),
+          ),
+      ),
+    );
+  }
+
+  /** Each sample's newest run. */
+  private async latestRuns(labId: number): Promise<Map<number, LabRun>> {
+    const runs = await this.em.find(
+      LabRun,
+      { lab: labId },
+      { orderBy: { queuedAt: 'desc', id: 'desc' }, limit: 500 },
+    );
+    const latest = new Map<number, LabRun>();
+    for (const run of runs) {
+      if (!latest.has(run.sample.id)) latest.set(run.sample.id, run);
+    }
+    return latest;
+  }
+
+  private toSampleDto(sample: LabSample, latest: LabRun | null): LabSampleDto {
+    return {
+      id: sample.id,
+      name: sample.name,
+      kind: sample.kind,
+      textContent: sample.textContent ?? null,
+      originalName: sample.originalName ?? null,
+      expectedScore: sample.expectedScore ?? null,
+      latestRun: latest ? toLabRunSummary(latest) : null,
+    };
+  }
+
+  private async toDto(lab: Lab, user: JwtPayload): Promise<LabDto> {
+    const samples = await this.em.find(
+      LabSample,
+      { lab: lab.id },
+      { orderBy: { sortOrder: 'asc', id: 'asc' } },
+    );
+    const latest = await this.latestRuns(lab.id);
+    const source = lab.sourceConfig ?? null;
+    return {
+      id: lab.id,
+      name: lab.name,
+      settings: pickGraderSettings(lab.settings),
+      buildCommand: lab.buildCommand ?? null,
+      totalPoints: lab.totalPoints,
+      hasGrader: !!lab.graderFileName,
+      graderOriginalName: lab.graderOriginalName ?? null,
+      sourceConfigId: source?.id ?? null,
+      sourceConfigName: source?.name ?? null,
+      canUpdateSourceConfig:
+        !!source && !source.isSystemDefault && source.owner?.id === user.id,
+      samples: samples.map((sample) =>
+        this.toSampleDto(sample, latest.get(sample.id) ?? null),
+      ),
+      updatedAt: lab.updatedAt.toISOString(),
+    };
+  }
+}
+
+/** A plain file name: no folders, and only characters safe in the student folder. */
+export function safeFileName(name: string): string {
+  const base = path.basename(name.replace(/\\/g, '/'));
+  const cleaned = base.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
+  return cleaned.slice(0, 120) || 'file';
+}

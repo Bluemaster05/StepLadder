@@ -1,0 +1,45 @@
+import type { LabRun } from './entities/lab-run.entity';
+import type { LabRunDetailDto, LabRunSummaryDto } from './dto/lab.dto';
+
+export function toLabRunSummary(run: LabRun): LabRunSummaryDto {
+  return {
+    id: run.id,
+    sampleId: run.sample.id,
+    status: run.status,
+    phase: run.phase ?? null,
+    queuedAt: run.queuedAt.toISOString(),
+    startedAt: run.startedAt?.toISOString() ?? null,
+    finishedAt: run.finishedAt?.toISOString() ?? null,
+    durationMs:
+      run.startedAt && run.finishedAt
+        ? run.finishedAt.getTime() - run.startedAt.getTime()
+        : null,
+    score: run.score ?? null,
+    exitCode: run.exitCode ?? null,
+    timedOut: run.timedOut,
+    errorReason: run.errorReason ?? null,
+  };
+}
+
+/** The run with everything it found. The sample must be loaded. */
+export function toLabRunDetail(run: LabRun): LabRunDetailDto {
+  return {
+    ...toLabRunSummary(run),
+    labId: run.lab.id,
+    sampleName: run.sample.name,
+    feedbackHtml: run.feedbackHtml ?? null,
+    rawOutput: run.rawOutput ?? null,
+    errorDetail: run.errorDetail ?? null,
+    stdout: run.stdout ?? null,
+    stdoutTruncated: run.stdoutTruncated,
+    stderr: run.stderr ?? null,
+    stderrTruncated: run.stderrTruncated,
+    report: run.report ?? null,
+    reportTruncated: run.reportTruncated,
+    activityStatus: run.activityStatus,
+    activitySummary: run.activitySummary ?? null,
+    imageTag: run.imageTag ?? null,
+    imageBuildId: run.imageBuild?.id ?? null,
+    configSnapshot: run.configSnapshot ?? null,
+  };
+}

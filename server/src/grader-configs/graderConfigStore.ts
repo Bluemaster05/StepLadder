@@ -11,6 +11,7 @@ import {
 } from './graderConfigDefaults';
 import { NetworkAccessEnum } from './enums/networkAccess.enum';
 import { Step } from '../steps/entities/step.entity';
+import type { GraderSettings } from './graderConfigValues';
 
 /**
  * The config a run actually used, after caps were applied. Stored on every grading run,
@@ -81,8 +82,15 @@ export async function getPlatformSettings(
   return created;
 }
 
+/** A saved config, or a playground lab's settings with its name. */
+export interface ResolvableGraderConfig extends GraderSettings {
+  id: number | null;
+  name: string;
+  isSystemDefault: boolean;
+}
+
 export function resolveGraderConfig(
-  config: GraderConfig,
+  config: ResolvableGraderConfig,
   limits: PlatformSettings,
 ): ResolvedGraderConfig {
   return {
@@ -107,8 +115,9 @@ export function resolveGraderConfig(
     command: config.command,
     workingDir: config.workingDir,
     unwrapSingleFolder: config.unwrapSingleFolder,
-    recordActivity: config.recordActivity,
-    recordFileOpens: config.recordActivity && config.recordFileOpens,
+    recordActivity: config.recordActivity ?? false,
+    recordFileOpens:
+      (config.recordActivity ?? false) && (config.recordFileOpens ?? false),
     setupCommand: config.setupCommand ?? null,
     buildCommand: null,
   };

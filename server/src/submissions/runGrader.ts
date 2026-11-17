@@ -13,7 +13,6 @@ import {
   type ActivitySummary,
   type WorkspaceSnapshot,
 } from './activityLog';
-import { getActivityLogsDir } from '../common/functions/storagePaths';
 import { GradingError } from './gradingError';
 import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
@@ -72,8 +71,8 @@ export interface RunGraderInput {
    * moved through PREPARE, RUN and READ_OUTPUT, and set to null on success.
    */
   outcome: RunOutcome;
-  /** File name for the activity log in the activity logs folder, when the config records one. */
-  activityLogFileName?: string;
+  /** Where to save the activity log, when the config records one. */
+  activityLog?: { dir: string; fileName: string };
   /** Names the run in log lines, e.g. "run 12". */
   label: string;
   hooks?: RunGraderHooks;
@@ -119,13 +118,13 @@ export async function runGrader(input: RunGraderInput): Promise<GraderOutput> {
     Object.assign(outcome, result);
     // Kept whatever happened next: a report is most useful when the run failed
     Object.assign(outcome, await readReport(started, config));
-    if (config.recordActivity && input.activityLogFileName) {
+    if (config.recordActivity && input.activityLog) {
       outcome.activity = await saveActivity(
         started,
         config,
         before,
         result,
-        input.activityLogFileName,
+        input.activityLog,
         input.label,
       );
     }
@@ -174,17 +173,17 @@ async function saveActivity(
   config: ResolvedGraderConfig,
   before: WorkspaceSnapshot | null,
   result: ContainerResult,
-  fileName: string,
+  { dir, fileName }: { dir: string; fileName: string },
   label: string,
 ): Promise<ActivityRecord> {
   // The log lived in the container's memory, which went with it
   if (result.hostKilled) {
     return { status: ActivityStatusEnum.LOST };
   }
-  const destination = path.join(getActivityLogsDir(), fileName);
+  const destination = path.join(dir, fileName);
   try {
     const after = await container.snapshotWorkspace();
-    await fs.mkdir(getActivityLogsDir(), { recursive: true });
+    await fs.mkdir(dir, { recursive: true });
     const saved = await container.saveActivityLog(destination);
     if (saved.status === ActivityStatusEnum.FAILED) {
       await fs.rm(destination, { force: true });

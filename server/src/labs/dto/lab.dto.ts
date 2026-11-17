@@ -1,0 +1,299 @@
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { CreateGraderConfigDto } from '../../grader-configs/dto/grader-config.dto';
+import {
+  ActivitySummaryDto,
+  GraderConfigSnapshotDto,
+} from '../../grading-runs/dto/grading-run.dto';
+import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
+import { GradingRunPhaseEnum } from '../../grading-runs/enums/gradingRunPhase.enum';
+import { ActivityStatusEnum } from '../../submissions/activityLog';
+import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
+import { LabSampleKindEnum } from '../enums/labSampleKind.enum';
+
+export const MAX_BUILD_COMMAND_LENGTH = 4000;
+export const MAX_SAMPLE_TEXT_LENGTH = 200_000;
+export const MAX_LAB_POINTS = 10_000;
+
+/** A lab's grader settings: a config's fields without its name, description and notes. */
+export class LabSettingsDto extends OmitType(CreateGraderConfigDto, [
+  'name',
+  'description',
+  'notes',
+] as const) {}
+
+export class UpdateLabSettingsDto extends PartialType(LabSettingsDto) {}
+
+export class CreateLabDto {
+  @ApiProperty({ example: 'Python unit tests' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Start from this saved config (yours or the app default). Without it the lab starts from the app default.',
+  })
+  @Type(() => Number)
+  @IsInt()
+  @IsOptional()
+  fromConfigId?: number;
+}
+
+export class UpdateLabDto {
+  @ApiPropertyOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  @IsOptional()
+  name?: string;
+
+  @ApiPropertyOptional({ type: UpdateLabSettingsDto })
+  @ValidateNested()
+  @Type(() => UpdateLabSettingsDto)
+  @IsOptional()
+  settings?: UpdateLabSettingsDto;
+
+  @ApiPropertyOptional({
+    description:
+      "Like a step's build command: runs once after setup, baked into the grader image",
+    type: String,
+    nullable: true,
+  })
+  @IsString()
+  @MaxLength(MAX_BUILD_COMMAND_LENGTH)
+  @IsOptional()
+  buildCommand?: string | null;
+
+  @ApiPropertyOptional({ description: 'Points handed to the grader' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_LAB_POINTS)
+  @IsOptional()
+  totalPoints?: number;
+}
+
+/** Sent as multipart form fields, with the file (for ZIP and FILE samples) as "file". */
+export class CreateLabSampleDto {
+  @ApiProperty({ example: 'Correct solution' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name!: string;
+
+  @ApiProperty({ enum: LabSampleKindEnum, enumName: 'LabSampleKindEnum' })
+  @IsEnum(LabSampleKindEnum)
+  kind!: LabSampleKindEnum;
+
+  @ApiPropertyOptional({ description: 'The answer, for a TEXT sample' })
+  @IsString()
+  @MaxLength(MAX_SAMPLE_TEXT_LENGTH)
+  @IsOptional()
+  textContent?: string;
+
+  @ApiPropertyOptional({ description: 'The score you expect, if any' })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  expectedScore?: number;
+
+  @ApiPropertyOptional({ type: 'string', format: 'binary' })
+  @IsOptional()
+  file?: unknown;
+}
+
+export class UpdateLabSampleDto {
+  @ApiPropertyOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  @IsOptional()
+  name?: string;
+
+  @ApiPropertyOptional({ description: 'The answer, for a TEXT sample' })
+  @IsString()
+  @MaxLength(MAX_SAMPLE_TEXT_LENGTH)
+  @IsOptional()
+  textContent?: string;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  expectedScore?: number | null;
+}
+
+export class RunLabDto {
+  @ApiPropertyOptional({
+    type: [Number],
+    description: 'Samples to run; all of them when left out',
+  })
+  @IsArray()
+  @ArrayMaxSize(100)
+  @Type(() => Number)
+  @IsInt({ each: true })
+  @IsOptional()
+  sampleIds?: number[];
+}
+
+export class SaveLabConfigDto {
+  @ApiProperty({
+    enum: ['new', 'update'],
+    description:
+      'new: save as a new config; update: overwrite the config the lab was started from',
+  })
+  @IsIn(['new', 'update'])
+  mode!: 'new' | 'update';
+
+  @ApiPropertyOptional({ description: 'Name for a new config' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  @IsOptional()
+  name?: string;
+}
+
+// ---------------- Responses ----------------
+
+export class LabSettingsResponseDto {
+  @ApiProperty() image!: string;
+  @ApiProperty({ enum: NetworkAccessEnum, enumName: 'NetworkAccessEnum' })
+  networkAccess!: NetworkAccessEnum;
+  @ApiProperty() timeoutSeconds!: number;
+  @ApiProperty() memoryMb!: number;
+  @ApiProperty() inputFilePath!: string;
+  @ApiProperty() outputFilePath!: string;
+  @ApiProperty({ type: String, nullable: true }) reportFilePath!: string | null;
+  @ApiProperty() studentDir!: string;
+  @ApiProperty() graderDir!: string;
+  @ApiProperty() textAnswerFileName!: string;
+  @ApiProperty({ type: String, nullable: true }) setupCommand!: string | null;
+  @ApiProperty() command!: string;
+  @ApiProperty() workingDir!: string;
+  @ApiProperty() unwrapSingleFolder!: boolean;
+  @ApiProperty() recordActivity!: boolean;
+  @ApiProperty() recordFileOpens!: boolean;
+}
+
+export class LabRunSummaryDto {
+  @ApiProperty() id!: number;
+  @ApiProperty() sampleId!: number;
+  @ApiProperty({ enum: GradingStatusEnum, enumName: 'GradingStatusEnum' })
+  status!: GradingStatusEnum;
+  @ApiProperty({
+    enum: GradingRunPhaseEnum,
+    enumName: 'GradingRunPhaseEnum',
+    nullable: true,
+    description:
+      'While running: the part in progress (SETUP while its image builds). After a failure: where it failed.',
+  })
+  phase!: GradingRunPhaseEnum | null;
+  @ApiProperty({ type: String, format: 'date-time' }) queuedAt!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  startedAt!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  finishedAt!: string | null;
+  @ApiProperty({ type: Number, nullable: true }) durationMs!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) score!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) exitCode!: number | null;
+  @ApiProperty() timedOut!: boolean;
+  @ApiProperty({ type: String, nullable: true }) errorReason!: string | null;
+}
+
+export class LabRunDetailDto extends LabRunSummaryDto {
+  @ApiProperty() labId!: number;
+  @ApiProperty() sampleName!: string;
+  @ApiProperty({ type: String, nullable: true }) feedbackHtml!: string | null;
+  @ApiProperty({ type: String, nullable: true }) rawOutput!: string | null;
+  @ApiProperty({ type: String, nullable: true }) errorDetail!: string | null;
+  @ApiProperty({ type: String, nullable: true }) stdout!: string | null;
+  @ApiProperty() stdoutTruncated!: boolean;
+  @ApiProperty({ type: String, nullable: true }) stderr!: string | null;
+  @ApiProperty() stderrTruncated!: boolean;
+  @ApiProperty({ type: String, nullable: true }) report!: string | null;
+  @ApiProperty() reportTruncated!: boolean;
+  @ApiProperty({ enum: ActivityStatusEnum, enumName: 'ActivityStatusEnum' })
+  activityStatus!: ActivityStatusEnum;
+  @ApiProperty({ type: () => ActivitySummaryDto, nullable: true })
+  activitySummary!: ActivitySummaryDto | null;
+  @ApiProperty({ type: String, nullable: true }) imageTag!: string | null;
+  @ApiProperty({ type: Number, nullable: true }) imageBuildId!: number | null;
+  @ApiProperty({ type: () => GraderConfigSnapshotDto, nullable: true })
+  configSnapshot!: GraderConfigSnapshotDto | null;
+}
+
+export class LabSampleDto {
+  @ApiProperty() id!: number;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: LabSampleKindEnum, enumName: 'LabSampleKindEnum' })
+  kind!: LabSampleKindEnum;
+  @ApiProperty({ type: String, nullable: true }) textContent!: string | null;
+  @ApiProperty({ type: String, nullable: true }) originalName!: string | null;
+  @ApiProperty({ type: Number, nullable: true }) expectedScore!: number | null;
+  @ApiProperty({ type: () => LabRunSummaryDto, nullable: true })
+  latestRun!: LabRunSummaryDto | null;
+}
+
+export class LabSummaryDto {
+  @ApiProperty() id!: number;
+  @ApiProperty() name!: string;
+  @ApiProperty() image!: string;
+  @ApiProperty() sampleCount!: number;
+  @ApiProperty() hasGrader!: boolean;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
+}
+
+export class LabDto {
+  @ApiProperty() id!: number;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: () => LabSettingsResponseDto })
+  settings!: LabSettingsResponseDto;
+  @ApiProperty({ type: String, nullable: true }) buildCommand!: string | null;
+  @ApiProperty() totalPoints!: number;
+  @ApiProperty() hasGrader!: boolean;
+  @ApiProperty({ type: String, nullable: true })
+  graderOriginalName!: string | null;
+  @ApiProperty({ type: Number, nullable: true })
+  sourceConfigId!: number | null;
+  @ApiProperty({ type: String, nullable: true })
+  sourceConfigName!: string | null;
+  @ApiProperty({
+    description: 'The lab was started from a config this user may overwrite',
+  })
+  canUpdateSourceConfig!: boolean;
+  @ApiProperty({ type: () => [LabSampleDto] }) samples!: LabSampleDto[];
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
+}
+
+export class LabRunsResponseDto {
+  @ApiProperty({ type: () => [LabRunSummaryDto] }) items!: LabRunSummaryDto[];
+}
+
+export class SavedLabConfigDto {
+  @ApiProperty() configId!: number;
+  @ApiProperty() name!: string;
+}

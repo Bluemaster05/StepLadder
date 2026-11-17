@@ -14,6 +14,7 @@ import { cleanupWorkspace } from './cleanupWorkspace';
 import { Submission } from './entities/submission.entity';
 import { warmGraderImages } from './dockerRunner';
 import { removeOrphanedActivityLogs } from './activityLogFiles';
+import { getActivityLogsDir } from '../common/functions/storagePaths';
 import * as os from 'os';
 import { errorDetailOf, runGrader, type RunOutcome } from './runGrader';
 import { StepCompletionService } from './step-completion.service';
@@ -243,7 +244,10 @@ export class GradingWorker
                 runImage,
                 files,
                 outcome,
-                activityLogFileName: `run-${run.id}.log.gz`,
+                activityLog: {
+                  dir: getActivityLogsDir(),
+                  fileName: `run-${run.id}.log.gz`,
+                },
                 label: `run ${run.id}`,
               });
 
