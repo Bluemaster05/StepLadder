@@ -21,7 +21,8 @@ import {
   isAutogradeActive,
   useNow,
 } from '@/app/components/grading-status';
-import styles from '@/app/(app)/assignments/[id]/assignment.module.css';
+import legacy from '@/app/(app)/assignments/[id]/assignment.module.css';
+import styles from './StepSubmission.module.css';
 import {
   CODE_UPLOAD_ACCEPT,
   FILE_SUBMISSION_ACCEPT,
@@ -35,6 +36,35 @@ export interface StepSubmissionAreaProps {
   isCompleting?: boolean;
   hasNextStep?: boolean;
 }
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+function ArrowIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+  );
+}
+
+const DOT_CLASS = {
+  error: styles.dotError,
+  graded: styles.dotGraded,
+  submitted: styles.dotSubmitted,
+  inProgress: '',
+} as const;
 
 function withFullStop(text: string): string {
   return /[.!?]$/.test(text.trim()) ? text : `${text}.`;
@@ -171,477 +201,363 @@ export function StepSubmissionArea({
     }
   }, [statusFromProgress]);
 
+  const feedback = feedbacks[step.id];
+  const feedbackAlert = feedback ? (
+    <div
+      className={`${styles.alert} ${feedback.success ? styles.alertSuccess : styles.alertError}`}
+      role="alert"
+    >
+      {feedback.message}
+    </div>
+  ) : null;
+
   if (subType === 'None') {
-    if (!feedbacks[step.id] && !onCompleteStep) {
+    if (!feedback && !onCompleteStep) {
       return null;
     }
 
     return (
-      <div className={styles.submissionArea}>
-        {feedbacks[step.id] && (
-          <div
-            className={`${styles.feedbackAlert} ${
-              feedbacks[step.id].success
-                ? styles.feedbackAlertSuccess
-                : styles.feedbackAlertError
-            }`}
-            role="alert"
-          >
-            {feedbacks[step.id].message}
-          </div>
-        )}
+      <div className={styles.area}>
+        {feedbackAlert}
         {onCompleteStep && (
-          <div className={styles.noSubmissionFooter}>
-            <button
-              type="button"
-              className={styles.continueBtn}
-              onClick={() => onCompleteStep(step)}
-              disabled={isCompleting}
-            >
-              <span>{isCompleting ? 'Marking Complete...' : 'Mark Complete and Continue'}</span>
-            </button>
+          <div className={styles.panel}>
+            <div className={styles.panelFooter}>
+              <span className={styles.footerNote}>Nothing to submit for this step.</span>
+              <div className={styles.actions}>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonPrimary}`}
+                  onClick={() => onCompleteStep(step)}
+                  disabled={isCompleting}
+                >
+                  <span>{isCompleting ? 'Marking complete…' : 'Mark complete and continue'}</span>
+                  <ArrowIcon />
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>
     );
   }
 
+  const isGraded = activeStatus === 'GRADED';
+  const isCheckoff = step.gradingType?.type === 'CHECKOFF';
+  const isUngraded = step.gradingType?.type === 'NONE';
+  const isSubmitting = submittingStepId === step.id;
+  const attemptsText =
+    attemptsLeft != null ? `${attemptsLeft} of ${maxAttempts} attempts left` : 'Unlimited attempts';
+  const hasScore = step.grade !== null && step.grade !== undefined;
+
+  let panelSub: string;
+  if (isGraded) {
+    panelSub = `${plural(attemptsCount, 'attempt')} submitted`;
+  } else if (activeStatus === 'SUBMITTED_FOR_REVIEW') {
+    panelSub = isAutograding
+      ? 'Your latest attempt is being graded.'
+      : isCheckoff
+        ? 'Received. Waiting for a TA or your teacher to check it off.'
+        : 'Received. Waiting for grading.';
+  } else if (isReattempting) {
+    panelSub = `Working on attempt ${attemptsCount + 1}. Your earlier score stays until you submit.`;
+  } else if (latestFailed) {
+    panelSub = 'Your last attempt could not be graded.';
+  } else {
+    panelSub = attemptsCount > 0 ? 'Ready for another attempt.' : 'Not submitted yet.';
+  }
+
+  const showMinScoreNote =
+    isGraded && !canContinue && resolvedMinScore != null && resolvedMinScore > 0;
+  const showReattempt = isGraded && canReattempt;
+  const showContinue = Boolean(onCompleteStep) && canContinue;
+  const showPanel =
+    attemptsCount > 0 || activeStatus !== 'IN_PROGRESS' || Boolean(feedback) || showContinue;
+  const showPanelFooter = isGraded || showContinue;
+
+  const submitDisabled =
+    isSubmitting ||
+    (subType === 'RichText'
+      ? !richTextSubmissions[step.id] ||
+        !richTextSubmissions[step.id].content ||
+        richTextSubmissions[step.id].content!.length === 0
+      : subType === 'PlainText'
+        ? !plainTextSubmissions[step.id]?.trim()
+        : !codeFiles[step.id]);
+
+  const handleSubmit = () => {
+    if (subType === 'RichText') onSubmitRichText(step);
+    else if (subType === 'PlainText') onSubmitPlainText(step);
+    else onSubmitFile(step);
+  };
+
+  const sortedAttempts = [...(step.attempts ?? [])].sort((a, b) => b.attemptNumber - a.attemptNumber);
+
   return (
-    <div className={styles.submissionArea}>
-      <div className={styles.sectionHeaderRow}>
-        <span className={styles.sectionHeaderText}>Submission Status</span>
-        <div className={styles.sectionHeaderDivider} />
-      </div>
+    <div className={styles.area}>
+      {showPanel && (
+        <section className={styles.panel} aria-label="Submission status">
+          <div className={styles.panelBody}>
+            <div className={styles.panelTop}>
+              <div className={styles.panelStatus}>
+                <span className={styles.pill}>
+                  <span
+                    className={`${styles.dot} ${DOT_CLASS[badgeVariant]} ${isAutograding ? styles.dotPulse : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span aria-live="polite">{badgeLabel}</span>
+                  {pillDuration && <span className={styles.pillMeta}>{pillDuration}</span>}
+                </span>
+                <span className={styles.panelSub}>{panelSub}</span>
+              </div>
+              {hasScore && (
+                <span className={styles.score} aria-label={`Score ${step.grade} of ${step.points ?? 0}`}>
+                  {step.grade}
+                  <span className={styles.scoreTotal}>/{step.points ?? 0}</span>
+                </span>
+              )}
+            </div>
 
-      <div className={styles.statusBadgeRow}>
-        <div
-          className={`${styles.statusBadge} ${
-            badgeVariant === 'error'
-              ? styles.statusBadgeError
-              : badgeVariant === 'graded'
-              ? styles.statusBadgeGraded
-              : badgeVariant === 'submitted'
-              ? styles.statusBadgeSubmitted
-              : styles.statusBadgeInProgress
-          }`}
-        >
-          <span
-            className={`${styles.statusDot} ${
-              badgeVariant === 'error'
-                ? styles.statusDotError
-                : badgeVariant === 'graded'
-                ? styles.statusDotGraded
-                : badgeVariant === 'submitted'
-                ? styles.statusDotSubmitted
-                : styles.statusDotInProgress
-            } ${isAutograding ? styles.statusDotPulse : ''}`}
-          />
-          <span aria-live="polite">{badgeLabel}</span>
-          {pillDuration && <span className={styles.statusBadgeMeta}>{pillDuration}</span>}
-        </div>
-      </div>
+            {pillDetail && (
+              <p className={styles.detail}>
+                {latestFailed && latestTimeline ? (
+                  <>
+                    <span className={styles.detailError}>
+                      {withFullStop(latestTimeline.errorReason ?? 'Grading failed')}
+                    </span>{' '}
+                    {canReattempt
+                      ? 'This attempt was not scored. You can submit again, or ask your instructor to re-run grading.'
+                      : 'This attempt was not scored and you have no attempts left. Ask your instructor to re-run grading.'}
+                  </>
+                ) : (
+                  pillDetail
+                )}
+              </p>
+            )}
 
-      {pillDetail && <p className={styles.statusDetail}>{pillDetail}</p>}
+            {feedbackAlert}
 
-      {activeStatus === 'GRADED' && (
-        <div className={styles.reattemptArea}>
-          {canReattempt ? (
-            <>
-              <button
-                type="button"
-                className={styles.reattemptBtn}
-                onClick={() => setIsReattempting(true)}
-              >
-                Re-attempt step
-              </button>
-              <span className={styles.attemptsLeftText}>
-                {attemptsLeft != null
-                  ? `${attemptsLeft}/${maxAttempts} attempts left`
-                  : 'Unlimited attempts'}
-              </span>
-            </>
-          ) : (
-            <span className={styles.attemptsLeftText}>
-              {maxAttempts != null ? `0/${maxAttempts} attempts left` : ''}
-            </span>
+            {showMinScoreNote && (
+              <p className={styles.notice}>
+                You need at least {resolvedMinScore}/{step.points ?? 0} points to move on. Try again to
+                reach it, or use all your attempts to continue.
+              </p>
+            )}
+          </div>
+
+          {showPanelFooter && (
+            <div className={styles.panelFooter}>
+              {/* The answer box below shows the attempts while it's open */}
+              <span className={styles.footerNote}>{showEditor ? '' : attemptsText}</span>
+              <div className={styles.actions}>
+                {showReattempt && (
+                  <button type="button" className={styles.button} onClick={() => setIsReattempting(true)}>
+                    Re-attempt step
+                  </button>
+                )}
+                {showContinue && onCompleteStep && (
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.buttonPrimary}`}
+                    onClick={() => onCompleteStep(step)}
+                    disabled={isCompleting}
+                  >
+                    <span>
+                      {isCompleting
+                        ? 'Continuing…'
+                        : hasNextStep
+                          ? 'Continue to next step'
+                          : 'Complete assignment'}
+                    </span>
+                    <ArrowIcon />
+                  </button>
+                )}
+              </div>
+            </div>
           )}
-        </div>
-      )}
-
-      {activeStatus === 'SUBMITTED_FOR_REVIEW' && !isAutograding && (
-        <div className={styles.waitingReviewNotice}>
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <polyline points="12 6 12 12 16 14" />
-          </svg>
-          <span>Your submission has been received and is awaiting grading.</span>
-        </div>
-      )}
-
-      {feedbacks[step.id] && (
-        <div
-          className={`${styles.feedbackAlert} ${
-            feedbacks[step.id].success
-              ? styles.feedbackAlertSuccess
-              : styles.feedbackAlertError
-          }`}
-          role="alert"
-        >
-          {feedbacks[step.id].message}
-        </div>
+        </section>
       )}
 
       {showEditor && (
-        <>
-          {subType === 'RichText' && (
-            <div className={styles.richTextSubmitWrapper}>
-              <RichTextEditor
-                initialContent={richTextSubmissions[step.id]}
-                onChange={(json) => onRichTextChange(step.id, json)}
-                placeholder="Type or format your rich text answer here..."
-                minHeight="140px"
-                maxHeight="280px"
-              />
-              <div className={styles.richTextSubmitFooter}>
-                <div className={styles.attemptsInfoRow}>
-                  <span>
-                    {attemptsLeft != null
-                      ? `${attemptsLeft}/${maxAttempts} attempts left`
-                      : step.max_attempts != null
-                      ? `Max attempts: ${step.max_attempts}`
-                      : 'Unlimited attempts'}
-                  </span>
-                  {step.points !== undefined && (
-                    <span>Worth: {step.points} points</span>
-                  )}
-                </div>
+        <section className={styles.composer} aria-label="Your answer">
+          <p className={styles.heading}>
+            {attemptsCount > 0 ? `Attempt ${attemptsCount + 1}` : 'Your answer'}
+          </p>
 
-                {step.gradingType?.type !== 'NONE' ? (
-                  <div className={styles.submissionButtons}>
-                    {isReattempting && (
-                      <button
-                        type="button"
-                        className={styles.cancelReattemptBtn}
-                        onClick={() => setIsReattempting(false)}
-                      >
-                        Cancel
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className={
-                        step.gradingType?.type === 'CHECKOFF'
-                          ? styles.checkoffRequestBtn
-                          : styles.submitSolutionBtn
-                      }
-                      onClick={() => onSubmitRichText(step)}
-                      disabled={
-                        submittingStepId === step.id ||
-                        !richTextSubmissions[step.id] ||
-                        !richTextSubmissions[step.id].content ||
-                        richTextSubmissions[step.id].content!.length === 0
-                      }
-                    >
-                      {submittingStepId === step.id
-                        ? 'Submitting...'
-                        : step.gradingType?.type === 'CHECKOFF'
-                        ? 'Request Checkoff'
-                        : 'Submit step'}
-                    </button>
-                  </div>
-                ) : (
-                  <span className={styles.notGradedNotice}>This step is not graded.</span>
-                )}
-              </div>
-            </div>
+          {subType === 'RichText' && (
+            <RichTextEditor
+              initialContent={richTextSubmissions[step.id]}
+              onChange={(json) => onRichTextChange(step.id, json)}
+              placeholder="Type or format your rich text answer here..."
+              minHeight="140px"
+              maxHeight="280px"
+            />
           )}
 
           {subType === 'PlainText' && (
-            <div className={styles.plainTextSubmitWrapper}>
-              <PlainTextEditor
-                value={plainTextSubmissions[step.id] ?? ''}
-                onChange={(text) => onPlainTextChange(step.id, text)}
-                placeholder="Type your plain text answer here..."
-                minHeight="140px"
-                maxHeight="280px"
-              />
-              <div className={styles.plainTextSubmitFooter}>
-                <div className={styles.attemptsInfoRow}>
-                  <span>
-                    {attemptsLeft != null
-                      ? `${attemptsLeft}/${maxAttempts} attempts left`
-                      : step.max_attempts != null
-                      ? `Max attempts: ${step.max_attempts}`
-                      : 'Unlimited attempts'}
-                  </span>
-                  {step.points !== undefined && (
-                    <span>Worth: {step.points} points</span>
-                  )}
-                </div>
-
-                {step.gradingType?.type !== 'NONE' ? (
-                  <div className={styles.submissionButtons}>
-                    {isReattempting && (
-                      <button
-                        type="button"
-                        className={styles.cancelReattemptBtn}
-                        onClick={() => setIsReattempting(false)}
-                      >
-                        Cancel
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className={
-                        step.gradingType?.type === 'CHECKOFF'
-                          ? styles.checkoffRequestBtn
-                          : styles.submitSolutionBtn
-                      }
-                      onClick={() => onSubmitPlainText(step)}
-                      disabled={
-                        submittingStepId === step.id ||
-                        !plainTextSubmissions[step.id]?.trim()
-                      }
-                    >
-                      {submittingStepId === step.id
-                        ? 'Submitting...'
-                        : step.gradingType?.type === 'CHECKOFF'
-                        ? 'Request Checkoff'
-                        : 'Submit step'}
-                    </button>
-                  </div>
-                ) : (
-                  <span className={styles.notGradedNotice}>This step is not graded.</span>
-                )}
-              </div>
-            </div>
+            <PlainTextEditor
+              value={plainTextSubmissions[step.id] ?? ''}
+              onChange={(text) => onPlainTextChange(step.id, text)}
+              placeholder="Type your plain text answer here..."
+              minHeight="140px"
+              maxHeight="280px"
+            />
           )}
 
           {isFileSubmissionType(subType) && (
-            <>
-              <div className={styles.uploadRow}>
-                <div className={styles.fileInputGroup}>
-                  <label className={styles.fileInputLabel}>
-                    <input
-                      type="file"
-                      accept={isCodeUpload ? CODE_UPLOAD_ACCEPT : FILE_SUBMISSION_ACCEPT}
-                      className={styles.fileInputHidden}
-                      onChange={(e) =>
-                        onFileSelect(
-                          step.id,
-                          e.target.files && e.target.files[0]
-                            ? e.target.files[0]
-                            : null,
-                        )
-                      }
-                      disabled={submittingStepId === step.id}
-                    />
-                    <span className={styles.fileSelectButton}>
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="17 8 12 3 7 8" />
-                        <line x1="12" y1="3" x2="12" y2="15" />
-                      </svg>
-                      <span>
-                        {codeFiles[step.id]
-                          ? codeFiles[step.id]!.name
-                          : isCodeUpload
-                          ? 'Choose a .zip file...'
-                          : 'Choose a file...'}
-                      </span>
-                    </span>
-                  </label>
-
-                  {codeFiles[step.id] && (
-                    <button
-                      type="button"
-                      className={styles.clearFileBtn}
-                      onClick={() => onFileSelect(step.id, null)}
-                      title="Remove selected file"
-                      aria-label="Remove selected file"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-
-                {step.gradingType?.type !== 'NONE' && (
-                  <div className={styles.submissionButtons}>
-                    {isReattempting && (
-                      <button
-                        type="button"
-                        className={styles.cancelReattemptBtn}
-                        onClick={() => setIsReattempting(false)}
-                      >
-                        Cancel
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className={
-                        step.gradingType?.type === 'CHECKOFF'
-                          ? styles.checkoffRequestBtn
-                          : styles.submitSolutionBtn
-                      }
-                      onClick={() => onSubmitFile(step)}
-                      disabled={submittingStepId === step.id || !codeFiles[step.id]}
-                    >
-                      {submittingStepId === step.id
-                        ? 'Submitting...'
-                        : step.gradingType?.type === 'CHECKOFF'
-                        ? 'Request Checkoff'
-                        : 'Submit step'}
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className={styles.attemptsInfoRow}>
-                <span>
-                  {attemptsLeft != null
-                    ? `${attemptsLeft}/${maxAttempts} attempts left`
-                    : step.max_attempts != null
-                    ? `Max attempts: ${step.max_attempts}`
-                    : 'Unlimited attempts'}
-                </span>
-                {step.maxUploadMb != null && (
+            <div className={legacy.fileInputGroup}>
+              <label className={legacy.fileInputLabel}>
+                <input
+                  type="file"
+                  accept={isCodeUpload ? CODE_UPLOAD_ACCEPT : FILE_SUBMISSION_ACCEPT}
+                  className={legacy.fileInputHidden}
+                  onChange={(e) =>
+                    onFileSelect(step.id, e.target.files && e.target.files[0] ? e.target.files[0] : null)
+                  }
+                  disabled={isSubmitting}
+                />
+                <span className={legacy.fileSelectButton}>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
                   <span>
-                    {isCodeUpload ? 'Zip file' : 'Image, PDF, document or zip'}, up to{' '}
-                    {step.maxUploadMb} MB
+                    {codeFiles[step.id]
+                      ? codeFiles[step.id]!.name
+                      : isCodeUpload
+                        ? 'Choose a .zip file...'
+                        : 'Choose a file...'}
                   </span>
-                )}
-                {step.points !== undefined && (
-                  <span>Worth: {step.points} points</span>
-                )}
-                {step.gradingType?.type === 'NONE' && (
-                  <span className={styles.notGradedNotice}>This step is not graded.</span>
-                )}
-              </div>
-            </>
-          )}
-        </>
-      )}
+                </span>
+              </label>
 
-      {step.attempts && step.attempts.length > 0 && (
-        <div className={styles.attemptsListSection}>
-          {[...step.attempts]
-            .sort((a, b) => b.attemptNumber - a.attemptNumber)
-            .map((attempt) => {
-              const attemptTimeline = timelineFor(attempt);
-              const isAutogradedAttempt = attemptTimeline.queuedAt !== null;
-              return (
-              <div key={attempt.id} className={styles.attemptCardWrapper}>
-              <h4 className={styles.attemptCardTitle}>Attempt {attempt.attemptNumber}</h4>
-              <div className={styles.attemptCardTable}>
-                <div className={styles.attemptTableRow}>
-                  <div className={styles.attemptTableLabel}>Status</div>
-                  <div className={styles.attemptTableValue}>
-                    {GRADING_STATUS_LABELS[attemptTimeline.status]}
-                  </div>
-                </div>
-                {isAutogradedAttempt && (
-                  <div className={styles.attemptTableRow}>
-                    <div className={styles.attemptTableLabel}>Autograding</div>
-                    <div className={styles.attemptTableValue}>
-                      <GradingTimelineDetails
-                        timeline={attemptTimeline}
-                        clockOffsetMs={gradingClockOffsetMs}
-                        audience="student"
-                        compact
-                      />
-                    </div>
-                  </div>
-                )}
-                <div className={styles.attemptTableRow}>
-                  <div className={styles.attemptTableLabel}>Submitted on</div>
-                  <div className={styles.attemptTableValue}>
-                    {formatSubmissionDate(attempt.submittedAt)}
-                  </div>
-                </div>
-                <div className={styles.attemptTableRow}>
-                  <div className={styles.attemptTableLabel}>Grade</div>
-                  <div className={styles.attemptTableValue}>
-                    <strong>
-                      {attempt.grade !== null && attempt.grade !== undefined
-                        ? `${attempt.grade}/${step.points ?? 0} points`
-                        : attemptTimeline.status === 'ERROR'
-                        ? 'Not graded'
-                        : 'Pending'}
-                    </strong>
-                  </div>
-                </div>
-                <div className={styles.attemptTableFooterRow}>
+              {codeFiles[step.id] && (
+                <button
+                  type="button"
+                  className={legacy.clearFileBtn}
+                  onClick={() => onFileSelect(step.id, null)}
+                  title="Remove selected file"
+                  aria-label="Remove selected file"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className={styles.composerFooter}>
+            <div className={styles.composerMeta}>
+              <span>{attemptsText}</span>
+              {step.points !== undefined && <span>Worth {plural(step.points, 'point')}</span>}
+              {isFileSubmissionType(subType) && step.maxUploadMb != null && (
+                <span>
+                  {isCodeUpload ? 'Zip file' : 'Image, PDF, document or zip'}, up to {step.maxUploadMb} MB
+                </span>
+              )}
+              {isUngraded && <span>This step is not graded.</span>}
+            </div>
+            {!isUngraded && (
+              <div className={styles.actions}>
+                {isReattempting && (
                   <button
                     type="button"
-                    className={styles.viewSubmissionLink}
-                    onClick={() => setSelectedAttempt(attempt)}
+                    className={`${styles.button} ${styles.buttonGhost}`}
+                    onClick={() => setIsReattempting(false)}
                   >
-                    View submission
+                    Cancel
                   </button>
-                </div>
+                )}
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonPrimary}`}
+                  onClick={handleSubmit}
+                  disabled={submitDisabled}
+                >
+                  {isSubmitting ? 'Submitting…' : isCheckoff ? 'Request checkoff' : 'Submit step'}
+                </button>
               </div>
-            </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {sortedAttempts.length > 0 && (
+        <section aria-label="Attempts">
+          <p className={styles.heading}>
+            {sortedAttempts.length === 1 ? 'Your attempt' : `Your attempts · ${sortedAttempts.length}`}
+          </p>
+          <div className={styles.attempts}>
+            {sortedAttempts.map((attempt, index) => {
+              const attemptTimeline = timelineFor(attempt);
+              const isAutogradedAttempt = attemptTimeline.queuedAt !== null;
+              const status = attemptTimeline.status;
+              const dotClass =
+                status === 'GRADED'
+                  ? styles.dotGraded
+                  : status === 'ERROR'
+                    ? styles.dotError
+                    : styles.dotSubmitted;
+              const graded = attempt.grade !== null && attempt.grade !== undefined;
+              return (
+                <div key={attempt.id} className={styles.attempt}>
+                  <span className={styles.attemptNumber} aria-hidden="true">
+                    {attempt.attemptNumber}
+                  </span>
+                  <div className={styles.attemptMain}>
+                    <span className={styles.attemptTitle}>
+                      Attempt {attempt.attemptNumber}
+                      {index === 0 && sortedAttempts.length > 1 && (
+                        <span className={styles.latest}>Latest</span>
+                      )}
+                    </span>
+                    <span className={styles.attemptMeta}>{formatSubmissionDate(attempt.submittedAt)}</span>
+                    {isAutogradedAttempt && (
+                      <span className={styles.attemptMeta}>
+                        <GradingTimelineDetails
+                          timeline={attemptTimeline}
+                          clockOffsetMs={gradingClockOffsetMs}
+                          audience="student"
+                          compact
+                        />
+                      </span>
+                    )}
+                  </div>
+                  <div className={styles.attemptRight}>
+                    <span className={styles.attemptStatus}>
+                      <span className={`${styles.dot} ${dotClass}`} aria-hidden="true" />
+                      {GRADING_STATUS_LABELS[status]}
+                    </span>
+                    <span className={`${styles.attemptGrade} ${graded ? '' : styles.attemptGradeMuted}`}>
+                      {graded
+                        ? `${attempt.grade}/${step.points ?? 0}`
+                        : status === 'ERROR'
+                          ? 'Not graded'
+                          : 'Pending'}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.viewLink}
+                      onClick={() => setSelectedAttempt(attempt)}
+                      aria-label={`View attempt ${attempt.attemptNumber}`}
+                    >
+                      View
+                    </button>
+                  </div>
+                </div>
               );
             })}
-        </div>
-      )}
-
-      {activeStatus === 'GRADED' && !canContinue && resolvedMinScore != null && resolvedMinScore > 0 && (
-        <div className={styles.notGradedNotice} style={{ marginTop: '16px' }}>
-          Minimum score to pass is {resolvedMinScore}/{step.points ?? 0} points. Re-attempt the step to achieve the passing score or reach the attempt limit to continue.
-        </div>
-      )}
-
-      {onCompleteStep && canContinue && (
-        <div className={styles.submissionBottomFooter}>
-          <button
-            type="button"
-            className={styles.continueBtn}
-            onClick={() => onCompleteStep(step)}
-            disabled={isCompleting}
-          >
-            <span>
-              {isCompleting
-                ? 'Continuing...'
-                : hasNextStep
-                ? 'Continue to next step'
-                : 'Complete assignment'}
-            </span>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </button>
-        </div>
+          </div>
+        </section>
       )}
 
       {selectedAttempt && (

@@ -13,7 +13,7 @@
 ### Create Views for the project. (Mostly Shinny)
 
 - check the behavior of ui of a MULTI (like 20) step assignments for a grader page
-- student roster page & grader/progress overview page redesign
+- ✅ student roster page & grader/progress overview page redesign
 - adding a minimal animation of stepladder logo on start dashboard page
 - student view: view attempt components make different
 - add animation for opening next step
