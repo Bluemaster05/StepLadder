@@ -16,6 +16,7 @@ export const MAX_BUILD_COMMAND_LENGTH = 4000;
 import { type Express } from 'express';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
+import { ContentFormatEnum } from '../../common/content/contentFormat';
 
 /** Multipart can't carry null, so an empty or "null" field means null. */
 function toNullableNumber({ value }: { value: unknown }) {
@@ -72,6 +73,26 @@ export class CreateStepDto {
   @IsEnum(StepContentTypeEnum)
   @IsOptional()
   content_type?: StepContentTypeEnum;
+
+  @ApiPropertyOptional({
+    description:
+      'Reminders for the teacher and TAs on what to look for when grading. Never shown to students. A TipTap JSON doc, HTML (sanitized) or plain text, per grading_notes_format. Empty clears it.',
+    type: String,
+    nullable: true,
+  })
+  @IsString()
+  @IsOptional()
+  grading_notes?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Format of grading_notes. Changing it without sending grading_notes clears them.',
+    enum: ContentFormatEnum,
+    example: ContentFormatEnum.RICH_TEXT,
+  })
+  @IsEnum(ContentFormatEnum)
+  @IsOptional()
+  grading_notes_format?: ContentFormatEnum;
 
   @ApiPropertyOptional({
     description: 'The points for the step',

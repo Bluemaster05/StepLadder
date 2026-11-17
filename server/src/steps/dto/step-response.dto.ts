@@ -4,6 +4,7 @@ import { GradingTypeResponseDto } from '../../grading-type/dto/grading-type-resp
 
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
+import { ContentFormatEnum } from '../../common/content/contentFormat';
 
 export class StepResponseDto {
   @ApiProperty({
@@ -111,4 +112,16 @@ export class StepResponseDto {
     example: 50,
   })
   maxUploadMb!: number;
+  @ApiPropertyOptional({
+    description:
+      'Grading reminders for the teacher and TAs, in gradingNotesFormat. Only sent to course staff.',
+    type: String,
+    nullable: true,
+  })
+  gradingNotes?: string | null;
+  @ApiPropertyOptional({
+    description: 'Format of gradingNotes. Only sent to course staff.',
+    enum: ContentFormatEnum,
+  })
+  gradingNotesFormat?: ContentFormatEnum;
 }

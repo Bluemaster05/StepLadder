@@ -1,9 +1,6 @@
-import type { ChangeEvent, Dispatch, SetStateAction, SubmitEvent } from 'react';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type {
   StepResponseDto,
-  StepContentType,
-  StepCompletionCriterion,
   StepProgressEntryDto,
 } from '@/lib/api/steps.api';
 import type {
@@ -12,9 +9,15 @@ import type {
 } from '@/lib/api/submission-type.api';
 import type { GradingTypeResponseDto } from '@/lib/api/grading-type.api';
 import type { JSONContent } from '@/app/components/rich-text';
+import {
+  contentDraftFrom,
+  isRichTextEmpty,
+  type ContentDraft,
+} from '@/app/components/content-editor';
 import type { GradingStatus, GradingTimeline } from '@/app/components/grading-status/types';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import type { GradingRunListItemDto } from '@/lib/api/grading-runs.api';
+import type { StepGraderBuildDto } from '@/lib/api/grader-images.api';
 
 export interface StepAttemptItem {
   id: number;
@@ -91,40 +94,6 @@ export function getLatestAttempt(step: StepDisplayItem): StepAttemptItem | null 
 /** Upload limit a new file upload step starts with (matches the server default). */
 export const DEFAULT_STEP_MAX_UPLOAD_MB = 50;
 
-export interface StepEditDraft {
-  title: string;
-  points: number;
-  min_score: number | null;
-  limitAttempts: boolean;
-  max_attempts: number | null;
-  /** File upload steps: largest upload a student may submit, in MB. */
-  max_upload_mb: number;
-  step_html: string;
-  contentType: StepContentType;
-  step_json: JSONContent | null;
-  /** Autograded steps: null means the app default config. */
-  graderConfigId: number | null;
-  /**
-   * Autograded steps: the build command as edited. Null until the teacher changes it; the
-   * saved one comes from the step's grader image info (step responses leave it out).
-   */
-  buildCommand: string | null;
-}
-
-export const DEFAULT_STEP_EDIT_DRAFT: StepEditDraft = {
-  title: '',
-  points: 10,
-  min_score: 0,
-  limitAttempts: false,
-  max_attempts: 3,
-  max_upload_mb: DEFAULT_STEP_MAX_UPLOAD_MB,
-  step_html: '',
-  contentType: 'RICH_TEXT',
-  step_json: null,
-  graderConfigId: null,
-  buildCommand: null,
-};
-
 export interface StepFeedback {
   success: boolean;
   message: string;
@@ -158,8 +127,10 @@ export interface BaseAssignmentViewProps {
   submission: StepSubmissionState;
   /** Null until the browser's date is known */
   today: Date | null;
-  /** Files attached to the whole assignment. */
+  /** Files and links attached to the whole assignment. */
   attachments: AttachmentsState;
+  /** Files and links attached to one step. */
+  stepAttachments: (stepId: number) => AttachmentsState;
 }
 
 export type StepRunStatus = 'running' | 'completed' | 'needs-retry';
@@ -412,75 +383,188 @@ export function getStepSubmissionTypeName(step: StepDisplayItem): SubmissionType
   return 'FileUpload';
 }
 
-/** State and actions the Create Step modal renders from (see useCreateStepForm). */
-export interface CreateStepFormState {
+/** The sections of the step editor, in tab order. */
+export type StepEditorTab = 'basics' | 'scoring' | 'instructions' | 'grading-notes' | 'attachments';
+
+export const STEP_EDITOR_TABS: { id: StepEditorTab; label: string }[] = [
+  { id: 'basics', label: 'Basics' },
+  { id: 'scoring', label: 'Points and attempts' },
+  { id: 'instructions', label: 'Instructions' },
+  { id: 'grading-notes', label: 'Grading notes' },
+  { id: 'attachments', label: 'Files and links' },
+];
+
+/** Something a step still needs before it can be published, and the tab it is set on. */
+export interface StepMissingPart {
+  tab: StepEditorTab;
+  label: string;
+}
+
+/** What `missingStepParts` checks. Fields a caller can't know are left out. */
+export interface StepCompletenessInput {
   title: string;
-  setTitle: Dispatch<SetStateAction<string>>;
+  submissionTypeId?: number | null;
+  gradingTypeId?: number | null;
+  isAutograde: boolean;
+  hasTestSuite: boolean;
+  isFileUpload?: boolean;
+  maxUploadMb?: number;
+  platformMaxUploadMb?: number | null;
+  points?: number;
+  minScore?: number | null;
+  limitAttempts?: boolean;
+  maxAttempts?: number;
+  hasInstructions: boolean;
+}
+
+/**
+ * What a step still needs before students can see it. Grading notes and attachments are
+ * optional. Empty when the step is ready to publish.
+ */
+export function missingStepParts(input: StepCompletenessInput): StepMissingPart[] {
+  const missing: StepMissingPart[] = [];
+  const add = (tab: StepEditorTab, label: string) => missing.push({ tab, label });
+
+  if (!input.title.trim()) add('basics', 'Title');
+  if (input.submissionTypeId === null) add('basics', 'What students submit');
+  if (input.gradingTypeId === null) add('basics', 'How it is graded');
+  if (input.isAutograde && !input.hasTestSuite) add('basics', 'Test suite (.zip)');
+  if (
+    input.isFileUpload &&
+    input.maxUploadMb !== undefined &&
+    (!(input.maxUploadMb >= 1) ||
+      (input.platformMaxUploadMb != null && input.maxUploadMb > input.platformMaxUploadMb))
+  ) {
+    add('basics', 'Max upload size');
+  }
+
+  if (input.points !== undefined && !(input.points >= 0)) add('scoring', 'Points');
+  if (
+    input.points !== undefined &&
+    input.minScore != null &&
+    (input.minScore < 0 || input.minScore > input.points)
+  ) {
+    add('scoring', 'Passing score');
+  }
+  if (input.limitAttempts && !((input.maxAttempts ?? 0) >= 1)) add('scoring', 'Attempt limit');
+
+  if (!input.hasInstructions) add('instructions', 'Instructions');
+  return missing;
+}
+
+/** What a saved step still needs, from what the steps list knows about it. */
+export function missingPartsOfStep(step: StepResponseDto): StepMissingPart[] {
+  const instructions = step.contentType === 'HTML' ? step.step_html : step.step_rich_text;
+  const hasInstructions =
+    step.contentType === 'HTML'
+      ? Boolean(instructions?.trim())
+      : !isRichTextEmpty(instructions ? contentDraftFrom('RICH_TEXT', instructions).richText : null);
+  return missingStepParts({
+    title: step.title ?? '',
+    isAutograde: step.gradingType?.type === 'AUTOGRADE',
+    hasTestSuite: Boolean(step.gradingFileName),
+    hasInstructions,
+  });
+}
+
+/** State and actions the step editor modal renders from (see useStepEditorForm). */
+export interface StepEditorFormState {
+  /** The saved step, or null until the first save. */
+  stepId: number | null;
+  /** Whether the saved step is a draft (a step not saved yet will be one). */
+  isDraft: boolean;
   order: number;
-  points: number;
-  setPoints: Dispatch<SetStateAction<number>>;
-  minScore: number | null;
-  setMinScore: Dispatch<SetStateAction<number | null>>;
-  limitAttempts: boolean;
-  setLimitAttempts: Dispatch<SetStateAction<boolean>>;
-  maxAttempts: number;
-  setMaxAttempts: Dispatch<SetStateAction<number>>;
-  /** Largest upload a student may submit, in MB (file upload steps only). */
-  maxUploadMb: number;
-  setMaxUploadMb: Dispatch<SetStateAction<number>>;
-  /** Platform-wide upload maximum, or null if it couldn't be loaded. */
-  platformMaxUploadMb: number | null;
-  isFileUpload: boolean;
+  activeTab: StepEditorTab;
+  setActiveTab: (tab: StepEditorTab) => void;
+
+  title: string;
+  setTitle: (title: string) => void;
   submissionTypes: SubmissionTypeResponseDto[];
   gradingTypes: GradingTypeResponseDto[];
   submissionTypeId: number | null;
-  setSubmissionTypeId: Dispatch<SetStateAction<number | null>>;
+  setSubmissionTypeId: (id: number) => void;
   gradingTypeId: number | null;
-  setGradingTypeId: Dispatch<SetStateAction<number | null>>;
-  completionCriterion: StepCompletionCriterion;
-  setCompletionCriterion: Dispatch<SetStateAction<StepCompletionCriterion>>;
-  unlockedAttempts: number;
-  setUnlockedAttempts: Dispatch<SetStateAction<number>>;
-  contentType: StepContentType;
-  setContentType: Dispatch<SetStateAction<StepContentType>>;
-  richTextJson: JSONContent | null;
-  setRichTextJson: Dispatch<SetStateAction<JSONContent | null>>;
-  htmlContent: string;
-  setHtmlContent: Dispatch<SetStateAction<string>>;
-  uploadedHtmlFileName: string | null;
-  setUploadedHtmlFileName: Dispatch<SetStateAction<string | null>>;
-  showRawHtmlTextarea: boolean;
-  setShowRawHtmlTextarea: Dispatch<SetStateAction<boolean>>;
+  setGradingTypeId: (id: number) => void;
+  isAutograde: boolean;
+  isUngraded: boolean;
+  isFileUpload: boolean;
+  /** A new test suite chosen to upload on the next save. */
   autogradeFile: File | null;
-  setAutogradeFile: Dispatch<SetStateAction<File | null>>;
+  setAutogradeFile: (file: File | null) => void;
+  /** The test suite the saved step already has. */
+  savedGradingFileName: string | null;
   /** Autograded steps: null means the app default config. */
   graderConfigId: number | null;
-  setGraderConfigId: Dispatch<SetStateAction<number | null>>;
-  buildCommand: string;
-  setBuildCommand: Dispatch<SetStateAction<string>>;
+  setGraderConfigId: (id: number | null) => void;
   graderConfigOptions: GraderConfigOption[];
-  isAutograde: boolean;
-  isSubmitting: boolean;
+  buildCommand: string;
+  setBuildCommand: (command: string) => void;
+  /** Largest upload a student may submit, in MB (file upload steps only). */
+  maxUploadMb: number;
+  setMaxUploadMb: (mb: number) => void;
+  /** Platform-wide upload maximum, or null if it couldn't be loaded. */
+  platformMaxUploadMb: number | null;
+  /** A saved autograded step's grader image, when its config builds one. */
+  graderBuild: StepGraderBuildDto | null;
+
+  points: number;
+  setPoints: (points: number) => void;
+  minScore: number | null;
+  setMinScore: (score: number | null) => void;
+  limitAttempts: boolean;
+  setLimitAttempts: (limit: boolean) => void;
+  maxAttempts: number;
+  setMaxAttempts: (attempts: number) => void;
+
+  instructions: ContentDraft;
+  setInstructions: (draft: ContentDraft) => void;
+  gradingNotes: ContentDraft;
+  setGradingNotes: (draft: ContentDraft) => void;
+
+  /** What the step still needs before it can be published. */
+  missing: StepMissingPart[];
+  isDirty: boolean;
+  isSaving: boolean;
+  /** Which save is running. */
+  savingAs: 'draft' | 'publish' | null;
   errorMessage: string | null;
-  handleHtmlFileUpload: (e: ChangeEvent<HTMLInputElement>) => void;
-  clearHtmlFile: () => void;
-  handleSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
-  handleSaveAsDraft: () => Promise<void>;
+  lastSavedAt: Date | null;
+
+  /** Saves as a draft (creating the step if needed); resolves to the step id, or null on failure. */
+  saveDraft: () => Promise<number | null>;
+  /** Saves and publishes (or saves a published step), then closes. Only when nothing is missing. */
+  publish: () => Promise<void>;
+
+  /** Closes, or asks first when there are unsaved changes. */
+  requestClose: () => void;
+  isConfirmingClose: boolean;
+  cancelClose: () => void;
+  discardAndClose: () => void;
+  saveDraftAndClose: () => Promise<void>;
 }
 
-/** An assignment attachment with the links the page opens it by. */
+/** A file or link attached to an assignment or one of its steps, with the URLs the page opens it by. */
 export interface AttachmentItem {
   id: number;
+  /** The step it belongs to, or null for the whole assignment. */
+  stepId: number | null;
+  kind: 'FILE' | 'LINK';
+  /** A file's name, or a link's title. */
   fileName: string;
-  mimeType: string;
-  sizeBytes: number;
+  /** Links only. */
+  url: string | null;
+  mimeType: string | null;
+  sizeBytes: number | null;
   /** Images and PDFs open in the browser; the rest download. */
   isInline: boolean;
   createdAt: string;
+  /** Opens the file, or the link's address. */
   viewUrl: string;
-  downloadUrl: string;
+  /** Files only. */
+  downloadUrl: string | null;
 }
 
+/** The attachments of one place: the assignment itself, or one step. */
 export interface AttachmentsState {
   items: AttachmentItem[];
   loading: boolean;
@@ -488,6 +572,7 @@ export interface AttachmentsState {
   /** Names of files still uploading. */
   uploadingNames: string[];
   removingId: number | null;
+  isAddingLink: boolean;
 }
 
 /** "120 KB", "2.1 MB". */

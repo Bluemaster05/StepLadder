@@ -354,6 +354,44 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "instructions": {
+          "name": "instructions",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "instructions_format": {
+          "name": "instructions_format",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'RICH_TEXT'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "RICH_TEXT",
+            "HTML",
+            "PLAIN_TEXT"
+          ],
+          "mappedType": "enum"
+        },
         "step_progression_mode": {
           "name": "step_progression_mode",
           "type": "text",
@@ -439,6 +477,12 @@
         }
       ],
       "checks": [
+        {
+          "name": "assignment_instructions_format_check",
+          "expression": "\"instructions_format\" in ('RICH_TEXT', 'HTML', 'PLAIN_TEXT')",
+          "definition": "check (\"instructions_format\" in ('RICH_TEXT', 'HTML', 'PLAIN_TEXT'))",
+          "columnName": "instructions_format"
+        },
         {
           "name": "assignment_step_progression_mode_check",
           "expression": "\"step_progression_mode\" in ('FREE', 'SEQUENTIAL')",
@@ -534,13 +578,33 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'FILE'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "FILE",
+            "LINK"
+          ],
+          "mappedType": "enum"
+        },
         "mime_type": {
           "name": "mime_type",
           "type": "varchar(127)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": 127,
           "precision": null,
@@ -557,7 +621,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -568,13 +632,30 @@
           "enumItems": [],
           "mappedType": "bigint"
         },
+        "step_id": {
+          "name": "step_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "stored_name": {
           "name": "stored_name",
           "type": "varchar(255)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": 255,
           "precision": null,
@@ -601,6 +682,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "integer"
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
         }
       },
       "indexes": [
@@ -623,9 +721,26 @@
           "keyName": "assignment_attachment_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "step_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "assignment_attachment_step_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
-      "checks": [],
+      "checks": [
+        {
+          "name": "assignment_attachment_kind_check",
+          "expression": "\"kind\" in ('FILE', 'LINK')",
+          "definition": "check (\"kind\" in ('FILE', 'LINK'))",
+          "columnName": "kind"
+        }
+      ],
       "triggers": [],
       "foreignKeys": {
         "assignment_attachment_assignment_id_foreign": {
@@ -638,6 +753,18 @@
             "id"
           ],
           "referencedTableName": "public.assignment",
+          "deleteRule": "cascade"
+        },
+        "assignment_attachment_step_id_foreign": {
+          "columnNames": [
+            "step_id"
+          ],
+          "constraintName": "assignment_attachment_step_id_foreign",
+          "localTableName": "public.assignment_attachment",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.step",
           "deleteRule": "cascade"
         },
         "assignment_attachment_uploaded_by_id_foreign": {
@@ -4365,6 +4492,44 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "grading_notes": {
+          "name": "grading_notes",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "grading_notes_format": {
+          "name": "grading_notes_format",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'RICH_TEXT'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "RICH_TEXT",
+            "HTML",
+            "PLAIN_TEXT"
+          ],
+          "mappedType": "enum"
+        },
         "grading_type_id": {
           "name": "grading_type_id",
           "type": "int",
@@ -4628,6 +4793,12 @@
           "expression": "\"content_type\" in ('HTML', 'RICH_TEXT')",
           "definition": "check (\"content_type\" in ('HTML', 'RICH_TEXT'))",
           "columnName": "content_type"
+        },
+        {
+          "name": "step_grading_notes_format_check",
+          "expression": "\"grading_notes_format\" in ('RICH_TEXT', 'HTML', 'PLAIN_TEXT')",
+          "definition": "check (\"grading_notes_format\" in ('RICH_TEXT', 'HTML', 'PLAIN_TEXT'))",
+          "columnName": "grading_notes_format"
         }
       ],
       "triggers": [],

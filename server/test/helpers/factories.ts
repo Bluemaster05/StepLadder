@@ -122,6 +122,10 @@ export async function seedStep(
       | 'completionCriterion'
       | 'unlockedAttempts'
       | 'gradingFileName'
+      | 'isDraft'
+      | 'title'
+      | 'gradingNotes'
+      | 'gradingNotesFormat'
     >
   > = {},
 ) {

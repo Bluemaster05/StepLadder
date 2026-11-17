@@ -33,6 +33,7 @@ describe('StepsController', () => {
     create: vi.fn(),
     findAll: vi.fn(),
     findOne: vi.fn(),
+    findOneForUser: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
     getStepProgress: vi.fn(),
@@ -134,11 +135,14 @@ describe('StepsController', () => {
     it('should return a single step by ID', async () => {
       const stepId = 5;
       const mockStep = { id: 5, title: 'Step 5' };
-      mockStepsService.findOne.mockResolvedValue(mockStep);
+      mockStepsService.findOneForUser.mockResolvedValue(mockStep);
 
       const result = await controller.findOne(stepId, mockUser);
 
-      expect(stepsService.findOne).toHaveBeenCalledWith(stepId, mockUser);
+      expect(stepsService.findOneForUser).toHaveBeenCalledWith(
+        stepId,
+        mockUser,
+      );
       expect(result).toEqual(mockStep);
     });
   });

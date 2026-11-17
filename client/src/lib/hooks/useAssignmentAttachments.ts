@@ -2,42 +2,60 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  addAssignmentLink,
   attachmentFileUrl,
   deleteAssignmentAttachment,
   getAssignmentAttachments,
   uploadAssignmentAttachment,
+  type AssignmentAttachmentResponseDto,
 } from '@/lib/api/assignment-attachments.api';
 import type { AttachmentItem, AttachmentsState } from '@/app/components/assignment/types';
 
+/** Where an attachment lives: the whole assignment (null) or one step. */
+type Place = number | null;
+const placeKey = (stepId: Place) => (stepId === null ? 'assignment' : String(stepId));
+
+function toItem(assignmentId: number, a: AssignmentAttachmentResponseDto): AttachmentItem {
+  const isLink = a.kind === 'LINK';
+  return {
+    ...a,
+    viewUrl: isLink && a.url ? a.url : attachmentFileUrl(assignmentId, a.id),
+    downloadUrl: isLink ? null : attachmentFileUrl(assignmentId, a.id, true),
+  };
+}
+
 /**
- * Loads an assignment's attachments as display items. Teachers also get `upload` and
- * `remove`; the student and TA pages only read.
+ * Loads the files and links attached to an assignment and its steps. `state` is the
+ * assignment's own; `forPlace(stepId)` gives one step's. Teachers also get `upload`,
+ * `addLink` and `remove`; the student and TA pages only read.
  */
 export function useAssignmentAttachments(assignmentId: number) {
   const [items, setItems] = useState<AttachmentItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [uploadingNames, setUploadingNames] = useState<string[]>([]);
+  // Errors, uploads and link adds show where they happened
+  const [errors, setErrors] = useState<Record<string, string | null>>({});
+  const [uploading, setUploading] = useState<{ name: string; place: string }[]>([]);
+  const [addingLinkAt, setAddingLinkAt] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<number | null>(null);
+
+  const setError = useCallback(
+    (stepId: Place, message: string | null) =>
+      setErrors((prev) => ({ ...prev, [placeKey(stepId)]: message })),
+    []
+  );
 
   // `loading` is only true until the first load; reloads after a change keep the list showing
   const applyList = useCallback(
     (res: Awaited<ReturnType<typeof getAssignmentAttachments>>) => {
       if (res.success) {
-        setItems(
-          res.data.map((a) => ({
-            ...a,
-            viewUrl: attachmentFileUrl(assignmentId, a.id),
-            downloadUrl: attachmentFileUrl(assignmentId, a.id, true),
-          }))
-        );
-        setError(null);
+        setItems(res.data.map((a) => toItem(assignmentId, a)));
+        setError(null, null);
       } else {
-        setError(res.error.message);
+        setError(null, res.error.message);
       }
       setLoading(false);
     },
-    [assignmentId]
+    [assignmentId, setError]
   );
 
   const load = useCallback(
@@ -57,37 +75,70 @@ export function useAssignmentAttachments(assignmentId: number) {
 
   /** Uploads files one at a time, so one bad file doesn't stop the others. */
   const upload = useCallback(
-    async (files: File[]) => {
+    async (files: File[], stepId: Place = null) => {
       if (files.length === 0) return;
-      setError(null);
-      setUploadingNames(files.map((f) => f.name));
+      const place = placeKey(stepId);
+      setError(stepId, null);
+      setUploading((prev) => [...prev, ...files.map((f) => ({ name: f.name, place }))]);
       const failures: string[] = [];
       for (const file of files) {
-        const res = await uploadAssignmentAttachment(assignmentId, file);
+        const res = await uploadAssignmentAttachment(assignmentId, file, stepId);
         if (!res.success) failures.push(`${file.name}: ${res.error.message}`);
-        setUploadingNames((names) => names.filter((n) => n !== file.name));
+        setUploading((prev) => prev.filter((u) => !(u.name === file.name && u.place === place)));
       }
       await load();
-      if (failures.length > 0) setError(failures.join(' '));
+      if (failures.length > 0) setError(stepId, failures.join(' '));
     },
-    [assignmentId, load]
+    [assignmentId, load, setError]
+  );
+
+  /** Adds a web link. Resolves to whether it was added, so a form can clear itself. */
+  const addLink = useCallback(
+    async (link: { url: string; title?: string }, stepId: Place = null): Promise<boolean> => {
+      setError(stepId, null);
+      setAddingLinkAt(placeKey(stepId));
+      const res = await addAssignmentLink(assignmentId, link, stepId);
+      setAddingLinkAt(null);
+      if (!res.success) {
+        setError(stepId, res.error.message);
+        return false;
+      }
+      setItems((prev) => [...prev, toItem(assignmentId, res.data)]);
+      return true;
+    },
+    [assignmentId, setError]
   );
 
   const remove = useCallback(
-    async (attachmentId: number) => {
-      setError(null);
-      setRemovingId(attachmentId);
-      const res = await deleteAssignmentAttachment(assignmentId, attachmentId);
+    async (attachment: AttachmentItem) => {
+      setError(attachment.stepId, null);
+      setRemovingId(attachment.id);
+      const res = await deleteAssignmentAttachment(assignmentId, attachment.id);
       if (res.success) {
-        setItems((prev) => prev.filter((a) => a.id !== attachmentId));
+        setItems((prev) => prev.filter((a) => a.id !== attachment.id));
       } else {
-        setError(res.error.message);
+        setError(attachment.stepId, res.error.message);
       }
       setRemovingId(null);
     },
-    [assignmentId]
+    [assignmentId, setError]
   );
 
-  const state: AttachmentsState = { items, loading, error, uploadingNames, removingId };
-  return { state, upload, remove };
+  /** The attachments of the assignment itself (null) or of one step. */
+  const forPlace = useCallback(
+    (stepId: Place): AttachmentsState => {
+      const place = placeKey(stepId);
+      return {
+        items: items.filter((item) => item.stepId === stepId),
+        loading,
+        error: errors[place] ?? null,
+        uploadingNames: uploading.filter((u) => u.place === place).map((u) => u.name),
+        removingId,
+        isAddingLink: addingLinkAt === place,
+      };
+    },
+    [items, loading, errors, uploading, removingId, addingLinkAt]
+  );
+
+  return { state: forPlace(null), forPlace, upload, addLink, remove };
 }

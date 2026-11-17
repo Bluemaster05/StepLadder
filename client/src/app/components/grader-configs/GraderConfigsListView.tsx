@@ -141,8 +141,13 @@ export function GraderConfigsListView({
                     </div>
                     <div className={styles.configActions}>
                       <Link href={configHref(config.id)} className={styles.button}>
-                        {config.canEdit ? 'Edit' : 'View'}
+                        View
                       </Link>
+                      {config.canEdit && (
+                        <Link href={`${configHref(config.id)}/edit`} className={styles.button}>
+                          Edit
+                        </Link>
+                      )}
                       <button
                         type="button"
                         className={styles.button}

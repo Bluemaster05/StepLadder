@@ -43,15 +43,17 @@ export async function getAssignmentAttachments(
   return { success: true, data, error: null };
 }
 
+/** Uploads a file to the assignment, or to one of its steps when `stepId` is given. */
 export async function uploadAssignmentAttachment(
   assignmentId: number,
-  file: File
+  file: File,
+  stepId: number | null = null
 ): Promise<ApiResponse<AssignmentAttachmentResponseDto>> {
   const formData = new FormData();
   formData.append('file', file);
 
   const { data, error } = await client.POST('/api/assignments/{id}/attachments', {
-    params: { path: { id: assignmentId } },
+    params: { path: { id: assignmentId }, query: stepId === null ? {} : { stepId } },
     // openapi-fetch sends FormData as is; the schema types the binary field as a string
     body: formData as unknown as AttachmentUploadBody,
   });
@@ -61,6 +63,29 @@ export async function uploadAssignmentAttachment(
       data: null,
       error: {
         message: getApiErrorMessage(error, `Could not upload ${file.name}`),
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return { success: true, data, error: null };
+}
+
+/** Attaches a web link to the assignment, or to one of its steps when `stepId` is given. */
+export async function addAssignmentLink(
+  assignmentId: number,
+  link: { url: string; title?: string },
+  stepId: number | null = null
+): Promise<ApiResponse<AssignmentAttachmentResponseDto>> {
+  const { data, error } = await client.POST('/api/assignments/{id}/attachments/links', {
+    params: { path: { id: assignmentId }, query: stepId === null ? {} : { stepId } },
+    body: link,
+  });
+  if (error || !data) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: getApiErrorMessage(error, 'Could not add the link'),
         code: error?.statusCode.toString() ?? '0',
       },
     };

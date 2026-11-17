@@ -1,5 +1,5 @@
 /* ========================================================= */
-/* Create Step Modal                                          */
+/* Step Editor Modal                                          */
 /* Palette tokens only (see globals.css)                      */
 /* ========================================================= */
 
@@ -19,8 +19,9 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 760px;
-  max-height: calc(100vh - 64px);
+  max-width: 780px;
+  /* A fixed height, so switching tabs doesn't make the dialog jump */
+  height: min(780px, calc(100vh - 64px));
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -41,8 +42,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 28px 32px 20px;
-  border-bottom: 1px solid var(--border);
+  padding: 24px 32px 14px;
 }
 
 .eyebrow {
@@ -346,118 +346,73 @@
   color: var(--text);
 }
 
-/* ---------- Instructions ---------- */
+/* ---------- Tabs ---------- */
 
-.contentTypeToggle {
+.tabList {
+  flex-shrink: 0;
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  background-color: var(--inset);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  gap: 4px;
+  padding: 0 24px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
 }
 
-.contentTypeBtn {
-  padding: 5px 12px;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease;
-}
-
-.contentTypeBtn:hover:not(.contentTypeBtnActive) {
-  color: var(--text);
-}
-
-.contentTypeBtnActive {
-  background-color: var(--surface);
-  color: var(--text);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-.htmlUploadSection {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.htmlUploadBox {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
-  background-color: var(--inset);
-  border: 1px dashed var(--border);
-  border-radius: 10px;
-}
-
-.htmlUploadActions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.uploadedFileTag {
+.tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 10px 10px 12px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tabActive {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* A section with something still needed before publishing */
+.tabMissing {
+  width: 7px;
+  height: 7px;
+  background-color: var(--color-grading-error);
+  border-radius: 50%;
+}
+
+.draftTag {
+  margin-left: 8px;
+  padding: 1px 7px;
   background-color: var(--tint);
   border-radius: 999px;
-  font-size: 12px;
-  color: var(--text);
+  letter-spacing: 0.04em;
 }
 
-.uploadedFileName {
-  max-width: 220px;
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.clearFileBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 2px;
-  background: none;
-  border: none;
-  font-size: 12px;
-  line-height: 1;
+.sectionHint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
   color: var(--text-muted);
-  cursor: pointer;
-  transition: color 0.15s ease;
 }
 
-.clearFileBtn:hover {
-  color: var(--color-grading-error);
-}
-
-.htmlRawToggleBtn {
-  align-self: flex-start;
-  padding: 0;
-  background: none;
-  border: none;
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--accent);
-  cursor: pointer;
-}
-
-.htmlRawToggleBtn:hover {
-  text-decoration: underline;
-}
-
-.htmlTextarea {
+.textarea {
   width: 100%;
-  min-height: 120px;
+  min-height: 60px;
   padding: 10px 12px;
   background-color: var(--inset);
   border: 1px solid var(--border);
@@ -470,31 +425,31 @@
   resize: vertical;
 }
 
-.htmlTextarea:focus {
+.textarea:focus {
   border-color: var(--accent);
 }
 
-.htmlPreviewContainer {
-  display: flex;
-  flex-direction: column;
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
-.htmlPreviewHeader {
-  padding: 8px 12px;
-  background-color: var(--inset);
-  border-bottom: 1px solid var(--border);
-}
-
-.htmlPreviewTitle {
+/* Status of a saved autograded step's grader image */
+.graderImageStatus {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
   font-size: 12px;
-  font-weight: 500;
   color: var(--text-muted);
+}
+
+.graderImageStatus a {
+  color: var(--accent);
 }
 
 /* ---------- Error ---------- */
@@ -516,69 +471,162 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px 32px;
+  gap: 12px 16px;
+  padding: 14px 32px;
   background-color: var(--surface);
   border-top: 1px solid var(--border);
 }
 
 .actionsRight {
   display: flex;
+  flex-shrink: 0;
   gap: 10px;
 }
 
-.saveAsDraftBtn {
-  padding: 8px 4px;
+.footerStatus {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.readyStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--color-grading-graded);
+}
+
+.missingStatus {
+  color: var(--text);
+}
+
+.missingLink {
+  padding: 0;
   background: none;
   border: none;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 500;
+  font: inherit;
   color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
 }
 
-.saveAsDraftBtn:hover:not(:disabled) {
-  text-decoration: underline;
+.saveStatus {
+  color: var(--text-muted);
+}
+
+.confirmClose {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  width: 100%;
+}
+
+.confirmText {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
 }
 
 .cancelButton,
+.draftButton,
+.dangerButton,
 .createButton {
-  min-height: 44px;
-  padding: 0 20px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cancelButton,
+.deleteButton {
+  min-height: 40px;
+  padding: 0 12px;
   border-radius: 4px;
   font-family: inherit;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
 }
 
-.cancelButton {
+.deleteButton {
+  color: var(--color-grading-error);
+}
+
+.deleteButton:hover:not(:disabled) {
+  background-color: var(--inset);
+}
+
+.cancelButton:hover:not(:disabled) {
+  background-color: var(--inset);
+  color: var(--text);
+}
+
+.draftButton {
   background-color: transparent;
   border: 1px solid var(--border);
   color: var(--text);
 }
 
-.cancelButton:hover:not(:disabled) {
+.draftButton:hover:not(:disabled) {
+  border-color: var(--accent);
   background-color: var(--inset);
 }
 
+.dangerButton {
+  background-color: transparent;
+  border: 1px solid var(--color-grading-error);
+  color: var(--color-grading-error);
+}
+
+.dangerButton:hover:not(:disabled) {
+  background-color: var(--inset);
+}
+
+/* Muted until the step has everything it needs, then the strong primary */
 .createButton {
+  background-color: var(--inset);
+  border: 1px dashed var(--border);
+  color: var(--text-muted);
+}
+
+.createButtonReady {
   background-color: var(--primary);
-  border: none;
+  border: 1px solid var(--primary);
   color: var(--on-primary);
   transition: transform 0.15s ease;
 }
 
-.createButton:hover:not(:disabled) {
+.createButtonReady:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 
-.saveAsDraftBtn:disabled,
 .cancelButton:disabled,
+.draftButton:disabled,
+.dangerButton:disabled,
 .createButton:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
+}
+
+.cancelButton:disabled,
+.draftButton:disabled,
+.dangerButton:disabled,
+.createButtonReady:disabled {
+  opacity: 0.5;
 }
 
 @media (max-width: 640px) {
@@ -592,19 +640,28 @@
     border-radius: 0;
   }
 
+  .modalContainer {
+    height: 100vh;
+  }
+
   .header,
   .body {
     padding-left: 20px;
     padding-right: 20px;
   }
 
+  .tabList {
+    padding: 0 12px;
+  }
+
   .modalActions {
     flex-wrap: wrap;
-    padding: 14px 20px;
+    padding: 12px 20px;
   }
 
   .actionsRight {
     flex: 1;
+    flex-wrap: wrap;
     justify-content: flex-end;
   }
 

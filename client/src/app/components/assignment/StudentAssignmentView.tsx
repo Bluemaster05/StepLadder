@@ -2,6 +2,7 @@
 
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
+import { AssignmentInstructions } from './AssignmentInstructions';
 import { StudentDetailsPanel, StudentProgressPanel } from './AssignmentRail';
 import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsListParts';
 import { StepCard, StepStatusPill } from './StepCard';
@@ -38,6 +39,7 @@ export function StudentAssignmentView({
   submission,
   today,
   attachments,
+  stepAttachments,
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
@@ -54,10 +56,15 @@ export function StudentAssignmentView({
           title={assignment?.title ?? 'Assignment'}
         />
 
+        <AssignmentInstructions
+          format={assignment?.instructionsFormat}
+          content={assignment?.instructions}
+        />
+
         {attachments.items.length > 0 && (
           <AssignmentResources
             attachments={attachments}
-            subtitle="Files from your teacher for this assignment. Images and PDFs open in a new tab."
+            subtitle="Files and links from your teacher for this assignment. Images and PDFs open in a new tab."
           />
         )}
 
@@ -92,6 +99,14 @@ export function StudentAssignmentView({
                   status={<StepStatusPill status={getStudentStepStatus(step, locked, submission)} />}
                 >
                   <StepInstructions step={step} />
+                  {stepAttachments(step.id).items.length > 0 && (
+                    <AssignmentResources
+                      attachments={stepAttachments(step.id)}
+                      title="Files and links"
+                      headingId={`step-${step.id}-resources`}
+                      compact
+                    />
+                  )}
                   <StepSubmissionArea
                     step={step}
                     submission={submission}

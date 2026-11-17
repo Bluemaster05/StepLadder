@@ -9,6 +9,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
+import { ContentFormatEnum } from '../../common/content/contentFormat';
 
 export class CreateAssignmentDto {
   @ApiProperty({
@@ -51,4 +52,24 @@ export class CreateAssignmentDto {
   @IsEnum(StepProgressionModeEnum)
   @IsOptional()
   step_progression_mode?: StepProgressionModeEnum;
+
+  @ApiPropertyOptional({
+    description:
+      'Overview shown above the steps: a TipTap JSON doc, HTML (sanitized) or plain text, per instructions_format. Empty or null clears it.',
+    type: String,
+    nullable: true,
+  })
+  @IsString()
+  @IsOptional()
+  instructions?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Format of instructions. Changing it without sending instructions clears them.',
+    enum: ContentFormatEnum,
+    example: ContentFormatEnum.RICH_TEXT,
+  })
+  @IsEnum(ContentFormatEnum)
+  @IsOptional()
+  instructions_format?: ContentFormatEnum;
 }

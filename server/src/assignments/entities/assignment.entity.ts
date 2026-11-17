@@ -1,4 +1,4 @@
-import { Collection, type Rel } from '@mikro-orm/core';
+import { Collection, type Opt, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -10,6 +10,7 @@ import {
 import { Course } from '../../courses/entities/course.entity';
 import { Step } from '../../steps/entities/step.entity';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
+import { ContentFormatEnum } from '../../common/content/contentFormat';
 
 @Entity()
 export class Assignment {
@@ -30,6 +31,16 @@ export class Assignment {
 
   @Property()
   visableToStudents: boolean = false;
+
+  /** Overview shown above the steps, in `instructionsFormat`. */
+  @Property({ type: 'text', nullable: true })
+  instructions?: string | null;
+
+  @Enum({
+    items: () => ContentFormatEnum,
+    default: ContentFormatEnum.RICH_TEXT,
+  })
+  instructionsFormat: ContentFormatEnum & Opt = ContentFormatEnum.RICH_TEXT;
 
   @Enum(() => StepProgressionModeEnum)
   stepProgressionMode: StepProgressionModeEnum = StepProgressionModeEnum.FREE;

@@ -1,11 +1,14 @@
 'use client';
 
 import { useRef, useState, type DragEvent } from 'react';
+import AddLinkIcon from '@mui/icons-material/AddLink';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
 import FolderZipOutlinedIcon from '@mui/icons-material/FolderZipOutlined';
+import LinkIcon from '@mui/icons-material/Link';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined';
 import SlideshowOutlinedIcon from '@mui/icons-material/SlideshowOutlined';
 import TableChartOutlinedIcon from '@mui/icons-material/TableChartOutlined';
@@ -17,14 +20,21 @@ export interface AttachmentManageProps {
   /** Value for the file picker's `accept`. */
   accept: string;
   onUpload: (files: File[]) => void;
+  /** Adds a web link; resolves to whether it was added. */
+  onAddLink: (link: { url: string; title?: string }) => Promise<boolean>;
   onRemove: (attachment: AttachmentItem) => void;
 }
 
 export interface AssignmentResourcesProps {
   attachments: AttachmentsState;
   /** Line under the heading. */
-  subtitle: string;
-  /** Upload and remove controls (teacher only). Without them the card only lists files. */
+  subtitle?: string;
+  title?: string;
+  /** Unique id for the heading, when more than one list is on the page. */
+  headingId?: string;
+  /** A smaller list without its own card, for use inside a step or a form. */
+  compact?: boolean;
+  /** Upload, link and remove controls (teacher only). Without them the list only shows. */
   manage?: AttachmentManageProps;
 }
 
@@ -32,11 +42,25 @@ function FileTypeIcon({ attachment }: { attachment: AttachmentItem }) {
   const { mimeType, fileName } = attachment;
   const ext = fileName.toLowerCase().split('.').pop() ?? '';
   const sx = { fontSize: 22 };
+  if (attachment.kind === 'LINK') return <LinkIcon sx={sx} />;
   if (mimeType === 'application/pdf') return <PictureAsPdfOutlinedIcon sx={sx} />;
   if (mimeType === 'application/zip') return <FolderZipOutlinedIcon sx={sx} />;
   if (['xls', 'xlsx', 'ods', 'csv'].includes(ext)) return <TableChartOutlinedIcon sx={sx} />;
   if (['ppt', 'pptx', 'odp'].includes(ext)) return <SlideshowOutlinedIcon sx={sx} />;
   return <DescriptionOutlinedIcon sx={sx} />;
+}
+
+/** "example.com" for a link, "PDF · 120 KB" for a file. */
+function attachmentMeta(attachment: AttachmentItem): string {
+  if (attachment.kind === 'LINK') {
+    try {
+      return new URL(attachment.url ?? '').hostname;
+    } catch {
+      return 'Link';
+    }
+  }
+  const ext = (attachment.fileName.split('.').pop() ?? '').toUpperCase();
+  return attachment.sizeBytes == null ? ext : `${ext} · ${formatFileSize(attachment.sizeBytes)}`;
 }
 
 function AttachmentRow({
@@ -48,15 +72,18 @@ function AttachmentRow({
   isRemoving: boolean;
   onRemove?: () => void;
 }) {
-  const isImage = attachment.mimeType.startsWith('image/');
-  const openUrl = attachment.isInline ? attachment.viewUrl : attachment.downloadUrl;
+  const isLink = attachment.kind === 'LINK';
+  const isImage = attachment.mimeType?.startsWith('image/') ?? false;
+  const opensInTab = isLink || attachment.isInline;
+  const openUrl = opensInTab || !attachment.downloadUrl ? attachment.viewUrl : attachment.downloadUrl;
+  const verb = opensInTab ? 'Open' : 'Download';
 
   return (
     <li className={`${styles.resourceRow} ${isRemoving ? styles.resourceRowBusy : ''}`}>
       <a
         className={styles.resourceThumb}
         href={openUrl}
-        target={attachment.isInline ? '_blank' : undefined}
+        target={opensInTab ? '_blank' : undefined}
         rel="noopener noreferrer"
         tabIndex={-1}
         aria-hidden="true"
@@ -73,26 +100,39 @@ function AttachmentRow({
         <a
           className={styles.resourceName}
           href={openUrl}
-          target={attachment.isInline ? '_blank' : undefined}
+          target={opensInTab ? '_blank' : undefined}
           rel="noopener noreferrer"
-          title={attachment.isInline ? `Open ${attachment.fileName}` : `Download ${attachment.fileName}`}
+          title={`${verb} ${attachment.fileName}`}
         >
           {attachment.fileName}
         </a>
-        <span className={styles.resourceMeta}>
-          {(attachment.fileName.split('.').pop() ?? '').toUpperCase()} · {formatFileSize(attachment.sizeBytes)}
-        </span>
+        <span className={styles.resourceMeta}>{attachmentMeta(attachment)}</span>
       </div>
       <div className={styles.resourceActions}>
-        <a
-          className={styles.iconButton}
-          href={attachment.downloadUrl}
-          download
-          aria-label={`Download ${attachment.fileName}`}
-          title="Download"
-        >
-          <DownloadOutlinedIcon sx={{ fontSize: 18 }} />
-        </a>
+        {isLink ? (
+          <a
+            className={styles.iconButton}
+            href={attachment.viewUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${attachment.fileName} in a new tab`}
+            title="Open in a new tab"
+          >
+            <OpenInNewIcon sx={{ fontSize: 18 }} />
+          </a>
+        ) : (
+          attachment.downloadUrl && (
+            <a
+              className={styles.iconButton}
+              href={attachment.downloadUrl}
+              download
+              aria-label={`Download ${attachment.fileName}`}
+              title="Download"
+            >
+              <DownloadOutlinedIcon sx={{ fontSize: 18 }} />
+            </a>
+          )
+        )}
         {onRemove && (
           <button
             type="button"
@@ -110,14 +150,105 @@ function AttachmentRow({
   );
 }
 
+/** Address and optional title for a new link. Not a <form>: it can sit inside the step editor's form. */
+function AddLinkForm({
+  idPrefix,
+  isAdding,
+  onAdd,
+  onCancel,
+}: {
+  idPrefix: string;
+  isAdding: boolean;
+  onAdd: (link: { url: string; title?: string }) => Promise<boolean>;
+  onCancel: () => void;
+}) {
+  const [url, setUrl] = useState('');
+  const [title, setTitle] = useState('');
+
+  const submit = async () => {
+    const trimmedUrl = url.trim();
+    if (!trimmedUrl || isAdding) return;
+    // "example.com/page" means https; anything with a scheme goes to the server to check
+    const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`;
+    const added = await onAdd({ url: withScheme, title: title.trim() || undefined });
+    if (added) onCancel();
+  };
+
+  return (
+    <div
+      className={styles.linkForm}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          void submit();
+        } else if (e.key === 'Escape') {
+          // Closes this form, not the dialog around it
+          e.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      <div className={styles.linkFormFields}>
+        <label className={styles.linkFormField} htmlFor={`${idPrefix}-link-url`}>
+          <span>Web address</span>
+          <input
+            id={`${idPrefix}-link-url`}
+            className={styles.linkInput}
+            type="url"
+            inputMode="url"
+            placeholder="https://..."
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            autoFocus
+          />
+        </label>
+        <label className={styles.linkFormField} htmlFor={`${idPrefix}-link-title`}>
+          <span>Title (optional)</span>
+          <input
+            id={`${idPrefix}-link-title`}
+            className={styles.linkInput}
+            type="text"
+            placeholder="Shown instead of the address"
+            maxLength={255}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className={styles.linkFormButtons}>
+        <button type="button" className={styles.smallButton} onClick={onCancel} disabled={isAdding}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className={`${styles.smallButton} ${styles.smallButtonPrimary}`}
+          onClick={() => void submit()}
+          disabled={isAdding || !url.trim()}
+        >
+          {isAdding ? 'Adding…' : 'Add link'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Files attached to the whole assignment (handouts, images, starter files). Everyone can
- * open and download them; with `manage`, teachers can add files (picker or drop) and remove them.
+ * Files and links attached to an assignment or a step (handouts, images, starter files,
+ * reference pages). Everyone can open them; with `manage`, teachers can add files (picker or
+ * drop) and links, and remove them.
  */
-export function AssignmentResources({ attachments, subtitle, manage }: AssignmentResourcesProps) {
-  const { items, loading, error, uploadingNames, removingId } = attachments;
+export function AssignmentResources({
+  attachments,
+  subtitle,
+  title = 'Resources',
+  headingId = 'assignment-resources-title',
+  compact = false,
+  manage,
+}: AssignmentResourcesProps) {
+  const { items, loading, error, uploadingNames, removingId, isAddingLink } = attachments;
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [showLinkForm, setShowLinkForm] = useState(false);
   const isUploading = uploadingNames.length > 0;
 
   const handleDrop = (e: DragEvent<HTMLElement>) => {
@@ -139,22 +270,36 @@ export function AssignmentResources({ attachments, subtitle, manage }: Assignmen
       }
     : {};
 
+  const HeadingTag = compact ? 'h3' : 'h2';
+
   return (
     <section
-      className={`${styles.resources} ${isDragging ? styles.resourcesDragging : ''}`}
-      aria-labelledby="assignment-resources-title"
+      className={`${compact ? styles.resourcesCompact : styles.resources} ${isDragging ? styles.resourcesDragging : ''}`}
+      aria-labelledby={headingId}
       {...dropProps}
     >
       <div className={styles.resourcesHead}>
         <div className={styles.resourcesHeading}>
-          <AttachFileIcon sx={{ fontSize: 18 }} aria-hidden="true" />
-          <h2 id="assignment-resources-title" className={styles.resourcesTitle}>
-            Resources
-          </h2>
+          <AttachFileIcon sx={{ fontSize: compact ? 16 : 18 }} aria-hidden="true" />
+          <HeadingTag
+            id={headingId}
+            className={compact ? styles.resourcesTitleCompact : styles.resourcesTitle}
+          >
+            {title}
+          </HeadingTag>
           {items.length > 0 && <span className={styles.resourcesCount}>{items.length}</span>}
         </div>
         {manage && (
-          <>
+          <div className={styles.resourcesButtons}>
+            <button
+              type="button"
+              className={styles.textButton}
+              onClick={() => setShowLinkForm(true)}
+              disabled={showLinkForm}
+            >
+              <AddLinkIcon sx={{ fontSize: 18 }} aria-hidden="true" />
+              Add link
+            </button>
             <button
               type="button"
               className={styles.textButton}
@@ -177,10 +322,10 @@ export function AssignmentResources({ attachments, subtitle, manage }: Assignmen
                 manage.onUpload(files);
               }}
             />
-          </>
+          </div>
         )}
       </div>
-      <p className={styles.resourcesSub}>{subtitle}</p>
+      {subtitle && <p className={styles.resourcesSub}>{subtitle}</p>}
 
       {error && (
         <p className={styles.resourcesError} role="alert">
@@ -188,8 +333,17 @@ export function AssignmentResources({ attachments, subtitle, manage }: Assignmen
         </p>
       )}
 
+      {manage && showLinkForm && (
+        <AddLinkForm
+          idPrefix={headingId}
+          isAdding={isAddingLink}
+          onAdd={manage.onAddLink}
+          onCancel={() => setShowLinkForm(false)}
+        />
+      )}
+
       {loading && items.length === 0 ? (
-        <p className={styles.resourcesEmpty}>Loading files…</p>
+        <p className={styles.resourcesEmpty}>Loading…</p>
       ) : items.length === 0 && !isUploading ? (
         manage ? (
           <button
@@ -204,7 +358,7 @@ export function AssignmentResources({ attachments, subtitle, manage }: Assignmen
             </span>
           </button>
         ) : (
-          <p className={styles.resourcesEmpty}>No files attached.</p>
+          <p className={styles.resourcesEmpty}>No files or links attached.</p>
         )
       ) : (
         <ul className={styles.resourceList}>

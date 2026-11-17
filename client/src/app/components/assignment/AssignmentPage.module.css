@@ -281,6 +281,149 @@ a.resourceName:hover {
   gap: 2px;
 }
 
+/* The same list inside a step or the step editor: no card of its own */
+.resourcesCompact {
+  margin-top: 14px;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.resourcesTitleCompact {
+  margin: 0;
+  font-family: var(--font-heading), sans-serif;
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.resourcesCompact .resourcesSub {
+  margin: 4px 0 10px;
+}
+
+.resourcesCompact .resourcesHead {
+  margin-bottom: 8px;
+}
+
+.resourcesButtons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.textButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+  text-decoration: none;
+}
+
+.linkForm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.linkFormFields {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 10px;
+}
+
+.linkFormField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.linkInput {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  outline: none;
+}
+
+.linkInput:focus {
+  border-color: var(--accent);
+}
+
+.linkFormButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.smallButton {
+  min-height: 32px;
+  padding: 0 14px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.smallButton:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.smallButtonPrimary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.smallButtonPrimary:hover:not(:disabled) {
+  background: var(--primary);
+  filter: brightness(1.08);
+}
+
+.smallButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+  .linkFormFields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.overviewEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.overviewEditor .resourcesSub {
+  margin: 6px 0 0;
+}
+
+.overviewBody {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;
@@ -381,6 +524,17 @@ a.resourceName:hover {
 }
 
 .stepCardExpanded {
+  border-color: var(--primary);
+}
+
+/* A draft step: not shown to students until it is published */
+.stepCardDraft {
+  border-style: dashed;
+  border-color: var(--text-muted);
+  background: var(--inset);
+}
+
+.stepCardDraft.stepCardExpanded {
   border-color: var(--primary);
 }
 

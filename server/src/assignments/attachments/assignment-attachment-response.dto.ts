@@ -1,5 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { AssignmentAttachment } from '../entities/assignment-attachment.entity';
+import {
+  AssignmentAttachment,
+  AttachmentKindEnum,
+} from '../entities/assignment-attachment.entity';
 import { isInlineType } from './attachment-file.pipe';
 
 export class AssignmentAttachmentResponseDto {
@@ -10,20 +13,49 @@ export class AssignmentAttachmentResponseDto {
   assignmentId!: number;
 
   @ApiProperty({
-    description: 'Name the file was uploaded under',
+    description: 'The step it belongs to, or null for the whole assignment',
+    type: Number,
+    nullable: true,
+    example: null,
+  })
+  stepId!: number | null;
+
+  @ApiProperty({ enum: AttachmentKindEnum, example: AttachmentKindEnum.FILE })
+  kind!: AttachmentKindEnum;
+
+  @ApiProperty({
+    description: "Name the file was uploaded under, or a link's title",
     example: 'spec.pdf',
   })
   fileName!: string;
 
-  @ApiProperty({ example: 'application/pdf' })
-  mimeType!: string;
+  @ApiProperty({
+    description: 'Links only: the web address',
+    type: String,
+    nullable: true,
+    example: null,
+  })
+  url!: string | null;
 
-  @ApiProperty({ description: 'Size in bytes', example: 204800 })
-  sizeBytes!: number;
+  @ApiProperty({
+    description: 'Files only',
+    type: String,
+    nullable: true,
+    example: 'application/pdf',
+  })
+  mimeType!: string | null;
+
+  @ApiProperty({
+    description: 'Files only: size in bytes',
+    type: Number,
+    nullable: true,
+    example: 204800,
+  })
+  sizeBytes!: number | null;
 
   @ApiProperty({
     description:
-      'Whether a browser can show the file in place (images and PDFs)',
+      'Whether a browser can show the file in place (images and PDFs). False for links.',
     example: true,
   })
   isInline!: boolean;
@@ -37,10 +69,13 @@ export class AssignmentAttachmentResponseDto {
     return {
       id: attachment.id,
       assignmentId: attachment.assignment.id,
+      stepId: attachment.step?.id ?? null,
+      kind: attachment.kind,
       fileName: attachment.fileName,
-      mimeType: attachment.mimeType,
-      sizeBytes: attachment.sizeBytes,
-      isInline: isInlineType(attachment.mimeType),
+      url: attachment.url ?? null,
+      mimeType: attachment.mimeType ?? null,
+      sizeBytes: attachment.sizeBytes ?? null,
+      isInline: attachment.mimeType ? isInlineType(attachment.mimeType) : false,
       createdAt: attachment.createdAt,
     };
   }

@@ -95,21 +95,39 @@ export function draftToBody(draft: GraderConfigDraft): CreateGraderConfigDto {
   };
 }
 
+/** The sections of the grader config form, in tab order. */
+export type GraderConfigTab = 'basics' | 'environment' | 'setup' | 'files' | 'run';
+
+export const GRADER_CONFIG_TABS: { id: GraderConfigTab; label: string }[] = [
+  { id: 'basics', label: 'Name and notes' },
+  { id: 'environment', label: 'Environment' },
+  { id: 'setup', label: 'Setup' },
+  { id: 'files', label: 'Files in and out' },
+  { id: 'run', label: 'Starting the grader' },
+];
+
+/** Something to fix before saving, and the tab it is on. */
+export interface GraderConfigProblem {
+  tab: GraderConfigTab;
+  message: string;
+}
+
 /** Problems the form can catch before saving; the server checks paths in full. */
-export function draftProblems(draft: GraderConfigDraft, limits: GraderLimitsDto | null): string[] {
-  const problems: string[] = [];
-  if (!draft.name.trim()) problems.push('Give the config a name.');
+export function draftProblems(draft: GraderConfigDraft, limits: GraderLimitsDto | null): GraderConfigProblem[] {
+  const problems: GraderConfigProblem[] = [];
+  const add = (tab: GraderConfigTab, message: string) => problems.push({ tab, message });
+  if (!draft.name.trim()) add('basics', 'Give the config a name.');
   const timeout = Number(draft.timeoutSeconds);
   const memory = Number(draft.memoryMb);
-  if (!Number.isInteger(timeout) || timeout < 1) problems.push('Time limit must be a whole number of seconds.');
-  if (!Number.isInteger(memory) || memory < 64) problems.push('Memory limit must be at least 64 MB.');
+  if (!Number.isInteger(timeout) || timeout < 1) add('environment', 'Time limit must be a whole number of seconds.');
+  if (!Number.isInteger(memory) || memory < 64) add('environment', 'Memory limit must be at least 64 MB.');
   if (limits && timeout > limits.maxGraderTimeoutSeconds) {
-    problems.push(`Time limit can be at most ${limits.maxGraderTimeoutSeconds} seconds.`);
+    add('environment', `Time limit can be at most ${limits.maxGraderTimeoutSeconds} seconds.`);
   }
   if (limits && memory > limits.maxGraderMemoryMb) {
-    problems.push(`Memory limit can be at most ${limits.maxGraderMemoryMb} MB.`);
+    add('environment', `Memory limit can be at most ${limits.maxGraderMemoryMb} MB.`);
   }
-  if (!draft.command.trim()) problems.push('Enter the command that starts the grader.');
+  if (!draft.command.trim()) add('run', 'Enter the command that starts the grader.');
   return problems;
 }
 

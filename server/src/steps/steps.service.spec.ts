@@ -1,3 +1,4 @@
+import { ContentFormatEnum } from '../common/content/contentFormat';
 import {
   BadRequestException,
   ConflictException,
@@ -39,6 +40,7 @@ vi.mock('@mikro-orm/postgresql', async (importOriginal) => {
     ...actual,
     wrap: <T extends object>(entity: T) => ({
       assign: (data: Partial<T>) => Object.assign(entity, data),
+      toObject: () => ({ ...entity }),
     }),
   };
 });
@@ -88,6 +90,7 @@ describe('StepsService', () => {
   };
   let gradingTypeFindOne: ReturnType<typeof vi.fn>;
   let assignmentsFindOne: ReturnType<typeof vi.fn>;
+  let isCourseStaff: ReturnType<typeof vi.fn>;
   let saveFile: ReturnType<typeof vi.fn>;
   let resolveForStep: ReturnType<typeof vi.fn>;
   let queueForStep: ReturnType<typeof vi.fn>;
@@ -136,6 +139,7 @@ describe('StepsService', () => {
     });
     gradingTypeFindOne = vi.fn().mockResolvedValue(gradingTypes.checkoff);
     assignmentsFindOne = vi.fn().mockResolvedValue(makeAssignment());
+    isCourseStaff = vi.fn().mockResolvedValue(false);
     saveFile = vi.fn().mockResolvedValue('30_123.zip');
     resolveForStep = vi.fn().mockResolvedValue({ id: 5 });
     queueForStep = vi.fn().mockResolvedValue(undefined);
@@ -146,7 +150,10 @@ describe('StepsService', () => {
       stub<SubmissionTypeService>({
         findOne: vi.fn().mockResolvedValue(fileUpload),
       }),
-      stub<AssignmentsService>({ findOne: assignmentsFindOne }),
+      stub<AssignmentsService>({
+        findOne: assignmentsFindOne,
+        isCourseStaff,
+      }),
       stub<StepsGradingStorageService>({ saveFile }),
       stub<GraderConfigsService>({ resolveForStep }),
       stub<GraderImageBuildsService>({ queueForStep }),
@@ -369,18 +376,101 @@ describe('StepsService', () => {
   });
 
   describe('findAll', () => {
-    it('gives TAs every step, unpublished or not', async () => {
+    it('gives TAs every step, unpublished or not, with grading notes', async () => {
       em.count.mockResolvedValue(1);
-      const steps = [makeStep()];
+      const steps = [
+        makeStep({
+          gradingNotes: 'Check naming',
+          gradingNotesFormat: ContentFormatEnum.PLAIN_TEXT,
+        }),
+      ];
       em.find.mockResolvedValue(steps);
 
-      await expect(service.findAll(student, 4)).resolves.toBe(steps);
+      await expect(service.findAll(student, 4)).resolves.toEqual([
+        expect.objectContaining({
+          id: 30,
+          gradingNotes: 'Check naming',
+          gradingNotesFormat: ContentFormatEnum.PLAIN_TEXT,
+        }),
+      ]);
       expect(em.count).toHaveBeenCalledWith(CourseMembership, {
         course: expect.objectContaining({ id: 9 }),
         user: student.id,
         role: 'TEACHING_ASSISTANT',
       });
       expect(em.createQueryBuilder).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('grading notes', () => {
+    const DOC = '{"type":"doc","content":[]}';
+
+    it('saves sanitized notes on create', async () => {
+      vi.spyOn(service, 'findOne').mockImplementation(async (id: number) =>
+        makeStep({ id }),
+      );
+      em.find.mockResolvedValue([]);
+
+      await service.create(
+        {
+          assignment_id: 4,
+          grading_type_id: 2,
+          submission_type_id: 1,
+          grading_notes_format: ContentFormatEnum.HTML,
+          grading_notes: '<p>Look</p><script>x()</script>',
+        },
+        teacher,
+      );
+
+      expect(em.create).toHaveBeenCalledWith(
+        Step,
+        expect.objectContaining({
+          gradingNotesFormat: ContentFormatEnum.HTML,
+          gradingNotes: '<p>Look</p>',
+        }),
+      );
+    });
+
+    it('leaves the notes alone when an update does not send them', async () => {
+      const step = makeStep({
+        gradingNotes: DOC,
+        gradingNotesFormat: ContentFormatEnum.RICH_TEXT,
+      });
+      vi.spyOn(service, 'findOne').mockResolvedValue(step);
+
+      const result = await service.update(30, { points: 5 }, teacher);
+
+      expect(step.gradingNotes).toBe(DOC);
+      expect(result).toMatchObject({ points: 5, gradingNotes: DOC });
+    });
+
+    it('rejects rich text notes that are not a TipTap doc', async () => {
+      vi.spyOn(service, 'findOne').mockResolvedValue(makeStep());
+
+      await expect(
+        service.update(
+          30,
+          {
+            grading_notes_format: ContentFormatEnum.RICH_TEXT,
+            grading_notes: 'words',
+          },
+          teacher,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('adds the notes to a single step only for course staff', async () => {
+      const step = makeStep({ gradingNotes: 'Secret' });
+      vi.spyOn(service, 'findOne').mockResolvedValue(step);
+
+      isCourseStaff.mockResolvedValue(false);
+      await expect(service.findOneForUser(30, student)).resolves.toBe(step);
+
+      isCourseStaff.mockResolvedValue(true);
+      await expect(service.findOneForUser(30, teacher)).resolves.toMatchObject({
+        id: 30,
+        gradingNotes: 'Secret',
+      });
     });
   });
 

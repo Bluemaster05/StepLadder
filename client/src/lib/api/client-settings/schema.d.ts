@@ -394,11 +394,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List an assignment's attachments */
+        /** List an assignment's attachments and its steps' (by stepId). Students don't get those of draft steps. */
         get: operations["AssignmentAttachmentsController_list"];
         put?: never;
-        /** Attach a file to an assignment (teacher only) */
+        /** Attach a file to an assignment or one of its steps (teacher only) */
         post: operations["AssignmentAttachmentsController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/attachments/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach a web link to an assignment or one of its steps (teacher only) */
+        post: operations["AssignmentAttachmentsController_addLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1773,6 +1790,14 @@ export interface components {
              * @enum {string}
              */
             step_progression_mode?: "FREE" | "SEQUENTIAL";
+            /** @description Overview shown above the steps: a TipTap JSON doc, HTML (sanitized) or plain text, per instructions_format. Empty or null clears it. */
+            instructions?: string | null;
+            /**
+             * @description Format of instructions. Changing it without sending instructions clears them.
+             * @example RICH_TEXT
+             * @enum {string}
+             */
+            instructions_format?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
         };
         AssignmentResponseDto: {
             /**
@@ -1816,6 +1841,14 @@ export interface components {
              * @enum {string}
              */
             stepProgressionMode?: "FREE" | "SEQUENTIAL";
+            /** @description Overview shown above the steps, in instructionsFormat (a TipTap JSON doc, sanitized HTML or plain text) */
+            instructions?: string | null;
+            /**
+             * @description Format of instructions
+             * @example RICH_TEXT
+             * @enum {string}
+             */
+            instructionsFormat: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
         };
         StudentSummaryDto: {
             /**
@@ -2156,6 +2189,14 @@ export interface components {
              * @enum {string}
              */
             step_progression_mode?: "FREE" | "SEQUENTIAL";
+            /** @description Overview shown above the steps: a TipTap JSON doc, HTML (sanitized) or plain text, per instructions_format. Empty or null clears it. */
+            instructions?: string | null;
+            /**
+             * @description Format of instructions. Changing it without sending instructions clears them.
+             * @example RICH_TEXT
+             * @enum {string}
+             */
+            instructions_format?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
         };
         AssignmentAttachmentResponseDto: {
             /** @example 1 */
@@ -2163,19 +2204,37 @@ export interface components {
             /** @example 1 */
             assignmentId: number;
             /**
-             * @description Name the file was uploaded under
+             * @description The step it belongs to, or null for the whole assignment
+             * @example null
+             */
+            stepId: number | null;
+            /**
+             * @example FILE
+             * @enum {string}
+             */
+            kind: "FILE" | "LINK";
+            /**
+             * @description Name the file was uploaded under, or a link's title
              * @example spec.pdf
              */
             fileName: string;
-            /** @example application/pdf */
-            mimeType: string;
             /**
-             * @description Size in bytes
+             * @description Links only: the web address
+             * @example null
+             */
+            url: string | null;
+            /**
+             * @description Files only
+             * @example application/pdf
+             */
+            mimeType: string | null;
+            /**
+             * @description Files only: size in bytes
              * @example 204800
              */
-            sizeBytes: number;
+            sizeBytes: number | null;
             /**
-             * @description Whether a browser can show the file in place (images and PDFs)
+             * @description Whether a browser can show the file in place (images and PDFs). False for links.
              * @example true
              */
             isInline: boolean;
@@ -2184,6 +2243,18 @@ export interface components {
              * @example 2026-11-15T12:00:00.000Z
              */
             createdAt: string;
+        };
+        CreateAttachmentLinkDto: {
+            /**
+             * @description The web address (http or https)
+             * @example https://developer.mozilla.org/en-US/docs/Web/HTML
+             */
+            url: string;
+            /**
+             * @description Shown instead of the address. Defaults to the address.
+             * @example MDN HTML reference
+             */
+            title?: string;
         };
         CreateStepDto: {
             /**
@@ -2212,6 +2283,14 @@ export interface components {
              * @enum {string}
              */
             content_type?: "HTML" | "RICH_TEXT";
+            /** @description Reminders for the teacher and TAs on what to look for when grading. Never shown to students. A TipTap JSON doc, HTML (sanitized) or plain text, per grading_notes_format. Empty clears it. */
+            grading_notes?: string | null;
+            /**
+             * @description Format of grading_notes. Changing it without sending grading_notes clears them.
+             * @example RICH_TEXT
+             * @enum {string}
+             */
+            grading_notes_format?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
             /**
              * @description The points for the step
              * @example 10
@@ -2366,6 +2445,13 @@ export interface components {
              * @example 50
              */
             maxUploadMb: number;
+            /** @description Grading reminders for the teacher and TAs, in gradingNotesFormat. Only sent to course staff. */
+            gradingNotes?: string | null;
+            /**
+             * @description Format of gradingNotes. Only sent to course staff.
+             * @enum {string}
+             */
+            gradingNotesFormat?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
         };
         UpdateStepDto: {
             /**
@@ -2394,6 +2480,14 @@ export interface components {
              * @enum {string}
              */
             content_type?: "HTML" | "RICH_TEXT";
+            /** @description Reminders for the teacher and TAs on what to look for when grading. Never shown to students. A TipTap JSON doc, HTML (sanitized) or plain text, per grading_notes_format. Empty clears it. */
+            grading_notes?: string | null;
+            /**
+             * @description Format of grading_notes. Changing it without sending grading_notes clears them.
+             * @example RICH_TEXT
+             * @enum {string}
+             */
+            grading_notes_format?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
             /**
              * @description The points for the step
              * @example 10
@@ -5407,7 +5501,10 @@ export interface operations {
     };
     AssignmentAttachmentsController_add: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Attach to this step of the assignment instead of the whole assignment */
+                stepId?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -5449,6 +5546,51 @@ export interface operations {
                 };
             };
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AssignmentAttachmentsController_addLink: {
+        parameters: {
+            query?: {
+                /** @description Attach to this step of the assignment instead of the whole assignment */
+                stepId?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAttachmentLinkDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentAttachmentResponseDto"];
+                };
+            };
+            /** @description Not an http(s) address */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

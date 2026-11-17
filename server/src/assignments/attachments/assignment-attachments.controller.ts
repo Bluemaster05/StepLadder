@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -33,13 +34,25 @@ import { ZipUploadInterceptor } from '../../common/uploads/zip-upload.intercepto
 import { AssignmentAttachmentsService } from './assignment-attachments.service';
 import { AssignmentAttachmentResponseDto } from './assignment-attachment-response.dto';
 import { AttachmentFilePipe, isInlineType } from './attachment-file.pipe';
+import { CreateAttachmentLinkDto } from './create-attachment-link.dto';
+
+const STEP_ID_QUERY = {
+  name: 'stepId',
+  required: false,
+  type: Number,
+  description:
+    'Attach to this step of the assignment instead of the whole assignment',
+} as const;
 
 @Controller('assignments/:id/attachments')
 export class AssignmentAttachmentsController {
   constructor(private readonly attachments: AssignmentAttachmentsService) {}
 
   @Get()
-  @ApiOperation({ summary: "List an assignment's attachments" })
+  @ApiOperation({
+    summary:
+      "List an assignment's attachments and its steps' (by stepId). Students don't get those of draft steps.",
+  })
   @ApiParam({ name: 'id', type: Number })
   @ApiResponse({ status: 200, type: [AssignmentAttachmentResponseDto] })
   @ApiResponse({ status: 404, type: ErrorResponseDto })
@@ -54,8 +67,12 @@ export class AssignmentAttachmentsController {
   @Roles(Role.TEACHER)
   // Streams the one `file` field to a temp file, capped at the platform upload maximum
   @UseInterceptors(ZipUploadInterceptor)
-  @ApiOperation({ summary: 'Attach a file to an assignment (teacher only)' })
+  @ApiOperation({
+    summary:
+      'Attach a file to an assignment or one of its steps (teacher only)',
+  })
   @ApiParam({ name: 'id', type: Number })
+  @ApiQuery(STEP_ID_QUERY)
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -76,8 +93,35 @@ export class AssignmentAttachmentsController {
     @Param('id', ParseIntPipe) id: number,
     @UploadedFile(AttachmentFilePipe) file: Express.Multer.File,
     @CurrentUser() user: JwtPayload,
+    @Query('stepId', new ParseIntPipe({ optional: true }))
+    stepId: number | undefined,
   ): Promise<AssignmentAttachmentResponseDto> {
-    return this.attachments.add(id, file, user);
+    return this.attachments.add(id, file, user, stepId);
+  }
+
+  @Post('links')
+  @Roles(Role.TEACHER)
+  @ApiOperation({
+    summary:
+      'Attach a web link to an assignment or one of its steps (teacher only)',
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiQuery(STEP_ID_QUERY)
+  @ApiResponse({ status: 201, type: AssignmentAttachmentResponseDto })
+  @ApiResponse({
+    status: 400,
+    description: 'Not an http(s) address',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  addLink(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CreateAttachmentLinkDto,
+    @CurrentUser() user: JwtPayload,
+    @Query('stepId', new ParseIntPipe({ optional: true }))
+    stepId: number | undefined,
+  ): Promise<AssignmentAttachmentResponseDto> {
+    return this.attachments.addLink(id, dto, user, stepId);
   }
 
   @Get(':attachmentId/file')

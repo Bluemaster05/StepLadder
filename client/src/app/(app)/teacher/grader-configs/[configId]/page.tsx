@@ -1,40 +1,34 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { GraderConfigFormView } from '@/app/components/grader-configs';
-import { useGraderConfigForm } from '@/lib/hooks/useGraderConfigForm';
+import { GraderConfigDetailView } from '@/app/components/grader-configs';
+import { useGraderConfigDetail } from '@/lib/hooks/useGraderConfigDetail';
 
 export default function TeacherGraderConfigPage() {
   const params = useParams();
   const configId = Number(params?.configId);
-  const form = useGraderConfigForm(configId);
+  const detail = useGraderConfigDetail(configId);
 
   return (
-    <GraderConfigFormView
-      mode={form.mode}
-      backHref={form.backHref}
-      loading={form.loading}
-      loadError={form.loadError}
-      config={form.config}
-      draft={form.draft}
-      onChange={form.onChange}
-      onSave={form.onSave}
-      saving={form.saving}
-      saveErrors={form.saveErrors}
-      saved={form.saved}
-      limits={form.limits}
-      usage={form.usage}
-      usageHref={form.usageHref}
-      onDuplicate={form.onDuplicate}
-      isDuplicating={form.isDuplicating}
-      onExport={form.onExport}
-      exporting={form.exporting}
-      exportError={form.exportError}
-      builds={form.builds}
-      buildHref={form.buildHref}
-      onRebuild={form.onRebuild}
-      rebuilding={form.rebuilding}
-      rebuildMessage={form.rebuildMessage}
+    <GraderConfigDetailView
+      backHref={detail.backHref}
+      editHref={detail.editHref}
+      loading={detail.loading}
+      loadError={detail.loadError}
+      config={detail.config}
+      limits={detail.limits}
+      usage={detail.usage}
+      usageHref={detail.usageHref}
+      actionError={detail.actionError}
+      onDuplicate={detail.onDuplicate}
+      isDuplicating={detail.isDuplicating}
+      onExport={detail.onExport}
+      exporting={detail.exporting}
+      builds={detail.builds}
+      buildHref={detail.buildHref}
+      onRebuild={detail.onRebuild}
+      rebuilding={detail.rebuilding}
+      rebuildMessage={detail.rebuildMessage}
     />
   );
 }

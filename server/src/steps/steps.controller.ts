@@ -133,7 +133,7 @@ export class StepsController {
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.stepsService.findOne(id, user);
+    return this.stepsService.findOneForUser(id, user);
   }
 
   @Patch(':id')
