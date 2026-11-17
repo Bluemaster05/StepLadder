@@ -10,20 +10,21 @@ export default function TeacherNewGraderConfigPage() {
     <GraderConfigFormView
       mode={form.mode}
       backHref={form.backHref}
+      backLabel={form.backLabel}
       loading={form.loading}
       loadError={form.loadError}
       config={form.config}
       draft={form.draft}
       onChange={form.onChange}
+      activeTab={form.activeTab}
+      onTabChange={form.onTabChange}
       onSave={form.onSave}
+      onCancel={form.onCancel}
       saving={form.saving}
       saveErrors={form.saveErrors}
-      saved={form.saved}
+      isDirty={form.isDirty}
       limits={form.limits}
-      usage={form.usage}
-      usageHref={form.usageHref}
-      onDuplicate={form.onDuplicate}
-      isDuplicating={form.isDuplicating}
+      usageCount={form.usageCount}
     />
   );
 }
