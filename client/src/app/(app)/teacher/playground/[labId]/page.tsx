@@ -1,14 +1,20 @@
 'use client';
 
+import { useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { LabView } from '@/app/components/playground';
 import { useLab } from '@/lib/hooks/useLab';
 import { AddLabSampleModalContainer } from './AddLabSampleModalContainer';
+import { LabShellContainer } from './LabShellContainer';
 
 export default function TeacherLabPage() {
   const params = useParams();
   const labId = Number(params?.labId);
   const lab = useLab(labId);
+  const { reload } = lab;
+  const onShellRun = useCallback(() => {
+    void reload();
+  }, [reload]);
 
   return (
     <LabView
@@ -43,6 +49,17 @@ export default function TeacherLabPage() {
       savingConfig={lab.savingConfig}
       configMessage={lab.configMessage}
       savedConfigHref={lab.savedConfigHref}
+      shellPanel={
+        lab.lab && (
+          <LabShellContainer
+            labId={labId}
+            samples={lab.lab.samples}
+            hasGrader={lab.lab.hasGrader}
+            runHref={lab.runHref}
+            onRunStarted={onShellRun}
+          />
+        )
+      }
       addSampleModal={
         <AddLabSampleModalContainer
           labId={labId}

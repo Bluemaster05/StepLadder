@@ -61,6 +61,8 @@ export interface LabViewProps {
   savedConfigHref: string | null;
 
   addSampleModal: ReactNode;
+  /** The live shell panel (LabShellPanel), driven by its own container hook. */
+  shellPanel: ReactNode;
 }
 
 /**
@@ -328,6 +330,8 @@ export function LabView(props: LabViewProps) {
           </section>
         </aside>
       </div>
+
+      <div className={styles.shellSection}>{props.shellPanel}</div>
 
       {props.addSampleModal}
     </div>

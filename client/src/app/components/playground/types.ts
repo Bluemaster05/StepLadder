@@ -22,6 +22,12 @@ import {
   type GraderLimitsDto,
 } from '@/app/components/grader-configs/types';
 import { formatDuration } from '@/app/components/grading-status/types';
+import type {
+  SandboxSessionDto,
+  SandboxSessionEndReason,
+  ShellConnection,
+  ShellConnectionState,
+} from '@/lib/api/sandbox-sessions.api';
 
 export type {
   LabCheckpointDto,
@@ -157,3 +163,50 @@ export function scoreMatchesExpected(run: LabRunSummaryDto | null, expected: num
 
 /** What the workspace browser shows: one checkpoint, or the changes between them. */
 export type CheckpointView = 'before' | 'after' | 'changes';
+
+// ---- Playground shells ----
+
+export type {
+  SandboxSessionDto,
+  SandboxSessionEndReason,
+  ShellConnection,
+  ShellConnectionState,
+} from '@/lib/api/sandbox-sessions.api';
+
+/** At most this many terminals per shell session (the sandbox refuses more). */
+export const MAX_SHELL_TERMINALS = 3;
+
+/** One terminal tab in the shell panel. */
+export interface ShellTerminalTab {
+  key: number;
+  label: string;
+  connection: ShellConnection;
+  state: ShellConnectionState;
+  /** Why it closed, when it wasn't the teacher closing it. */
+  message: string | null;
+}
+
+const END_REASONS: Record<SandboxSessionEndReason, string> = {
+  USER: 'The shell was ended.',
+  IDLE: 'The shell ended after being idle too long.',
+  MAX_AGE: 'The shell reached its time limit and ended.',
+  CONTAINER_STOPPED:
+    'The container stopped (the grader may have run past its time limit), so the shell ended.',
+  ERROR: "The shell couldn't start.",
+  SERVER_RESTART: 'The playground restarted, so the shell ended.',
+};
+
+/** Why a session ended, for the teacher. */
+export function sessionEndMessage(session: Pick<SandboxSessionDto, 'endReason' | 'error'>): string {
+  const reason = session.endReason ? END_REASONS[session.endReason] : 'The shell ended.';
+  return session.error ? `${reason} ${session.error}` : reason;
+}
+
+/** Whole minutes left before a session's hard limit, never below zero. */
+export function sessionMinutesLeft(
+  session: Pick<SandboxSessionDto, 'startedAt' | 'maxMinutes'>,
+  now: number
+): number {
+  const ends = new Date(session.startedAt).getTime() + session.maxMinutes * 60_000;
+  return Math.max(0, Math.ceil((ends - now) / 60_000));
+}

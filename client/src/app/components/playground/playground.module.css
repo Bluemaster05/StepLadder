@@ -330,3 +330,101 @@ pre.viewerPre {
 .diffHunk {
   color: var(--text-muted);
 }
+
+/* ---- Shell ---- */
+
+.shellSection {
+  margin-top: 16px;
+}
+
+.shellSampleField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 200px;
+}
+
+.shellStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.shellTabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+
+.shellTab {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.shellTabActive {
+  border-color: var(--primary);
+}
+
+.shellTabLabel,
+.shellTabClose {
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.shellTabLabel {
+  padding: 6px 4px 6px 10px;
+}
+
+.shellTabActive .shellTabLabel {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.shellTabClose {
+  padding: 6px 10px 6px 4px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.shellTabLabel:hover,
+.shellTabClose:hover {
+  color: var(--text);
+}
+
+.shellTabLabel:focus-visible,
+.shellTabClose:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+/* xterm draws inside; the padding shows the terminal's background around it */
+.terminal {
+  height: 420px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.terminal[hidden] {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .terminal {
+    height: 320px;
+  }
+}

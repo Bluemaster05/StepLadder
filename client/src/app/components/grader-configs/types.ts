@@ -154,6 +154,10 @@ export interface PlatformLimitsDraft {
   maxBuildSeconds: string;
   maxBuildMemoryMb: string;
   maxImageMb: string;
+  /** Whether teachers can open playground shells. */
+  sandboxShellEnabled: boolean;
+  /** Playground shells open at once, platform-wide. */
+  maxSandboxSessions: string;
 }
 
 /** One choice in a step's grader config dropdown. */

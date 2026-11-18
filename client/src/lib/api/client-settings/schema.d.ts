@@ -1603,6 +1603,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labs/{id}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My latest shell session on this lab, and whether shells are allowed */
+        get: operations["SandboxSessionsController_active"];
+        put?: never;
+        /** Open a shell session on one of the lab's samples; ends my other session */
+        post: operations["SandboxSessionsController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox-sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SandboxSessionsController_status"];
+        put?: never;
+        post?: never;
+        /** End the session and remove its container */
+        delete: operations["SandboxSessionsController_end"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox-sessions/{sessionId}/run-grader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the grader in the session's workspace as it is now; recorded as a lab run */
+        post: operations["SandboxSessionsController_runGrader"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox-sessions/{sessionId}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lay the sample and grader out again, from scratch */
+        post: operations["SandboxSessionsController_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2909,6 +2978,10 @@ export interface components {
             maxBuildMemoryMb: number;
             /** @description Largest image a build may produce, in MB */
             maxImageMb: number;
+            /** @description Teachers may open playground shells */
+            sandboxShellEnabled: boolean;
+            /** @description Playground shell sessions open at once */
+            maxSandboxSessions: number;
             approvedImages: string[];
             /** @description The approved images with what each one includes, in display order */
             images: components["schemas"]["GraderImageDto"][];
@@ -2926,6 +2999,9 @@ export interface components {
             maxBuildMemoryMb?: number;
             /** @example 4096 */
             maxImageMb?: number;
+            sandboxShellEnabled?: boolean;
+            /** @example 5 */
+            maxSandboxSessions?: number;
         };
         CreateGraderConfigDto: {
             /** @example Node tests, 5 minutes */
@@ -4276,6 +4352,41 @@ export interface components {
         SavedLabConfigDto: {
             configId: number;
             name: string;
+        };
+        /** @enum {string} */
+        SandboxSessionStatusEnum: "STARTING" | "READY" | "ENDED";
+        /** @enum {string} */
+        SandboxSessionEndReasonEnum: "USER" | "IDLE" | "MAX_AGE" | "CONTAINER_STOPPED" | "ERROR" | "SERVER_RESTART";
+        SandboxSessionDto: {
+            id: number;
+            labId: number;
+            sampleId: number;
+            sampleName: string;
+            status: components["schemas"]["SandboxSessionStatusEnum"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            lastActivityAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            endReason: components["schemas"]["SandboxSessionEndReasonEnum"] | null;
+            error: string | null;
+            /** @description A session ends after this long without use */
+            idleMinutes: number;
+            /** @description And after this long no matter what */
+            maxMinutes: number;
+        };
+        ActiveSandboxSessionDto: {
+            session: components["schemas"]["SandboxSessionDto"] | null;
+            /** @description Whether admins allow playground shells */
+            shellEnabled: boolean;
+        };
+        StartSandboxSessionDto: {
+            /** @description The sample whose workspace the shell opens on */
+            sampleId: number;
+        };
+        SandboxRunStartedDto: {
+            runId: number;
         };
     };
     responses: never;
@@ -9064,6 +9175,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedLabConfigDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_active: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveSandboxSessionDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartSandboxSessionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSessionDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSessionDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSessionDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_runGrader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxRunStartedDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSessionDto"];
                 };
             };
         };

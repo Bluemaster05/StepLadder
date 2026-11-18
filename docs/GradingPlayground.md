@@ -231,7 +231,7 @@ Sandbox ──────────  verifies the ticket, attaches to the exe
 ### UI
 
 - Shell panel on the lab page: terminal tabs, Run grader / Reset / End, time left, idle warning.
-- Presenter `ShellTerminalView` renders xterm and gets its byte stream through props; the container hook `useSandboxShell(sessionId)` owns the WebSocket (presenters never talk to the API).
+- Presenters `LabShellPanel` (sample picker, Run grader / Reset / End shell, time left, terminal tabs) and `ShellTerminalView` (xterm, given a `ShellConnection` through props); the container hook `useLabShell` owns the session and the WebSockets (presenters never talk to the API). Admins switch shells on or off and set how many run at once in the platform limits.
 - Check light + dark themes (terminal colors from the theme tokens).
 
 ### Tests

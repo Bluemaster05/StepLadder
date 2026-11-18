@@ -5,3 +5,5 @@ export * from './LabSamplesPanel';
 export * from './AddLabSampleModal';
 export * from './LabRunView';
 export * from './CheckpointBrowser';
+export * from './LabShellPanel';
+export * from './ShellTerminalView';
