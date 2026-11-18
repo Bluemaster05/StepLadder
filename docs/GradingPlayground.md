@@ -206,13 +206,13 @@ This covers "pause before / after the grader" without generic breakpoint machine
   - `sandboxShellEnabled` (kill switch, default on)
   - `maxSandboxSessions` platform-wide (e.g. 5) and 1 per teacher (opening a new one ends the old one)
   - idle timeout 15 min (no input), hard cap 60 min
-- Reaper job in the sandbox process, every minute: ends idle / over-age sessions; removes labeled containers with no live session row (and the reverse after a restart).
+- Reaper in the sandbox process, every 30 seconds: ends idle / over-age sessions, sessions whose container stopped, and live containers whose row the API already ended. At startup it ends every open row and removes every labeled container (a restart loses them).
 - Platform log entries on session start and end. Keystrokes are not recorded.
 
 ### Transport
 
 ```
-xterm.js ──wss──▶ API  /api/sandbox/sessions/:id/shell
+xterm.js ──wss──▶ API  /api/sandbox-sessions/:id/shell
                    1. verify access_token cookie (JWT), teacher role, session owner
                    2. check Origin is in CORS_ORIGIN (WebSockets skip CORS; this blocks cross-site hijacking)
                    3. open ws://SANDBOX_HOST:SANDBOX_PORT/sessions/:id/shell
@@ -221,11 +221,12 @@ xterm.js ──wss──▶ API  /api/sandbox/sessions/:id/shell
 Sandbox ──────────  verifies the ticket, attaches to the exec stream
 ```
 
-- Libraries: `@nestjs/websockets` + `@nestjs/platform-ws` (API gateway), `ws` (sandbox listener), `@xterm/xterm` + `@xterm/addon-fit` (client, dynamically imported, no SSR).
-- Frames: binary = terminal bytes both ways; text JSON = control: `{type:'resize',cols,rows}`, `{type:'exit',code}`, `{type:'ended',reason}`.
+- Libraries: `ws` on both sides (the API's `SandboxShellProxy` handles the HTTP server's `upgrade` event itself, no Nest gateway), `@xterm/xterm` + `@xterm/addon-fit` (client, dynamically imported, no SSR).
+- Frames: binary = terminal bytes both ways; text JSON = control: `{type:'resize',cols,rows}` from the browser, `{type:'exit'}` and `{type:'error',message}` back.
 - The sandbox listens on an internal-only port (localhost / private network), never published.
 - An open socket outlives the access token's expiry; the hard cap bounds it. Ending the session closes all sockets.
-- Session lifecycle (open / run grader / reset / end) is plain REST on the API, which forwards to the sandbox over the queue or the internal port.
+- Session lifecycle (open / run grader / reset / end) is plain REST on the API (`/api/labs/:id/session`, `/api/sandbox-sessions/:id/...`), which forwards to the sandbox's internal port with a ticket in `x-sandbox-ticket`.
+- Env: `SANDBOX_HOST` (default `127.0.0.1`) and `SANDBOX_PORT` (default `4300`) on both processes; `SANDBOX_SECRET` optional (a key derived from `JWT_SECRET` otherwise, so both processes need the same one).
 
 ### UI
 

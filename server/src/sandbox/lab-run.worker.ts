@@ -15,10 +15,7 @@ import {
 } from '../submissions/redisConnection';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum';
-import {
-  GradingError,
-  toGradingErrorReason,
-} from '../submissions/gradingError';
+import { GradingError } from '../submissions/gradingError';
 import {
   prepareJobFiles,
   type JobFiles,
@@ -29,7 +26,6 @@ import {
   runGrader,
   type RunOutcome,
 } from '../submissions/runGrader';
-import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
 import { GraderImageBuilder } from '../grader-images/graderImageBuilder';
 import { getLabRunDir } from '../common/functions/storagePaths';
@@ -43,13 +39,13 @@ import { LogSourceEnum } from '../logging/enums/logSource.enum';
 import { type LogContext, runWithLogContext } from '../logging/logContext';
 import { stackOf } from '../logging/stackOf';
 import {
-  checkpointPath,
-  MAX_CHECKPOINT_BYTES,
   type CheckpointName,
   type CheckpointRecord,
 } from '../labs/checkpoints';
 import type { GradingContainer } from '../submissions/dockerRunner';
 import {
+  finishLabRun,
+  saveLabCheckpoint,
   labActivityLog,
   labGraderZip,
   labJobDir,
@@ -232,21 +228,9 @@ export class LabRunWorker
             this.saveCheckpoint(container, run, 'after', checkpoints),
         },
       });
-      this.record(run, outcome);
-      wrap(run).assign({
-        status: GradingStatusEnum.GRADED,
-        score: parsed.score,
-        feedbackHtml: sanitizeFeedbackHtml(parsed.feedbackHtml),
-        errorReason: null,
-        errorDetail: null,
-      });
+      finishLabRun(run, outcome, { ok: true, output: parsed });
     } catch (err) {
-      this.record(run, outcome);
-      wrap(run).assign({
-        status: GradingStatusEnum.ERROR,
-        errorReason: toGradingErrorReason(err),
-        errorDetail: errorDetailOf(err),
-      });
+      finishLabRun(run, outcome, { ok: false, error: err });
       if (!(err instanceof GradingError)) {
         this.logger.error(`Lab run ${run.id} failed`, stackOf(err));
       }
@@ -257,48 +241,15 @@ export class LabRunWorker
     await this.pruneOldRuns(em, sample.id);
   }
 
-  /** Save a tar of the workspace. Best effort: a failure here never fails the run. */
   private async saveCheckpoint(
     container: GradingContainer,
     run: LabRun,
     name: CheckpointName,
     into: CheckpointRecord[],
   ) {
-    const destination = checkpointPath(run.id, name);
-    await fs.mkdir(getLabRunDir(run.id), { recursive: true });
-    const saved = await container.saveWorkspaceTar(
-      destination,
-      MAX_CHECKPOINT_BYTES,
-    );
-    if (!saved.ok) {
-      await fs.rm(destination, { force: true });
+    if (!(await saveLabCheckpoint(container, run, name, into))) {
       this.logger.warn(`Lab run ${run.id}: the ${name} checkpoint failed`);
-      return;
     }
-    into.push({ name, bytes: saved.bytes, truncated: saved.truncated });
-    run.checkpoints = [...into];
-  }
-
-  private record(run: LabRun, outcome: RunOutcome) {
-    wrap(run).assign({
-      phase: outcome.phase ?? null,
-      exitCode: outcome.exitCode ?? null,
-      timedOut: outcome.timedOut ?? false,
-      stdout: outcome.stdout ?? null,
-      stderr: outcome.stderr ?? null,
-      stdoutTruncated: outcome.stdoutTruncated ?? false,
-      stderrTruncated: outcome.stderrTruncated ?? false,
-      rawOutput: outcome.rawOutput ?? null,
-      report: outcome.report ?? null,
-      reportTruncated: outcome.reportTruncated ?? false,
-      ...(outcome.activity && {
-        activityStatus: outcome.activity.status,
-        activityFileName: outcome.activity.fileName ?? null,
-        activityBytes: outcome.activity.bytes ?? null,
-        activitySummary: outcome.activity.summary ?? null,
-      }),
-      finishedAt: new Date(),
-    });
   }
 
   /**

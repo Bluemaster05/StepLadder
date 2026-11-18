@@ -107,49 +107,64 @@ export async function runGrader(input: RunGraderInput): Promise<GraderOutput> {
       input.hooks?.afterPrepare?.(started),
     );
 
-    outcome.phase = GradingRunPhaseEnum.RUN;
-    let before: WorkspaceSnapshot | null = null;
-    if (config.recordActivity) {
-      before = await started.snapshotWorkspace().catch(() => null);
-      // Replaced once the log is saved; stays FAILED if the run never gets there
-      outcome.activity = { status: ActivityStatusEnum.FAILED };
-    }
-    const result = await started.run();
-    Object.assign(outcome, result);
-    // Kept whatever happened next: a report is most useful when the run failed
-    Object.assign(outcome, await readReport(started, config));
-    if (config.recordActivity && input.activityLog) {
-      outcome.activity = await saveActivity(
-        started,
-        config,
-        before,
-        result,
-        input.activityLog,
-        input.label,
-      );
-    }
-    if (!result.hostKilled) {
-      await runHook('afterRun', input.label, () =>
-        input.hooks?.afterRun?.(started, result),
-      );
-    }
-    if (result.timedOut) {
-      throw new GradingError(
-        `Grading timed out after ${config.timeoutSeconds} seconds`,
-      );
-    }
-    if (result.exitCode !== 0) {
-      throw new GradingError(`Grader exited with code ${result.exitCode}`);
-    }
-
-    outcome.phase = GradingRunPhaseEnum.READ_OUTPUT;
-    const parsed = await readGradingOutput(started, config, outcome);
-    outcome.phase = null;
-    outcome.reportedScore = parsed.score;
-    return parsed;
+    return await runInContainer(started, input);
   } finally {
     await container?.remove();
   }
+}
+
+/**
+ * Runs the grader's command in a container whose workspace is already laid out, and reads
+ * what it wrote. A playground shell session calls this on its own long-lived container.
+ */
+export async function runInContainer(
+  started: GradingContainer,
+  input: Pick<
+    RunGraderInput,
+    'config' | 'outcome' | 'activityLog' | 'label' | 'hooks'
+  >,
+): Promise<GraderOutput> {
+  const { config, outcome } = input;
+  outcome.phase = GradingRunPhaseEnum.RUN;
+  let before: WorkspaceSnapshot | null = null;
+  if (config.recordActivity) {
+    before = await started.snapshotWorkspace().catch(() => null);
+    // Replaced once the log is saved; stays FAILED if the run never gets there
+    outcome.activity = { status: ActivityStatusEnum.FAILED };
+  }
+  const result = await started.run();
+  Object.assign(outcome, result);
+  // Kept whatever happened next: a report is most useful when the run failed
+  Object.assign(outcome, await readReport(started, config));
+  if (config.recordActivity && input.activityLog) {
+    outcome.activity = await saveActivity(
+      started,
+      config,
+      before,
+      result,
+      input.activityLog,
+      input.label,
+    );
+  }
+  if (!result.hostKilled) {
+    await runHook('afterRun', input.label, () =>
+      input.hooks?.afterRun?.(started, result),
+    );
+  }
+  if (result.timedOut) {
+    throw new GradingError(
+      `Grading timed out after ${config.timeoutSeconds} seconds`,
+    );
+  }
+  if (result.exitCode !== 0) {
+    throw new GradingError(`Grader exited with code ${result.exitCode}`);
+  }
+
+  outcome.phase = GradingRunPhaseEnum.READ_OUTPUT;
+  const parsed = await readGradingOutput(started, config, outcome);
+  outcome.phase = null;
+  outcome.reportedScore = parsed.score;
+  return parsed;
 }
 
 async function runHook(

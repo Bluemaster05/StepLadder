@@ -1,0 +1,246 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { EntityManager } from '@mikro-orm/postgresql';
+import type { JwtPayload } from '../common/types/JwtPayload.interface';
+import { User } from '../users/entities/user.entity';
+import { getPlatformSettings } from '../grader-configs/graderConfigStore';
+import { stackOf } from '../logging/stackOf';
+import { Lab } from './entities/lab.entity';
+import { LabSample } from './entities/lab-sample.entity';
+import { SandboxSession } from './entities/sandbox-session.entity';
+import {
+  SANDBOX_IDLE_MINUTES,
+  SANDBOX_MAX_MINUTES,
+  SandboxSessionEndReasonEnum,
+  SandboxSessionStatusEnum,
+} from './enums/sandboxSession.enum';
+import { SandboxClient } from './sandboxClient';
+import {
+  ActiveSandboxSessionDto,
+  SandboxRunStartedDto,
+  SandboxSessionDto,
+} from './dto/sandbox-session.dto';
+
+const OPEN = { $ne: SandboxSessionStatusEnum.ENDED };
+
+/**
+ * Playground shell sessions, from the API's side: who may open one and how many run at
+ * once. The sandbox process (SessionManager) runs the containers; this asks it to.
+ */
+@Injectable()
+export class SandboxSessionsService {
+  private readonly logger = new Logger(SandboxSessionsService.name);
+
+  constructor(
+    private readonly em: EntityManager,
+    private readonly sandbox: SandboxClient,
+  ) {}
+
+  /** One of the teacher's sessions. */
+  async findOwned(sessionId: number, userId: number): Promise<SandboxSession> {
+    const session = await this.em.findOne(
+      SandboxSession,
+      { id: sessionId, owner: userId },
+      { populate: ['sample'] },
+    );
+    if (!session) {
+      throw new NotFoundException(`Session with id ${sessionId} not found`);
+    }
+    return session;
+  }
+
+  /**
+   * The session's status, for the shell proxy: it runs outside a request, so it can't use
+   * the request's entity manager. Null when the session isn't this teacher's.
+   */
+  async statusFor(
+    sessionId: number,
+    userId: number,
+  ): Promise<SandboxSessionStatusEnum | null> {
+    const session = await this.em
+      .fork()
+      .findOne(SandboxSession, { id: sessionId, owner: userId });
+    return session?.status ?? null;
+  }
+
+  async active(
+    labId: number,
+    user: JwtPayload,
+  ): Promise<ActiveSandboxSessionDto> {
+    await this.ownedLab(labId, user);
+    const [session, settings] = await Promise.all([
+      this.em.findOne(
+        SandboxSession,
+        { lab: labId, owner: user.id },
+        { populate: ['sample'], orderBy: { id: 'desc' } },
+      ),
+      getPlatformSettings(this.em),
+    ]);
+    return {
+      // A session that ended still shows why, until the teacher starts another
+      session: session ? toDto(session) : null,
+      shellEnabled: settings.sandboxShellEnabled,
+    };
+  }
+
+  /** Start a session on one sample; the teacher's other session (if any) ends first. */
+  async start(
+    labId: number,
+    user: JwtPayload,
+    sampleId: number,
+  ): Promise<SandboxSessionDto> {
+    const lab = await this.ownedLab(labId, user);
+    const sample = await this.em.findOne(LabSample, {
+      id: sampleId,
+      lab: lab.id,
+    });
+    if (!sample) {
+      throw new NotFoundException(`Sample with id ${sampleId} not found`);
+    }
+    if (!lab.graderFileName) {
+      throw new BadRequestException(
+        'Upload a grader zip before opening a shell',
+      );
+    }
+    const settings = await getPlatformSettings(this.em);
+    if (!settings.sandboxShellEnabled) {
+      throw new ForbiddenException('An admin has turned playground shells off');
+    }
+
+    // One session per teacher: opening another ends the old one
+    const mine = await this.em.find(SandboxSession, {
+      owner: user.id,
+      status: OPEN,
+    });
+    for (const old of mine) {
+      await this.endQuietly(old, user.id);
+    }
+    const open = await this.em.count(SandboxSession, { status: OPEN });
+    if (open >= settings.maxSandboxSessions) {
+      throw new ConflictException(
+        'Too many playground shells are open right now. Try again in a few minutes.',
+      );
+    }
+
+    const session = this.em.create(SandboxSession, {
+      owner: this.em.getReference(User, user.id),
+      lab,
+      sample,
+    });
+    await this.em.persist(session).flush();
+    try {
+      await this.sandbox.call('start', session.id, user.id);
+    } catch (err) {
+      session.status = SandboxSessionStatusEnum.ENDED;
+      session.endedAt = new Date();
+      session.endReason = SandboxSessionEndReasonEnum.ERROR;
+      session.error = err instanceof Error ? err.message : 'The sandbox failed';
+      await this.em.flush();
+      throw err;
+    }
+    return toDto(session);
+  }
+
+  async status(
+    sessionId: number,
+    user: JwtPayload,
+  ): Promise<SandboxSessionDto> {
+    return toDto(await this.findOwned(sessionId, user.id));
+  }
+
+  async runGrader(
+    sessionId: number,
+    user: JwtPayload,
+  ): Promise<SandboxRunStartedDto> {
+    const session = await this.findReady(sessionId, user.id);
+    const body = await this.sandbox.call('run-grader', session.id, user.id);
+    if (
+      typeof body !== 'object' ||
+      body === null ||
+      !('runId' in body) ||
+      typeof body.runId !== 'number'
+    ) {
+      throw new ConflictException('The sandbox gave no run');
+    }
+    return { runId: body.runId };
+  }
+
+  async reset(sessionId: number, user: JwtPayload): Promise<SandboxSessionDto> {
+    const session = await this.findReady(sessionId, user.id);
+    await this.sandbox.call('reset', session.id, user.id);
+    await this.em.refresh(session);
+    return toDto(session);
+  }
+
+  async end(sessionId: number, user: JwtPayload): Promise<SandboxSessionDto> {
+    const session = await this.findOwned(sessionId, user.id);
+    if (session.status !== SandboxSessionStatusEnum.ENDED) {
+      await this.endQuietly(session, user.id);
+    }
+    return toDto(session);
+  }
+
+  private async findReady(sessionId: number, userId: number) {
+    const session = await this.findOwned(sessionId, userId);
+    if (session.status !== SandboxSessionStatusEnum.READY) {
+      throw new ConflictException(
+        session.status === SandboxSessionStatusEnum.STARTING
+          ? 'The shell is still starting'
+          : 'This session has ended',
+      );
+    }
+    return session;
+  }
+
+  /**
+   * End a session even when the sandbox can't be reached: its row says ENDED either way,
+   * and the sandbox removes containers whose rows ended when it next reaps or restarts.
+   */
+  private async endQuietly(session: SandboxSession, userId: number) {
+    try {
+      await this.sandbox.call('end', session.id, userId);
+    } catch (err) {
+      this.logger.warn(
+        `Couldn't reach the sandbox to end session ${session.id}: ${stackOf(err)}`,
+      );
+    }
+    await this.em.refresh(session);
+    if (session.status !== SandboxSessionStatusEnum.ENDED) {
+      session.status = SandboxSessionStatusEnum.ENDED;
+      session.endedAt = new Date();
+      session.endReason = SandboxSessionEndReasonEnum.USER;
+      await this.em.flush();
+    }
+  }
+
+  private async ownedLab(labId: number, user: JwtPayload): Promise<Lab> {
+    const lab = await this.em.findOne(Lab, { id: labId, owner: user.id });
+    if (!lab) {
+      throw new NotFoundException(`Lab with id ${labId} not found`);
+    }
+    return lab;
+  }
+}
+
+function toDto(session: SandboxSession): SandboxSessionDto {
+  return {
+    id: session.id,
+    labId: session.lab.id,
+    sampleId: session.sample.id,
+    sampleName: session.sample.name,
+    status: session.status,
+    startedAt: session.startedAt,
+    lastActivityAt: session.lastActivityAt,
+    endedAt: session.endedAt ?? null,
+    endReason: session.endReason ?? null,
+    error: session.error ?? null,
+    idleMinutes: SANDBOX_IDLE_MINUTES,
+    maxMinutes: SANDBOX_MAX_MINUTES,
+  };
+}

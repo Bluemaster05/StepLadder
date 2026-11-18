@@ -4660,6 +4660,23 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "max_sandbox_sessions": {
+          "name": "max_sandbox_sessions",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "5",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "max_upload_mb": {
           "name": "max_upload_mb",
           "type": "int",
@@ -4696,6 +4713,23 @@
             "ALL"
           ],
           "mappedType": "enum"
+        },
+        "sandbox_shell_enabled": {
+          "name": "sandbox_shell_enabled",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "true",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
         },
         "updated_at": {
           "name": "updated_at",
@@ -5342,6 +5376,314 @@
           ],
           "referencedTableName": "public.user",
           "deleteRule": "set null"
+        }
+      },
+      "comment": null
+    },
+    {
+      "name": "sandbox_session",
+      "schema": "public",
+      "columns": {
+        "config_snapshot": {
+          "name": "config_snapshot",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
+        "container_id": {
+          "name": "container_id",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "end_reason": {
+          "name": "end_reason",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "USER",
+            "IDLE",
+            "MAX_AGE",
+            "CONTAINER_STOPPED",
+            "ERROR",
+            "SERVER_RESTART"
+          ],
+          "mappedType": "enum"
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "id": {
+          "name": "id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": true,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "lab_id": {
+          "name": "lab_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "last_activity_at": {
+          "name": "last_activity_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "sample_id": {
+          "name": "sample_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'STARTING'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "STARTING",
+            "READY",
+            "ENDED"
+          ],
+          "mappedType": "enum"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "owner_id",
+            "status"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "sandbox_session_owner_id_status_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "sandbox_session_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "status"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "sandbox_session_status_index",
+          "primary": false,
+          "unique": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "sandbox_session_end_reason_check",
+          "expression": "\"end_reason\" in ('USER', 'IDLE', 'MAX_AGE', 'CONTAINER_STOPPED', 'ERROR', 'SERVER_RESTART')",
+          "definition": "check (\"end_reason\" in ('USER', 'IDLE', 'MAX_AGE', 'CONTAINER_STOPPED', 'ERROR', 'SERVER_RESTART'))",
+          "columnName": "end_reason"
+        },
+        {
+          "name": "sandbox_session_status_check",
+          "expression": "\"status\" in ('STARTING', 'READY', 'ENDED')",
+          "definition": "check (\"status\" in ('STARTING', 'READY', 'ENDED'))",
+          "columnName": "status"
+        }
+      ],
+      "triggers": [],
+      "foreignKeys": {
+        "sandbox_session_lab_id_foreign": {
+          "columnNames": [
+            "lab_id"
+          ],
+          "constraintName": "sandbox_session_lab_id_foreign",
+          "localTableName": "public.sandbox_session",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.lab",
+          "deleteRule": "cascade"
+        },
+        "sandbox_session_owner_id_foreign": {
+          "columnNames": [
+            "owner_id"
+          ],
+          "constraintName": "sandbox_session_owner_id_foreign",
+          "localTableName": "public.sandbox_session",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.user",
+          "deleteRule": "cascade"
+        },
+        "sandbox_session_sample_id_foreign": {
+          "columnNames": [
+            "sample_id"
+          ],
+          "constraintName": "sandbox_session_sample_id_foreign",
+          "localTableName": "public.sandbox_session",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.lab_sample",
+          "deleteRule": "cascade"
         }
       },
       "comment": null

@@ -23,7 +23,9 @@ export class PlatformSettings {
     | 'logRetentionDays'
     | 'maxBuildSeconds'
     | 'maxBuildMemoryMb'
-    | 'maxImageMb';
+    | 'maxImageMb'
+    | 'sandboxShellEnabled'
+    | 'maxSandboxSessions';
 
   @PrimaryKey({ autoincrement: false })
   id!: number;
@@ -60,6 +62,14 @@ export class PlatformSettings {
   /** Largest grader image a build may produce, in MB; bigger ones are removed and fail. */
   @Property({ type: 'integer', default: 4096 })
   maxImageMb: number = 4096;
+
+  /** Teachers may open shells in playground containers. Off stops new ones. */
+  @Property({ type: 'boolean', default: true })
+  sandboxShellEnabled: boolean = true;
+
+  /** Playground shell sessions open at once, across all teachers. */
+  @Property({ type: 'integer', default: 5 })
+  maxSandboxSessions: number = 5;
 
   @Property({ onUpdate: () => new Date() })
   updatedAt: Date = new Date();

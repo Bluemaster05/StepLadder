@@ -15,6 +15,23 @@ import type { Lab } from '../labs/entities/lab.entity';
 import type { LabSample } from '../labs/entities/lab-sample.entity';
 import { LabSampleKindEnum } from '../labs/enums/labSampleKind.enum';
 import type { StudentAnswer } from '../submissions/prepareWorkspace';
+import { promises as fs } from 'fs';
+import type { LabRun } from '../labs/entities/lab-run.entity';
+import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
+import { toGradingErrorReason } from '../submissions/gradingError';
+import {
+  errorDetailOf,
+  type GraderOutput,
+  type RunOutcome,
+} from '../submissions/runGrader';
+import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
+import type { GradingContainer } from '../submissions/dockerRunner';
+import {
+  checkpointPath,
+  MAX_CHECKPOINT_BYTES,
+  type CheckpointName,
+  type CheckpointRecord,
+} from '../labs/checkpoints';
 
 /** A lab's settings as a run uses them: platform caps applied, its build command added. */
 export async function resolveLabConfig(
@@ -62,4 +79,71 @@ export const LAB_ACTIVITY_LOG = 'activity.log.gz';
 
 export function labActivityLog(runId: number) {
   return { dir: getLabRunDir(runId), fileName: LAB_ACTIVITY_LOG };
+}
+
+/** Record how a lab run ended: what it found, then its result or why it failed. */
+export function finishLabRun(
+  run: LabRun,
+  outcome: RunOutcome,
+  result: { ok: true; output: GraderOutput } | { ok: false; error: unknown },
+) {
+  Object.assign(run, {
+    phase: outcome.phase ?? null,
+    exitCode: outcome.exitCode ?? null,
+    timedOut: outcome.timedOut ?? false,
+    stdout: outcome.stdout ?? null,
+    stderr: outcome.stderr ?? null,
+    stdoutTruncated: outcome.stdoutTruncated ?? false,
+    stderrTruncated: outcome.stderrTruncated ?? false,
+    rawOutput: outcome.rawOutput ?? null,
+    report: outcome.report ?? null,
+    reportTruncated: outcome.reportTruncated ?? false,
+    ...(outcome.activity && {
+      activityStatus: outcome.activity.status,
+      activityFileName: outcome.activity.fileName ?? null,
+      activityBytes: outcome.activity.bytes ?? null,
+      activitySummary: outcome.activity.summary ?? null,
+    }),
+    finishedAt: new Date(),
+  });
+  if (result.ok) {
+    Object.assign(run, {
+      status: GradingStatusEnum.GRADED,
+      score: result.output.score,
+      feedbackHtml: sanitizeFeedbackHtml(result.output.feedbackHtml),
+      errorReason: null,
+      errorDetail: null,
+    });
+  } else {
+    Object.assign(run, {
+      status: GradingStatusEnum.ERROR,
+      errorReason: toGradingErrorReason(result.error),
+      errorDetail: errorDetailOf(result.error),
+    });
+  }
+}
+
+/**
+ * Save a tar of the workspace as one of the run's checkpoints. False when it couldn't be
+ * saved; a run never fails over a checkpoint.
+ */
+export async function saveLabCheckpoint(
+  container: GradingContainer,
+  run: LabRun,
+  name: CheckpointName,
+  into: CheckpointRecord[],
+): Promise<boolean> {
+  const destination = checkpointPath(run.id, name);
+  await fs.mkdir(getLabRunDir(run.id), { recursive: true });
+  const saved = await container.saveWorkspaceTar(
+    destination,
+    MAX_CHECKPOINT_BYTES,
+  );
+  if (!saved.ok) {
+    await fs.rm(destination, { force: true });
+    return false;
+  }
+  into.push({ name, bytes: saved.bytes, truncated: saved.truncated });
+  run.checkpoints = [...into];
+  return true;
 }

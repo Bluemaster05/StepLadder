@@ -25,6 +25,7 @@ import { GraderImageBuild } from './grader-images/entities/grader-image-build.en
 import { Lab } from './labs/entities/lab.entity';
 import { LabSample } from './labs/entities/lab-sample.entity';
 import { LabRun } from './labs/entities/lab-run.entity';
+import { SandboxSession } from './labs/entities/sandbox-session.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -57,6 +58,7 @@ export default defineConfig({
     Lab,
     LabSample,
     LabRun,
+    SandboxSession,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node
