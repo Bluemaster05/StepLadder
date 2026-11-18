@@ -43,6 +43,13 @@ import { LogSourceEnum } from '../logging/enums/logSource.enum';
 import { type LogContext, runWithLogContext } from '../logging/logContext';
 import { stackOf } from '../logging/stackOf';
 import {
+  checkpointPath,
+  MAX_CHECKPOINT_BYTES,
+  type CheckpointName,
+  type CheckpointRecord,
+} from '../labs/checkpoints';
+import type { GradingContainer } from '../submissions/dockerRunner';
+import {
   labActivityLog,
   labGraderZip,
   labJobDir,
@@ -180,6 +187,7 @@ export class LabRunWorker
 
     const jobDir = labJobDir(run.id);
     const outcome: RunOutcome = { phase: GradingRunPhaseEnum.SETUP };
+    const checkpoints: CheckpointRecord[] = [];
     try {
       if (!graderFileName) {
         throw new GradingError('The lab has no grader zip');
@@ -217,6 +225,12 @@ export class LabRunWorker
         outcome,
         activityLog: labActivityLog(run.id),
         label: `lab run ${run.id}`,
+        hooks: {
+          afterPrepare: (container) =>
+            this.saveCheckpoint(container, run, 'before', checkpoints),
+          afterRun: (container) =>
+            this.saveCheckpoint(container, run, 'after', checkpoints),
+        },
       });
       this.record(run, outcome);
       wrap(run).assign({
@@ -241,6 +255,28 @@ export class LabRunWorker
       await cleanupWorkspace(jobDir);
     }
     await this.pruneOldRuns(em, sample.id);
+  }
+
+  /** Save a tar of the workspace. Best effort: a failure here never fails the run. */
+  private async saveCheckpoint(
+    container: GradingContainer,
+    run: LabRun,
+    name: CheckpointName,
+    into: CheckpointRecord[],
+  ) {
+    const destination = checkpointPath(run.id, name);
+    await fs.mkdir(getLabRunDir(run.id), { recursive: true });
+    const saved = await container.saveWorkspaceTar(
+      destination,
+      MAX_CHECKPOINT_BYTES,
+    );
+    if (!saved.ok) {
+      await fs.rm(destination, { force: true });
+      this.logger.warn(`Lab run ${run.id}: the ${name} checkpoint failed`);
+      return;
+    }
+    into.push({ name, bytes: saved.bytes, truncated: saved.truncated });
+    run.checkpoints = [...into];
   }
 
   private record(run: LabRun, outcome: RunOutcome) {

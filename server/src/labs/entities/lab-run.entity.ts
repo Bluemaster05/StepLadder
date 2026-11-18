@@ -17,6 +17,7 @@ import {
   ActivityStatusEnum,
   type ActivitySummary,
 } from '../../submissions/activityLog';
+import type { CheckpointRecord } from '../checkpoints';
 
 /**
  * One run of a lab's grader on one of its samples. Mirrors GradingRun's outcome fields,
@@ -135,4 +136,8 @@ export class LabRun {
 
   @Property({ type: 'json', nullable: true })
   activitySummary?: ActivitySummary | null;
+
+  /** Workspace checkpoints taken during the run, saved in its folder (see checkpoints.ts). */
+  @Property({ type: 'json', nullable: true })
+  checkpoints?: CheckpointRecord[] | null;
 }

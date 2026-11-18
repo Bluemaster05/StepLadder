@@ -7,6 +7,11 @@ import type {
   LabSettingsResponseDto,
   LabSummaryDto,
   UpdateLabDto,
+  LabCheckpointDto,
+  CheckpointChangeDto,
+  CheckpointEntryDto,
+  CheckpointFileDiffDto,
+  CheckpointFileDto,
 } from '@/lib/api/labs.api';
 import {
   GRADER_CONFIG_TABS,
@@ -19,6 +24,11 @@ import {
 import { formatDuration } from '@/app/components/grading-status/types';
 
 export type {
+  LabCheckpointDto,
+  CheckpointChangeDto,
+  CheckpointEntryDto,
+  CheckpointFileDiffDto,
+  CheckpointFileDto,
   LabDto,
   LabRunDetailDto,
   LabRunSummaryDto,
@@ -144,3 +154,6 @@ export function scoreMatchesExpected(run: LabRunSummaryDto | null, expected: num
   if (expected === null || !run || run.status !== 'GRADED' || run.score === null) return null;
   return Math.abs(run.score - expected) < 1e-9;
 }
+
+/** What the workspace browser shows: one checkpoint, or the changes between them. */
+export type CheckpointView = 'before' | 'after' | 'changes';

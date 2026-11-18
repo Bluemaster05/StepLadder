@@ -38,6 +38,10 @@ import { LabRun } from './entities/lab-run.entity';
 import { LabSampleKindEnum } from './enums/labSampleKind.enum';
 import { LabRunQueueService } from './lab-run-queue.service';
 import {
+  CheckpointDiffDto,
+  CheckpointFileDiffDto,
+  CheckpointFileDto,
+  CheckpointTreeDto,
   CreateLabDto,
   CreateLabSampleDto,
   LabDto,
@@ -52,6 +56,17 @@ import {
   UpdateLabSampleDto,
 } from './dto/lab.dto';
 import { toLabRunDetail, toLabRunSummary } from './labRunDto';
+import {
+  checkpointExists,
+  checkpointPath,
+  CHECKPOINTS,
+  diffCheckpointFile,
+  diffTrees,
+  isCheckpointName,
+  readCheckpointFile,
+  readCheckpointTree,
+  type CheckpointName,
+} from './checkpoints';
 
 /** At most this many of a lab's runs may wait or run at once. */
 export const MAX_ACTIVE_RUNS_PER_LAB = 25;
@@ -397,6 +412,87 @@ export class LabsService {
       throw new NotFoundException(`Run with id ${runId} not found`);
     }
     return toLabRunDetail(run);
+  }
+
+  /** The saved file of one of a run's checkpoints. 404 when the run didn't take it. */
+  async checkpointFile(
+    id: number,
+    runId: number,
+    name: string,
+    user: JwtPayload,
+  ): Promise<string> {
+    const lab = await this.findOwned(id, user);
+    const run = await this.em.findOne(LabRun, { id: runId, lab: lab.id });
+    if (!run) {
+      throw new NotFoundException(`Run with id ${runId} not found`);
+    }
+    if (!isCheckpointName(name)) {
+      throw new NotFoundException(`No checkpoint called ${name}`);
+    }
+    const file = checkpointPath(run.id, name);
+    const taken = run.checkpoints?.some((c) => c.name === name) ?? false;
+    if (!taken || !(await checkpointExists(file))) {
+      throw new NotFoundException('This run has no such checkpoint');
+    }
+    return file;
+  }
+
+  async checkpointTree(
+    id: number,
+    runId: number,
+    name: string,
+    user: JwtPayload,
+  ): Promise<CheckpointTreeDto> {
+    return readCheckpointTree(await this.checkpointFile(id, runId, name, user));
+  }
+
+  async checkpointFileContent(
+    id: number,
+    runId: number,
+    name: string,
+    filePath: string,
+    user: JwtPayload,
+  ): Promise<CheckpointFileDto> {
+    const file = await this.checkpointFile(id, runId, name, user);
+    const found = await readCheckpointFile(file, filePath);
+    if (!found) {
+      throw new NotFoundException(`No file ${filePath} in this checkpoint`);
+    }
+    return found;
+  }
+
+  /** What the grader changed: the "after" checkpoint compared with "before". */
+  async checkpointDiff(
+    id: number,
+    runId: number,
+    user: JwtPayload,
+  ): Promise<CheckpointDiffDto> {
+    const names: CheckpointName[] = ['before', 'after'];
+    const [before, after] = await Promise.all(
+      names.map(async (name) =>
+        readCheckpointTree(await this.checkpointFile(id, runId, name, user)),
+      ),
+    );
+    return {
+      changes: diffTrees(before.entries, after.entries),
+      incomplete: before.incomplete || after.incomplete,
+    };
+  }
+
+  async checkpointFileDiff(
+    id: number,
+    runId: number,
+    filePath: string,
+    user: JwtPayload,
+  ): Promise<CheckpointFileDiffDto> {
+    const [before, after] = await Promise.all([
+      this.checkpointFile(id, runId, 'before', user),
+      this.checkpointFile(id, runId, 'after', user),
+    ]);
+    return diffCheckpointFile(before, after, filePath, {
+      from: CHECKPOINTS[0].name,
+      to: CHECKPOINTS[1].name,
+    });
   }
 
   /** Save the lab's settings as a new config, or onto the config it came from. */

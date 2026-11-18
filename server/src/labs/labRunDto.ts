@@ -1,5 +1,6 @@
 import type { LabRun } from './entities/lab-run.entity';
 import type { LabRunDetailDto, LabRunSummaryDto } from './dto/lab.dto';
+import { CHECKPOINTS } from './checkpoints';
 
 export function toLabRunSummary(run: LabRun): LabRunSummaryDto {
   return {
@@ -41,5 +42,18 @@ export function toLabRunDetail(run: LabRun): LabRunDetailDto {
     imageTag: run.imageTag ?? null,
     imageBuildId: run.imageBuild?.id ?? null,
     configSnapshot: run.configSnapshot ?? null,
+    checkpoints: CHECKPOINTS.flatMap((c) => {
+      const saved = run.checkpoints?.find((r) => r.name === c.name);
+      return saved
+        ? [
+            {
+              name: c.name,
+              label: c.label,
+              bytes: saved.bytes,
+              truncated: saved.truncated,
+            },
+          ]
+        : [];
+    }),
   };
 }

@@ -1,12 +1,21 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { LabRunView } from '@/app/components/playground';
+import { LabRunView, isLabRunActive } from '@/app/components/playground';
 import { useLabRun } from '@/lib/hooks/useLabRun';
+import { useCheckpointBrowser } from '@/lib/hooks/useCheckpointBrowser';
 
 export default function TeacherLabRunPage() {
   const params = useParams();
-  const page = useLabRun(Number(params?.labId), Number(params?.runId));
+  const labId = Number(params?.labId);
+  const runId = Number(params?.runId);
+  const page = useLabRun(labId, runId);
+  const checkpointBrowser = useCheckpointBrowser(
+    labId,
+    runId,
+    page.run?.checkpoints ?? [],
+    isLabRunActive(page.run)
+  );
 
   return (
     <LabRunView
@@ -19,6 +28,7 @@ export default function TeacherLabRunPage() {
       expectedScore={page.expectedScore}
       onRunAgain={page.onRunAgain}
       runningAgain={page.runningAgain}
+      checkpointBrowser={checkpointBrowser}
     />
   );
 }

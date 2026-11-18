@@ -1501,6 +1501,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labs/{id}/runs/{runId}/checkpoints/{name}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every entry in one of the run's workspace checkpoints */
+        get: operations["LabsController_checkpointTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}/checkpoints/{name}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One file from a workspace checkpoint (first 1 MB) */
+        get: operations["LabsController_checkpointFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}/checkpoints/{name}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a workspace checkpoint as a .tar.gz */
+        get: operations["LabsController_downloadCheckpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}/checkpoint-diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the grader changed in the workspace (before vs after) */
+        get: operations["LabsController_checkpointDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}/checkpoint-diff/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A unified diff of one file, before vs after */
+        get: operations["LabsController_checkpointFileDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labs/{id}/save-config": {
         parameters: {
             query?: never;
@@ -4093,6 +4178,15 @@ export interface components {
         LabRunsResponseDto: {
             items: components["schemas"]["LabRunSummaryDto"][];
         };
+        LabCheckpointDto: {
+            /** @enum {string} */
+            name: "before" | "after";
+            label: string;
+            /** @description Size of the saved tar, gzipped */
+            bytes: number;
+            /** @description The workspace was too big and was cut off */
+            truncated: boolean;
+        };
         LabRunDetailDto: {
             id: number;
             sampleId: number;
@@ -4126,6 +4220,49 @@ export interface components {
             imageTag: string | null;
             imageBuildId: number | null;
             configSnapshot: components["schemas"]["GraderConfigSnapshotDto"] | null;
+            /** @description Workspace checkpoints the run took, in order */
+            checkpoints: components["schemas"]["LabCheckpointDto"][];
+        };
+        CheckpointEntryDto: {
+            /** @description Relative to /workspace */
+            path: string;
+            /** @enum {string} */
+            type: "file" | "dir" | "link" | "other";
+            size: number;
+            mode: number;
+            hash: string | null;
+            linkTarget: string | null;
+        };
+        CheckpointTreeDto: {
+            entries: components["schemas"]["CheckpointEntryDto"][];
+            /** @description The checkpoint was cut off, or had more entries than listed */
+            incomplete: boolean;
+        };
+        CheckpointFileDto: {
+            path: string;
+            size: number;
+            /** @description Only the first 1 MB is returned */
+            truncated: boolean;
+            binary: boolean;
+            content: string | null;
+        };
+        CheckpointChangeDto: {
+            path: string;
+            /** @enum {string} */
+            type: "file" | "dir" | "link" | "other";
+            /** @enum {string} */
+            change: "added" | "removed" | "changed";
+        };
+        CheckpointDiffDto: {
+            changes: components["schemas"]["CheckpointChangeDto"][];
+            incomplete: boolean;
+        };
+        CheckpointFileDiffDto: {
+            path: string;
+            /** @description A unified diff */
+            patch: string | null;
+            /** @description Why there is no diff */
+            reason: string | null;
         };
         SaveLabConfigDto: {
             /**
@@ -8787,6 +8924,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabRunDetailDto"];
+                };
+            };
+        };
+    };
+    LabsController_checkpointTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointTreeDto"];
+                };
+            };
+        };
+    };
+    LabsController_checkpointFile: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointFileDto"];
+                };
+            };
+        };
+    };
+    LabsController_downloadCheckpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabsController_checkpointDiff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointDiffDto"];
+                };
+            };
+        };
+    };
+    LabsController_checkpointFileDiff: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointFileDiffDto"];
                 };
             };
         };

@@ -13,6 +13,14 @@ type UpdateLabDto = components['schemas']['UpdateLabDto'];
 type UpdateLabSampleDto = components['schemas']['UpdateLabSampleDto'];
 type SavedLabConfigDto = components['schemas']['SavedLabConfigDto'];
 type LabSampleKind = components['schemas']['LabSampleKindEnum'];
+type LabCheckpointDto = components['schemas']['LabCheckpointDto'];
+type CheckpointTreeDto = components['schemas']['CheckpointTreeDto'];
+type CheckpointEntryDto = components['schemas']['CheckpointEntryDto'];
+type CheckpointFileDto = components['schemas']['CheckpointFileDto'];
+type CheckpointDiffDto = components['schemas']['CheckpointDiffDto'];
+type CheckpointChangeDto = components['schemas']['CheckpointChangeDto'];
+type CheckpointFileDiffDto = components['schemas']['CheckpointFileDiffDto'];
+type CheckpointName = LabCheckpointDto['name'];
 type GraderUploadBody = NonNullable<
   operations['LabsController_uploadGrader']['requestBody']
 >['content']['multipart/form-data'];
@@ -31,6 +39,14 @@ export type {
   UpdateLabSampleDto,
   SavedLabConfigDto,
   LabSampleKind,
+  LabCheckpointDto,
+  CheckpointTreeDto,
+  CheckpointEntryDto,
+  CheckpointFileDto,
+  CheckpointDiffDto,
+  CheckpointChangeDto,
+  CheckpointFileDiffDto,
+  CheckpointName,
 };
 
 export async function listLabs(): Promise<ApiResponse<LabSummaryDto[]>> {
@@ -161,4 +177,53 @@ export async function saveLabAsConfig(
   });
   if (error || !data) return apiFailure(error, 'Could not save the config');
   return { success: true, data, error: null };
+}
+
+export async function getCheckpointTree(
+  id: number,
+  runId: number,
+  name: CheckpointName
+): Promise<ApiResponse<CheckpointTreeDto>> {
+  const { data, error } = await client.GET('/api/labs/{id}/runs/{runId}/checkpoints/{name}/tree', {
+    params: { path: { id, runId, name } },
+  });
+  if (error || !data) return apiFailure(error, 'Failed to load the files');
+  return { success: true, data, error: null };
+}
+
+export async function getCheckpointFile(
+  id: number,
+  runId: number,
+  name: CheckpointName,
+  path: string
+): Promise<ApiResponse<CheckpointFileDto>> {
+  const { data, error } = await client.GET('/api/labs/{id}/runs/{runId}/checkpoints/{name}/file', {
+    params: { path: { id, runId, name }, query: { path } },
+  });
+  if (error || !data) return apiFailure(error, 'Failed to load the file');
+  return { success: true, data, error: null };
+}
+
+export async function getCheckpointDiff(id: number, runId: number): Promise<ApiResponse<CheckpointDiffDto>> {
+  const { data, error } = await client.GET('/api/labs/{id}/runs/{runId}/checkpoint-diff', {
+    params: { path: { id, runId } },
+  });
+  if (error || !data) return apiFailure(error, 'Failed to compare the checkpoints');
+  return { success: true, data, error: null };
+}
+
+export async function getCheckpointFileDiff(
+  id: number,
+  runId: number,
+  path: string
+): Promise<ApiResponse<CheckpointFileDiffDto>> {
+  const { data, error } = await client.GET('/api/labs/{id}/runs/{runId}/checkpoint-diff/file', {
+    params: { path: { id, runId }, query: { path } },
+  });
+  if (error || !data) return apiFailure(error, 'Failed to compare the file');
+  return { success: true, data, error: null };
+}
+
+export function checkpointDownloadUrl(id: number, runId: number, name: CheckpointName): string {
+  return apiUrl(`/api/labs/${id}/runs/${runId}/checkpoints/${name}/download`);
 }

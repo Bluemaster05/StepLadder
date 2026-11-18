@@ -224,6 +224,15 @@ export class LabRunSummaryDto {
   @ApiProperty({ type: String, nullable: true }) errorReason!: string | null;
 }
 
+export class LabCheckpointDto {
+  @ApiProperty({ enum: ['before', 'after'] }) name!: 'before' | 'after';
+  @ApiProperty() label!: string;
+  @ApiProperty({ description: 'Size of the saved tar, gzipped' })
+  bytes!: number;
+  @ApiProperty({ description: 'The workspace was too big and was cut off' })
+  truncated!: boolean;
+}
+
 export class LabRunDetailDto extends LabRunSummaryDto {
   @ApiProperty() labId!: number;
   @ApiProperty() sampleName!: string;
@@ -244,6 +253,65 @@ export class LabRunDetailDto extends LabRunSummaryDto {
   @ApiProperty({ type: Number, nullable: true }) imageBuildId!: number | null;
   @ApiProperty({ type: () => GraderConfigSnapshotDto, nullable: true })
   configSnapshot!: GraderConfigSnapshotDto | null;
+  @ApiProperty({
+    type: () => [LabCheckpointDto],
+    description: 'Workspace checkpoints the run took, in order',
+  })
+  checkpoints!: LabCheckpointDto[];
+}
+
+export class CheckpointEntryDto {
+  @ApiProperty({ description: 'Relative to /workspace' }) path!: string;
+  @ApiProperty({ enum: ['file', 'dir', 'link', 'other'] })
+  type!: 'file' | 'dir' | 'link' | 'other';
+  @ApiProperty() size!: number;
+  @ApiProperty() mode!: number;
+  @ApiProperty({ type: String, nullable: true }) hash!: string | null;
+  @ApiProperty({ type: String, nullable: true }) linkTarget!: string | null;
+}
+
+export class CheckpointTreeDto {
+  @ApiProperty({ type: () => [CheckpointEntryDto] })
+  entries!: CheckpointEntryDto[];
+  @ApiProperty({
+    description: 'The checkpoint was cut off, or had more entries than listed',
+  })
+  incomplete!: boolean;
+}
+
+export class CheckpointFileDto {
+  @ApiProperty() path!: string;
+  @ApiProperty() size!: number;
+  @ApiProperty({ description: 'Only the first 1 MB is returned' })
+  truncated!: boolean;
+  @ApiProperty() binary!: boolean;
+  @ApiProperty({ type: String, nullable: true }) content!: string | null;
+}
+
+export class CheckpointChangeDto {
+  @ApiProperty() path!: string;
+  @ApiProperty({ enum: ['file', 'dir', 'link', 'other'] })
+  type!: 'file' | 'dir' | 'link' | 'other';
+  @ApiProperty({ enum: ['added', 'removed', 'changed'] })
+  change!: 'added' | 'removed' | 'changed';
+}
+
+export class CheckpointDiffDto {
+  @ApiProperty({ type: () => [CheckpointChangeDto] })
+  changes!: CheckpointChangeDto[];
+  @ApiProperty() incomplete!: boolean;
+}
+
+export class CheckpointFileDiffDto {
+  @ApiProperty() path!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'A unified diff' })
+  patch!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Why there is no diff',
+  })
+  reason!: string | null;
 }
 
 export class LabSampleDto {

@@ -195,3 +195,138 @@
 textarea.sampleTextarea {
   min-height: 140px;
 }
+
+/* ---------- Workspace checkpoints ---------- */
+
+.browserToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.browser {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .browser {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fileList {
+  max-height: 480px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.fileItems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fileItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 8px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fileItem:hover:not(:disabled) {
+  background: var(--inset);
+}
+
+.fileItem:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.fileItemActive,
+.fileItemActive:hover:not(:disabled) {
+  background: var(--tint);
+}
+
+.dirItem {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.fileName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fileSize {
+  margin-left: auto;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.changeBadge {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-family: var(--font-body), sans-serif;
+  font-size: 11px;
+}
+
+.change_added {
+  color: var(--color-grading-graded);
+}
+
+.change_removed {
+  color: var(--color-grading-error);
+}
+
+.change_changed {
+  color: var(--color-grading-running);
+}
+
+.viewer {
+  min-width: 0;
+}
+
+.viewerPath {
+  margin: 0 0 6px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+pre.viewerPre {
+  max-height: 480px;
+}
+
+.diffAdd {
+  color: var(--color-grading-graded);
+}
+
+.diffDel {
+  color: var(--color-grading-error);
+}
+
+.diffHunk {
+  color: var(--text-muted);
+}

@@ -193,6 +193,13 @@ class CappedFileOutput extends Writable {
   }
 }
 
+export interface SavedWorkspaceTar {
+  ok: boolean;
+  // Bytes written (gzipped)
+  bytes: number;
+  truncated: boolean;
+}
+
 export interface ContainerFile {
   content: Buffer;
   truncated: boolean;
@@ -505,6 +512,30 @@ export class GradingContainer {
           : ActivityStatusEnum.RECORDED,
       bytes: saved.bytes,
     };
+  }
+
+  /**
+   * Copy the whole workspace out as a gzipped tar, cut off at `maxBytes`. A cut-off tar is
+   * still readable up to where it stops.
+   */
+  async saveWorkspaceTar(
+    destination: string,
+    maxBytes: number,
+  ): Promise<SavedWorkspaceTar> {
+    const saved = new CappedFileOutput(
+      createWriteStream(destination),
+      maxBytes,
+    );
+    const tar = await this.exec(
+      ['tar', '-C', CONTAINER_WORKSPACE, '-czf', '-', '.'],
+      saved,
+      new CappedOutput(4 * 1024),
+      120,
+    );
+    await new Promise<void>((resolve) => saved.end(() => resolve()));
+    // GNU tar exits 1 when a file changed while it was read, which is fine here
+    const ok = (tar.exitCode === 0 || tar.exitCode === 1) && !saved.fileError;
+    return { ok, bytes: saved.bytes, truncated: saved.truncated };
   }
 
   private async hasActivityLog(): Promise<boolean> {

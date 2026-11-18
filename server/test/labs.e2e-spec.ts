@@ -7,7 +7,13 @@ import { Role } from '../src/users/enums/role.enum';
 import { LabRun } from '../src/labs/entities/lab-run.entity';
 import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
 import { LabRunQueueService } from '../src/labs/lab-run-queue.service';
-import { getLabSamplesDir } from '../src/common/functions/storagePaths';
+import {
+  getLabRunDir,
+  getLabSamplesDir,
+} from '../src/common/functions/storagePaths';
+import { gzipSync } from 'zlib';
+import { pack } from 'tar-stream';
+import { checkpointPath } from '../src/labs/checkpoints';
 import { getSystemDefaultConfig } from '../src/grader-configs/graderConfigStore';
 
 const GRADER_ZIP = path.join(__dirname, 'testingZips/basic-grader.zip');
@@ -380,6 +386,142 @@ describe('LabsController (e2e)', () => {
 
       const list = await teacher.get(`/api/labs/${lab.id}/runs`).expect(200);
       expect(list.body.items[0].id).toBe(runId);
+    });
+  });
+
+  describe('checkpoints', () => {
+    const tarGz = async (files: Record<string, string>) => {
+      const p = pack();
+      const chunks: Buffer[] = [];
+      p.on('data', (c: unknown) => {
+        if (Buffer.isBuffer(c)) chunks.push(c);
+      });
+      const done = new Promise<void>((resolve) => p.on('end', () => resolve()));
+      for (const [name, body] of Object.entries(files)) {
+        p.entry({ name: `./${name}` }, body);
+      }
+      p.finalize();
+      await done;
+      return gzipSync(Buffer.concat(chunks));
+    };
+
+    let labId: number;
+    let runId: number;
+
+    beforeAll(async () => {
+      const lab = await createLab(teacher, { name: 'Checkpoints' });
+      labId = lab.id;
+      await teacher
+        .put(`/api/labs/${labId}/grader`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .attach('file', GRADER_ZIP)
+        .expect(200);
+      await addTextSample(labId);
+      const queued = await teacher
+        .post(`/api/labs/${labId}/runs`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({})
+        .expect(201);
+      runId = queued.body.items[0].id;
+
+      // Stand in for the sandbox process, which saves these during a run
+      await fs.mkdir(getLabRunDir(runId), { recursive: true });
+      await fs.writeFile(
+        checkpointPath(runId, 'before'),
+        await tarGz({ 'student/a.py': 'x = 1\n', 'teachers/run.sh': 'go' }),
+      );
+      await fs.writeFile(
+        checkpointPath(runId, 'after'),
+        await tarGz({
+          'student/a.py': 'x = 2\n',
+          'teachers/run.sh': 'go',
+          'out/out.json': '{}',
+        }),
+      );
+      const em = t.orm.em.fork();
+      const run = await em.findOneOrFail(LabRun, runId);
+      run.status = GradingStatusEnum.GRADED;
+      run.checkpoints = [
+        { name: 'before', bytes: 100, truncated: false },
+        { name: 'after', bytes: 120, truncated: false },
+      ];
+      await em.flush();
+    });
+
+    it('lists the checkpoints on the run', async () => {
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}`)
+        .expect(200);
+      expect(res.body.checkpoints).toEqual([
+        {
+          name: 'before',
+          label: 'Before the grader ran',
+          bytes: 100,
+          truncated: false,
+        },
+        {
+          name: 'after',
+          label: 'After the grader ran',
+          bytes: 120,
+          truncated: false,
+        },
+      ]);
+    });
+
+    it("lists a checkpoint's files", async () => {
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/after/tree`)
+        .expect(200);
+      expect(res.body.incomplete).toBe(false);
+      expect(res.body.entries.map((e: { path: string }) => e.path)).toEqual([
+        'out/out.json',
+        'student/a.py',
+        'teachers/run.sh',
+      ]);
+    });
+
+    it('shows one file', async () => {
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/before/file`)
+        .query({ path: 'student/a.py' })
+        .expect(200);
+      expect(res.body).toMatchObject({ content: 'x = 1\n', binary: false });
+      await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/before/file`)
+        .query({ path: 'nope' })
+        .expect(404);
+    });
+
+    it('lists what the grader changed, and diffs a file', async () => {
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoint-diff`)
+        .expect(200);
+      expect(res.body.changes).toEqual([
+        { path: 'out/out.json', type: 'file', change: 'added' },
+        { path: 'student/a.py', type: 'file', change: 'changed' },
+      ]);
+      const file = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoint-diff/file`)
+        .query({ path: 'student/a.py' })
+        .expect(200);
+      expect(file.body.patch).toContain('+x = 2');
+    });
+
+    it('downloads a checkpoint', async () => {
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/before/download`)
+        .buffer(true)
+        .expect(200);
+      expect(res.headers['content-type']).toBe('application/gzip');
+    });
+
+    it('404s for an unknown checkpoint or another teacher', async () => {
+      await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/middle/tree`)
+        .expect(404);
+      await otherTeacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/before/tree`)
+        .expect(404);
     });
   });
 

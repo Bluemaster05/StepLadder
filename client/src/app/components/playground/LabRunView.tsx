@@ -9,6 +9,7 @@ import { RUN_PHASE_LABELS, RUN_STATUS_LABELS } from '@/app/components/grading-ru
 import { formatDuration } from '@/app/components/grading-status/types';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import { formatScore, isLabRunActive, labRunActivityLabel, type LabRunDetailDto } from './types';
+import { CheckpointBrowser, type CheckpointBrowserProps } from './CheckpointBrowser';
 
 export interface LabRunViewProps {
   run: LabRunDetailDto | null;
@@ -20,6 +21,8 @@ export interface LabRunViewProps {
   expectedScore: number | null;
   onRunAgain: () => void;
   runningAgain: boolean;
+  /** The workspace as the run saved it. */
+  checkpointBrowser: CheckpointBrowserProps;
 }
 
 /** One playground run: what the grader printed and wrote, and the settings it ran with. */
@@ -33,6 +36,7 @@ export function LabRunView({
   expectedScore,
   onRunAgain,
   runningAgain,
+  checkpointBrowser,
 }: LabRunViewProps) {
   const frameStyle = useFrameThemeStyle();
   const back = (
@@ -190,6 +194,13 @@ export function LabRunView({
                 },
               ]}
             />
+          </section>
+
+          <section className={runStyles.panel} aria-labelledby="files-title">
+            <h2 id="files-title" className={runStyles.sectionTitle}>
+              Workspace files
+            </h2>
+            <CheckpointBrowser {...checkpointBrowser} />
           </section>
 
           {run.feedbackHtml && (

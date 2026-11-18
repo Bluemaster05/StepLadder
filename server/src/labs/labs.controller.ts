@@ -32,6 +32,10 @@ import { ZipUploadInterceptor } from '../common/uploads/zip-upload.interceptor';
 import { ZipFilePipe } from '../common/uploads/zip-file.pipe';
 import { LabsService } from './labs.service';
 import {
+  CheckpointDiffDto,
+  CheckpointFileDiffDto,
+  CheckpointFileDto,
+  CheckpointTreeDto,
   CreateLabDto,
   CreateLabSampleDto,
   LabDto,
@@ -205,6 +209,84 @@ export class LabsController {
     @Param('runId', ParseIntPipe) runId: number,
   ) {
     return this.labs.runDetail(id, runId, user);
+  }
+
+  @Get(':id/runs/:runId/checkpoints/:name/tree')
+  @ApiOperation({
+    summary: "Every entry in one of the run's workspace checkpoints",
+  })
+  @ApiResponse({ status: 200, type: CheckpointTreeDto })
+  checkpointTree(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('runId', ParseIntPipe) runId: number,
+    @Param('name') name: string,
+  ) {
+    return this.labs.checkpointTree(id, runId, name, user);
+  }
+
+  @Get(':id/runs/:runId/checkpoints/:name/file')
+  @ApiOperation({
+    summary: 'One file from a workspace checkpoint (first 1 MB)',
+  })
+  @ApiQuery({ name: 'path', required: true, type: String })
+  @ApiResponse({ status: 200, type: CheckpointFileDto })
+  checkpointFile(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('runId', ParseIntPipe) runId: number,
+    @Param('name') name: string,
+    @Query('path') filePath?: string,
+  ) {
+    return this.labs.checkpointFileContent(
+      id,
+      runId,
+      name,
+      filePath ?? '',
+      user,
+    );
+  }
+
+  @Get(':id/runs/:runId/checkpoints/:name/download')
+  @ApiOperation({ summary: 'Download a workspace checkpoint as a .tar.gz' })
+  @ApiProduces('application/gzip')
+  async downloadCheckpoint(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('runId', ParseIntPipe) runId: number,
+    @Param('name') name: string,
+  ): Promise<StreamableFile> {
+    const file = await this.labs.checkpointFile(id, runId, name, user);
+    return new StreamableFile(createReadStream(file), {
+      type: 'application/gzip',
+      disposition: `attachment; filename="run-${runId}-${name}.tar.gz"`,
+    });
+  }
+
+  @Get(':id/runs/:runId/checkpoint-diff')
+  @ApiOperation({
+    summary: 'What the grader changed in the workspace (before vs after)',
+  })
+  @ApiResponse({ status: 200, type: CheckpointDiffDto })
+  checkpointDiff(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('runId', ParseIntPipe) runId: number,
+  ) {
+    return this.labs.checkpointDiff(id, runId, user);
+  }
+
+  @Get(':id/runs/:runId/checkpoint-diff/file')
+  @ApiOperation({ summary: 'A unified diff of one file, before vs after' })
+  @ApiQuery({ name: 'path', required: true, type: String })
+  @ApiResponse({ status: 200, type: CheckpointFileDiffDto })
+  checkpointFileDiff(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('runId', ParseIntPipe) runId: number,
+    @Query('path') filePath?: string,
+  ) {
+    return this.labs.checkpointFileDiff(id, runId, filePath ?? '', user);
   }
 
   @Post(':id/save-config')
