@@ -227,3 +227,46 @@ export async function getCheckpointFileDiff(
 export function checkpointDownloadUrl(id: number, runId: number, name: CheckpointName): string {
   return apiUrl(`/api/labs/${id}/runs/${runId}/checkpoints/${name}/download`);
 }
+
+/** One piece of a run's live output (see the server's LiveEntry). */
+export type LiveOutputEntry =
+  | { type: 'output'; stream: 'stdout' | 'stderr'; text: string }
+  | { type: 'truncated'; stream: 'stdout' | 'stderr' }
+  | { type: 'done' };
+
+function isLiveOutputEntry(value: unknown): value is LiveOutputEntry {
+  if (typeof value !== 'object' || value === null || !('type' in value)) return false;
+  if (value.type === 'done') return true;
+  if (!('stream' in value) || (value.stream !== 'stdout' && value.stream !== 'stderr')) return false;
+  if (value.type === 'truncated') return true;
+  return value.type === 'output' && 'text' in value && typeof value.text === 'string';
+}
+
+/**
+ * Follow a run's output while it runs. The server replays everything so far each time the
+ * stream (re)connects, so onRestart says to clear what was shown. Returns a function that
+ * stops listening.
+ */
+export function followLabRunOutput(
+  labId: number,
+  runId: number,
+  handlers: { onRestart: () => void; onEntry: (entry: LiveOutputEntry) => void }
+): () => void {
+  const source = new EventSource(apiUrl(`/api/labs/${labId}/runs/${runId}/output/stream`), {
+    withCredentials: true,
+  });
+  source.addEventListener('open', handlers.onRestart);
+  source.addEventListener('message', (event: MessageEvent<string>) => {
+    let entry: unknown;
+    try {
+      entry = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!isLiveOutputEntry(entry)) return;
+    handlers.onEntry(entry);
+    // Done: stop, or EventSource would reconnect and replay it all
+    if (entry.type === 'done') source.close();
+  });
+  return () => source.close();
+}

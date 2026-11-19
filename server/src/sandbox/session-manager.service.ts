@@ -33,6 +33,7 @@ import {
   SandboxSessionStatusEnum,
 } from '../labs/enums/sandboxSession.enum';
 import type { CheckpointRecord } from '../labs/checkpoints';
+import { LiveOutputPublisher } from '../labs/liveOutput';
 import { stackOf } from '../logging/stackOf';
 import {
   finishLabRun,
@@ -251,6 +252,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     void (async () => {
       const outcome: RunOutcome = {};
       const checkpoints: CheckpointRecord[] = [];
+      const liveOutput = new LiveOutputPublisher(run.id);
       try {
         await saveLabCheckpoint(live.container, run, 'before', checkpoints);
         const output = await runInContainer(live.container, {
@@ -262,6 +264,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
             afterRun: async (container) => {
               await saveLabCheckpoint(container, run, 'after', checkpoints);
             },
+            onOutput: liveOutput.push,
           },
         });
         finishLabRun(run, outcome, { ok: true, output });
@@ -275,6 +278,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
             this.logger.error(`Failed to save run ${run.id}`, stackOf(err)),
           );
       }
+      await liveOutput.finish();
       // A run that timed out kills the container, which ends the session
       if (!(await live.container.isRunning())) {
         await this.end(

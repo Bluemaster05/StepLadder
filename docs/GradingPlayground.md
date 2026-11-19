@@ -228,6 +228,14 @@ Sandbox ──────────  verifies the ticket, attaches to the exe
 - Session lifecycle (open / run grader / reset / end) is plain REST on the API (`/api/labs/:id/session`, `/api/sandbox-sessions/:id/...`), which forwards to the sandbox's internal port with a ticket in `x-sandbox-ticket`.
 - Env: `SANDBOX_HOST` (default `127.0.0.1`) and `SANDBOX_PORT` (default `4300`) on both processes; `SANDBOX_SECRET` optional (a key derived from `JWT_SECRET` otherwise, so both processes need the same one).
 
+### Live grader output
+
+Lab runs (queued or from a shell's Run grader) stream the grader's stdout and stderr while it runs:
+- The process running it (`LiveOutputPublisher`) appends batches every 150ms to a Redis stream per run (`<queue prefix>:lab-run-output:<runId>`), up to 256 KB per stream like the saved output, then a `done` entry. The stream expires 10 minutes after the run (6 hours if the run never finishes).
+- `GET /api/labs/:id/runs/:runId/output/stream` sends it as server-sent events: everything so far, then new entries, until `done`.
+- The run page shows it in the stdout/stderr tabs (marked Live, following the bottom), then switches to the saved output.
+- Student grading runs don't stream yet; the same pieces would work for teacher/TA submission views.
+
 ### UI
 
 - Shell panel on the lab page: terminal tabs, Run grader / Reset / End, time left, idle warning.

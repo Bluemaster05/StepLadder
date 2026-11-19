@@ -210,3 +210,11 @@ export function sessionMinutesLeft(
   const ends = new Date(session.startedAt).getTime() + session.maxMinutes * 60_000;
   return Math.max(0, Math.ceil((ends - now) / 60_000));
 }
+
+/** A run's output so far, while it runs. */
+export interface LiveRunOutput {
+  stdout: string;
+  stderr: string;
+  stdoutTruncated: boolean;
+  stderrTruncated: boolean;
+}

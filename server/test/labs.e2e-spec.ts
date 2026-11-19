@@ -14,6 +14,7 @@ import {
 import { gzipSync } from 'zlib';
 import { pack } from 'tar-stream';
 import { checkpointPath } from '../src/labs/checkpoints';
+import { closeLiveOutput, LiveOutputPublisher } from '../src/labs/liveOutput';
 import { getSystemDefaultConfig } from '../src/grader-configs/graderConfigStore';
 
 const GRADER_ZIP = path.join(__dirname, 'testingZips/basic-grader.zip');
@@ -39,6 +40,7 @@ describe('LabsController (e2e)', () => {
   });
 
   afterAll(async () => {
+    await closeLiveOutput();
     await t.close();
   });
 
@@ -386,6 +388,70 @@ describe('LabsController (e2e)', () => {
 
       const list = await teacher.get(`/api/labs/${lab.id}/runs`).expect(200);
       expect(list.body.items[0].id).toBe(runId);
+    });
+  });
+
+  describe('live output', () => {
+    const queuedRun = async () => {
+      const lab = await createLab(teacher);
+      await teacher
+        .put(`/api/labs/${lab.id}/grader`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .attach('file', GRADER_ZIP)
+        .expect(200);
+      const sample = await addTextSample(lab.id);
+      const res = await teacher
+        .post(`/api/labs/${lab.id}/runs`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ sampleIds: [sample.id] })
+        .expect(201);
+      const items = (res.body as { items: { id: number }[] }).items;
+      return { labId: lab.id, runId: items[0].id };
+    };
+
+    it("replays a run's output, then says it's done", async () => {
+      const { labId, runId } = await queuedRun();
+      const publisher = new LiveOutputPublisher(runId);
+      publisher.push('stdout', Buffer.from('Running test 1\n'));
+      await publisher.finish();
+      await t.orm.em
+        .fork()
+        .nativeUpdate(
+          LabRun,
+          { id: runId },
+          { status: GradingStatusEnum.GRADED },
+        );
+
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/output/stream`)
+        .expect(200)
+        .expect('Content-Type', /text\/event-stream/);
+      expect(res.text).toBe(
+        'data: {"type":"output","stream":"stdout","text":"Running test 1\\n"}\n\n' +
+          'data: {"type":"done"}\n\n',
+      );
+    });
+
+    it('is done at once for a finished run with nothing streamed', async () => {
+      const { labId, runId } = await queuedRun();
+      await t.orm.em
+        .fork()
+        .nativeUpdate(
+          LabRun,
+          { id: runId },
+          { status: GradingStatusEnum.ERROR },
+        );
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/output/stream`)
+        .expect(200);
+      expect(res.text).toBe('data: {"type":"done"}\n\n');
+    });
+
+    it("hides another teacher's run", async () => {
+      const { labId, runId } = await queuedRun();
+      await otherTeacher
+        .get(`/api/labs/${labId}/runs/${runId}/output/stream`)
+        .expect(404);
     });
   });
 

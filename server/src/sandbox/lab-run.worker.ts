@@ -29,6 +29,7 @@ import {
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
 import { GraderImageBuilder } from '../grader-images/graderImageBuilder';
 import { getLabRunDir } from '../common/functions/storagePaths';
+import { closeLiveOutput, LiveOutputPublisher } from '../labs/liveOutput';
 import { LabRun } from '../labs/entities/lab-run.entity';
 import { LabRunQueueService } from '../labs/lab-run-queue.service';
 import {
@@ -115,6 +116,7 @@ export class LabRunWorker
 
   async onModuleDestroy() {
     await this.worker?.close();
+    await closeLiveOutput();
   }
 
   /** Runs left waiting or running with no job will never finish; close them. */
@@ -184,6 +186,8 @@ export class LabRunWorker
     const jobDir = labJobDir(run.id);
     const outcome: RunOutcome = { phase: GradingRunPhaseEnum.SETUP };
     const checkpoints: CheckpointRecord[] = [];
+    // The run page shows the grader's output while it runs
+    const live = new LiveOutputPublisher(run.id);
     try {
       if (!graderFileName) {
         throw new GradingError('The lab has no grader zip');
@@ -222,10 +226,15 @@ export class LabRunWorker
         activityLog: labActivityLog(run.id),
         label: `lab run ${run.id}`,
         hooks: {
-          afterPrepare: (container) =>
-            this.saveCheckpoint(container, run, 'before', checkpoints),
+          afterPrepare: async (container) => {
+            await this.saveCheckpoint(container, run, 'before', checkpoints);
+            // Shows "Running the grader" while its output streams in
+            run.phase = GradingRunPhaseEnum.RUN;
+            await em.flush();
+          },
           afterRun: (container) =>
             this.saveCheckpoint(container, run, 'after', checkpoints),
+          onOutput: live.push,
         },
       });
       finishLabRun(run, outcome, { ok: true, output: parsed });
@@ -236,6 +245,8 @@ export class LabRunWorker
       }
     } finally {
       await em.flush();
+      // After the save, so a page told the run is done finds its saved output
+      await live.finish();
       await cleanupWorkspace(jobDir);
     }
     await this.pruneOldRuns(em, sample.id);

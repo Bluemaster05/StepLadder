@@ -80,12 +80,22 @@ export const MAX_ACTIVITY_LOG_MB = 64;
 export const MAX_SAVED_ACTIVITY_LOG_BYTES = 20 * 1024 * 1024;
 
 /** Collects a stream's output, keeping only the first `limit` bytes. */
+/** Receives a running command's output, chunk by chunk. */
+export type OutputListener = (
+  stream: 'stdout' | 'stderr',
+  chunk: Buffer,
+) => void;
+
 export class CappedOutput extends Writable {
   private readonly chunks: Buffer[] = [];
   private size = 0;
   truncated = false;
 
-  constructor(private readonly limit = MAX_STREAM_BYTES) {
+  constructor(
+    private readonly limit = MAX_STREAM_BYTES,
+    /** Sees every chunk as it arrives, before the cap, e.g. to stream it live. */
+    private readonly onChunk?: (chunk: Buffer) => void,
+  ) {
     super();
   }
 
@@ -94,6 +104,7 @@ export class CappedOutput extends Writable {
     _encoding: BufferEncoding,
     callback: (error?: Error | null) => void,
   ) {
+    this.onChunk?.(chunk);
     const room = this.limit - this.size;
     if (chunk.length > room) {
       this.truncated = true;
@@ -465,9 +476,16 @@ export class GradingContainer {
   }
 
   /** Run the grader's command, held to the config's time limit. */
-  async run(): Promise<ContainerResult> {
-    const stdout = new CappedOutput();
-    const stderr = new CappedOutput();
+  /** Run the grader's command. onOutput sees its output as it arrives. */
+  async run(onOutput?: OutputListener): Promise<ContainerResult> {
+    const stdout = new CappedOutput(
+      MAX_STREAM_BYTES,
+      onOutput && ((chunk) => onOutput('stdout', chunk)),
+    );
+    const stderr = new CappedOutput(
+      MAX_STREAM_BYTES,
+      onOutput && ((chunk) => onOutput('stderr', chunk)),
+    );
     const started = Date.now();
     const { timeoutSeconds } = this.config;
 

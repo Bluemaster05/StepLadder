@@ -8,7 +8,13 @@ import { useFrameThemeStyle } from '@/app/components/grading-runs/useFrameThemeS
 import { RUN_PHASE_LABELS, RUN_STATUS_LABELS } from '@/app/components/grading-runs/types';
 import { formatDuration } from '@/app/components/grading-status/types';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
-import { formatScore, isLabRunActive, labRunActivityLabel, type LabRunDetailDto } from './types';
+import {
+  formatScore,
+  isLabRunActive,
+  labRunActivityLabel,
+  type LabRunDetailDto,
+  type LiveRunOutput,
+} from './types';
 import { CheckpointBrowser, type CheckpointBrowserProps } from './CheckpointBrowser';
 
 export interface LabRunViewProps {
@@ -23,6 +29,8 @@ export interface LabRunViewProps {
   runningAgain: boolean;
   /** The workspace as the run saved it. */
   checkpointBrowser: CheckpointBrowserProps;
+  /** What the grader has printed so far, while the run is going. */
+  liveOutput: LiveRunOutput;
 }
 
 /** One playground run: what the grader printed and wrote, and the settings it ran with. */
@@ -37,6 +45,7 @@ export function LabRunView({
   onRunAgain,
   runningAgain,
   checkpointBrowser,
+  liveOutput,
 }: LabRunViewProps) {
   const frameStyle = useFrameThemeStyle();
   const back = (
@@ -62,6 +71,10 @@ export function LabRunView({
 
   const active = isLabRunActive(run);
   const snapshot = run.configSnapshot;
+  const waitingText =
+    run.status === 'QUEUED' || run.phase !== 'RUN'
+      ? 'Output shows here as soon as the grader starts.'
+      : 'Nothing yet. Output shows here as the grader prints it.';
 
   return (
     <div className={runStyles.container}>
@@ -158,16 +171,18 @@ export function LabRunView({
                 {
                   key: 'stdout',
                   label: 'stdout',
-                  content: run.stdout,
-                  truncated: run.stdoutTruncated,
-                  emptyText: active ? 'Output appears when the run finishes.' : 'Nothing was written to stdout.',
+                  content: active ? liveOutput.stdout || null : run.stdout,
+                  truncated: active ? liveOutput.stdoutTruncated : run.stdoutTruncated,
+                  live: active,
+                  emptyText: active ? waitingText : 'Nothing was written to stdout.',
                 },
                 {
                   key: 'stderr',
                   label: 'stderr',
-                  content: run.stderr,
-                  truncated: run.stderrTruncated,
-                  emptyText: active ? 'Output appears when the run finishes.' : 'Nothing was written to stderr.',
+                  content: active ? liveOutput.stderr || null : run.stderr,
+                  truncated: active ? liveOutput.stderrTruncated : run.stderrTruncated,
+                  live: active,
+                  emptyText: active ? waitingText : 'Nothing was written to stderr.',
                 },
                 {
                   key: 'out',

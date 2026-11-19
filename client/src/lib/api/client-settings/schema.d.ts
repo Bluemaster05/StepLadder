@@ -1535,6 +1535,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labs/{id}/runs/{runId}/output/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The grader's output as it runs, as server-sent events (LiveEntry JSON); ends with a done event */
+        get: operations["LabsController_streamOutput"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labs/{id}/runs/{runId}/checkpoints/{name}/download": {
         parameters: {
             query?: never;
@@ -9084,6 +9101,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CheckpointFileDto"];
                 };
+            };
+        };
+    };
+    LabsController_streamOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

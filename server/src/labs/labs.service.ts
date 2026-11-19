@@ -414,6 +414,31 @@ export class LabsService {
     return toLabRunDetail(run);
   }
 
+  /**
+   * Check the teacher can see the run, and give back a check of whether it's still waiting
+   * or running, for the live output stream (which outlives the request's entity manager).
+   */
+  async runLiveCheck(
+    id: number,
+    runId: number,
+    user: JwtPayload,
+  ): Promise<() => Promise<boolean>> {
+    const lab = await this.findOwned(id, user);
+    const exists = await this.em.count(LabRun, { id: runId, lab: lab.id });
+    if (exists === 0) {
+      throw new NotFoundException(`Run with id ${runId} not found`);
+    }
+    const em = this.em.fork();
+    return async () => {
+      const run = await em.fork().findOne(LabRun, { id: runId });
+      return (
+        run !== null &&
+        (run.status === GradingStatusEnum.QUEUED ||
+          run.status === GradingStatusEnum.RUNNING)
+      );
+    };
+  }
+
   /** The saved file of one of a run's checkpoints. 404 when the run didn't take it. */
   async checkpointFile(
     id: number,

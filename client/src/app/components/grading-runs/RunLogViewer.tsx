@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './grading-runs.module.css';
 
 export interface RunLogTab {
@@ -9,6 +9,8 @@ export interface RunLogTab {
   content: string | null;
   truncated?: boolean;
   emptyText: string;
+  /** Still being written (a run in progress): stays scrolled to the bottom as it grows. */
+  live?: boolean;
 }
 
 const LIMIT_TEXT = 'Only the first 256 KB was kept.';
@@ -20,7 +22,19 @@ const LIMIT_TEXT = 'Only the first 256 KB was kept.';
 export function RunLogViewer({ tabs, initialKey }: { tabs: RunLogTab[]; initialKey?: string }) {
   const [activeKey, setActiveKey] = useState(initialKey ?? tabs[0]?.key);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const pre = useRef<HTMLPreElement>(null);
+  // Whether to keep up with new output: until the reader scrolls up, and again once back down
+  const following = useRef(true);
   const active = tabs.find((t) => t.key === activeKey) ?? tabs[0];
+  const liveContent = active?.live ? active.content : null;
+
+  useEffect(() => {
+    const element = pre.current;
+    if (liveContent !== null && element && following.current) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [liveContent]);
+
   if (!active) return null;
 
   const copy = async () => {
@@ -64,12 +78,24 @@ export function RunLogViewer({ tabs, initialKey }: { tabs: RunLogTab[]; initialK
         {active.content ? (
           <>
             <div className={styles.logToolbar}>
-              <span>{active.truncated ? LIMIT_TEXT : `${active.content.length.toLocaleString()} characters`}</span>
+              <span>
+                {active.live && <span className={styles.logLive}>Live · </span>}
+                {active.truncated ? LIMIT_TEXT : `${active.content.length.toLocaleString()} characters`}
+              </span>
               <button type="button" className={styles.button} onClick={copy}>
                 {copiedKey === active.key ? 'Copied' : 'Copy'}
               </button>
             </div>
-            <pre className={styles.logPre}>{active.content}</pre>
+            <pre
+              ref={pre}
+              className={styles.logPre}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+              }}
+            >
+              {active.content}
+            </pre>
           </>
         ) : (
           <p className={styles.logEmpty}>{active.emptyText}</p>

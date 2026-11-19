@@ -10,6 +10,7 @@ import {
   Post,
   Put,
   Query,
+  Res,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
@@ -24,6 +25,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { createReadStream } from 'fs';
+import type { Response } from 'express';
+import { streamLiveOutput } from './liveOutputStream';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
@@ -245,6 +248,22 @@ export class LabsController {
       filePath ?? '',
       user,
     );
+  }
+
+  @Get(':id/runs/:runId/output/stream')
+  @ApiOperation({
+    summary:
+      "The grader's output as it runs, as server-sent events (LiveEntry JSON); ends with a done event",
+  })
+  @ApiProduces('text/event-stream')
+  async streamOutput(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('runId', ParseIntPipe) runId: number,
+    @Res() res: Response,
+  ): Promise<void> {
+    const stillRunning = await this.labs.runLiveCheck(id, runId, user);
+    await streamLiveOutput(res, runId, stillRunning);
   }
 
   @Get(':id/runs/:runId/checkpoints/:name/download')

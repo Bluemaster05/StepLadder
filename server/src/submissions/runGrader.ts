@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import {
   type ContainerResult,
+  type OutputListener,
   GradingContainer,
   type RunImage,
 } from './dockerRunner';
@@ -58,6 +59,8 @@ export interface RunGraderHooks {
     container: GradingContainer,
     result: ContainerResult,
   ) => Promise<void>;
+  /** The grader's stdout and stderr as they arrive. Must not throw. */
+  onOutput?: OutputListener;
 }
 
 export interface RunGraderInput {
@@ -132,7 +135,7 @@ export async function runInContainer(
     // Replaced once the log is saved; stays FAILED if the run never gets there
     outcome.activity = { status: ActivityStatusEnum.FAILED };
   }
-  const result = await started.run();
+  const result = await started.run(input.hooks?.onOutput);
   Object.assign(outcome, result);
   // Kept whatever happened next: a report is most useful when the run failed
   Object.assign(outcome, await readReport(started, config));

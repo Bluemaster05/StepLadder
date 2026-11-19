@@ -2,10 +2,19 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getLab, getLabRun, runLab, type LabDto, type LabRunDetailDto } from '@/lib/api/labs.api';
-import { isLabRunActive, labHref, labRunHref } from '@/app/components/playground/types';
+import {
+  followLabRunOutput,
+  getLab,
+  getLabRun,
+  runLab,
+  type LabDto,
+  type LabRunDetailDto,
+} from '@/lib/api/labs.api';
+import { isLabRunActive, labHref, labRunHref, type LiveRunOutput } from '@/app/components/playground/types';
 
 const POLL_MS = 2000;
+
+const NO_LIVE_OUTPUT: LiveRunOutput = { stdout: '', stderr: '', stdoutTruncated: false, stderrTruncated: false };
 
 /** Container logic for one playground run: loads it (and its lab), follows it while it runs. */
 export function useLabRun(labId: number, runId: number) {
@@ -15,6 +24,7 @@ export function useLabRun(labId: number, runId: number) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [runningAgain, setRunningAgain] = useState(false);
+  const [liveOutput, setLiveOutput] = useState<LiveRunOutput>(NO_LIVE_OUTPUT);
 
   const loadRun = useCallback(async () => {
     const res = await getLabRun(labId, runId);
@@ -50,6 +60,29 @@ export function useLabRun(labId: number, runId: number) {
     return () => window.clearInterval(timer);
   }, [active, loadRun]);
 
+  // The grader's output as it runs; the saved output replaces it once the run is done
+  useEffect(() => {
+    if (!active) return;
+    return followLabRunOutput(labId, runId, {
+      onRestart: () => setLiveOutput(NO_LIVE_OUTPUT),
+      onEntry: (entry) => {
+        if (entry.type === 'done') {
+          void loadRun().catch(() => undefined);
+        } else if (entry.type === 'truncated') {
+          setLiveOutput((o) =>
+            entry.stream === 'stdout' ? { ...o, stdoutTruncated: true } : { ...o, stderrTruncated: true }
+          );
+        } else {
+          setLiveOutput((o) =>
+            entry.stream === 'stdout'
+              ? { ...o, stdout: o.stdout + entry.text }
+              : { ...o, stderr: o.stderr + entry.text }
+          );
+        }
+      },
+    });
+  }, [active, labId, runId, loadRun]);
+
   const onRunAgain = useCallback(async () => {
     if (!run) return;
     setRunningAgain(true);
@@ -80,5 +113,6 @@ export function useLabRun(labId: number, runId: number) {
     expectedScore: sample?.expectedScore ?? null,
     onRunAgain: () => void onRunAgain(),
     runningAgain,
+    liveOutput,
   };
 }

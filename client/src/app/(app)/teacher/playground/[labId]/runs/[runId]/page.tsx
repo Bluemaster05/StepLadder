@@ -29,6 +29,7 @@ export default function TeacherLabRunPage() {
       onRunAgain={page.onRunAgain}
       runningAgain={page.runningAgain}
       checkpointBrowser={checkpointBrowser}
+      liveOutput={page.liveOutput}
     />
   );
 }
