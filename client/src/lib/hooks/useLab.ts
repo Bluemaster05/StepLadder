@@ -31,7 +31,12 @@ const POLL_MS = 2000;
  * Container logic for one playground lab: its settings draft (saved on Save, and before every
  * run), the grader zip, samples and runs. The lab reloads while any run is in progress.
  */
-export function useLab(labId: number) {
+export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
+  // Told about every save and grader upload, e.g. to say an open shell is on older settings
+  const onSavedRef = useRef(onSaved);
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
   const [lab, setLab] = useState<LabDto | null>(null);
   const [draft, setDraft] = useState<LabDraft | null>(null);
   const [limits, setLimits] = useState<GraderLimitsDto | null>(null);
@@ -121,12 +126,15 @@ export function useLab(labId: number) {
     markDirty(true);
   }, []);
 
-  /** Saves the draft when it has changes. True when the lab is saved. */
-  const saveIfDirty = useCallback(async (): Promise<boolean> => {
-    if (!draft || !dirtyRef.current) return true;
+  /**
+   * Saves the draft when it has changes: the saved lab, 'unchanged' when there was nothing to
+   * save, or null when it couldn't be saved.
+   */
+  const saveDraft = useCallback(async (): Promise<LabDto | 'unchanged' | null> => {
+    if (!draft || !dirtyRef.current) return 'unchanged';
     if (labNameProblem(draft) || labDraftProblems(draft, limits).length > 0) {
       setSaveErrors(['Fix the settings marked on the tabs first.']);
-      return false;
+      return null;
     }
     setSaving(true);
     setSaveErrors([]);
@@ -134,21 +142,25 @@ export function useLab(labId: number) {
       const res = await updateLab(labId, draftToLabUpdate(draft));
       if (!res.success) {
         setSaveErrors(res.error.message.split('\n'));
-        return false;
+        return null;
       }
       markDirty(false);
       setLab(res.data);
       setDraft(labToDraft(res.data));
-      return true;
+      onSavedRef.current?.(res.data);
+      return res.data;
     } catch {
       setSaveErrors(['Could not reach the server. Try again in a moment.']);
-      return false;
+      return null;
     } finally {
       setSaving(false);
     }
   }, [draft, labId, limits]);
 
-  const onSave = useCallback(() => void saveIfDirty(), [saveIfDirty]);
+  /** Saves the draft when it has changes. True when the lab is saved. */
+  const saveIfDirty = useCallback(async (): Promise<boolean> => (await saveDraft()) !== null, [saveDraft]);
+
+  const onSave = useCallback(() => void saveDraft(), [saveDraft]);
 
   const onDiscard = useCallback(() => {
     if (!lab) return;
@@ -163,8 +175,10 @@ export function useLab(labId: number) {
       setGraderError(null);
       try {
         const res = await uploadLabGrader(labId, file);
-        if (res.success) setLab(res.data);
-        else setGraderError(res.error.message);
+        if (res.success) {
+          setLab(res.data);
+          onSavedRef.current?.(res.data);
+        } else setGraderError(res.error.message);
       } catch {
         setGraderError('Could not reach the server. Try again in a moment.');
       } finally {

@@ -1655,7 +1655,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sandbox-sessions/{sessionId}/run-grader": {
+    "/api/sandbox-sessions/{sessionId}/stage": {
         parameters: {
             query?: never;
             header?: never;
@@ -1664,8 +1664,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run the grader in the session's workspace as it is now; recorded as a lab run */
-        post: operations["SandboxSessionsController_runGrader"];
+        /** Move the shell to a step: after setup, after build, the workspace laid out, or after a grader run (RUN runs the grader as the workspace is now; recorded as a lab run) */
+        post: operations["SandboxSessionsController_changeStage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox-sessions/{sessionId}/image-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The build logs of the session's setup and build images */
+        get: operations["SandboxSessionsController_imageLogs"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1681,7 +1698,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Lay the sample and grader out again, from scratch */
+        /** Start the current step over: a fresh container, or the workspace laid out again */
         post: operations["SandboxSessionsController_reset"];
         delete?: never;
         options?: never;
@@ -4162,6 +4179,10 @@ export interface components {
             samples: components["schemas"]["LabSampleDto"][];
             /** Format: date-time */
             updatedAt: string;
+            /** @description The saved settings as a run started now would use them (platform caps applied), to compare runs and shells with */
+            activeConfig: components["schemas"]["GraderConfigSnapshotDto"] | null;
+            /** @description Which upload of the grader zip runs use now */
+            graderFileName: string | null;
         };
         UpdateLabSettingsDto: {
             /**
@@ -4313,6 +4334,8 @@ export interface components {
             imageTag: string | null;
             imageBuildId: number | null;
             configSnapshot: components["schemas"]["GraderConfigSnapshotDto"] | null;
+            /** @description Which upload of the grader zip the run used */
+            graderFileName: string | null;
             /** @description Workspace checkpoints the run took, in order */
             checkpoints: components["schemas"]["LabCheckpointDto"][];
         };
@@ -4371,9 +4394,14 @@ export interface components {
             name: string;
         };
         /** @enum {string} */
-        SandboxSessionStatusEnum: "STARTING" | "READY" | "ENDED";
+        SandboxSessionStatusEnum: "STARTING" | "READY" | "CHANGING" | "ENDED";
         /** @enum {string} */
         SandboxSessionEndReasonEnum: "USER" | "IDLE" | "MAX_AGE" | "CONTAINER_STOPPED" | "ERROR" | "SERVER_RESTART";
+        /**
+         * @description The step the container is at, or is moving to while CHANGING
+         * @enum {string}
+         */
+        SandboxStageEnum: "SETUP" | "BUILD" | "WORKSPACE" | "RUN";
         SandboxSessionDto: {
             id: number;
             labId: number;
@@ -4388,6 +4416,17 @@ export interface components {
             endedAt: string | null;
             endReason: components["schemas"]["SandboxSessionEndReasonEnum"] | null;
             error: string | null;
+            /** @description The step the container is at, or is moving to while CHANGING */
+            stage: components["schemas"]["SandboxStageEnum"];
+            /** @description The settings have a setup command (a setup step) */
+            hasSetupStep: boolean;
+            /** @description The lab has a build command (a build step) */
+            hasBuildStep: boolean;
+            /** @description The settings the session runs with, platform caps applied */
+            configSnapshot: components["schemas"]["GraderConfigSnapshotDto"] | null;
+            /** @description Which upload of the grader zip it runs with */
+            graderFileName: string | null;
+            lastRunId: number | null;
             /** @description A session ends after this long without use */
             idleMinutes: number;
             /** @description And after this long no matter what */
@@ -4401,9 +4440,24 @@ export interface components {
         StartSandboxSessionDto: {
             /** @description The sample whose workspace the shell opens on */
             sampleId: number;
+            /** @description The step to start at; the workspace laid out when left out */
+            stage?: components["schemas"]["SandboxStageEnum"];
         };
-        SandboxRunStartedDto: {
-            runId: number;
+        ChangeSandboxStageDto: {
+            stage: components["schemas"]["SandboxStageEnum"];
+        };
+        SandboxImageLogDto: {
+            tag: string;
+            status: components["schemas"]["GraderImageBuildStatusEnum"];
+            log: string | null;
+            logTruncated: boolean;
+            error: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        SandboxImageLogsDto: {
+            setup: components["schemas"]["SandboxImageLogDto"] | null;
+            build: components["schemas"]["SandboxImageLogDto"] | null;
         };
     };
     responses: never;
@@ -9304,7 +9358,32 @@ export interface operations {
             };
         };
     };
-    SandboxSessionsController_runGrader: {
+    SandboxSessionsController_changeStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeSandboxStageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSessionDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_imageLogs: {
         parameters: {
             query?: never;
             header?: never;
@@ -9315,12 +9394,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SandboxRunStartedDto"];
+                    "application/json": components["schemas"]["SandboxImageLogsDto"];
                 };
             };
         };

@@ -7,8 +7,18 @@ type SandboxSessionDto = components['schemas']['SandboxSessionDto'];
 type ActiveSandboxSessionDto = components['schemas']['ActiveSandboxSessionDto'];
 type SandboxSessionStatus = components['schemas']['SandboxSessionStatusEnum'];
 type SandboxSessionEndReason = components['schemas']['SandboxSessionEndReasonEnum'];
+type SandboxStageValue = components['schemas']['SandboxStageEnum'];
+type SandboxImageLogsDto = components['schemas']['SandboxImageLogsDto'];
+type SandboxImageLogDto = components['schemas']['SandboxImageLogDto'];
 
-export type { SandboxSessionDto, ActiveSandboxSessionDto, SandboxSessionStatus, SandboxSessionEndReason };
+export type {
+  SandboxSessionDto,
+  ActiveSandboxSessionDto,
+  SandboxSessionStatus,
+  SandboxSessionEndReason,
+  SandboxImageLogsDto,
+  SandboxImageLogDto,
+};
 
 /** My latest shell session on a lab (ended ones too, to show why), and whether shells are on. */
 export async function getActiveSession(labId: number): Promise<ApiResponse<ActiveSandboxSessionDto>> {
@@ -17,10 +27,14 @@ export async function getActiveSession(labId: number): Promise<ApiResponse<Activ
   return { success: true, data, error: null };
 }
 
-export async function startSession(labId: number, sampleId: number): Promise<ApiResponse<SandboxSessionDto>> {
+export async function startSession(
+  labId: number,
+  sampleId: number,
+  stage?: SandboxStageValue
+): Promise<ApiResponse<SandboxSessionDto>> {
   const { data, error } = await client.POST('/api/labs/{id}/session', {
     params: { path: { id: labId } },
-    body: { sampleId },
+    body: stage ? { sampleId, stage } : { sampleId },
   });
   if (error || !data) return apiFailure(error, 'Failed to open a shell');
   return { success: true, data, error: null };
@@ -34,11 +48,24 @@ export async function getSession(sessionId: number): Promise<ApiResponse<Sandbox
   return { success: true, data, error: null };
 }
 
-export async function runGraderInSession(sessionId: number): Promise<ApiResponse<{ runId: number }>> {
-  const { data, error } = await client.POST('/api/sandbox-sessions/{sessionId}/run-grader', {
+/** Move the shell to a step; RUN runs the grader. The session says CHANGING until it's there. */
+export async function changeSessionStage(
+  sessionId: number,
+  stage: SandboxStageValue
+): Promise<ApiResponse<SandboxSessionDto>> {
+  const { data, error } = await client.POST('/api/sandbox-sessions/{sessionId}/stage', {
+    params: { path: { sessionId } },
+    body: { stage },
+  });
+  if (error || !data) return apiFailure(error, stage === 'RUN' ? 'Failed to run the grader' : 'Failed to change step');
+  return { success: true, data, error: null };
+}
+
+export async function getSessionImageLogs(sessionId: number): Promise<ApiResponse<SandboxImageLogsDto>> {
+  const { data, error } = await client.GET('/api/sandbox-sessions/{sessionId}/image-logs', {
     params: { path: { sessionId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to run the grader');
+  if (error || !data) return apiFailure(error, 'Failed to load the image logs');
   return { success: true, data, error: null };
 }
 

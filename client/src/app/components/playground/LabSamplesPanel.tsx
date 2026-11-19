@@ -26,6 +26,9 @@ export interface LabSamplesPanelProps {
   onAddSample: () => void;
   onDeleteSample: (sampleId: number) => void;
   busySampleId: number | null;
+  /** The sample whose runs are shown beside the list. */
+  selectedSampleId?: number | null;
+  onSelectSample?: (sampleId: number) => void;
 }
 
 export function LabSamplesPanel({
@@ -38,6 +41,8 @@ export function LabSamplesPanel({
   onAddSample,
   onDeleteSample,
   busySampleId,
+  selectedSampleId = null,
+  onSelectSample,
 }: LabSamplesPanelProps) {
   // UI-only: which sample is waiting for delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -76,8 +81,22 @@ export function LabSamplesPanel({
             const run = sample.latestRun;
             const match = scoreMatchesExpected(run, sample.expectedScore);
             return (
-              <li key={sample.id} className={styles.sampleRow}>
-                <span className={styles.sampleName}>{sample.name}</span>
+              <li
+                key={sample.id}
+                className={`${styles.sampleRow} ${sample.id === selectedSampleId ? styles.sampleRowSelected : ''}`}
+              >
+                {onSelectSample ? (
+                  <button
+                    type="button"
+                    className={`${styles.sampleName} ${styles.sampleSelect}`}
+                    onClick={() => onSelectSample(sample.id)}
+                    aria-pressed={sample.id === selectedSampleId}
+                  >
+                    {sample.name}
+                  </button>
+                ) : (
+                  <span className={styles.sampleName}>{sample.name}</span>
+                )}
                 <div className={styles.sampleActions}>
                   <button
                     type="button"

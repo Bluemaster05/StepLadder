@@ -249,6 +249,22 @@ Lab runs (queued or from a shell's Run grader) stream the grader's stdout and st
 
 ---
 
+## Phase 4 — Tabbed lab page and shell steps
+
+The lab page has three tabs (`?tab=config|shell|runner`); all stay mounted, so terminals and unsaved settings survive switching.
+
+- **Config:** the settings form, the grader zip, and "Use it on a step". Saving (or uploading a grader) while a shell is open on other settings shows a snackbar with **Restart shell**.
+- **Shell:** pick a sample and the step to start at, then move between steps:
+  | Step | Container |
+  |---|---|
+  | After setup | A fresh container from the setup image (`/`). Its build log is a click away. |
+  | After build | A fresh container from the grader image (`/opt/stepladder/grader`), with its build log. |
+  | Workspace laid out | The top image with `/workspace` laid out, in place when the container already runs that image. |
+  | After run | The grader has run in the workspace (recorded as a lab run, with **Run details**). |
+  Setup and build are image layers, so moving to them recreates the container and its terminals reconnect. **Reset step** starts the current step over. Steps the settings don't use are marked "Not used". `POST /api/sandbox-sessions/:id/stage {stage}` moves (RUN runs the grader); the session is CHANGING until it's there. `GET .../image-logs` gives the setup and build logs. A session copies its grader zip when it starts, so uploading a new one doesn't break it.
+- **Runner:** samples on the left (run, add, delete, pick one), the chosen run on the right: result, live output, feedback, workspace files. Earlier runs of the sample are in a dropdown; `?run=` keeps the pick, and old `/runs/:id` links redirect there.
+- **Settings in use:** labs report `activeConfig` (the saved settings as a run would use them) and `graderFileName`; runs and sessions carry their snapshot and grader. Runs and shells show "On the lab's current settings" or "On older settings", with every setting side by side (changed rows marked) and **Run again on latest** / **Restart on latest**.
+
 ## Security summary
 
 | Risk | Mitigation |

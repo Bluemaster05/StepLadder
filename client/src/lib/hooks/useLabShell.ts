@@ -2,40 +2,45 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  changeSessionStage,
   endSession,
   getActiveSession,
   getSession,
+  getSessionImageLogs,
   openShell,
   resetSession,
-  runGraderInSession,
   startSession,
+  type SandboxImageLogsDto,
   type SandboxSessionDto,
 } from '@/lib/api/sandbox-sessions.api';
-import { MAX_SHELL_TERMINALS, type ShellTerminalTab } from '@/app/components/playground/types';
+import { MAX_SHELL_TERMINALS, type SandboxStage, type ShellTerminalTab } from '@/app/components/playground/types';
 
-// While the container starts, its session is checked this often
-const STARTING_POLL_MS = 1500;
+// While the container starts or changes step, its session is checked this often
+const BUSY_POLL_MS = 1500;
 // While it's open, this often, to notice when it ends on its own (idle, time limit)
 const OPEN_POLL_MS = 30_000;
 
-type ShellAction = 'start' | 'run' | 'reset' | 'end';
+export type ShellAction = 'start' | 'stage' | 'reset' | 'end' | 'restart';
 
 /**
- * A lab's playground shell: the teacher's session (started on one sample), its terminals
- * and the actions on it. Terminals connect over WebSockets the hook owns; the presenters only
- * draw them.
+ * A lab's playground shell: the teacher's session (started on one sample), the step its
+ * container is at, its terminals and the actions on it. Terminals connect over WebSockets the
+ * hook owns; the presenters only draw them.
  */
 export function useLabShell(labId: number, sampleIds: number[], onRunStarted: () => void) {
   const [shellEnabled, setShellEnabled] = useState(true);
   const [session, setSession] = useState<SandboxSessionDto | null>(null);
   const [selectedSampleId, setSelectedSampleId] = useState<number | null>(null);
+  const [startStage, setStartStage] = useState<SandboxStage>('WORKSPACE');
   const [busy, setBusy] = useState<ShellAction | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [lastRunId, setLastRunId] = useState<number | null>(null);
   const [terminals, setTerminals] = useState<ShellTerminalTab[]>([]);
   const [activeTerminal, setActiveTerminal] = useState<number | null>(null);
+  const [imageLogs, setImageLogs] = useState<SandboxImageLogsDto | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const nextKey = useRef(1);
+  // The status last seen, so a terminal opens only as the session becomes ready
+  const lastStatus = useRef<SandboxSessionDto['status'] | null>(null);
   // The terminals as of now, for callbacks and cleanup; every change goes through commit
   const terminalsRef = useRef<ShellTerminalTab[]>([]);
   const commit = useCallback((list: ShellTerminalTab[]) => {
@@ -70,13 +75,24 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     [commit]
   );
 
-  /** Take a fresh copy of the session: an ended one closes the terminals, a ready one opens the first. */
+  /**
+   * Take a fresh copy of the session. An ended one closes the terminals. One that just became
+   * ready gets a terminal when none is open, e.g. after a step that started a fresh container
+   * (whose old terminals closed with the old one).
+   */
   const applySession = useCallback(
     (next: SandboxSessionDto | null) => {
+      const was = lastStatus.current;
+      lastStatus.current = next?.status ?? null;
       setSession(next);
       if (!next || next.status === 'ENDED') {
         if (terminalsRef.current.length > 0) closeAllTerminals();
-      } else if (next.status === 'READY' && terminalsRef.current.length === 0) {
+      } else if (
+        next.status === 'READY' &&
+        was !== 'READY' &&
+        terminalsRef.current.every((t) => t.state === 'closed')
+      ) {
+        closeAllTerminals();
         openTerminal(next.id);
       }
     },
@@ -97,7 +113,7 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     };
   }, [labId, applySession]);
 
-  // Poll while starting, then now and then while open, to notice it ending on its own
+  // Poll quickly while it starts or changes step, then now and then to notice it ending
   useEffect(() => {
     if (sessionId === null || status === 'ENDED') return;
     const timer = window.setInterval(
@@ -106,7 +122,7 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
           if (res.success) applySession(res.data);
         });
       },
-      status === 'STARTING' ? STARTING_POLL_MS : OPEN_POLL_MS
+      status === 'STARTING' || status === 'CHANGING' ? BUSY_POLL_MS : OPEN_POLL_MS
     );
     return () => window.clearInterval(timer);
   }, [sessionId, status, applySession]);
@@ -131,12 +147,12 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     }
   }, []);
 
-  const onStart = useCallback(() => {
-    if (sampleId === null) return;
-    void act('start', async () => {
+  /** Start a session (ending any other), then show it, or the error it recorded. */
+  const start = useCallback(
+    async (onSample: number, stage: SandboxStage) => {
       closeAllTerminals();
-      setLastRunId(null);
-      const res = await startSession(labId, sampleId);
+      setImageLogs(null);
+      const res = await startSession(labId, onSample, stage);
       if (res.success) applySession(res.data);
       else {
         setError(res.error.message);
@@ -144,19 +160,37 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
         const active = await getActiveSession(labId);
         if (active.success) applySession(active.data.session);
       }
-    });
-  }, [act, applySession, closeAllTerminals, labId, sampleId]);
+    },
+    [applySession, closeAllTerminals, labId]
+  );
 
-  const onRunGrader = useCallback(() => {
-    if (sessionId === null) return;
-    void act('run', async () => {
-      const res = await runGraderInSession(sessionId);
-      if (res.success) {
-        setLastRunId(res.data.runId);
-        onRunStarted();
-      } else setError(res.error.message);
-    });
-  }, [act, sessionId, onRunStarted]);
+  const onStart = useCallback(() => {
+    if (sampleId === null) return;
+    void act('start', () => start(sampleId, startStage));
+  }, [act, sampleId, start, startStage]);
+
+  /** Start over on the lab's current settings: same sample and step, a new session. */
+  const onRestartOnLatest = useCallback(() => {
+    if (!session) return;
+    const stage = session.stage === 'RUN' ? 'WORKSPACE' : session.stage;
+    void act('restart', () => start(session.sampleId, stage));
+  }, [act, session, start]);
+
+  const onChangeStage = useCallback(
+    (stage: SandboxStage) => {
+      if (sessionId === null) return;
+      void act('stage', async () => {
+        const res = await changeSessionStage(sessionId, stage);
+        if (!res.success) {
+          setError(res.error.message);
+          return;
+        }
+        applySession(res.data);
+        if (stage === 'RUN') onRunStarted();
+      });
+    },
+    [act, applySession, onRunStarted, sessionId]
+  );
 
   const onReset = useCallback(() => {
     if (sessionId === null) return;
@@ -176,6 +210,14 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     });
   }, [act, applySession, sessionId]);
 
+  const onLoadImageLogs = useCallback(() => {
+    if (sessionId === null) return;
+    void getSessionImageLogs(sessionId).then((res) => {
+      if (res.success) setImageLogs(res.data);
+      else setError(res.error.message);
+    });
+  }, [sessionId]);
+
   const onNewTerminal = useCallback(() => {
     if (sessionId === null || terminalsRef.current.length >= MAX_SHELL_TERMINALS) return;
     // Refreshes the sign-in first if it expired; the socket can't
@@ -190,28 +232,37 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     });
   }, [sessionId, openTerminal, applySession]);
 
-  const onCloseTerminal = useCallback((key: number) => {
-    const terminal = terminalsRef.current.find((t) => t.key === key);
-    terminal?.connection.close();
-    const rest = terminalsRef.current.filter((t) => t.key !== key);
-    commit(rest);
-    setActiveTerminal((active) => (active === key ? (rest.at(-1)?.key ?? null) : active));
-  }, [commit]);
+  const onCloseTerminal = useCallback(
+    (key: number) => {
+      const terminal = terminalsRef.current.find((t) => t.key === key);
+      terminal?.connection.close();
+      const rest = terminalsRef.current.filter((t) => t.key !== key);
+      commit(rest);
+      setActiveTerminal((active) => (active === key ? (rest.at(-1)?.key ?? null) : active));
+    },
+    [commit]
+  );
 
   return {
     shellEnabled,
     session,
+    /** A session that's starting, open or changing step. */
+    isOpen: session !== null && session.status !== 'ENDED',
     now,
     selectedSampleId: sampleId,
     onSelectSample: setSelectedSampleId,
+    startStage,
+    onSelectStartStage: setStartStage,
     busy,
     error,
-    lastRunId,
     terminals,
     activeTerminal,
     onSelectTerminal: setActiveTerminal,
+    imageLogs,
+    onLoadImageLogs,
     onStart,
-    onRunGrader,
+    onRestartOnLatest,
+    onChangeStage,
     onReset,
     onEnd,
     onNewTerminal,
