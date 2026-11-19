@@ -254,6 +254,12 @@ export class LabRunDetailDto extends LabRunSummaryDto {
   @ApiProperty({ type: () => GraderConfigSnapshotDto, nullable: true })
   configSnapshot!: GraderConfigSnapshotDto | null;
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Which upload of the grader zip the run used',
+  })
+  graderFileName!: string | null;
+  @ApiProperty({
     type: () => [LabCheckpointDto],
     description: 'Workspace checkpoints the run took, in order',
   })
@@ -355,6 +361,19 @@ export class LabDto {
   canUpdateSourceConfig!: boolean;
   @ApiProperty({ type: () => [LabSampleDto] }) samples!: LabSampleDto[];
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
+  @ApiProperty({
+    type: () => GraderConfigSnapshotDto,
+    nullable: true,
+    description:
+      'The saved settings as a run started now would use them (platform caps applied), to compare runs and shells with',
+  })
+  activeConfig!: GraderConfigSnapshotDto | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Which upload of the grader zip runs use now',
+  })
+  graderFileName!: string | null;
 }
 
 export class LabRunsResponseDto {

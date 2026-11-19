@@ -3,6 +3,8 @@ export enum SandboxSessionStatusEnum {
   STARTING = 'STARTING',
   /** The container is up; terminals can attach. */
   READY = 'READY',
+  /** Moving to another step: the container or workspace is being replaced. */
+  CHANGING = 'CHANGING',
   ENDED = 'ENDED',
 }
 
@@ -19,6 +21,21 @@ export enum SandboxSessionEndReasonEnum {
   ERROR = 'ERROR',
   /** The sandbox process restarted and lost it. */
   SERVER_RESTART = 'SERVER_RESTART',
+}
+
+/**
+ * How far along the grading pipeline a shell's container is. Setup and build are image
+ * layers, so moving to them starts a fresh container from that layer's image.
+ */
+export enum SandboxStageEnum {
+  /** The setup image: the platform image with the setup command run. */
+  SETUP = 'SETUP',
+  /** The grader image: the grader zip unpacked and the build command run. */
+  BUILD = 'BUILD',
+  /** The sample and grader laid out in /workspace, the grader not yet run. */
+  WORKSPACE = 'WORKSPACE',
+  /** The grader has run in the workspace. */
+  RUN = 'RUN',
 }
 
 /** A session ends after this long without shell input or actions. */

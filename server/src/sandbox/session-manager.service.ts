@@ -8,12 +8,18 @@ import { EntityManager } from '@mikro-orm/postgresql';
 import * as os from 'os';
 import * as path from 'path';
 import type { WebSocket } from 'ws';
+import { promises as fs } from 'fs';
 import {
   GradingContainer,
   removeLabeledContainers,
   type ContainerShell,
+  type RunImage,
 } from '../submissions/dockerRunner';
-import { prepareJobFiles } from '../submissions/prepareWorkspace';
+import {
+  CONTAINER_WORKSPACE,
+  prepareJobFiles,
+  type JobFiles,
+} from '../submissions/prepareWorkspace';
 import { cleanupWorkspace } from '../submissions/cleanupWorkspace';
 import {
   GradingError,
@@ -21,7 +27,12 @@ import {
 } from '../submissions/gradingError';
 import { runInContainer, type RunOutcome } from '../submissions/runGrader';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
-import { GraderImageBuilder } from '../grader-images/graderImageBuilder';
+import {
+  GraderImageBuilder,
+  type LayerImages,
+} from '../grader-images/graderImageBuilder';
+import { GRADER_IMAGE_DIR } from '../grader-images/graderImageRecipes';
+import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { SandboxSession } from '../labs/entities/sandbox-session.entity';
 import { LabRun } from '../labs/entities/lab-run.entity';
@@ -31,6 +42,7 @@ import {
   SANDBOX_SESSION_LABEL,
   SandboxSessionEndReasonEnum,
   SandboxSessionStatusEnum,
+  SandboxStageEnum,
 } from '../labs/enums/sandboxSession.enum';
 import type { CheckpointRecord } from '../labs/checkpoints';
 import { LiveOutputPublisher } from '../labs/liveOutput';
@@ -53,13 +65,32 @@ export const MAX_SHELLS_PER_SESSION = 3;
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 
 interface LiveSession {
-  container: GradingContainer;
+  /** Null while it's being replaced (or before the first one starts). */
+  container: GradingContainer | null;
+  imageTag: string | null;
   config: ResolvedGraderConfig;
+  graderFileName: string;
   jobDir: string;
+  graderCopy: string;
+  files: JobFiles;
+  layers: LayerImages;
+  stage: SandboxStageEnum;
   shells: Set<ContainerShell>;
-  /** A grader run or reset is in progress. */
+  /** A step change or grader run is in progress. */
   busy: boolean;
   lastTouch: number;
+}
+
+/** Where a terminal opens at each step. */
+function shellDir(stage: SandboxStageEnum): string {
+  if (stage === SandboxStageEnum.SETUP) return '/';
+  if (stage === SandboxStageEnum.BUILD) return GRADER_IMAGE_DIR;
+  return CONTAINER_WORKSPACE;
+}
+
+async function cleanupSessionFiles(jobDir: string, graderCopy: string) {
+  await cleanupWorkspace(jobDir);
+  await fs.rm(graderCopy, { force: true }).catch(() => undefined);
 }
 
 /** Why the reaper should end a session now, or null to leave it. */
@@ -134,8 +165,8 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /**
-   * Start the session's container in the background. Its row says READY once terminals can
-   * attach, or ENDED with an error the teacher can read.
+   * Start the session in the background, at the step its row asks for. Its row says READY
+   * once terminals can attach, or ENDED with an error the teacher can read.
    */
   start(sessionId: number): void {
     void this.startNow(sessionId).catch((err: unknown) =>
@@ -155,60 +186,68 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     }
     const { lab, sample } = session;
     const jobDir = path.join(os.tmpdir(), `lab-session-${sessionId}`);
-    let container: GradingContainer | undefined;
+    // Its own copy, so replacing the lab's grader doesn't pull it out from under the session
+    const graderCopy = `${jobDir}-grader.zip`;
     try {
       if (!lab.graderFileName) {
         throw new GradingError('Upload a grader zip before opening a shell');
       }
       const config = await resolveLabConfig(em, lab);
-      session.configSnapshot = config;
-      const runImage = await this.imageBuilder.imageForRun(
-        em,
-        config,
-        lab.graderFileName,
-      );
+      await fs.copyFile(labGraderZip(lab.graderFileName), graderCopy);
       const files = await prepareJobFiles({
         jobDir,
-        graderZip: labGraderZip(lab.graderFileName),
+        graderZip: graderCopy,
         answer: sampleAnswer(sample, lab.id),
         totalPoints: lab.totalPoints,
         config,
       });
-      container = await GradingContainer.start(files, config, runImage, {
-        // Outlives the longest session a little; the reaper removes it before then
-        lifetimeSeconds: (SANDBOX_MAX_MINUTES + 5) * 60,
-        labels: { [SANDBOX_SESSION_LABEL]: String(sessionId) },
-      });
-      await container.prepare();
+      const layers = await this.imageBuilder.layerImages(
+        em,
+        config,
+        lab.graderFileName,
+      );
+      session.configSnapshot = config;
+      session.graderFileName = lab.graderFileName;
+      session.setupImageTag = layers.setupTag;
+      session.buildImageTag = layers.graderTag;
+      await em.flush();
 
-      // The teacher may have ended it while it started
       await em.refresh(session);
       if (session.status !== SandboxSessionStatusEnum.STARTING) {
-        await container.remove();
-        await cleanupWorkspace(jobDir);
+        await cleanupSessionFiles(jobDir, graderCopy);
         return;
       }
       this.live.set(sessionId, {
-        container,
+        container: null,
+        imageTag: null,
         config,
+        graderFileName: lab.graderFileName,
         jobDir,
+        graderCopy,
+        files,
+        layers,
+        stage: session.stage,
         shells: new Set(),
         busy: false,
         lastTouch: Date.now(),
       });
-      session.status = SandboxSessionStatusEnum.READY;
-      session.containerId = container.id;
-      session.lastActivityAt = new Date();
-      await em.flush();
     } catch (err) {
-      await container?.remove();
-      await cleanupWorkspace(jobDir);
+      await cleanupSessionFiles(jobDir, graderCopy);
       session.status = SandboxSessionStatusEnum.ENDED;
       session.endedAt = new Date();
       session.endReason = SandboxSessionEndReasonEnum.ERROR;
       session.error = toGradingErrorReason(err);
       await em.flush();
       if (!(err instanceof GradingError)) throw err;
+      return;
+    }
+    const target = session.stage;
+    if (target === SandboxStageEnum.RUN) {
+      if (await this.moveTo(sessionId, SandboxStageEnum.WORKSPACE)) {
+        await this.startRun(sessionId);
+      }
+    } else {
+      await this.moveTo(sessionId, target);
     }
   }
 
@@ -221,32 +260,236 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /**
-   * Run the grader's command in the session's workspace, as it is now, and record it as a
-   * lab run with checkpoints before and after. Returns the run's id right away.
+   * Move the session to a step, in the background (the row says CHANGING until it's there).
+   * RUN runs the grader in the workspace as it is; from setup or build it lays the workspace
+   * out first.
    */
-  async runGrader(sessionId: number): Promise<number> {
+  async changeStage(
+    sessionId: number,
+    target: SandboxStageEnum,
+  ): Promise<void> {
     const live = this.requireLive(sessionId);
     if (live.busy) {
-      throw new SessionStateError('The grader is already running');
+      throw new SessionStateError('Wait for the current step to finish');
     }
-    const em = this.entityManager.fork();
-    const session = await em.findOneOrFail(
-      SandboxSession,
-      { id: sessionId },
-      { populate: ['lab', 'sample'] },
+    if (target === SandboxStageEnum.SETUP && !live.layers.setupTag) {
+      throw new SessionStateError('These settings have no setup command');
+    }
+    if (target === SandboxStageEnum.BUILD && !live.layers.graderTag) {
+      throw new SessionStateError('This lab has no build command');
+    }
+    if (target === SandboxStageEnum.RUN) {
+      if (
+        live.stage === SandboxStageEnum.WORKSPACE ||
+        live.stage === SandboxStageEnum.RUN
+      ) {
+        await this.startRun(sessionId);
+        return;
+      }
+      // Marked as changing before replying, so the page follows the move from the start
+      const marked = await this.markMove(sessionId, SandboxStageEnum.WORKSPACE);
+      if (!marked) return;
+      void this.finishMove(sessionId, marked, SandboxStageEnum.WORKSPACE)
+        .then((moved) => (moved ? this.startRun(sessionId) : undefined))
+        .catch((err: unknown) =>
+          this.logger.error(`Session ${sessionId} failed`, stackOf(err)),
+        );
+      return;
+    }
+    const marked = await this.markMove(sessionId, target);
+    if (!marked) return;
+    void this.finishMove(sessionId, marked, target).catch((err: unknown) =>
+      this.logger.error(`Session ${sessionId} failed`, stackOf(err)),
     );
-    const run = em.create(LabRun, {
-      lab: session.lab,
-      sample: session.sample,
-      status: GradingStatusEnum.RUNNING,
-      startedAt: new Date(),
-      workerId: WORKER_ID,
-      configSnapshot: live.config,
-      graderFileName: session.lab.graderFileName,
-      phase: null,
-    });
-    await em.persist(run).flush();
+  }
+
+  /** Start the current step over: a fresh container, or the workspace laid out again. */
+  async reset(sessionId: number): Promise<void> {
+    const live = this.requireLive(sessionId);
+    if (live.busy) {
+      throw new SessionStateError('Wait for the current step to finish');
+    }
+    const target =
+      live.stage === SandboxStageEnum.RUN
+        ? SandboxStageEnum.WORKSPACE
+        : live.stage;
+    const marked = await this.markMove(sessionId, target);
+    if (!marked) return;
+    void this.finishMove(sessionId, marked, target).catch((err: unknown) =>
+      this.logger.error(`Session ${sessionId} failed`, stackOf(err)),
+    );
+  }
+
+  /**
+   * Put the container at a step. Setup and build start a fresh container from that layer's
+   * image; the workspace is laid out again in place when the container already runs the
+   * top image, or in a fresh one. True when it got there. A failure that leaves no
+   * container ends the session; otherwise the session stays where it was, with the error.
+   */
+  private async moveTo(
+    sessionId: number,
+    target: SandboxStageEnum,
+  ): Promise<boolean> {
+    const live = await this.markMove(sessionId, target);
+    return live ? this.finishMove(sessionId, live, target) : false;
+  }
+
+  /** Claim the session for a move and record it (CHANGING), before any work starts. */
+  private async markMove(
+    sessionId: number,
+    target: SandboxStageEnum,
+  ): Promise<LiveSession | null> {
+    const live = this.live.get(sessionId);
+    if (!live) return null;
     live.busy = true;
+    try {
+      await this.entityManager.fork().nativeUpdate(
+        SandboxSession,
+        { id: sessionId, status: { $ne: SandboxSessionStatusEnum.ENDED } },
+        {
+          // A first start stays STARTING
+          ...(live.container && { status: SandboxSessionStatusEnum.CHANGING }),
+          stage: target,
+          error: null,
+        },
+      );
+    } catch (err) {
+      live.busy = false;
+      throw err;
+    }
+    return live;
+  }
+
+  private async finishMove(
+    sessionId: number,
+    live: LiveSession,
+    target: SandboxStageEnum,
+  ): Promise<boolean> {
+    const em = this.entityManager.fork();
+    const stillOpen = () => this.live.get(sessionId) === live;
+    try {
+      const layOut =
+        target === SandboxStageEnum.WORKSPACE ||
+        target === SandboxStageEnum.RUN;
+      const image: RunImage =
+        target === SandboxStageEnum.SETUP && live.layers.setupTag
+          ? { tag: live.layers.setupTag, graderBaked: false }
+          : target === SandboxStageEnum.BUILD && live.layers.graderTag
+            ? { tag: live.layers.graderTag, graderBaked: true }
+            : live.layers.runImage;
+
+      if (layOut && live.container && live.imageTag === image.tag) {
+        await live.container.resetWorkspace();
+      } else {
+        // Terminals in the old container end with it; the page opens new ones
+        for (const shell of live.shells) shell.stream.end();
+        live.shells.clear();
+        const old = live.container;
+        live.container = null;
+        live.imageTag = null;
+        await old?.remove();
+        const container = await GradingContainer.start(
+          live.files,
+          live.config,
+          image,
+          {
+            // Outlives the longest session a little; the reaper removes it before then
+            lifetimeSeconds: (SANDBOX_MAX_MINUTES + 5) * 60,
+            labels: { [SANDBOX_SESSION_LABEL]: String(sessionId) },
+          },
+        );
+        if (!stillOpen()) {
+          await container.remove();
+          return false;
+        }
+        live.container = container;
+        live.imageTag = image.tag;
+        if (layOut) await container.prepare();
+      }
+      if (!stillOpen()) return false;
+      live.stage = target;
+      await em.nativeUpdate(
+        SandboxSession,
+        { id: sessionId, status: { $ne: SandboxSessionStatusEnum.ENDED } },
+        {
+          status: SandboxSessionStatusEnum.READY,
+          stage: target,
+          containerId: live.container?.id ?? null,
+          lastActivityAt: new Date(),
+        },
+      );
+      live.lastTouch = Date.now();
+      return true;
+    } catch (err) {
+      if (!(err instanceof GradingError)) {
+        this.logger.error(
+          `Session ${sessionId} step change failed`,
+          stackOf(err),
+        );
+      }
+      if (!stillOpen()) return false;
+      if (!live.container) {
+        await em.nativeUpdate(
+          SandboxSession,
+          { id: sessionId },
+          { error: toGradingErrorReason(err) },
+        );
+        await this.end(sessionId, SandboxSessionEndReasonEnum.ERROR);
+        return false;
+      }
+      await em.nativeUpdate(
+        SandboxSession,
+        { id: sessionId, status: { $ne: SandboxSessionStatusEnum.ENDED } },
+        {
+          status: SandboxSessionStatusEnum.READY,
+          stage: live.stage,
+          error: toGradingErrorReason(err),
+        },
+      );
+      return false;
+    } finally {
+      live.busy = false;
+    }
+  }
+
+  /**
+   * Run the grader's command in the session's workspace, as it is now, and record it as a
+   * lab run with checkpoints before and after. Returns once the run is recorded.
+   */
+  private async startRun(sessionId: number): Promise<void> {
+    const live = this.requireLive(sessionId);
+    const container = live.container;
+    if (live.busy || !container) {
+      throw new SessionStateError('Wait for the current step to finish');
+    }
+    live.busy = true;
+    const em = this.entityManager.fork();
+    let run: LabRun;
+    try {
+      const session = await em.findOneOrFail(
+        SandboxSession,
+        { id: sessionId },
+        { populate: ['lab', 'sample'] },
+      );
+      run = em.create(LabRun, {
+        lab: session.lab,
+        sample: session.sample,
+        status: GradingStatusEnum.RUNNING,
+        startedAt: new Date(),
+        workerId: WORKER_ID,
+        configSnapshot: live.config,
+        graderFileName: live.graderFileName,
+        phase: GradingRunPhaseEnum.RUN,
+      });
+      await em.persist(run).flush();
+      session.lastRun = run;
+      session.stage = SandboxStageEnum.RUN;
+      await em.flush();
+      live.stage = SandboxStageEnum.RUN;
+    } catch (err) {
+      live.busy = false;
+      throw err;
+    }
     await this.touch(sessionId, true);
 
     void (async () => {
@@ -254,15 +497,15 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       const checkpoints: CheckpointRecord[] = [];
       const liveOutput = new LiveOutputPublisher(run.id);
       try {
-        await saveLabCheckpoint(live.container, run, 'before', checkpoints);
-        const output = await runInContainer(live.container, {
+        await saveLabCheckpoint(container, run, 'before', checkpoints);
+        const output = await runInContainer(container, {
           config: live.config,
           outcome,
           activityLog: labActivityLog(run.id),
           label: `session ${sessionId} run ${run.id}`,
           hooks: {
-            afterRun: async (container) => {
-              await saveLabCheckpoint(container, run, 'after', checkpoints);
+            afterRun: async (c) => {
+              await saveLabCheckpoint(c, run, 'after', checkpoints);
             },
             onOutput: liveOutput.push,
           },
@@ -280,29 +523,13 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       }
       await liveOutput.finish();
       // A run that timed out kills the container, which ends the session
-      if (!(await live.container.isRunning())) {
+      if (this.live.get(sessionId) === live && !(await container.isRunning())) {
         await this.end(
           sessionId,
           SandboxSessionEndReasonEnum.CONTAINER_STOPPED,
         );
       }
     })();
-    return run.id;
-  }
-
-  /** Empty the workspace and lay the sample and grader out again. */
-  async reset(sessionId: number): Promise<void> {
-    const live = this.requireLive(sessionId);
-    if (live.busy) {
-      throw new SessionStateError('Wait for the grader to finish first');
-    }
-    live.busy = true;
-    try {
-      await live.container.resetWorkspace();
-    } finally {
-      live.busy = false;
-    }
-    await this.touch(sessionId, true);
   }
 
   /** End the session: close its terminals, remove its container, record why. */
@@ -314,8 +541,8 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     this.live.delete(sessionId);
     if (live) {
       for (const shell of live.shells) shell.stream.end();
-      await live.container.remove();
-      await cleanupWorkspace(live.jobDir);
+      await live.container?.remove();
+      await cleanupSessionFiles(live.jobDir, live.graderCopy);
     }
     try {
       await this.entityManager.fork().nativeUpdate(
@@ -345,6 +572,10 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     rows: number,
   ): Promise<void> {
     const live = this.requireLive(sessionId);
+    const container = live.container;
+    if (!container) {
+      throw new SessionStateError('The container is being replaced');
+    }
     if (live.shells.size >= MAX_SHELLS_PER_SESSION) {
       throw new SessionStateError(
         `At most ${MAX_SHELLS_PER_SESSION} terminals per session`,
@@ -385,7 +616,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       }
     });
 
-    const opened = await live.container.openShell(cols, rows);
+    const opened = await container.openShell(cols, rows, shellDir(live.stage));
     if (socketClosed) {
       opened.stream.end();
       return;
@@ -448,7 +679,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
         const live = this.live.get(session.id);
         const running =
           session.status === SandboxSessionStatusEnum.READY
-            ? live
+            ? live?.container
               ? await live.container.isRunning()
               : false
             : null;

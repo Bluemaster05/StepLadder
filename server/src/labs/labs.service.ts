@@ -56,6 +56,7 @@ import {
   UpdateLabSampleDto,
 } from './dto/lab.dto';
 import { toLabRunDetail, toLabRunSummary } from './labRunDto';
+import { resolveLabConfig } from '../sandbox/labRunner';
 import {
   checkpointExists,
   checkpointPath,
@@ -627,6 +628,8 @@ export class LabsService {
         this.toSampleDto(sample, latest.get(sample.id) ?? null),
       ),
       updatedAt: lab.updatedAt.toISOString(),
+      activeConfig: await resolveLabConfig(this.em, lab).catch(() => null),
+      graderFileName: lab.graderFileName ?? null,
     };
   }
 }

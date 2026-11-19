@@ -4,8 +4,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { sandboxAddress, signTicket, TICKET_HEADER } from './sandboxTicket';
+import type { SandboxStageEnum } from './enums/sandboxSession.enum';
 
-export type SandboxAction = 'start' | 'run-grader' | 'reset' | 'end';
+export type SandboxAction =
+  'start' | 'reset' | 'end' | `stage/${SandboxStageEnum}`;
 
 const UNREACHABLE =
   "The playground sandbox isn't running. Ask an admin to start it.";

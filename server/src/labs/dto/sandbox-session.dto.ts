@@ -1,14 +1,32 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsInt } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEnum, IsInt, IsOptional } from 'class-validator';
 import {
   SandboxSessionEndReasonEnum,
   SandboxSessionStatusEnum,
+  SandboxStageEnum,
 } from '../enums/sandboxSession.enum';
+import { GraderConfigSnapshotDto } from '../../grading-runs/dto/grading-run.dto';
+import { GraderImageBuildStatusEnum } from '../../grader-images/enums/graderImageBuild.enum';
 
 export class StartSandboxSessionDto {
   @ApiProperty({ description: 'The sample whose workspace the shell opens on' })
   @IsInt()
   sampleId!: number;
+
+  @ApiPropertyOptional({
+    enum: SandboxStageEnum,
+    enumName: 'SandboxStageEnum',
+    description: 'The step to start at; the workspace laid out when left out',
+  })
+  @IsEnum(SandboxStageEnum)
+  @IsOptional()
+  stage?: SandboxStageEnum;
+}
+
+export class ChangeSandboxStageDto {
+  @ApiProperty({ enum: SandboxStageEnum, enumName: 'SandboxStageEnum' })
+  @IsEnum(SandboxStageEnum)
+  stage!: SandboxStageEnum;
 }
 
 export class SandboxSessionDto {
@@ -49,6 +67,38 @@ export class SandboxSessionDto {
   @ApiProperty({ type: String, nullable: true })
   error!: string | null;
 
+  @ApiProperty({
+    enum: SandboxStageEnum,
+    enumName: 'SandboxStageEnum',
+    description: 'The step the container is at, or is moving to while CHANGING',
+  })
+  stage!: SandboxStageEnum;
+
+  @ApiProperty({
+    description: 'The settings have a setup command (a setup step)',
+  })
+  hasSetupStep!: boolean;
+
+  @ApiProperty({ description: 'The lab has a build command (a build step)' })
+  hasBuildStep!: boolean;
+
+  @ApiProperty({
+    type: () => GraderConfigSnapshotDto,
+    nullable: true,
+    description: 'The settings the session runs with, platform caps applied',
+  })
+  configSnapshot!: GraderConfigSnapshotDto | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Which upload of the grader zip it runs with',
+  })
+  graderFileName!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  lastRunId!: number | null;
+
   @ApiProperty({ description: 'A session ends after this long without use' })
   idleMinutes!: number;
 
@@ -64,7 +114,27 @@ export class ActiveSandboxSessionDto {
   shellEnabled!: boolean;
 }
 
-export class SandboxRunStartedDto {
-  @ApiProperty()
-  runId!: number;
+export class SandboxImageLogDto {
+  @ApiProperty() tag!: string;
+
+  @ApiProperty({
+    enum: GraderImageBuildStatusEnum,
+    enumName: 'GraderImageBuildStatusEnum',
+  })
+  status!: GraderImageBuildStatusEnum;
+
+  @ApiProperty({ type: String, nullable: true }) log!: string | null;
+  @ApiProperty() logTruncated!: boolean;
+  @ApiProperty({ type: String, nullable: true }) error!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  finishedAt!: string | null;
+}
+
+export class SandboxImageLogsDto {
+  @ApiProperty({ type: () => SandboxImageLogDto, nullable: true })
+  setup!: SandboxImageLogDto | null;
+
+  @ApiProperty({ type: () => SandboxImageLogDto, nullable: true })
+  build!: SandboxImageLogDto | null;
 }

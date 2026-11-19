@@ -11,11 +11,19 @@ import {
   TICKET_HEADER,
   verifyTicket,
 } from '../labs/sandboxTicket';
-import { SandboxSessionEndReasonEnum } from '../labs/enums/sandboxSession.enum';
+import {
+  SandboxSessionEndReasonEnum,
+  SandboxStageEnum,
+} from '../labs/enums/sandboxSession.enum';
 import { stackOf } from '../logging/stackOf';
 import { SessionManager, SessionStateError } from './session-manager.service';
 
-const ROUTE = /^\/sessions\/(\d+)\/(start|run-grader|reset|end|shell)$/;
+function isStage(value: string | undefined): value is SandboxStageEnum {
+  return Object.values<string>(SandboxStageEnum).includes(value ?? '');
+}
+
+const ROUTE =
+  /^\/sessions\/(\d+)\/(start|reset|end|shell|stage\/(SETUP|BUILD|WORKSPACE|RUN))$/;
 
 /**
  * The sandbox process's internal server, for the API only: session actions over HTTP and
@@ -76,7 +84,12 @@ export class SandboxServer implements OnApplicationBootstrap, OnModuleDestroy {
     const { pathname } = new URL(req.url ?? '', 'http://sandbox');
     const match = ROUTE.exec(pathname);
     if (!match) return null;
-    return { sessionId: Number(match[1]), action: match[2] };
+    const stage = isStage(match[3]) ? match[3] : null;
+    return {
+      sessionId: Number(match[1]),
+      action: stage ? 'stage' : match[2],
+      stage,
+    };
   }
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse) {
@@ -99,13 +112,13 @@ export class SandboxServer implements OnApplicationBootstrap, OnModuleDestroy {
         case 'start':
           this.sessions.start(route.sessionId);
           return reply(202, {});
-        case 'run-grader':
-          return reply(200, {
-            runId: await this.sessions.runGrader(route.sessionId),
-          });
+        case 'stage':
+          if (!route.stage) break;
+          await this.sessions.changeStage(route.sessionId, route.stage);
+          return reply(202, {});
         case 'reset':
           await this.sessions.reset(route.sessionId);
-          return reply(200, {});
+          return reply(202, {});
         case 'end':
           await this.sessions.end(
             route.sessionId,

@@ -5384,6 +5384,23 @@
       "name": "sandbox_session",
       "schema": "public",
       "columns": {
+        "build_image_tag": {
+          "name": "build_image_tag",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "config_snapshot": {
           "name": "config_snapshot",
           "type": "jsonb",
@@ -5476,6 +5493,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "grader_file_name": {
+          "name": "grader_file_name",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "id": {
           "name": "id",
           "type": "int",
@@ -5527,6 +5561,23 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "last_run_id": {
+          "name": "last_run_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "owner_id": {
           "name": "owner_id",
           "type": "int",
@@ -5560,6 +5611,45 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "integer"
+        },
+        "setup_image_tag": {
+          "name": "setup_image_tag",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'WORKSPACE'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "SETUP",
+            "BUILD",
+            "WORKSPACE",
+            "RUN"
+          ],
+          "mappedType": "enum"
         },
         "started_at": {
           "name": "started_at",
@@ -5595,6 +5685,7 @@
           "enumItems": [
             "STARTING",
             "READY",
+            "CHANGING",
             "ENDED"
           ],
           "mappedType": "enum"
@@ -5641,9 +5732,15 @@
           "columnName": "end_reason"
         },
         {
+          "name": "sandbox_session_stage_check",
+          "expression": "\"stage\" in ('SETUP', 'BUILD', 'WORKSPACE', 'RUN')",
+          "definition": "check (\"stage\" in ('SETUP', 'BUILD', 'WORKSPACE', 'RUN'))",
+          "columnName": "stage"
+        },
+        {
           "name": "sandbox_session_status_check",
-          "expression": "\"status\" in ('STARTING', 'READY', 'ENDED')",
-          "definition": "check (\"status\" in ('STARTING', 'READY', 'ENDED'))",
+          "expression": "\"status\" in ('STARTING', 'READY', 'CHANGING', 'ENDED')",
+          "definition": "check (\"status\" in ('STARTING', 'READY', 'CHANGING', 'ENDED'))",
           "columnName": "status"
         }
       ],
@@ -5660,6 +5757,18 @@
           ],
           "referencedTableName": "public.lab",
           "deleteRule": "cascade"
+        },
+        "sandbox_session_last_run_id_foreign": {
+          "columnNames": [
+            "last_run_id"
+          ],
+          "constraintName": "sandbox_session_last_run_id_foreign",
+          "localTableName": "public.sandbox_session",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.lab_run",
+          "deleteRule": "set null"
         },
         "sandbox_session_owner_id_foreign": {
           "columnNames": [

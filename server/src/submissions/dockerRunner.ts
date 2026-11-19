@@ -452,7 +452,11 @@ export class GradingContainer {
    * An interactive shell as the grader user, in the workspace: bash when the image has it,
    * otherwise sh. The caller owns the stream and should end it when the user leaves.
    */
-  async openShell(cols: number, rows: number): Promise<ContainerShell> {
+  async openShell(
+    cols: number,
+    rows: number,
+    workingDir: string = CONTAINER_WORKSPACE,
+  ): Promise<ContainerShell> {
     const exec = await this.container.exec({
       Cmd: [
         '/bin/sh',
@@ -463,7 +467,7 @@ export class GradingContainer {
       AttachStdout: true,
       AttachStderr: true,
       Tty: true,
-      WorkingDir: CONTAINER_WORKSPACE,
+      WorkingDir: workingDir,
       Env: ['HOME=/tmp', 'TERM=xterm-256color', 'PS1=grader:\\w\\$ '],
       User: `${GRADER_UID}:${GRADER_GID}`,
     });
@@ -475,8 +479,10 @@ export class GradingContainer {
     return { stream, resize };
   }
 
-  /** Run the grader's command, held to the config's time limit. */
-  /** Run the grader's command. onOutput sees its output as it arrives. */
+  /**
+   * Run the grader's command, held to the config's time limit. onOutput sees its output as
+   * it arrives.
+   */
   async run(onOutput?: OutputListener): Promise<ContainerResult> {
     const stdout = new CappedOutput(
       MAX_STREAM_BYTES,

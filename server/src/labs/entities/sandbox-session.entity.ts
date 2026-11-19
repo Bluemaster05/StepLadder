@@ -10,10 +10,12 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Lab } from './lab.entity';
 import { LabSample } from './lab-sample.entity';
+import { LabRun } from './lab-run.entity';
 import type { ResolvedGraderConfig } from '../../grader-configs/graderConfigStore';
 import {
   SandboxSessionEndReasonEnum,
   SandboxSessionStatusEnum,
+  SandboxStageEnum,
 } from '../enums/sandboxSession.enum';
 
 /**
@@ -26,7 +28,12 @@ import {
 @Index({ properties: ['status'] })
 export class SandboxSession {
   [OptionalProps]?:
-    'status' | 'startedAt' | 'lastActivityAt' | 'containerId' | 'error';
+    | 'status'
+    | 'startedAt'
+    | 'lastActivityAt'
+    | 'containerId'
+    | 'error'
+    | 'stage';
 
   @PrimaryKey()
   id!: number;
@@ -42,6 +49,26 @@ export class SandboxSession {
 
   @Enum(() => SandboxSessionStatusEnum)
   status: SandboxSessionStatusEnum = SandboxSessionStatusEnum.STARTING;
+
+  /** The step the container is at, or is moving to while CHANGING. */
+  @Enum(() => SandboxStageEnum)
+  stage: SandboxStageEnum = SandboxStageEnum.WORKSPACE;
+
+  /** The grader zip the session runs with (a copy is kept while it's open). */
+  @Property({ nullable: true, type: 'text' })
+  graderFileName?: string | null;
+
+  /** The setup layer's image, when the settings have a setup command. */
+  @Property({ nullable: true, type: 'text' })
+  setupImageTag?: string | null;
+
+  /** The grader layer's image, when the lab has a build command. */
+  @Property({ nullable: true, type: 'text' })
+  buildImageTag?: string | null;
+
+  /** The latest grader run in this session. */
+  @ManyToOne(() => LabRun, { nullable: true, deleteRule: 'set null' })
+  lastRun?: Rel<LabRun> | null;
 
   @Property({ nullable: true, type: 'text' })
   containerId?: string | null;
@@ -63,7 +90,7 @@ export class SandboxSession {
   @Enum({ items: () => SandboxSessionEndReasonEnum, nullable: true })
   endReason?: SandboxSessionEndReasonEnum | null;
 
-  /** Why the session couldn't start, for the teacher. */
+  /** Why the session couldn't start, or why its last step change failed. */
   @Property({ nullable: true, type: 'text' })
   error?: string | null;
 }

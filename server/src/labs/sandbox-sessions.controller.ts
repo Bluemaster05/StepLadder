@@ -16,7 +16,8 @@ import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { SandboxSessionsService } from './sandbox-sessions.service';
 import {
   ActiveSandboxSessionDto,
-  SandboxRunStartedDto,
+  ChangeSandboxStageDto,
+  SandboxImageLogsDto,
   SandboxSessionDto,
   StartSandboxSessionDto,
 } from './dto/sandbox-session.dto';
@@ -55,7 +56,7 @@ export class SandboxSessionsController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: StartSandboxSessionDto,
   ) {
-    return this.sessions.start(id, user, dto.sampleId);
+    return this.sessions.start(id, user, dto.sampleId, dto.stage);
   }
 
   @Get('sandbox-sessions/:sessionId')
@@ -67,23 +68,38 @@ export class SandboxSessionsController {
     return this.sessions.status(sessionId, user);
   }
 
-  @Post('sandbox-sessions/:sessionId/run-grader')
+  @Post('sandbox-sessions/:sessionId/stage')
+  @HttpCode(200)
   @ApiOperation({
     summary:
-      "Run the grader in the session's workspace as it is now; recorded as a lab run",
+      'Move the shell to a step: after setup, after build, the workspace laid out, or after a grader run (RUN runs the grader as the workspace is now; recorded as a lab run)',
   })
-  @ApiResponse({ status: 201, type: SandboxRunStartedDto })
-  runGrader(
+  @ApiResponse({ status: 200, type: SandboxSessionDto })
+  changeStage(
+    @CurrentUser() user: JwtPayload,
+    @Param('sessionId', ParseIntPipe) sessionId: number,
+    @Body() dto: ChangeSandboxStageDto,
+  ) {
+    return this.sessions.changeStage(sessionId, user, dto.stage);
+  }
+
+  @Get('sandbox-sessions/:sessionId/image-logs')
+  @ApiOperation({
+    summary: "The build logs of the session's setup and build images",
+  })
+  @ApiResponse({ status: 200, type: SandboxImageLogsDto })
+  imageLogs(
     @CurrentUser() user: JwtPayload,
     @Param('sessionId', ParseIntPipe) sessionId: number,
   ) {
-    return this.sessions.runGrader(sessionId, user);
+    return this.sessions.imageLogs(sessionId, user);
   }
 
   @Post('sandbox-sessions/:sessionId/reset')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Lay the sample and grader out again, from scratch',
+    summary:
+      'Start the current step over: a fresh container, or the workspace laid out again',
   })
   @ApiResponse({ status: 200, type: SandboxSessionDto })
   reset(

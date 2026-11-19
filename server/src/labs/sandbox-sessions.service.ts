@@ -19,11 +19,14 @@ import {
   SANDBOX_MAX_MINUTES,
   SandboxSessionEndReasonEnum,
   SandboxSessionStatusEnum,
+  SandboxStageEnum,
 } from './enums/sandboxSession.enum';
+import { GraderImageBuild } from '../grader-images/entities/grader-image-build.entity';
 import { SandboxClient } from './sandboxClient';
 import {
   ActiveSandboxSessionDto,
-  SandboxRunStartedDto,
+  SandboxImageLogDto,
+  SandboxImageLogsDto,
   SandboxSessionDto,
 } from './dto/sandbox-session.dto';
 
@@ -94,6 +97,7 @@ export class SandboxSessionsService {
     labId: number,
     user: JwtPayload,
     sampleId: number,
+    stage: SandboxStageEnum = SandboxStageEnum.WORKSPACE,
   ): Promise<SandboxSessionDto> {
     const lab = await this.ownedLab(labId, user);
     const sample = await this.em.findOne(LabSample, {
@@ -132,6 +136,7 @@ export class SandboxSessionsService {
       owner: this.em.getReference(User, user.id),
       lab,
       sample,
+      stage,
     });
     await this.em.persist(session).flush();
     try {
@@ -154,28 +159,51 @@ export class SandboxSessionsService {
     return toDto(await this.findOwned(sessionId, user.id));
   }
 
-  async runGrader(
+  /** Move to a step (RUN runs the grader); the session says CHANGING until it's there. */
+  async changeStage(
     sessionId: number,
     user: JwtPayload,
-  ): Promise<SandboxRunStartedDto> {
+    stage: SandboxStageEnum,
+  ): Promise<SandboxSessionDto> {
     const session = await this.findReady(sessionId, user.id);
-    const body = await this.sandbox.call('run-grader', session.id, user.id);
-    if (
-      typeof body !== 'object' ||
-      body === null ||
-      !('runId' in body) ||
-      typeof body.runId !== 'number'
-    ) {
-      throw new ConflictException('The sandbox gave no run');
-    }
-    return { runId: body.runId };
+    await this.sandbox.call(`stage/${stage}`, session.id, user.id);
+    await this.em.refresh(session);
+    return toDto(session);
   }
 
+  /** Start the current step over. */
   async reset(sessionId: number, user: JwtPayload): Promise<SandboxSessionDto> {
     const session = await this.findReady(sessionId, user.id);
     await this.sandbox.call('reset', session.id, user.id);
     await this.em.refresh(session);
     return toDto(session);
+  }
+
+  /** The setup and build images' build logs, for the steps the session has. */
+  async imageLogs(
+    sessionId: number,
+    user: JwtPayload,
+  ): Promise<SandboxImageLogsDto> {
+    const session = await this.findOwned(sessionId, user.id);
+    const logOf = async (
+      tag: string | null | undefined,
+    ): Promise<SandboxImageLogDto | null> => {
+      if (!tag) return null;
+      const build = await this.em.findOne(GraderImageBuild, { tag });
+      if (!build) return null;
+      return {
+        tag,
+        status: build.status,
+        log: build.log ?? null,
+        logTruncated: build.logTruncated,
+        error: build.error ?? null,
+        finishedAt: build.finishedAt?.toISOString() ?? null,
+      };
+    };
+    return {
+      setup: await logOf(session.setupImageTag),
+      build: await logOf(session.buildImageTag),
+    };
   }
 
   async end(sessionId: number, user: JwtPayload): Promise<SandboxSessionDto> {
@@ -192,7 +220,9 @@ export class SandboxSessionsService {
       throw new ConflictException(
         session.status === SandboxSessionStatusEnum.STARTING
           ? 'The shell is still starting'
-          : 'This session has ended',
+          : session.status === SandboxSessionStatusEnum.CHANGING
+            ? 'Wait for the current step to finish'
+            : 'This session has ended',
       );
     }
     return session;
@@ -240,6 +270,12 @@ function toDto(session: SandboxSession): SandboxSessionDto {
     endedAt: session.endedAt ?? null,
     endReason: session.endReason ?? null,
     error: session.error ?? null,
+    stage: session.stage,
+    hasSetupStep: !!session.setupImageTag,
+    hasBuildStep: !!session.buildImageTag,
+    configSnapshot: session.configSnapshot ?? null,
+    graderFileName: session.graderFileName ?? null,
+    lastRunId: session.lastRun?.id ?? null,
     idleMinutes: SANDBOX_IDLE_MINUTES,
     maxMinutes: SANDBOX_MAX_MINUTES,
   };

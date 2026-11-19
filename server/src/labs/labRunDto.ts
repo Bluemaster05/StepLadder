@@ -42,6 +42,7 @@ export function toLabRunDetail(run: LabRun): LabRunDetailDto {
     imageTag: run.imageTag ?? null,
     imageBuildId: run.imageBuild?.id ?? null,
     configSnapshot: run.configSnapshot ?? null,
+    graderFileName: run.graderFileName ?? null,
     checkpoints: CHECKPOINTS.flatMap((c) => {
       const saved = run.checkpoints?.find((r) => r.name === c.name);
       return saved

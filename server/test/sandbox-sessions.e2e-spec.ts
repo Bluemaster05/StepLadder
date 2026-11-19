@@ -44,7 +44,7 @@ describe('Sandbox sessions (e2e)', () => {
           );
         }
         calls.push({ action, sessionId });
-        return Promise.resolve(action === 'run-grader' ? { runId: 99 } : {});
+        return Promise.resolve({});
       },
     );
   });
@@ -198,29 +198,43 @@ describe('Sandbox sessions (e2e)', () => {
     });
   });
 
-  it('runs the grader and resets only once the session is ready', async () => {
+  it('changes steps and resets only once the session is ready', async () => {
     const { labId, sampleId } = await labWithSample();
     const { id } = await start(labId, sampleId, 201);
-    await teacher
-      .post(`/api/sandbox-sessions/${id}/run-grader`)
-      .set('X-CSRF-Token', await csrf(teacher))
-      .expect(409);
+    const stage = async (body: object, status: number) =>
+      teacher
+        .post(`/api/sandbox-sessions/${id}/stage`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send(body)
+        .expect(status);
+    await stage({ stage: 'RUN' }, 409);
 
     await markReady(id);
-    const run = await teacher
-      .post(`/api/sandbox-sessions/${id}/run-grader`)
-      .set('X-CSRF-Token', await csrf(teacher))
-      .expect(201);
-    expect(run.body).toEqual({ runId: 99 });
+    const moved = await stage({ stage: 'RUN' }, 200);
+    expect(moved.body).toMatchObject({
+      id,
+      stage: 'WORKSPACE',
+      hasSetupStep: false,
+      hasBuildStep: false,
+      lastRunId: null,
+    });
+    await stage({ stage: 'BUILD' }, 200);
+    await stage({ stage: 'NOPE' }, 400);
     await teacher
       .post(`/api/sandbox-sessions/${id}/reset`)
       .set('X-CSRF-Token', await csrf(teacher))
       .expect(200);
     expect(calls.map((c) => c.action)).toEqual([
       'start',
-      'run-grader',
+      'stage/RUN',
+      'stage/BUILD',
       'reset',
     ]);
+
+    const logs = await teacher
+      .get(`/api/sandbox-sessions/${id}/image-logs`)
+      .expect(200);
+    expect(logs.body).toEqual({ setup: null, build: null });
   });
 
   it('ends a session, even when the sandbox is down', async () => {
