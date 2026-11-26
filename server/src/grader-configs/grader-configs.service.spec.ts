@@ -512,6 +512,8 @@ describe('GraderConfigsService', () => {
         maxBuildSeconds: 900,
         maxBuildMemoryMb: 2048,
         maxImageMb: 4096,
+        sandboxShellEnabled: true,
+        maxSandboxSessions: 5,
         approvedImages: [...APPROVED_GRADER_IMAGES],
         images: expect.any(Array),
       });

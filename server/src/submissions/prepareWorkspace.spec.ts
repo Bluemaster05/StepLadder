@@ -10,6 +10,7 @@ import {
   CONTAINER_WORKSPACE,
   containerWorkspacePath,
   getJobDir,
+  prepareJobFiles,
   prepareScriptArgs,
   prepareWorkspace,
   type WorkspaceJob,
@@ -265,5 +266,58 @@ describe('prepareWorkspace', () => {
     await expect(
       prepareWorkspace(makeJob({ config: makeConfig({ studentDir: '../x' }) })),
     ).rejects.toThrow('Config path "../x" is outside the workspace');
+  });
+});
+
+describe('prepareJobFiles', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'job-files-'));
+    await fs.writeFile(path.join(dir, 'grader.zip'), 'g');
+    await fs.writeFile(path.join(dir, 'sample.zip'), 's');
+  });
+
+  afterEach(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  it('takes a zip answer straight from its host path', async () => {
+    const files = await prepareJobFiles({
+      jobDir: path.join(dir, 'job'),
+      graderZip: path.join(dir, 'grader.zip'),
+      answer: { kind: 'zip', hostPath: path.join(dir, 'sample.zip') },
+      totalPoints: 5,
+      config: makeConfig(),
+    });
+    expect(files.studentZip).toBe(path.join(dir, 'sample.zip'));
+    expect(files.hasTextAnswer).toBe(false);
+  });
+
+  it('writes a text answer into the job folder', async () => {
+    const files = await prepareJobFiles({
+      jobDir: path.join(dir, 'job'),
+      graderZip: path.join(dir, 'grader.zip'),
+      answer: { kind: 'text', content: 'hello' },
+      totalPoints: 5,
+      config: makeConfig(),
+    });
+    expect(files.hasTextAnswer).toBe(true);
+    expect(await listTree(files.jobDir)).toEqual(['answer.txt', 'input.json']);
+  });
+
+  it('gives the grader no answer for kind none', async () => {
+    const files = await prepareJobFiles({
+      jobDir: path.join(dir, 'job'),
+      graderZip: path.join(dir, 'grader.zip'),
+      answer: { kind: 'none' },
+      totalPoints: 5,
+      config: makeConfig(),
+    });
+    expect(files).toMatchObject({
+      studentZip: null,
+      studentFile: null,
+      hasTextAnswer: false,
+    });
   });
 });

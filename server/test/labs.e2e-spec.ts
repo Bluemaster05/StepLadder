@@ -1,0 +1,647 @@
+import path from 'path';
+import { promises as fs } from 'fs';
+import { createTestApp, type TestApp } from './helpers/app';
+import { csrf, guest, loginAs, type Agent } from './helpers/auth';
+import { seedUser } from './helpers/factories';
+import { Role } from '../src/users/enums/role.enum';
+import { LabRun } from '../src/labs/entities/lab-run.entity';
+import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
+import { LabRunQueueService } from '../src/labs/lab-run-queue.service';
+import {
+  getLabRunDir,
+  getLabSamplesDir,
+} from '../src/common/functions/storagePaths';
+import { gzipSync } from 'zlib';
+import { pack } from 'tar-stream';
+import { checkpointPath } from '../src/labs/checkpoints';
+import { closeLiveOutput, LiveOutputPublisher } from '../src/labs/liveOutput';
+import { getSystemDefaultConfig } from '../src/grader-configs/graderConfigStore';
+
+const GRADER_ZIP = path.join(__dirname, 'testingZips/basic-grader.zip');
+const SAMPLE_ZIP = path.join(__dirname, 'testingZips/submission.zip');
+
+describe('LabsController (e2e)', () => {
+  let t: TestApp;
+  let teacher: Agent;
+  let otherTeacher: Agent;
+  let student: Agent;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    const em = t.orm.em.fork();
+    const [teacherUser, otherUser, studentUser] = await Promise.all([
+      seedUser(em, Role.TEACHER, 'lab.teacher'),
+      seedUser(em, Role.TEACHER, 'lab.other'),
+      seedUser(em, Role.STUDENT, 'lab.student'),
+    ]);
+    teacher = await loginAs(t.app, teacherUser.email);
+    otherTeacher = await loginAs(t.app, otherUser.email);
+    student = await loginAs(t.app, studentUser.email);
+  });
+
+  afterAll(async () => {
+    await closeLiveOutput();
+    await t.close();
+  });
+
+  const createLab = async (agent: Agent, body: object = { name: 'My lab' }) =>
+    (
+      await agent
+        .post('/api/labs')
+        .set('X-CSRF-Token', await csrf(agent))
+        .send(body)
+        .expect(201)
+    ).body as { id: number; settings: Record<string, unknown> };
+
+  const addTextSample = async (labId: number, name = 'Text answer') =>
+    (
+      await teacher
+        .post(`/api/labs/${labId}/samples`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .field('name', name)
+        .field('kind', 'TEXT')
+        .field('textContent', 'print("hi")')
+        .expect(201)
+    ).body as { id: number };
+
+  describe('access', () => {
+    it('is for teachers only (TAs are students with a course role)', async () => {
+      await student.get('/api/labs').expect(403);
+      const anon = await guest(t.app);
+      await anon.get('/api/labs').expect(401);
+    });
+
+    it("hides another teacher's lab", async () => {
+      const lab = await createLab(teacher);
+      await otherTeacher.get(`/api/labs/${lab.id}`).expect(404);
+      await otherTeacher
+        .patch(`/api/labs/${lab.id}`)
+        .set('X-CSRF-Token', await csrf(otherTeacher))
+        .send({ name: 'Mine now' })
+        .expect(404);
+      const list = await otherTeacher.get('/api/labs').expect(200);
+      expect(list.body.map((l: { id: number }) => l.id)).not.toContain(lab.id);
+    });
+  });
+
+  describe('labs', () => {
+    it('starts from the app default config', async () => {
+      const lab = await createLab(teacher, { name: '  Default start  ' });
+      const def = await getSystemDefaultConfig(t.orm.em.fork());
+      const res = await teacher.get(`/api/labs/${lab.id}`).expect(200);
+      expect(res.body).toMatchObject({
+        name: 'Default start',
+        hasGrader: false,
+        totalPoints: 100,
+        sourceConfigId: null,
+        samples: [],
+        settings: { image: def.image, command: def.command },
+      });
+    });
+
+    it('starts from a saved config the teacher owns', async () => {
+      const config = await teacher
+        .post('/api/grader-configs')
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({
+          name: 'Python',
+          image: 'python:3.12-slim-trixie',
+          networkAccess: 'NONE',
+          timeoutSeconds: 60,
+          memoryMb: 256,
+          inputFilePath: 'teachers/assignment.json',
+          outputFilePath: 'out/out.json',
+          studentDir: 'student',
+          graderDir: 'teachers',
+          textAnswerFileName: 'answer.txt',
+          command: 'python3 teachers/grade.py',
+          workingDir: '.',
+          unwrapSingleFolder: true,
+        })
+        .expect(201);
+      const lab = await createLab(teacher, {
+        name: 'From config',
+        fromConfigId: config.body.id,
+      });
+      const res = await teacher.get(`/api/labs/${lab.id}`).expect(200);
+      expect(res.body).toMatchObject({
+        sourceConfigId: config.body.id,
+        sourceConfigName: 'Python',
+        canUpdateSourceConfig: true,
+        settings: { command: 'python3 teachers/grade.py', timeoutSeconds: 60 },
+      });
+      // Another teacher can't start from it
+      await otherTeacher
+        .post('/api/labs')
+        .set('X-CSRF-Token', await csrf(otherTeacher))
+        .send({ name: 'Stolen', fromConfigId: config.body.id })
+        .expect(404);
+    });
+
+    it("lists the teacher's labs with their sample counts", async () => {
+      const lab = await createLab(teacher, { name: 'Counted' });
+      await addTextSample(lab.id, 'One');
+      await addTextSample(lab.id, 'Two');
+      const res = await teacher.get('/api/labs').expect(200);
+      const listed = (res.body as { id: number; sampleCount: number }[]).find(
+        (l) => l.id === lab.id,
+      );
+      expect(listed).toMatchObject({ sampleCount: 2, hasGrader: false });
+    });
+
+    it('changes settings and normalizes paths like a saved config', async () => {
+      const lab = await createLab(teacher);
+      const res = await teacher
+        .patch(`/api/labs/${lab.id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({
+          settings: {
+            command: '  bash teachers/run.sh ',
+            studentDir: './work/',
+          },
+          buildCommand: '  make ',
+          totalPoints: 7,
+        })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        buildCommand: 'make',
+        totalPoints: 7,
+        settings: { command: 'bash teachers/run.sh', studentDir: 'work' },
+      });
+    });
+
+    it('refuses settings a saved config would refuse', async () => {
+      const lab = await createLab(teacher);
+      const res = await teacher
+        .patch(`/api/labs/${lab.id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({
+          settings: { studentDir: '../escape', timeoutSeconds: 999999 },
+        })
+        .expect(400);
+      expect(JSON.stringify(res.body.message)).toContain('Student folder');
+      expect(JSON.stringify(res.body.message)).toContain('Time limit');
+    });
+
+    it('deletes a lab with its sample files', async () => {
+      const lab = await createLab(teacher);
+      await teacher
+        .post(`/api/labs/${lab.id}/samples`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .field('name', 'Zip')
+        .field('kind', 'ZIP')
+        .attach('file', SAMPLE_ZIP)
+        .expect(201);
+      const dir = getLabSamplesDir(lab.id);
+      expect((await fs.readdir(dir)).length).toBe(1);
+      await teacher
+        .delete(`/api/labs/${lab.id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .expect(204);
+      await teacher.get(`/api/labs/${lab.id}`).expect(404);
+      await expect(fs.access(dir)).rejects.toThrow();
+    });
+  });
+
+  describe('grader and samples', () => {
+    it('takes a grader zip and gives it back', async () => {
+      const lab = await createLab(teacher);
+      const res = await teacher
+        .put(`/api/labs/${lab.id}/grader`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .attach('file', GRADER_ZIP)
+        .expect(200);
+      expect(res.body).toMatchObject({
+        hasGrader: true,
+        graderOriginalName: 'basic-grader.zip',
+      });
+      const download = await teacher
+        .get(`/api/labs/${lab.id}/grader`)
+        .buffer(true)
+        .expect(200);
+      expect(download.headers['content-type']).toBe('application/zip');
+    });
+
+    it('refuses a grader that is not a zip', async () => {
+      const lab = await createLab(teacher);
+      await teacher
+        .put(`/api/labs/${lab.id}/grader`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .attach('file', Buffer.from('nope'), 'grader.txt')
+        .expect(400);
+    });
+
+    it('adds zip, file and text samples', async () => {
+      const lab = await createLab(teacher);
+      await teacher
+        .post(`/api/labs/${lab.id}/samples`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .field('name', 'Zip')
+        .field('kind', 'ZIP')
+        .field('expectedScore', '10')
+        .attach('file', SAMPLE_ZIP)
+        .expect(201);
+      await teacher
+        .post(`/api/labs/${lab.id}/samples`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .field('name', 'One file')
+        .field('kind', 'FILE')
+        .attach('file', Buffer.from('x = 1'), '../my script.py')
+        .expect(201);
+      await addTextSample(lab.id);
+
+      const res = await teacher.get(`/api/labs/${lab.id}`).expect(200);
+      expect(res.body.samples).toMatchObject([
+        { name: 'Zip', kind: 'ZIP', expectedScore: 10 },
+        // Kept safe to place in the student folder
+        { name: 'One file', kind: 'FILE', originalName: 'my_script.py' },
+        { name: 'Text answer', kind: 'TEXT', textContent: 'print("hi")' },
+      ]);
+    });
+
+    it('needs a file for a zip sample', async () => {
+      const lab = await createLab(teacher);
+      await teacher
+        .post(`/api/labs/${lab.id}/samples`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .field('name', 'Zip')
+        .field('kind', 'ZIP')
+        .expect(400);
+    });
+
+    it('edits and removes a sample', async () => {
+      const lab = await createLab(teacher);
+      const sample = await addTextSample(lab.id);
+      const res = await teacher
+        .patch(`/api/labs/${lab.id}/samples/${sample.id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ name: 'Renamed', textContent: 'new', expectedScore: 3 })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        name: 'Renamed',
+        textContent: 'new',
+        expectedScore: 3,
+      });
+      await teacher
+        .delete(`/api/labs/${lab.id}/samples/${sample.id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .expect(204);
+      const lab2 = await teacher.get(`/api/labs/${lab.id}`).expect(200);
+      expect(lab2.body.samples).toEqual([]);
+    });
+  });
+
+  describe('runs', () => {
+    it('needs a grader before running', async () => {
+      const lab = await createLab(teacher);
+      await addTextSample(lab.id);
+      await teacher
+        .post(`/api/labs/${lab.id}/runs`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({})
+        .expect(400);
+    });
+
+    it('queues one run per sample on the lab-runs queue', async () => {
+      const lab = await createLab(teacher);
+      await teacher
+        .put(`/api/labs/${lab.id}/grader`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .attach('file', GRADER_ZIP)
+        .expect(200);
+      const a = await addTextSample(lab.id, 'A');
+      await addTextSample(lab.id, 'B');
+
+      const res = await teacher
+        .post(`/api/labs/${lab.id}/runs`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({})
+        .expect(201);
+      expect(res.body.items).toHaveLength(2);
+      expect(res.body.items[0]).toMatchObject({
+        status: GradingStatusEnum.QUEUED,
+        sampleId: a.id,
+      });
+
+      const queue = t.app.get(LabRunQueueService).queue;
+      const jobs = await queue.getJobs(['waiting']);
+      const runIds = jobs.map((job) => job.data.runId);
+      for (const run of res.body.items) expect(runIds).toContain(run.id);
+
+      // The lab shows each sample's latest run
+      const detail = await teacher.get(`/api/labs/${lab.id}`).expect(200);
+      expect(detail.body.samples[0].latestRun.id).toBe(res.body.items[0].id);
+
+      // Only the samples asked for
+      const one = await teacher
+        .post(`/api/labs/${lab.id}/runs`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ sampleIds: [a.id] })
+        .expect(201);
+      expect(one.body.items).toHaveLength(1);
+    });
+
+    it('shows a finished run with what it found', async () => {
+      const lab = await createLab(teacher);
+      await teacher
+        .put(`/api/labs/${lab.id}/grader`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .attach('file', GRADER_ZIP)
+        .expect(200);
+      await addTextSample(lab.id);
+      const queued = await teacher
+        .post(`/api/labs/${lab.id}/runs`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({})
+        .expect(201);
+      const runId: number = queued.body.items[0].id;
+
+      // Stand in for the sandbox process
+      const em = t.orm.em.fork();
+      const run = await em.findOneOrFail(LabRun, runId);
+      const start = new Date(Date.now() - 1500);
+      Object.assign(run, {
+        status: GradingStatusEnum.GRADED,
+        startedAt: start,
+        finishedAt: new Date(start.getTime() + 1500),
+        score: 9,
+        feedbackHtml: '<p>ok</p>',
+        stdout: 'ran',
+        exitCode: 0,
+      });
+      await em.flush();
+
+      const res = await teacher
+        .get(`/api/labs/${lab.id}/runs/${runId}`)
+        .expect(200);
+      expect(res.body).toMatchObject({
+        id: runId,
+        labId: lab.id,
+        sampleName: 'Text answer',
+        status: 'GRADED',
+        score: 9,
+        durationMs: 1500,
+        feedbackHtml: '<p>ok</p>',
+        stdout: 'ran',
+      });
+      await otherTeacher.get(`/api/labs/${lab.id}/runs/${runId}`).expect(404);
+
+      const list = await teacher.get(`/api/labs/${lab.id}/runs`).expect(200);
+      expect(list.body.items[0].id).toBe(runId);
+    });
+  });
+
+  describe('live output', () => {
+    const queuedRun = async () => {
+      const lab = await createLab(teacher);
+      await teacher
+        .put(`/api/labs/${lab.id}/grader`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .attach('file', GRADER_ZIP)
+        .expect(200);
+      const sample = await addTextSample(lab.id);
+      const res = await teacher
+        .post(`/api/labs/${lab.id}/runs`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ sampleIds: [sample.id] })
+        .expect(201);
+      const items = (res.body as { items: { id: number }[] }).items;
+      return { labId: lab.id, runId: items[0].id };
+    };
+
+    it("replays a run's output, then says it's done", async () => {
+      const { labId, runId } = await queuedRun();
+      const publisher = new LiveOutputPublisher(runId);
+      publisher.push('stdout', Buffer.from('Running test 1\n'));
+      await publisher.finish();
+      await t.orm.em
+        .fork()
+        .nativeUpdate(
+          LabRun,
+          { id: runId },
+          { status: GradingStatusEnum.GRADED },
+        );
+
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/output/stream`)
+        .expect(200)
+        .expect('Content-Type', /text\/event-stream/);
+      expect(res.text).toBe(
+        'data: {"type":"output","stream":"stdout","text":"Running test 1\\n"}\n\n' +
+          'data: {"type":"done"}\n\n',
+      );
+    });
+
+    it('is done at once for a finished run with nothing streamed', async () => {
+      const { labId, runId } = await queuedRun();
+      await t.orm.em
+        .fork()
+        .nativeUpdate(
+          LabRun,
+          { id: runId },
+          { status: GradingStatusEnum.ERROR },
+        );
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/output/stream`)
+        .expect(200);
+      expect(res.text).toBe('data: {"type":"done"}\n\n');
+    });
+
+    it("hides another teacher's run", async () => {
+      const { labId, runId } = await queuedRun();
+      await otherTeacher
+        .get(`/api/labs/${labId}/runs/${runId}/output/stream`)
+        .expect(404);
+    });
+  });
+
+  describe('checkpoints', () => {
+    const tarGz = async (files: Record<string, string>) => {
+      const p = pack();
+      const chunks: Buffer[] = [];
+      p.on('data', (c: unknown) => {
+        if (Buffer.isBuffer(c)) chunks.push(c);
+      });
+      const done = new Promise<void>((resolve) => p.on('end', () => resolve()));
+      for (const [name, body] of Object.entries(files)) {
+        p.entry({ name: `./${name}` }, body);
+      }
+      p.finalize();
+      await done;
+      return gzipSync(Buffer.concat(chunks));
+    };
+
+    let labId: number;
+    let runId: number;
+
+    beforeAll(async () => {
+      const lab = await createLab(teacher, { name: 'Checkpoints' });
+      labId = lab.id;
+      await teacher
+        .put(`/api/labs/${labId}/grader`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .attach('file', GRADER_ZIP)
+        .expect(200);
+      await addTextSample(labId);
+      const queued = await teacher
+        .post(`/api/labs/${labId}/runs`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({})
+        .expect(201);
+      runId = queued.body.items[0].id;
+
+      // Stand in for the sandbox process, which saves these during a run
+      await fs.mkdir(getLabRunDir(runId), { recursive: true });
+      await fs.writeFile(
+        checkpointPath(runId, 'before'),
+        await tarGz({ 'student/a.py': 'x = 1\n', 'teachers/run.sh': 'go' }),
+      );
+      await fs.writeFile(
+        checkpointPath(runId, 'after'),
+        await tarGz({
+          'student/a.py': 'x = 2\n',
+          'teachers/run.sh': 'go',
+          'out/out.json': '{}',
+        }),
+      );
+      const em = t.orm.em.fork();
+      const run = await em.findOneOrFail(LabRun, runId);
+      run.status = GradingStatusEnum.GRADED;
+      run.checkpoints = [
+        { name: 'before', bytes: 100, truncated: false },
+        { name: 'after', bytes: 120, truncated: false },
+      ];
+      await em.flush();
+    });
+
+    it('lists the checkpoints on the run', async () => {
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}`)
+        .expect(200);
+      expect(res.body.checkpoints).toEqual([
+        {
+          name: 'before',
+          label: 'Before the grader ran',
+          bytes: 100,
+          truncated: false,
+        },
+        {
+          name: 'after',
+          label: 'After the grader ran',
+          bytes: 120,
+          truncated: false,
+        },
+      ]);
+    });
+
+    it("lists a checkpoint's files", async () => {
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/after/tree`)
+        .expect(200);
+      expect(res.body.incomplete).toBe(false);
+      expect(res.body.entries.map((e: { path: string }) => e.path)).toEqual([
+        'out/out.json',
+        'student/a.py',
+        'teachers/run.sh',
+      ]);
+    });
+
+    it('shows one file', async () => {
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/before/file`)
+        .query({ path: 'student/a.py' })
+        .expect(200);
+      expect(res.body).toMatchObject({ content: 'x = 1\n', binary: false });
+      await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/before/file`)
+        .query({ path: 'nope' })
+        .expect(404);
+    });
+
+    it('lists what the grader changed, and diffs a file', async () => {
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoint-diff`)
+        .expect(200);
+      expect(res.body.changes).toEqual([
+        { path: 'out/out.json', type: 'file', change: 'added' },
+        { path: 'student/a.py', type: 'file', change: 'changed' },
+      ]);
+      const file = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoint-diff/file`)
+        .query({ path: 'student/a.py' })
+        .expect(200);
+      expect(file.body.patch).toContain('+x = 2');
+    });
+
+    it('downloads a checkpoint', async () => {
+      const res = await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/before/download`)
+        .buffer(true)
+        .expect(200);
+      expect(res.headers['content-type']).toBe('application/gzip');
+    });
+
+    it('404s for an unknown checkpoint or another teacher', async () => {
+      await teacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/middle/tree`)
+        .expect(404);
+      await otherTeacher
+        .get(`/api/labs/${labId}/runs/${runId}/checkpoints/before/tree`)
+        .expect(404);
+    });
+  });
+
+  describe('save as config', () => {
+    it('saves the settings as a new config the lab then points at', async () => {
+      const lab = await createLab(teacher);
+      await teacher
+        .patch(`/api/labs/${lab.id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ settings: { command: 'bash teachers/check.sh' } })
+        .expect(200);
+      const saved = await teacher
+        .post(`/api/labs/${lab.id}/save-config`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ mode: 'new', name: 'From the playground' })
+        .expect(201);
+      const config = await teacher
+        .get(`/api/grader-configs/${saved.body.configId}`)
+        .expect(200);
+      expect(config.body).toMatchObject({
+        name: 'From the playground',
+        command: 'bash teachers/check.sh',
+      });
+
+      // Later changes can go back onto it
+      await teacher
+        .patch(`/api/labs/${lab.id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ settings: { timeoutSeconds: 42 } })
+        .expect(200);
+      await teacher
+        .post(`/api/labs/${lab.id}/save-config`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ mode: 'update' })
+        .expect(201);
+      const updated = await teacher
+        .get(`/api/grader-configs/${saved.body.configId}`)
+        .expect(200);
+      expect(updated.body.timeoutSeconds).toBe(42);
+    });
+
+    it('cannot overwrite the app default', async () => {
+      const def = await getSystemDefaultConfig(t.orm.em.fork());
+      const lab = await createLab(teacher, {
+        name: 'From default',
+        fromConfigId: def.id,
+      });
+      const res = await teacher.get(`/api/labs/${lab.id}`).expect(200);
+      expect(res.body.canUpdateSourceConfig).toBe(false);
+      await teacher
+        .post(`/api/labs/${lab.id}/save-config`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ mode: 'update' })
+        .expect(403);
+    });
+  });
+});

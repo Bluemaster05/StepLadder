@@ -103,42 +103,87 @@ export function prepareScriptArgs(
   };
 }
 
+/** A student answer, as host paths or text. */
+export type StudentAnswer =
+  | { kind: 'zip'; hostPath: string }
+  | { kind: 'file'; hostPath: string; name: string }
+  | { kind: 'text'; content: string }
+  | { kind: 'none' };
+
+export interface JobFilesInput {
+  /** A folder of this run's own; emptied first. */
+  jobDir: string;
+  /** The grader zip on this machine. */
+  graderZip: string;
+  answer: StudentAnswer;
+  totalPoints: number;
+  config: ResolvedGraderConfig;
+}
+
 /**
  * Writes the grader's input JSON (and a text answer) to the job folder and finds the zips.
  * Nothing is unzipped here: that happens inside the container, where a zip bomb can only
  * use up the container's own capped space.
  */
 export async function prepareWorkspace(job: WorkspaceJob): Promise<JobFiles> {
-  const { config } = job;
-  const jobDir = getJobDir(job.submissionId);
-  await fs.rm(jobDir, { recursive: true, force: true });
-  await fs.mkdir(jobDir, { recursive: true });
-
   // basename: stored file names are server-generated, never paths
   const graderZip = path.join(
     getGradingFilesDir(),
     path.basename(job.graderFileName),
   );
+  let answer: StudentAnswer;
+  if (job.type === SubmissionTypeEnum.FileUpload) {
+    answer = {
+      kind: 'zip',
+      hostPath: path.join(getSubmissionsDir(), path.basename(job.content)),
+    };
+  } else if (job.type === SubmissionTypeEnum.File) {
+    answer = {
+      kind: 'file',
+      hostPath: path.join(getSubmissionsDir(), path.basename(job.content)),
+      name: originalSubmissionFileName(job.content),
+    };
+  } else if (
+    job.type === SubmissionTypeEnum.PlainText ||
+    job.type === SubmissionTypeEnum.RichText
+  ) {
+    answer = { kind: 'text', content: job.content };
+  } else {
+    answer = { kind: 'none' };
+  }
+  return prepareJobFiles({
+    jobDir: getJobDir(job.submissionId),
+    graderZip,
+    answer,
+    totalPoints: job.totalPoints,
+    config: job.config,
+  });
+}
+
+/** prepareWorkspace for an answer given as host paths, e.g. a playground sample. */
+export async function prepareJobFiles(job: JobFilesInput): Promise<JobFiles> {
+  const { config, jobDir, answer } = job;
+  await fs.rm(jobDir, { recursive: true, force: true });
+  await fs.mkdir(jobDir, { recursive: true });
+
+  const graderZip = job.graderZip;
   await fs.access(graderZip);
 
   let studentZip: string | null = null;
-  if (job.type === SubmissionTypeEnum.FileUpload) {
-    studentZip = path.join(getSubmissionsDir(), path.basename(job.content));
-    await fs.access(studentZip);
-  }
-
   let studentFile: JobFiles['studentFile'] = null;
-  if (job.type === SubmissionTypeEnum.File) {
-    const hostPath = path.join(getSubmissionsDir(), path.basename(job.content));
-    await fs.access(hostPath);
-    studentFile = { hostPath, name: originalSubmissionFileName(job.content) };
-  }
-
-  const hasTextAnswer =
-    job.type === SubmissionTypeEnum.PlainText ||
-    job.type === SubmissionTypeEnum.RichText;
-  if (hasTextAnswer) {
-    await fs.writeFile(path.join(jobDir, TEXT_ANSWER_FILE_NAME), job.content);
+  let hasTextAnswer = false;
+  if (answer.kind === 'zip') {
+    studentZip = answer.hostPath;
+    await fs.access(studentZip);
+  } else if (answer.kind === 'file') {
+    await fs.access(answer.hostPath);
+    studentFile = { hostPath: answer.hostPath, name: answer.name };
+  } else if (answer.kind === 'text') {
+    hasTextAnswer = true;
+    await fs.writeFile(
+      path.join(jobDir, TEXT_ANSWER_FILE_NAME),
+      answer.content,
+    );
   }
 
   const input = {

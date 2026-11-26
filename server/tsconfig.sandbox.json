@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "outDir": "./dist-sandbox"
+  },
+  // Its own output too, or a watch-mode recompile reads it back in as input (TS5055)
+  "exclude": ["node_modules", "test", "dist", "dist-worker", "dist-sandbox", "**/*spec.ts"]
+}

@@ -24,6 +24,7 @@ import { CourseAccessService } from './auth/course-access.service';
 import { LoggingModule } from './logging/logging.module';
 import { RequestLoggingMiddleware } from './logging/requestLogging.middleware';
 import { JobsModule } from './jobs/jobs.module';
+import { LabsModule } from './labs/labs.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { JobsModule } from './jobs/jobs.module';
     AuthModule,
     LoggingModule,
     JobsModule,
+    LabsModule,
   ],
   controllers: [AppController],
   providers: [

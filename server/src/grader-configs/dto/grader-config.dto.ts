@@ -290,6 +290,12 @@ export class GraderLimitsDto {
   @ApiProperty({ description: 'Largest image a build may produce, in MB' })
   maxImageMb!: number;
 
+  @ApiProperty({ description: 'Teachers may open playground shells' })
+  sandboxShellEnabled!: boolean;
+
+  @ApiProperty({ description: 'Playground shell sessions open at once' })
+  maxSandboxSessions!: number;
+
   @ApiProperty({ type: [String] })
   approvedImages!: string[];
 
@@ -347,6 +353,19 @@ export class UpdateGraderLimitsDto {
   @Max(262144)
   @IsOptional()
   maxImageMb?: number;
+
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  sandboxShellEnabled?: boolean;
+
+  @ApiPropertyOptional({ example: 5, minimum: 0, maximum: 100 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  @IsOptional()
+  maxSandboxSessions?: number;
 }
 
 export const GRADER_CONFIG_EXPORT_FORMAT = 'stepladder-grader-config';

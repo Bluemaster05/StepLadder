@@ -1,0 +1,275 @@
+'use client';
+
+import { useCallback, useMemo, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
+import {
+  LabConfigView,
+  LabRunnerView,
+  LabSamplesPanel,
+  LabShellPanel,
+  LabView,
+  SettingsStatus,
+  Snackbar,
+  compareSettings,
+  isLabRunActive,
+  isLabViewTab,
+  labRunHref,
+  labTabHref,
+  type LabDto,
+  type LabViewTab,
+} from '@/app/components/playground';
+import { useLab } from '@/lib/hooks/useLab';
+import { useLabShell } from '@/lib/hooks/useLabShell';
+import { useLabRunner } from '@/lib/hooks/useLabRunner';
+import { useRunDetail } from '@/lib/hooks/useRunDetail';
+import { AddLabSampleModalContainer } from './AddLabSampleModalContainer';
+import { RunDetailContainer } from './RunDetailContainer';
+
+export default function TeacherLabPage() {
+  const params = useParams();
+  const labId = Number(params?.labId);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const tab: LabViewTab = isLabViewTab(tabParam) ? tabParam : 'config';
+  const runParam = Number(searchParams.get('run'));
+  const urlRunId = Number.isInteger(runParam) && runParam > 0 ? runParam : null;
+
+  const go = useCallback(
+    (nextTab: LabViewTab, runId: number | null) => router.replace(labTabHref(labId, nextTab, runId), { scroll: false }),
+    [router, labId]
+  );
+
+  // The lab as last saved here, to tell an open shell it's on older settings
+  const [savedLab, setSavedLab] = useState<LabDto | null>(null);
+  const [dismissedSave, setDismissedSave] = useState<string | null>(null);
+  const lab = useLab(labId, setSavedLab);
+  const samples = useMemo(() => lab.lab?.samples ?? [], [lab.lab]);
+  const sampleIds = useMemo(() => samples.map((s) => s.id), [samples]);
+
+  const { reload } = lab;
+  const onShellRun = useCallback(() => void reload(), [reload]);
+  const shell = useLabShell(labId, sampleIds, onShellRun);
+  const shellRun = useRunDetail(labId, shell.session?.lastRunId ?? null);
+
+  const setUrlRunId = useCallback((runId: number | null) => go('runner', runId), [go]);
+  const runner = useLabRunner(labId, samples, urlRunId, setUrlRunId, lab.onRun);
+
+  const current = lab.lab?.activeConfig ?? null;
+  const currentGrader = lab.lab?.graderFileName ?? null;
+  const shellComparison = shell.session
+    ? compareSettings(shell.session.configSnapshot, shell.session.graderFileName, current, currentGrader)
+    : null;
+  const runComparison = runner.detail.run
+    ? compareSettings(runner.detail.run.configSnapshot, runner.detail.run.graderFileName, current, currentGrader)
+    : null;
+
+  // After a save that changes what an open shell runs with
+  const savedComparison =
+    savedLab && shell.isOpen && shell.session
+      ? compareSettings(
+          shell.session.configSnapshot,
+          shell.session.graderFileName,
+          savedLab.activeConfig,
+          savedLab.graderFileName
+        )
+      : null;
+  const showSnackbar = !!savedComparison?.changed && dismissedSave !== savedLab?.updatedAt;
+
+  const restartButton = (
+    <button
+      type="button"
+      className={`${configStyles.button} ${configStyles.buttonPrimary}`}
+      onClick={shell.onRestartOnLatest}
+      disabled={shell.busy !== null}
+    >
+      {shell.busy === 'restart' ? 'Restarting...' : 'Restart on latest'}
+    </button>
+  );
+  const runAgain = (label: string) =>
+    runner.detail.run && (
+      <button
+        type="button"
+        className={`${configStyles.button} ${configStyles.buttonPrimary}`}
+        onClick={() => runner.detail.run && runner.onRun([runner.detail.run.sampleId])}
+        disabled={lab.starting || lab.saving || isLabRunActive(runner.detail.run) || !lab.lab?.hasGrader}
+        title="Run this sample again with the lab's current settings"
+      >
+        {lab.starting ? 'Starting...' : label}
+      </button>
+    );
+
+  return (
+    <LabView
+      lab={lab.lab}
+      loading={lab.loading}
+      loadError={lab.loadError}
+      tab={tab}
+      onTabChange={(next) => go(next, next === 'runner' ? urlRunId : null)}
+      configDirty={lab.isDirty}
+      shellOpen={shell.isOpen}
+      runnerActive={samples.some((s) => isLabRunActive(s.latestRun))}
+      config={
+        lab.lab &&
+        lab.draft && (
+          <LabConfigView
+            lab={lab.lab}
+            limits={lab.limits}
+            draft={lab.draft}
+            onConfigChange={lab.onConfigChange}
+            onBuildCommandChange={lab.onBuildCommandChange}
+            onPointsChange={lab.onPointsChange}
+            activeTab={lab.activeTab}
+            onTabChange={lab.onTabChange}
+            isDirty={lab.isDirty}
+            saving={lab.saving}
+            saveErrors={lab.saveErrors}
+            onSave={lab.onSave}
+            onDiscard={lab.onDiscard}
+            onUploadGrader={lab.onUploadGrader}
+            uploadingGrader={lab.uploadingGrader}
+            graderError={lab.graderError}
+            graderUrl={lab.graderUrl}
+            onSaveAsConfig={lab.onSaveAsConfig}
+            onUpdateSourceConfig={lab.onUpdateSourceConfig}
+            savingConfig={lab.savingConfig}
+            configMessage={lab.configMessage}
+            savedConfigHref={lab.savedConfigHref}
+          />
+        )
+      }
+      shell={
+        lab.lab && (
+          <LabShellPanel
+            shellEnabled={shell.shellEnabled}
+            hasGrader={lab.lab.hasGrader}
+            samples={samples}
+            selectedSampleId={shell.selectedSampleId}
+            onSelectSample={shell.onSelectSample}
+            startStage={shell.startStage}
+            onSelectStartStage={shell.onSelectStartStage}
+            labSteps={{ setup: !!current?.setupCommand, build: !!current?.buildCommand }}
+            session={shell.session}
+            now={shell.now}
+            busy={shell.busy}
+            error={shell.error}
+            settingsStatus={
+              shell.isOpen && (
+                <SettingsStatus comparison={shellComparison} subject="This shell" action={restartButton} />
+              )
+            }
+            imageLogs={shell.imageLogs}
+            onLoadImageLogs={shell.onLoadImageLogs}
+            lastRun={shellRun.run}
+            runDetails={
+              shellRun.run && (
+                <RunDetailContainer
+                  key={shellRun.run.id}
+                  labId={labId}
+                  run={shellRun.run}
+                  liveOutput={shellRun.liveOutput}
+                  totalPoints={lab.lab.totalPoints}
+                  expectedScore={samples.find((s) => s.id === shellRun.run?.sampleId)?.expectedScore ?? null}
+                  actions={
+                    <a
+                      href={labRunHref(labId, shellRun.run.id)}
+                      className={configStyles.button}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (shellRun.run) go('runner', shellRun.run.id);
+                      }}
+                    >
+                      Open in Runner
+                    </a>
+                  }
+                />
+              )
+            }
+            terminals={shell.terminals}
+            activeTerminal={shell.activeTerminal}
+            onSelectTerminal={shell.onSelectTerminal}
+            onNewTerminal={shell.onNewTerminal}
+            onCloseTerminal={shell.onCloseTerminal}
+            onStart={shell.onStart}
+            onChangeStage={shell.onChangeStage}
+            onReset={shell.onReset}
+            onEnd={shell.onEnd}
+          />
+        )
+      }
+      runner={
+        lab.lab && (
+          <LabRunnerView
+            runError={lab.runError}
+            samplesPanel={
+              <LabSamplesPanel
+                samples={samples}
+                totalPoints={lab.lab.totalPoints}
+                hasGrader={lab.lab.hasGrader}
+                runHref={(runId) => labRunHref(labId, runId)}
+                onRun={runner.onRun}
+                starting={lab.starting || lab.saving}
+                onAddSample={lab.onOpenAddSample}
+                onDeleteSample={lab.onDeleteSample}
+                busySampleId={lab.busySampleId}
+                selectedSampleId={runner.sampleId}
+                onSelectSample={runner.onSelectSample}
+              />
+            }
+            sampleName={runner.sample?.name ?? null}
+            runs={runner.runs}
+            selectedRunId={runner.runId}
+            onSelectRun={runner.onSelectRun}
+            detailLoading={runner.detail.loading}
+            detailError={runner.detail.error}
+            detail={
+              runner.detail.run && (
+                <RunDetailContainer
+                  key={runner.detail.run.id}
+                  labId={labId}
+                  run={runner.detail.run}
+                  liveOutput={runner.detail.liveOutput}
+                  totalPoints={lab.lab.totalPoints}
+                  expectedScore={runner.sample?.expectedScore ?? null}
+                  settingsStatus={
+                    <SettingsStatus
+                      comparison={runComparison}
+                      subject="This run"
+                      action={runAgain('Run again on latest')}
+                    />
+                  }
+                  actions={runAgain('Run again')}
+                />
+              )
+            }
+          />
+        )
+      }
+      snackbar={
+        showSnackbar && (
+          <Snackbar
+            message="Settings saved. Your open shell still runs with the settings it started with."
+            action={{
+              label: shell.busy === 'restart' ? 'Restarting...' : 'Restart shell',
+              onClick: shell.onRestartOnLatest,
+              disabled: shell.busy !== null,
+            }}
+            onDismiss={() => setDismissedSave(savedLab?.updatedAt ?? null)}
+          />
+        )
+      }
+      addSampleModal={
+        <AddLabSampleModalContainer
+          labId={labId}
+          isOpen={lab.isAddSampleOpen}
+          onClose={lab.onCloseAddSample}
+          onAdded={() => {
+            lab.onCloseAddSample();
+            void lab.reload();
+          }}
+        />
+      }
+    />
+  );
+}

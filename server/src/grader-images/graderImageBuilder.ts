@@ -52,6 +52,17 @@ export interface RunImageChoice extends RunImage {
   build: GraderImageBuild | null;
 }
 
+/** The images under a run, from the bottom up; null for a layer the config doesn't use. */
+export interface LayerImages {
+  platformTag: string;
+  /** After the setup command. */
+  setupTag: string | null;
+  /** After the grader zip was unpacked and the build command run. */
+  graderTag: string | null;
+  /** The image runs use (the top layer). */
+  runImage: RunImage;
+}
+
 /** Keeps the start of a build's output, up to a limit. */
 class BuildLog {
   private text = '';
@@ -248,6 +259,59 @@ export class GraderImageBuilder {
       tag: ready.tag,
       graderBaked: ready.kind === GraderImageKindEnum.GRADER,
       build: ready,
+    };
+  }
+
+  /**
+   * Every image a run stands on, each built if missing: the platform image, then the setup
+   * and grader layers when the config has those commands. The playground shell starts a
+   * container from any of them to show the image as that step left it.
+   */
+  async layerImages(
+    em: EntityManager,
+    config: ResolvedGraderConfig,
+    graderFileName: string,
+  ): Promise<LayerImages> {
+    const plan = await this.planForRun(config, graderFileName);
+    // Checked in planForRun too; repeated here to narrow the type
+    if (!isApprovedGraderImage(config.image)) {
+      throw unapprovedImage(config.image);
+    }
+    const platform = platformImageFor(config.image);
+    await ensurePlatformImage(getDocker(), platform);
+    const rows = await this.rowsFor(em, plan, graderFileName);
+    const ready: GraderImageBuild[] = [];
+    for (const row of rows) {
+      try {
+        ready.push(await this.ensure(em, row, false));
+      } catch (err) {
+        if (err instanceof GraderImageFailedError) {
+          throw new GradingError(
+            err.build.retryable
+              ? "The image couldn't be built because of a problem on the server. Try again in a few minutes."
+              : err.build.kind === GraderImageKindEnum.SETUP
+                ? 'The setup command failed when its image was built. Its log says why.'
+                : 'The build command failed when its image was built. Its log says why.',
+            { cause: new Error(err.build.error ?? 'Build failed') },
+          );
+        }
+        throw err;
+      }
+    }
+    const now = new Date();
+    for (const row of ready) row.lastUsedAt = now;
+    await em.flush();
+    const setup =
+      ready.find((row) => row.kind === GraderImageKindEnum.SETUP) ?? null;
+    const grader =
+      ready.find((row) => row.kind === GraderImageKindEnum.GRADER) ?? null;
+    return {
+      platformTag: platform.tag,
+      setupTag: setup?.tag ?? null,
+      graderTag: grader?.tag ?? null,
+      runImage: grader
+        ? { tag: grader.tag, graderBaked: true }
+        : { tag: setup?.tag ?? platform.tag, graderBaked: false },
     };
   }
 
