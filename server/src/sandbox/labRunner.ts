@@ -11,12 +11,14 @@ import {
   resolveGraderConfig,
   type ResolvedGraderConfig,
 } from '../grader-configs/graderConfigStore';
-import type { Lab } from '../labs/entities/lab.entity';
+import { Lab } from '../labs/entities/lab.entity';
+import { SandboxSession } from '../labs/entities/sandbox-session.entity';
+import { SandboxSessionStatusEnum } from '../labs/enums/sandboxSession.enum';
 import type { LabSample } from '../labs/entities/lab-sample.entity';
 import { LabSampleKindEnum } from '../labs/enums/labSampleKind.enum';
 import type { StudentAnswer } from '../submissions/prepareWorkspace';
 import { promises as fs } from 'fs';
-import type { LabRun } from '../labs/entities/lab-run.entity';
+import { LabRun } from '../labs/entities/lab-run.entity';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { toGradingErrorReason } from '../submissions/gradingError';
 import {
@@ -68,6 +70,32 @@ export function sampleAnswer(sample: LabSample, labId: number): StudentAnswer {
 
 export function labGraderZip(graderFileName: string): string {
   return path.join(getGradingFilesDir(), path.basename(graderFileName));
+}
+
+/**
+ * Delete a lab grader zip once nothing needs it: no lab has it, no run is using it, and no
+ * open shell session was started with it (image builds read it from the grading folder).
+ * Called whenever one of those lets go of it, so a replaced zip goes with the last user.
+ */
+export async function removeLabGraderIfUnused(
+  em: EntityManager,
+  graderFileName: string | null | undefined,
+): Promise<void> {
+  if (!graderFileName) return;
+  const fork = em.fork();
+  const [labs, runs, sessions] = await Promise.all([
+    fork.count(Lab, { graderFileName }),
+    fork.count(LabRun, {
+      graderFileName,
+      status: GradingStatusEnum.RUNNING,
+    }),
+    fork.count(SandboxSession, {
+      graderFileName,
+      status: { $ne: SandboxSessionStatusEnum.ENDED },
+    }),
+  ]);
+  if (labs + runs + sessions > 0) return;
+  await fs.rm(labGraderZip(graderFileName), { force: true });
 }
 
 /** A temp folder of the run's own for the grader's input files. */

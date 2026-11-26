@@ -195,13 +195,9 @@ export class LabsController {
   runs(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseIntPipe) id: number,
-    @Query('sampleId') sampleId?: string,
+    @Query('sampleId', new ParseIntPipe({ optional: true })) sampleId?: number,
   ) {
-    return this.labs.runs(
-      id,
-      user,
-      sampleId === undefined ? undefined : Number(sampleId),
-    );
+    return this.labs.runs(id, user, sampleId);
   }
 
   @Get(':id/runs/:runId')

@@ -39,6 +39,13 @@ describe('reapReason', () => {
   it("doesn't judge a starting session's container", () => {
     expect(reapReason(session(1, 0), now, null)).toBeNull();
   });
+
+  it('leaves a session building its images past the idle limit, up to the age limit', () => {
+    expect(reapReason(session(30, 30), now, null)).toBeNull();
+    expect(reapReason(session(SANDBOX_MAX_MINUTES, 30), now, null)).toBe(
+      SandboxSessionEndReasonEnum.MAX_AGE,
+    );
+  });
 });
 
 describe('parseControl', () => {

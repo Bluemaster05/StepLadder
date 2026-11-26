@@ -79,13 +79,13 @@ export const MAX_ACTIVITY_LOG_MB = 64;
 // The gzipped copy kept in storage
 export const MAX_SAVED_ACTIVITY_LOG_BYTES = 20 * 1024 * 1024;
 
-/** Collects a stream's output, keeping only the first `limit` bytes. */
 /** Receives a running command's output, chunk by chunk. */
 export type OutputListener = (
   stream: 'stdout' | 'stderr',
   chunk: Buffer,
 ) => void;
 
+/** Collects a stream's output, keeping only the first `limit` bytes. */
 export class CappedOutput extends Writable {
   private readonly chunks: Buffer[] = [];
   private size = 0;
@@ -446,6 +446,25 @@ export class GradingContainer {
       });
     }
     await this.prepare();
+  }
+
+  /** Delete workspace files if they exist, as the grader user (the workspace is sticky). */
+  async removeFiles(relatives: string[]): Promise<void> {
+    if (relatives.length === 0) return;
+    const stderr = new CappedOutput(4 * 1024);
+    const { exitCode } = await this.exec(
+      ['rm', '-f', '--', ...relatives.map(containerWorkspacePath)],
+      new CappedOutput(4 * 1024),
+      stderr,
+      30,
+      '/',
+      `${GRADER_UID}:${GRADER_GID}`,
+    );
+    if (exitCode !== 0) {
+      throw new GradingError('Could not clear the last run’s files', {
+        cause: new Error(stderr.text()),
+      });
+    }
   }
 
   /**

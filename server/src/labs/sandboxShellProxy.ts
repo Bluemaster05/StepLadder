@@ -86,6 +86,10 @@ export class SandboxShellProxy implements OnApplicationBootstrap {
     sessionId: number,
     params: URLSearchParams,
   ) {
+    // Node drops its own socket error listener before 'upgrade', so a browser that hangs up
+    // while we check who it is would otherwise crash the process
+    const onSocketError = () => socket.destroy();
+    socket.on('error', onSocketError);
     const refuse = (status: string) => {
       socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
     };
@@ -106,6 +110,9 @@ export class SandboxShellProxy implements OnApplicationBootstrap {
 
     const cols = Number(params.get('cols')) || 80;
     const rows = Number(params.get('rows')) || 24;
+    if (socket.destroyed) return;
+    // handleUpgrade adds its own error listener
+    socket.off('error', onSocketError);
     this.sockets.handleUpgrade(req, socket, head, (browser) =>
       this.pipe(browser, this.sandbox.shellUrl(sessionId, userId, cols, rows)),
     );

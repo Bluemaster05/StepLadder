@@ -56,7 +56,10 @@ import {
   UpdateLabSampleDto,
 } from './dto/lab.dto';
 import { toLabRunDetail, toLabRunSummary } from './labRunDto';
-import { resolveLabConfig } from '../sandbox/labRunner';
+import {
+  removeLabGraderIfUnused,
+  resolveLabConfig,
+} from '../sandbox/labRunner';
 import {
   checkpointExists,
   checkpointPath,
@@ -220,9 +223,10 @@ export class LabsService {
     lab.graderOriginalName = path.basename(file.originalname);
     lab.updatedAt = new Date();
     await this.em.flush();
-    if (previous) {
-      await this.removeFiles([path.join(dir, path.basename(previous))]);
-    }
+    // A run or shell still using the old zip deletes it when it finishes
+    await removeLabGraderIfUnused(this.em, previous).catch((err: unknown) =>
+      this.logger.error(`Failed to delete grader ${previous}`, stackOf(err)),
+    );
     return this.toDto(lab, user);
   }
 
@@ -580,16 +584,15 @@ export class LabsService {
 
   /** Each sample's newest run. */
   private async latestRuns(labId: number): Promise<Map<number, LabRun>> {
-    const runs = await this.em.find(
-      LabRun,
-      { lab: labId },
-      { orderBy: { queuedAt: 'desc', id: 'desc' }, limit: 500 },
+    // The newest run of each sample, however many runs the lab holds
+    const rows = await this.em.execute<{ id: number }[]>(
+      'select distinct on (sample_id) id from lab_run where lab_id = ? order by sample_id, queued_at desc, id desc',
+      [labId],
     );
-    const latest = new Map<number, LabRun>();
-    for (const run of runs) {
-      if (!latest.has(run.sample.id)) latest.set(run.sample.id, run);
-    }
-    return latest;
+    const runs = rows.length
+      ? await this.em.find(LabRun, { id: { $in: rows.map((row) => row.id) } })
+      : [];
+    return new Map(runs.map((run) => [run.sample.id, run]));
   }
 
   private toSampleDto(sample: LabSample, latest: LabRun | null): LabSampleDto {

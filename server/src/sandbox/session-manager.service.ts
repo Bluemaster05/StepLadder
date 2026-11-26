@@ -51,6 +51,7 @@ import {
   finishLabRun,
   labActivityLog,
   labGraderZip,
+  removeLabGraderIfUnused,
   resolveLabConfig,
   sampleAnswer,
   saveLabCheckpoint,
@@ -93,7 +94,11 @@ async function cleanupSessionFiles(jobDir: string, graderCopy: string) {
   await fs.rm(graderCopy, { force: true }).catch(() => undefined);
 }
 
-/** Why the reaper should end a session now, or null to leave it. */
+/**
+ * Why the reaper should end a session now, or null to leave it. `containerRunning` is null
+ * while the session is starting or changing steps: image builds can take longer than the
+ * idle limit with nobody typing, so only the age limit applies then.
+ */
 export function reapReason(
   session: Pick<SandboxSession, 'startedAt' | 'lastActivityAt'>,
   now: number,
@@ -106,8 +111,8 @@ export function reapReason(
     return SandboxSessionEndReasonEnum.MAX_AGE;
   }
   if (
-    now - session.lastActivityAt.getTime() >=
-    SANDBOX_IDLE_MINUTES * MINUTE_MS
+    containerRunning !== null &&
+    now - session.lastActivityAt.getTime() >= SANDBOX_IDLE_MINUTES * MINUTE_MS
   ) {
     return SandboxSessionEndReasonEnum.IDLE;
   }
@@ -188,12 +193,15 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     const jobDir = path.join(os.tmpdir(), `lab-session-${sessionId}`);
     // Its own copy, so replacing the lab's grader doesn't pull it out from under the session
     const graderCopy = `${jobDir}-grader.zip`;
+    // The zip recorded when the session was created, which the API keeps until the session
+    // ends, even if the lab's grader is replaced meanwhile
+    const graderFileName = session.graderFileName ?? lab.graderFileName;
     try {
-      if (!lab.graderFileName) {
+      if (!graderFileName) {
         throw new GradingError('Upload a grader zip before opening a shell');
       }
       const config = await resolveLabConfig(em, lab);
-      await fs.copyFile(labGraderZip(lab.graderFileName), graderCopy);
+      await fs.copyFile(labGraderZip(graderFileName), graderCopy);
       const files = await prepareJobFiles({
         jobDir,
         graderZip: graderCopy,
@@ -204,10 +212,10 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       const layers = await this.imageBuilder.layerImages(
         em,
         config,
-        lab.graderFileName,
+        graderFileName,
       );
       session.configSnapshot = config;
-      session.graderFileName = lab.graderFileName;
+      session.graderFileName = graderFileName;
       session.setupImageTag = layers.setupTag;
       session.buildImageTag = layers.graderTag;
       await em.flush();
@@ -215,13 +223,14 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       await em.refresh(session);
       if (session.status !== SandboxSessionStatusEnum.STARTING) {
         await cleanupSessionFiles(jobDir, graderCopy);
+        await this.releaseGrader(graderFileName);
         return;
       }
       this.live.set(sessionId, {
         container: null,
         imageTag: null,
         config,
-        graderFileName: lab.graderFileName,
+        graderFileName,
         jobDir,
         graderCopy,
         files,
@@ -238,6 +247,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       session.endReason = SandboxSessionEndReasonEnum.ERROR;
       session.error = toGradingErrorReason(err);
       await em.flush();
+      await this.releaseGrader(graderFileName);
       if (!(err instanceof GradingError)) throw err;
       return;
     }
@@ -463,6 +473,8 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       throw new SessionStateError('Wait for the current step to finish');
     }
     live.busy = true;
+    // Running again in the same workspace: the last run's results must not count for this one
+    const rerun = live.stage === SandboxStageEnum.RUN;
     const em = this.entityManager.fork();
     let run: LabRun;
     try {
@@ -497,6 +509,13 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       const checkpoints: CheckpointRecord[] = [];
       const liveOutput = new LiveOutputPublisher(run.id);
       try {
+        if (rerun) {
+          await container.removeFiles(
+            [live.config.outputFilePath, live.config.reportFilePath].filter(
+              (f): f is string => !!f,
+            ),
+          );
+        }
         await saveLabCheckpoint(container, run, 'before', checkpoints);
         const output = await runInContainer(container, {
           config: live.config,
@@ -557,7 +576,19 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     } catch (err) {
       this.logger.error(`Failed to end session ${sessionId}`, stackOf(err));
     }
+    if (live) await this.releaseGrader(live.graderFileName);
     this.logger.log(`Session ${sessionId} ended (${reason})`);
+  }
+
+  /** Delete a replaced grader zip once this session no longer holds it. */
+  private async releaseGrader(graderFileName: string | null | undefined) {
+    await removeLabGraderIfUnused(this.entityManager, graderFileName).catch(
+      (err: unknown) =>
+        this.logger.error(
+          `Failed to delete grader ${graderFileName}`,
+          stackOf(err),
+        ),
+    );
   }
 
   /**

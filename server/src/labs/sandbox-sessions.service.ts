@@ -31,6 +31,8 @@ import {
 } from './dto/sandbox-session.dto';
 
 const OPEN = { $ne: SandboxSessionStatusEnum.ENDED };
+// Postgres advisory lock key for starting sessions, so the start limits hold under races
+const START_LOCK_KEY = 4_300_001;
 
 /**
  * Playground shell sessions, from the API's side: who may open one and how many run at
@@ -117,28 +119,34 @@ export class SandboxSessionsService {
       throw new ForbiddenException('An admin has turned playground shells off');
     }
 
-    // One session per teacher: opening another ends the old one
-    const mine = await this.em.find(SandboxSession, {
-      owner: user.id,
-      status: OPEN,
+    // Locked, so two quick starts (a double-click, two tabs) can't both pass the limits
+    const session = await this.em.transactional(async (em) => {
+      await em.execute('select pg_advisory_xact_lock(?)', [START_LOCK_KEY]);
+      // One session per teacher: opening another ends the old one
+      const mine = await em.find(SandboxSession, {
+        owner: user.id,
+        status: OPEN,
+      });
+      for (const old of mine) {
+        await this.endQuietly(em, old, user.id);
+      }
+      const open = await em.count(SandboxSession, { status: OPEN });
+      if (open >= settings.maxSandboxSessions) {
+        throw new ConflictException(
+          'Too many playground shells are open right now. Try again in a few minutes.',
+        );
+      }
+      const created = em.create(SandboxSession, {
+        owner: em.getReference(User, user.id),
+        lab,
+        sample,
+        stage,
+        // Holds this zip if the grader is replaced before the session starts
+        graderFileName: lab.graderFileName,
+      });
+      await em.persist(created).flush();
+      return created;
     });
-    for (const old of mine) {
-      await this.endQuietly(old, user.id);
-    }
-    const open = await this.em.count(SandboxSession, { status: OPEN });
-    if (open >= settings.maxSandboxSessions) {
-      throw new ConflictException(
-        'Too many playground shells are open right now. Try again in a few minutes.',
-      );
-    }
-
-    const session = this.em.create(SandboxSession, {
-      owner: this.em.getReference(User, user.id),
-      lab,
-      sample,
-      stage,
-    });
-    await this.em.persist(session).flush();
     try {
       await this.sandbox.call('start', session.id, user.id);
     } catch (err) {
@@ -209,7 +217,7 @@ export class SandboxSessionsService {
   async end(sessionId: number, user: JwtPayload): Promise<SandboxSessionDto> {
     const session = await this.findOwned(sessionId, user.id);
     if (session.status !== SandboxSessionStatusEnum.ENDED) {
-      await this.endQuietly(session, user.id);
+      await this.endQuietly(this.em, session, user.id);
     }
     return toDto(session);
   }
@@ -232,7 +240,11 @@ export class SandboxSessionsService {
    * End a session even when the sandbox can't be reached: its row says ENDED either way,
    * and the sandbox removes containers whose rows ended when it next reaps or restarts.
    */
-  private async endQuietly(session: SandboxSession, userId: number) {
+  private async endQuietly(
+    em: EntityManager,
+    session: SandboxSession,
+    userId: number,
+  ) {
     try {
       await this.sandbox.call('end', session.id, userId);
     } catch (err) {
@@ -240,12 +252,12 @@ export class SandboxSessionsService {
         `Couldn't reach the sandbox to end session ${session.id}: ${stackOf(err)}`,
       );
     }
-    await this.em.refresh(session);
+    await em.refresh(session);
     if (session.status !== SandboxSessionStatusEnum.ENDED) {
       session.status = SandboxSessionStatusEnum.ENDED;
       session.endedAt = new Date();
       session.endReason = SandboxSessionEndReasonEnum.USER;
-      await this.em.flush();
+      await em.flush();
     }
   }
 

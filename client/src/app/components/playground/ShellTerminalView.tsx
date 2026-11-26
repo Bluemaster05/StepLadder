@@ -15,12 +15,12 @@ export interface ShellTerminalViewProps {
 /** Terminal colors from the app's theme tokens, so it follows light and dark mode. */
 function terminalTheme() {
   const css = getComputedStyle(document.documentElement);
-  const token = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  const background = token('--bg', '#181D22');
-  const primary = token('--primary', '#AB89F1');
+  const token = (name: string) => css.getPropertyValue(name).trim();
+  const background = token('--bg');
+  const primary = token('--primary');
   return {
     background,
-    foreground: token('--text', '#FAF7F2'),
+    foreground: token('--text'),
     cursor: primary,
     cursorAccent: background,
     selectionBackground: `${primary}55`,

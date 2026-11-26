@@ -50,6 +50,7 @@ import {
   labActivityLog,
   labGraderZip,
   labJobDir,
+  removeLabGraderIfUnused,
   resolveLabConfig,
   sampleAnswer,
 } from './labRunner';
@@ -248,6 +249,13 @@ export class LabRunWorker
       // After the save, so a page told the run is done finds its saved output
       await live.finish();
       await cleanupWorkspace(jobDir);
+      // The lab's grader may have been replaced while this run used the old one
+      await removeLabGraderIfUnused(em, graderFileName).catch((err: unknown) =>
+        this.logger.error(
+          `Failed to delete grader ${graderFileName}`,
+          stackOf(err),
+        ),
+      );
     }
     await this.pruneOldRuns(em, sample.id);
   }
