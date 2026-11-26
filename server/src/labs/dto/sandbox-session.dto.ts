@@ -99,6 +99,13 @@ export class SandboxSessionDto {
   @ApiProperty({ type: Number, nullable: true })
   lastRunId!: number | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The access token's name when a coding agent started it",
+  })
+  agentName!: string | null;
+
   @ApiProperty({ description: 'A session ends after this long without use' })
   idleMinutes!: number;
 
@@ -137,4 +144,15 @@ export class SandboxImageLogsDto {
 
   @ApiProperty({ type: () => SandboxImageLogDto, nullable: true })
   build!: SandboxImageLogDto | null;
+}
+
+/** One command run in a session's container by an agent (shell_exec). */
+export class ShellCommandResultDto {
+  @ApiProperty({ type: Number, nullable: true }) exitCode!: number | null;
+  @ApiProperty() timedOut!: boolean;
+  @ApiProperty() durationMs!: number;
+  @ApiProperty() stdout!: string;
+  @ApiProperty() stdoutTruncated!: boolean;
+  @ApiProperty() stderr!: string;
+  @ApiProperty() stderrTruncated!: boolean;
 }

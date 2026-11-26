@@ -44,3 +44,9 @@ export const SANDBOX_IDLE_MINUTES = 15;
 export const SANDBOX_MAX_MINUTES = 60;
 /** Docker label on every session container, so leftovers can be found and removed. */
 export const SANDBOX_SESSION_LABEL = 'stepladder.sandbox-session';
+/** Longest one agent command (shell_exec) may run, in seconds. */
+export const SANDBOX_EXEC_MAX_SECONDS = 120;
+/** Each of an agent command's stdout and stderr is kept up to this much. */
+export const SANDBOX_EXEC_OUTPUT_BYTES = 64 * 1024;
+/** Longest command text an agent may send. */
+export const SANDBOX_EXEC_MAX_COMMAND_CHARS = 16 * 1024;

@@ -19,6 +19,7 @@ export function toLabRunSummary(run: LabRun): LabRunSummaryDto {
     exitCode: run.exitCode ?? null,
     timedOut: run.timedOut,
     errorReason: run.errorReason ?? null,
+    agentName: run.agentName ?? null,
   };
 }
 

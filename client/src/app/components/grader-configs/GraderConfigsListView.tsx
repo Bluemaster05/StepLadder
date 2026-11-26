@@ -292,6 +292,14 @@ export function GraderConfigsListView({
                 />
                 Teachers can open playground shells
               </label>
+              <label className={styles.checkboxOption}>
+                <input
+                  type="checkbox"
+                  checked={limitsDraft.agentAccessEnabled}
+                  onChange={(e) => onLimitsDraftChange({ agentAccessEnabled: e.target.checked })}
+                />
+                Teachers&apos; coding agents can use the playground (access tokens)
+              </label>
               <button
                 type="button"
                 className={`${styles.button} ${styles.buttonPrimary}`}

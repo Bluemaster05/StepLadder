@@ -156,6 +156,8 @@ export interface PlatformLimitsDraft {
   maxImageMb: string;
   /** Whether teachers can open playground shells. */
   sandboxShellEnabled: boolean;
+  /** Whether teachers' coding agents can use the playground with access tokens. */
+  agentAccessEnabled: boolean;
   /** Playground shells open at once, platform-wide. */
   maxSandboxSessions: string;
 }

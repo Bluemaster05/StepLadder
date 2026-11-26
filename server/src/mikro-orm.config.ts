@@ -26,6 +26,7 @@ import { Lab } from './labs/entities/lab.entity';
 import { LabSample } from './labs/entities/lab-sample.entity';
 import { LabRun } from './labs/entities/lab-run.entity';
 import { SandboxSession } from './labs/entities/sandbox-session.entity';
+import { ApiToken } from './agent-access/entities/api-token.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -59,6 +60,7 @@ export default defineConfig({
     LabSample,
     LabRun,
     SandboxSession,
+    ApiToken,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

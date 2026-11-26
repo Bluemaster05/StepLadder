@@ -838,3 +838,9 @@ pre.viewerPre {
   outline: 2px solid var(--accent);
   border-radius: 4px;
 }
+
+.agentLink {
+  color: var(--primary);
+  font-weight: 500;
+  white-space: nowrap;
+}

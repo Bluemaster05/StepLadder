@@ -61,6 +61,7 @@ export function RunDetailView({
         <RunStatusPill status={run.status} />
         <span className={`${runStyles.notice} ${runStyles.noMargin}`}>
           {active ? labRunActivityLabel(run) : `${run.sampleName} · run #${run.id}`}
+          {run.agentName && ` · started by agent "${run.agentName}"`}
         </span>
         {actions && <div className={runStyles.detailActions}>{actions}</div>}
       </div>

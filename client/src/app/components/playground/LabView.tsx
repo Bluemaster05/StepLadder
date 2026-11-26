@@ -22,6 +22,8 @@ export interface LabViewProps {
   config: ReactNode;
   shell: ReactNode;
   runner: ReactNode;
+  /** The Coding agents page, with this lab picked for the starter kit. */
+  agentsHref: string;
   /** Messages that float over the page (Snackbar). */
   snackbar?: ReactNode;
   addSampleModal: ReactNode;
@@ -67,7 +69,10 @@ export function LabView(props: LabViewProps) {
           <div className={configStyles.titleLine} aria-hidden="true" />
         </div>
         <p className={configStyles.subtitle}>
-          Change the settings, try the container step by step in a shell, and run the samples.
+          Change the settings, try the container step by step in a shell, and run the samples.{' '}
+          <Link href={props.agentsHref} className={styles.agentLink}>
+            Work on it with a coding agent
+          </Link>
         </p>
       </div>
 

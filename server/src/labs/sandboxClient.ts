@@ -21,6 +21,33 @@ export class SandboxClient {
     sessionId: number,
     userId: number,
   ): Promise<unknown> {
+    return this.post(action, sessionId, userId, undefined, 60_000);
+  }
+
+  /** Run one command in the session's container (see SessionManager.exec). */
+  async exec(
+    sessionId: number,
+    userId: number,
+    command: string,
+    timeoutSeconds: number,
+  ): Promise<unknown> {
+    return this.post(
+      'exec',
+      sessionId,
+      userId,
+      { command, timeoutSeconds },
+      // Past the command's own limit, the sandbox's backstop and the reply
+      (timeoutSeconds + 30) * 1000,
+    );
+  }
+
+  private async post(
+    action: SandboxAction | 'exec',
+    sessionId: number,
+    userId: number,
+    body: object | undefined,
+    timeoutMs: number,
+  ): Promise<unknown> {
     const { host, port } = sandboxAddress();
     let res: Response;
     try {
@@ -28,21 +55,25 @@ export class SandboxClient {
         `http://${host}:${port}/sessions/${sessionId}/${action}`,
         {
           method: 'POST',
-          headers: { [TICKET_HEADER]: signTicket(sessionId, userId) },
-          signal: AbortSignal.timeout(60_000),
+          headers: {
+            [TICKET_HEADER]: signTicket(sessionId, userId),
+            ...(body && { 'content-type': 'application/json' }),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+          signal: AbortSignal.timeout(timeoutMs),
         },
       );
     } catch {
       throw new ServiceUnavailableException(UNREACHABLE);
     }
-    const body: unknown = await res.json().catch(() => ({}));
-    if (res.ok) return body;
+    const reply: unknown = await res.json().catch(() => ({}));
+    if (res.ok) return reply;
     const message =
-      typeof body === 'object' &&
-      body !== null &&
-      'message' in body &&
-      typeof body.message === 'string'
-        ? body.message
+      typeof reply === 'object' &&
+      reply !== null &&
+      'message' in reply &&
+      typeof reply.message === 'string'
+        ? reply.message
         : 'The sandbox failed';
     if (res.status === 409) throw new ConflictException(message);
     throw new ServiceUnavailableException(message);

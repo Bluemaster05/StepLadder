@@ -352,7 +352,11 @@ export function AppShell({
                       </Link>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>
-                        {labRunMatch ? `Run #${labRunMatch[1]}` : "Lab"}
+                        {pathname === "/teacher/playground/agents"
+                          ? "Coding agents"
+                          : labRunMatch
+                            ? `Run #${labRunMatch[1]}`
+                            : "Lab"}
                       </span>
                     </>
                   )

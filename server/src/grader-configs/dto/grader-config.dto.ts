@@ -293,6 +293,12 @@ export class GraderLimitsDto {
   @ApiProperty({ description: 'Teachers may open playground shells' })
   sandboxShellEnabled!: boolean;
 
+  @ApiProperty({
+    description:
+      "Teachers' coding agents may use the playground with access tokens",
+  })
+  agentAccessEnabled!: boolean;
+
   @ApiProperty({ description: 'Playground shell sessions open at once' })
   maxSandboxSessions!: number;
 
@@ -358,6 +364,11 @@ export class UpdateGraderLimitsDto {
   @IsBoolean()
   @IsOptional()
   sandboxShellEnabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  agentAccessEnabled?: boolean;
 
   @ApiPropertyOptional({ example: 5, minimum: 0, maximum: 100 })
   @Type(() => Number)

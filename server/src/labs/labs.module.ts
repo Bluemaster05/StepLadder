@@ -22,5 +22,7 @@ import { SandboxShellProxy } from './sandboxShellProxy';
     SandboxClient,
     SandboxShellProxy,
   ],
+  // The agent endpoints (MCP server) drive the playground through the same services
+  exports: [LabsService, SandboxSessionsService, SandboxClient],
 })
 export class LabsModule {}

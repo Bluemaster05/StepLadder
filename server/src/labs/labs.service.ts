@@ -332,6 +332,8 @@ export class LabsService {
     id: number,
     user: JwtPayload,
     dto: RunLabDto,
+    /** The access token's name, when a coding agent asks. */
+    agentName: string | null = null,
   ): Promise<LabRunsResponseDto> {
     const lab = await this.findOwned(id, user);
     if (!lab.graderFileName) {
@@ -365,6 +367,7 @@ export class LabsService {
         lab,
         sample,
         graderFileName: lab.graderFileName,
+        agentName,
       }),
     );
     await this.em.persist(runs).flush();

@@ -222,6 +222,12 @@ export class LabRunSummaryDto {
   @ApiProperty({ type: Number, nullable: true }) exitCode!: number | null;
   @ApiProperty() timedOut!: boolean;
   @ApiProperty({ type: String, nullable: true }) errorReason!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The access token's name when a coding agent started the run",
+  })
+  agentName!: string | null;
 }
 
 export class LabCheckpointDto {

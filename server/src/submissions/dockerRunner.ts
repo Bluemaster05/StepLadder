@@ -230,6 +230,17 @@ export interface ContainerFile {
   truncated: boolean;
 }
 
+/** One command's result, from runCommand. */
+export interface CommandResult {
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  stdout: string;
+  stdoutTruncated: boolean;
+  stderr: string;
+  stderrTruncated: boolean;
+}
+
 const NETWORK_MODES: Record<NetworkAccessEnum, string> = {
   [NetworkAccessEnum.NONE]: 'none',
   [NetworkAccessEnum.FULL]: 'bridge',
@@ -446,6 +457,43 @@ export class GradingContainer {
       });
     }
     await this.prepare();
+  }
+
+  /**
+   * Run one shell command as the grader user (for an agent: command in, output out). The
+   * time limit is applied inside the container with `timeout`, so a slow command is killed
+   * on its own; the exec's own limit, a little longer, only catches `timeout` failing, and
+   * then (like any exec that runs over) the whole container is killed.
+   */
+  async runCommand(
+    command: string,
+    timeoutSeconds: number,
+    workingDir: string,
+    maxOutputBytes: number,
+  ): Promise<CommandResult> {
+    const stdout = new CappedOutput(maxOutputBytes);
+    const stderr = new CappedOutput(maxOutputBytes);
+    const started = Date.now();
+    const { exitCode, killed } = await this.exec(
+      ['timeout', '-s', 'KILL', String(timeoutSeconds), 'sh', '-c', command],
+      stdout,
+      stderr,
+      timeoutSeconds + 15,
+      workingDir,
+      `${GRADER_UID}:${GRADER_GID}`,
+    );
+    const durationMs = Date.now() - started;
+    return {
+      exitCode,
+      // timeout's own exit for a killed command is 128 + 9
+      timedOut:
+        killed || (exitCode === 137 && durationMs >= timeoutSeconds * 1000),
+      durationMs,
+      stdout: stdout.text(),
+      stdoutTruncated: stdout.truncated,
+      stderr: stderr.text(),
+      stderrTruncated: stderr.truncated,
+    };
   }
 
   /** Delete workspace files if they exist, as the grader user (the workspace is sticky). */

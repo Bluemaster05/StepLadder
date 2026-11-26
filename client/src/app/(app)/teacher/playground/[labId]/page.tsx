@@ -23,6 +23,7 @@ import { useLab } from '@/lib/hooks/useLab';
 import { useLabShell } from '@/lib/hooks/useLabShell';
 import { useLabRunner } from '@/lib/hooks/useLabRunner';
 import { useRunDetail } from '@/lib/hooks/useRunDetail';
+import { agentAccessHref } from '@/app/components/agent-access';
 import { AddLabSampleModalContainer } from './AddLabSampleModalContainer';
 import { RunDetailContainer } from './RunDetailContainer';
 
@@ -110,6 +111,7 @@ export default function TeacherLabPage() {
       configDirty={lab.isDirty}
       shellOpen={shell.isOpen}
       runnerActive={samples.some((s) => isLabRunActive(s.latestRun))}
+      agentsHref={agentAccessHref(labId)}
       config={
         lab.lab &&
         lab.draft && (
