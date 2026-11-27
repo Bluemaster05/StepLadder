@@ -12,6 +12,7 @@ import {
   UploadLinkGuard,
 } from './agent-uploads.controller';
 import { UploadLinksService } from './upload-links.service';
+import { AgentActivityService } from './agent-activity.service';
 
 /**
  * Teachers' coding agents in the grading playground: access tokens, the MCP server at
@@ -31,6 +32,7 @@ import { UploadLinksService } from './upload-links.service';
     AgentMcpService,
     UploadLinksService,
     UploadLinkGuard,
+    AgentActivityService,
   ],
 })
 export class AgentAccessModule {}

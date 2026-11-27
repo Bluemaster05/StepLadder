@@ -1706,6 +1706,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-access/labs/{labId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The MCP calls coding agents made in this lab, newest first */
+        get: operations["ApiTokensController_labActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent-access": {
         parameters: {
             query?: never;
@@ -4535,6 +4552,30 @@ export interface components {
         SandboxImageLogsDto: {
             setup: components["schemas"]["SandboxImageLogDto"] | null;
             build: components["schemas"]["SandboxImageLogDto"] | null;
+        };
+        AgentToolCallDto: {
+            id: number;
+            /** @description The MCP tool, e.g. run_samples */
+            tool: string;
+            /** @description The access token's name */
+            tokenName: string;
+            /** @description The arguments, with long text shortened */
+            args: {
+                [key: string]: unknown;
+            } | null;
+            /** @description null while the call is still going */
+            ok: boolean | null;
+            /** @description The start of what the tool sent back, or its error */
+            result: string | null;
+            durationMs: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AgentActivityDto: {
+            /** @description Newest first */
+            items: components["schemas"]["AgentToolCallDto"][];
+            /** @description The current state of the calls asked for in refresh */
+            updated: components["schemas"]["AgentToolCallDto"][];
         };
         ApiTokenDto: {
             id: number;
@@ -9550,6 +9591,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SandboxSessionDto"];
+                };
+            };
+        };
+    };
+    ApiTokensController_labActivity: {
+        parameters: {
+            query?: {
+                /** @description Only calls newer than this id */
+                after?: number;
+                /** @description Comma-separated ids of calls to send again (still running) */
+                refresh?: string;
+            };
+            header?: never;
+            path: {
+                labId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentActivityDto"];
                 };
             };
         };

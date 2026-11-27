@@ -27,6 +27,7 @@ import { LabsService } from '../labs/labs.service';
 import { LabSampleKindEnum } from '../labs/enums/labSampleKind.enum';
 import { readUploadCode, type UploadLink } from './uploadLinks';
 import { UploadLinksService } from './upload-links.service';
+import { AgentActivityService } from './agent-activity.service';
 
 type UploadRequest = Request & { uploadLink?: UploadLink };
 
@@ -66,6 +67,7 @@ export class AgentUploadsController {
     private readonly em: EntityManager,
     private readonly links: UploadLinksService,
     private readonly labs: LabsService,
+    private readonly activity: AgentActivityService,
   ) {}
 
   @Post(':code')
@@ -100,32 +102,50 @@ export class AgentUploadsController {
       );
     }
     const user = { id: owner.id, email: owner.email, roles: [...owner.roles] };
-    if (link.kind === 'grader') {
-      const lab = await this.labs.uploadGrader(link.labId, user, file);
-      return {
-        ok: true,
-        message: `Grader uploaded to lab ${lab.id} (${lab.graderOriginalName ?? 'grader.zip'}). Run samples with run_samples.`,
-        labId: lab.id,
-      };
+    const startedAt = Date.now();
+    const tool = link.kind === 'grader' ? 'upload grader' : 'upload sample';
+    const args = { fileName: file.originalname, bytes: file.size };
+    const record = (ok: boolean, result: string) =>
+      this.activity.record({
+        ownerId: owner.id,
+        tokenId: link.tokenId ?? null,
+        tokenName: link.agentName,
+        labId: link.labId,
+        tool,
+        args,
+        ok,
+        result,
+        durationMs: Date.now() - startedAt,
+      });
+    try {
+      if (link.kind === 'grader') {
+        const lab = await this.labs.uploadGrader(link.labId, user, file);
+        const message = `Grader uploaded to lab ${lab.id} (${lab.graderOriginalName ?? 'grader.zip'}). Run samples with run_samples.`;
+        await record(true, message);
+        return { ok: true, message, labId: lab.id };
+      }
+      const sample = await this.labs.addSample(
+        link.labId,
+        user,
+        {
+          name: link.sampleName ?? file.originalname,
+          kind:
+            link.sampleKind === 'FILE'
+              ? LabSampleKindEnum.FILE
+              : LabSampleKindEnum.ZIP,
+          expectedScore: link.expectedScore ?? undefined,
+        },
+        file,
+      );
+      const message = `Sample "${sample.name}" (id ${sample.id}) added to lab ${link.labId}.`;
+      await record(true, message);
+      return { ok: true, message, labId: link.labId, sampleId: sample.id };
+    } catch (err) {
+      await record(
+        false,
+        err instanceof Error ? err.message : 'The upload failed',
+      );
+      throw err;
     }
-    const sample = await this.labs.addSample(
-      link.labId,
-      user,
-      {
-        name: link.sampleName ?? file.originalname,
-        kind:
-          link.sampleKind === 'FILE'
-            ? LabSampleKindEnum.FILE
-            : LabSampleKindEnum.ZIP,
-        expectedScore: link.expectedScore ?? undefined,
-      },
-      file,
-    );
-    return {
-      ok: true,
-      message: `Sample "${sample.name}" (id ${sample.id}) added to lab ${link.labId}.`,
-      labId: link.labId,
-      sampleId: sample.id,
-    };
   }
 }

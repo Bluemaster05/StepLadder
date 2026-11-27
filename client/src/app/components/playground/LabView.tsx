@@ -18,10 +18,13 @@ export interface LabViewProps {
   shellOpen: boolean;
   /** A dot on the Runner tab: a run is going. */
   runnerActive: boolean;
-  /** The three tabs. All stay mounted, so terminals and drafts survive switching. */
+  /** A dot on the Agent tab: a coding agent's call is going. */
+  agentActive: boolean;
+  /** The tabs. All stay mounted, so terminals and drafts survive switching. */
   config: ReactNode;
   shell: ReactNode;
   runner: ReactNode;
+  agent: ReactNode;
   /** The Coding agents page, with this lab picked for the starter kit. */
   agentsHref: string;
   /** Messages that float over the page (Snackbar). */
@@ -57,6 +60,7 @@ export function LabView(props: LabViewProps) {
     config: { on: props.configDirty, label: 'unsaved changes' },
     shell: { on: props.shellOpen, label: 'a shell is open' },
     runner: { on: props.runnerActive, label: 'a run is going' },
+    agent: { on: props.agentActive, label: 'your agent is working' },
   };
 
   return (
@@ -105,7 +109,13 @@ export function LabView(props: LabViewProps) {
           hidden={props.tab !== tab.key}
           className={styles.viewPanel}
         >
-          {tab.key === 'config' ? props.config : tab.key === 'shell' ? props.shell : props.runner}
+          {tab.key === 'config'
+            ? props.config
+            : tab.key === 'shell'
+              ? props.shell
+              : tab.key === 'runner'
+                ? props.runner
+                : props.agent}
         </div>
       ))}
 

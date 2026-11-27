@@ -46,3 +46,30 @@ export async function revokeApiToken(tokenId: number): Promise<ApiResponse<ApiTo
 export function agentKitUrl(labId: number): string {
   return apiUrl(`/api/agent-access/labs/${labId}/kit`);
 }
+
+type AgentActivityDto = components['schemas']['AgentActivityDto'];
+type AgentToolCallDto = components['schemas']['AgentToolCallDto'];
+
+export type { AgentActivityDto, AgentToolCallDto };
+
+/**
+ * A lab's agent calls, newest first. With `after`: only newer calls, plus the current state
+ * of the `refresh` ids (calls shown as still running).
+ */
+export async function getLabAgentActivity(
+  labId: number,
+  after?: number,
+  refresh: number[] = []
+): Promise<ApiResponse<AgentActivityDto>> {
+  const { data, error } = await client.GET('/api/agent-access/labs/{labId}/activity', {
+    params: {
+      path: { labId },
+      query: {
+        ...(after !== undefined && { after }),
+        ...(refresh.length > 0 && { refresh: refresh.join(',') }),
+      },
+    },
+  });
+  if (error || !data) return apiFailure(error, "Failed to load the agent's activity");
+  return { success: true, data, error: null };
+}

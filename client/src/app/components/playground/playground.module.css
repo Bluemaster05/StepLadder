@@ -844,3 +844,104 @@ pre.viewerPre {
   font-weight: 500;
   white-space: nowrap;
 }
+
+/* ---------- Agent activity ---------- */
+
+.activityList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activityItem {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background-color: var(--surface);
+  overflow: hidden;
+}
+
+.activityRow {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.activityRow:hover {
+  background-color: var(--inset);
+}
+
+.activityTime {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.activityTool {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.activityState {
+  margin-left: 0;
+}
+
+.activityRunning {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.activityArgs {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activityMeta {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.activityDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 12px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.activityDetails pre {
+  max-height: 320px;
+  overflow: auto;
+}
+
+@media (max-width: 760px) {
+  .activityRow {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .activityArgs {
+    grid-column: 1 / -1;
+  }
+
+  .activityMeta {
+    grid-column: 1 / -1;
+  }
+}

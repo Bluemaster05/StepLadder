@@ -21,6 +21,8 @@ export interface UploadLink {
   expectedScore?: number | null;
   /** The token's name, recorded on what the upload makes. */
   agentName: string;
+  /** The token's id, to show the upload in the lab's agent activity. */
+  tokenId?: number;
   /** Random, so each link is used once. */
   nonce: string;
   /** Expiry, ms since the epoch. */

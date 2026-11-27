@@ -468,6 +468,7 @@ export class AgentMcpService {
               args.kind === 'sample' ? (args.sampleKind ?? 'ZIP') : undefined,
             expectedScore: args.expectedScore ?? null,
             agentName: agent.tokenName,
+            tokenId: agent.tokenId,
           });
           const url = `${apiBaseUrl}/api/agent-uploads/${code}`;
           const file = args.kind === 'grader' ? 'grader.zip' : 'path/to/file';

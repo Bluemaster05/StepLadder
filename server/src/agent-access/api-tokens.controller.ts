@@ -5,10 +5,12 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Query,
   StreamableFile,
 } from '@nestjs/common';
 import {
   ApiOperation,
+  ApiQuery,
   ApiProduces,
   ApiResponse,
   ApiTags,
@@ -17,6 +19,8 @@ import { LabsService } from '../labs/labs.service';
 import { agentKitFiles, zipKit } from './agentKit';
 import { mcpUrl } from './api-tokens.service';
 import { appUrl } from './agent-mcp.service';
+import { AgentActivityService } from './agent-activity.service';
+import { AgentActivityDto } from './dto/agent-activity.dto';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
@@ -37,7 +41,38 @@ export class ApiTokensController {
   constructor(
     private readonly tokens: ApiTokensService,
     private readonly labs: LabsService,
+    private readonly activity: AgentActivityService,
   ) {}
+
+  @Get('labs/:labId/activity')
+  @ApiOperation({
+    summary: 'The MCP calls coding agents made in this lab, newest first',
+  })
+  @ApiQuery({
+    name: 'after',
+    required: false,
+    type: Number,
+    description: 'Only calls newer than this id',
+  })
+  @ApiQuery({
+    name: 'refresh',
+    required: false,
+    type: String,
+    description: 'Comma-separated ids of calls to send again (still running)',
+  })
+  @ApiResponse({ status: 200, type: AgentActivityDto })
+  labActivity(
+    @CurrentUser() user: JwtPayload,
+    @Param('labId', ParseIntPipe) labId: number,
+    @Query('after', new ParseIntPipe({ optional: true })) after?: number,
+    @Query('refresh') refresh?: string,
+  ) {
+    const ids = (refresh ?? '')
+      .split(',')
+      .map((id) => Number(id))
+      .filter((id) => Number.isInteger(id) && id > 0);
+    return this.activity.forLab(labId, user, after, ids);
+  }
 
   @Get()
   @ApiOperation({ summary: 'My tokens and how to connect an agent' })

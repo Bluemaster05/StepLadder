@@ -46,7 +46,7 @@ describe('Platform jobs (e2e)', () => {
     const gate = new Promise<void>((resolve) => (release = resolve));
     vi.spyOn(pruneJob, 'run').mockImplementationOnce(async () => {
       await gate;
-      return { appLogs: 0, requestLogs: 0, jobRuns: 0 };
+      return { appLogs: 0, requestLogs: 0, jobRuns: 0, agentCalls: 0 };
     });
     return release;
   };
@@ -487,6 +487,7 @@ describe('Platform jobs (e2e)', () => {
       appLogs: 1,
       requestLogs: 1,
       jobRuns: 1,
+      agentCalls: 0,
     });
     expect(await em.count(AppLog, { message: 'ancient' })).toBe(0);
     expect(await em.count(AppLog, { message: 'recent' })).toBe(1);

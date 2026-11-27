@@ -11,3 +11,4 @@ export * from './LabRunnerView';
 export * from './RunDetailView';
 export * from './SettingsStatus';
 export * from './Snackbar';
+export * from './AgentActivityView';

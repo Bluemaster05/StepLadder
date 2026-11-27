@@ -35,6 +35,22 @@ Environment (all optional):
 | `PUBLIC_APP_URL` | Lab links handed to agents | first `CORS_ORIGIN` |
 | `AGENT_DOCS_DIR` | Where the guides are read from | `agent-docs` (relative to the working directory) |
 
+### Watching the agent (added after the first build)
+
+- Every MCP tool call is recorded in `agent_tool_call` (`Migration20261127032052`): token,
+  tool, shortened arguments, the start of the reply, ok or error, and how long it took.
+  The row is written when the call starts (shown as running) and filled in when the reply
+  goes out (`WatchedTransport` in `mcp.controller.ts`). Uploads by one-time link are
+  recorded too (`upload grader`, `upload sample`). Rows go with the log retention
+  (prune-old-logs).
+- A call belongs to a lab through its `labId`, its shell's lab (`sessionId`), or, for
+  `create_lab`, the new lab. Calls about no lab (e.g. `get_grading_guide`) aren't shown.
+- The lab page has an **Agent** tab (`AgentActivityView`) that checks for new calls every
+  3 s (`GET /api/agent-access/labs/:labId/activity?after=&refresh=`). When a call that
+  changed something finishes, the page reloads that part: the lab (settings, grader,
+  samples, runs) or the shell. Unsaved Config edits are never overwritten; a snackbar
+  offers to load the agent's settings instead.
+
 Notes from building it:
 
 - Tool calls wait for runs and shells by polling (1 s), at most 240 s, and send MCP progress

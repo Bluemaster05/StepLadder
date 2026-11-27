@@ -243,7 +243,17 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     [commit]
   );
 
+  /** Fetch the session again now, e.g. after a coding agent opened or moved one. */
+  const refresh = useCallback(async () => {
+    const res = await getActiveSession(labId);
+    if (!res.success) return;
+    setShellEnabled(res.data.shellEnabled);
+    applySession(res.data.session);
+    if (res.data.session) setSelectedSampleId(res.data.session.sampleId);
+  }, [labId, applySession]);
+
   return {
+    refresh,
     shellEnabled,
     session,
     /** A session that's starting, open or changing step. */

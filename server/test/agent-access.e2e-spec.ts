@@ -476,6 +476,113 @@ describe('Agent access (e2e)', () => {
     });
   });
 
+  describe('agent activity', () => {
+    interface ActivityCall {
+      id: number;
+      tool: string;
+      ok: boolean | null;
+      tokenName: string;
+      args: unknown;
+      result: string | null;
+    }
+
+    /** The lab's activity, waiting briefly for replies to be recorded (they're saved just after). */
+    const activity = async (
+      labId: number,
+      done: (calls: ActivityCall[]) => boolean,
+    ) => {
+      for (let i = 0; i < 20; i++) {
+        const body = (
+          await teacher
+            .get(`/api/agent-access/labs/${labId}/activity`)
+            .expect(200)
+        ).body as { items: ActivityCall[] };
+        if (done(body.items)) return body.items;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new Error('The activity never showed the calls');
+    };
+
+    it("records each tool call in its lab, for that lab's owner", async () => {
+      const created = await makeToken(teacher, 'Watched agent');
+      const client = await connect(created.token);
+      const lab = json<{ id: number }>(
+        await call(client, 'create_lab', { name: 'Watched lab' }),
+      );
+      await call(client, 'get_lab', { labId: lab.id });
+      const bad = await call(client, 'update_lab', {
+        labId: lab.id,
+        settings: { timeoutSeconds: 999999 },
+      });
+      expect(bad.isError).toBe(true);
+      // Not about a lab: not in any lab's activity
+      await call(client, 'get_grading_guide', { topic: 'overview' });
+
+      const calls = await activity(
+        lab.id,
+        (items) => items.length === 3 && items.every((c) => c.ok !== null),
+      );
+      expect(calls.map((c) => [c.tool, c.ok])).toEqual([
+        ['update_lab', false],
+        ['get_lab', true],
+        ['create_lab', true],
+      ]);
+      expect(calls[0]).toMatchObject({
+        tokenName: 'Watched agent',
+        args: { labId: lab.id },
+      });
+      expect(calls[0].result).toContain('platform maximum');
+
+      // Polling for newer calls, and refreshing ones still shown as running
+      const newest = calls[0].id;
+      const later = (
+        await teacher
+          .get(
+            `/api/agent-access/labs/${lab.id}/activity?after=${newest}&refresh=${calls[1].id}`,
+          )
+          .expect(200)
+      ).body as { items: ActivityCall[]; updated: ActivityCall[] };
+      expect(later.items).toEqual([]);
+      expect(later.updated.map((c) => c.id)).toEqual([calls[1].id]);
+
+      await otherTeacher
+        .get(`/api/agent-access/labs/${lab.id}/activity`)
+        .expect(404);
+    });
+
+    it('records uploads made with a one-time link', async () => {
+      const created = await makeToken(teacher, 'Uploading agent');
+      const client = await connect(created.token);
+      const lab = json<{ id: number }>(
+        await call(client, 'create_lab', { name: 'Upload watch' }),
+      );
+      const link = json<{ url: string }>(
+        await call(client, 'create_upload_link', {
+          labId: lab.id,
+          kind: 'sample',
+          sampleName: 'Zip',
+        }),
+      );
+      await anonymous(t.app)
+        .post(new URL(link.url).pathname)
+        .attach(
+          'file',
+          Buffer.from(zipSync({ 'a.py': strToU8('1') })),
+          'sample.zip',
+        )
+        .expect(200);
+      const calls = await activity(lab.id, (items) =>
+        items.some((c) => c.tool === 'upload sample'),
+      );
+      expect(calls[0]).toMatchObject({
+        tool: 'upload sample',
+        ok: true,
+        tokenName: 'Uploading agent',
+        args: { fileName: 'sample.zip' },
+      });
+    });
+  });
+
   describe('guides and starter kit', () => {
     it('serves the guides as markdown', async () => {
       const config = await anonymous(t.app)
