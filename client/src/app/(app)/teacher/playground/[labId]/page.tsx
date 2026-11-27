@@ -138,9 +138,13 @@ export default function TeacherLabPage() {
 
   return (
     <LabView
-      lab={lab.lab}
-      loading={lab.loading}
-      loadError={lab.loadError}
+      lab={agent.gone ? null : lab.lab}
+      loading={lab.loading && !agent.gone}
+      loadError={
+        agent.gone
+          ? 'This lab was deleted, perhaps by your coding agent. Changes not saved here are lost.'
+          : lab.loadError
+      }
       tab={tab}
       onTabChange={(next) => go(next, next === 'runner' ? urlRunId : null)}
       configDirty={lab.isDirty}

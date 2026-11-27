@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import type { LabRunDetailDto } from '../labs/dto/lab.dto';
+import type { GraderConfigSnapshotDto } from '../grading-runs/dto/grading-run.dto';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 
 /**
@@ -72,14 +73,51 @@ export interface RunSummary {
   stderrTail: string | null;
   reportTail: string | null;
   hasCheckpoints: boolean;
+  /** Ran with the lab's current grader zip and settings; null when it can't be told. */
   usedCurrentSettings: boolean | null;
+}
+
+/** The settings that change how a run grades (not the config's name or id). */
+const GRADING_KEYS = [
+  'image',
+  'networkAccess',
+  'timeoutSeconds',
+  'memoryMb',
+  'inputFilePath',
+  'outputFilePath',
+  'reportFilePath',
+  'studentDir',
+  'graderDir',
+  'textAnswerFileName',
+  'command',
+  'workingDir',
+  'unwrapSingleFolder',
+  'recordActivity',
+  'recordFileOpens',
+  'setupCommand',
+  'buildCommand',
+] as const satisfies readonly (keyof GraderConfigSnapshotDto)[];
+
+/** Whether two config snapshots grade the same way. */
+export function sameGradingSettings(
+  a: GraderConfigSnapshotDto,
+  b: GraderConfigSnapshotDto,
+): boolean {
+  // Older snapshots have no setup or build command: the same as none
+  return GRADING_KEYS.every((key) => (a[key] ?? null) === (b[key] ?? null));
+}
+
+/** What a lab grades with now, to tell whether a run is out of date. */
+export interface CurrentLabSettings {
+  graderFileName: string | null;
+  config: GraderConfigSnapshotDto | null;
 }
 
 export function summarizeRun(
   run: LabRunDetailDto,
   expectedScore: number | null,
   totalPoints: number,
-  currentGraderFileName: string | null,
+  current: CurrentLabSettings,
 ): RunSummary {
   const done = !isRunActive(run.status);
   return {
@@ -110,8 +148,12 @@ export function summarizeRun(
     reportTail: tail(run.report, SUMMARY_TAIL_CHARS),
     hasCheckpoints: run.checkpoints.length > 0,
     usedCurrentSettings:
-      run.graderFileName && currentGraderFileName
-        ? run.graderFileName === currentGraderFileName
+      run.graderFileName &&
+      current.graderFileName &&
+      run.configSnapshot &&
+      current.config
+        ? run.graderFileName === current.graderFileName &&
+          sameGradingSettings(run.configSnapshot, current.config)
         : null,
   };
 }

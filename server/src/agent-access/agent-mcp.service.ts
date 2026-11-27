@@ -697,7 +697,19 @@ export class AgentMcpService {
           const build = run.imageBuildId
             ? await this.em.findOne(GraderImageBuild, { id: run.imageBuildId })
             : run.imageTag
-              ? await this.em.findOne(GraderImageBuild, { tag: run.imageTag })
+              ? // Tags are reused by rebuilds: the newest build queued before the run ended
+                await this.em.findOne(
+                  GraderImageBuild,
+                  {
+                    tag: run.imageTag,
+                    queuedAt: {
+                      $lte: run.finishedAt
+                        ? new Date(run.finishedAt)
+                        : new Date(),
+                    },
+                  },
+                  { orderBy: { id: 'desc' } },
+                )
               : null;
           if (!build) {
             return 'This run used no setup or build image (the config has neither command), or its build record is gone.';
@@ -1042,7 +1054,7 @@ export class AgentMcpService {
           detail,
           expected.get(detail.sampleId) ?? null,
           lab.totalPoints,
-          lab.graderFileName,
+          { graderFileName: lab.graderFileName, config: lab.activeConfig },
         ),
       );
     }

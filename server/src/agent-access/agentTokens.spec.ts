@@ -52,4 +52,15 @@ describe('TokenRateLimiter', () => {
     now = 60_001;
     expect(limiter.allow(1)).toBe(true);
   });
+
+  it('forgets tokens that stopped calling', () => {
+    let now = 0;
+    const limiter = new TokenRateLimiter(5, () => now);
+    limiter.allow(1);
+    limiter.allow(2);
+    expect(limiter.size).toBe(2);
+    now = 120_000;
+    limiter.allow(3);
+    expect(limiter.size).toBe(1);
+  });
 });

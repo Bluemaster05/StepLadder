@@ -28,6 +28,7 @@ import { LabSampleKindEnum } from '../labs/enums/labSampleKind.enum';
 import { readUploadCode, type UploadLink } from './uploadLinks';
 import { UploadLinksService } from './upload-links.service';
 import { AgentActivityService } from './agent-activity.service';
+import { ApiTokensService, TokenRefusedError } from './api-tokens.service';
 
 type UploadRequest = Request & { uploadLink?: UploadLink };
 
@@ -37,7 +38,10 @@ type UploadRequest = Request & { uploadLink?: UploadLink };
  */
 @Injectable()
 export class UploadLinkGuard implements CanActivate {
-  constructor(private readonly links: UploadLinksService) {}
+  constructor(
+    private readonly links: UploadLinksService,
+    private readonly tokens: ApiTokensService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<UploadRequest>();
@@ -48,6 +52,21 @@ export class UploadLinkGuard implements CanActivate {
       throw new GoneException(
         'This upload link was already used; ask for a new one',
       );
+    }
+    // A link stops working with its token: revoking it, or an admin turning agent access off
+    try {
+      if (read.link.tokenId !== undefined) {
+        await this.tokens.checkTokenStillUsable(read.link.tokenId);
+      } else {
+        await this.tokens.checkEnabled();
+      }
+    } catch (err) {
+      if (err instanceof TokenRefusedError) {
+        throw new GoneException(
+          `This upload link no longer works: ${err.message}`,
+        );
+      }
+      throw err;
     }
     req.uploadLink = read.link;
     return true;

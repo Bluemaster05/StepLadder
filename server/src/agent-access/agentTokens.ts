@@ -43,6 +43,7 @@ export function bearerToken(header: string | undefined): string | null {
  */
 export class TokenRateLimiter {
   private readonly calls = new Map<number, number[]>();
+  private lastSweep = 0;
 
   constructor(
     private readonly perMinute: number,
@@ -52,6 +53,7 @@ export class TokenRateLimiter {
   /** Record a call; false when the token is over its limit. */
   allow(tokenId: number): boolean {
     const now = this.now();
+    this.sweep(now);
     const recent = (this.calls.get(tokenId) ?? []).filter(
       (at) => now - at < 60_000,
     );
@@ -62,5 +64,19 @@ export class TokenRateLimiter {
     recent.push(now);
     this.calls.set(tokenId, recent);
     return true;
+  }
+
+  /** Tokens tracked now; for tests. */
+  get size(): number {
+    return this.calls.size;
+  }
+
+  /** At most once a minute, forget tokens with no call in the last minute. */
+  private sweep(now: number): void {
+    if (now - this.lastSweep < 60_000) return;
+    this.lastSweep = now;
+    for (const [id, times] of this.calls) {
+      if (times.every((at) => now - at >= 60_000)) this.calls.delete(id);
+    }
   }
 }

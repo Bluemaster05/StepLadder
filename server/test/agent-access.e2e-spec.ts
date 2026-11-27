@@ -392,6 +392,55 @@ describe('Agent access (e2e)', () => {
         .expect(400);
     });
 
+    it('stops upload links when their token is revoked or agent access is off', async () => {
+      const own = await makeToken(teacher, 'Short-lived');
+      const ownClient = await connect(own.token);
+      const lab = json<{ id: number }>(
+        await call(ownClient, 'create_lab', { name: 'Revoked links' }),
+      );
+      const linkPath = async () =>
+        new URL(
+          json<{ url: string }>(
+            await call(ownClient, 'create_upload_link', {
+              labId: lab.id,
+              kind: 'sample',
+              sampleName: 'Late',
+            }),
+          ).url,
+        ).pathname;
+      const zip = Buffer.from(zipSync({ 'main.py': strToU8('print(1)\n') }));
+
+      const beforeSwitch = await linkPath();
+      const beforeRevoke = await linkPath();
+      await ownClient.close();
+
+      await admin
+        .patch('/api/grader-configs/limits')
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ agentAccessEnabled: false })
+        .expect(200);
+      const off = await anonymous(t.app)
+        .post(beforeSwitch)
+        .attach('file', zip, 'sample.zip')
+        .expect(410);
+      expect(JSON.stringify(off.body)).toContain('turned agent access off');
+      await admin
+        .patch('/api/grader-configs/limits')
+        .set('X-CSRF-Token', await csrf(admin))
+        .send({ agentAccessEnabled: true })
+        .expect(200);
+
+      await teacher
+        .post(`/api/agent-access/tokens/${own.id}/revoke`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .expect(201);
+      const revoked = await anonymous(t.app)
+        .post(beforeRevoke)
+        .attach('file', zip, 'sample.zip')
+        .expect(410);
+      expect(JSON.stringify(revoked.body)).toContain('revoked');
+    });
+
     it('runs commands in a shell through the sandbox', async () => {
       const lab = json<{ id: number }>(
         await call(client, 'create_lab', { name: 'Shell lab' }),
