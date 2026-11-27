@@ -17,6 +17,9 @@ import {
 } from './agentActivity';
 import { AgentToolCallDto, AgentActivityDto } from './dto/agent-activity.dto';
 
+/** Longer than any tool call can take (the longest waits are 240 s), with room to spare. */
+export const ABANDONED_CALL_MS = 10 * 60 * 1000;
+
 /** Most calls one page of a lab's activity holds. */
 export const ACTIVITY_PAGE_SIZE = 100;
 
@@ -156,6 +159,27 @@ export class AgentActivityService {
    * A lab's agent calls, newest first. With `after`, only calls newer than that id, plus the
    * current state of `refresh` (calls the page shows as still running).
    */
+  /**
+   * A call is finished by the server process that ran it. If that process stopped mid-call
+   * (a restart or crash), nothing else will, so a call still running long after any tool
+   * could take is marked failed here.
+   */
+  private async closeAbandoned(labId: number): Promise<void> {
+    await this.em.nativeUpdate(
+      AgentToolCall,
+      {
+        lab: labId,
+        ok: null,
+        createdAt: { $lt: new Date(Date.now() - ABANDONED_CALL_MS) },
+      },
+      {
+        ok: false,
+        result:
+          'No reply: the server stopped while this call was running (for example a restart).',
+      },
+    );
+  }
+
   async forLab(
     labId: number,
     user: JwtPayload,
@@ -165,6 +189,7 @@ export class AgentActivityService {
     const lab = await this.em.count(Lab, { id: labId, owner: user.id });
     if (lab === 0)
       throw new NotFoundException(`Lab with id ${labId} not found`);
+    await this.closeAbandoned(labId);
     const calls = await this.em.find(
       AgentToolCall,
       { lab: labId, ...(after !== undefined && { id: { $gt: after } }) },

@@ -2,6 +2,8 @@ import { unzipSync, strFromU8 } from 'fflate';
 import type { LabRunDetailDto } from '../labs/dto/lab.dto';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { ActivityStatusEnum } from '../submissions/activityLog';
+import type { GraderConfigSnapshotDto } from '../grading-runs/dto/grading-run.dto';
+import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
 import {
   cleanZipPath,
   htmlToText,
@@ -10,6 +12,7 @@ import {
   summarizeRun,
   tail,
   zipGraderFiles,
+  type CurrentLabSettings,
 } from './agentResults';
 
 describe('htmlToText', () => {
@@ -46,6 +49,38 @@ describe('pageOf', () => {
   });
 });
 
+const SNAPSHOT: GraderConfigSnapshotDto = {
+  configId: null,
+  name: 'Playground: Lab',
+  isSystemDefault: false,
+  image: 'python:3.12-slim',
+  networkAccess: NetworkAccessEnum.NONE,
+  timeoutSeconds: 60,
+  memoryMb: 512,
+  requestedTimeoutSeconds: 60,
+  requestedMemoryMb: 512,
+  inputFilePath: 'teachers/assignment.json',
+  outputFilePath: 'out/out.json',
+  reportFilePath: null,
+  studentDir: 'student',
+  graderDir: 'teachers',
+  textAnswerFileName: 'answer.txt',
+  command: 'bash teachers/run.sh',
+  workingDir: '.',
+  unwrapSingleFolder: true,
+  recordActivity: false,
+  recordFileOpens: false,
+  setupCommand: null,
+};
+const current = (
+  over: Partial<CurrentLabSettings> = {},
+): CurrentLabSettings => ({
+  graderFileName: 'lab-3_1.zip',
+  config: SNAPSHOT,
+  ...over,
+});
+const NOTHING: CurrentLabSettings = { graderFileName: null, config: null };
+
 describe('summarizeRun', () => {
   const run = (over: Partial<LabRunDetailDto>): LabRunDetailDto => ({
     id: 1,
@@ -76,23 +111,39 @@ describe('summarizeRun', () => {
     activitySummary: null,
     imageTag: null,
     imageBuildId: null,
-    configSnapshot: null,
+    configSnapshot: SNAPSHOT,
     graderFileName: 'lab-3_1.zip',
     checkpoints: [],
     ...over,
   });
 
   it('compares the score with the expected one', () => {
-    expect(summarizeRun(run({}), 5, 10, 'lab-3_1.zip')).toMatchObject({
+    expect(summarizeRun(run({}), 5, 10, current())).toMatchObject({
       matchesExpected: true,
       feedback: 'Good',
       usedCurrentSettings: true,
     });
-    expect(summarizeRun(run({}), 10, 10, 'lab-3_2.zip')).toMatchObject({
+    expect(
+      summarizeRun(run({}), 10, 10, current({ graderFileName: 'lab-3_2.zip' })),
+    ).toMatchObject({
       matchesExpected: false,
       usedCurrentSettings: false,
     });
-    expect(summarizeRun(run({}), null, 10, null).matchesExpected).toBeNull();
+    expect(summarizeRun(run({}), null, 10, NOTHING).matchesExpected).toBeNull();
+  });
+
+  it('says a run is out of date when the settings changed, not only the zip', () => {
+    const changed = current({
+      config: { ...SNAPSHOT, command: 'bash teachers/other.sh' },
+    });
+    expect(summarizeRun(run({}), 5, 10, changed).usedCurrentSettings).toBe(
+      false,
+    );
+    // A renamed lab still grades the same way
+    const renamed = current({ config: { ...SNAPSHOT, name: 'Renamed' } });
+    expect(summarizeRun(run({}), 5, 10, renamed).usedCurrentSettings).toBe(
+      true,
+    );
   });
 
   it('counts a failed run as not as expected, and a running one as unknown', () => {
@@ -101,7 +152,7 @@ describe('summarizeRun', () => {
         run({ status: GradingStatusEnum.ERROR, score: null }),
         5,
         10,
-        null,
+        NOTHING,
       ).matchesExpected,
     ).toBe(false);
     expect(
@@ -109,7 +160,7 @@ describe('summarizeRun', () => {
         run({ status: GradingStatusEnum.RUNNING, score: null }),
         5,
         10,
-        null,
+        NOTHING,
       ).matchesExpected,
     ).toBeNull();
   });

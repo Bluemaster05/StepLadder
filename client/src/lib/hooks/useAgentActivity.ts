@@ -17,6 +17,8 @@ export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCal
   const [calls, setCalls] = useState<AgentToolCallDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The lab is gone, e.g. the agent deleted it: polling stops
+  const [gone, setGone] = useState(false);
 
   const callsRef = useRef<AgentToolCallDto[]>([]);
   const onFinishedRef = useRef(onFinished);
@@ -40,6 +42,10 @@ export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCal
       const res = await getLabAgentActivity(labId, first ? undefined : newest, first ? [] : running);
       if (cancelled) return;
       if (!res.success) {
+        if (res.error.code === '404') {
+          cancelled = true;
+          setGone(true);
+        }
         setError(res.error.message);
         return;
       }
@@ -77,6 +83,8 @@ export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCal
     calls,
     loading,
     error,
+    /** The lab no longer exists (an agent may have deleted it). */
+    gone,
     /** An agent call is going right now. */
     running: calls.some((c) => c.ok === null),
   };

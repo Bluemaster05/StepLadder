@@ -81,12 +81,39 @@ export class McpController {
       string | number,
       { callId: number | null; tool: string; startedAt: number }
     >();
+    // Calls that never got a reply: the client went away
+    let closed = false;
+    const finishUnanswered = () => {
+      for (const call of pending.values()) {
+        void this.activity.finish(
+          call.callId,
+          call.tool,
+          false,
+          'No reply: the agent disconnected before the call finished.',
+          Date.now() - call.startedAt,
+        );
+      }
+      pending.clear();
+    };
+    // Registered before the awaits below, so a disconnect during them isn't missed
+    res.on('close', () => {
+      closed = true;
+      finishUnanswered();
+      void transport.close();
+      void server.close();
+    });
+
     for (const call of toolCallsIn(req.body)) {
       pending.set(call.id, {
         callId: await this.activity.start(agent, call.name, call.args),
         tool: call.name,
         startedAt: Date.now(),
       });
+    }
+    if (closed) {
+      // Gone while the calls were recorded: don't run tools for nobody
+      finishUnanswered();
+      return;
     }
     transport.onReply = (message) => {
       const reply = toolReply(message);
@@ -101,21 +128,6 @@ export class McpController {
         Date.now() - call.startedAt,
       );
     };
-    res.on('close', () => {
-      // Calls that never got a reply: the client went away
-      for (const call of pending.values()) {
-        void this.activity.finish(
-          call.callId,
-          call.tool,
-          false,
-          'No reply: the agent disconnected before the call finished.',
-          Date.now() - call.startedAt,
-        );
-      }
-      pending.clear();
-      void transport.close();
-      void server.close();
-    });
     try {
       await server.connect(transport);
       // The JSON body was parsed already (see applyAgentBodyLimits)

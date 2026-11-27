@@ -37,6 +37,9 @@ export interface AgentIdentity {
 /** Why a token was refused, in words for the agent (and the teacher reading its output). */
 export class TokenRefusedError extends Error {}
 
+/** Advisory lock namespace for creating tokens (the second key is the teacher's id). */
+const TOKEN_CREATE_LOCK = 4_300_002;
+
 function isActive(token: ApiToken, now = Date.now()): boolean {
   return !token.revokedAt && token.expiresAt.getTime() > now;
 }
@@ -91,25 +94,33 @@ export class ApiTokensService {
     user: JwtPayload,
     dto: CreateApiTokenDto,
   ): Promise<CreatedApiTokenDto> {
-    const active = await this.em.count(ApiToken, {
-      owner: user.id,
-      revokedAt: null,
-      expiresAt: { $gt: new Date() },
-    });
-    if (active >= MAX_TOKENS_PER_USER) {
-      throw new ConflictException(
-        `You can have at most ${MAX_TOKENS_PER_USER} active tokens. Revoke one first.`,
-      );
-    }
     const { token, prefix, hash } = generateToken();
-    const row = this.em.create(ApiToken, {
-      owner: this.em.getReference(User, user.id),
-      name: dto.name.trim(),
-      prefix,
-      tokenHash: hash,
-      expiresAt: new Date(Date.now() + dto.expiresInDays * DAY_MS),
+    // Locked per teacher, so two quick creates can't both pass the cap
+    const row = await this.em.transactional(async (em) => {
+      await em.execute('select pg_advisory_xact_lock(?, ?)', [
+        TOKEN_CREATE_LOCK,
+        user.id,
+      ]);
+      const active = await em.count(ApiToken, {
+        owner: user.id,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      });
+      if (active >= MAX_TOKENS_PER_USER) {
+        throw new ConflictException(
+          `You can have at most ${MAX_TOKENS_PER_USER} active tokens. Revoke one first.`,
+        );
+      }
+      const created = em.create(ApiToken, {
+        owner: em.getReference(User, user.id),
+        name: dto.name.trim(),
+        prefix,
+        tokenHash: hash,
+        expiresAt: new Date(Date.now() + dto.expiresInDays * DAY_MS),
+      });
+      await em.persist(created).flush();
+      return created;
     });
-    await this.em.persist(row).flush();
     return { ...toTokenDto(row), token };
   }
 
@@ -130,6 +141,43 @@ export class ApiTokensService {
    * Who a bearer token acts as. Throws TokenRefusedError for an unknown, revoked or expired
    * token, an owner who is no longer a teacher, or when an admin turned agent access off.
    */
+  /**
+   * Refuse a token that is revoked or expired, whose owner is no longer a teacher, or
+   * while an admin has turned agent access off. Upload links check their token the same way.
+   */
+  private async checkUsable(em: EntityManager, row: ApiToken): Promise<void> {
+    if (row.revokedAt) throw new TokenRefusedError('This token was revoked');
+    if (row.expiresAt.getTime() <= Date.now()) {
+      throw new TokenRefusedError(
+        'This token has expired. Make a new one on your StepLadder profile.',
+      );
+    }
+    if (!hasRole(row.owner, Role.TEACHER)) {
+      throw new TokenRefusedError('Only teachers can use agent access');
+    }
+    await this.checkEnabled(em);
+  }
+
+  /** Refuse while an admin has turned agent access off. */
+  async checkEnabled(em: EntityManager = this.em.fork()): Promise<void> {
+    const settings = await getPlatformSettings(em);
+    if (!settings.agentAccessEnabled) {
+      throw new TokenRefusedError('An admin has turned agent access off');
+    }
+  }
+
+  /** Refuse an upload link whose token can no longer be used. */
+  async checkTokenStillUsable(tokenId: number): Promise<void> {
+    const em = this.em.fork();
+    const row = await em.findOne(
+      ApiToken,
+      { id: tokenId },
+      { populate: ['owner'] },
+    );
+    if (!row) throw new TokenRefusedError('This token was deleted');
+    await this.checkUsable(em, row);
+  }
+
   async authenticate(token: string): Promise<AgentIdentity> {
     const em = this.em.fork();
     const row = await em.findOne(
@@ -138,20 +186,8 @@ export class ApiTokensService {
       { populate: ['owner'] },
     );
     if (!row) throw new TokenRefusedError('Unknown access token');
-    if (row.revokedAt) throw new TokenRefusedError('This token was revoked');
-    if (row.expiresAt.getTime() <= Date.now()) {
-      throw new TokenRefusedError(
-        'This token has expired. Make a new one on your StepLadder profile.',
-      );
-    }
+    await this.checkUsable(em, row);
     const owner = row.owner;
-    if (!hasRole(owner, Role.TEACHER)) {
-      throw new TokenRefusedError('Only teachers can use agent access');
-    }
-    const settings = await getPlatformSettings(em);
-    if (!settings.agentAccessEnabled) {
-      throw new TokenRefusedError('An admin has turned agent access off');
-    }
     const now = Date.now();
     if (!row.lastUsedAt || now - row.lastUsedAt.getTime() >= TOUCH_EVERY_MS) {
       await em
