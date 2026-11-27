@@ -12,6 +12,12 @@ type LabRunDetailDto = components['schemas']['LabRunDetailDto'];
 type UpdateLabDto = components['schemas']['UpdateLabDto'];
 type UpdateLabSampleDto = components['schemas']['UpdateLabSampleDto'];
 type SavedLabConfigDto = components['schemas']['SavedLabConfigDto'];
+type LabStepTargetsDto = components['schemas']['LabStepTargetsDto'];
+type LabStepConfigOptionDto = components['schemas']['LabStepConfigOptionDto'];
+type LabStepCourseOptionDto = components['schemas']['LabStepCourseOptionDto'];
+type LabStepOptionDto = components['schemas']['LabStepOptionDto'];
+type SaveLabToStepDto = components['schemas']['SaveLabToStepDto'];
+type SavedLabToStepDto = components['schemas']['SavedLabToStepDto'];
 type LabSampleKind = components['schemas']['LabSampleKindEnum'];
 type LabCheckpointDto = components['schemas']['LabCheckpointDto'];
 type CheckpointTreeDto = components['schemas']['CheckpointTreeDto'];
@@ -38,6 +44,12 @@ export type {
   UpdateLabDto,
   UpdateLabSampleDto,
   SavedLabConfigDto,
+  LabStepTargetsDto,
+  LabStepConfigOptionDto,
+  LabStepCourseOptionDto,
+  LabStepOptionDto,
+  SaveLabToStepDto,
+  SavedLabToStepDto,
   LabSampleKind,
   LabCheckpointDto,
   CheckpointTreeDto,
@@ -176,6 +188,23 @@ export async function saveLabAsConfig(
     body,
   });
   if (error || !data) return apiFailure(error, 'Could not save the config');
+  return { success: true, data, error: null };
+}
+
+/** The configs and steps (in courses you teach) a lab can be saved to. */
+export async function getLabStepTargets(id: number): Promise<ApiResponse<LabStepTargetsDto>> {
+  const { data, error } = await client.GET('/api/labs/{id}/step-targets', { params: { path: { id } } });
+  if (error || !data) return apiFailure(error, 'Could not load your steps and configs');
+  return { success: true, data, error: null };
+}
+
+/** Put the lab's grader, build command and settings on an existing step or a new draft step. */
+export async function saveLabToStep(id: number, body: SaveLabToStepDto): Promise<ApiResponse<SavedLabToStepDto>> {
+  const { data, error } = await client.POST('/api/labs/{id}/save-to-step', {
+    params: { path: { id } },
+    body,
+  });
+  if (error || !data) return apiFailure(error, 'Could not save to the step');
   return { success: true, data, error: null };
 }
 

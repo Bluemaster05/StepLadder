@@ -34,6 +34,12 @@ import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { ZipUploadInterceptor } from '../common/uploads/zip-upload.interceptor';
 import { ZipFilePipe } from '../common/uploads/zip-file.pipe';
 import { LabsService } from './labs.service';
+import { LabStepsService } from './lab-steps.service';
+import {
+  LabStepTargetsDto,
+  SaveLabToStepDto,
+  SavedLabToStepDto,
+} from './dto/lab-step.dto';
 import {
   CheckpointDiffDto,
   CheckpointFileDiffDto,
@@ -58,7 +64,10 @@ import {
 @Controller('labs')
 @Roles(Role.TEACHER)
 export class LabsController {
-  constructor(private readonly labs: LabsService) {}
+  constructor(
+    private readonly labs: LabsService,
+    private readonly labSteps: LabStepsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'My playground labs, most recently changed first' })
@@ -316,5 +325,32 @@ export class LabsController {
     @Body() dto: SaveLabConfigDto,
   ) {
     return this.labs.saveConfig(id, user, dto);
+  }
+
+  @Get(':id/step-targets')
+  @ApiOperation({
+    summary:
+      'The configs and steps (in courses you teach) the lab can be saved to',
+  })
+  @ApiResponse({ status: 200, type: LabStepTargetsDto })
+  stepTargets(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.labSteps.targets(id, user);
+  }
+
+  @Post(':id/save-to-step')
+  @ApiOperation({
+    summary:
+      "Put the lab's grader zip, build command and settings on an existing step or a new draft step",
+  })
+  @ApiResponse({ status: 201, type: SavedLabToStepDto })
+  saveToStep(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SaveLabToStepDto,
+  ) {
+    return this.labSteps.save(id, user, dto);
   }
 }
