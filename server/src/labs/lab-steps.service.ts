@@ -18,7 +18,11 @@ import {
 import { GraderConfig } from '../grader-configs/entities/grader-config.entity';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
-import { checkGraderSettings } from '../grader-configs/graderConfigValues';
+import {
+  checkGraderSettings,
+  pickGraderSettings,
+  type GraderSettings,
+} from '../grader-configs/graderConfigValues';
 import { GradingTypeService } from '../grading-type/grading-type.service';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Assignment } from '../assignments/entities/assignment.entity';
@@ -169,46 +173,59 @@ export class LabStepsService {
 
     // The step gets a copy: the lab's zip is deleted when the lab gets a new one
     const file = await this.copyAsUpload(lab);
-    let created: GraderConfig | null = null;
+    // What to undo if a later step fails, so a failed save leaves nothing changed
+    let createdConfig: GraderConfig | null = null;
+    let overwritten: { id: number; before: GraderSettings } | null = null;
+    let createdStepId: number | null = null;
+    let result: SavedLabToStepDto;
     try {
-      const saved = await this.writeConfig(lab, user, dto, config.existing);
-      if (!config.existing) created = saved;
+      let saved: GraderConfig;
+      if (!config.existing) {
+        saved = createdConfig = await this.createConfig(lab, user, dto);
+      } else {
+        saved = config.existing;
+        if (dto.updateConfig) {
+          overwritten = { id: saved.id, before: pickGraderSettings(saved) };
+          await this.configs.update(saved.id, user, lab.settings);
+        }
+      }
 
       const stepValues = {
         grading_type_id: autograde.id,
         grader_config_id: saved.id,
         build_command: lab.buildCommand ?? null,
       };
-      const step =
-        target.kind === 'existing'
-          ? await this.steps.update(
-              target.step.id,
-              {
-                ...stepValues,
-                ...(dto.usePoints && { points: lab.totalPoints }),
-              },
-              user,
-              file,
-            )
-          : await this.steps.create(
-              {
-                ...stepValues,
-                assignment_id: target.assignment.id,
-                title: dto.stepTitle?.trim() || lab.name,
-                is_draft: true,
-                points: lab.totalPoints,
-              },
-              user,
-              file,
-            );
-
-      // The lab now belongs to this config, for "Update <config>" next time
-      lab.sourceConfig = saved;
-      await this.em.flush();
+      let stepId: number;
+      if (target.kind === 'existing') {
+        stepId = target.step.id;
+      } else {
+        // A draft first, with no grader yet, so a failure below leaves a step id to delete
+        const draft = await this.steps.create(
+          {
+            ...stepValues,
+            assignment_id: target.assignment.id,
+            title: dto.stepTitle?.trim() || lab.name,
+            is_draft: true,
+            points: lab.totalPoints,
+          },
+          user,
+        );
+        stepId = createdStepId = draft.id;
+      }
+      const step = await this.steps.update(
+        stepId,
+        {
+          ...stepValues,
+          ...(target.kind === 'existing' &&
+            dto.usePoints && { points: lab.totalPoints }),
+        },
+        user,
+        file,
+      );
 
       const assignment =
         target.kind === 'existing' ? target.step.assignment : target.assignment;
-      return {
+      result = {
         stepId: step.id,
         stepTitle: step.title ?? lab.name,
         assignmentId: assignment.id,
@@ -218,21 +235,73 @@ export class LabStepsService {
         configName: saved.name,
       };
     } catch (err) {
-      // Don't leave a config behind for a step that wasn't saved
-      if (created) {
-        await this.configs
-          .remove(created.id, user)
-          .catch((cleanup: unknown) =>
-            this.logger.error(
-              `Failed to remove config ${created?.id}`,
-              stackOf(cleanup),
-            ),
-          );
-      }
+      await this.undo(user, createdStepId, createdConfig, overwritten);
       throw err;
     } finally {
       // Moved into place on success; left in the temp folder on failure
       await fs.rm(file.path, { force: true });
+    }
+
+    // The lab now belongs to this config, for "Update <config>" next time. The step is
+    // saved either way, so a failure here is only logged.
+    await this.em
+      .nativeUpdate(Lab, { id: lab.id }, { sourceConfig: result.configId })
+      .catch((err: unknown) =>
+        this.logger.error(
+          `Failed to link lab ${lab.id} to config ${result.configId}`,
+          stackOf(err),
+        ),
+      );
+    return result;
+  }
+
+  /** Put back what a failed save changed: the new step, the new config, an overwritten config. */
+  private async undo(
+    user: JwtPayload,
+    createdStepId: number | null,
+    createdConfig: GraderConfig | null,
+    overwritten: { id: number; before: GraderSettings } | null,
+  ): Promise<void> {
+    // Drop half-applied changes (e.g. a step update that failed before its flush), so the
+    // writes below don't save them
+    this.em.clear();
+    const attempt = async (what: string, work: () => Promise<unknown>) => {
+      try {
+        await work();
+      } catch (err) {
+        this.logger.error(
+          `Failed to undo a save to a step: ${what}`,
+          stackOf(err),
+        );
+      }
+    };
+    if (createdStepId !== null) {
+      const stepId = createdStepId;
+      await attempt(`delete step ${stepId}`, async () => {
+        const step = await this.em.findOne(Step, { id: stepId });
+        await this.steps.remove(stepId, user);
+        if (step?.gradingFileName) {
+          await fs.rm(
+            path.join(
+              getGradingFilesDir(),
+              path.basename(step.gradingFileName),
+            ),
+            { force: true },
+          );
+        }
+      });
+    }
+    if (createdConfig) {
+      const configId = createdConfig.id;
+      await attempt(`remove config ${configId}`, () =>
+        this.configs.remove(configId, user),
+      );
+    }
+    if (overwritten) {
+      const { id, before } = overwritten;
+      await attempt(`restore config ${id}`, () =>
+        this.configs.update(id, user, before),
+      );
     }
   }
 
@@ -306,26 +375,19 @@ export class LabStepsService {
     return { existing: config, writesSettings: !!dto.updateConfig };
   }
 
-  /** Create the new config, or overwrite the chosen one if asked; returns the step's config. */
-  private async writeConfig(
+  /** A new config holding the lab's settings. */
+  private async createConfig(
     lab: Lab,
     user: JwtPayload,
     dto: SaveLabToStepDto,
-    existing: GraderConfig | null,
   ): Promise<GraderConfig> {
-    if (!existing) {
-      const created = await this.configs.create(user, {
-        ...lab.settings,
-        name: dto.configName?.trim() ?? lab.name,
-        description: null,
-        notes: null,
-      });
-      return this.em.findOneOrFail(GraderConfig, { id: created.id });
-    }
-    if (dto.updateConfig) {
-      await this.configs.update(existing.id, user, lab.settings);
-    }
-    return existing;
+    const created = await this.configs.create(user, {
+      ...lab.settings,
+      name: dto.configName?.trim() || lab.name,
+      description: null,
+      notes: null,
+    });
+    return this.em.findOneOrFail(GraderConfig, { id: created.id });
   }
 
   /** A copy of the lab's grader zip in the upload folder, as StepsService takes uploads. */
@@ -365,7 +427,8 @@ export class LabStepsService {
   ): Promise<Map<number, number>> {
     if (stepIds.length === 0) return new Map();
     const rows = await this.em.execute<{ step_id: number; n: number }[]>(
-      `select "step_id", count(*)::int as "n" from "solution" where "step_id" in (${stepIds.map(() => '?').join(', ')}) group by "step_id"`,
+      // Students with a submission: a check-off makes a solution row with none
+      `select sol."step_id", count(distinct sol."user_id")::int as "n" from "solution" sol join "submission" sub on sub."solution_id" = sol."id" where sol."step_id" in (${stepIds.map(() => '?').join(', ')}) group by sol."step_id"`,
       stepIds,
     );
     return new Map(rows.map((row) => [Number(row.step_id), row.n]));

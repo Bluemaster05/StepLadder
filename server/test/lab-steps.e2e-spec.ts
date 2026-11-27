@@ -8,6 +8,7 @@ import {
   seedLookupTypes,
   seedSolution,
   seedStep,
+  seedSubmission,
   seedUser,
   type LookupTypes,
 } from './helpers/factories';
@@ -21,6 +22,8 @@ import type { User } from '../src/users/entities/user.entity';
 import { getGradingFilesDir } from '../src/common/functions/storagePaths';
 import { getSystemDefaultConfig } from '../src/grader-configs/graderConfigStore';
 import { closeLiveOutput } from '../src/labs/liveOutput';
+import { StepsService } from '../src/steps/steps.service';
+import { vi } from 'vitest';
 
 /** What save-to-step answers (labs answer an id too). */
 interface SavedBody {
@@ -121,7 +124,11 @@ describe('Saving a lab to a step (e2e)', () => {
   it('lists your courses, their steps and how each config differs', async () => {
     const lab = await labWithGrader();
     const step = await checkoffStep({ title: 'Write a loop', order: 1 });
-    await seedSolution(t.orm.em.fork(), teacherUser, step);
+    // One student submitted; another was only checked off (a solution, no submission)
+    const em = t.orm.em.fork();
+    const submitter = await seedUser(em, Role.STUDENT, 'labstep.sub');
+    await seedSubmission(em, await seedSolution(em, submitter, step));
+    await seedSolution(em, teacherUser, step);
 
     const res = await teacher
       .get(`/api/labs/${lab.id}/step-targets`)
@@ -325,5 +332,79 @@ describe('Saving a lab to a step (e2e)', () => {
     expect(await t.orm.em.fork().count(GraderConfig, {})).toBe(configsBefore);
     const untouched = await stepRow(step.id);
     expect(untouched.gradingType.type).toBe(GradingTypeEnum.CHECKOFF);
+  });
+
+  describe('when the step save fails', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const failStepUpdate = () =>
+      vi
+        .spyOn(t.app.get(StepsService), 'update')
+        .mockRejectedValueOnce(new Error('disk full'));
+
+    it('removes the new draft step and the new config', async () => {
+      const lab = await labWithGrader();
+      const em = t.orm.em.fork();
+      const [steps, configs] = await Promise.all([
+        em.count(Step, {}),
+        em.count(GraderConfig, {}),
+      ]);
+      failStepUpdate();
+      await post(
+        teacher,
+        `/api/labs/${lab.id}/save-to-step`,
+        {
+          target: 'new',
+          assignmentId: assignment.id,
+          config: 'new',
+          configName: 'Never kept',
+        },
+        500,
+      );
+      const after = t.orm.em.fork();
+      expect(await after.count(Step, {})).toBe(steps);
+      expect(await after.count(GraderConfig, {})).toBe(configs);
+    });
+
+    it('puts an overwritten config back', async () => {
+      const lab = await labWithGrader({ timeoutSeconds: 70 });
+      const first = await post(
+        teacher,
+        `/api/labs/${lab.id}/save-to-step`,
+        {
+          target: 'new',
+          assignmentId: assignment.id,
+          config: 'new',
+          configName: 'Kept as it was',
+        },
+        201,
+      );
+      await teacher
+        .patch(`/api/labs/${lab.id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ settings: { timeoutSeconds: 80 } })
+        .expect(200);
+      const step = await checkoffStep();
+
+      failStepUpdate();
+      await post(
+        teacher,
+        `/api/labs/${lab.id}/save-to-step`,
+        {
+          target: 'existing',
+          stepId: step.id,
+          config: 'existing',
+          configId: first.body.configId,
+          updateConfig: true,
+        },
+        500,
+      );
+      const config = await t.orm.em
+        .fork()
+        .findOneOrFail(GraderConfig, { id: first.body.configId });
+      expect(config.timeoutSeconds).toBe(70);
+      const untouched = await stepRow(step.id);
+      expect(untouched.gradingType.type).toBe(GradingTypeEnum.CHECKOFF);
+    });
   });
 });

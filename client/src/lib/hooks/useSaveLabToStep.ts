@@ -66,17 +66,22 @@ export function useSaveLabToStep(
       }
       const data = res.data;
       setTargets(data);
-      const firstCourse = data.courses[0] ?? null;
-      const firstAssignment = firstCourse?.assignments[0] ?? null;
+      // An existing step when there is one: start at the first assignment that has steps
+      const withSteps = data.courses
+        .flatMap((c) => c.assignments.map((a) => ({ course: c, assignment: a })))
+        .find((place) => place.assignment.steps.length > 0);
+      const firstCourse = withSteps?.course ?? data.courses[0] ?? null;
+      const firstAssignment = withSteps?.assignment ?? firstCourse?.assignments[0] ?? null;
       setCourseId(firstCourse?.id ?? null);
       setAssignmentId(firstAssignment?.id ?? null);
       setStepId(firstAssignment?.steps[0]?.id ?? null);
-      // No steps anywhere yet: a new step is the only choice
-      setTargetMode(data.courses.some((c) => c.assignments.some((a) => a.steps.length > 0)) ? 'existing' : 'new');
+      setTargetMode(withSteps ? 'existing' : 'new');
       setUsePoints(false);
-      // A lab started from a config keeps using it; otherwise its settings become a new one
+      // Keep using the config the lab started from only if it grades the way the lab was
+      // tested; otherwise the lab's settings become a new config (updating one is opt-in)
       const source = data.configs.find((c) => c.isLabSource) ?? null;
-      setConfigMode(source ? 'existing' : 'new');
+      const sourceMatches = !!source && source.differences.length === 0;
+      setConfigMode(sourceMatches ? 'existing' : 'new');
       setConfigId(source?.id ?? data.configs[0]?.id ?? null);
       setUpdateConfig(false);
     } catch {
