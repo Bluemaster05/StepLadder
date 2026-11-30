@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import type { JwtPayload } from '../common/types/JwtPayload.interface';
@@ -28,7 +29,29 @@ import {
   SandboxImageLogDto,
   SandboxImageLogsDto,
   SandboxSessionDto,
+  ShellCommandResultDto,
 } from './dto/sandbox-session.dto';
+
+function isCommandResult(value: unknown): value is ShellCommandResultDto {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'exitCode' in value &&
+    (value.exitCode === null || typeof value.exitCode === 'number') &&
+    'timedOut' in value &&
+    typeof value.timedOut === 'boolean' &&
+    'durationMs' in value &&
+    typeof value.durationMs === 'number' &&
+    'stdout' in value &&
+    typeof value.stdout === 'string' &&
+    'stdoutTruncated' in value &&
+    typeof value.stdoutTruncated === 'boolean' &&
+    'stderr' in value &&
+    typeof value.stderr === 'string' &&
+    'stderrTruncated' in value &&
+    typeof value.stderrTruncated === 'boolean'
+  );
+}
 
 const OPEN = { $ne: SandboxSessionStatusEnum.ENDED };
 // Postgres advisory lock key for starting sessions, so the start limits hold under races
@@ -100,6 +123,8 @@ export class SandboxSessionsService {
     user: JwtPayload,
     sampleId: number,
     stage: SandboxStageEnum = SandboxStageEnum.WORKSPACE,
+    /** The access token's name, when a coding agent starts it. */
+    agentName: string | null = null,
   ): Promise<SandboxSessionDto> {
     const lab = await this.ownedLab(labId, user);
     const sample = await this.em.findOne(LabSample, {
@@ -143,6 +168,7 @@ export class SandboxSessionsService {
         stage,
         // Holds this zip if the grader is replaced before the session starts
         graderFileName: lab.graderFileName,
+        agentName,
       });
       await em.persist(created).flush();
       return created;
@@ -177,6 +203,28 @@ export class SandboxSessionsService {
     await this.sandbox.call(`stage/${stage}`, session.id, user.id);
     await this.em.refresh(session);
     return toDto(session);
+  }
+
+  /** Run one command in the session's container and give back its output. */
+  async exec(
+    sessionId: number,
+    user: JwtPayload,
+    command: string,
+    timeoutSeconds: number,
+  ): Promise<ShellCommandResultDto> {
+    const session = await this.findReady(sessionId, user.id);
+    const reply = await this.sandbox.exec(
+      session.id,
+      user.id,
+      command,
+      timeoutSeconds,
+    );
+    if (!isCommandResult(reply)) {
+      throw new ServiceUnavailableException(
+        'The sandbox sent back something unexpected',
+      );
+    }
+    return reply;
   }
 
   /** Start the current step over. */
@@ -288,6 +336,7 @@ function toDto(session: SandboxSession): SandboxSessionDto {
     configSnapshot: session.configSnapshot ?? null,
     graderFileName: session.graderFileName ?? null,
     lastRunId: session.lastRun?.id ?? null,
+    agentName: session.agentName ?? null,
     idleMinutes: SANDBOX_IDLE_MINUTES,
     maxMinutes: SANDBOX_MAX_MINUTES,
   };

@@ -25,7 +25,8 @@ export class PlatformSettings {
     | 'maxBuildMemoryMb'
     | 'maxImageMb'
     | 'sandboxShellEnabled'
-    | 'maxSandboxSessions';
+    | 'maxSandboxSessions'
+    | 'agentAccessEnabled';
 
   @PrimaryKey({ autoincrement: false })
   id!: number;
@@ -70,6 +71,10 @@ export class PlatformSettings {
   /** Playground shell sessions open at once, across all teachers. */
   @Property({ type: 'integer', default: 5 })
   maxSandboxSessions: number = 5;
+
+  /** Teachers' coding agents may use the playground with access tokens. Off refuses every token. */
+  @Property({ type: 'boolean', default: true })
+  agentAccessEnabled: boolean = true;
 
   @Property({ onUpdate: () => new Date() })
   updatedAt: Date = new Date();

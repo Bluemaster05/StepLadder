@@ -11,6 +11,7 @@ import { LogWriter } from '../../src/logging/logWriter.service';
 import { JobRunner } from '../../src/jobs/jobRunner.service';
 import { GraderImageQueueService } from '../../src/grader-images/graderImageQueue';
 import { LabRunQueueService } from '../../src/labs/lab-run-queue.service';
+import { applyAgentBodyLimits } from '../../src/agent-access/bodyLimits';
 
 export interface TestApp {
   app: INestApplication<App>;
@@ -31,6 +32,7 @@ export async function createTestApp(
   const app = moduleFixture.createNestApplication<INestApplication<App>>();
   app.useLogger(new DbLogger(LogSourceEnum.API));
   app.use(cookieParser());
+  applyAgentBodyLimits(app);
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

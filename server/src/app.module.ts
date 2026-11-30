@@ -25,6 +25,7 @@ import { LoggingModule } from './logging/logging.module';
 import { RequestLoggingMiddleware } from './logging/requestLogging.middleware';
 import { JobsModule } from './jobs/jobs.module';
 import { LabsModule } from './labs/labs.module';
+import { AgentAccessModule } from './agent-access/agent-access.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { LabsModule } from './labs/labs.module';
     LoggingModule,
     JobsModule,
     LabsModule,
+    AgentAccessModule,
   ],
   controllers: [AppController],
   providers: [
@@ -66,7 +68,15 @@ export class AppModule implements NestModule {
     consumer.apply(RequestLoggingMiddleware).forRoutes('{*path}');
     consumer
       .apply(doubleCsrfProtection)
-      .exclude('auth/login', 'auth/register', 'auth/csrf-token', 'auth/refresh')
+      .exclude(
+        'auth/login',
+        'auth/register',
+        'auth/csrf-token',
+        'auth/refresh',
+        // Agents send a bearer token or a one-time link, never cookies
+        'mcp',
+        'agent-uploads/:code',
+      )
       .forRoutes('{*path}');
   }
 }

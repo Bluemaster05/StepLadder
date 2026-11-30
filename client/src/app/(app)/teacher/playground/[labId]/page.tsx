@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import {
+  AgentActivityView,
   LabConfigView,
   LabRunnerView,
   LabSamplesPanel,
@@ -23,8 +24,27 @@ import { useLab } from '@/lib/hooks/useLab';
 import { useLabShell } from '@/lib/hooks/useLabShell';
 import { useLabRunner } from '@/lib/hooks/useLabRunner';
 import { useRunDetail } from '@/lib/hooks/useRunDetail';
+import { useAgentActivity } from '@/lib/hooks/useAgentActivity';
+import type { AgentToolCallDto } from '@/lib/api/agent-access.api';
+import { agentAccessHref } from '@/app/components/agent-access';
 import { AddLabSampleModalContainer } from './AddLabSampleModalContainer';
 import { RunDetailContainer } from './RunDetailContainer';
+
+/** Agent tools whose success changes the lab: its settings, grader, samples or runs. */
+const LAB_CHANGING_TOOLS = new Set([
+  'update_lab',
+  'push_grader',
+  'upload grader',
+  'add_text_sample',
+  'update_sample',
+  'delete_sample',
+  'upload sample',
+  'run_samples',
+  'change_stage',
+  'reset_shell',
+]);
+/** Agent tools that open, move or close a shell. */
+const SHELL_TOOLS = new Set(['start_shell', 'change_stage', 'reset_shell', 'end_shell']);
 
 export default function TeacherLabPage() {
   const params = useParams();
@@ -55,6 +75,22 @@ export default function TeacherLabPage() {
 
   const setUrlRunId = useCallback((runId: number | null) => go('runner', runId), [go]);
   const runner = useLabRunner(labId, samples, urlRunId, setUrlRunId, lab.onRun);
+
+  // When a coding agent changes the lab, show the change here too
+  const [agentChangedSettings, setAgentChangedSettings] = useState(false);
+  const { isDirty } = lab;
+  const refreshShell = shell.refresh;
+  const onAgentFinished = useCallback(
+    (calls: AgentToolCallDto[]) => {
+      const done = calls.filter((call) => call.ok);
+      if (done.some((call) => LAB_CHANGING_TOOLS.has(call.tool))) void reload();
+      if (done.some((call) => SHELL_TOOLS.has(call.tool))) void refreshShell();
+      // Unsaved edits are never overwritten; say the agent changed the saved settings
+      if (isDirty && done.some((call) => call.tool === 'update_lab')) setAgentChangedSettings(true);
+    },
+    [reload, refreshShell, isDirty]
+  );
+  const agent = useAgentActivity(labId, onAgentFinished);
 
   const current = lab.lab?.activeConfig ?? null;
   const currentGrader = lab.lab?.graderFileName ?? null;
@@ -102,14 +138,20 @@ export default function TeacherLabPage() {
 
   return (
     <LabView
-      lab={lab.lab}
-      loading={lab.loading}
-      loadError={lab.loadError}
+      lab={agent.gone ? null : lab.lab}
+      loading={lab.loading && !agent.gone}
+      loadError={
+        agent.gone
+          ? 'This lab was deleted, perhaps by your coding agent. Changes not saved here are lost.'
+          : lab.loadError
+      }
       tab={tab}
       onTabChange={(next) => go(next, next === 'runner' ? urlRunId : null)}
       configDirty={lab.isDirty}
       shellOpen={shell.isOpen}
       runnerActive={samples.some((s) => isLabRunActive(s.latestRun))}
+      agentActive={agent.running}
+      agentsHref={agentAccessHref(labId)}
       config={
         lab.lab &&
         lab.draft && (
@@ -246,17 +288,40 @@ export default function TeacherLabPage() {
           />
         )
       }
+      agent={
+        <AgentActivityView
+          calls={agent.calls}
+          loading={agent.loading}
+          error={agent.error}
+          agentsHref={agentAccessHref(labId)}
+        />
+      }
       snackbar={
-        showSnackbar && (
+        agentChangedSettings && lab.isDirty ? (
           <Snackbar
-            message="Settings saved. Your open shell still runs with the settings it started with."
+            message="Your coding agent changed this lab's settings. Your unsaved edits are kept."
             action={{
-              label: shell.busy === 'restart' ? 'Restarting...' : 'Restart shell',
-              onClick: shell.onRestartOnLatest,
-              disabled: shell.busy !== null,
+              label: "Load the agent's settings",
+              onClick: () => {
+                lab.onDiscard();
+                setAgentChangedSettings(false);
+              },
+              disabled: false,
             }}
-            onDismiss={() => setDismissedSave(savedLab?.updatedAt ?? null)}
+            onDismiss={() => setAgentChangedSettings(false)}
           />
+        ) : (
+          showSnackbar && (
+            <Snackbar
+              message="Settings saved. Your open shell still runs with the settings it started with."
+              action={{
+                label: shell.busy === 'restart' ? 'Restarting...' : 'Restart shell',
+                onClick: shell.onRestartOnLatest,
+                disabled: shell.busy !== null,
+              }}
+              onDismiss={() => setDismissedSave(savedLab?.updatedAt ?? null)}
+            />
+          )
         )
       }
       addSampleModal={

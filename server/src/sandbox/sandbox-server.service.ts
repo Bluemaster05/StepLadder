@@ -23,7 +23,46 @@ function isStage(value: string | undefined): value is SandboxStageEnum {
 }
 
 const ROUTE =
-  /^\/sessions\/(\d+)\/(start|reset|end|shell|stage\/(SETUP|BUILD|WORKSPACE|RUN))$/;
+  /^\/sessions\/(\d+)\/(start|reset|end|shell|exec|stage\/(SETUP|BUILD|WORKSPACE|RUN))$/;
+
+/** Largest request body the sandbox reads (an exec's command). */
+const MAX_BODY_BYTES = 64 * 1024;
+
+/** A request's JSON body, or null when it's missing, too big or not JSON. */
+async function readJson(req: http.IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    size += buffer.length;
+    if (size > MAX_BODY_BYTES) return null;
+    chunks.push(buffer);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** An exec request's command and time limit, or null. */
+export function parseExecBody(
+  body: unknown,
+): { command: string; timeoutSeconds: number } | null {
+  if (
+    typeof body !== 'object' ||
+    body === null ||
+    !('command' in body) ||
+    typeof body.command !== 'string' ||
+    body.command.trim() === '' ||
+    !('timeoutSeconds' in body) ||
+    typeof body.timeoutSeconds !== 'number' ||
+    !Number.isFinite(body.timeoutSeconds)
+  ) {
+    return null;
+  }
+  return { command: body.command, timeoutSeconds: body.timeoutSeconds };
+}
 
 /**
  * The sandbox process's internal server, for the API only: session actions over HTTP and
@@ -119,6 +158,20 @@ export class SandboxServer implements OnApplicationBootstrap, OnModuleDestroy {
         case 'reset':
           await this.sessions.reset(route.sessionId);
           return reply(202, {});
+        case 'exec': {
+          const body = parseExecBody(await readJson(req));
+          if (!body) {
+            return reply(400, {
+              message: 'Send {"command", "timeoutSeconds"}',
+            });
+          }
+          const result = await this.sessions.exec(
+            route.sessionId,
+            body.command,
+            body.timeoutSeconds,
+          );
+          return reply(200, result);
+        }
         case 'end':
           await this.sessions.end(
             route.sessionId,

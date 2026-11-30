@@ -6,6 +6,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { DbLogger } from './logging/dbLogger';
 import { LogSourceEnum } from './logging/enums/logSource.enum';
+import { applyAgentBodyLimits } from './agent-access/bodyLimits';
 
 async function bootstrap() {
   // Logs from startup are held until the database logger takes over
@@ -13,6 +14,7 @@ async function bootstrap() {
   app.useLogger(new DbLogger(LogSourceEnum.API));
 
   app.use(cookieParser());
+  applyAgentBodyLimits(app);
   app.use(helmet());
   app.enableCors({
     // Comma-separated list of client origins allowed to send credentialed requests
@@ -35,7 +37,7 @@ async function bootstrap() {
 
   const config = new DocumentBuilder()
     .setTitle('StepLadder Backend API')
-    .setDescription("Backend for the StepLadder assignment platform")
+    .setDescription('Backend for the StepLadder assignment platform')
     .setVersion('1.0')
     .addCookieAuth(
       'access_token',

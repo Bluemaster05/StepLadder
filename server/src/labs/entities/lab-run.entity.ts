@@ -71,6 +71,10 @@ export class LabRun {
   @Property({ nullable: true, type: 'text' })
   graderFileName?: string | null;
 
+  /** The access token's name when a teacher's coding agent started it; null from the web app. */
+  @Property({ nullable: true, type: 'text' })
+  agentName?: string | null;
+
   @Property({ nullable: true, type: 'text' })
   imageTag?: string | null;
 

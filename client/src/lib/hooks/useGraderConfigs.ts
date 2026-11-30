@@ -42,6 +42,7 @@ function limitsToDraft(limits: GraderLimitsDto): PlatformLimitsDraft {
     maxBuildMemoryMb: String(limits.maxBuildMemoryMb),
     maxImageMb: String(limits.maxImageMb),
     sandboxShellEnabled: limits.sandboxShellEnabled,
+    agentAccessEnabled: limits.agentAccessEnabled,
     maxSandboxSessions: String(limits.maxSandboxSessions),
   };
 }
@@ -79,6 +80,7 @@ export function useGraderConfigs() {
     maxBuildMemoryMb: '',
     maxImageMb: '',
     sandboxShellEnabled: true,
+    agentAccessEnabled: true,
     maxSandboxSessions: '',
   });
   const [busyConfigId, setBusyConfigId] = useState<number | null>(null);
@@ -198,6 +200,7 @@ export function useGraderConfigs() {
         maxBuildMemoryMb: Number(limitsDraft.maxBuildMemoryMb),
         maxImageMb: Number(limitsDraft.maxImageMb),
         sandboxShellEnabled: limitsDraft.sandboxShellEnabled,
+        agentAccessEnabled: limitsDraft.agentAccessEnabled,
         maxSandboxSessions: Number(limitsDraft.maxSandboxSessions),
       });
       if (res.success) {

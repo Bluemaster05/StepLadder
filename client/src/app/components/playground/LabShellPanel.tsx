@@ -189,6 +189,11 @@ export function LabShellPanel(props: LabShellPanelProps) {
         <div>
           <h2 id="shell-title" className={configStyles.sectionTitle}>
             Shell on {session.sampleName}
+            {session.agentName && (
+              <span className={configStyles.tag} title="Opened by a coding agent with this access token">
+                agent: {session.agentName}
+              </span>
+            )}
           </h2>
           {ready && (
             <p className={`${configStyles.hint} ${styles.noMargin}`}>

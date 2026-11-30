@@ -51,16 +51,17 @@ export function labHref(labId: number): string {
 }
 
 /** The lab page's tabs. */
-export type LabViewTab = 'config' | 'shell' | 'runner';
+export type LabViewTab = 'config' | 'shell' | 'runner' | 'agent';
 
 export const LAB_VIEW_TABS: { key: LabViewTab; label: string }[] = [
   { key: 'config', label: 'Config' },
   { key: 'shell', label: 'Shell' },
   { key: 'runner', label: 'Runner' },
+  { key: 'agent', label: 'Agent' },
 ];
 
 export function isLabViewTab(value: string | null | undefined): value is LabViewTab {
-  return value === 'config' || value === 'shell' || value === 'runner';
+  return LAB_VIEW_TABS.some((tab) => tab.key === value);
 }
 
 /** A lab page tab; the runner can open on one run. */

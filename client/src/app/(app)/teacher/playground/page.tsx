@@ -1,6 +1,7 @@
 'use client';
 
 import { PlaygroundListView } from '@/app/components/playground';
+import { agentAccessHref } from '@/app/components/agent-access';
 import { usePlayground } from '@/lib/hooks/usePlayground';
 
 export default function TeacherPlaygroundPage() {
@@ -12,6 +13,7 @@ export default function TeacherPlaygroundPage() {
       loading={page.loading}
       error={page.error}
       labHref={page.labHref}
+      agentsHref={agentAccessHref()}
       configOptions={page.configOptions}
       newName={page.newName}
       onNewNameChange={page.onNewNameChange}

@@ -58,6 +58,10 @@ export class SandboxSession {
   @Property({ nullable: true, type: 'text' })
   graderFileName?: string | null;
 
+  /** The access token's name when a teacher's coding agent started it; null from the web app. */
+  @Property({ nullable: true, type: 'text' })
+  agentName?: string | null;
+
   /** The setup layer's image, when the settings have a setup command. */
   @Property({ nullable: true, type: 'text' })
   setupImageTag?: string | null;

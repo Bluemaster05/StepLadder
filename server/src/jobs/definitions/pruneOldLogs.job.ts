@@ -4,18 +4,19 @@ import { getPlatformSettings } from '../../grader-configs/graderConfigStore';
 import { AppLog } from '../../logging/entities/app-log.entity';
 import { RequestLog } from '../../logging/entities/request-log.entity';
 import { JobRun } from '../entities/job-run.entity';
+import { AgentToolCall } from '../../agent-access/entities/agent-tool-call.entity';
 import { JobRunStatusEnum } from '../enums/jobRunStatus.enum';
 import { JobDefinition } from '../jobDefinition';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Deletes app logs, request log rows and job runs older than the platform's log retention. */
+/** Deletes app logs, request log rows, job runs and agent calls older than the platform's log retention. */
 @Injectable()
 export class PruneOldLogsJob implements JobDefinition {
   readonly key = 'prune-old-logs';
   readonly name = 'Delete old logs';
   readonly description =
-    'Deletes app logs, request log rows and job runs older than the log retention set on the Logs page.';
+    'Deletes app logs, request log rows, job runs and coding agent calls older than the log retention set on the Logs page.';
   readonly defaultEveryMinutes = 6 * 60;
 
   async run(em: EntityManager, now = new Date()) {
@@ -31,6 +32,9 @@ export class PruneOldLogsJob implements JobDefinition {
       startedAt: { $lt: cutoff },
       status: { $ne: JobRunStatusEnum.RUNNING },
     });
-    return { appLogs, requestLogs, jobRuns };
+    const agentCalls = await em.nativeDelete(AgentToolCall, {
+      createdAt: { $lt: cutoff },
+    });
+    return { appLogs, requestLogs, jobRuns, agentCalls };
   }
 }

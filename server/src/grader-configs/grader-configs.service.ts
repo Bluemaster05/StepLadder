@@ -390,6 +390,7 @@ export class GraderConfigsService {
       maxBuildMemoryMb: settings.maxBuildMemoryMb,
       maxImageMb: settings.maxImageMb,
       sandboxShellEnabled: settings.sandboxShellEnabled,
+      agentAccessEnabled: settings.agentAccessEnabled,
       maxSandboxSessions: settings.maxSandboxSessions,
       approvedImages: [...APPROVED_GRADER_IMAGES],
       images: GRADER_IMAGE_CATALOG.map((entry) => ({
@@ -426,6 +427,9 @@ export class GraderConfigsService {
       }),
       ...(dto.sandboxShellEnabled !== undefined && {
         sandboxShellEnabled: dto.sandboxShellEnabled,
+      }),
+      ...(dto.agentAccessEnabled !== undefined && {
+        agentAccessEnabled: dto.agentAccessEnabled,
       }),
       ...(dto.maxSandboxSessions !== undefined && {
         maxSandboxSessions: dto.maxSandboxSessions,

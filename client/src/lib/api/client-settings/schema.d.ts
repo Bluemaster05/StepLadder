@@ -1706,6 +1706,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-access/labs/{labId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The MCP calls coding agents made in this lab, newest first */
+        get: operations["ApiTokensController_labActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My tokens and how to connect an agent */
+        get: operations["ApiTokensController_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-access/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a token; the reply is the only time it is shown */
+        post: operations["ApiTokensController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-access/tokens/{tokenId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a token; agents using it stop working at once */
+        post: operations["ApiTokensController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-access/labs/{labId}/kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A starter folder (zip) for developing this lab with a coding agent */
+        get: operations["ApiTokensController_kit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3014,6 +3099,8 @@ export interface components {
             maxImageMb: number;
             /** @description Teachers may open playground shells */
             sandboxShellEnabled: boolean;
+            /** @description Teachers' coding agents may use the playground with access tokens */
+            agentAccessEnabled: boolean;
             /** @description Playground shell sessions open at once */
             maxSandboxSessions: number;
             approvedImages: string[];
@@ -3034,6 +3121,7 @@ export interface components {
             /** @example 4096 */
             maxImageMb?: number;
             sandboxShellEnabled?: boolean;
+            agentAccessEnabled?: boolean;
             /** @example 5 */
             maxSandboxSessions?: number;
         };
@@ -4154,6 +4242,8 @@ export interface components {
             exitCode: number | null;
             timedOut: boolean;
             errorReason: string | null;
+            /** @description The access token's name when a coding agent started the run */
+            agentName: string | null;
         };
         LabSampleDto: {
             id: number;
@@ -4318,6 +4408,8 @@ export interface components {
             exitCode: number | null;
             timedOut: boolean;
             errorReason: string | null;
+            /** @description The access token's name when a coding agent started the run */
+            agentName: string | null;
             labId: number;
             sampleName: string;
             feedbackHtml: string | null;
@@ -4427,6 +4519,8 @@ export interface components {
             /** @description Which upload of the grader zip it runs with */
             graderFileName: string | null;
             lastRunId: number | null;
+            /** @description The access token's name when a coding agent started it */
+            agentName: string | null;
             /** @description A session ends after this long without use */
             idleMinutes: number;
             /** @description And after this long no matter what */
@@ -4458,6 +4552,82 @@ export interface components {
         SandboxImageLogsDto: {
             setup: components["schemas"]["SandboxImageLogDto"] | null;
             build: components["schemas"]["SandboxImageLogDto"] | null;
+        };
+        AgentToolCallDto: {
+            id: number;
+            /** @description The MCP tool, e.g. run_samples */
+            tool: string;
+            /** @description The access token's name */
+            tokenName: string;
+            /** @description The arguments, with long text shortened */
+            args: {
+                [key: string]: unknown;
+            } | null;
+            /** @description null while the call is still going */
+            ok: boolean | null;
+            /** @description The start of what the tool sent back, or its error */
+            result: string | null;
+            durationMs: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AgentActivityDto: {
+            /** @description Newest first */
+            items: components["schemas"]["AgentToolCallDto"][];
+            /** @description The current state of the calls asked for in refresh */
+            updated: components["schemas"]["AgentToolCallDto"][];
+        };
+        ApiTokenDto: {
+            id: number;
+            name: string;
+            /** @description The token's first characters */
+            prefix: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** @description Not revoked and not expired */
+            active: boolean;
+        };
+        AgentAccessInfoDto: {
+            /** @description An admin allows agent access */
+            enabled: boolean;
+            /** @description The MCP server's address */
+            mcpUrl: string;
+            tokens: components["schemas"]["ApiTokenDto"][];
+            maxTokens: number;
+            lifetimesDays: number[];
+        };
+        CreateApiTokenDto: {
+            /** @example Claude Code on my laptop */
+            name: string;
+            /**
+             * @example 90
+             * @enum {number}
+             */
+            expiresInDays: 30 | 90 | 365;
+        };
+        CreatedApiTokenDto: {
+            id: number;
+            name: string;
+            /** @description The token's first characters */
+            prefix: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** @description Not revoked and not expired */
+            active: boolean;
+            /** @description The token itself. Shown only this once. */
+            token: string;
         };
     };
     responses: never;
@@ -9422,6 +9592,114 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SandboxSessionDto"];
                 };
+            };
+        };
+    };
+    ApiTokensController_labActivity: {
+        parameters: {
+            query?: {
+                /** @description Only calls newer than this id */
+                after?: number;
+                /** @description Comma-separated ids of calls to send again (still running) */
+                refresh?: string;
+            };
+            header?: never;
+            path: {
+                labId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentActivityDto"];
+                };
+            };
+        };
+    };
+    ApiTokensController_info: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentAccessInfoDto"];
+                };
+            };
+        };
+    };
+    ApiTokensController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateApiTokenDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedApiTokenDto"];
+                };
+            };
+        };
+    };
+    ApiTokensController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenDto"];
+                };
+            };
+        };
+    };
+    ApiTokensController_kit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                labId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

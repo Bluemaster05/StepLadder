@@ -12,6 +12,8 @@ export interface PlaygroundListViewProps {
   loading: boolean;
   error: string | null;
   labHref: (id: number) => string;
+  /** The Coding agents page. */
+  agentsHref: string;
   /** Saved configs a new lab can start from. */
   configOptions: GraderConfigOption[];
   newName: string;
@@ -32,6 +34,7 @@ export function PlaygroundListView({
   loading,
   error,
   labHref,
+  agentsHref,
   configOptions,
   newName,
   onNewNameChange,
@@ -57,6 +60,11 @@ export function PlaygroundListView({
           Build and try graders without an assignment. Change any setting and run again on your own
           sample submissions. Nothing here reaches students or grading history.
         </p>
+        <div className={configStyles.titleActions}>
+          <Link href={agentsHref} className={configStyles.button}>
+            Connect a coding agent
+          </Link>
+        </div>
       </div>
 
       <section className={`${configStyles.panel} ${configStyles.section}`} aria-labelledby="new-lab-title">

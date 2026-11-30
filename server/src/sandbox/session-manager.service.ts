@@ -12,6 +12,7 @@ import { promises as fs } from 'fs';
 import {
   GradingContainer,
   removeLabeledContainers,
+  type CommandResult,
   type ContainerShell,
   type RunImage,
 } from '../submissions/dockerRunner';
@@ -37,6 +38,8 @@ import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { SandboxSession } from '../labs/entities/sandbox-session.entity';
 import { LabRun } from '../labs/entities/lab-run.entity';
 import {
+  SANDBOX_EXEC_MAX_SECONDS,
+  SANDBOX_EXEC_OUTPUT_BYTES,
   SANDBOX_IDLE_MINUTES,
   SANDBOX_MAX_MINUTES,
   SANDBOX_SESSION_LABEL,
@@ -674,6 +677,43 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     for (const { buffer, isBinary } of early.splice(0)) {
       handle(buffer, isBinary);
     }
+  }
+
+  /**
+   * Run one command in the session's container, where a terminal at this step would open,
+   * and give back its output. For agents, which can't drive an interactive terminal.
+   */
+  async exec(
+    sessionId: number,
+    command: string,
+    timeoutSeconds: number,
+  ): Promise<CommandResult> {
+    const live = this.requireLive(sessionId);
+    const container = live.container;
+    if (!container) {
+      throw new SessionStateError(
+        'The container is being replaced; wait for the step to finish',
+      );
+    }
+    await this.touch(sessionId, true);
+    const result = await container.runCommand(
+      command,
+      Math.min(
+        Math.max(1, Math.round(timeoutSeconds)),
+        SANDBOX_EXEC_MAX_SECONDS,
+      ),
+      shellDir(live.stage),
+      SANDBOX_EXEC_OUTPUT_BYTES,
+    );
+    // An exec that overran kills the container, which ends the session
+    if (
+      result.timedOut &&
+      this.live.get(sessionId) === live &&
+      !(await container.isRunning())
+    ) {
+      await this.end(sessionId, SandboxSessionEndReasonEnum.CONTAINER_STOPPED);
+    }
+    return result;
   }
 
   /** Note activity, so the reaper doesn't end a session someone is using. */
