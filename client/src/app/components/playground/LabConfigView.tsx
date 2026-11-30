@@ -41,6 +41,9 @@ export interface LabConfigViewProps {
   savingConfig: boolean;
   configMessage: string | null;
   savedConfigHref: string | null;
+
+  /** Open "Save config and grader to a step". */
+  onSaveToStep: () => void;
 }
 
 /**
@@ -202,7 +205,23 @@ export function LabConfigView(props: LabConfigViewProps) {
               Use it on a step
             </h2>
             <p className={configStyles.hint}>
-              Save these settings as a grader config, then pick it on an autograded step.
+              Put the grader zip, build command and settings on a step, or a new draft step, in one go.
+            </p>
+            <button
+              type="button"
+              className={`${configStyles.button} ${configStyles.buttonPrimary} ${styles.saveToStepButton}`}
+              onClick={props.onSaveToStep}
+              disabled={!lab.hasGrader || props.isDirty}
+            >
+              Save config and grader to a step
+            </button>
+            {(!lab.hasGrader || props.isDirty) && (
+              <p className={configStyles.hint}>
+                {!lab.hasGrader ? 'Upload a grader zip first.' : 'Save or discard your changes first: the step gets the saved settings.'}
+              </p>
+            )}
+            <p className={configStyles.hint}>
+              Or only save the settings as a grader config, then pick it on an autograded step.
               {draft.buildCommand.trim() && ' The build command goes on the step itself.'}
             </p>
             <form

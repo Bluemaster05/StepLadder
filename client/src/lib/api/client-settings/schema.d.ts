@@ -1620,6 +1620,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labs/{id}/step-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The configs and steps (in courses you teach) the lab can be saved to */
+        get: operations["LabsController_stepTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/save-to-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the lab's grader zip, build command and settings on an existing step or a new draft step */
+        post: operations["LabsController_saveToStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labs/{id}/session": {
         parameters: {
             query?: never;
@@ -4484,6 +4518,78 @@ export interface components {
         SavedLabConfigDto: {
             configId: number;
             name: string;
+        };
+        LabStepConfigOptionDto: {
+            id: number;
+            name: string;
+            isSystemDefault: boolean;
+            /** @description The config this lab was started from */
+            isLabSource: boolean;
+            /** @description The user may overwrite it with the lab settings */
+            canEdit: boolean;
+            /** @description Autograded steps in your courses using it */
+            stepCount: number;
+            /** @description Settings that differ from the lab's, by label; empty if the same */
+            differences: string[];
+        };
+        LabStepOptionDto: {
+            id: number;
+            title: string;
+            order: number;
+            isDraft: boolean;
+            autograded: boolean;
+            hasGrader: boolean;
+            /** @description Config name, if autograded */
+            configName: string | null;
+            /** @description Config id, if autograded (the app default when it has none) */
+            configId: number | null;
+            points: number;
+            /** @description Students who have submitted to it */
+            submissionCount: number;
+        };
+        LabStepAssignmentOptionDto: {
+            id: number;
+            title: string;
+            steps: components["schemas"]["LabStepOptionDto"][];
+        };
+        LabStepCourseOptionDto: {
+            id: number;
+            title: string;
+            assignments: components["schemas"]["LabStepAssignmentOptionDto"][];
+        };
+        LabStepTargetsDto: {
+            configs: components["schemas"]["LabStepConfigOptionDto"][];
+            /** @description Courses you teach */
+            courses: components["schemas"]["LabStepCourseOptionDto"][];
+        };
+        SaveLabToStepDto: {
+            /** @enum {string} */
+            target: "existing" | "new";
+            /** @description The step to update (target: existing) */
+            stepId?: number;
+            /** @description The assignment to add a draft step to (target: new) */
+            assignmentId?: number;
+            /** @description The new step's title (target: new); the lab's name if empty */
+            stepTitle?: string;
+            /** @enum {string} */
+            config: "new" | "existing";
+            /** @description Name of the new config (config: new) */
+            configName?: string;
+            /** @description The config to use (config: existing) */
+            configId?: number;
+            /** @description Overwrite the existing config with the lab's settings first (config: existing). Every step using it grades with them after. */
+            updateConfig?: boolean;
+            /** @description Also set an existing step's points to the lab's. A new step always gets the lab's points. */
+            usePoints?: boolean;
+        };
+        SavedLabToStepDto: {
+            stepId: number;
+            stepTitle: string;
+            assignmentId: number;
+            courseId: number;
+            created: boolean;
+            configId: number;
+            configName: string;
         };
         /** @enum {string} */
         SandboxSessionStatusEnum: "STARTING" | "READY" | "CHANGING" | "ENDED";
@@ -9436,6 +9542,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedLabConfigDto"];
+                };
+            };
+        };
+    };
+    LabsController_stepTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabStepTargetsDto"];
+                };
+            };
+        };
+    };
+    LabsController_saveToStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLabToStepDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedLabToStepDto"];
                 };
             };
         };

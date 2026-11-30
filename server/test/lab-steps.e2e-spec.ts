@@ -1,0 +1,410 @@
+import path from 'path';
+import { promises as fs } from 'fs';
+import { createTestApp, type TestApp } from './helpers/app';
+import { csrf, loginAs, type Agent } from './helpers/auth';
+import {
+  seedAssignment,
+  seedCourse,
+  seedLookupTypes,
+  seedSolution,
+  seedStep,
+  seedSubmission,
+  seedUser,
+  type LookupTypes,
+} from './helpers/factories';
+import { Role } from '../src/users/enums/role.enum';
+import { Step } from '../src/steps/entities/step.entity';
+import { GraderConfig } from '../src/grader-configs/entities/grader-config.entity';
+import { GradingTypeEnum } from '../src/grading-type/enums/gradingType.enum';
+import { SubmissionTypeEnum } from '../src/submission-type/enums/SubmissionType.enum';
+import type { Assignment } from '../src/assignments/entities/assignment.entity';
+import type { User } from '../src/users/entities/user.entity';
+import { getGradingFilesDir } from '../src/common/functions/storagePaths';
+import { getSystemDefaultConfig } from '../src/grader-configs/graderConfigStore';
+import { closeLiveOutput } from '../src/labs/liveOutput';
+import { StepsService } from '../src/steps/steps.service';
+import { vi } from 'vitest';
+
+/** What save-to-step answers (labs answer an id too). */
+interface SavedBody {
+  id: number;
+  stepId: number;
+  stepTitle: string;
+  assignmentId: number;
+  created: boolean;
+  configId: number;
+  configName: string;
+}
+
+const GRADER_ZIP = path.join(__dirname, 'testingZips/basic-grader.zip');
+
+describe('Saving a lab to a step (e2e)', () => {
+  let t: TestApp;
+  let types: LookupTypes;
+  let teacherUser: User;
+  let teacher: Agent;
+  let otherTeacher: Agent;
+  let assignment: Assignment;
+  let otherAssignment: Assignment;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    const em = t.orm.em.fork();
+    types = await seedLookupTypes(em);
+    teacherUser = await seedUser(em, Role.TEACHER, 'labstep.teacher');
+    const otherUser = await seedUser(em, Role.TEACHER, 'labstep.other');
+    const course = await seedCourse(em, teacherUser, 'Intro to Python');
+    assignment = await seedAssignment(em, course, { title: 'Loops' });
+    const otherCourse = await seedCourse(em, otherUser, 'Not yours');
+    otherAssignment = await seedAssignment(em, otherCourse);
+    teacher = await loginAs(t.app, teacherUser.email);
+    otherTeacher = await loginAs(t.app, otherUser.email);
+  });
+
+  afterAll(async () => {
+    await closeLiveOutput();
+    await t.close();
+  });
+
+  const post = async (
+    agent: Agent,
+    url: string,
+    body: object,
+    status: number,
+  ) => {
+    const res = await agent
+      .post(url)
+      .set('X-CSRF-Token', await csrf(agent))
+      .send(body)
+      .expect(status);
+    return res as { body: SavedBody };
+  };
+
+  /** A lab with a grader, a build command and its own settings. */
+  const labWithGrader = async (settings: object = {}) => {
+    const lab = (await post(teacher, '/api/labs', { name: 'Loop grader' }, 201))
+      .body as { id: number };
+    await teacher
+      .patch(`/api/labs/${lab.id}`)
+      .set('X-CSRF-Token', await csrf(teacher))
+      .send({
+        settings: { command: 'bash teachers/check.sh', ...settings },
+        buildCommand: 'echo build',
+        totalPoints: 25,
+      })
+      .expect(200);
+    await teacher
+      .put(`/api/labs/${lab.id}/grader`)
+      .set('X-CSRF-Token', await csrf(teacher))
+      .attach('file', GRADER_ZIP)
+      .expect(200);
+    return lab;
+  };
+
+  const stepRow = (id: number) =>
+    t.orm.em
+      .fork()
+      .findOneOrFail(
+        Step,
+        { id },
+        { populate: ['gradingType', 'graderConfig', 'buildCommand'] },
+      );
+
+  const checkoffStep = (overrides: Parameters<typeof seedStep>[3] = {}) =>
+    seedStep(
+      t.orm.em.fork(),
+      assignment,
+      {
+        gradingType: types.grading[GradingTypeEnum.CHECKOFF],
+        submissionType: types.submission[SubmissionTypeEnum.FileUpload],
+      },
+      overrides,
+    );
+
+  it('lists your courses, their steps and how each config differs', async () => {
+    const lab = await labWithGrader();
+    const step = await checkoffStep({ title: 'Write a loop', order: 1 });
+    // One student submitted; another was only checked off (a solution, no submission)
+    const em = t.orm.em.fork();
+    const submitter = await seedUser(em, Role.STUDENT, 'labstep.sub');
+    await seedSubmission(em, await seedSolution(em, submitter, step));
+    await seedSolution(em, teacherUser, step);
+
+    const res = await teacher
+      .get(`/api/labs/${lab.id}/step-targets`)
+      .expect(200);
+    const body = res.body as {
+      configs: { isSystemDefault: boolean; differences: string[] }[];
+      courses: {
+        title: string;
+        assignments: { title: string; steps: object[] }[];
+      }[];
+    };
+    expect(body.courses.map((c) => c.title)).toEqual(['Intro to Python']);
+    const loops = body.courses[0].assignments.find((a) => a.title === 'Loops');
+    expect(loops?.steps).toContainEqual(
+      expect.objectContaining({
+        id: step.id,
+        title: 'Write a loop',
+        autograded: false,
+        configName: null,
+        submissionCount: 1,
+      }),
+    );
+    // The lab changed the command, so the default no longer matches it
+    const def = body.configs.find((c) => c.isSystemDefault);
+    expect(def?.differences).toEqual(['Grader command']);
+
+    await otherTeacher.get(`/api/labs/${lab.id}/step-targets`).expect(404);
+  });
+
+  it('creates a draft step with a new config, a copy of the grader and the build command', async () => {
+    const lab = await labWithGrader();
+    const res = await post(
+      teacher,
+      `/api/labs/${lab.id}/save-to-step`,
+      {
+        target: 'new',
+        assignmentId: assignment.id,
+        config: 'new',
+        configName: 'Loop checker',
+      },
+      201,
+    );
+    expect(res.body).toMatchObject({
+      created: true,
+      stepTitle: 'Loop grader',
+      assignmentId: assignment.id,
+      configName: 'Loop checker',
+    });
+
+    const step = await stepRow(res.body.stepId);
+    expect(step).toMatchObject({
+      isDraft: true,
+      points: 25,
+      buildCommand: 'echo build',
+    });
+    expect(step.gradingType.type).toBe(GradingTypeEnum.AUTOGRADE);
+    expect(step.graderConfig?.command).toBe('bash teachers/check.sh');
+    // The step has its own copy, so replacing the lab's zip can't break it
+    expect(step.gradingFileName).toMatch(new RegExp(`^${step.id}_`));
+    await fs.access(
+      path.join(getGradingFilesDir(), step.gradingFileName ?? ''),
+    );
+    await fs.access(GRADER_ZIP);
+
+    // The lab now points at the new config
+    const after = await teacher.get(`/api/labs/${lab.id}`).expect(200);
+    expect((after.body as { sourceConfigId: number }).sourceConfigId).toBe(
+      res.body.configId,
+    );
+  });
+
+  it('puts the grader on an existing step with an existing config as it is', async () => {
+    const lab = await labWithGrader();
+    const def = await getSystemDefaultConfig(t.orm.em.fork());
+    const step = await checkoffStep({ points: 10 });
+    const res = await post(
+      teacher,
+      `/api/labs/${lab.id}/save-to-step`,
+      {
+        target: 'existing',
+        stepId: step.id,
+        config: 'existing',
+        configId: def.id,
+      },
+      201,
+    );
+    expect(res.body).toMatchObject({ created: false, stepId: step.id });
+
+    const saved = await stepRow(step.id);
+    expect(saved.gradingType.type).toBe(GradingTypeEnum.AUTOGRADE);
+    // The app default is stored as no config
+    expect(saved.graderConfig).toBeNull();
+    // Points stay unless asked
+    expect(saved.points).toBe(10);
+    expect(saved.gradingFileName).toBeTruthy();
+    // Using a config as it is leaves it alone
+    const defAfter = await getSystemDefaultConfig(t.orm.em.fork());
+    expect(defAfter.command).toBe(def.command);
+  });
+
+  it("overwrites your own config with the lab's settings when asked", async () => {
+    const lab = await labWithGrader({ timeoutSeconds: 33 });
+    const first = await post(
+      teacher,
+      `/api/labs/${lab.id}/save-to-step`,
+      {
+        target: 'new',
+        assignmentId: assignment.id,
+        config: 'new',
+        configName: 'Shared config',
+      },
+      201,
+    );
+    await teacher
+      .patch(`/api/labs/${lab.id}`)
+      .set('X-CSRF-Token', await csrf(teacher))
+      .send({ settings: { timeoutSeconds: 44 } })
+      .expect(200);
+    const step = await checkoffStep();
+
+    await post(
+      teacher,
+      `/api/labs/${lab.id}/save-to-step`,
+      {
+        target: 'existing',
+        stepId: step.id,
+        config: 'existing',
+        configId: first.body.configId,
+        updateConfig: true,
+        usePoints: true,
+      },
+      201,
+    );
+    const config = await t.orm.em
+      .fork()
+      .findOneOrFail(GraderConfig, { id: first.body.configId });
+    expect(config.timeoutSeconds).toBe(44);
+    const saved = await stepRow(step.id);
+    expect(saved.graderConfig?.id).toBe(first.body.configId);
+    expect(saved.points).toBe(25);
+  });
+
+  it('refuses without changing anything', async () => {
+    const lab = await labWithGrader();
+    const def = await getSystemDefaultConfig(t.orm.em.fork());
+    const step = await checkoffStep();
+    const configsBefore = await t.orm.em.fork().count(GraderConfig, {});
+
+    // Another teacher's step or assignment
+    await post(
+      teacher,
+      `/api/labs/${lab.id}/save-to-step`,
+      {
+        target: 'new',
+        assignmentId: otherAssignment.id,
+        config: 'new',
+        configName: 'Nope',
+      },
+      404,
+    );
+    // Only admins may overwrite the app default
+    await post(
+      teacher,
+      `/api/labs/${lab.id}/save-to-step`,
+      {
+        target: 'existing',
+        stepId: step.id,
+        config: 'existing',
+        configId: def.id,
+        updateConfig: true,
+      },
+      403,
+    );
+    // Someone else's lab
+    await post(
+      otherTeacher,
+      `/api/labs/${lab.id}/save-to-step`,
+      {
+        target: 'new',
+        assignmentId: otherAssignment.id,
+        config: 'new',
+        configName: 'Nope',
+      },
+      404,
+    );
+    // A lab with no grader yet
+    const empty = (await post(teacher, '/api/labs', { name: 'Empty' }, 201))
+      .body as { id: number };
+    await post(
+      teacher,
+      `/api/labs/${empty.id}/save-to-step`,
+      {
+        target: 'new',
+        assignmentId: assignment.id,
+        config: 'new',
+        configName: 'Nope',
+      },
+      400,
+    );
+
+    expect(await t.orm.em.fork().count(GraderConfig, {})).toBe(configsBefore);
+    const untouched = await stepRow(step.id);
+    expect(untouched.gradingType.type).toBe(GradingTypeEnum.CHECKOFF);
+  });
+
+  describe('when the step save fails', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const failStepUpdate = () =>
+      vi
+        .spyOn(t.app.get(StepsService), 'update')
+        .mockRejectedValueOnce(new Error('disk full'));
+
+    it('removes the new draft step and the new config', async () => {
+      const lab = await labWithGrader();
+      const em = t.orm.em.fork();
+      const [steps, configs] = await Promise.all([
+        em.count(Step, {}),
+        em.count(GraderConfig, {}),
+      ]);
+      failStepUpdate();
+      await post(
+        teacher,
+        `/api/labs/${lab.id}/save-to-step`,
+        {
+          target: 'new',
+          assignmentId: assignment.id,
+          config: 'new',
+          configName: 'Never kept',
+        },
+        500,
+      );
+      const after = t.orm.em.fork();
+      expect(await after.count(Step, {})).toBe(steps);
+      expect(await after.count(GraderConfig, {})).toBe(configs);
+    });
+
+    it('puts an overwritten config back', async () => {
+      const lab = await labWithGrader({ timeoutSeconds: 70 });
+      const first = await post(
+        teacher,
+        `/api/labs/${lab.id}/save-to-step`,
+        {
+          target: 'new',
+          assignmentId: assignment.id,
+          config: 'new',
+          configName: 'Kept as it was',
+        },
+        201,
+      );
+      await teacher
+        .patch(`/api/labs/${lab.id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ settings: { timeoutSeconds: 80 } })
+        .expect(200);
+      const step = await checkoffStep();
+
+      failStepUpdate();
+      await post(
+        teacher,
+        `/api/labs/${lab.id}/save-to-step`,
+        {
+          target: 'existing',
+          stepId: step.id,
+          config: 'existing',
+          configId: first.body.configId,
+          updateConfig: true,
+        },
+        500,
+      );
+      const config = await t.orm.em
+        .fork()
+        .findOneOrFail(GraderConfig, { id: first.body.configId });
+      expect(config.timeoutSeconds).toBe(70);
+      const untouched = await stepRow(step.id);
+      expect(untouched.gradingType.type).toBe(GradingTypeEnum.CHECKOFF);
+    });
+  });
+});

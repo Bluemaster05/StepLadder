@@ -10,6 +10,7 @@ import {
   LabSamplesPanel,
   LabShellPanel,
   LabView,
+  SaveToStepModal,
   SettingsStatus,
   Snackbar,
   compareSettings,
@@ -25,6 +26,7 @@ import { useLabShell } from '@/lib/hooks/useLabShell';
 import { useLabRunner } from '@/lib/hooks/useLabRunner';
 import { useRunDetail } from '@/lib/hooks/useRunDetail';
 import { useAgentActivity } from '@/lib/hooks/useAgentActivity';
+import { useSaveLabToStep } from '@/lib/hooks/useSaveLabToStep';
 import type { AgentToolCallDto } from '@/lib/api/agent-access.api';
 import { agentAccessHref } from '@/app/components/agent-access';
 import { AddLabSampleModalContainer } from './AddLabSampleModalContainer';
@@ -75,6 +77,8 @@ export default function TeacherLabPage() {
 
   const setUrlRunId = useCallback((runId: number | null) => go('runner', runId), [go]);
   const runner = useLabRunner(labId, samples, urlRunId, setUrlRunId, lab.onRun);
+  // Saving to a step can point the lab at a new config
+  const saveToStep = useSaveLabToStep(lab.lab, onShellRun);
 
   // When a coding agent changes the lab, show the change here too
   const [agentChangedSettings, setAgentChangedSettings] = useState(false);
@@ -178,6 +182,7 @@ export default function TeacherLabPage() {
             savingConfig={lab.savingConfig}
             configMessage={lab.configMessage}
             savedConfigHref={lab.savedConfigHref}
+            onSaveToStep={() => void saveToStep.open()}
           />
         )
       }
@@ -325,15 +330,23 @@ export default function TeacherLabPage() {
         )
       }
       addSampleModal={
-        <AddLabSampleModalContainer
-          labId={labId}
-          isOpen={lab.isAddSampleOpen}
-          onClose={lab.onCloseAddSample}
-          onAdded={() => {
-            lab.onCloseAddSample();
-            void lab.reload();
-          }}
-        />
+        <>
+          <SaveToStepModal
+            isOpen={saveToStep.isOpen}
+            onClose={saveToStep.close}
+            form={saveToStep}
+            assignmentHref={(courseId, assignmentId) => `/teacher/courses/${courseId}/assignments/${assignmentId}`}
+          />
+          <AddLabSampleModalContainer
+            labId={labId}
+            isOpen={lab.isAddSampleOpen}
+            onClose={lab.onCloseAddSample}
+            onAdded={() => {
+              lab.onCloseAddSample();
+              void lab.reload();
+            }}
+          />
+        </>
       }
     />
   );
