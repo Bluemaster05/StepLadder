@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, type ReactNode } from 'react';
+import { useId, useState, useEffect, type ReactNode } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { PlainTextEditor } from '@/app/components/plain-text';
 import {
@@ -11,7 +11,7 @@ import {
   type StepDisplayItem,
   type StepSubmissionState,
 } from './types';
-import { PastSubmissionModal, formatSubmissionDate } from './PastSubmissionModal';
+import { AttemptDetails, formatSubmissionDate } from './AttemptDetails';
 import {
   GRADING_STATUS_LABELS,
   GradingTimelineDetails,
@@ -93,7 +93,17 @@ export function StepSubmissionArea({
     onSubmitFile,
   } = submission;
 
-  const [selectedAttempt, setSelectedAttempt] = useState<StepAttemptItem | null>(null);
+  // Which attempt the pager shows (0 = latest) and which attempts are expanded
+  const [attemptPage, setAttemptPage] = useState(0);
+  const [expandedAttemptIds, setExpandedAttemptIds] = useState<Set<number>>(() => new Set());
+  const attemptDetailsId = useId();
+  // Jump back to the latest attempt when a new one is submitted
+  const attemptCount = step.attempts?.length ?? 0;
+  const [seenAttemptCount, setSeenAttemptCount] = useState(attemptCount);
+  if (seenAttemptCount !== attemptCount) {
+    setSeenAttemptCount(attemptCount);
+    setAttemptPage(0);
+  }
   const [isReattempting, setIsReattempting] = useState(false);
 
   const subType = getStepSubmissionTypeName(step);
@@ -291,6 +301,17 @@ export function StepSubmissionArea({
   };
 
   const sortedAttempts = [...(step.attempts ?? [])].sort((a, b) => b.attemptNumber - a.attemptNumber);
+
+  const pageIndex = Math.min(attemptPage, Math.max(0, sortedAttempts.length - 1));
+
+  const toggleAttempt = (attemptId: number) => {
+    setExpandedAttemptIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(attemptId)) next.delete(attemptId);
+      else next.add(attemptId);
+      return next;
+    });
+  };
 
   return (
     <div className={styles.area}>
@@ -493,46 +514,76 @@ export function StepSubmissionArea({
 
       {sortedAttempts.length > 0 && (
         <section aria-label="Attempts">
-          <p className={styles.heading}>
-            {sortedAttempts.length === 1 ? 'Your attempt' : `Your attempts · ${sortedAttempts.length}`}
-          </p>
-          <div className={styles.attempts}>
-            {sortedAttempts.map((attempt, index) => {
-              const attemptTimeline = timelineFor(attempt);
-              const isAutogradedAttempt = attemptTimeline.queuedAt !== null;
-              const status = attemptTimeline.status;
-              const dotClass =
-                status === 'GRADED'
-                  ? styles.dotGraded
-                  : status === 'ERROR'
-                    ? styles.dotError
-                    : styles.dotSubmitted;
-              const graded = attempt.grade !== null && attempt.grade !== undefined;
-              return (
-                <div key={attempt.id} className={styles.attempt}>
+          <div className={styles.attemptsHeader}>
+            <p className={styles.heading}>
+              {sortedAttempts.length === 1 ? 'Your attempt' : `Your attempts · ${sortedAttempts.length}`}
+            </p>
+            {sortedAttempts.length > 1 && (
+              <div className={styles.pager} role="group" aria-label="Browse attempts">
+                <button
+                  type="button"
+                  className={styles.pagerButton}
+                  onClick={() => setAttemptPage(pageIndex - 1)}
+                  disabled={pageIndex === 0}
+                  aria-label="Newer attempt"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6" />
+                  </svg>
+                </button>
+                <span className={styles.pagerLabel} aria-live="polite">
+                  {pageIndex + 1} of {sortedAttempts.length}
+                </span>
+                <button
+                  type="button"
+                  className={styles.pagerButton}
+                  onClick={() => setAttemptPage(pageIndex + 1)}
+                  disabled={pageIndex === sortedAttempts.length - 1}
+                  aria-label="Older attempt"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                </button>
+              </div>
+            )}
+          </div>
+          {(() => {
+            const attempt = sortedAttempts[pageIndex];
+            const attemptTimeline = timelineFor(attempt);
+            const isAutogradedAttempt = attemptTimeline.queuedAt !== null;
+            const status = attemptTimeline.status;
+            const dotClass =
+              status === 'GRADED'
+                ? styles.dotGraded
+                : status === 'ERROR'
+                  ? styles.dotError
+                  : styles.dotSubmitted;
+            const graded = attempt.grade !== null && attempt.grade !== undefined;
+            const expanded = expandedAttemptIds.has(attempt.id);
+            return (
+              <div className={`${styles.attemptCard} ${expanded ? styles.attemptCardExpanded : ''}`}>
+                <button
+                  type="button"
+                  className={styles.attempt}
+                  onClick={() => toggleAttempt(attempt.id)}
+                  aria-expanded={expanded}
+                  aria-controls={attemptDetailsId}
+                  aria-label={`${expanded ? 'Hide' : 'Show'} details for attempt ${attempt.attemptNumber}`}
+                >
                   <span className={styles.attemptNumber} aria-hidden="true">
                     {attempt.attemptNumber}
                   </span>
-                  <div className={styles.attemptMain}>
+                  <span className={styles.attemptMain}>
                     <span className={styles.attemptTitle}>
                       Attempt {attempt.attemptNumber}
-                      {index === 0 && sortedAttempts.length > 1 && (
+                      {pageIndex === 0 && sortedAttempts.length > 1 && (
                         <span className={styles.latest}>Latest</span>
                       )}
                     </span>
                     <span className={styles.attemptMeta}>{formatSubmissionDate(attempt.submittedAt)}</span>
-                    {isAutogradedAttempt && (
-                      <span className={styles.attemptMeta}>
-                        <GradingTimelineDetails
-                          timeline={attemptTimeline}
-                          clockOffsetMs={gradingClockOffsetMs}
-                          audience="student"
-                          compact
-                        />
-                      </span>
-                    )}
-                  </div>
-                  <div className={styles.attemptRight}>
+                  </span>
+                  <span className={styles.attemptRight}>
                     <span className={styles.attemptStatus}>
                       <span className={`${styles.dot} ${dotClass}`} aria-hidden="true" />
                       {GRADING_STATUS_LABELS[status]}
@@ -544,29 +595,41 @@ export function StepSubmissionArea({
                           ? 'Not graded'
                           : 'Pending'}
                     </span>
-                    <button
-                      type="button"
-                      className={styles.viewLink}
-                      onClick={() => setSelectedAttempt(attempt)}
-                      aria-label={`View attempt ${attempt.attemptNumber}`}
+                    <svg
+                      className={`${styles.attemptChevron} ${expanded ? styles.attemptChevronOpen : ''}`}
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
                     >
-                      View
-                    </button>
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </span>
+                </button>
+                {expanded && (
+                  <div id={attemptDetailsId} className={styles.attemptDetails}>
+                    {isAutogradedAttempt && (
+                      <div className={styles.attemptMeta}>
+                        <GradingTimelineDetails
+                          timeline={attemptTimeline}
+                          clockOffsetMs={gradingClockOffsetMs}
+                          audience="student"
+                          compact
+                        />
+                      </div>
+                    )}
+                    <AttemptDetails attempt={attempt} step={step} />
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                )}
+              </div>
+            );
+          })()}
         </section>
-      )}
-
-      {selectedAttempt && (
-        <PastSubmissionModal
-          isOpen={Boolean(selectedAttempt)}
-          attempt={selectedAttempt}
-          step={step}
-          onClose={() => setSelectedAttempt(null)}
-        />
       )}
     </div>
   );

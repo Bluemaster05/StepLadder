@@ -11,6 +11,6 @@ export * from './TeacherAssignmentView';
 export * from './TaAssignmentView';
 export * from './StudentAssignmentView';
 export * from './StepEditorModal';
-export * from './PastSubmissionModal';
+export * from './AttemptDetails';
 export * from './ConfirmPublishModal';
 export * from './ConfirmDeleteStepModal';
