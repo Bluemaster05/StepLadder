@@ -10,6 +10,7 @@ import {
   type CreatedApiTokenDto,
   type TokenLifetimeDays,
 } from '@/lib/api/agent-access.api';
+import { copyText } from '@/lib/clipboard';
 
 const DEFAULT_LIFETIME_DAYS: TokenLifetimeDays = 90;
 
@@ -95,7 +96,8 @@ export function useAgentAccess() {
   );
 
   const onCopy = useCallback((key: string, text: string) => {
-    void navigator.clipboard?.writeText(text).then(() => {
+    void copyText(text).then((ok) => {
+      if (!ok) return;
       setCopiedKey(key);
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopiedKey(null), 2000);
