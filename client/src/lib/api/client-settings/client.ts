@@ -1,15 +1,10 @@
 import createClient from 'openapi-fetch';
 import type { paths } from './schema';
 import { SERVER_UNREACHABLE_MESSAGE } from '../errorMessage';
+import { reportApiReachable, reportPossibleOutage } from '../connectivity';
+import { baseUrl } from './baseUrl';
 
-// Must share a site with the client origin so SameSite cookies are sent. Inlined at build
-// time; set NEXT_PUBLIC_API_URL to '' when the API is served from the same origin under /api.
-const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
-/** Absolute URL of an API path, for plain links such as file downloads. */
-export function apiUrl(path: string): string {
-  return `${baseUrl}${path}`;
-}
+export { apiUrl } from './baseUrl';
 
 export const client = createClient<paths>({
   baseUrl: baseUrl,
@@ -83,14 +78,25 @@ function isAbortError(err: unknown): boolean {
   return err instanceof DOMException && err.name === 'AbortError';
 }
 
+/** What a reverse proxy in front of the API answers when the API behind it is down. */
+const GATEWAY_DOWN_STATUSES = [502, 503, 504];
+
 async function customFetch(input: Request): Promise<Response> {
+  let response: Response;
   try {
-    return await fetchWithRefresh(input);
+    response = await fetchWithRefresh(input);
   } catch (err) {
     // A cancelled request should still reject so the caller can tell it apart.
     if (isAbortError(err)) throw err;
+    reportPossibleOutage();
     return unreachableResponse();
   }
+  if (GATEWAY_DOWN_STATUSES.includes(response.status)) {
+    reportPossibleOutage();
+  } else {
+    reportApiReachable();
+  }
+  return response;
 }
 
 async function fetchWithRefresh(input: Request): Promise<Response> {
