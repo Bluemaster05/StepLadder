@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AgentAccessView, type KitLabOption } from '@/app/components/agent-access';
 import { PLAYGROUND_PATH } from '@/app/components/playground';
@@ -8,7 +8,16 @@ import { agentKitUrl } from '@/lib/api/agent-access.api';
 import { listLabs } from '@/lib/api/labs.api';
 import { useAgentAccess } from '@/lib/hooks/useAgentAccess';
 
+// useSearchParams needs a Suspense boundary, or the production build fails to prerender this page
 export default function TeacherAgentAccessPage() {
+  return (
+    <Suspense fallback={null}>
+      <TeacherAgentAccessContent />
+    </Suspense>
+  );
+}
+
+function TeacherAgentAccessContent() {
   const access = useAgentAccess();
   const searchParams = useSearchParams();
   const labParam = Number(searchParams.get('lab'));
