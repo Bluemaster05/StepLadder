@@ -26,6 +26,7 @@ import { RequestLoggingMiddleware } from './logging/requestLogging.middleware';
 import { JobsModule } from './jobs/jobs.module';
 import { LabsModule } from './labs/labs.module';
 import { AgentAccessModule } from './agent-access/agent-access.module';
+import { HealthController } from './health/health.controller';
 
 @Module({
   imports: [
@@ -48,7 +49,7 @@ import { AgentAccessModule } from './agent-access/agent-access.module';
     LabsModule,
     AgentAccessModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, HealthController],
   providers: [
     AppService,
     CourseAccessService,

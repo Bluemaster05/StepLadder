@@ -22,8 +22,9 @@ export const SLOW_ABORT_MS = 10_000;
 type RequestWithUser = Request & { user?: unknown };
 
 // Reading the logs would otherwise fill them in ALL mode. Only reads are skipped,
-// so changes to the log settings are recorded, and failed reads still are
-const QUIET_GET_PREFIXES = ['/api/admin/logs'];
+// so changes to the log settings are recorded, and failed reads still are.
+// The client polls /api/health every few seconds while it thinks the API is down.
+const QUIET_GET_PREFIXES = ['/api/admin/logs', '/api/health'];
 
 const delay = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
