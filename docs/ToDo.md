@@ -14,6 +14,7 @@
 
 - check the behavior of ui of a MULTI (like 20) step assignments for a grader page
 - ✅ student roster page & grader/progress overview page redesign
+- the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho
 - adding a minimal animation of stepladder logo on start dashboard page
 - student view: view attempt components make different
 - add animation for opening next step

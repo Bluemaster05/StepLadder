@@ -78,10 +78,10 @@ another.
 
 | Account | Name | Profile | Courses (role) | What it shows |
 | --- | --- | --- | --- | --- |
-| `student@example.com` | Sydney Student | small | Web Services | Part-way through: improved from 6 to 10 on the warm-up, waiting on a reflection grade and a check-off |
+| `student@example.com` | Sydney Student | small | Web Services | Part-way through: 13 warm-up attempts (2s and 6s, then 10), waiting on a reflection grade and a check-off |
 | `ta@example.com` | Toni Assistant | small | Web Services (**TA**), Intro to Programming (student) | TA view and check-off queue; also a student elsewhere |
 | `alice@example.com` | Alice Anderson | small | Web Services, Intro to Programming | Top student: full marks, 110% extra credit capped to 10/10, check-offs approved and pending |
-| `ben@example.com` | Ben Brooks | small | Web Services, Software Engineering | Partial credit and retries; **out of attempts** on the warm-up; below the minimum score on Function Drills |
+| `ben@example.com` | Ben Brooks | small | Web Services, Software Engineering | Partial credit and retries; **out of attempts** on the warm-up (13 of 13); below the minimum score on Function Drills |
 | `carla@example.com` | Carla Castillo | small | Web Services | Failing work: syntax error, wrong file name, crash on load, wrong answers; **just meets the minimum score** on Function Drills |
 | `dev@example.com` | Dev Desai | small | Web Services | **Grading errors**: a corrupt zip (then a good resubmission), and a server that never starts (**timeout**) |
 | `emma@example.com` | Emma Evans | small | Web Services | Enrolled but has not started anything |
@@ -162,7 +162,7 @@ From the `medium` profile, Dakota's **Web Services** course has invited two emai
 | "Read only" step with nothing to submit (mark done) | `alice`, `isla` | Warm-up step 1, Function Drills step 2, Python Basics step 1 |
 | Sequential: next step locked until this one is complete | `ben`, `henry` | REST API Basics, Checkoff Lab |
 | Free order: any step, any order | anyone | JavaScript Warm-up, Python Basics |
-| Out of attempts | `ben` (3 of 3), `carla` (2 of 2 on the quiz) | Warm-up steps 2 and 3 |
+| Out of attempts | `ben` (13 of 13), `carla` (2 of 2 on the quiz) | Warm-up steps 2 and 3 |
 | Unlimited attempts | `ben` | REST API Basics step 1 |
 | Minimum score not met, attempt left | `ben` (2/10, needs 6) | Web Services → Function Drills |
 | Minimum score met exactly | `carla` (6/10) | Function Drills |

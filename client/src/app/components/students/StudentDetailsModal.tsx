@@ -67,10 +67,8 @@ function DialogShell({ labelId, active, onClose, children }: DialogShellProps) {
   );
 }
 
-export interface StudentDetailsModalProps {
-  /** The person to show; null keeps the dialog closed */
-  person: RosterPerson | null;
-  onClose: () => void;
+export interface StudentDetailsPanelProps {
+  person: RosterPerson;
   /** Student <-> TA in one course; offered for courses you teach */
   onToggleTaRole?: (person: RosterPerson, enrollment: RosterEnrollment) => void;
   /** Starts removing them from one course (the container confirms first) */
@@ -79,42 +77,20 @@ export interface StudentDetailsModalProps {
   busyMembershipId?: number | null;
   /** Shown above the courses, e.g. when a role change fails */
   error?: string | null;
-  /** False while the remove confirmation is open on top */
-  active?: boolean;
 }
 
-/** A person on a roster: their account, every course of yours they're in, and what you can change. */
-export function StudentDetailsModal({
+/** A person's account facts and every course of yours they're in; used in the dialog and inline on rows. */
+export function StudentDetailsPanel({
   person,
-  onClose,
   onToggleTaRole,
   onRemove,
   busyMembershipId = null,
   error = null,
-  active = true,
-}: StudentDetailsModalProps) {
-  if (!person) return null;
-
-  const onlyTa = person.enrollments.length > 0 && person.enrollments.every((e) => e.role === "ta");
+}: StudentDetailsPanelProps) {
   const studentIn = person.enrollments.filter((e) => e.role === "student").length;
 
   return (
-    <DialogShell labelId="student-details-title" active={active} onClose={onClose}>
-      <div className={styles.header}>
-        <span className={`${styles.avatar} ${onlyTa ? styles.avatarTa : ""}`} aria-hidden="true">
-          {rosterInitials(person.name || person.email)}
-        </span>
-        <div className={styles.identity}>
-          <h2 id="student-details-title" className={styles.name}>
-            {person.name}
-          </h2>
-          <p className={styles.email}>{person.email}</p>
-        </div>
-        <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
-          <CloseIcon />
-        </button>
-      </div>
-
+    <>
       <section aria-label="Account">
         <p className={styles.sectionLabel}>Account</p>
         <div className={styles.facts}>
@@ -200,6 +176,64 @@ export function StudentDetailsModal({
           })}
         </div>
       </section>
+    </>
+  );
+}
+
+export interface StudentDetailsModalProps {
+  /** The person to show; null keeps the dialog closed */
+  person: RosterPerson | null;
+  onClose: () => void;
+  /** Student <-> TA in one course; offered for courses you teach */
+  onToggleTaRole?: (person: RosterPerson, enrollment: RosterEnrollment) => void;
+  /** Starts removing them from one course (the container confirms first) */
+  onRemove?: (person: RosterPerson, enrollment: RosterEnrollment) => void;
+  /** Membership with a change in flight; its buttons are disabled */
+  busyMembershipId?: number | null;
+  /** Shown above the courses, e.g. when a role change fails */
+  error?: string | null;
+  /** False while the remove confirmation is open on top */
+  active?: boolean;
+}
+
+/** A person on a roster: their account, every course of yours they're in, and what you can change. */
+export function StudentDetailsModal({
+  person,
+  onClose,
+  onToggleTaRole,
+  onRemove,
+  busyMembershipId = null,
+  error = null,
+  active = true,
+}: StudentDetailsModalProps) {
+  if (!person) return null;
+
+  const onlyTa = person.enrollments.length > 0 && person.enrollments.every((e) => e.role === "ta");
+
+  return (
+    <DialogShell labelId="student-details-title" active={active} onClose={onClose}>
+      <div className={styles.header}>
+        <span className={`${styles.avatar} ${onlyTa ? styles.avatarTa : ""}`} aria-hidden="true">
+          {rosterInitials(person.name || person.email)}
+        </span>
+        <div className={styles.identity}>
+          <h2 id="student-details-title" className={styles.name}>
+            {person.name}
+          </h2>
+          <p className={styles.email}>{person.email}</p>
+        </div>
+        <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
+          <CloseIcon />
+        </button>
+      </div>
+
+      <StudentDetailsPanel
+        person={person}
+        onToggleTaRole={onToggleTaRole}
+        onRemove={onRemove}
+        busyMembershipId={busyMembershipId}
+        error={error}
+      />
     </DialogShell>
   );
 }
@@ -318,17 +352,24 @@ export interface RosterPersonDialogsProps {
   actionError?: string | null;
 }
 
-/** The details dialog, plus the "Remove student" confirmation it opens on top of itself. */
-export function RosterPersonDialogs({
-  person,
-  onClose,
+export interface RosterConfirmationsOptions {
+  onToggleTaRole?: (person: RosterPerson, enrollment: RosterEnrollment) => void;
+  /** Removes them from one course; resolves false when it failed (the confirmation stays open) */
+  onRemoveMember?: (person: RosterPerson, enrollment: RosterEnrollment) => Promise<boolean | void> | void;
+  isRemoving?: boolean;
+  removeError?: string | null;
+}
+
+/**
+ * The "Give TA role?" and "Remove student" confirmations. Returns callbacks for the details
+ * panel (undefined when the action isn't offered), whether one is open, and the dialogs to render.
+ */
+export function useRosterConfirmations({
   onToggleTaRole,
   onRemoveMember,
   isRemoving = false,
   removeError = null,
-  busyMembershipId = null,
-  actionError = null,
-}: RosterPersonDialogsProps) {
+}: RosterConfirmationsOptions) {
   const [pendingRemove, setPendingRemove] = useState<{
     person: RosterPerson;
     enrollment: RosterEnrollment;
@@ -350,17 +391,15 @@ export function RosterPersonDialogs({
     if (result !== false) setPendingRemove(null);
   }
 
-  return (
+  const requestRoleChange = onToggleTaRole
+    ? (person: RosterPerson, enrollment: RosterEnrollment) => setPendingRole({ person, enrollment })
+    : undefined;
+  const requestRemove = onRemoveMember
+    ? (person: RosterPerson, enrollment: RosterEnrollment) => setPendingRemove({ person, enrollment })
+    : undefined;
+
+  const dialogs = (
     <>
-      <StudentDetailsModal
-        person={person}
-        onClose={onClose}
-        onToggleTaRole={onToggleTaRole ? (p, enrollment) => setPendingRole({ person: p, enrollment }) : undefined}
-        onRemove={onRemoveMember ? (p, enrollment) => setPendingRemove({ person: p, enrollment }) : undefined}
-        busyMembershipId={busyMembershipId}
-        error={actionError}
-        active={pendingRemove === null && pendingRole === null}
-      />
       <ConfirmRoleChangeModal
         change={pendingRole}
         onConfirm={handleConfirmRole}
@@ -378,6 +417,42 @@ export function RosterPersonDialogs({
           if (!isRemoving) setPendingRemove(null);
         }}
       />
+    </>
+  );
+
+  return {
+    requestRoleChange,
+    requestRemove,
+    isOpen: pendingRemove !== null || pendingRole !== null,
+    dialogs,
+  };
+}
+
+/** The details dialog, plus the confirmations it opens on top of itself. */
+export function RosterPersonDialogs({
+  person,
+  onClose,
+  onToggleTaRole,
+  onRemoveMember,
+  isRemoving = false,
+  removeError = null,
+  busyMembershipId = null,
+  actionError = null,
+}: RosterPersonDialogsProps) {
+  const confirmations = useRosterConfirmations({ onToggleTaRole, onRemoveMember, isRemoving, removeError });
+
+  return (
+    <>
+      <StudentDetailsModal
+        person={person}
+        onClose={onClose}
+        onToggleTaRole={confirmations.requestRoleChange}
+        onRemove={confirmations.requestRemove}
+        busyMembershipId={busyMembershipId}
+        error={actionError}
+        active={!confirmations.isOpen}
+      />
+      {confirmations.dialogs}
     </>
   );
 }

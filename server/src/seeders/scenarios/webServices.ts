@@ -76,11 +76,11 @@ export async function seedWebServices(
   });
   const warmupCode = await b.step(warmup, {
     points: 10,
-    html: '<h2>Five functions</h2><p>Write <code>index.js</code> exporting <code>add</code>, <code>reverseString</code>, <code>isPalindrome</code> (ignore case), <code>fizzBuzz(n)</code> and <code>countVowels</code>. Zip it and upload. 3 attempts.</p>',
+    html: '<h2>Five functions</h2><p>Write <code>index.js</code> exporting <code>add</code>, <code>reverseString</code>, <code>isPalindrome</code> (ignore case), <code>fizzBuzz(n)</code> and <code>countVowels</code>. Zip it and upload. 13 attempts.</p>',
     submission: FileUpload,
     grading: AUTOGRADE,
     criterion: FULL_POINTS,
-    maxAttempts: 3,
+    maxAttempts: 13,
     grader: 'js-warmup',
   });
   const warmupQuiz = await b.step(warmup, {
@@ -251,10 +251,19 @@ export async function seedWebServices(
   b.markRead(alice, drillsWrap, 4);
 
   // ben: partial credit and retries; out of attempts on the warm-up
+  // Uses all 13 attempts without ever reaching full marks
   await b.autoAttempt(ben, warmupCode, 'js-warmup/partial', { daysAgo: 26 });
   await b.autoAttempt(ben, warmupCode, 'js-warmup/mostly-wrong', {
     daysAgo: 25,
   });
+  for (let i = 0; i < 10; i++) {
+    await b.autoAttempt(
+      ben,
+      warmupCode,
+      i % 2 === 0 ? 'js-warmup/partial' : 'js-warmup/mostly-wrong',
+      { daysAgo: 24.9 - i * 0.18 },
+    );
+  }
   await b.autoAttempt(ben, warmupCode, 'js-warmup/partial', { daysAgo: 23 });
   await b.autoAttempt(ben, warmupQuiz, 'text-answer/wrong', { daysAgo: 23 });
   await b.autoAttempt(ben, warmupQuiz, 'text-answer/verbose', { daysAgo: 22 });
@@ -302,8 +311,20 @@ export async function seedWebServices(
 
   // student@: the original account, part-way through
   b.markRead(student, warmupRead, 20);
-  await b.autoAttempt(student, warmupCode, 'js-warmup/partial', {
+  // 13 attempts on the warm-up code step: 2s and 6s, then a final 10, using every attempt
+  await b.autoAttempt(student, warmupCode, 'js-warmup/mostly-wrong', {
     daysAgo: 20,
+  });
+  for (let i = 0; i < 10; i++) {
+    await b.autoAttempt(
+      student,
+      warmupCode,
+      i < 5 ? 'js-warmup/mostly-wrong' : 'js-warmup/partial',
+      { daysAgo: 19.95 - i * 0.04 },
+    );
+  }
+  await b.autoAttempt(student, warmupCode, 'js-warmup/partial', {
+    daysAgo: 19.5,
   });
   await b.autoAttempt(student, warmupCode, 'js-warmup/perfect', {
     daysAgo: 19,

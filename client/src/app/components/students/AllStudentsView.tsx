@@ -11,7 +11,7 @@ import {
   type RosterPerson,
 } from "./types";
 import { RosterRow } from "./RosterRow";
-import { RosterPersonDialogs } from "./StudentDetailsModal";
+import { StudentDetailsPanel, useRosterConfirmations } from "./StudentDetailsModal";
 import assignmentStyles from "@/app/components/assignment/AssignmentPage.module.css";
 import panelStyles from "@/app/components/dashboard/DashboardPanels.module.css";
 import styles from "./Roster.module.css";
@@ -34,7 +34,7 @@ export interface AllStudentsViewProps {
   removeError?: string | null;
   /** Membership with a role change in flight */
   busyMembershipId?: number | null;
-  /** Shown in the details dialog when a role change fails */
+  /** Shown in the expanded details when a role change fails */
   actionError?: string | null;
 }
 
@@ -59,9 +59,18 @@ export function AllStudentsView({
   actionError,
 }: AllStudentsViewProps) {
   const [search, setSearch] = useState("");
-  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
-  // Read from the latest list, so the dialog shows role changes and closes if they leave every course
-  const selected = people.find((person) => person.userId === selectedUserId) ?? null;
+  // Rows expanded to show details; read from the latest list, so they show role changes as they happen
+  const [expandedUserIds, setExpandedUserIds] = useState<Set<number>>(() => new Set());
+  const confirmations = useRosterConfirmations({ onToggleTaRole, onRemoveMember, isRemoving, removeError });
+
+  function toggleExpanded(userId: number) {
+    setExpandedUserIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(userId)) next.delete(userId);
+      else next.add(userId);
+      return next;
+    });
+  }
   const [courseFilter, setCourseFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState<AllStudentsRoleFilter>("all");
 
@@ -187,29 +196,26 @@ export function AllStudentsView({
           ) : (
             visible.map((person) => {
               const onlyTa = person.enrollments.every((e) => e.role === "ta");
+              const expanded = expandedUserIds.has(person.userId);
+              // Details list every course of yours they're in, not just the ones matching the filters
+              const fullPerson = people.find((p) => p.userId === person.userId) ?? person;
               return (
                 <RosterRow
                   key={person.userId}
                   title={person.name}
                   subtitle={person.email}
                   variant={onlyTa ? "ta" : "student"}
-                  label={`View details for ${person.name}`}
-                  onOpen={() => setSelectedUserId(person.userId)}
-                  aside={
-                    <span className={styles.tags}>
-                      {person.enrollments.map((enrollment) => {
-                        const isTa = enrollment.role === "ta";
-                        return (
-                          <span
-                            key={enrollment.membershipId}
-                            className={`${styles.tag} ${isTa ? styles.tagTa : ""}`}
-                          >
-                            <span className={styles.tagTitle}>{enrollment.courseTitle}</span>
-                            {isTa && <span className={styles.tagRole}>TA</span>}
-                          </span>
-                        );
-                      })}
-                    </span>
+                  label={`${expanded ? "Hide" : "Show"} details for ${person.name}`}
+                  onOpen={() => toggleExpanded(person.userId)}
+                  expanded={expanded}
+                  details={
+                    <StudentDetailsPanel
+                      person={fullPerson}
+                      onToggleTaRole={confirmations.requestRoleChange}
+                      onRemove={confirmations.requestRemove}
+                      busyMembershipId={busyMembershipId}
+                      error={actionError}
+                    />
                   }
                 />
               );
@@ -249,16 +255,7 @@ export function AllStudentsView({
         </section>
       </aside>
 
-      <RosterPersonDialogs
-        person={selected}
-        onClose={() => setSelectedUserId(null)}
-        onToggleTaRole={onToggleTaRole}
-        onRemoveMember={onRemoveMember}
-        isRemoving={isRemoving}
-        removeError={removeError}
-        busyMembershipId={busyMembershipId}
-        actionError={actionError}
-      />
+      {confirmations.dialogs}
     </div>
   );
 }
