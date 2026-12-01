@@ -4,7 +4,8 @@ import { apiUrl } from './client-settings/baseUrl';
  * Whether the API can be reached. Nothing polls while things work: a request that can't
  * reach the API (see customFetch) starts a couple of health checks, and only if they all
  * fail does the status become "offline". While offline the health check runs every few
- * seconds, and the first success brings the status back to "online".
+ * seconds, and the first success brings the status back to "online". The browser's own
+ * offline/online events start the same checks without waiting for a request.
  *
  * - online: requests are getting answers
  * - checking: a request just failed; confirming before anything is shown
@@ -18,9 +19,13 @@ export interface ConnectionState {
   retrying: boolean;
 }
 
-/** Health checks before an outage is confirmed, and the wait between them. */
+/**
+ * Health checks before an outage is confirmed, and the wait between them. The second check
+ * keeps a sub-second blip (a wifi hiccup, a dev server reload) from flashing the screen;
+ * the short gap keeps a real outage from showing the page for long first.
+ */
 const CONFIRM_ATTEMPTS = 2;
-const CONFIRM_GAP_MS = 1500;
+const CONFIRM_GAP_MS = 300;
 /** How often to look for the API while offline. */
 export const OFFLINE_POLL_MS = 5000;
 /** A health check that takes longer than this counts as a failure. */
@@ -40,9 +45,31 @@ function setState(next: ConnectionState): void {
   listeners.forEach((listener) => listener());
 }
 
+/**
+ * The browser knows right away when its own network drops or comes back. That can't tell
+ * whether the API is up, so it only starts the usual checks; it never shows the screen alone.
+ */
+function onBrowserOffline(): void {
+  reportPossibleOutage();
+}
+
+function onBrowserOnline(): void {
+  void retryConnection();
+}
+
 export function subscribeConnection(listener: () => void): () => void {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  if (listeners.size === 1) {
+    window.addEventListener('offline', onBrowserOffline);
+    window.addEventListener('online', onBrowserOnline);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      window.removeEventListener('offline', onBrowserOffline);
+      window.removeEventListener('online', onBrowserOnline);
+    }
+  };
 }
 
 export function getConnectionState(): ConnectionState {
