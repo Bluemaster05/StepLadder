@@ -15,6 +15,11 @@
   list-style: none;
 }
 
+/* Same gap above the empty / loading box as the token list gets */
+.tokenEmpty {
+  margin-top: 16px;
+}
+
 .created {
   display: flex;
   flex-direction: column;
