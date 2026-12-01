@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import styles from './plain-text.module.css';
+import { copyText } from '@/lib/clipboard';
 
 export interface PlainTextViewerProps {
   content?: string | null;
@@ -22,13 +23,9 @@ export const PlainTextViewer: React.FC<PlainTextViewerProps> = ({
 
   const handleCopy = async () => {
     if (!content) return;
-    try {
-      await navigator.clipboard.writeText(content);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Fallback or ignore
-    }
+    if (!(await copyText(content))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const hasContent = Boolean(content && content.trim());
