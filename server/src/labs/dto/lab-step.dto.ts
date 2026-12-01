@@ -1,0 +1,158 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
+
+// ---------------- Request ----------------
+
+/**
+ * Put a lab's grader zip, build command and settings on a step. Two choices:
+ * - target: an existing step (`stepId`) or a new draft step in an assignment (`assignmentId`)
+ * - config: save the settings as a new config (`configName`), or point the step at an
+ *   existing config (`configId`), optionally overwriting it with the lab's settings first
+ */
+export class SaveLabToStepDto {
+  @ApiProperty({ enum: ['existing', 'new'] })
+  @IsIn(['existing', 'new'])
+  target!: 'existing' | 'new';
+
+  @ApiPropertyOptional({ description: 'The step to update (target: existing)' })
+  @ValidateIf((dto: SaveLabToStepDto) => dto.target === 'existing')
+  @IsInt()
+  stepId?: number;
+
+  @ApiPropertyOptional({
+    description: 'The assignment to add a draft step to (target: new)',
+  })
+  @ValidateIf((dto: SaveLabToStepDto) => dto.target === 'new')
+  @IsInt()
+  assignmentId?: number;
+
+  @ApiPropertyOptional({
+    description: "The new step's title (target: new); the lab's name if empty",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  stepTitle?: string;
+
+  @ApiProperty({ enum: ['new', 'existing'] })
+  @IsIn(['new', 'existing'])
+  config!: 'new' | 'existing';
+
+  @ApiPropertyOptional({ description: 'Name of the new config (config: new)' })
+  @ValidateIf((dto: SaveLabToStepDto) => dto.config === 'new')
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  configName?: string;
+
+  @ApiPropertyOptional({ description: 'The config to use (config: existing)' })
+  @ValidateIf((dto: SaveLabToStepDto) => dto.config === 'existing')
+  @IsInt()
+  @Min(1)
+  configId?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Overwrite the existing config with the lab's settings first (config: existing). Every step using it grades with them after.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  updateConfig?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Also set an existing step's points to the lab's. A new step always gets the lab's points.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  usePoints?: boolean;
+}
+
+// ---------------- Responses ----------------
+
+export class LabStepConfigOptionDto {
+  @ApiProperty() id!: number;
+  @ApiProperty() name!: string;
+  @ApiProperty() isSystemDefault!: boolean;
+  @ApiProperty({ description: 'The config this lab was started from' })
+  isLabSource!: boolean;
+  @ApiProperty({
+    description: 'The user may overwrite it with the lab settings',
+  })
+  canEdit!: boolean;
+  @ApiProperty({ description: 'Autograded steps in your courses using it' })
+  stepCount!: number;
+  @ApiProperty({
+    type: [String],
+    description:
+      "Settings that differ from the lab's, by label; empty if the same",
+  })
+  differences!: string[];
+}
+
+export class LabStepOptionDto {
+  @ApiProperty() id!: number;
+  @ApiProperty() title!: string;
+  @ApiProperty() order!: number;
+  @ApiProperty() isDraft!: boolean;
+  @ApiProperty() autograded!: boolean;
+  @ApiProperty() hasGrader!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Config name, if autograded',
+  })
+  configName!: string | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Config id, if autograded (the app default when it has none)',
+  })
+  configId!: number | null;
+  @ApiProperty() points!: number;
+  @ApiProperty({ description: 'Students who have submitted to it' })
+  submissionCount!: number;
+}
+
+export class LabStepAssignmentOptionDto {
+  @ApiProperty() id!: number;
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: [LabStepOptionDto] }) steps!: LabStepOptionDto[];
+}
+
+export class LabStepCourseOptionDto {
+  @ApiProperty() id!: number;
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: [LabStepAssignmentOptionDto] })
+  assignments!: LabStepAssignmentOptionDto[];
+}
+
+export class LabStepTargetsDto {
+  @ApiProperty({ type: [LabStepConfigOptionDto] })
+  configs!: LabStepConfigOptionDto[];
+  @ApiProperty({
+    type: [LabStepCourseOptionDto],
+    description: 'Courses you teach',
+  })
+  courses!: LabStepCourseOptionDto[];
+}
+
+export class SavedLabToStepDto {
+  @ApiProperty() stepId!: number;
+  @ApiProperty() stepTitle!: string;
+  @ApiProperty() assignmentId!: number;
+  @ApiProperty() courseId!: number;
+  @ApiProperty() created!: boolean;
+  @ApiProperty() configId!: number;
+  @ApiProperty() configName!: string;
+}

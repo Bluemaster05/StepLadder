@@ -205,7 +205,9 @@ export function GraderConfigsListView({
             <p className={styles.panelIntro}>
               No grader config can ask for more than this, and no step can accept bigger uploads.
               Lowering a limit also holds existing configs and steps to it. The build limits apply
-              when a config&apos;s setup or build command is built into an image.
+              when a config&apos;s setup or build command is built into an image. Playground shells
+              are live terminals teachers open in a grading container; each one holds a container
+              for up to an hour.
             </p>
             <div className={styles.limitsForm}>
               <label className={styles.field}>
@@ -270,6 +272,33 @@ export function GraderConfigsListView({
                   value={limitsDraft.maxImageMb}
                   onChange={(e) => onLimitsDraftChange({ maxImageMb: e.target.value })}
                 />
+              </label>
+              <label className={styles.field}>
+                <span className={styles.label}>Playground shells open at once</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={limitsDraft.maxSandboxSessions}
+                  onChange={(e) => onLimitsDraftChange({ maxSandboxSessions: e.target.value })}
+                />
+              </label>
+              <label className={styles.checkboxOption}>
+                <input
+                  type="checkbox"
+                  checked={limitsDraft.sandboxShellEnabled}
+                  onChange={(e) => onLimitsDraftChange({ sandboxShellEnabled: e.target.checked })}
+                />
+                Teachers can open playground shells
+              </label>
+              <label className={styles.checkboxOption}>
+                <input
+                  type="checkbox"
+                  checked={limitsDraft.agentAccessEnabled}
+                  onChange={(e) => onLimitsDraftChange({ agentAccessEnabled: e.target.checked })}
+                />
+                Teachers&apos; coding agents can use the playground (access tokens)
               </label>
               <button
                 type="button"

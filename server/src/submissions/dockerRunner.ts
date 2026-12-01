@@ -79,13 +79,23 @@ export const MAX_ACTIVITY_LOG_MB = 64;
 // The gzipped copy kept in storage
 export const MAX_SAVED_ACTIVITY_LOG_BYTES = 20 * 1024 * 1024;
 
+/** Receives a running command's output, chunk by chunk. */
+export type OutputListener = (
+  stream: 'stdout' | 'stderr',
+  chunk: Buffer,
+) => void;
+
 /** Collects a stream's output, keeping only the first `limit` bytes. */
 export class CappedOutput extends Writable {
   private readonly chunks: Buffer[] = [];
   private size = 0;
   truncated = false;
 
-  constructor(private readonly limit = MAX_STREAM_BYTES) {
+  constructor(
+    private readonly limit = MAX_STREAM_BYTES,
+    /** Sees every chunk as it arrives, before the cap, e.g. to stream it live. */
+    private readonly onChunk?: (chunk: Buffer) => void,
+  ) {
     super();
   }
 
@@ -94,6 +104,7 @@ export class CappedOutput extends Writable {
     _encoding: BufferEncoding,
     callback: (error?: Error | null) => void,
   ) {
+    this.onChunk?.(chunk);
     const room = this.limit - this.size;
     if (chunk.length > room) {
       this.truncated = true;
@@ -193,9 +204,41 @@ class CappedFileOutput extends Writable {
   }
 }
 
+export interface ContainerOptions {
+  /** How long the idle container lives before it stops on its own. */
+  lifetimeSeconds?: number;
+  /** Docker labels, e.g. to find a playground session's container again. */
+  labels?: Record<string, string>;
+}
+
+/** An interactive shell in the container (see openShell). */
+export interface ContainerShell {
+  /** Terminal bytes both ways. */
+  stream: NodeJS.ReadWriteStream;
+  resize(cols: number, rows: number): Promise<void>;
+}
+
+export interface SavedWorkspaceTar {
+  ok: boolean;
+  // Bytes written (gzipped)
+  bytes: number;
+  truncated: boolean;
+}
+
 export interface ContainerFile {
   content: Buffer;
   truncated: boolean;
+}
+
+/** One command's result, from runCommand. */
+export interface CommandResult {
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  stdout: string;
+  stdoutTruncated: boolean;
+  stderr: string;
+  stderrTruncated: boolean;
 }
 
 const NETWORK_MODES: Record<NetworkAccessEnum, string> = {
@@ -244,6 +287,7 @@ export class GradingContainer {
     files: JobFiles,
     config: ResolvedGraderConfig,
     runImage?: RunImage,
+    options: ContainerOptions = {},
   ): Promise<GradingContainer> {
     // Configs are checked when saved, but the approved list can shrink afterwards
     if (!isApprovedGraderImage(config.image)) {
@@ -291,10 +335,11 @@ export class GradingContainer {
     // The container only idles; the work happens in execs. It stops on its own if the
     // worker dies before removing it.
     const lifetimeSeconds =
+      options.lifetimeSeconds ??
       PREPARE_TIMEOUT_SECONDS +
-      config.timeoutSeconds +
-      TIMEOUT_GRACE_SECONDS +
-      60;
+        config.timeoutSeconds +
+        TIMEOUT_GRACE_SECONDS +
+        60;
 
     const container = await docker.createContainer({
       Image: imageTag,
@@ -302,6 +347,7 @@ export class GradingContainer {
       Cmd: [String(lifetimeSeconds)],
       Env: ['HOME=/tmp'],
       WorkingDir: CONTAINER_WORKSPACE,
+      Labels: options.labels,
       HostConfig: {
         Binds: binds,
         Tmpfs: tmpfs,
@@ -374,10 +420,145 @@ export class GradingContainer {
     );
   }
 
-  /** Run the grader's command, held to the config's time limit. */
-  async run(): Promise<ContainerResult> {
-    const stdout = new CappedOutput();
-    const stderr = new CappedOutput();
+  get id(): string {
+    return this.container.id;
+  }
+
+  /** Whether the container is still up (it stops when its lifetime runs out or it's killed). */
+  async isRunning(): Promise<boolean> {
+    try {
+      const info = await this.container.inspect();
+      return info.State.Running;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Empty the workspace and lay it out again, as it was before the grader first ran. */
+  async resetWorkspace(): Promise<void> {
+    // As the grader user: the workspace is sticky and its files are the grader's, which
+    // root can't delete without CAP_FOWNER. chmod first undoes any files it locked.
+    const stderr = new CappedOutput(4 * 1024);
+    const { exitCode } = await this.exec(
+      [
+        'sh',
+        '-c',
+        `chmod -R u+rwX ${CONTAINER_WORKSPACE} 2>/dev/null; find ${CONTAINER_WORKSPACE} -mindepth 1 -delete`,
+      ],
+      new CappedOutput(4 * 1024),
+      stderr,
+      60,
+      '/',
+      `${GRADER_UID}:${GRADER_GID}`,
+    );
+    if (exitCode !== 0) {
+      throw new GradingError('Could not empty the workspace', {
+        cause: new Error(stderr.text()),
+      });
+    }
+    await this.prepare();
+  }
+
+  /**
+   * Run one shell command as the grader user (for an agent: command in, output out). The
+   * time limit is applied inside the container with `timeout`, so a slow command is killed
+   * on its own; the exec's own limit, a little longer, only catches `timeout` failing, and
+   * then (like any exec that runs over) the whole container is killed.
+   */
+  async runCommand(
+    command: string,
+    timeoutSeconds: number,
+    workingDir: string,
+    maxOutputBytes: number,
+  ): Promise<CommandResult> {
+    const stdout = new CappedOutput(maxOutputBytes);
+    const stderr = new CappedOutput(maxOutputBytes);
+    const started = Date.now();
+    const { exitCode, killed } = await this.exec(
+      ['timeout', '-s', 'KILL', String(timeoutSeconds), 'sh', '-c', command],
+      stdout,
+      stderr,
+      timeoutSeconds + 15,
+      workingDir,
+      `${GRADER_UID}:${GRADER_GID}`,
+    );
+    const durationMs = Date.now() - started;
+    return {
+      exitCode,
+      // timeout's own exit for a killed command is 128 + 9
+      timedOut:
+        killed || (exitCode === 137 && durationMs >= timeoutSeconds * 1000),
+      durationMs,
+      stdout: stdout.text(),
+      stdoutTruncated: stdout.truncated,
+      stderr: stderr.text(),
+      stderrTruncated: stderr.truncated,
+    };
+  }
+
+  /** Delete workspace files if they exist, as the grader user (the workspace is sticky). */
+  async removeFiles(relatives: string[]): Promise<void> {
+    if (relatives.length === 0) return;
+    const stderr = new CappedOutput(4 * 1024);
+    const { exitCode } = await this.exec(
+      ['rm', '-f', '--', ...relatives.map(containerWorkspacePath)],
+      new CappedOutput(4 * 1024),
+      stderr,
+      30,
+      '/',
+      `${GRADER_UID}:${GRADER_GID}`,
+    );
+    if (exitCode !== 0) {
+      throw new GradingError('Could not clear the last run’s files', {
+        cause: new Error(stderr.text()),
+      });
+    }
+  }
+
+  /**
+   * An interactive shell as the grader user, in the workspace: bash when the image has it,
+   * otherwise sh. The caller owns the stream and should end it when the user leaves.
+   */
+  async openShell(
+    cols: number,
+    rows: number,
+    workingDir: string = CONTAINER_WORKSPACE,
+  ): Promise<ContainerShell> {
+    const exec = await this.container.exec({
+      Cmd: [
+        '/bin/sh',
+        '-c',
+        'if command -v bash >/dev/null 2>&1; then exec bash; else exec sh; fi',
+      ],
+      AttachStdin: true,
+      AttachStdout: true,
+      AttachStderr: true,
+      Tty: true,
+      WorkingDir: workingDir,
+      Env: ['HOME=/tmp', 'TERM=xterm-256color', 'PS1=grader:\\w\\$ '],
+      User: `${GRADER_UID}:${GRADER_GID}`,
+    });
+    const stream = await exec.start({ hijack: true, stdin: true, Tty: true });
+    const resize = async (c: number, r: number) => {
+      await exec.resize({ w: c, h: r }).catch(() => undefined);
+    };
+    await resize(cols, rows);
+    return { stream, resize };
+  }
+
+  /**
+   * Run the grader's command, held to the config's time limit. onOutput sees its output as
+   * it arrives.
+   */
+  async run(onOutput?: OutputListener): Promise<ContainerResult> {
+    const stdout = new CappedOutput(
+      MAX_STREAM_BYTES,
+      onOutput && ((chunk) => onOutput('stdout', chunk)),
+    );
+    const stderr = new CappedOutput(
+      MAX_STREAM_BYTES,
+      onOutput && ((chunk) => onOutput('stderr', chunk)),
+    );
     const started = Date.now();
     const { timeoutSeconds } = this.config;
 
@@ -507,6 +688,30 @@ export class GradingContainer {
     };
   }
 
+  /**
+   * Copy the whole workspace out as a gzipped tar, cut off at `maxBytes`. A cut-off tar is
+   * still readable up to where it stops.
+   */
+  async saveWorkspaceTar(
+    destination: string,
+    maxBytes: number,
+  ): Promise<SavedWorkspaceTar> {
+    const saved = new CappedFileOutput(
+      createWriteStream(destination),
+      maxBytes,
+    );
+    const tar = await this.exec(
+      ['tar', '-C', CONTAINER_WORKSPACE, '-czf', '-', '.'],
+      saved,
+      new CappedOutput(4 * 1024),
+      120,
+    );
+    await new Promise<void>((resolve) => saved.end(() => resolve()));
+    // GNU tar exits 1 when a file changed while it was read, which is fine here
+    const ok = (tar.exitCode === 0 || tar.exitCode === 1) && !saved.fileError;
+    return { ok, bytes: saved.bytes, truncated: saved.truncated };
+  }
+
   private async hasActivityLog(): Promise<boolean> {
     const { exitCode } = await this.exec(
       ['test', '-s', AUDIT_LOG],
@@ -606,6 +811,29 @@ export class GradingContainer {
     const { ExitCode } = await exec.inspect();
     return { exitCode: ExitCode ?? null, killed: false };
   }
+}
+
+/** Remove every container with this label (e.g. sessions left behind by a crash). */
+export async function removeLabeledContainers(
+  label: string,
+  keep: Set<string> = new Set(),
+): Promise<number> {
+  const found = await docker.listContainers({
+    all: true,
+    filters: { label: [label] },
+  });
+  let removed = 0;
+  for (const info of found) {
+    if (keep.has(info.Id)) continue;
+    await docker
+      .getContainer(info.Id)
+      .remove({ force: true })
+      .then(() => removed++)
+      .catch((err: unknown) =>
+        logger.error(`Failed to remove container ${info.Id}`, stackOf(err)),
+      );
+  }
+  return removed;
 }
 
 /**

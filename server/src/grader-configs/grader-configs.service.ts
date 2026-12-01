@@ -14,9 +14,11 @@ import { GraderConfig } from './entities/grader-config.entity';
 import {
   getPlatformSettings,
   getSystemDefaultConfig,
-  normalizeWorkspacePath,
-  validateGraderConfigPaths,
 } from './graderConfigStore';
+import {
+  checkGraderSettings,
+  normalizeGraderSettings,
+} from './graderConfigValues';
 import {
   APPROVED_GRADER_IMAGES,
   GRADER_IMAGE_CATALOG,
@@ -209,18 +211,10 @@ export class GraderConfigsService {
 
   /** Normalize and check a config's values; throws 400 listing every problem. */
   private async validate(values: CreateGraderConfigDto): Promise<void> {
-    const errors = validateGraderConfigPaths(values);
-    const limits = await getPlatformSettings(this.em);
-    if (values.timeoutSeconds > limits.maxGraderTimeoutSeconds) {
-      errors.push(
-        `Time limit can be at most ${limits.maxGraderTimeoutSeconds} seconds (the platform maximum)`,
-      );
-    }
-    if (values.memoryMb > limits.maxGraderMemoryMb) {
-      errors.push(
-        `Memory limit can be at most ${limits.maxGraderMemoryMb} MB (the platform maximum)`,
-      );
-    }
+    const errors = checkGraderSettings(
+      values,
+      await getPlatformSettings(this.em),
+    );
     if (!values.name.trim()) {
       errors.push('Name is required');
     }
@@ -231,25 +225,10 @@ export class GraderConfigsService {
 
   private normalized(values: CreateGraderConfigDto): CreateGraderConfigDto {
     return {
-      ...values,
+      ...normalizeGraderSettings(values),
       name: values.name.trim(),
       description: values.description?.trim() || null,
       notes: values.notes?.trim() || null,
-      inputFilePath: normalizeWorkspacePath(values.inputFilePath),
-      outputFilePath: normalizeWorkspacePath(values.outputFilePath),
-      reportFilePath: values.reportFilePath?.trim()
-        ? normalizeWorkspacePath(values.reportFilePath)
-        : null,
-      studentDir: normalizeWorkspacePath(values.studentDir),
-      graderDir: normalizeWorkspacePath(values.graderDir),
-      textAnswerFileName: values.textAnswerFileName.trim(),
-      setupCommand: values.setupCommand?.trim() || null,
-      command: values.command.trim(),
-      workingDir: normalizeWorkspacePath(values.workingDir),
-      recordActivity: values.recordActivity ?? false,
-      // File opens are part of the activity log, so they need it on
-      recordFileOpens:
-        (values.recordActivity ?? false) && (values.recordFileOpens ?? false),
     };
   }
 
@@ -410,6 +389,9 @@ export class GraderConfigsService {
       maxBuildSeconds: settings.maxBuildSeconds,
       maxBuildMemoryMb: settings.maxBuildMemoryMb,
       maxImageMb: settings.maxImageMb,
+      sandboxShellEnabled: settings.sandboxShellEnabled,
+      agentAccessEnabled: settings.agentAccessEnabled,
+      maxSandboxSessions: settings.maxSandboxSessions,
       approvedImages: [...APPROVED_GRADER_IMAGES],
       images: GRADER_IMAGE_CATALOG.map((entry) => ({
         ...entry,
@@ -442,6 +424,15 @@ export class GraderConfigsService {
       }),
       ...(dto.maxImageMb !== undefined && {
         maxImageMb: dto.maxImageMb,
+      }),
+      ...(dto.sandboxShellEnabled !== undefined && {
+        sandboxShellEnabled: dto.sandboxShellEnabled,
+      }),
+      ...(dto.agentAccessEnabled !== undefined && {
+        agentAccessEnabled: dto.agentAccessEnabled,
+      }),
+      ...(dto.maxSandboxSessions !== undefined && {
+        maxSandboxSessions: dto.maxSandboxSessions,
       }),
     });
     await this.em.flush();

@@ -10,6 +10,8 @@ import { LogSourceEnum } from '../../src/logging/enums/logSource.enum';
 import { LogWriter } from '../../src/logging/logWriter.service';
 import { JobRunner } from '../../src/jobs/jobRunner.service';
 import { GraderImageQueueService } from '../../src/grader-images/graderImageQueue';
+import { LabRunQueueService } from '../../src/labs/lab-run-queue.service';
+import { applyAgentBodyLimits } from '../../src/agent-access/bodyLimits';
 
 export interface TestApp {
   app: INestApplication<App>;
@@ -30,6 +32,7 @@ export async function createTestApp(
   const app = moduleFixture.createNestApplication<INestApplication<App>>();
   app.useLogger(new DbLogger(LogSourceEnum.API));
   app.use(cookieParser());
+  applyAgentBodyLimits(app);
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -49,6 +52,7 @@ export async function createTestApp(
     // No worker runs in tests, so clear any grading jobs the file queued
     await app.get(GradingQueueService).queue.obliterate({ force: true });
     await app.get(GraderImageQueueService).queue.obliterate({ force: true });
+    await app.get(LabRunQueueService).queue.obliterate({ force: true });
     // Save pending logs while the database is still open
     await app.get(LogWriter).flush();
     await orm.close(true);

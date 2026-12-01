@@ -46,3 +46,18 @@ export function getAssignmentAttachmentsDir(): string {
 export function getAssignmentAttachmentsFolder(assignmentId: number): string {
   return path.join(getAssignmentAttachmentsDir(), String(assignmentId));
 }
+
+/** Grading playground files: each lab's samples, and each lab run's logs and checkpoints. */
+export function getLabsDir(): string {
+  return path.join(getStorageRoot(), 'labs');
+}
+
+/** One lab's sample submissions. */
+export function getLabSamplesDir(labId: number): string {
+  return path.join(getLabsDir(), String(labId), 'samples');
+}
+
+/** One lab run's saved files (activity log, workspace checkpoints). */
+export function getLabRunDir(runId: number): string {
+  return path.join(getLabsDir(), 'runs', String(runId));
+}

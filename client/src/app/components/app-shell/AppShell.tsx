@@ -111,6 +111,10 @@ export function AppShell({
   // Grader configs are for teachers (and platform admins) only
   const graderConfigsHref = isTeacherUser ? "/teacher/grader-configs" : null;
   const isGraderConfigs = pathname.startsWith("/teacher/grader-configs");
+  // So is the grading playground
+  const playgroundHref = isTeacherUser ? "/teacher/playground" : null;
+  const isPlayground = pathname.startsWith("/teacher/playground");
+  const labRunMatch = pathname.match(/^\/teacher\/playground\/\d+\/runs\/(\d+)/);
   const runIdMatch = pathname.match(/\/grading-runs\/(\d+)/);
   // Logs are for platform admins only
   const logsHref = user.roles.includes("platform_admin") ? "/teacher/logs" : null;
@@ -338,6 +342,24 @@ export function AppShell({
                       <span className={styles.breadcrumbCurrent}>Job</span>
                     </>
                   )
+                ) : isPlayground && playgroundHref ? (
+                  pathname === playgroundHref ? (
+                    <span className={styles.breadcrumbCurrent}>Playground</span>
+                  ) : (
+                    <>
+                      <Link href={playgroundHref} className={styles.breadcrumbLink}>
+                        Playground
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}>/</span>
+                      <span className={styles.breadcrumbCurrent}>
+                        {pathname === "/teacher/playground/agents"
+                          ? "Coding agents"
+                          : labRunMatch
+                            ? `Run #${labRunMatch[1]}`
+                            : "Lab"}
+                      </span>
+                    </>
+                  )
                 ) : isGraderConfigs && graderConfigsHref ? (
                   pathname === graderConfigsHref ? (
                     <span className={styles.breadcrumbCurrent}>Grade configs</span>
@@ -561,6 +583,20 @@ export function AppShell({
                 <line x1="17" y1="14" x2="17" y2="20" />
               </NavGlyph>
               Grade configs
+            </Link>
+          )}
+          {playgroundHref && (
+            <Link
+              href={playgroundHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isPlayground ? styles.navItemActive : ""}`}
+            >
+              <NavGlyph>
+                <path d="M9 3h6" />
+                <path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3" />
+                <line x1="7.5" y1="14" x2="16.5" y2="14" />
+              </NavGlyph>
+              Playground
             </Link>
           )}
           {logsHref && (

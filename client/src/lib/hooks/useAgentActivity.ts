@@ -1,0 +1,91 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { getLabAgentActivity, type AgentToolCallDto } from '@/lib/api/agent-access.api';
+
+/** How often the lab page checks for new agent calls. */
+const POLL_MS = 3000;
+/** Most calls kept on the page. */
+const MAX_CALLS = 200;
+
+/**
+ * The MCP calls coding agents make in a lab, kept up to date. `onFinished` hears about calls
+ * that finish while the page is open (not ones from before), so the page can reload what
+ * they changed.
+ */
+export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCallDto[]) => void) {
+  const [calls, setCalls] = useState<AgentToolCallDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  // The lab is gone, e.g. the agent deleted it: polling stops
+  const [gone, setGone] = useState(false);
+
+  const callsRef = useRef<AgentToolCallDto[]>([]);
+  const onFinishedRef = useRef(onFinished);
+  useEffect(() => {
+    onFinishedRef.current = onFinished;
+  }, [onFinished]);
+
+  useEffect(() => {
+    if (!Number.isFinite(labId)) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    let first = true;
+    callsRef.current = [];
+
+    const poll = async () => {
+      // A hidden tab doesn't need to know yet; it catches up when shown
+      if (document.hidden && !first) return;
+      const known = callsRef.current;
+      const newest = known[0]?.id;
+      const running = known.filter((c) => c.ok === null).map((c) => c.id);
+      const res = await getLabAgentActivity(labId, first ? undefined : newest, first ? [] : running);
+      if (cancelled) return;
+      if (!res.success) {
+        if (res.error.code === '404') {
+          cancelled = true;
+          setGone(true);
+        }
+        setError(res.error.message);
+        return;
+      }
+      setError(null);
+      const updated = new Map(res.data.updated.map((c) => [c.id, c]));
+      const merged = [...res.data.items, ...known.map((c) => updated.get(c.id) ?? c)].slice(0, MAX_CALLS);
+      if (!first) {
+        const finished = [
+          ...res.data.items.filter((c) => c.ok !== null),
+          ...res.data.updated.filter((c) => c.ok !== null),
+        ];
+        if (finished.length > 0) onFinishedRef.current(finished);
+      }
+      first = false;
+      callsRef.current = merged;
+      setCalls(merged);
+      setLoading(false);
+    };
+
+    const tick = () => {
+      void poll()
+        .catch(() => undefined)
+        .finally(() => {
+          if (!cancelled) timer = window.setTimeout(tick, POLL_MS);
+        });
+    };
+    tick();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [labId]);
+
+  return {
+    calls,
+    loading,
+    error,
+    /** The lab no longer exists (an agent may have deleted it). */
+    gone,
+    /** An agent call is going right now. */
+    running: calls.some((c) => c.ok === null),
+  };
+}

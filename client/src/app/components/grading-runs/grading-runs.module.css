@@ -584,6 +584,11 @@ button.counter:hover,
   overflow-wrap: anywhere;
 }
 
+.logLive {
+  color: var(--color-grading-running);
+  font-weight: 600;
+}
+
 .logEmpty {
   color: var(--color-subtext);
   font-size: 13px;

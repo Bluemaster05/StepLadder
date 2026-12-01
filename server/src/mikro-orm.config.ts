@@ -22,6 +22,12 @@ import { RequestLog } from './logging/entities/request-log.entity';
 import { PlatformJob } from './jobs/entities/platform-job.entity';
 import { JobRun } from './jobs/entities/job-run.entity';
 import { GraderImageBuild } from './grader-images/entities/grader-image-build.entity';
+import { Lab } from './labs/entities/lab.entity';
+import { LabSample } from './labs/entities/lab-sample.entity';
+import { LabRun } from './labs/entities/lab-run.entity';
+import { SandboxSession } from './labs/entities/sandbox-session.entity';
+import { ApiToken } from './agent-access/entities/api-token.entity';
+import { AgentToolCall } from './agent-access/entities/agent-tool-call.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -51,6 +57,12 @@ export default defineConfig({
     PlatformJob,
     JobRun,
     GraderImageBuild,
+    Lab,
+    LabSample,
+    LabRun,
+    SandboxSession,
+    ApiToken,
+    AgentToolCall,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

@@ -1382,6 +1382,449 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My playground labs, most recently changed first */
+        get: operations["LabsController_list"];
+        put?: never;
+        /** Start a lab from the app default or a saved config */
+        post: operations["LabsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LabsController_findOne"];
+        put?: never;
+        post?: never;
+        delete: operations["LabsController_remove"];
+        options?: never;
+        head?: never;
+        /** Change the lab's name, settings, build command or points */
+        patch: operations["LabsController_update"];
+        trace?: never;
+    };
+    "/api/labs/{id}/grader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the lab's grader zip */
+        get: operations["LabsController_downloadGrader"];
+        /** Upload the lab's grader zip */
+        put: operations["LabsController_uploadGrader"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a sample submission (zip, file or text) */
+        post: operations["LabsController_addSample"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/samples/{sampleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["LabsController_removeSample"];
+        options?: never;
+        head?: never;
+        patch: operations["LabsController_updateSample"];
+        trace?: never;
+    };
+    "/api/labs/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LabsController_runs"];
+        put?: never;
+        /** Run the lab's current settings and grader on some or all of its samples */
+        post: operations["LabsController_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LabsController_runDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}/checkpoints/{name}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every entry in one of the run's workspace checkpoints */
+        get: operations["LabsController_checkpointTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}/checkpoints/{name}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One file from a workspace checkpoint (first 1 MB) */
+        get: operations["LabsController_checkpointFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}/output/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The grader's output as it runs, as server-sent events (LiveEntry JSON); ends with a done event */
+        get: operations["LabsController_streamOutput"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}/checkpoints/{name}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a workspace checkpoint as a .tar.gz */
+        get: operations["LabsController_downloadCheckpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}/checkpoint-diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the grader changed in the workspace (before vs after) */
+        get: operations["LabsController_checkpointDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/runs/{runId}/checkpoint-diff/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A unified diff of one file, before vs after */
+        get: operations["LabsController_checkpointFileDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/save-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save the lab's settings as a new grader config, or onto the config it was started from */
+        post: operations["LabsController_saveConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/step-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The configs and steps (in courses you teach) the lab can be saved to */
+        get: operations["LabsController_stepTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/save-to-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the lab's grader zip, build command and settings on an existing step or a new draft step */
+        post: operations["LabsController_saveToStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My latest shell session on this lab, and whether shells are allowed */
+        get: operations["SandboxSessionsController_active"];
+        put?: never;
+        /** Open a shell session on one of the lab's samples; ends my other session */
+        post: operations["SandboxSessionsController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox-sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SandboxSessionsController_status"];
+        put?: never;
+        post?: never;
+        /** End the session and remove its container */
+        delete: operations["SandboxSessionsController_end"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox-sessions/{sessionId}/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move the shell to a step: after setup, after build, the workspace laid out, or after a grader run (RUN runs the grader as the workspace is now; recorded as a lab run) */
+        post: operations["SandboxSessionsController_changeStage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox-sessions/{sessionId}/image-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The build logs of the session's setup and build images */
+        get: operations["SandboxSessionsController_imageLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox-sessions/{sessionId}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the current step over: a fresh container, or the workspace laid out again */
+        post: operations["SandboxSessionsController_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-access/labs/{labId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The MCP calls coding agents made in this lab, newest first */
+        get: operations["ApiTokensController_labActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My tokens and how to connect an agent */
+        get: operations["ApiTokensController_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-access/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a token; the reply is the only time it is shown */
+        post: operations["ApiTokensController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-access/tokens/{tokenId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a token; agents using it stop working at once */
+        post: operations["ApiTokensController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-access/labs/{labId}/kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A starter folder (zip) for developing this lab with a coding agent */
+        get: operations["ApiTokensController_kit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2688,6 +3131,12 @@ export interface components {
             maxBuildMemoryMb: number;
             /** @description Largest image a build may produce, in MB */
             maxImageMb: number;
+            /** @description Teachers may open playground shells */
+            sandboxShellEnabled: boolean;
+            /** @description Teachers' coding agents may use the playground with access tokens */
+            agentAccessEnabled: boolean;
+            /** @description Playground shell sessions open at once */
+            maxSandboxSessions: number;
             approvedImages: string[];
             /** @description The approved images with what each one includes, in display order */
             images: components["schemas"]["GraderImageDto"][];
@@ -2705,6 +3154,10 @@ export interface components {
             maxBuildMemoryMb?: number;
             /** @example 4096 */
             maxImageMb?: number;
+            sandboxShellEnabled?: boolean;
+            agentAccessEnabled?: boolean;
+            /** @example 5 */
+            maxSandboxSessions?: number;
         };
         CreateGraderConfigDto: {
             /** @example Node tests, 5 minutes */
@@ -3585,7 +4038,7 @@ export interface components {
         /** @enum {string} */
         LogLevelEnum: "FATAL" | "ERROR" | "WARN" | "INFO" | "DEBUG";
         /** @enum {string} */
-        LogSourceEnum: "API" | "WORKER";
+        LogSourceEnum: "API" | "WORKER" | "SANDBOX";
         AppLogDetailDto: {
             id: number;
             /** Format: date-time */
@@ -3770,6 +4223,517 @@ export interface components {
              * @example America/Chicago
              */
             timezone?: string;
+        };
+        LabSummaryDto: {
+            id: number;
+            name: string;
+            image: string;
+            sampleCount: number;
+            hasGrader: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateLabDto: {
+            /** @example Python unit tests */
+            name: string;
+            /** @description Start from this saved config (yours or the app default). Without it the lab starts from the app default. */
+            fromConfigId?: number;
+        };
+        LabSettingsResponseDto: {
+            image: string;
+            networkAccess: components["schemas"]["NetworkAccessEnum"];
+            timeoutSeconds: number;
+            memoryMb: number;
+            inputFilePath: string;
+            outputFilePath: string;
+            reportFilePath: string | null;
+            studentDir: string;
+            graderDir: string;
+            textAnswerFileName: string;
+            setupCommand: string | null;
+            command: string;
+            workingDir: string;
+            unwrapSingleFolder: boolean;
+            recordActivity: boolean;
+            recordFileOpens: boolean;
+        };
+        /** @enum {string} */
+        LabSampleKindEnum: "ZIP" | "FILE" | "TEXT";
+        LabRunSummaryDto: {
+            id: number;
+            sampleId: number;
+            status: components["schemas"]["GradingStatusEnum"];
+            /** @description While running: the part in progress (SETUP while its image builds). After a failure: where it failed. */
+            phase: components["schemas"]["GradingRunPhaseEnum"] | null;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            durationMs: number | null;
+            score: number | null;
+            exitCode: number | null;
+            timedOut: boolean;
+            errorReason: string | null;
+            /** @description The access token's name when a coding agent started the run */
+            agentName: string | null;
+        };
+        LabSampleDto: {
+            id: number;
+            name: string;
+            kind: components["schemas"]["LabSampleKindEnum"];
+            textContent: string | null;
+            originalName: string | null;
+            expectedScore: number | null;
+            latestRun: components["schemas"]["LabRunSummaryDto"] | null;
+        };
+        LabDto: {
+            id: number;
+            name: string;
+            settings: components["schemas"]["LabSettingsResponseDto"];
+            buildCommand: string | null;
+            totalPoints: number;
+            hasGrader: boolean;
+            graderOriginalName: string | null;
+            sourceConfigId: number | null;
+            sourceConfigName: string | null;
+            /** @description The lab was started from a config this user may overwrite */
+            canUpdateSourceConfig: boolean;
+            samples: components["schemas"]["LabSampleDto"][];
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description The saved settings as a run started now would use them (platform caps applied), to compare runs and shells with */
+            activeConfig: components["schemas"]["GraderConfigSnapshotDto"] | null;
+            /** @description Which upload of the grader zip runs use now */
+            graderFileName: string | null;
+        };
+        UpdateLabSettingsDto: {
+            /**
+             * @description Container image, from the approved list (see GET /grader-configs/limits)
+             * @example node:20-bullseye
+             */
+            image?: string;
+            /** @description Network access for the container. The student's code runs in it too, so FULL gives their code internet access. */
+            networkAccess?: components["schemas"]["NetworkAccessEnum"];
+            /**
+             * @description Time limit in seconds, up to the platform maximum
+             * @example 200
+             */
+            timeoutSeconds?: number;
+            /**
+             * @description Memory limit in MB, up to the platform maximum
+             * @example 512
+             */
+            memoryMb?: number;
+            /**
+             * @description JSON the app writes for the grader (points and paths)
+             * @example teachers/assignment.json
+             */
+            inputFilePath?: string;
+            /**
+             * @description JSON the grader writes: {"score", "feedbackHtml"}
+             * @example out/out.json
+             */
+            outputFilePath?: string;
+            /**
+             * @description Optional longer log the grader writes; saved on each run for teachers
+             * @example out/report.txt
+             */
+            reportFilePath?: string | null;
+            /**
+             * @description Folder the student's work is placed in
+             * @example student
+             */
+            studentDir?: string;
+            /**
+             * @description Folder the grader's zip is unpacked into
+             * @example teachers
+             */
+            graderDir?: string;
+            /**
+             * @description File name for a text step's answer, inside the student folder
+             * @example answer.txt
+             */
+            textAnswerFileName?: string;
+            /**
+             * @description Runs once, as root and with internet, when the setup image is built (bash -e -c). Install runtimes and tools here.
+             * @example apt-get update && apt-get install -y python3-pip
+             */
+            setupCommand?: string | null;
+            /**
+             * @description Command that starts the grader, run with bash -c
+             * @example bash teachers/run.sh
+             */
+            command?: string;
+            /**
+             * @description Folder the command runs from ("." for /workspace)
+             * @example .
+             */
+            workingDir?: string;
+            /** @description Unpack a zip whose only entry is one folder from inside that folder */
+            unwrapSingleFolder?: boolean;
+            /**
+             * @description Record an activity log for each run: programs started, network calls, and files created, changed or deleted
+             * @default false
+             */
+            recordActivity: boolean;
+            /**
+             * @description Also record every file opened (needs recordActivity). Much slower on graders that load many files.
+             * @default false
+             */
+            recordFileOpens: boolean;
+        };
+        UpdateLabDto: {
+            name?: string;
+            settings?: components["schemas"]["UpdateLabSettingsDto"];
+            /** @description Like a step's build command: runs once after setup, baked into the grader image */
+            buildCommand?: string | null;
+            /** @description Points handed to the grader */
+            totalPoints?: number;
+        };
+        CreateLabSampleDto: {
+            /** @example Correct solution */
+            name: string;
+            kind: components["schemas"]["LabSampleKindEnum"];
+            /** @description The answer, for a TEXT sample */
+            textContent?: string;
+            /** @description The score you expect, if any */
+            expectedScore?: number;
+            /** Format: binary */
+            file?: string;
+        };
+        UpdateLabSampleDto: {
+            name?: string;
+            /** @description The answer, for a TEXT sample */
+            textContent?: string;
+            expectedScore?: number | null;
+        };
+        RunLabDto: {
+            /** @description Samples to run; all of them when left out */
+            sampleIds?: number[];
+        };
+        LabRunsResponseDto: {
+            items: components["schemas"]["LabRunSummaryDto"][];
+        };
+        LabCheckpointDto: {
+            /** @enum {string} */
+            name: "before" | "after";
+            label: string;
+            /** @description Size of the saved tar, gzipped */
+            bytes: number;
+            /** @description The workspace was too big and was cut off */
+            truncated: boolean;
+        };
+        LabRunDetailDto: {
+            id: number;
+            sampleId: number;
+            status: components["schemas"]["GradingStatusEnum"];
+            /** @description While running: the part in progress (SETUP while its image builds). After a failure: where it failed. */
+            phase: components["schemas"]["GradingRunPhaseEnum"] | null;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            durationMs: number | null;
+            score: number | null;
+            exitCode: number | null;
+            timedOut: boolean;
+            errorReason: string | null;
+            /** @description The access token's name when a coding agent started the run */
+            agentName: string | null;
+            labId: number;
+            sampleName: string;
+            feedbackHtml: string | null;
+            rawOutput: string | null;
+            errorDetail: string | null;
+            stdout: string | null;
+            stdoutTruncated: boolean;
+            stderr: string | null;
+            stderrTruncated: boolean;
+            report: string | null;
+            reportTruncated: boolean;
+            activityStatus: components["schemas"]["ActivityStatusEnum"];
+            activitySummary: components["schemas"]["ActivitySummaryDto"] | null;
+            imageTag: string | null;
+            imageBuildId: number | null;
+            configSnapshot: components["schemas"]["GraderConfigSnapshotDto"] | null;
+            /** @description Which upload of the grader zip the run used */
+            graderFileName: string | null;
+            /** @description Workspace checkpoints the run took, in order */
+            checkpoints: components["schemas"]["LabCheckpointDto"][];
+        };
+        CheckpointEntryDto: {
+            /** @description Relative to /workspace */
+            path: string;
+            /** @enum {string} */
+            type: "file" | "dir" | "link" | "other";
+            size: number;
+            mode: number;
+            hash: string | null;
+            linkTarget: string | null;
+        };
+        CheckpointTreeDto: {
+            entries: components["schemas"]["CheckpointEntryDto"][];
+            /** @description The checkpoint was cut off, or had more entries than listed */
+            incomplete: boolean;
+        };
+        CheckpointFileDto: {
+            path: string;
+            size: number;
+            /** @description Only the first 1 MB is returned */
+            truncated: boolean;
+            binary: boolean;
+            content: string | null;
+        };
+        CheckpointChangeDto: {
+            path: string;
+            /** @enum {string} */
+            type: "file" | "dir" | "link" | "other";
+            /** @enum {string} */
+            change: "added" | "removed" | "changed";
+        };
+        CheckpointDiffDto: {
+            changes: components["schemas"]["CheckpointChangeDto"][];
+            incomplete: boolean;
+        };
+        CheckpointFileDiffDto: {
+            path: string;
+            /** @description A unified diff */
+            patch: string | null;
+            /** @description Why there is no diff */
+            reason: string | null;
+        };
+        SaveLabConfigDto: {
+            /**
+             * @description new: save as a new config; update: overwrite the config the lab was started from
+             * @enum {string}
+             */
+            mode: "new" | "update";
+            /** @description Name for a new config */
+            name?: string;
+        };
+        SavedLabConfigDto: {
+            configId: number;
+            name: string;
+        };
+        LabStepConfigOptionDto: {
+            id: number;
+            name: string;
+            isSystemDefault: boolean;
+            /** @description The config this lab was started from */
+            isLabSource: boolean;
+            /** @description The user may overwrite it with the lab settings */
+            canEdit: boolean;
+            /** @description Autograded steps in your courses using it */
+            stepCount: number;
+            /** @description Settings that differ from the lab's, by label; empty if the same */
+            differences: string[];
+        };
+        LabStepOptionDto: {
+            id: number;
+            title: string;
+            order: number;
+            isDraft: boolean;
+            autograded: boolean;
+            hasGrader: boolean;
+            /** @description Config name, if autograded */
+            configName: string | null;
+            /** @description Config id, if autograded (the app default when it has none) */
+            configId: number | null;
+            points: number;
+            /** @description Students who have submitted to it */
+            submissionCount: number;
+        };
+        LabStepAssignmentOptionDto: {
+            id: number;
+            title: string;
+            steps: components["schemas"]["LabStepOptionDto"][];
+        };
+        LabStepCourseOptionDto: {
+            id: number;
+            title: string;
+            assignments: components["schemas"]["LabStepAssignmentOptionDto"][];
+        };
+        LabStepTargetsDto: {
+            configs: components["schemas"]["LabStepConfigOptionDto"][];
+            /** @description Courses you teach */
+            courses: components["schemas"]["LabStepCourseOptionDto"][];
+        };
+        SaveLabToStepDto: {
+            /** @enum {string} */
+            target: "existing" | "new";
+            /** @description The step to update (target: existing) */
+            stepId?: number;
+            /** @description The assignment to add a draft step to (target: new) */
+            assignmentId?: number;
+            /** @description The new step's title (target: new); the lab's name if empty */
+            stepTitle?: string;
+            /** @enum {string} */
+            config: "new" | "existing";
+            /** @description Name of the new config (config: new) */
+            configName?: string;
+            /** @description The config to use (config: existing) */
+            configId?: number;
+            /** @description Overwrite the existing config with the lab's settings first (config: existing). Every step using it grades with them after. */
+            updateConfig?: boolean;
+            /** @description Also set an existing step's points to the lab's. A new step always gets the lab's points. */
+            usePoints?: boolean;
+        };
+        SavedLabToStepDto: {
+            stepId: number;
+            stepTitle: string;
+            assignmentId: number;
+            courseId: number;
+            created: boolean;
+            configId: number;
+            configName: string;
+        };
+        /** @enum {string} */
+        SandboxSessionStatusEnum: "STARTING" | "READY" | "CHANGING" | "ENDED";
+        /** @enum {string} */
+        SandboxSessionEndReasonEnum: "USER" | "IDLE" | "MAX_AGE" | "CONTAINER_STOPPED" | "ERROR" | "SERVER_RESTART";
+        /**
+         * @description The step the container is at, or is moving to while CHANGING
+         * @enum {string}
+         */
+        SandboxStageEnum: "SETUP" | "BUILD" | "WORKSPACE" | "RUN";
+        SandboxSessionDto: {
+            id: number;
+            labId: number;
+            sampleId: number;
+            sampleName: string;
+            status: components["schemas"]["SandboxSessionStatusEnum"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            lastActivityAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            endReason: components["schemas"]["SandboxSessionEndReasonEnum"] | null;
+            error: string | null;
+            /** @description The step the container is at, or is moving to while CHANGING */
+            stage: components["schemas"]["SandboxStageEnum"];
+            /** @description The settings have a setup command (a setup step) */
+            hasSetupStep: boolean;
+            /** @description The lab has a build command (a build step) */
+            hasBuildStep: boolean;
+            /** @description The settings the session runs with, platform caps applied */
+            configSnapshot: components["schemas"]["GraderConfigSnapshotDto"] | null;
+            /** @description Which upload of the grader zip it runs with */
+            graderFileName: string | null;
+            lastRunId: number | null;
+            /** @description The access token's name when a coding agent started it */
+            agentName: string | null;
+            /** @description A session ends after this long without use */
+            idleMinutes: number;
+            /** @description And after this long no matter what */
+            maxMinutes: number;
+        };
+        ActiveSandboxSessionDto: {
+            session: components["schemas"]["SandboxSessionDto"] | null;
+            /** @description Whether admins allow playground shells */
+            shellEnabled: boolean;
+        };
+        StartSandboxSessionDto: {
+            /** @description The sample whose workspace the shell opens on */
+            sampleId: number;
+            /** @description The step to start at; the workspace laid out when left out */
+            stage?: components["schemas"]["SandboxStageEnum"];
+        };
+        ChangeSandboxStageDto: {
+            stage: components["schemas"]["SandboxStageEnum"];
+        };
+        SandboxImageLogDto: {
+            tag: string;
+            status: components["schemas"]["GraderImageBuildStatusEnum"];
+            log: string | null;
+            logTruncated: boolean;
+            error: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        SandboxImageLogsDto: {
+            setup: components["schemas"]["SandboxImageLogDto"] | null;
+            build: components["schemas"]["SandboxImageLogDto"] | null;
+        };
+        AgentToolCallDto: {
+            id: number;
+            /** @description The MCP tool, e.g. run_samples */
+            tool: string;
+            /** @description The access token's name */
+            tokenName: string;
+            /** @description The arguments, with long text shortened */
+            args: {
+                [key: string]: unknown;
+            } | null;
+            /** @description null while the call is still going */
+            ok: boolean | null;
+            /** @description The start of what the tool sent back, or its error */
+            result: string | null;
+            durationMs: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AgentActivityDto: {
+            /** @description Newest first */
+            items: components["schemas"]["AgentToolCallDto"][];
+            /** @description The current state of the calls asked for in refresh */
+            updated: components["schemas"]["AgentToolCallDto"][];
+        };
+        ApiTokenDto: {
+            id: number;
+            name: string;
+            /** @description The token's first characters */
+            prefix: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** @description Not revoked and not expired */
+            active: boolean;
+        };
+        AgentAccessInfoDto: {
+            /** @description An admin allows agent access */
+            enabled: boolean;
+            /** @description The MCP server's address */
+            mcpUrl: string;
+            tokens: components["schemas"]["ApiTokenDto"][];
+            maxTokens: number;
+            lifetimesDays: number[];
+        };
+        CreateApiTokenDto: {
+            /** @example Claude Code on my laptop */
+            name: string;
+            /**
+             * @example 90
+             * @enum {number}
+             */
+            expiresInDays: 30 | 90 | 365;
+        };
+        CreatedApiTokenDto: {
+            id: number;
+            name: string;
+            /** @description The token's first characters */
+            prefix: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** @description Not revoked and not expired */
+            active: boolean;
+            /** @description The token itself. Shown only this once. */
+            token: string;
         };
     };
     responses: never;
@@ -8124,6 +9088,770 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
+            };
+        };
+    };
+    LabsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabSummaryDto"][];
+                };
+            };
+        };
+    };
+    LabsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLabDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabDto"];
+                };
+            };
+        };
+    };
+    LabsController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabDto"];
+                };
+            };
+        };
+    };
+    LabsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLabDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabDto"];
+                };
+            };
+        };
+    };
+    LabsController_downloadGrader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabsController_uploadGrader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabDto"];
+                };
+            };
+        };
+    };
+    LabsController_addSample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateLabSampleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabSampleDto"];
+                };
+            };
+        };
+    };
+    LabsController_removeSample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                sampleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabsController_updateSample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                sampleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLabSampleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabSampleDto"];
+                };
+            };
+        };
+    };
+    LabsController_runs: {
+        parameters: {
+            query?: {
+                sampleId?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabRunsResponseDto"];
+                };
+            };
+        };
+    };
+    LabsController_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunLabDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabRunsResponseDto"];
+                };
+            };
+        };
+    };
+    LabsController_runDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabRunDetailDto"];
+                };
+            };
+        };
+    };
+    LabsController_checkpointTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointTreeDto"];
+                };
+            };
+        };
+    };
+    LabsController_checkpointFile: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointFileDto"];
+                };
+            };
+        };
+    };
+    LabsController_streamOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabsController_downloadCheckpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabsController_checkpointDiff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointDiffDto"];
+                };
+            };
+        };
+    };
+    LabsController_checkpointFileDiff: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointFileDiffDto"];
+                };
+            };
+        };
+    };
+    LabsController_saveConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLabConfigDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedLabConfigDto"];
+                };
+            };
+        };
+    };
+    LabsController_stepTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabStepTargetsDto"];
+                };
+            };
+        };
+    };
+    LabsController_saveToStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLabToStepDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedLabToStepDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_active: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveSandboxSessionDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartSandboxSessionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSessionDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSessionDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSessionDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_changeStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeSandboxStageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSessionDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_imageLogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxImageLogsDto"];
+                };
+            };
+        };
+    };
+    SandboxSessionsController_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSessionDto"];
+                };
+            };
+        };
+    };
+    ApiTokensController_labActivity: {
+        parameters: {
+            query?: {
+                /** @description Only calls newer than this id */
+                after?: number;
+                /** @description Comma-separated ids of calls to send again (still running) */
+                refresh?: string;
+            };
+            header?: never;
+            path: {
+                labId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentActivityDto"];
+                };
+            };
+        };
+    };
+    ApiTokensController_info: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentAccessInfoDto"];
+                };
+            };
+        };
+    };
+    ApiTokensController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateApiTokenDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedApiTokenDto"];
+                };
+            };
+        };
+    };
+    ApiTokensController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenDto"];
+                };
+            };
+        };
+    };
+    ApiTokensController_kit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                labId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
