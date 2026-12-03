@@ -4,6 +4,7 @@ import { useId, useState, useEffect, type ReactNode } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { PlainTextEditor } from '@/app/components/plain-text';
 import {
+  getHighestGradedAttempt,
   getLatestAttempt,
   getStepSubmissionTypeName,
   timelineFromAttempt,
@@ -114,8 +115,8 @@ export function StepSubmissionArea({
   const activeStatus = isAwaitingGrading
     ? 'SUBMITTED_FOR_REVIEW'
     : isReattempting
-    ? 'IN_PROGRESS'
-    : statusFromProgress;
+      ? 'IN_PROGRESS'
+      : statusFromProgress;
 
   const maxAttempts = step.max_attempts;
   const attemptsCount = step.attempts?.length ?? step.attemptsMade ?? 0;
@@ -139,19 +140,19 @@ export function StepSubmissionArea({
   const badgeVariant = latestFailed
     ? 'error'
     : activeStatus === 'GRADED'
-    ? 'graded'
-    : activeStatus === 'SUBMITTED_FOR_REVIEW'
-    ? 'submitted'
-    : 'inProgress';
+      ? 'graded'
+      : activeStatus === 'SUBMITTED_FOR_REVIEW'
+        ? 'submitted'
+        : 'inProgress';
   const badgeLabel = latestFailed
     ? GRADING_STATUS_LABELS.ERROR
     : activeStatus === 'GRADED'
-    ? 'Graded'
-    : activeStatus === 'SUBMITTED_FOR_REVIEW'
-    ? isAutograding && latestTimeline
-      ? GRADING_STATUS_LABELS[latestTimeline.status]
-      : 'Submitted for grading'
-    : 'In progress';
+      ? 'Graded'
+      : activeStatus === 'SUBMITTED_FOR_REVIEW'
+        ? isAutograding && latestTimeline
+          ? GRADING_STATUS_LABELS[latestTimeline.status]
+          : 'Submitted for grading'
+        : 'In progress';
 
   // Live timer in the pill, plus one line of detail underneath when there's something to explain
   const now = useNow(isAutograding || latestTimeline?.status === 'AWAITING_REVIEW');
@@ -258,10 +259,23 @@ export function StepSubmissionArea({
   const attemptsText =
     attemptsLeft != null ? `${attemptsLeft} of ${maxAttempts} attempts left` : 'Unlimited attempts';
   const hasScore = step.grade !== null && step.grade !== undefined;
+  const highestGradedAttempt = getHighestGradedAttempt(step);
 
-  let panelSub: string;
+  let panelSub: ReactNode;
   if (isGraded) {
-    panelSub = `${plural(attemptsCount, 'attempt')} submitted`;
+    panelSub = highestGradedAttempt ? (
+      <>
+        <span className={styles.gradeSource}>
+          Attempt {highestGradedAttempt.attemptNumber}
+        </span>
+        {' · '}
+        Highest grade
+      </>
+    ) : isUngraded ? (
+      'This step is not graded.'
+    ) : (
+      'Highest grade'
+    );
   } else if (activeStatus === 'SUBMITTED_FOR_REVIEW') {
     panelSub = isAutograding
       ? 'Your latest attempt is being graded.'
@@ -288,8 +302,8 @@ export function StepSubmissionArea({
     isSubmitting ||
     (subType === 'RichText'
       ? !richTextSubmissions[step.id] ||
-        !richTextSubmissions[step.id].content ||
-        richTextSubmissions[step.id].content!.length === 0
+      !richTextSubmissions[step.id].content ||
+      richTextSubmissions[step.id].content!.length === 0
       : subType === 'PlainText'
         ? !plainTextSubmissions[step.id]?.trim()
         : !codeFiles[step.id]);

@@ -91,6 +91,19 @@ export function getLatestAttempt(step: StepDisplayItem): StepAttemptItem | null 
   );
 }
 
+/** The graded attempt that produced the step's highest final grade (earliest on a tie). */
+export function getHighestGradedAttempt(step: StepDisplayItem): StepAttemptItem | null {
+  const gradedAttempts = (step.attempts ?? []).filter(
+    (a) => a.grade !== null && a.grade !== undefined
+  );
+  if (gradedAttempts.length === 0) return null;
+  return gradedAttempts.reduce((best, a) => {
+    if (a.grade! > best.grade!) return a;
+    if (a.grade! === best.grade! && a.attemptNumber < best.attemptNumber) return a;
+    return best;
+  });
+}
+
 /** Upload limit a new file upload step starts with (matches the server default). */
 export const DEFAULT_STEP_MAX_UPLOAD_MB = 50;
 

@@ -99,6 +99,11 @@
   color: var(--text-muted);
 }
 
+.gradeSource {
+  font-weight: 500;
+  color: var(--text);
+}
+
 .score {
   flex-shrink: 0;
   font-family: var(--font-heading), sans-serif;
