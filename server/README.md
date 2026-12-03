@@ -70,6 +70,11 @@ the next run build a new image. To check every image can really grade, run
 `GRADER_IMAGE_SMOKE=1 yarn vitest run src/submissions/graderImages.docker.spec.ts` (needs Docker). Saved activity logs (for grader configs with the activity log
 on) are kept under `STORAGE_DIR/activity-logs` and deleted with their runs.
 
+Grader configs can allow Docker inside grading runs ("Allow Docker in grading runs" on the
+Setup tab). That needs [Sysbox](https://github.com/nestybox/sysbox) installed on the Docker host
+the worker uses, and `GRADER_DOCKER_ENABLED=true` for both the API and the worker. Images
+those configs list are downloaded once and kept under `STORAGE_DIR/docker-images`.
+
 ## Create staff accounts
 
 Students sign up themselves. Teachers and platform admins are created from the command line

@@ -143,6 +143,8 @@ export class GraderConfigsService {
       unwrapSingleFolder: config.unwrapSingleFolder,
       recordActivity: config.recordActivity,
       recordFileOpens: config.recordFileOpens,
+      allowDocker: config.allowDocker,
+      dockerImages: config.dockerImages ?? null,
       updatedAt: config.updatedAt.toISOString(),
     };
   }
@@ -270,6 +272,8 @@ export class GraderConfigsService {
       unwrapSingleFolder: config.unwrapSingleFolder,
       recordActivity: config.recordActivity,
       recordFileOpens: config.recordFileOpens,
+      allowDocker: config.allowDocker,
+      dockerImages: config.dockerImages ?? null,
     };
     return values;
   }

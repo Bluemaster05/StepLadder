@@ -26,6 +26,15 @@ import { PREPARE_SCRIPT } from './prepareScript';
 import { GRADER_IMAGE_DIR } from '../grader-images/graderImageRecipes';
 import { GradingError } from './gradingError';
 import {
+  graderDockerEnabled,
+  parseDockerImages,
+  SYSBOX_RUNTIME,
+} from '../grader-configs/graderDocker';
+import {
+  ensureDockerImageTarballs,
+  type DockerImageTarball,
+} from './dockerImageCache';
+import {
   ActivityStatusEnum,
   GRADER_LAUNCHER,
   MAX_SNAPSHOT_ENTRIES,
@@ -71,6 +80,14 @@ const KILLED_EXIT_CODE = 137;
 /** The grader command runs as this user (node in the Node images), never as root. */
 export const GRADER_UID = 1000;
 export const GRADER_GID = 1000;
+
+// Runs that allow Docker (see graderDocker.ts): time to start the inner daemon, and to
+// load the config's images into it. Both on top of the grader's own time limit.
+export const DOCKER_START_TIMEOUT_SECONDS = 60;
+export const DOCKER_LOAD_TIMEOUT_SECONDS = 300;
+// dockerd, containerd, shims and whatever the grader starts need far more than 128
+const DOCKER_PIDS_LIMIT = 1024;
+const DOCKERD_LOG = '/var/log/stepladder-dockerd.log';
 
 // Activity logs are written to a root-only in-memory folder the grader can't touch
 const AUDIT_DIR = '/audit';
@@ -241,6 +258,30 @@ export interface CommandResult {
   stderrTruncated: boolean;
 }
 
+// Whether the host has the Sysbox runtime; only a positive answer is kept
+let sysboxSeen = false;
+
+async function requireSysbox(): Promise<void> {
+  if (!graderDockerEnabled()) {
+    throw new GradingError(
+      'This grader config allows Docker, but Docker in grading runs is turned off on this server',
+    );
+  }
+  if (sysboxSeen) return;
+  const info = (await docker.info()) as { Runtimes?: Record<string, unknown> };
+  if (!info.Runtimes || !(SYSBOX_RUNTIME in info.Runtimes)) {
+    throw new GradingError(
+      'This grader config allows Docker, but the grading server is missing Sysbox. Ask a platform admin to install it.',
+      {
+        cause: new Error(
+          `Docker runtime ${SYSBOX_RUNTIME} not found; runtimes: ${Object.keys(info.Runtimes ?? {}).join(', ')}`,
+        ),
+      },
+    );
+  }
+  sysboxSeen = true;
+}
+
 const NETWORK_MODES: Record<NetworkAccessEnum, string> = {
   [NetworkAccessEnum.NONE]: 'none',
   [NetworkAccessEnum.FULL]: 'bridge',
@@ -304,6 +345,15 @@ export class GradingContainer {
       imageTag = image.tag;
     }
     const graderBaked = runImage?.graderBaked ?? false;
+    const allowDocker = config.allowDocker ?? false;
+    let dockerImages: DockerImageTarball[] = [];
+    if (allowDocker) {
+      await requireSysbox();
+      dockerImages = await ensureDockerImageTarballs(
+        docker,
+        parseDockerImages(config.dockerImages),
+      );
+    }
 
     const binds = [`${files.jobDir}:${CONTAINER_JOB_INPUT}:ro`];
     // A grader image already holds the grader, so its zip isn't needed
@@ -315,6 +365,9 @@ export class GradingContainer {
     }
     if (files.studentFile) {
       binds.push(`${files.studentFile.hostPath}:${CONTAINER_STUDENT_FILE}:ro`);
+    }
+    for (const tarball of dockerImages) {
+      binds.push(`${tarball.hostPath}:${tarball.containerPath}:ro`);
     }
     // In-memory, so it also counts against the memory limit
     const scratch = `rw,exec,nosuid,size=${config.memoryMb}m,mode=1777`;
@@ -339,6 +392,9 @@ export class GradingContainer {
       PREPARE_TIMEOUT_SECONDS +
         config.timeoutSeconds +
         TIMEOUT_GRACE_SECONDS +
+        (allowDocker
+          ? DOCKER_START_TIMEOUT_SECONDS + DOCKER_LOAD_TIMEOUT_SECONDS
+          : 0) +
         60;
 
     const container = await docker.createContainer({
@@ -351,31 +407,103 @@ export class GradingContainer {
       HostConfig: {
         Binds: binds,
         Tmpfs: tmpfs,
-        ReadonlyRootfs: true,
 
         NetworkMode: NETWORK_MODES[config.networkAccess],
 
         Memory: config.memoryMb * BYTES_PER_MB,
         CpuShares: 512,
-        PidsLimit: 128,
 
         // Removed in remove(); AutoRemove could delete it before results are read
         AutoRemove: false,
 
-        SecurityOpt: ['no-new-privileges'],
-        CapDrop: ['ALL'],
-        CapAdd: capabilities,
+        ...(allowDocker
+          ? {
+              // Sysbox runs the container in its own user namespace: its root (which the
+              // inner dockerd needs, with full capabilities) is an unprivileged user on
+              // the host, and Sysbox gives it a writable /var/lib/docker on host disk.
+              // The root filesystem stays writable for dockerd's other state (/run,
+              // /etc/docker); an init reaps the daemon's exited children, which sleep
+              // wouldn't.
+              Runtime: SYSBOX_RUNTIME,
+              Init: true,
+              ReadonlyRootfs: false,
+              PidsLimit: DOCKER_PIDS_LIMIT,
+            }
+          : {
+              ReadonlyRootfs: true,
+              PidsLimit: 128,
+              SecurityOpt: ['no-new-privileges'],
+              CapDrop: ['ALL'],
+              CapAdd: capabilities,
+            }),
       },
     });
 
     const grading = new GradingContainer(container, files, config, graderBaked);
     try {
       await container.start();
+      if (allowDocker) {
+        await grading.startDocker(dockerImages);
+      }
     } catch (err) {
       await grading.remove();
       throw err;
     }
     return grading;
+  }
+
+  /**
+   * Start the container's own Docker daemon, as root, and load the config's images into
+   * it. The daemon's socket belongs to the grader's group, so the grader (uid 1000) can
+   * use docker without sudo. Throws a GradingError the student can read.
+   */
+  async startDocker(images: DockerImageTarball[]): Promise<void> {
+    const waits = DOCKER_START_TIMEOUT_SECONDS * 2;
+    const start = [
+      'command -v dockerd >/dev/null || { echo "dockerd not found" >&2; exit 3; }',
+      `nohup dockerd --group ${GRADER_GID} >${DOCKERD_LOG} 2>&1 </dev/null &`,
+      'i=0',
+      'until docker info >/dev/null 2>&1; do',
+      '  i=$((i+1))',
+      `  if [ "$i" -ge ${waits} ]; then tail -n 20 ${DOCKERD_LOG} >&2; exit 4; fi`,
+      '  sleep 0.5',
+      'done',
+    ].join('\n');
+    const startErr = new CappedOutput(8 * 1024);
+    const started = await this.exec(
+      ['sh', '-c', start],
+      new CappedOutput(4 * 1024),
+      startErr,
+      DOCKER_START_TIMEOUT_SECONDS + 15,
+      '/',
+    );
+    if (started.exitCode !== 0) {
+      throw new GradingError(
+        started.exitCode === 3
+          ? 'Docker is not installed in this run’s image; save the grader config again to rebuild its setup image'
+          : 'The Docker daemon inside the grading container did not start',
+        { cause: new Error(startErr.text()) },
+      );
+    }
+
+    for (const tarball of images) {
+      const loadErr = new CappedOutput(8 * 1024);
+      const loaded = await this.exec(
+        ['docker', 'load', '-q', '-i', tarball.containerPath],
+        new CappedOutput(8 * 1024),
+        loadErr,
+        DOCKER_LOAD_TIMEOUT_SECONDS,
+        '/',
+      );
+      if (loaded.exitCode !== 0) {
+        throw new GradingError(
+          loaded.killed
+            ? `Loading the Docker image "${tarball.image}" took too long`
+            : `The Docker image "${tarball.image}" could not be loaded`,
+          { cause: new Error(loadErr.text()) },
+        );
+      }
+    }
   }
 
   /** Unpack the zips and lay out the workspace. Throws a GradingError the student can read. */

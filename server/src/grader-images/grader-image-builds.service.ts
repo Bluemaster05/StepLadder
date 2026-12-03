@@ -168,12 +168,14 @@ export class GraderImageBuildsService {
       const config = step.graderConfig ?? defaultConfig;
       if (!config) continue;
       const buildCommand = step.buildCommand?.trim() || null;
-      if (!config.setupCommand?.trim() && !buildCommand) continue;
+      if (!config.setupCommand?.trim() && !buildCommand && !config.allowDocker)
+        continue;
       const zipSha = buildCommand ? await this.stepZipSha(em, step) : null;
       const plan = safePlan(
         {
           image: config.image,
           setupCommand: config.setupCommand,
+          allowDocker: config.allowDocker,
           buildCommand,
           unwrapSingleFolder: config.unwrapSingleFolder,
         },
@@ -477,6 +479,7 @@ export class GraderImageBuildsService {
           {
             image: lab.settings.image,
             setupCommand: lab.settings.setupCommand,
+            allowDocker: lab.settings.allowDocker,
             buildCommand: null,
             unwrapSingleFolder: lab.settings.unwrapSingleFolder,
           },

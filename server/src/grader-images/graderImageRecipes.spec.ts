@@ -3,6 +3,7 @@ import { platformImageFor } from '../submissions/graderImages';
 import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderConfigDefaults';
 import { GraderImageKindEnum } from './enums/graderImageBuild.enum';
 import {
+  DOCKER_INSTALL_COMMAND,
   GRADER_IMAGE_DIR,
   IMAGE_HOME,
   isPlatformTag,
@@ -156,6 +157,30 @@ describe('planImages', () => {
     );
     expect(newSetup.setup?.tag).not.toBe(base.setup?.tag);
     expect(newSetup.grader?.tag).not.toBe(base.grader?.tag);
+  });
+
+  it('installs Docker in a setup image when the config allows it, before the setup command', () => {
+    const dockerOnly = planImages(config({ allowDocker: true }), null);
+    expect(dockerOnly.usesSetupImages).toBe(true);
+    expect(dockerOnly.setup?.parentTag).toBe(platformTag);
+    const lines = dockerOnly.setup?.dockerfile.split('\n') ?? [];
+    expect(lines).toEqual([
+      `FROM ${platformTag}`,
+      `RUN ${JSON.stringify(['bash', '-e', '-c', DOCKER_INSTALL_COMMAND])}`,
+      '',
+    ]);
+
+    const both = planImages(
+      config({ allowDocker: true, setupCommand: 'install' }),
+      null,
+    );
+    const bothLines = both.setup?.dockerfile.split('\n') ?? [];
+    expect(bothLines[1]).toContain('docker.io');
+    expect(bothLines[2]).toBe('RUN ["bash","-e","-c","install"]');
+
+    // Turning Docker on or off gives a different image
+    const without = planImages(config({ setupCommand: 'install' }), null);
+    expect(without.setup?.tag).not.toBe(both.setup?.tag);
   });
 
   it('refuses images that are not approved', () => {

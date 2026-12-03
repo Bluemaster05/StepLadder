@@ -155,8 +155,19 @@ describe('graderConfigStore', () => {
         recordActivity: false,
         recordFileOpens: false,
         setupCommand: null,
+        allowDocker: false,
+        dockerImages: null,
         buildCommand: null,
       });
+    });
+
+    it('copies the Docker settings', () => {
+      expect(
+        resolveGraderConfig(
+          makeConfig({ allowDocker: true, dockerImages: 'postgres:17' }),
+          makeLimits(),
+        ),
+      ).toMatchObject({ allowDocker: true, dockerImages: 'postgres:17' });
     });
 
     it('carries the activity log settings', () => {

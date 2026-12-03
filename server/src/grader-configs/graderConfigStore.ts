@@ -41,6 +41,9 @@ export interface ResolvedGraderConfig {
   recordFileOpens: boolean;
   // Optional: snapshots saved before setup images existed don't have them
   setupCommand?: string | null;
+  // Optional: snapshots saved before Docker in runs existed don't have them
+  allowDocker?: boolean;
+  dockerImages?: string | null;
   // The step's build command (it lives on the step, not the config)
   buildCommand?: string | null;
 }
@@ -119,6 +122,8 @@ export function resolveGraderConfig(
     recordFileOpens:
       (config.recordActivity ?? false) && (config.recordFileOpens ?? false),
     setupCommand: config.setupCommand ?? null,
+    allowDocker: config.allowDocker ?? false,
+    dockerImages: config.dockerImages ?? null,
     buildCommand: null,
   };
 }

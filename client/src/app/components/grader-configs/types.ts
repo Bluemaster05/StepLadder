@@ -44,6 +44,8 @@ export interface GraderConfigDraft {
   unwrapSingleFolder: boolean;
   recordActivity: boolean;
   recordFileOpens: boolean;
+  allowDocker: boolean;
+  dockerImages: string;
 }
 
 export function draftFromConfig(config: GraderConfigResponseDto, name = config.name): GraderConfigDraft {
@@ -67,6 +69,8 @@ export function draftFromConfig(config: GraderConfigResponseDto, name = config.n
     unwrapSingleFolder: config.unwrapSingleFolder,
     recordActivity: config.recordActivity,
     recordFileOpens: config.recordFileOpens,
+    allowDocker: config.allowDocker,
+    dockerImages: config.dockerImages ?? '',
   };
 }
 
@@ -92,6 +96,8 @@ export function draftToSettings(draft: GraderConfigDraft): GraderSettingsBody {
     recordActivity: draft.recordActivity,
     // Only takes effect with the activity log on; the server forces it off otherwise
     recordFileOpens: draft.recordActivity && draft.recordFileOpens,
+    allowDocker: draft.allowDocker,
+    dockerImages: draft.allowDocker ? draft.dockerImages.trim() || null : null,
   };
 }
 

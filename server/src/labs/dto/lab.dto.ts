@@ -197,6 +197,8 @@ export class LabSettingsResponseDto {
   @ApiProperty() unwrapSingleFolder!: boolean;
   @ApiProperty() recordActivity!: boolean;
   @ApiProperty() recordFileOpens!: boolean;
+  @ApiProperty() allowDocker!: boolean;
+  @ApiProperty({ type: String, nullable: true }) dockerImages!: string | null;
 }
 
 export class LabRunSummaryDto {

@@ -186,6 +186,27 @@ export class CreateGraderConfigDto {
   @IsBoolean()
   @IsOptional()
   recordFileOpens?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Run a Docker daemon in each run's container, so the grader can use docker and docker compose. Needs Sysbox on the grading host; can't be combined with recordActivity.",
+    default: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  allowDocker?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Images loaded into that Docker daemon before the grader starts, one per line (runs have no network to pull them). Needs allowDocker.',
+    example: 'postgres:17',
+  })
+  @IsString()
+  @MaxLength(2000)
+  @IsOptional()
+  dockerImages?: string | null;
 }
 
 export class UpdateGraderConfigDto extends PartialType(CreateGraderConfigDto) {}
@@ -229,6 +250,8 @@ export class GraderConfigResponseDto {
   @ApiProperty() unwrapSingleFolder!: boolean;
   @ApiProperty() recordActivity!: boolean;
   @ApiProperty() recordFileOpens!: boolean;
+  @ApiProperty() allowDocker!: boolean;
+  @ApiProperty({ type: String, nullable: true }) dockerImages!: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
 }
 

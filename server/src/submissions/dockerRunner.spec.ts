@@ -44,6 +44,7 @@ const h = vi.hoisted(() => {
       vi.fn<
         (options: Docker.ContainerCreateOptions) => Promise<typeof container>
       >(),
+    info: vi.fn<() => Promise<{ Runtimes?: Record<string, unknown> }>>(),
     modem: {
       demuxStream:
         vi.fn<
@@ -62,6 +63,17 @@ vi.mock('./graderImages', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./graderImages')>()),
   ensurePlatformImage,
 }));
+
+// Pulling and saving images is the host's job, not covered here
+const ensureDockerImageTarballs = vi.hoisted(() =>
+  vi.fn<
+    (
+      docker: unknown,
+      images: string[],
+    ) => Promise<{ image: string; hostPath: string; containerPath: string }[]>
+  >(),
+);
+vi.mock('./dockerImageCache', () => ({ ensureDockerImageTarballs }));
 
 vi.mock('dockerode', () => ({
   default: class FakeDocker {
@@ -485,6 +497,140 @@ describe('GradingContainer.start', () => {
       'Failed to remove grading container',
       expect.stringContaining('remove failed'),
     );
+  });
+});
+
+describe('GradingContainer.start with Docker allowed', () => {
+  const RUN_IMAGE = {
+    tag: 'stepladder-setup:0123456789abcdef',
+    graderBaked: false,
+  };
+  const dockerConfig = (overrides: Partial<ResolvedGraderConfig> = {}) =>
+    makeConfig({
+      allowDocker: true,
+      dockerImages: 'postgres:17',
+      ...overrides,
+    });
+
+  beforeEach(() => {
+    vi.stubEnv('GRADER_DOCKER_ENABLED', 'true');
+    h.docker.info.mockResolvedValue({
+      Runtimes: { runc: {}, 'sysbox-runc': {} },
+    });
+    ensureDockerImageTarballs.mockImplementation((_docker, images) =>
+      Promise.resolve(
+        images.map((image, i) => ({
+          image,
+          hostPath: `/srv/storage/docker-images/${i}.tar`,
+          containerPath: `/opt/stepladder/docker-images/${i}.tar`,
+        })),
+      ),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // Runs first: the runner remembers once it has seen Sysbox
+  it('fails before creating a container when the host has no Sysbox runtime', async () => {
+    h.docker.info.mockResolvedValue({ Runtimes: { runc: {} } });
+
+    await expect(
+      GradingContainer.start(makeFiles(), dockerConfig(), RUN_IMAGE),
+    ).rejects.toThrow(/missing Sysbox/);
+    expect(h.docker.createContainer).not.toHaveBeenCalled();
+  });
+
+  it('fails before touching Docker when the server has Docker turned off', async () => {
+    vi.stubEnv('GRADER_DOCKER_ENABLED', 'false');
+
+    await expect(
+      GradingContainer.start(makeFiles(), dockerConfig(), RUN_IMAGE),
+    ).rejects.toBeInstanceOf(GradingError);
+    expect(h.docker.info).not.toHaveBeenCalled();
+    expect(h.docker.createContainer).not.toHaveBeenCalled();
+  });
+
+  it('runs under Sysbox, starts dockerd as root and loads the images', async () => {
+    await GradingContainer.start(
+      makeFiles(),
+      dockerConfig({ dockerImages: 'postgres:17\nredis:7' }),
+      RUN_IMAGE,
+    );
+
+    expect(ensureDockerImageTarballs).toHaveBeenCalledWith(h.docker, [
+      'postgres:17',
+      'redis:7',
+    ]);
+    const HostConfig = hostConfig();
+    expect(HostConfig).toMatchObject({
+      Runtime: 'sysbox-runc',
+      Init: true,
+      ReadonlyRootfs: false,
+      PidsLimit: 1024,
+      NetworkMode: 'none',
+      Memory: 512 * MB,
+    });
+    expect(HostConfig.Privileged).toBeUndefined();
+    expect(HostConfig.CapDrop).toBeUndefined();
+    expect(HostConfig.Binds).toEqual(
+      expect.arrayContaining([
+        '/srv/storage/docker-images/0.tar:/opt/stepladder/docker-images/0.tar:ro',
+        '/srv/storage/docker-images/1.tar:/opt/stepladder/docker-images/1.tar:ro',
+      ]),
+    );
+
+    expect(h.container.exec).toHaveBeenCalledTimes(3);
+    const start = execOptions(0);
+    expect(start.User).toBe('root');
+    expect(start.Cmd?.[2]).toContain('dockerd --group 1000');
+    expect(execOptions(1)).toMatchObject({
+      User: 'root',
+      Cmd: [
+        'docker',
+        'load',
+        '-q',
+        '-i',
+        '/opt/stepladder/docker-images/0.tar',
+      ],
+    });
+    expect(execOptions(2).Cmd?.[4]).toBe('/opt/stepladder/docker-images/1.tar');
+    expect(h.container.remove).not.toHaveBeenCalled();
+  });
+
+  it('removes the container when the inner Docker daemon does not start', async () => {
+    scriptExecs({ exitCode: 4, stderr: 'failed to start daemon' });
+
+    const err = await GradingContainer.start(
+      makeFiles(),
+      dockerConfig(),
+      RUN_IMAGE,
+    ).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GradingError);
+    expect((err as GradingError).message).toMatch(/did not start/);
+    expect(h.container.remove).toHaveBeenCalledWith({ force: true });
+  });
+
+  it('says so when an image cannot be loaded', async () => {
+    scriptExecs({ exitCode: 0 }, { exitCode: 1, stderr: 'bad tar' });
+
+    await expect(
+      GradingContainer.start(makeFiles(), dockerConfig(), RUN_IMAGE),
+    ).rejects.toThrow('The Docker image "postgres:17" could not be loaded');
+    expect(h.container.remove).toHaveBeenCalledWith({ force: true });
+  });
+
+  it('leaves configs without Docker locked down as before', async () => {
+    await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ allowDocker: false }),
+    );
+
+    expect(hostConfig().Runtime).toBeUndefined();
+    expect(hostConfig().CapDrop).toEqual(['ALL']);
+    expect(h.docker.info).not.toHaveBeenCalled();
+    expect(h.container.exec).not.toHaveBeenCalled();
   });
 });
 

@@ -234,6 +234,14 @@ export function GraderConfigDetailView({
                     ? 'On, including every file opened'
                     : 'On'}
               </dd>
+              <dt>Docker</dt>
+              <dd>{config.allowDocker ? 'Allowed: each run has its own Docker daemon' : 'Off'}</dd>
+              {config.allowDocker && (
+                <>
+                  <dt>Docker images</dt>
+                  <dd><Value value={config.dockerImages?.split('\n').join(', ') ?? null} /></dd>
+                </>
+              )}
             </dl>
           </Section>
         </div>
@@ -252,7 +260,7 @@ export function GraderConfigDetailView({
                 Image
               </h2>
               <ul className={styles.buildList}>
-                {builds.setupImage !== null || config.setupCommand?.trim() ? (
+                {builds.setupImage !== null || config.setupCommand?.trim() || config.allowDocker ? (
                   <BuildRow label="Setup image" build={builds.setupImage} buildHref={buildHref} />
                 ) : null}
                 {builds.steps.map((step) => (

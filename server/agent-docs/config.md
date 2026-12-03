@@ -21,6 +21,8 @@ relative to `/workspace` and can't leave it.
 | `reportFilePath` | Optional staff-only text report. Empty for none. |
 | `recordActivity` | Record what the grader's processes did (an activity log). Slower. |
 | `recordFileOpens` | Also record every file opened. Much slower; for debugging. |
+| `allowDocker` | Give each run its own Docker daemon, so the grader can use `docker` and `docker compose` (see "Docker in runs"). Can't be combined with `recordActivity`. |
+| `dockerImages` | Images loaded into that daemon before the grader starts, one per line (at most 5). Needs `allowDocker`. |
 
 On the lab itself (not in `settings`):
 
@@ -28,6 +30,29 @@ On the lab itself (not in `settings`):
 | --- | --- |
 | `buildCommand` | Optional. Runs as the grader user in `/opt/stepladder/grader` when the grader image is built. On an assignment this is set per step. |
 | `totalPoints` | The `points` the grader is told (the step's total in real grading). |
+
+## Docker in runs
+
+With `allowDocker` on, Docker (daemon, CLI and Compose when the distro has it) is
+installed in the setup image, and each run and shell starts its own Docker daemon before
+the grader command. The grader user can run `docker` without sudo. Use it to start the
+services a student's app needs, for example:
+
+```bash
+docker run -d --name db -e POSTGRES_PASSWORD=test -p 5432:5432 postgres:17
+until docker exec db pg_isready -U postgres; do sleep 0.5; done
+npx jest   # the app connects to localhost:5432
+```
+
+- List every image the grader starts in `dockerImages`. Runs with `networkAccess` `NONE`
+  can't pull, so `docker run` only finds images that were loaded. The server downloads
+  each image once and keeps it; the first run that needs an image waits for that.
+- Starting the daemon and loading images happens before the time limit starts, but
+  containers the grader starts count against the run's `memoryMb`. Give the run room
+  (for example 1024 MB or more with Postgres).
+- Inner containers are removed with the run's container; nothing needs cleaning up.
+- It only works on servers that run grading with Sysbox. Elsewhere, saving the setting
+  fails with an error that says so.
 
 ## Tips
 

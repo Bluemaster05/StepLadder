@@ -21,6 +21,8 @@ const SETTING_LABELS: [keyof GraderSettings, string][] = [
   ['unwrapSingleFolder', 'Unwrap a single folder'],
   ['recordActivity', 'Record activity'],
   ['recordFileOpens', 'Record file opens'],
+  ['allowDocker', 'Allow Docker'],
+  ['dockerImages', 'Docker images'],
 ];
 
 /**
