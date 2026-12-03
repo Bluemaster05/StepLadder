@@ -1,9 +1,12 @@
+import { promises as fs } from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import type Docker from 'dockerode';
 import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderImageCatalog';
 import {
   type DiskSpace,
   diskSpace,
+  type DockerHostFootprint,
   type DockerImageRecord,
   type DockerSnapshot,
 } from '../storage/storageSnapshot';
@@ -143,6 +146,63 @@ async function dockerDesktopHostDisk(): Promise<DiskSpace | null> {
   return null;
 }
 
+/** Docker Desktop's virtual disk files: WSL's .vhdx on Windows, Docker.raw on macOS. */
+export function isDockerDiskFile(name: string): boolean {
+  return /\.vhdx$/i.test(name) || name === 'Docker.raw';
+}
+
+/**
+ * Where Docker's data takes space on this machine. On a Linux host that's its data root,
+ * holding the images, build cache and containers Docker reported. On Docker Desktop it's
+ * the virtual disk file(s), whatever is inside them.
+ */
+async function hostFootprint(
+  rootDir: string | null,
+  dockerBytes: number,
+): Promise<DockerHostFootprint | null> {
+  const hostname = os.hostname();
+  if (rootDir && (await diskSpace(rootDir))) {
+    try {
+      const stat = await fs.stat(rootDir);
+      return {
+        hostname,
+        dev: stat.dev,
+        path: rootDir,
+        kind: 'DATA_ROOT',
+        bytes: dockerBytes,
+      };
+    } catch {
+      return null;
+    }
+  }
+  let largest: { path: string; dev: number; bytes: number } | null = null;
+  let bytes = 0;
+  for (const dir of dockerDesktopDiskDirs()) {
+    const entries = await fs.readdir(dir).catch(() => []);
+    for (const name of entries.filter(isDockerDiskFile)) {
+      const file = path.join(dir, name);
+      const stat = await fs.stat(file).catch(() => null);
+      if (!stat?.isFile()) continue;
+      // A sparse file (Docker.raw) takes its allocated blocks, not its apparent size
+      const size =
+        stat.blocks > 0 ? Math.min(stat.size, stat.blocks * 512) : stat.size;
+      bytes += size;
+      if (!largest || size > largest.bytes) {
+        largest = { path: file, dev: stat.dev, bytes: size };
+      }
+    }
+  }
+  return largest
+    ? {
+        hostname,
+        dev: largest.dev,
+        path: largest.path,
+        kind: 'DISK_FILE',
+        bytes,
+      }
+    : null;
+}
+
 const DF_TIMEOUT_MS = 30_000;
 const MOUNT = '/docker-root';
 
@@ -237,6 +297,10 @@ export async function takeDockerInventory(
         : null;
     const parsed = parseDf(df);
     return {
+      host: await hostFootprint(
+        rootDir,
+        parsed.layersBytes + parsed.buildCache.bytes + parsed.containers.bytes,
+      ),
       rootDir,
       disk: rootDir
         ? await dockerRootDisk(docker, rootDir, parsed.images)
@@ -247,6 +311,7 @@ export async function takeDockerInventory(
     };
   } catch (err) {
     return {
+      host: previous?.host ?? null,
       rootDir: previous?.rootDir ?? null,
       disk: previous?.disk ?? null,
       layersBytes: previous?.layersBytes ?? 0,

@@ -67,8 +67,23 @@ export interface DockerRemovalRecord {
   kept: number;
 }
 
+/** Where Docker's data takes space on the worker's machine, to compare with STORAGE_DIR's. */
+export interface DockerHostFootprint {
+  /** The worker's machine: only comparable with the API's when they match */
+  hostname: string;
+  /** fs.stat's dev for it: the same dev as STORAGE_DIR means the same drive */
+  dev: number;
+  /** Docker Desktop's virtual disk file, or the data root on a Linux host */
+  path: string;
+  kind: 'DISK_FILE' | 'DATA_ROOT';
+  /** Space it takes on that drive */
+  bytes: number;
+}
+
 /** What `docker system df -v` reports, as the worker last saw it. */
 export interface DockerSnapshot {
+  /** Null when it can't be found (e.g. the worker runs in a container) */
+  host?: DockerHostFootprint | null;
   rootDir: string | null;
   disk: DiskSpace | null;
   /** Every image layer on disk once, however many images share it */

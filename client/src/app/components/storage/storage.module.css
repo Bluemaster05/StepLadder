@@ -233,9 +233,21 @@
   min-width: 3px;
 }
 
+/*
+ * Three tones that stay apart in both themes. Dark mode's accent and primary are the
+ * same lavender, so the second tone is striped rather than a second purple, and
+ * everything else is gray.
+ */
 .toneMain { background-color: var(--accent); }
-.toneSecond { background-color: var(--primary); }
-.toneOther { background-color: var(--border); }
+.toneSecond {
+  background-color: var(--tint);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--accent) 0 3px,
+    var(--tint) 3px 6px
+  );
+}
+.toneOther { background-color: var(--text-muted); opacity: 0.55; }
 .toneFree { background-color: var(--inset); border: 1px solid var(--border); }
 
 .meterLegend {

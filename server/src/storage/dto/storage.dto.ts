@@ -107,7 +107,29 @@ export class DockerRemovalDto {
   @ApiProperty() kept!: number;
 }
 
+export class DockerHostFootprintDto {
+  @ApiProperty({
+    description:
+      "Docker Desktop's virtual disk file, or Docker's data root on a Linux host",
+  })
+  path!: string;
+  @ApiProperty({ enum: ['DISK_FILE', 'DATA_ROOT'] })
+  kind!: 'DISK_FILE' | 'DATA_ROOT';
+  @ApiProperty({ description: 'Space it takes on that drive' })
+  bytes!: number;
+  @ApiProperty({
+    description: 'On the same drive as the storage folder',
+  })
+  sameDriveAsFiles!: boolean;
+}
+
 export class DockerUsageDto {
+  @ApiProperty({
+    type: DockerHostFootprintDto,
+    nullable: true,
+    description: "Where Docker's data takes space on the worker's machine",
+  })
+  host!: DockerHostFootprintDto | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   measuredAt!: string | null;
   @ApiProperty({ description: 'A measurement or cleanup is queued or running' })

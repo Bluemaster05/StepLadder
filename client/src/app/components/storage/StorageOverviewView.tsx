@@ -140,7 +140,19 @@ export function StorageOverviewView({
             <UsageMeter
               title="Storage volume"
               location={files.storageRoot}
-              segments={[{ label: 'StepLadder files', bytes: files.totalBytes, tone: 'main' }]}
+              segments={[
+                { label: 'StepLadder files', bytes: files.totalBytes, tone: 'main' },
+                // Docker's data shares this drive: its disk file (Docker Desktop) or data root
+                ...(docker.host?.sameDriveAsFiles
+                  ? [
+                      {
+                        label: docker.host.kind === 'DISK_FILE' ? "Docker's disk file" : 'Docker images and cache',
+                        bytes: docker.host.bytes,
+                        tone: 'second' as const,
+                      },
+                    ]
+                  : []),
+              ]}
               disk={files.disk}
             />
             <UsageMeter

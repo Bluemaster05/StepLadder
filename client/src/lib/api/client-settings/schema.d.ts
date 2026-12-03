@@ -4399,6 +4399,16 @@ export interface components {
             unattributedBytes: number;
             categories: components["schemas"]["StorageCategoryDto"][];
         };
+        DockerHostFootprintDto: {
+            /** @description Docker Desktop's virtual disk file, or Docker's data root on a Linux host */
+            path: string;
+            /** @enum {string} */
+            kind: "DISK_FILE" | "DATA_ROOT";
+            /** @description Space it takes on that drive */
+            bytes: number;
+            /** @description On the same drive as the storage folder */
+            sameDriveAsFiles: boolean;
+        };
         DockerCleanupDto: {
             /** Format: date-time */
             at: string;
@@ -4413,6 +4423,8 @@ export interface components {
             kept: number;
         };
         DockerUsageDto: {
+            /** @description Where Docker's data takes space on the worker's machine */
+            host: components["schemas"]["DockerHostFootprintDto"] | null;
             /** Format: date-time */
             measuredAt: string | null;
             /** @description A measurement or cleanup is queued or running */

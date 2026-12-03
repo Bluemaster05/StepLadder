@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { promises as fs } from 'fs';
+import * as os from 'os';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasRole, Role } from '../users/enums/role.enum';
 import { User } from '../users/entities/user.entity';
@@ -13,7 +14,7 @@ import { Lab } from '../labs/entities/lab.entity';
 import { LabRun } from '../labs/entities/lab-run.entity';
 import { GraderConfig } from '../grader-configs/entities/grader-config.entity';
 import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderImageCatalog';
-import { getLabRunDir } from '../common/functions/storagePaths';
+import { getLabRunDir, getStorageRoot } from '../common/functions/storagePaths';
 import { stackOf } from '../logging/stackOf';
 import { GraderImageBuild } from '../grader-images/entities/grader-image-build.entity';
 import { GraderImageKindEnum } from '../grader-images/enums/graderImageBuild.enum';
@@ -43,6 +44,7 @@ import {
 } from './storageSnapshot';
 import {
   DatabaseUsageDto,
+  DockerHostFootprintDto,
   DiskSpaceDto,
   DockerUsageDto,
   FilesUsageDto,
@@ -297,7 +299,7 @@ export class StorageService {
 
     return {
       files: this.filesUsage(ctx),
-      docker: this.dockerUsage(ctx),
+      docker: this.dockerUsage(ctx, await this.dockerHost(ctx.docker)),
       database: await this.databaseUsage(),
       images: ctx.images.map((image) => image.dto),
       owners,
@@ -537,12 +539,36 @@ export class StorageService {
     };
   }
 
-  private dockerUsage(ctx: Context): DockerUsageDto {
+  /** Docker's footprint on the worker's machine, and whether it shares STORAGE_DIR's drive. */
+  private async dockerHost(
+    docker: DockerSnapshot | null,
+  ): Promise<DockerHostFootprintDto | null> {
+    const host = docker?.host;
+    if (!host) return null;
+    let sameDriveAsFiles = false;
+    // Device ids only mean the same drive on the same machine
+    if (host.hostname === os.hostname()) {
+      const stat = await fs.stat(getStorageRoot()).catch(() => null);
+      sameDriveAsFiles = stat !== null && stat.dev === host.dev;
+    }
+    return {
+      path: host.path,
+      kind: host.kind,
+      bytes: host.bytes,
+      sameDriveAsFiles,
+    };
+  }
+
+  private dockerUsage(
+    ctx: Context,
+    host: DockerHostFootprintDto | null,
+  ): DockerUsageDto {
     const docker = ctx.docker;
     const dangling = ctx.images.filter(
       (i) => i.dto.kind === StorageImageKindEnum.DANGLING,
     );
     return {
+      host,
       measuredAt: ctx.dockerRow.measuredAt?.toISOString() ?? null,
       refreshing: refreshing(ctx.dockerRow),
       error: docker?.error ?? null,
