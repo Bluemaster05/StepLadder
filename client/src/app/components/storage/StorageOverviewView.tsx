@@ -141,8 +141,7 @@ export function StorageOverviewView({
               title="Storage volume"
               location={files.storageRoot}
               segments={[{ label: 'StepLadder files', bytes: files.totalBytes, tone: 'main' }]}
-              totalBytes={files.disk?.totalBytes ?? null}
-              freeBytes={files.disk?.freeBytes ?? null}
+              disk={files.disk}
             />
             <UsageMeter
               title="Docker disk"
@@ -151,8 +150,7 @@ export function StorageOverviewView({
                 { label: `Images (${overview.images.length})`, bytes: docker.imagesBytes + docker.containersBytes, tone: 'main' },
                 { label: 'Build cache', bytes: docker.buildCacheBytes, tone: 'second' },
               ]}
-              totalBytes={docker.disk?.totalBytes ?? null}
-              freeBytes={docker.disk?.freeBytes ?? null}
+              disk={docker.disk}
               unknownNote="Free space unknown: measure again with the worker running"
             />
           </div>

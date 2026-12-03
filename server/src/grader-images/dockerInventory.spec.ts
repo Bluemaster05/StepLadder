@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  capByHost,
   demux,
+  dockerDesktopDiskDirs,
   imageWithDf,
   parseDf,
   parseDfImage,
@@ -76,6 +78,7 @@ describe('dockerInventory', () => {
       path: '/var/lib/docker',
       totalBytes: 1055762868 * 1024,
       freeBytes: 921000000 * 1024,
+      usedBytes: 80000000 * 1024,
     });
     expect(parseDfOutput('df: nope', '/x')).toBeNull();
   });
@@ -105,5 +108,34 @@ describe('dockerInventory', () => {
     ).toBe('stepladder-grader-ubuntu:1');
     expect(imageWithDf([image(['node:20-bullseye'])])).toBe('node:20-bullseye');
     expect(imageWithDf([image(['redis:7'])])).toBeNull();
+  });
+
+  it("caps a VM disk's free space by the host drive under it", () => {
+    const vm = {
+      path: '/var/lib/docker',
+      freeBytes: 900,
+      totalBytes: 1000,
+      usedBytes: 50,
+    };
+    const host = {
+      path: 'C:/Docker/wsl/disk',
+      freeBytes: 400,
+      totalBytes: 2000,
+      usedBytes: 1600,
+    };
+    expect(capByHost(vm, host)).toEqual({
+      ...vm,
+      freeBytes: 400,
+      limitedByHostPath: 'C:/Docker/wsl/disk',
+    });
+    expect(capByHost(vm, { ...host, freeBytes: 5000 })).toEqual(vm);
+    expect(capByHost(vm, null)).toEqual(vm);
+  });
+
+  it('knows where Docker Desktop keeps its disk', () => {
+    expect(
+      dockerDesktopDiskDirs('win32', { LOCALAPPDATA: 'C:/AppData' }),
+    ).toHaveLength(2);
+    expect(dockerDesktopDiskDirs('linux', {})).toEqual([]);
   });
 });

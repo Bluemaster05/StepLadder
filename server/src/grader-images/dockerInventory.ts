@@ -1,3 +1,4 @@
+import * as path from 'path';
 import type Docker from 'dockerode';
 import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderImageCatalog';
 import {
@@ -87,15 +88,59 @@ export function parseDfOutput(output: string, path: string): DiskSpace | null {
   const fields = line?.split(/\s+/) ?? [];
   // Filesystem 1024-blocks Used Available Capacity Mounted-on
   const blocks = Number(fields[1]);
+  const used = Number(fields[2]);
   const available = Number(fields[3]);
   if (
     fields.length < 6 ||
     !Number.isFinite(blocks) ||
+    !Number.isFinite(used) ||
     !Number.isFinite(available)
   ) {
     return null;
   }
-  return { path, freeBytes: available * 1024, totalBytes: blocks * 1024 };
+  return {
+    path,
+    freeBytes: available * 1024,
+    totalBytes: blocks * 1024,
+    usedBytes: used * 1024,
+  };
+}
+
+/** Where Docker Desktop keeps its virtual disk file on this machine, if it's here. */
+export function dockerDesktopDiskDirs(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  if (platform === 'win32' && env.LOCALAPPDATA) {
+    const wsl = path.join(env.LOCALAPPDATA, 'Docker', 'wsl');
+    return [path.join(wsl, 'disk'), path.join(wsl, 'data')];
+  }
+  if (platform === 'darwin' && env.HOME) {
+    return [
+      path.join(
+        env.HOME,
+        'Library/Containers/com.docker.docker/Data/vms/0/data',
+      ),
+    ];
+  }
+  return [];
+}
+
+/**
+ * A VM's disk can't hold more than the host drive under its file has free. Cap the free
+ * space by that drive's, and say so when the drive is the limit.
+ */
+export function capByHost(vm: DiskSpace, host: DiskSpace | null): DiskSpace {
+  if (!host || host.freeBytes >= vm.freeBytes) return vm;
+  return { ...vm, freeBytes: host.freeBytes, limitedByHostPath: host.path };
+}
+
+async function dockerDesktopHostDisk(): Promise<DiskSpace | null> {
+  for (const dir of dockerDesktopDiskDirs()) {
+    const disk = await diskSpace(dir);
+    if (disk) return disk;
+  }
+  return null;
 }
 
 const DF_TIMEOUT_MS = 30_000;
@@ -151,7 +196,8 @@ async function dockerRootDisk(
     const logs = await run.logs({ stdout: true, stderr: false });
     // Without a TTY each chunk has an 8-byte header; keep the text
     const text = demux(logs);
-    return parseDfOutput(text, rootDir);
+    const vm = parseDfOutput(text, rootDir);
+    return vm ? capByHost(vm, await dockerDesktopHostDisk()) : null;
   } catch {
     return null;
   } finally {

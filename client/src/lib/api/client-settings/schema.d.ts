@@ -4372,8 +4372,14 @@ export interface components {
         };
         DiskSpaceDto: {
             path: string;
+            /** @description What can still be written. For Docker Desktop, capped by the free space of the drive its virtual disk file is on */
             freeBytes: number;
+            /** @description The disk's size (for Docker Desktop, the most its virtual disk can grow to) */
             totalBytes: number;
+            /** @description In use, not counting reserved space */
+            usedBytes: number;
+            /** @description Set when a host drive with less free space than the virtual disk is the limit: the folder holding the disk file */
+            limitedByHostPath: string | null;
         };
         /** @enum {string} */
         StorageFileCategoryEnum: "SUBMISSIONS" | "GRADING_FILES" | "LAB_SAMPLES" | "LAB_RUNS" | "ACTIVITY_LOGS" | "ATTACHMENTS" | "UPLOAD_TMP" | "OTHER";

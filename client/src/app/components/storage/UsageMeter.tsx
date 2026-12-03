@@ -1,5 +1,5 @@
 import storageStyles from './storage.module.css';
-import { formatBytes, percentOf } from './types';
+import { formatBytes, percentOf, type DiskSpaceDto } from './types';
 
 export interface MeterSegment {
   label: string;
@@ -13,9 +13,8 @@ export interface UsageMeterProps {
   /** Where it is, e.g. the folder or Docker's data root */
   location: string | null;
   segments: MeterSegment[];
-  /** The disk's size and free space, when known */
-  totalBytes: number | null;
-  freeBytes: number | null;
+  /** The disk, when its space is known */
+  disk: DiskSpaceDto | null;
   /** Shown when the disk's size isn't known */
   unknownNote?: string;
 }
@@ -30,10 +29,14 @@ const TONE_CLASS: Record<MeterSegment['tone'], string> = {
  * A linear meter: how much of a disk is used, split into what StepLadder uses and
  * everything else, with free space as the empty part.
  */
-export function UsageMeter({ title, location, segments, totalBytes, freeBytes, unknownNote }: UsageMeterProps) {
-  const known = totalBytes !== null && freeBytes !== null && totalBytes > 0;
+export function UsageMeter({ title, location, segments, disk, unknownNote }: UsageMeterProps) {
   const ours = segments.reduce((t, s) => t + s.bytes, 0);
-  const used = known ? Math.max(totalBytes - freeBytes, ours) : ours;
+  const used = disk ? Math.max(disk.usedBytes, ours) : ours;
+  const freeBytes = disk?.freeBytes ?? 0;
+  // What can be used: in use plus what can still be written (reserved space left out, and a
+  // virtual disk capped by the drive its file sits on)
+  const totalBytes = used + freeBytes;
+  const known = disk !== null && totalBytes > 0;
   // Without a disk size the bar shows each segment's share of StepLadder's own use
   const scale = known ? totalBytes : ours;
   const shown: MeterSegment[] = known
@@ -89,6 +92,12 @@ export function UsageMeter({ title, location, segments, totalBytes, freeBytes, u
           </li>
         )}
       </ul>
+      {disk?.limitedByHostPath && (
+        <p className={storageStyles.meterNote}>
+          Docker&apos;s virtual disk could grow to {formatBytes(disk.totalBytes)}, but it&apos;s a file on a drive with{' '}
+          {formatBytes(disk.freeBytes)} free, so that&apos;s the real limit.
+        </p>
+      )}
       {location && <span className={storageStyles.meterLocation}>{location}</span>}
     </div>
   );

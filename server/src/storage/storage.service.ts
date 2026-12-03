@@ -29,6 +29,7 @@ import { measureFiles } from './fileUsage';
 import {
   asDockerSnapshot,
   asFilesSnapshot,
+  type DiskSpace,
   type DockerImageRecord,
   type DockerSnapshot,
   FileCategory,
@@ -42,6 +43,7 @@ import {
 } from './storageSnapshot';
 import {
   DatabaseUsageDto,
+  DiskSpaceDto,
   DockerUsageDto,
   FilesUsageDto,
   ImageUsageDto,
@@ -93,6 +95,18 @@ function sum(values: object): number {
     (total, value) => total + (typeof value === 'number' ? value : 0),
     0,
   );
+}
+
+/** Snapshots from before usedBytes was kept work it out from total and free. */
+function toDiskDto(disk: DiskSpace | null | undefined): DiskSpaceDto | null {
+  if (!disk) return null;
+  return {
+    path: disk.path,
+    freeBytes: disk.freeBytes,
+    totalBytes: disk.totalBytes,
+    usedBytes: disk.usedBytes ?? Math.max(0, disk.totalBytes - disk.freeBytes),
+    limitedByHostPath: disk.limitedByHostPath ?? null,
+  };
 }
 
 function refreshing(row: StorageSnapshot, now = Date.now()): boolean {
@@ -516,7 +530,7 @@ export class StorageService {
       measuredAt: ctx.filesRow.measuredAt?.toISOString() ?? null,
       refreshing: refreshing(ctx.filesRow),
       storageRoot: files?.storageRoot ?? null,
-      disk: files?.disk ?? null,
+      disk: toDiskDto(files?.disk),
       totalBytes: categories.reduce((t, c) => t + c.bytes, 0),
       unattributedBytes: files?.unattributedBytes ?? 0,
       categories,
@@ -533,7 +547,7 @@ export class StorageService {
       refreshing: refreshing(ctx.dockerRow),
       error: docker?.error ?? null,
       rootDir: docker?.rootDir ?? null,
-      disk: docker?.disk ?? null,
+      disk: toDiskDto(docker?.disk),
       imagesBytes: docker?.layersBytes ?? 0,
       danglingImages: dangling.length,
       danglingBytes: dangling.reduce((t, i) => t + i.dto.uniqueBytes, 0),

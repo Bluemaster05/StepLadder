@@ -7,11 +7,20 @@ export enum StorageSnapshotKind {
   DOCKER = 'DOCKER',
 }
 
-/** Free and total space on the disk holding a folder. */
+/** Space on the disk holding a folder. */
 export interface DiskSpace {
   path: string;
+  /** What can still be written: for a VM's disk, also capped by the drive its file is on */
   freeBytes: number;
+  /** The disk's size (for Docker Desktop, the most its virtual disk can grow to) */
   totalBytes: number;
+  /** Actually in use, not counting space the filesystem keeps reserved */
+  usedBytes: number;
+  /**
+   * Docker Desktop's virtual disk is a file that grows on the host: the folder holding it,
+   * when that drive's free space is what limits `freeBytes`.
+   */
+  limitedByHostPath?: string | null;
 }
 
 /** The disk holding `dir`, or null when it can't be read (e.g. Docker Desktop's VM). */
@@ -22,6 +31,7 @@ export async function diskSpace(dir: string): Promise<DiskSpace | null> {
       path: dir,
       freeBytes: stats.bavail * stats.bsize,
       totalBytes: stats.blocks * stats.bsize,
+      usedBytes: (stats.blocks - stats.bfree) * stats.bsize,
     };
   } catch {
     return null;

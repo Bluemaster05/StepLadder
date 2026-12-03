@@ -26,8 +26,25 @@ export enum ImageUsageTypeEnum {
 
 export class DiskSpaceDto {
   @ApiProperty() path!: string;
-  @ApiProperty() freeBytes!: number;
-  @ApiProperty() totalBytes!: number;
+  @ApiProperty({
+    description:
+      'What can still be written. For Docker Desktop, capped by the free space of the drive its virtual disk file is on',
+  })
+  freeBytes!: number;
+  @ApiProperty({
+    description:
+      "The disk's size (for Docker Desktop, the most its virtual disk can grow to)",
+  })
+  totalBytes!: number;
+  @ApiProperty({ description: 'In use, not counting reserved space' })
+  usedBytes!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Set when a host drive with less free space than the virtual disk is the limit: the folder holding the disk file',
+  })
+  limitedByHostPath!: string | null;
 }
 
 export class StorageCategoryDto {
