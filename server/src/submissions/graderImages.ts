@@ -7,6 +7,11 @@ import {
   APPROVED_GRADER_IMAGES,
   type ApprovedGraderImage,
 } from '../grader-configs/graderImageCatalog';
+import {
+  buildLockStore,
+  type BuildOnceOptions,
+  ImageBuildCoordinator,
+} from './imageBuildLock';
 
 export type { ApprovedGraderImage };
 
@@ -141,28 +146,27 @@ async function buildImage(docker: Docker, image: PlatformImage) {
   }
 }
 
-// One build per tag at a time, shared by every run (and image job) in this process
-const builds = new Map<string, Promise<void>>();
+// One build per tag at a time: shared by every run (and image job) in this process, and
+// locked in Redis so the other processes wait for it too
+const coordinator = new ImageBuildCoordinator(buildLockStore);
 
 /**
- * Run `build` for this tag unless a build of it is already running, in which case wait
- * for that one. Used for platform, setup and grader images alike.
+ * Run `build` for this tag unless a build of it is already running, here or in another
+ * process, in which case wait for that one. Pass `isBuilt` so a caller that waited for
+ * another process doesn't build the image again. Used for platform, setup and grader
+ * images alike.
  */
 export function buildOnce(
   tag: string,
   build: () => Promise<void>,
+  options?: BuildOnceOptions,
 ): Promise<void> {
-  let running = builds.get(tag);
-  if (!running) {
-    running = build().finally(() => builds.delete(tag));
-    builds.set(tag, running);
-  }
-  return running;
+  return coordinator.buildOnce(tag, build, options);
 }
 
 /** The build of this tag running in this process, if any. */
 export function inFlightBuild(tag: string): Promise<void> | undefined {
-  return builds.get(tag);
+  return coordinator.inFlight(tag);
 }
 
 /** Whether the image is in the local image store. */
@@ -192,7 +196,9 @@ export async function ensurePlatformImage(
   if (await imageExists(docker, image.tag)) {
     return;
   }
-  await buildOnce(image.tag, () => buildImage(docker, image));
+  await buildOnce(image.tag, () => buildImage(docker, image), {
+    isBuilt: () => imageExists(docker, image.tag),
+  });
 }
 
 export { getStatusCode as dockerStatusCode };
