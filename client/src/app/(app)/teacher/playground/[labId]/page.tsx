@@ -29,7 +29,9 @@ import { useAgentActivity } from '@/lib/hooks/useAgentActivity';
 import { useSaveLabToStep } from '@/lib/hooks/useSaveLabToStep';
 import type { AgentToolCallDto } from '@/lib/api/agent-access.api';
 import { agentAccessHref } from '@/app/components/agent-access';
+import { labSampleFileUrl } from '@/lib/api/labs.api';
 import { AddLabSampleModalContainer } from './AddLabSampleModalContainer';
+import { ReplaceLabSampleModalContainer } from './ReplaceLabSampleModalContainer';
 import { RunDetailContainer } from './RunDetailContainer';
 
 /** Agent tools whose success changes the lab: its settings, grader, samples or runs. */
@@ -66,6 +68,8 @@ export default function TeacherLabPage() {
   // The lab as last saved here, to tell an open shell it's on older settings
   const [savedLab, setSavedLab] = useState<LabDto | null>(null);
   const [dismissedSave, setDismissedSave] = useState<string | null>(null);
+  // The sample whose file or text is being replaced
+  const [replaceSampleId, setReplaceSampleId] = useState<number | null>(null);
   const lab = useLab(labId, setSavedLab);
   const samples = useMemo(() => lab.lab?.samples ?? [], [lab.lab]);
   const sampleIds = useMemo(() => samples.map((s) => s.id), [samples]);
@@ -259,6 +263,8 @@ export default function TeacherLabPage() {
                 starting={lab.starting || lab.saving}
                 onAddSample={lab.onOpenAddSample}
                 onDeleteSample={lab.onDeleteSample}
+                sampleDownloadHref={(sampleId) => labSampleFileUrl(labId, sampleId)}
+                onReplaceSample={setReplaceSampleId}
                 busySampleId={lab.busySampleId}
                 selectedSampleId={runner.sampleId}
                 onSelectSample={runner.onSelectSample}
@@ -343,6 +349,15 @@ export default function TeacherLabPage() {
             onClose={lab.onCloseAddSample}
             onAdded={() => {
               lab.onCloseAddSample();
+              void lab.reload();
+            }}
+          />
+          <ReplaceLabSampleModalContainer
+            labId={labId}
+            sample={samples.find((s) => s.id === replaceSampleId) ?? null}
+            onClose={() => setReplaceSampleId(null)}
+            onReplaced={() => {
+              setReplaceSampleId(null);
               void lab.reload();
             }}
           />

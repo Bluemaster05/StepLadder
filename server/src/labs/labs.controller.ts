@@ -174,6 +174,56 @@ export class LabsController {
     return this.labs.updateSample(id, sampleId, user, dto);
   }
 
+  @Get(':id/samples/:sampleId/file')
+  @ApiOperation({
+    summary:
+      "Download a sample: the zip or file as uploaded, or a text sample's answer as .txt",
+  })
+  @ApiProduces('application/octet-stream')
+  async downloadSample(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('sampleId', ParseIntPipe) sampleId: number,
+  ): Promise<StreamableFile> {
+    const file = await this.labs.sampleFile(id, sampleId, user);
+    const disposition = `attachment; filename="${file.name.replace(/[^ -~]|"/g, '_')}"`;
+    if (file.kind === 'text') {
+      return new StreamableFile(Buffer.from(file.content, 'utf8'), {
+        type: 'text/plain; charset=utf-8',
+        disposition,
+      });
+    }
+    return new StreamableFile(createReadStream(file.path), {
+      type: file.name.toLowerCase().endsWith('.zip')
+        ? 'application/zip'
+        : 'application/octet-stream',
+      disposition,
+    });
+  }
+
+  @Put(':id/samples/:sampleId/file')
+  @ApiOperation({
+    summary:
+      "Replace a zip or file sample's upload, keeping its name, expected score and runs",
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiResponse({ status: 200, type: LabSampleDto })
+  @UseInterceptors(ZipUploadInterceptor)
+  replaceSampleFile(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('sampleId', ParseIntPipe) sampleId: number,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    return this.labs.replaceSampleFile(id, sampleId, user, file);
+  }
+
   @Delete(':id/samples/:sampleId')
   @HttpCode(204)
   removeSample(

@@ -33,6 +33,9 @@ type GraderUploadBody = NonNullable<
 type SampleUploadBody = NonNullable<
   operations['LabsController_addSample']['requestBody']
 >['content']['multipart/form-data'];
+type SampleFileUploadBody = NonNullable<
+  operations['LabsController_replaceSampleFile']['requestBody']
+>['content']['multipart/form-data'];
 
 export type {
   LabSummaryDto,
@@ -142,6 +145,27 @@ export async function updateLabSample(
     body,
   });
   if (error || !data) return apiFailure(error, 'Could not save the sample');
+  return { success: true, data, error: null };
+}
+
+/** Downloads the sample: its zip or file as uploaded, or a text sample's answer as .txt. */
+export function labSampleFileUrl(id: number, sampleId: number): string {
+  return apiUrl(`/api/labs/${id}/samples/${sampleId}/file`);
+}
+
+/** Swaps a zip or file sample's upload for a new one; its name, expected score and runs stay. */
+export async function replaceLabSampleFile(
+  id: number,
+  sampleId: number,
+  file: File
+): Promise<ApiResponse<LabSampleDto>> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const { data, error } = await client.PUT('/api/labs/{id}/samples/{sampleId}/file', {
+    params: { path: { id, sampleId } },
+    body: formData as unknown as SampleFileUploadBody,
+  });
+  if (error || !data) return apiFailure(error, `Could not upload ${file.name}`);
   return { success: true, data, error: null };
 }
 

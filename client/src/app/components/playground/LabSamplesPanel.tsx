@@ -25,6 +25,10 @@ export interface LabSamplesPanelProps {
   starting: boolean;
   onAddSample: () => void;
   onDeleteSample: (sampleId: number) => void;
+  /** Where a sample downloads from: its upload, or its text as .txt. */
+  sampleDownloadHref: (sampleId: number) => string;
+  /** Opens the dialog that swaps a sample's file or edits its text. */
+  onReplaceSample: (sampleId: number) => void;
   busySampleId: number | null;
   /** The sample whose runs are shown beside the list. */
   selectedSampleId?: number | null;
@@ -40,6 +44,8 @@ export function LabSamplesPanel({
   starting,
   onAddSample,
   onDeleteSample,
+  sampleDownloadHref,
+  onReplaceSample,
   busySampleId,
   selectedSampleId = null,
   onSelectSample,
@@ -105,6 +111,25 @@ export function LabSamplesPanel({
                     disabled={!canRun || isLabRunActive(run)}
                   >
                     Run
+                  </button>
+                  <a
+                    href={sampleDownloadHref(sample.id)}
+                    download
+                    className={`${configStyles.button} ${styles.smallButton}`}
+                    title={sample.kind === 'TEXT' ? 'Download the answer as a .txt file' : 'Download the uploaded file'}
+                    aria-label={`Download ${sample.name}`}
+                  >
+                    Download
+                  </a>
+                  <button
+                    type="button"
+                    className={`${configStyles.button} ${styles.smallButton}`}
+                    onClick={() => onReplaceSample(sample.id)}
+                    disabled={busySampleId === sample.id}
+                    title={sample.kind === 'TEXT' ? 'Edit the answer' : 'Upload a new file in its place'}
+                    aria-label={`${sample.kind === 'TEXT' ? 'Edit' : 'Replace'} ${sample.name}`}
+                  >
+                    {sample.kind === 'TEXT' ? 'Edit' : 'Replace'}
                   </button>
                   {confirmDeleteId === sample.id ? (
                     <>

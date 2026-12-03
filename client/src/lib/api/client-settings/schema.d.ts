@@ -1607,6 +1607,24 @@ export interface paths {
         patch: operations["LabsController_updateSample"];
         trace?: never;
     };
+    "/api/labs/{id}/samples/{sampleId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a sample: the zip or file as uploaded, or a text sample's answer as .txt */
+        get: operations["LabsController_downloadSample"];
+        /** Replace a zip or file sample's upload, keeping its name, expected score and runs */
+        put: operations["LabsController_replaceSampleFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labs/{id}/runs": {
         parameters: {
             query?: never;
@@ -9864,6 +9882,55 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateLabSampleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabSampleDto"];
+                };
+            };
+        };
+    };
+    LabsController_downloadSample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                sampleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabsController_replaceSampleFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                sampleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
             };
         };
         responses: {
