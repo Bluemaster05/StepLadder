@@ -1,0 +1,194 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
+import styles from '@/app/components/grading-runs/grading-runs.module.css';
+import storageStyles from './storage.module.css';
+import {
+  filterImages,
+  formatBytes,
+  IMAGE_FILTERS,
+  IMAGE_KIND_LABELS,
+  shortImageId,
+  USAGE_TYPE_LABELS,
+  type ImageFilter,
+  type ImageUsageDto,
+  type StorageImageDto,
+} from './types';
+
+export interface ImagesTableProps {
+  images: StorageImageDto[];
+  now: number;
+  /** Leave out to show the table without Remove buttons (teachers) */
+  onRemove?: (imageId: string) => void;
+  /** The image a Remove is being sent for */
+  removingId?: string | null;
+  /** Show the filter tabs (platform page) */
+  filterable?: boolean;
+  usageHref?: (usage: ImageUsageDto) => string | null;
+}
+
+/** The Docker image cache: what each image is for, its size, and removing it. */
+export function ImagesTable({
+  images,
+  now,
+  onRemove,
+  removingId = null,
+  filterable = false,
+  usageHref,
+}: ImagesTableProps) {
+  // UI-only: which images to show, and the Remove waiting for a second click
+  const [filter, setFilter] = useState<ImageFilter>('all');
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const shown = filterable ? filterImages(images, filter) : images;
+
+  return (
+    <>
+      {filterable && (
+        <div className={storageStyles.filterTabs} role="group" aria-label="Show images">
+          {IMAGE_FILTERS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={filter === tab.key}
+              className={`${storageStyles.filterTab} ${filter === tab.key ? storageStyles.filterTabActive : ''}`}
+              onClick={() => setFilter(tab.key)}
+            >
+              {tab.label} ({filterImages(images, tab.key).length})
+            </button>
+          ))}
+        </div>
+      )}
+      {shown.length === 0 ? (
+        <div className={styles.emptyState}>No images here.</div>
+      ) : (
+        <div className={styles.tableWrapper}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col">Image</th>
+                <th scope="col">What it&apos;s for</th>
+                <th scope="col" className={storageStyles.numeric}>
+                  Frees
+                </th>
+                <th scope="col" className={storageStyles.numeric}>
+                  Full size
+                </th>
+                <th scope="col">Last used</th>
+                {onRemove && (
+                  <th scope="col">
+                    <span className={storageStyles.visuallyHidden}>Actions</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((image) => (
+                <tr key={image.id}>
+                  <td data-label="Image">
+                    <div className={storageStyles.kindRow}>
+                      <span className={`${styles.pill} ${storageStyles[`kind${image.kind}`] ?? ''}`}>
+                        {IMAGE_KIND_LABELS[image.kind]}
+                      </span>
+                      {image.containers > 0 && (
+                        <span className={styles.cellSub}>
+                          {image.containers} container{image.containers === 1 ? '' : 's'}
+                        </span>
+                      )}
+                    </div>
+                    <div className={storageStyles.tags}>
+                      {image.tags.length > 0 ? (
+                        image.tags.map((tag) => <span key={tag}>{tag}</span>)
+                      ) : (
+                        <span>&lt;none&gt; {shortImageId(image.id)}</span>
+                      )}
+                    </div>
+                  </td>
+                  <td data-label="What it's for">
+                    <span className={storageStyles.purpose}>{image.purpose}</span>
+                    {image.usedBy.length > 0 && (
+                      <ul className={storageStyles.usageList}>
+                        {image.usedBy.map((usage) => {
+                          const href = usageHref?.(usage) ?? null;
+                          return (
+                            <li key={`${usage.type}-${usage.id}`} className={usage.current ? '' : storageStyles.earlier}>
+                              <span className={storageStyles.usageType}>{USAGE_TYPE_LABELS[usage.type]}</span>{' '}
+                              {href ? (
+                                <Link href={href} className={styles.rowLink}>
+                                  {usage.label}
+                                </Link>
+                              ) : (
+                                usage.label
+                              )}
+                              {usage.ownerName ? ` · ${usage.ownerName}` : ''}
+                              {usage.current ? '' : ' (earlier runs)'}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </td>
+                  <td data-label="Frees" className={storageStyles.numeric}>
+                    <span className={styles.cellMain}>{formatBytes(image.uniqueBytes)}</span>
+                  </td>
+                  <td data-label="Full size" className={storageStyles.numeric}>
+                    <span className={styles.cellMain}>{formatBytes(image.sizeBytes)}</span>
+                    {image.sharedBytes > 0 && (
+                      <span className={styles.cellSub}>{formatBytes(image.sharedBytes)} shared</span>
+                    )}
+                  </td>
+                  <td data-label="Last used">
+                    {image.lastUsedAt ? (
+                      <span className={styles.cellSub} title={formatDateTime(image.lastUsedAt)}>
+                        {formatRelativeTime(image.lastUsedAt, now)}
+                      </span>
+                    ) : (
+                      <span className={styles.cellSub} title="When the image was built">
+                        Built {formatRelativeTime(image.createdAt, now)}
+                      </span>
+                    )}
+                  </td>
+                  {onRemove && (
+                    <td data-label="" className={storageStyles.actionCell}>
+                      {image.pendingRemoval ? (
+                        <span className={styles.cellSub}>Removing...</span>
+                      ) : !image.removable ? (
+                        <span className={styles.cellSub}>Kept</span>
+                      ) : confirmId === image.id ? (
+                        <span className={storageStyles.confirmActions}>
+                          <button
+                            type="button"
+                            className={`${styles.button} ${styles.buttonPrimary}`}
+                            onClick={() => {
+                              setConfirmId(null);
+                              onRemove(image.id);
+                            }}
+                          >
+                            Remove it
+                          </button>
+                          <button type="button" className={styles.button} onClick={() => setConfirmId(null)}>
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.button}
+                          disabled={removingId === image.id}
+                          onClick={() => setConfirmId(image.id)}
+                        >
+                          {removingId === image.id ? 'Sending...' : 'Remove'}
+                        </button>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

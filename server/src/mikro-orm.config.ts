@@ -28,6 +28,7 @@ import { LabRun } from './labs/entities/lab-run.entity';
 import { SandboxSession } from './labs/entities/sandbox-session.entity';
 import { ApiToken } from './agent-access/entities/api-token.entity';
 import { AgentToolCall } from './agent-access/entities/agent-tool-call.entity';
+import { StorageSnapshot } from './storage/entities/storage-snapshot.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -63,6 +64,7 @@ export default defineConfig({
     SandboxSession,
     ApiToken,
     AgentToolCall,
+    StorageSnapshot,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

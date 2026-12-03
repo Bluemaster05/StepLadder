@@ -25,6 +25,7 @@ import { LoggingModule } from './logging/logging.module';
 import { RequestLoggingMiddleware } from './logging/requestLogging.middleware';
 import { JobsModule } from './jobs/jobs.module';
 import { LabsModule } from './labs/labs.module';
+import { StorageModule } from './storage/storage.module';
 import { AgentAccessModule } from './agent-access/agent-access.module';
 import { HealthController } from './health/health.controller';
 
@@ -47,6 +48,7 @@ import { HealthController } from './health/health.controller';
     LoggingModule,
     JobsModule,
     LabsModule,
+    StorageModule,
     AgentAccessModule,
   ],
   controllers: [AppController, HealthController],

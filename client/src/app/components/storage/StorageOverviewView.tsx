@@ -1,0 +1,406 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useNow } from '@/app/components/grading-status';
+import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
+import styles from '@/app/components/grading-runs/grading-runs.module.css';
+import storageStyles from './storage.module.css';
+import { ImagesTable } from './ImagesTable';
+import { LabsTable } from './LabsTable';
+import { CoursesTable } from './CoursesTable';
+import {
+  formatBytes,
+  ownerTotalBytes,
+  percentOf,
+  sortOwners,
+  type DiskSpaceDto,
+  type ImageUsageDto,
+  type OwnerSort,
+  type StorageOverviewDto,
+} from './types';
+
+export interface StorageOverviewViewProps {
+  overview: StorageOverviewDto | null;
+  loading: boolean;
+  error: string | null;
+  notice: string | null;
+  /** The action being sent: "refresh", "dangling", "image:<id>" or "lab:<id>" */
+  pendingAction: string | null;
+  onRefresh: () => void;
+  onPruneDangling: () => void;
+  onRemoveImage: (imageId: string) => void;
+  onPruneLabRuns: (labId: number) => void;
+  userHref: (userId: number) => string;
+  labHref: (labId: number) => string;
+}
+
+function diskLine(disk: DiskSpaceDto | null): string {
+  if (!disk) return 'Free space unknown';
+  return `${formatBytes(disk.freeBytes)} free of ${formatBytes(disk.totalBytes)}`;
+}
+
+const TOP_TABLES = 8;
+
+/** Platform admin Storage page: files, Docker images, database, by person, course and lab. */
+export function StorageOverviewView({
+  overview,
+  loading,
+  error,
+  notice,
+  pendingAction,
+  onRefresh,
+  onPruneDangling,
+  onRemoveImage,
+  onPruneLabRuns,
+  userHref,
+  labHref,
+}: StorageOverviewViewProps) {
+  const now = useNow(true);
+  // UI-only: people table sort and the cleanup confirmation
+  const [sort, setSort] = useState<OwnerSort>('total');
+  const [confirmCleanup, setConfirmCleanup] = useState(false);
+
+  const files = overview?.files;
+  const docker = overview?.docker;
+  const refreshing = Boolean(files?.refreshing || docker?.refreshing);
+  const removingId = pendingAction?.startsWith('image:') ? pendingAction.slice(6) : null;
+  const pruningLabId = pendingAction?.startsWith('lab:') ? Number(pendingAction.slice(4)) : null;
+  const usageHref = (usage: ImageUsageDto) =>
+    usage.type === 'LAB' && usage.id !== null
+      ? labHref(usage.id)
+      : usage.type === 'CONFIG' && usage.id !== null
+        ? `/teacher/grader-configs/${usage.id}`
+        : null;
+
+  const sortHeader = (key: OwnerSort, label: string, numeric = true) => (
+    <th scope="col" className={numeric ? storageStyles.numeric : undefined} aria-sort={sort === key ? 'descending' : 'none'}>
+      <button
+        type="button"
+        className={`${storageStyles.sortButton} ${sort === key ? storageStyles.sortActive : ''}`}
+        onClick={() => setSort(key)}
+      >
+        {label}
+      </button>
+    </th>
+  );
+
+  return (
+    <div className={styles.container}>
+      <div className={styles.titleWrapper}>
+        <div className={styles.titleRow}>
+          <h1 className={styles.title}>Storage</h1>
+          <div className={styles.titleLine} aria-hidden="true" />
+        </div>
+        <p className={styles.subtitle}>
+          What StepLadder keeps on disk, in Docker and in the database, and who it belongs to.
+        </p>
+        <div className={storageStyles.headerActions}>
+          <button
+            type="button"
+            className={styles.button}
+            disabled={refreshing || pendingAction === 'refresh'}
+            onClick={onRefresh}
+          >
+            {refreshing ? 'Measuring...' : 'Measure again'}
+          </button>
+          <span className={storageStyles.measured}>
+            Files measured{' '}
+            {files?.measuredAt ? (
+              <span title={formatDateTime(files.measuredAt)}>{formatRelativeTime(files.measuredAt, now)}</span>
+            ) : (
+              'never'
+            )}
+            {' · '}Docker measured{' '}
+            {docker?.measuredAt ? (
+              <span title={formatDateTime(docker.measuredAt)}>{formatRelativeTime(docker.measuredAt, now)}</span>
+            ) : (
+              'never'
+            )}
+          </span>
+        </div>
+      </div>
+
+      {error && (
+        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
+          {error}
+        </div>
+      )}
+      {notice && !error && (
+        <div className={styles.callout} role="status">
+          {notice}
+        </div>
+      )}
+      {docker?.error && (
+        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
+          {docker.error}
+        </div>
+      )}
+
+      {loading && !overview ? (
+        <div className={styles.loadingState}>Loading storage...</div>
+      ) : !overview || !files || !docker ? null : (
+        <>
+          <div className={styles.counters}>
+            <div className={styles.counter}>
+              <span className={styles.counterValue}>{formatBytes(files.totalBytes)}</span>
+              <span className={styles.counterLabel}>Files · {diskLine(files.disk)}</span>
+            </div>
+            <div className={styles.counter}>
+              <span className={styles.counterValue}>{formatBytes(docker.imagesBytes)}</span>
+              <span className={styles.counterLabel}>
+                Docker images ({overview.images.length}) · {diskLine(docker.disk)}
+              </span>
+            </div>
+            <div className={styles.counter}>
+              <span className={styles.counterValue}>{formatBytes(docker.danglingBytes + docker.buildCacheReclaimableBytes)}</span>
+              <span className={styles.counterLabel}>Dangling images and unused build cache</span>
+            </div>
+            <div className={styles.counter}>
+              <span className={styles.counterValue}>{formatBytes(overview.database.totalBytes)}</span>
+              <span className={styles.counterLabel}>Database</span>
+            </div>
+          </div>
+
+          <section className={styles.section} aria-labelledby="storage-images">
+            <h2 id="storage-images" className={styles.sectionTitle}>
+              Docker image cache
+            </h2>
+            <p className={storageStyles.sectionNote}>
+              Setup and grader images are built from configs, steps and labs. Removing one is safe: the next run that
+              needs it builds it again. &quot;Frees&quot; is what only that image uses; layers shared with other images
+              stay.
+            </p>
+            <div className={`${styles.panel} ${storageStyles.cleanupPanel}`}>
+              <div className={storageStyles.cleanupFacts}>
+                <span>
+                  <strong>{docker.danglingImages}</strong> dangling images ({formatBytes(docker.danglingBytes)})
+                </span>
+                <span>
+                  Build cache <strong>{formatBytes(docker.buildCacheBytes)}</strong> (
+                  {formatBytes(docker.buildCacheReclaimableBytes)} unused)
+                </span>
+                <span>
+                  <strong>{docker.stoppedContainers}</strong> stopped of {docker.containers} containers
+                </span>
+                {docker.lastCleanup && (
+                  <span className={styles.cellSub} title={formatDateTime(docker.lastCleanup.at)}>
+                    Last cleanup {formatRelativeTime(docker.lastCleanup.at, now)}: freed{' '}
+                    {formatBytes(docker.lastCleanup.imageBytesReclaimed + docker.lastCleanup.buildCacheBytesReclaimed)}
+                  </span>
+                )}
+                {docker.lastRemoval && (
+                  <span className={styles.cellSub} title={formatDateTime(docker.lastRemoval.at)}>
+                    Last removal {formatRelativeTime(docker.lastRemoval.at, now)}: {docker.lastRemoval.removed} removed
+                    {docker.lastRemoval.kept > 0 ? `, ${docker.lastRemoval.kept} kept (still in use)` : ''}
+                  </span>
+                )}
+              </div>
+              {confirmCleanup ? (
+                <span className={storageStyles.confirmActions}>
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.buttonPrimary}`}
+                    onClick={() => {
+                      setConfirmCleanup(false);
+                      onPruneDangling();
+                    }}
+                  >
+                    Remove them
+                  </button>
+                  <button type="button" className={styles.button} onClick={() => setConfirmCleanup(false)}>
+                    Cancel
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.button}
+                  disabled={pendingAction === 'dangling' || docker.refreshing}
+                  onClick={() => setConfirmCleanup(true)}
+                >
+                  Remove dangling images and build cache
+                </button>
+              )}
+            </div>
+            {docker.measuredAt ? (
+              <ImagesTable
+                images={overview.images}
+                now={now}
+                filterable
+                onRemove={onRemoveImage}
+                removingId={removingId}
+                usageHref={usageHref}
+              />
+            ) : (
+              <div className={styles.emptyState}>
+                {docker.refreshing
+                  ? 'The worker is measuring Docker...'
+                  : "Docker hasn't been measured yet. Measure again, with the grading worker running."}
+              </div>
+            )}
+          </section>
+
+          <section className={styles.section} aria-labelledby="storage-files">
+            <h2 id="storage-files" className={styles.sectionTitle}>
+              Files
+            </h2>
+            {files.storageRoot && (
+              <p className={storageStyles.sectionNote}>
+                In <span className={styles.mono}>{files.storageRoot}</span>.{' '}
+                {files.unattributedBytes > 0 &&
+                  `${formatBytes(files.unattributedBytes)} belongs to no one (left behind, or uploads that never finished).`}
+              </p>
+            )}
+            <div className={styles.tableWrapper}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Category</th>
+                    <th scope="col" className={storageStyles.numeric}>
+                      Files
+                    </th>
+                    <th scope="col" className={storageStyles.numeric}>
+                      Size
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {files.categories.map((category) => (
+                    <tr key={category.key}>
+                      <td data-label="Category">
+                        <span className={styles.cellMain}>{category.label}</span>
+                        <div className={storageStyles.bar} aria-hidden="true">
+                          <div
+                            className={storageStyles.barFill}
+                            style={{ width: `${percentOf(category.bytes, files.totalBytes)}%` }}
+                          />
+                        </div>
+                      </td>
+                      <td data-label="Files" className={storageStyles.numeric}>
+                        {category.files}
+                      </td>
+                      <td data-label="Size" className={storageStyles.numeric}>
+                        {formatBytes(category.bytes)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className={styles.section} aria-labelledby="storage-people">
+            <h2 id="storage-people" className={styles.sectionTitle}>
+              By person
+            </h2>
+            <p className={storageStyles.sectionNote}>
+              Owned: their grader zips, labs and attachments, and what students left in their courses. Uploads: what
+              they submitted or uploaded themselves. Images used by more than one person count for each of them.
+            </p>
+            {overview.owners.length === 0 ? (
+              <div className={styles.emptyState}>Nothing measured yet.</div>
+            ) : (
+              <div className={styles.tableWrapper}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      {sortHeader('name', 'Person', false)}
+                      {sortHeader('files', 'Owned files')}
+                      {sortHeader('own', 'Uploads')}
+                      {sortHeader('images', 'Images')}
+                      {sortHeader('total', 'Total')}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortOwners(overview.owners, sort).map((owner) => (
+                      <tr key={owner.user.id}>
+                        <td data-label="Person">
+                          <Link href={userHref(owner.user.id)} className={styles.rowLink}>
+                            <span className={styles.cellMain}>{owner.user.name}</span>
+                          </Link>
+                          <span className={styles.cellSub}>{owner.user.email}</span>
+                        </td>
+                        <td data-label="Owned files" className={storageStyles.numeric}>
+                          {formatBytes(owner.filesBytes)}
+                        </td>
+                        <td data-label="Uploads" className={storageStyles.numeric}>
+                          {formatBytes(owner.ownBytes)}
+                        </td>
+                        <td data-label="Images" className={storageStyles.numeric}>
+                          <span className={styles.cellMain}>{formatBytes(owner.imagesBytes)}</span>
+                          {owner.images > 0 && (
+                            <span className={styles.cellSub}>
+                              {owner.images} image{owner.images === 1 ? '' : 's'}
+                              {owner.sharedImages > 0 ? `, ${owner.sharedImages} shared` : ''}
+                            </span>
+                          )}
+                        </td>
+                        <td data-label="Total" className={storageStyles.numeric}>
+                          <span className={styles.cellMain}>{formatBytes(ownerTotalBytes(owner))}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className={styles.section} aria-labelledby="storage-labs">
+            <h2 id="storage-labs" className={styles.sectionTitle}>
+              Playground labs
+            </h2>
+            <LabsTable
+              labs={overview.labs}
+              showOwner
+              pruningLabId={pruningLabId}
+              onPruneRuns={onPruneLabRuns}
+              labHref={labHref}
+            />
+          </section>
+
+          <section className={styles.section} aria-labelledby="storage-courses">
+            <h2 id="storage-courses" className={styles.sectionTitle}>
+              Courses
+            </h2>
+            <CoursesTable courses={overview.courses} showTeacher />
+          </section>
+
+          <section className={styles.section} aria-labelledby="storage-database">
+            <h2 id="storage-database" className={styles.sectionTitle}>
+              Database
+            </h2>
+            <p className={storageStyles.sectionNote}>
+              Largest tables. Run output, build logs and the log tables live here.
+            </p>
+            <div className={styles.tableWrapper}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Table</th>
+                    <th scope="col" className={storageStyles.numeric}>
+                      Size
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {overview.database.tables.slice(0, TOP_TABLES).map((table) => (
+                    <tr key={table.name}>
+                      <td data-label="Table">
+                        <span className={styles.mono}>{table.name}</span>
+                      </td>
+                      <td data-label="Size" className={storageStyles.numeric}>
+                        {formatBytes(table.bytes)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

@@ -15,6 +15,7 @@ import { stackOf } from '../logging/stackOf';
 import { GraderImageBuild } from './entities/grader-image-build.entity';
 import { GraderImageBuildStatusEnum } from './enums/graderImageBuild.enum';
 import { GraderImageBuilder } from './graderImageBuilder';
+import { DockerStorageService } from './dockerStorage.service';
 import {
   GRADER_IMAGE_QUEUE,
   GraderImageQueueService,
@@ -36,6 +37,7 @@ export class GraderImageWorker
     private readonly entityManager: EntityManager,
     private readonly builder: GraderImageBuilder,
     private readonly queue: GraderImageQueueService,
+    private readonly dockerStorage: DockerStorageService,
   ) {}
 
   onModuleInit() {
@@ -43,14 +45,26 @@ export class GraderImageWorker
       GRADER_IMAGE_QUEUE,
       async (job) => {
         const em = this.entityManager.fork();
-        if (job.data.action === 'build') {
-          await this.builder.buildJob(em, job.data.tag, job.data.force);
-          return;
+        switch (job.data.action) {
+          case 'build':
+            await this.builder.buildJob(em, job.data.tag, job.data.force);
+            return;
+          case 'inventory':
+            await this.dockerStorage.inventory(em);
+            return;
+          case 'prune-dangling':
+            await this.dockerStorage.pruneDangling(em);
+            return;
+          case 'prune': {
+            const result = await this.builder.prune(em, job.data.tags);
+            this.logger.log(
+              `Pruned grader images: ${result.removed} removed, ${result.kept} kept`,
+            );
+            // The storage page shows what's left
+            await this.dockerStorage.afterRemoval(em, job.data.tags, result);
+            return;
+          }
         }
-        const result = await this.builder.prune(em, job.data.tags);
-        this.logger.log(
-          `Pruned grader images: ${result.removed} removed, ${result.kept} kept`,
-        );
       },
       {
         connection: getRedisConnection(),
