@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { LAB_VIEW_TABS, PLAYGROUND_PATH, type LabDto, type LabViewTab } from './types';
+import { ScrollableTabList } from '@/app/components/scrollable-tabs';
 import styles from './playground.module.css';
 
 export interface LabViewProps {
@@ -80,7 +81,7 @@ export function LabView(props: LabViewProps) {
         </p>
       </div>
 
-      <div className={styles.viewTabs} role="tablist" aria-label="Lab">
+      <ScrollableTabList className={styles.viewTabs} aria-label="Lab">
         {LAB_VIEW_TABS.map((tab) => (
           <button
             key={tab.key}
@@ -98,7 +99,7 @@ export function LabView(props: LabViewProps) {
             )}
           </button>
         ))}
-      </div>
+      </ScrollableTabList>
 
       {LAB_VIEW_TABS.map((tab) => (
         <div

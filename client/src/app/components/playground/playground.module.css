@@ -436,9 +436,7 @@ pre.viewerPre {
   display: flex;
   gap: 4px;
   margin-bottom: 16px;
-  overflow-x: auto;
   border-bottom: 1px solid var(--border);
-  scrollbar-width: none;
 }
 
 .viewTab {

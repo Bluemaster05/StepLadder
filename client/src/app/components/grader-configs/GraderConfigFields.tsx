@@ -12,6 +12,7 @@ import {
 } from './types';
 import { FullNetworkWarning } from './GraderConfigParts';
 import { GraderImagePicker } from './GraderImagePicker';
+import { ScrollableTabList } from '@/app/components/scrollable-tabs';
 import styles from './grader-configs.module.css';
 
 export interface GraderConfigFieldsProps {
@@ -93,7 +94,7 @@ export function GraderConfigFields({
 
   return (
     <>
-    <div className={styles.tabList} role="tablist" aria-label="Grader config sections">
+    <ScrollableTabList className={styles.tabList} aria-label="Grader config sections">
       {tabs.map((tab, index) => {
         const count = problemsOn(tab.id);
         const isActive = activeTab === tab.id;
@@ -122,7 +123,7 @@ export function GraderConfigFields({
           </button>
         );
       })}
-    </div>
+    </ScrollableTabList>
 
     <div
       className={styles.tabPanel}

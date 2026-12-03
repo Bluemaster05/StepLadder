@@ -353,9 +353,7 @@
   display: flex;
   gap: 4px;
   padding: 0 24px;
-  overflow-x: auto;
   border-bottom: 1px solid var(--border);
-  scrollbar-width: none;
 }
 
 .tab {
