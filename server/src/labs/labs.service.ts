@@ -309,6 +309,82 @@ export class LabsService {
     return this.toSampleDto(sample, latest.get(sample.id) ?? null);
   }
 
+  /** A sample as a file, for downloading: its upload, or a text sample's answer. */
+  async sampleFile(
+    id: number,
+    sampleId: number,
+    user: JwtPayload,
+  ): Promise<
+    | { kind: 'path'; path: string; name: string }
+    | { kind: 'text'; content: string; name: string }
+  > {
+    const lab = await this.findOwned(id, user);
+    const sample = await this.findSample(lab, sampleId);
+    if (sample.kind === LabSampleKindEnum.TEXT) {
+      return {
+        kind: 'text',
+        content: sample.textContent ?? '',
+        name: `${safeFileName(sample.name)}.txt`,
+      };
+    }
+    if (!sample.fileName) {
+      throw new NotFoundException('This sample has no file');
+    }
+    return {
+      kind: 'path',
+      path: path.join(getLabSamplesDir(lab.id), path.basename(sample.fileName)),
+      name:
+        sample.originalName ??
+        (sample.kind === LabSampleKindEnum.ZIP ? 'sample.zip' : 'sample'),
+    };
+  }
+
+  /** Swap a zip or file sample's upload for a new one, keeping its name, score and runs. */
+  async replaceSampleFile(
+    id: number,
+    sampleId: number,
+    user: JwtPayload,
+    file: Express.Multer.File | undefined,
+  ): Promise<LabSampleDto> {
+    const lab = await this.findOwned(id, user);
+    const sample = await this.findSample(lab, sampleId);
+    if (sample.kind === LabSampleKindEnum.TEXT) {
+      throw new BadRequestException(
+        'A text sample has no file; change its text instead',
+      );
+    }
+    if (!file) {
+      throw new BadRequestException('Upload the new file in "file"');
+    }
+    if (sample.kind === LabSampleKindEnum.ZIP && !isZipUpload(file)) {
+      throw new BadRequestException('A zip sample must be a .zip file');
+    }
+    // A running grader may still be copying the old file
+    const running = await this.em.count(LabRun, {
+      sample: sample.id,
+      status: GradingStatusEnum.RUNNING,
+    });
+    if (running > 0) {
+      throw new ConflictException(
+        'This sample is being graded. Replace it once the run finishes.',
+      );
+    }
+    const dir = getLabSamplesDir(lab.id);
+    await fs.mkdir(dir, { recursive: true });
+    const fileName = `${randomUUID()}.upload`;
+    await moveUploadedFile(file, path.join(dir, fileName));
+    const previous = sample.fileName;
+    sample.fileName = fileName;
+    sample.originalName = safeFileName(file.originalname);
+    lab.updatedAt = new Date();
+    await this.em.flush();
+    if (previous) {
+      await this.removeFiles([path.join(dir, path.basename(previous))]);
+    }
+    const latest = await this.latestRuns(lab.id);
+    return this.toSampleDto(sample, latest.get(sample.id) ?? null);
+  }
+
   async removeSample(
     id: number,
     sampleId: number,

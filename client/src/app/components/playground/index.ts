@@ -3,6 +3,7 @@ export * from './PlaygroundListView';
 export * from './LabView';
 export * from './LabSamplesPanel';
 export * from './AddLabSampleModal';
+export * from './ReplaceLabSampleModal';
 export * from './SaveToStepModal';
 export * from './CheckpointBrowser';
 export * from './LabShellPanel';
