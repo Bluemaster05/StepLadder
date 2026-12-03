@@ -1,5 +1,7 @@
 import type Docker from 'dockerode';
+import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderImageCatalog';
 import {
+  type DiskSpace,
   diskSpace,
   type DockerImageRecord,
   type DockerSnapshot,
@@ -75,6 +77,100 @@ export function parseDf(
   };
 }
 
+/** Free and total space from `df -kP` output, or null. */
+export function parseDfOutput(output: string, path: string): DiskSpace | null {
+  const line = output
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0)
+    .pop();
+  const fields = line?.split(/\s+/) ?? [];
+  // Filesystem 1024-blocks Used Available Capacity Mounted-on
+  const blocks = Number(fields[1]);
+  const available = Number(fields[3]);
+  if (
+    fields.length < 6 ||
+    !Number.isFinite(blocks) ||
+    !Number.isFinite(available)
+  ) {
+    return null;
+  }
+  return { path, freeBytes: available * 1024, totalBytes: blocks * 1024 };
+}
+
+const DF_TIMEOUT_MS = 30_000;
+const MOUNT = '/docker-root';
+
+/** An image already on the host that has `df`: a platform image, else an approved base. */
+export function imageWithDf(images: DockerImageRecord[]): string | null {
+  const tags = images.flatMap((image) => image.tags);
+  return (
+    tags.find((tag) => tag.startsWith('stepladder-grader-')) ??
+    tags.find((tag) =>
+      APPROVED_GRADER_IMAGES.some((approved) => approved === tag),
+    ) ??
+    null
+  );
+}
+
+/**
+ * The disk holding Docker's data root. Read directly when the worker shares a filesystem
+ * with Docker (Linux, worker on the host). Otherwise (Docker Desktop's VM, or a worker in
+ * a container) a throwaway container from an image already on the host runs `df` on it,
+ * with no network and the folder mounted read-only.
+ */
+async function dockerRootDisk(
+  docker: Docker,
+  rootDir: string,
+  images: DockerImageRecord[],
+): Promise<DiskSpace | null> {
+  const direct = await diskSpace(rootDir);
+  if (direct) return direct;
+  const image = imageWithDf(images);
+  if (!image) return null;
+  let container: Docker.Container | null = null;
+  try {
+    container = await docker.createContainer({
+      Image: image,
+      Cmd: ['df', '-kP', MOUNT],
+      User: '0',
+      NetworkDisabled: true,
+      HostConfig: {
+        Binds: [`${rootDir}:${MOUNT}:ro`],
+        NetworkMode: 'none',
+      },
+    });
+    const run = container;
+    await run.start();
+    await Promise.race([
+      run.wait(),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('df timed out')), DF_TIMEOUT_MS),
+      ),
+    ]);
+    const logs = await run.logs({ stdout: true, stderr: false });
+    // Without a TTY each chunk has an 8-byte header; keep the text
+    const text = demux(logs);
+    return parseDfOutput(text, rootDir);
+  } catch {
+    return null;
+  } finally {
+    await container?.remove({ force: true }).catch(() => undefined);
+  }
+}
+
+/** Docker's multiplexed log stream (8-byte frame headers) as plain text. */
+export function demux(buffer: Buffer): string {
+  const parts: Buffer[] = [];
+  let offset = 0;
+  while (offset + 8 <= buffer.length) {
+    const size = buffer.readUInt32BE(offset + 4);
+    parts.push(buffer.subarray(offset + 8, offset + 8 + size));
+    offset += 8 + size;
+  }
+  return Buffer.concat(parts).toString('utf8');
+}
+
 /** What Docker has on disk now. Keeps the last cleanup and removal from `previous`. */
 export async function takeDockerInventory(
   docker: Docker,
@@ -93,10 +189,13 @@ export async function takeDockerInventory(
       isRecord(info) && typeof info.DockerRootDir === 'string'
         ? info.DockerRootDir
         : null;
+    const parsed = parseDf(df);
     return {
       rootDir,
-      disk: rootDir ? await diskSpace(rootDir) : null,
-      ...parseDf(df),
+      disk: rootDir
+        ? await dockerRootDisk(docker, rootDir, parsed.images)
+        : null,
+      ...parsed,
       ...kept,
       error: null,
     };

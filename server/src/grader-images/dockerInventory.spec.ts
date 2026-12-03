@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parseDf, parseDfImage, realTags } from './dockerInventory';
+import {
+  demux,
+  imageWithDf,
+  parseDf,
+  parseDfImage,
+  parseDfOutput,
+  realTags,
+} from './dockerInventory';
 
 describe('dockerInventory', () => {
   it('treats <none>:<none> as no tag', () => {
@@ -59,5 +66,44 @@ describe('dockerInventory', () => {
   it('copes with a missing or odd reply', () => {
     expect(parseDf(null).images).toEqual([]);
     expect(parseDf({ Images: 'nope' }).images).toEqual([]);
+  });
+
+  it('reads df -kP output', () => {
+    const out =
+      'Filesystem 1024-blocks Used Available Capacity Mounted on\n' +
+      '/dev/sdd 1055762868 80000000 921000000 8% /docker-root\n';
+    expect(parseDfOutput(out, '/var/lib/docker')).toEqual({
+      path: '/var/lib/docker',
+      totalBytes: 1055762868 * 1024,
+      freeBytes: 921000000 * 1024,
+    });
+    expect(parseDfOutput('df: nope', '/x')).toBeNull();
+  });
+
+  it('strips the frame headers from a multiplexed log', () => {
+    const frame = (text: string) => {
+      const body = Buffer.from(text);
+      const header = Buffer.alloc(8);
+      header[0] = 1;
+      header.writeUInt32BE(body.length, 4);
+      return Buffer.concat([header, body]);
+    };
+    expect(demux(Buffer.concat([frame('a b\n'), frame('c')]))).toBe('a b\nc');
+  });
+
+  it('picks a platform image to run df in, else an approved base', () => {
+    const image = (tags: string[]) => ({
+      id: 'x',
+      tags,
+      sizeBytes: 0,
+      sharedBytes: 0,
+      containers: 0,
+      createdAt: '',
+    });
+    expect(
+      imageWithDf([image(['redis:7']), image(['stepladder-grader-ubuntu:1'])]),
+    ).toBe('stepladder-grader-ubuntu:1');
+    expect(imageWithDf([image(['node:20-bullseye'])])).toBe('node:20-bullseye');
+    expect(imageWithDf([image(['redis:7'])])).toBeNull();
   });
 });

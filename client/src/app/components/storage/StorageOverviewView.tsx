@@ -9,12 +9,12 @@ import storageStyles from './storage.module.css';
 import { ImagesTable } from './ImagesTable';
 import { LabsTable } from './LabsTable';
 import { CoursesTable } from './CoursesTable';
+import { UsageMeter } from './UsageMeter';
 import {
   formatBytes,
   ownerTotalBytes,
   percentOf,
   sortOwners,
-  type DiskSpaceDto,
   type ImageUsageDto,
   type OwnerSort,
   type StorageOverviewDto,
@@ -33,11 +33,6 @@ export interface StorageOverviewViewProps {
   onPruneLabRuns: (labId: number) => void;
   userHref: (userId: number) => string;
   labHref: (labId: number) => string;
-}
-
-function diskLine(disk: DiskSpaceDto | null): string {
-  if (!disk) return 'Free space unknown';
-  return `${formatBytes(disk.freeBytes)} free of ${formatBytes(disk.totalBytes)}`;
 }
 
 const TOP_TABLES = 8;
@@ -141,20 +136,34 @@ export function StorageOverviewView({
         <div className={styles.loadingState}>Loading storage...</div>
       ) : !overview || !files || !docker ? null : (
         <>
+          <div className={storageStyles.meters}>
+            <UsageMeter
+              title="Storage volume"
+              location={files.storageRoot}
+              segments={[{ label: 'StepLadder files', bytes: files.totalBytes, tone: 'main' }]}
+              totalBytes={files.disk?.totalBytes ?? null}
+              freeBytes={files.disk?.freeBytes ?? null}
+            />
+            <UsageMeter
+              title="Docker disk"
+              location={docker.disk ? docker.disk.path : docker.rootDir}
+              segments={[
+                { label: `Images (${overview.images.length})`, bytes: docker.imagesBytes + docker.containersBytes, tone: 'main' },
+                { label: 'Build cache', bytes: docker.buildCacheBytes, tone: 'second' },
+              ]}
+              totalBytes={docker.disk?.totalBytes ?? null}
+              freeBytes={docker.disk?.freeBytes ?? null}
+              unknownNote="Free space unknown: measure again with the worker running"
+            />
+          </div>
           <div className={styles.counters}>
-            <div className={styles.counter}>
-              <span className={styles.counterValue}>{formatBytes(files.totalBytes)}</span>
-              <span className={styles.counterLabel}>Files · {diskLine(files.disk)}</span>
-            </div>
-            <div className={styles.counter}>
-              <span className={styles.counterValue}>{formatBytes(docker.imagesBytes)}</span>
-              <span className={styles.counterLabel}>
-                Docker images ({overview.images.length}) · {diskLine(docker.disk)}
-              </span>
-            </div>
             <div className={styles.counter}>
               <span className={styles.counterValue}>{formatBytes(docker.danglingBytes + docker.buildCacheReclaimableBytes)}</span>
               <span className={styles.counterLabel}>Dangling images and unused build cache</span>
+            </div>
+            <div className={styles.counter}>
+              <span className={styles.counterValue}>{formatBytes(files.unattributedBytes)}</span>
+              <span className={styles.counterLabel}>Files no one owns</span>
             </div>
             <div className={styles.counter}>
               <span className={styles.counterValue}>{formatBytes(overview.database.totalBytes)}</span>
