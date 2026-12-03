@@ -1,7 +1,7 @@
 import type Docker from 'dockerode';
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterAll, beforeEach, vi } from 'vitest';
 import {
   buildError,
   ensurePlatformImage,
@@ -10,6 +10,8 @@ import {
   type PlatformImage,
 } from './graderImages';
 import { stub } from '../test-utils/stub';
+import { memoryBuildLockStore } from '../test-utils/memoryBuildLock';
+import { setBuildLockStore } from './imageBuildLock';
 import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderImageCatalog';
 
 type ProgressDone = (err: Error | null, output: unknown[]) => void;
@@ -94,6 +96,8 @@ describe('buildError', () => {
   });
 });
 
+afterAll(() => setBuildLockStore(null));
+
 describe('ensurePlatformImage', () => {
   const image: PlatformImage = {
     tag: 'stepladder-grader-test:abc123',
@@ -120,6 +124,8 @@ describe('ensurePlatformImage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // Builds lock their tag in Redis; a Map stands in for it here
+    setBuildLockStore(memoryBuildLockStore());
     dockerfileSeen = null;
     inspect.mockRejectedValue(notFound);
     buildImage.mockImplementation(async ({ context }) => {
@@ -173,6 +179,13 @@ describe('ensurePlatformImage', () => {
     await Promise.all([first, second]);
 
     expect(buildImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not build an image another process built while this one waited for the lock', async () => {
+    // The other process's build finished: the lock is free and the image exists
+    inspect.mockRejectedValueOnce(notFound).mockResolvedValue({ Id: 'sha' });
+    await ensurePlatformImage(docker, image);
+    expect(buildImage).not.toHaveBeenCalled();
   });
 
   it('builds again later if an earlier build failed', async () => {

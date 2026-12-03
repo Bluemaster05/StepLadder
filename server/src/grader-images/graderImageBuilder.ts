@@ -1,8 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { setTimeout as sleep } from 'timers/promises';
+import type Docker from 'dockerode';
 import { getDocker, type RunImage } from '../submissions/dockerRunner';
 import {
   buildError,
@@ -14,6 +16,7 @@ import {
   isApprovedGraderImage,
   platformImageFor,
 } from '../submissions/graderImages';
+import { closeBuildLock } from '../submissions/imageBuildLock';
 import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderConfigDefaults';
 import {
   getPlatformSettings,
@@ -46,6 +49,9 @@ const MAX_ERROR_CHARS = 2000;
 export const RETRY_FAILED_BUILD_AFTER_MS = 60_000;
 /** How often a running build's log is saved, so the build page can follow it. */
 const LOG_SAVE_INTERVAL_MS = 5_000;
+/** Docker can briefly report a just-built tag missing; it is looked up this many times. */
+const INSPECT_ATTEMPTS = 3;
+const INSPECT_RETRY_MS = 1_000;
 
 /** The image a grading run will use, and the build row that made it (if any). */
 export interface RunImageChoice extends RunImage {
@@ -120,12 +126,13 @@ function retryDue(row: GraderImageBuild, now = Date.now()): boolean {
 }
 
 /**
- * Builds setup and grader images in the worker process (the only one with the Docker
- * socket) and records each build on its GraderImageBuild row. Grading runs and the
- * grader-images queue both come through here, so a tag is only ever built once at a time.
+ * Builds setup and grader images and records each build on its GraderImageBuild row.
+ * Grading runs, the grader-images queue (Grading worker) and playground shells (Sandbox)
+ * all come through here. buildOnce locks each tag in Redis, so a tag is only ever built
+ * once at a time, across processes too.
  */
 @Injectable()
-export class GraderImageBuilder {
+export class GraderImageBuilder implements OnModuleDestroy {
   private readonly logger = new Logger(GraderImageBuilder.name);
   // Stored grading files never change (a new upload gets a new name), so hashes can be kept
   private readonly zipHashes = new Map<string, string>();
@@ -381,30 +388,46 @@ export class GraderImageBuilder {
       // A rebuild from scratch waits for any normal build of this tag, then runs its own,
       // so it isn't satisfied by the cached build it was meant to replace
       await inFlightBuild(row.tag)?.catch(() => undefined);
-      await buildOnce(`${row.tag}#nocache`, () => this.build(row.id, true));
+      await buildOnce(`${row.tag}#nocache`, () => this.build(row.id, true), {
+        lockTag: row.tag,
+      });
     } else {
       if (await imageExists(docker, row.tag)) {
-        if (row.status !== GraderImageBuildStatusEnum.READY) {
-          // Built by a job whose row update was lost, or rebuilt by hand
-          row.status = GraderImageBuildStatusEnum.READY;
-          row.error = null;
-          row.retryable = false;
-          await em.flush();
-        }
+        // Built by a job whose row update was lost, or rebuilt by hand
+        await this.markReady(em, row);
         return row;
       }
       if (row.status === GraderImageBuildStatusEnum.FAILED && !retryDue(row)) {
         throw new GraderImageFailedError(row);
       }
-      await buildOnce(row.tag, () => this.build(row.id, false));
+      await buildOnce(row.tag, () => this.build(row.id, false), {
+        isBuilt: () => imageExists(docker, row.tag),
+      });
     }
 
-    // The build may have run in another context (another run, or the queue)
+    // The build may have run in another context (another run, the queue or another process)
     await em.refresh(row);
+    if (
+      row.status !== GraderImageBuildStatusEnum.READY &&
+      !force &&
+      (await imageExists(docker, row.tag))
+    ) {
+      // It was missing before, so another build made it, even if this row's update says
+      // otherwise (a build that lost a race with it)
+      await this.markReady(em, row);
+    }
     if (row.status !== GraderImageBuildStatusEnum.READY) {
       throw new GraderImageFailedError(row);
     }
     return row;
+  }
+
+  private async markReady(em: EntityManager, row: GraderImageBuild) {
+    if (row.status === GraderImageBuildStatusEnum.READY) return;
+    row.status = GraderImageBuildStatusEnum.READY;
+    row.error = null;
+    row.retryable = false;
+    await em.flush();
   }
 
   private async ensureParent(em: EntityManager, parentTag: string) {
@@ -548,7 +571,7 @@ export class GraderImageBuilder {
         );
       });
 
-      const info = await docker.getImage(row.tag).inspect();
+      const info = await this.inspectBuilt(row.tag);
       const maxBytes = limits.maxImageMb * BYTES_PER_MB;
       if (info.Size > maxBytes) {
         await docker
@@ -593,6 +616,28 @@ export class GraderImageBuilder {
       row.finishedAt = new Date();
       await em.flush();
     }
+  }
+
+  /**
+   * The image a build just tagged. A 404 here means Docker was moving the tag (another
+   * build of it finishing), not that the build failed, so it is looked up again.
+   */
+  private async inspectBuilt(tag: string): Promise<Docker.ImageInspectInfo> {
+    const docker = getDocker();
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await docker.getImage(tag).inspect();
+      } catch (err) {
+        if (dockerStatusCode(err) !== 404 || attempt >= INSPECT_ATTEMPTS) {
+          throw err;
+        }
+        await sleep(INSPECT_RETRY_MS);
+      }
+    }
+  }
+
+  async onModuleDestroy() {
+    await closeBuildLock();
   }
 
   private async zipSha(fileName: string): Promise<string> {
