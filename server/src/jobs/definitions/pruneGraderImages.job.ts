@@ -11,6 +11,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const UNUSED_IMAGE_DAYS = 14;
 
 /**
+ * Labs are deliberately left out of "current": a playground lab's setup image is removed
+ * 14 days after its last run, like any image no config or step uses, and is built again
+ * the next time the lab runs. The storage page can remove any image sooner.
+ *
  * Removes setup and grader images that no current config or step would use and that
  * haven't been used for a while. The API has no Docker access, so this picks them and
  * queues their removal; the grading worker removes the images and their build rows.

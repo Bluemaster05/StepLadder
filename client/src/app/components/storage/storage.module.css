@@ -1,0 +1,296 @@
+/* Extras for the Storage pages; the layout reuses the grading runs styles */
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.measured {
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.sectionNote {
+  margin: -6px 0 12px;
+  font-size: 13px;
+  color: var(--color-subtext);
+}
+
+.bar {
+  position: relative;
+  height: 6px;
+  margin-top: 6px;
+  background-color: var(--inset);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.barFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background-color: var(--accent);
+  border-radius: 999px;
+}
+
+.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.actionCell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.confirmActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.tags {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.kindRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.kindSETUP { border-color: var(--color-grading-running); }
+.kindGRADER { border-color: var(--color-grading-graded); }
+.kindDANGLING { border-color: var(--color-grading-error); }
+.kindOTHER { opacity: 0.7; }
+
+.purpose {
+  font-size: 13px;
+}
+
+.usageList {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.usageList li + li {
+  margin-top: 2px;
+}
+
+.usageType {
+  display: inline-block;
+  min-width: 44px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.earlier {
+  font-style: italic;
+}
+
+.filterTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.filterTab {
+  padding: 4px 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.filterTabActive {
+  border-color: var(--accent);
+  background-color: var(--inset);
+}
+
+.sortButton {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sortButton:hover,
+.sortActive {
+  text-decoration: underline;
+}
+
+.cleanupPanel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cleanupFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 13px;
+}
+
+.cleanupFacts strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Usage meters ---------- */
+
+.meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.meter {
+  padding: 16px 18px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.meterHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
+.meterTitle {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.meterSummary {
+  font-size: 13px;
+  color: var(--color-subtext);
+  font-variant-numeric: tabular-nums;
+}
+
+.meterSummary strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.meterTrack {
+  display: flex;
+  height: 12px;
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.meterSegment {
+  height: 100%;
+  min-width: 0;
+}
+
+/* A sliver StepLadder uses is still visible on a large disk */
+.meterSegment.toneMain,
+.meterSegment.toneSecond {
+  min-width: 3px;
+}
+
+/*
+ * Three tones that stay apart in both themes. Dark mode's accent and primary are the
+ * same lavender, so the second tone is striped rather than a second purple, and
+ * everything else is gray.
+ */
+.toneMain { background-color: var(--accent); }
+.toneSecond {
+  background-color: var(--tint);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--accent) 0 3px,
+    var(--tint) 3px 6px
+  );
+}
+.toneOther { background-color: var(--text-muted); opacity: 0.55; }
+.toneFree { background-color: var(--inset); border: 1px solid var(--border); }
+
+.meterLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.meterLegend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meterLegend strong {
+  color: var(--text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.legendSwatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.meterLocation {
+  display: block;
+  margin-top: 8px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: var(--color-subtext);
+  overflow-wrap: anywhere;
+}
+
+.meterNote {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--color-subtext);
+}

@@ -126,6 +126,13 @@ export function AppShell({
   // And platform jobs
   const jobsHref = user.roles.includes("platform_admin") ? "/teacher/jobs" : null;
   const isJobs = pathname.startsWith("/teacher/jobs");
+  // Storage: the whole platform for admins, their own for teachers
+  const storageHref = user.roles.includes("platform_admin")
+    ? "/teacher/storage"
+    : isTeacherUser
+      ? "/teacher/storage/mine"
+      : null;
+  const isStorage = pathname.startsWith("/teacher/storage");
   // Every assignment across the courses a teacher teaches or TAs
   const isAssignmentsList = pathname === ASSIGNMENTS_HREF;
   // Everyone in those courses
@@ -340,6 +347,20 @@ export function AppShell({
                       </Link>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Job</span>
+                    </>
+                  )
+                ) : isStorage && storageHref ? (
+                  pathname === storageHref ? (
+                    <span className={styles.breadcrumbCurrent}>Storage</span>
+                  ) : (
+                    <>
+                      <Link href={storageHref} className={styles.breadcrumbLink}>
+                        Storage
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}>/</span>
+                      <span className={styles.breadcrumbCurrent}>
+                        {pathname === "/teacher/storage/mine" ? "Mine" : "Person"}
+                      </span>
                     </>
                   )
                 ) : isPlayground && playgroundHref ? (
@@ -624,6 +645,15 @@ export function AppShell({
               className={`${styles.navItem} ${isJobs ? styles.navItemActive : ""}`}
             >
               Jobs
+            </Link>
+          )}
+          {storageHref && (
+            <Link
+              href={storageHref}
+              onClick={() => setMobileOpen(false)}
+              className={`${styles.navItem} ${isStorage ? styles.navItemActive : ""}`}
+            >
+              Storage
             </Link>
           )}
         </nav>

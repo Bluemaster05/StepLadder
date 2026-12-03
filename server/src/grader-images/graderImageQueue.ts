@@ -10,7 +10,10 @@ export const GRADER_IMAGE_QUEUE = 'grader-images';
 
 export type GraderImageJobData =
   | { action: 'build'; tag: string; force: boolean }
-  | { action: 'prune'; tags: string[] };
+  | { action: 'prune'; tags: string[] }
+  // Storage page: measure Docker's disk use, or remove dangling images and build cache
+  | { action: 'inventory' }
+  | { action: 'prune-dangling' };
 
 /** One waiting job per tag (and per rebuild), so saving twice doesn't queue two builds. */
 export function buildJobId(tag: string, force: boolean): string {
@@ -49,6 +52,24 @@ export class GraderImageQueueService implements OnModuleDestroy {
   async enqueuePrune(tags: string[]): Promise<void> {
     if (tags.length === 0) return;
     await this.queue.add('prune', { action: 'prune', tags });
+  }
+
+  /** Measure Docker's disk use for the storage page; one waiting at a time is enough. */
+  async enqueueInventory(): Promise<void> {
+    await this.queue.add(
+      'inventory',
+      { action: 'inventory' },
+      { jobId: 'inventory' },
+    );
+  }
+
+  /** Remove dangling images and unused build cache, then measure again. */
+  async enqueuePruneDangling(): Promise<void> {
+    await this.queue.add(
+      'prune-dangling',
+      { action: 'prune-dangling' },
+      { jobId: 'prune-dangling' },
+    );
   }
 
   async onModuleDestroy() {
