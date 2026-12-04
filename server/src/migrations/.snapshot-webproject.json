@@ -1934,7 +1934,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": true,
+          "unique": false,
           "length": null,
           "precision": null,
           "scale": null,
@@ -2242,15 +2242,13 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "is_system_default"
-          ],
+          "columnNames": [],
           "composite": false,
           "constraint": false,
           "keyName": "grader_config_single_system_default",
           "primary": false,
-          "unique": true,
-          "where": "is_system_default"
+          "unique": false,
+          "expression": "create unique index \"grader_config_single_system_default\" on \"grader_config\" (\"is_system_default\") where is_system_default"
         }
       ],
       "checks": [
@@ -5806,7 +5804,11 @@
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [],
+          "enumItems": [
+            "STUDENT",
+            "TEACHER",
+            "PLATFORM_ADMIN"
+          ],
           "mappedType": "array"
         },
         "warn_count": {
@@ -5882,8 +5884,8 @@
       "checks": [
         {
           "name": "request_log_user_roles_check",
-          "expression": "user_roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
-          "definition": "CHECK ((user_roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]))",
+          "expression": "\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
+          "definition": "check (\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text])",
           "columnName": "user_roles"
         }
       ],
@@ -7561,7 +7563,11 @@
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [],
+          "enumItems": [
+            "STUDENT",
+            "TEACHER",
+            "PLATFORM_ADMIN"
+          ],
           "mappedType": "array"
         },
         "updated_at": {
@@ -7607,14 +7613,13 @@
       "checks": [
         {
           "name": "user_roles_allowed_check",
-          "expression": "(((roles = ARRAY['STUDENT'::text]) OR (roles = ARRAY['TEACHER'::text])) OR (roles = ARRAY['PLATFORM_ADMIN'::text])) OR (roles = ARRAY['TEACHER'::text, 'PLATFORM_ADMIN'::text])",
-          "definition": "CHECK (((((roles = ARRAY['STUDENT'::text]) OR (roles = ARRAY['TEACHER'::text])) OR (roles = ARRAY['PLATFORM_ADMIN'::text])) OR (roles = ARRAY['TEACHER'::text, 'PLATFORM_ADMIN'::text])))",
-          "columnName": "roles"
+          "expression": "\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[])",
+          "definition": "check (\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[]))"
         },
         {
           "name": "user_roles_check",
-          "expression": "roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
-          "definition": "CHECK ((roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]))",
+          "expression": "\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
+          "definition": "check (\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text])",
           "columnName": "roles"
         }
       ],
