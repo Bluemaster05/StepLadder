@@ -17,7 +17,12 @@ export interface TeacherCourseViewProps {
   assignments: TeacherAssignmentItem[];
   loading?: boolean;
   today: Date | null;
+  /** The course is archived: hidden from course lists for everyone in it */
+  archived: boolean;
+  /** An archive or unarchive request is in flight */
+  archiveBusy: boolean;
   onOpenCreate: () => void;
+  onToggleArchived: () => void;
 }
 
 export function TeacherCourseView({
@@ -27,7 +32,10 @@ export function TeacherCourseView({
   assignments,
   loading = false,
   today,
+  archived,
+  archiveBusy,
   onOpenCreate,
+  onToggleArchived,
 }: TeacherCourseViewProps) {
 
   const published = assignments.filter((assignment) => assignment.visableToStudents);
@@ -48,7 +56,30 @@ export function TeacherCourseView({
           courseTitle={course.term}
           title={course.title}
           meta={`${stats.enrolledStudentsCount} students · ${assignments.length} assignments`}
+          actions={
+            !loading && (
+              <>
+                {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
+                <button
+                  type="button"
+                  className={styles.archiveButton}
+                  onClick={onToggleArchived}
+                  disabled={archiveBusy}
+                  title={archived ? 'Put this course back in course lists' : 'Hide this course from course lists'}
+                >
+                  {archived ? 'Unarchive' : 'Archive course'}
+                </button>
+              </>
+            )
+          }
         />
+
+        {archived && (
+          <p className={styles.archivedNotice} role="status">
+            This course is archived. It is hidden from course lists for you, your TAs and your students, and
+            its assignments and submissions are kept. Unarchive it to bring it back.
+          </p>
+        )}
 
         <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
           <div className={panelStyles.statCard}>

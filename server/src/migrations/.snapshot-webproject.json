@@ -1262,6 +1262,23 @@
       "name": "course",
       "schema": "public",
       "columns": {
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamptz(6)",
@@ -1917,7 +1934,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -2225,13 +2242,15 @@
           "unique": true
         },
         {
-          "columnNames": [],
+          "columnNames": [
+            "is_system_default"
+          ],
           "composite": false,
           "constraint": false,
           "keyName": "grader_config_single_system_default",
           "primary": false,
-          "unique": false,
-          "expression": "create unique index \"grader_config_single_system_default\" on \"grader_config\" (\"is_system_default\") where is_system_default"
+          "unique": true,
+          "where": "is_system_default"
         }
       ],
       "checks": [
@@ -5787,11 +5806,7 @@
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [
-            "STUDENT",
-            "TEACHER",
-            "PLATFORM_ADMIN"
-          ],
+          "enumItems": [],
           "mappedType": "array"
         },
         "warn_count": {
@@ -5867,8 +5882,8 @@
       "checks": [
         {
           "name": "request_log_user_roles_check",
-          "expression": "\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
-          "definition": "check (\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "expression": "user_roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
+          "definition": "CHECK ((user_roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]))",
           "columnName": "user_roles"
         }
       ],
@@ -7546,11 +7561,7 @@
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [
-            "STUDENT",
-            "TEACHER",
-            "PLATFORM_ADMIN"
-          ],
+          "enumItems": [],
           "mappedType": "array"
         },
         "updated_at": {
@@ -7596,13 +7607,14 @@
       "checks": [
         {
           "name": "user_roles_allowed_check",
-          "expression": "\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[])",
-          "definition": "check (\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[]))"
+          "expression": "(((roles = ARRAY['STUDENT'::text]) OR (roles = ARRAY['TEACHER'::text])) OR (roles = ARRAY['PLATFORM_ADMIN'::text])) OR (roles = ARRAY['TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "definition": "CHECK (((((roles = ARRAY['STUDENT'::text]) OR (roles = ARRAY['TEACHER'::text])) OR (roles = ARRAY['PLATFORM_ADMIN'::text])) OR (roles = ARRAY['TEACHER'::text, 'PLATFORM_ADMIN'::text])))",
+          "columnName": "roles"
         },
         {
           "name": "user_roles_check",
-          "expression": "\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
-          "definition": "check (\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "expression": "roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
+          "definition": "CHECK ((roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]))",
           "columnName": "roles"
         }
       ],

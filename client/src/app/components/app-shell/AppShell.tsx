@@ -239,6 +239,31 @@ export function AppShell({
     };
   });
 
+  const isArchivedCourses = pathname === "/courses/archived";
+  const coursesSectionItems: NavEntry[] = [
+    ...(courseItems.length > 0
+      ? courseItems
+      : [{
+          key: "no-courses",
+          active: false,
+          node: <div className={styles.noCoursesItem}>No courses yet</div>,
+        }]),
+    {
+      key: "archived-courses",
+      active: isArchivedCourses,
+      node: (
+        <Link
+          href="/courses/archived"
+          onClick={closeMobile}
+          className={`${styles.courseSubItem} ${styles.archivedCoursesLink} ${isArchivedCourses ? styles.courseSubItemActive : ""}`}
+          aria-current={isArchivedCourses ? "page" : undefined}
+        >
+          <span>Archived courses</span>
+        </Link>
+      ),
+    },
+  ];
+
   const gradingItems: NavEntry[] = [];
   if (gradingRunsHref) {
     gradingItems.push(
@@ -328,8 +353,7 @@ export function AppShell({
       : [{
           id: "courses",
           label: "My courses",
-          items: courseItems,
-          empty: <div className={styles.noCoursesItem}>No courses yet</div>,
+          items: coursesSectionItems,
         }]),
     { id: "grading", label: "Grading", items: gradingItems },
     { id: "manage", label: "Manage", items: manageItems },
@@ -506,6 +530,8 @@ export function AppShell({
                   <span className={styles.breadcrumbCurrent}>Students</span>
                 ) : pathname === "/teacher/grader" ? (
                   <span className={styles.breadcrumbCurrent}>Grader</span>
+                ) : isArchivedCourses ? (
+                  <span className={styles.breadcrumbCurrent}>Archived courses</span>
                 ) : isLogs && logsHref ? (
                   requestLogIdMatch ? (
                     <>

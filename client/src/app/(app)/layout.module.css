@@ -263,6 +263,10 @@
   color: var(--text);
 }
 
+.archivedCoursesLink:not(.courseSubItemActive) {
+  color: var(--text-muted);
+}
+
 .noCoursesItem {
   display: flex;
   align-items: center;

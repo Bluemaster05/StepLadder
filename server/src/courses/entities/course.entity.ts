@@ -37,6 +37,10 @@ export class Course {
   @Property({ onUpdate: () => new Date() })
   updatedAt?: Date = new Date();
 
+  /** When the teacher archived the course; archived courses are left out of course lists */
+  @Property({ type: 'datetime', nullable: true })
+  archivedAt?: Date | null;
+
   @OneToMany(() => Assignment, (assignment) => assignment.course)
   assignments = new Collection<Assignment>(this);
 

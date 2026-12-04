@@ -7,6 +7,9 @@ import {
   Param,
   Delete,
   ParseIntPipe,
+  ParseBoolPipe,
+  Query,
+  HttpCode,
 } from '@nestjs/common';
 import { CoursesService } from './courses.service';
 import { CreateCourseDto } from './dto/create-course.dto';
@@ -17,7 +20,13 @@ import { CourseRoles } from '../auth/course-roles.decorator';
 import { CourseMembershipRole } from './enums/course-membership-role.enum';
 import { CreateCourseMemberDto } from './dto/create-course-member.dto';
 import { UpdateCourseMemberDto } from './dto/update-course-member.dto';
-import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { CourseResponseDto } from './dto/course-response.dto';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
@@ -67,6 +76,13 @@ export class CoursesController {
 
   @Get()
   @ApiOperation({ summary: 'Get all courses' })
+  @ApiQuery({
+    name: 'archived',
+    required: false,
+    type: Boolean,
+    description:
+      'true lists only archived courses; otherwise archived courses are left out',
+  })
   @ApiResponse({
     status: 200,
     description: 'List of all courses',
@@ -77,8 +93,12 @@ export class CoursesController {
     description: 'Unauthorized. Authentication is required to view courses.',
     type: ErrorResponseDto,
   })
-  async findAll(@CurrentUser() user: JwtPayload) {
-    return await this.coursesService.findAll(user);
+  async findAll(
+    @CurrentUser() user: JwtPayload,
+    @Query('archived', new ParseBoolPipe({ optional: true }))
+    archived?: boolean,
+  ) {
+    return await this.coursesService.findAll(user, archived ?? false);
   }
 
   @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
@@ -451,6 +471,67 @@ export class CoursesController {
     @CurrentUser() user: JwtPayload,
   ) {
     return await this.coursesService.update(id, updateCourseDto, user);
+  }
+
+  @Post(':id/archive')
+  @HttpCode(200)
+  @Roles(Role.TEACHER)
+  @ApiOperation({
+    summary: 'Archive a course',
+    description:
+      'Hides the course from course lists for everyone in it. Its data is kept, and it can be unarchived.',
+  })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiResponse({
+    status: 200,
+    description: 'The course has been archived.',
+    type: CourseResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only the teacher of the course can archive it.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified course does not exist.',
+    type: ErrorResponseDto,
+  })
+  async archive(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return await this.coursesService.setArchived(id, true, user);
+  }
+
+  @Post(':id/unarchive')
+  @HttpCode(200)
+  @Roles(Role.TEACHER)
+  @ApiOperation({
+    summary: 'Unarchive a course',
+    description: 'Puts an archived course back in course lists.',
+  })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiResponse({
+    status: 200,
+    description: 'The course has been unarchived.',
+    type: CourseResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only the teacher of the course can unarchive it.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified course does not exist.',
+    type: ErrorResponseDto,
+  })
+  async unarchive(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return await this.coursesService.setArchived(id, false, user);
   }
 
   @Delete(':id')

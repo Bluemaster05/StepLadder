@@ -48,8 +48,11 @@ export async function createCourse(data: CreateCourseDto): Promise<ApiResponse<C
   };
 }
 
-export async function getCourses(): Promise<ApiResponse<CourseListResponse>> {
-  const { data, error } = await client.GET('/api/courses');
+/** The user's courses; archived courses are left out unless `archived` is true, which lists only those. */
+export async function getCourses(options: { archived?: boolean } = {}): Promise<ApiResponse<CourseListResponse>> {
+  const { data, error } = await client.GET('/api/courses', {
+    params: { query: options.archived ? { archived: true } : {} },
+  });
   if (error || !data) {
     return {
       success: false,
@@ -271,6 +274,29 @@ export async function updateCourse(id: number, data: UpdateCourseDto): Promise<A
       data: null,
       error: {
         message: error?.error ?? 'Failed to update course',
+        code: error?.statusCode.toString() ?? '0',
+      },
+    };
+  }
+  return {
+    success: true,
+    data: res,
+    error: null,
+  };
+}
+
+/** Archives the course (hides it from course lists), or brings it back when `archived` is false. */
+export async function setCourseArchived(id: number, archived: boolean): Promise<ApiResponse<CourseResponseDto>> {
+  const path = archived ? '/api/courses/{id}/archive' : '/api/courses/{id}/unarchive';
+  const { data: res, error } = await client.POST(path, {
+    params: { path: { id } },
+  });
+  if (error || !res) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        message: error?.error ?? `Failed to ${archived ? 'archive' : 'unarchive'} course`,
         code: error?.statusCode.toString() ?? '0',
       },
     };

@@ -159,6 +159,12 @@ describe('AssignmentsService', () => {
     it('filters by course when asked', async () => {
       await service.findAll(student, 9);
       expect(qb.andWhere).toHaveBeenCalledWith({ 'c.id': 9 });
+      expect(qb.andWhere).not.toHaveBeenCalledWith({ 'c.archivedAt': null });
+    });
+
+    it('leaves out archived courses when not filtering by course', async () => {
+      await service.findAll(student);
+      expect(qb.andWhere).toHaveBeenCalledWith({ 'c.archivedAt': null });
     });
   });
 

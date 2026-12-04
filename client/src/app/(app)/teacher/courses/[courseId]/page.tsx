@@ -6,6 +6,7 @@ import {
   getCourseById,
   getCourses,
   getCourseMembers,
+  setCourseArchived,
 } from '@/lib/api/courses.api';
 import {
   getAssignments,
@@ -41,6 +42,8 @@ export default function TeacherCoursePage() {
   });
   const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [archived, setArchived] = useState<boolean>(false);
+  const [archiveBusy, setArchiveBusy] = useState<boolean>(false);
 
   // Create assignment modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
@@ -57,6 +60,7 @@ export default function TeacherCoursePage() {
 
       if (courseRes.success && courseRes.data) {
         setCourse(toCourseHeaderLabels(courseRes.data));
+        setArchived(Boolean(courseRes.data.archivedAt));
       } else {
         const allCoursesRes = await getCourses().catch(() => ({
           success: false,
@@ -142,6 +146,31 @@ export default function TeacherCoursePage() {
     loadTeacherCourseData();
   }, [loadTeacherCourseData]);
 
+  const handleToggleArchived = async () => {
+    const archive = !archived;
+    if (
+      archive &&
+      !window.confirm(
+        'Archive this course? It will be hidden from course lists for you, your TAs and your students. Nothing is deleted, and you can unarchive it from Archived courses.'
+      )
+    ) {
+      return;
+    }
+    setArchiveBusy(true);
+    try {
+      const res = await setCourseArchived(courseId, archive);
+      if (res.success && res.data) {
+        setArchived(Boolean(res.data.archivedAt));
+        // Refreshes the course list in the sidebar
+        window.dispatchEvent(new Event('courses-updated'));
+      } else {
+        window.alert(res.error?.message ?? 'Could not update the course');
+      }
+    } finally {
+      setArchiveBusy(false);
+    }
+  };
+
   return (
     <>
       <TeacherCourseView
@@ -151,7 +180,10 @@ export default function TeacherCoursePage() {
         today={today}
         assignments={assignments}
         loading={loading}
+        archived={archived}
+        archiveBusy={archiveBusy}
         onOpenCreate={() => setIsCreateModalOpen(true)}
+        onToggleArchived={handleToggleArchived}
       />
 
       <CreateAssignmentModalContainer
