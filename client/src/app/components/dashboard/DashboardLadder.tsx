@@ -24,7 +24,7 @@ export function DashboardLadder({ today, loading, entries }: DashboardLadderProp
       <h2 className={styles.railTitle}>On the ladder</h2>
       <p className={styles.railMeta}>Next 7 days</p>
       {entries.length === 0 ? (
-        <p className={styles.ladderEmpty}>{loading ? "Loading…" : "Nothing due in the next 7 days."}</p>
+        <p className={styles.ladderEmpty}>{loading ? "Loading…" : "Nothing due in the next 7 days"}</p>
       ) : (
         entries.map((entry) => {
           const due = new Date(entry.dueDate);
@@ -33,7 +33,7 @@ export function DashboardLadder({ today, loading, entries }: DashboardLadderProp
             <Link key={entry.id} href={entry.href} className={styles.ladderItem}>
               <span className={styles.ladderDate}>
                 <small>{due.toLocaleDateString("en-US", { month: "short" })}</small>
-                {String(due.getDate()).padStart(2, "0")}
+                {due.getDate()}
               </span>
               <span className={styles.rowMain}>
                 <span className={styles.ladderTitle}>{entry.title}</span>

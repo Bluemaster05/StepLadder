@@ -1,38 +1,85 @@
 import styles from "./landing.module.css";
 
-const OUTLINE_OFFSETS = [1, 2, 3, 4];
-const STAIR_PATH = "M412 274 H466 V216 H525 V158 H582 V115";
+const LAB_STEPS = [
+  { number: "1", title: "Parse input stream", score: "5/5", state: "done" as const },
+  { number: "2", title: "Filter prime numbers", score: "10/10", state: "active" as const },
+  { number: "3", title: "Edge cases and timing", score: "Next", state: "upcoming" as const },
+];
 
+const TEST_CHECKS = [
+  { name: "handles_empty_input", duration: "12 ms" },
+  { name: "filters_10k_integers", duration: "38 ms" },
+  { name: "preserves_input_order", duration: "9 ms" },
+  { name: "rejects_negative_bounds", duration: "6 ms" },
+];
+
+/** Concrete lab-step visual showing Stepladder's stepped workflow and isolated Docker autograding. */
 export default function HeroSteps() {
   return (
-    <div className={styles.heroArt} aria-hidden="true">
-      <svg className={styles.heroSvg} viewBox="398 50 355 345" fill="none">
-        {OUTLINE_OFFSETS.map((offset) => (
-          <path
-            key={offset}
-            className={styles.artLine}
-            d={STAIR_PATH}
-            transform={`translate(${offset * 19} ${offset * 15})`}
-          />
+    <div
+      className={styles.heroVisual}
+      role="img"
+      aria-label="Example lab step in Stepladder showing step progression and four passing Docker autograder checks"
+    >
+      <div className={styles.labTop}>
+        <span className={styles.labCourse}>CS 101 · Lab 9</span>
+        <span className={styles.labMeta}>Step 2 of 3</span>
+      </div>
+
+      <ol className={styles.labRail}>
+        {LAB_STEPS.map((step) => (
+          <li
+            key={step.number}
+            className={`${styles.labStep} ${
+              step.state === "active"
+                ? styles.labStepActive
+                : step.state === "done"
+                  ? styles.labStepDone
+                  : ""
+            }`}
+          >
+            <span className={styles.labStepIndex}>{step.number}</span>
+            <span className={styles.labStepTitle}>{step.title}</span>
+            <span className={styles.labStepScore}>{step.score}</span>
+          </li>
         ))}
-        <line className={styles.artLine} x1="480" y1="395" x2="712" y2="50" />
-        <line className={styles.artLine} x1="560" y1="395" x2="753" y2="108" />
-        <line className={styles.artLine} x1="702.5" y1="50" x2="702.5" y2="395" />
-        <line className={styles.artLine} x1="398" y1="355" x2="753" y2="355" />
-        <line className={styles.artMark} x1="420" y1="393" x2="651" y2="50" />
-        <path className={styles.artMark} d={STAIR_PATH} />
-        <circle className={styles.artDot} cx="579" cy="158" r="2.5" />
-        <circle className={styles.artDot} cx="702.5" cy="355" r="2.5" />
-        <circle className={styles.artDot} cx="420" cy="393" r="2" />
-      </svg>
-      <p className={styles.artLabel}>
-        01 / Keep moving forward
-        <span className={styles.artRule} />
-      </p>
-      <div className={styles.nextStepCard}>
-        <p className={styles.eyebrow}>Your next step</p>
-        <p className={styles.nextStepTitle}>Lab 09 · Loops &amp; logic</p>
-        <p className={styles.nextStepHint}>Continue where you left off →</p>
+      </ol>
+
+      <div className={styles.labOutput}>
+        <div className={styles.labOutputHead}>
+          <span className={styles.labOutputTitle}>Attempt 2 · Highest grade kept</span>
+          <span className={styles.labPassTag}>4/4 passed</span>
+        </div>
+
+        <ul className={styles.checkList}>
+          {TEST_CHECKS.map((check) => (
+            <li key={check.name} className={styles.checkRow}>
+              <svg
+                className={styles.checkIcon}
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span className={styles.checkName}>{check.name}</span>
+              <span className={styles.checkTime}>{check.duration}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className={styles.labFooter}>
+        <span className={styles.labSandbox}>Isolated container · Network off · 256 MB</span>
+        <span className={styles.labFinalScore}>
+          10<span className={styles.labFinalTotal}>/10</span>
+        </span>
       </div>
     </div>
   );

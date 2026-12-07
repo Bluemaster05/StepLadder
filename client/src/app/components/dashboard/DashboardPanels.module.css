@@ -5,7 +5,7 @@
   gap: 24px;
   align-items: start;
   width: 100%;
-  max-width: 1640px;
+  max-width: 1520px;
   padding: 28px;
 }
 
@@ -18,23 +18,24 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
 }
 
-/* Welcome */
+/* Page header */
 .welcome {
-  min-height: 142px;
-  padding: 26px 22px;
-  background: var(--tint);
-  border-radius: 16px;
+  padding: 4px 0 8px;
+}
+
+.welcomeCompact {
+  padding: 4px 0 4px;
 }
 
 .welcomeDate {
-  min-height: 18px;
+  min-height: 16px;
+  font-family: var(--font-mono), monospace;
   font-size: 12px;
-  font-weight: 500;
-  text-transform: uppercase;
-  color: var(--on-tint);
+  line-height: 16px;
+  color: var(--text-muted);
 }
 
 .welcomeTitle,
@@ -47,15 +48,18 @@
 
 .welcomeTitle {
   margin: 4px 0 8px;
-  font-size: clamp(24px, 2.2vw, 30px);
-  line-height: 1.25;
+  font-size: clamp(28px, 2.4vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
   color: var(--text);
 }
 
 .welcomeLink {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--on-tint);
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .welcomeLink:hover {
@@ -64,7 +68,8 @@
 
 .welcomeNote {
   font-size: 14px;
-  color: var(--text);
+  line-height: 20px;
+  color: var(--text-muted);
 }
 
 /* Shared */
@@ -72,7 +77,7 @@
 .cardHead {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .sectionHead {
@@ -84,7 +89,15 @@
 }
 
 .sectionTitle {
-  font-size: 21px;
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.sectionCount {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .sectionHead .textLink {
@@ -94,21 +107,25 @@
 .badge,
 .overdueBadge {
   display: inline-block;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 18px;
   white-space: nowrap;
 }
 
 .badge {
-  background: var(--tint);
-  color: var(--on-tint);
+  background: var(--inset);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
 }
 
 .overdueBadge {
-  background: var(--color-status-overdue);
-  color: var(--on-primary);
+  background: rgba(184, 67, 106, 0.12);
+  border: 1px solid rgba(184, 67, 106, 0.3);
+  color: var(--color-grading-error);
 }
 
 .textLink {
@@ -116,6 +133,7 @@
   font-weight: 500;
   color: var(--accent);
   white-space: nowrap;
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .textLink:hover {
@@ -123,10 +141,10 @@
 }
 
 .emptyCard {
-  padding: 28px 20px;
+  padding: 24px 20px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   font-size: 14px;
   color: var(--text-muted);
 }
@@ -135,21 +153,24 @@
 .courses {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .courseCard {
   display: flex;
   flex-direction: column;
-  min-height: 148px;
-  padding: 20px 18px;
-  background: var(--tint);
-  border-radius: 16px;
-  transition: transform 0.15s ease;
+  min-height: 128px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .courseCard:hover {
-  transform: translateY(-2px);
+  border-color: var(--text-muted);
 }
 
 .courseTop {
@@ -163,8 +184,8 @@
 .feedbackIcon {
   flex-shrink: 0;
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -172,27 +193,31 @@
 .courseLabel {
   font-family: var(--font-mono), monospace;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .courseArrow {
   display: inline-flex;
   margin-left: auto;
-  color: var(--accent);
+  color: var(--text-muted);
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.courseCard .badge {
-  background: var(--surface);
+.courseCard:hover .courseArrow {
+  color: var(--text);
 }
 
 .courseTitle {
-  font-size: 18px;
+  font-size: 16px;
+  line-height: 22px;
   color: var(--text);
 }
 
 .courseTerm {
-  margin-top: 6px;
+  margin-top: 4px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -200,19 +225,19 @@
 .table {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
 }
 
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 136px 112px;
+  grid-template-columns: minmax(0, 1fr) 136px 116px;
   align-items: center;
   gap: 12px;
-  min-height: 62px;
-  padding: 8px 18px;
+  min-height: 56px;
+  padding: 12px 16px;
   border-top: 1px solid var(--border);
-  transition: background-color 0.15s ease;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 a.row:hover {
@@ -220,13 +245,13 @@ a.row:hover {
 }
 
 .rowHead {
-  min-height: 34px;
+  min-height: 36px;
   padding-top: 0;
   padding-bottom: 0;
   background: var(--inset);
   border-top: none;
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--text-muted);
 }
 
@@ -246,6 +271,7 @@ a.row:hover {
   display: block;
   margin-top: 2px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -254,6 +280,7 @@ a.row:hover {
   display: block;
   font-size: 13px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .dueDate {
@@ -268,12 +295,12 @@ a.row:hover {
 .feedback {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-height: 60px;
-  padding: 10px 16px;
+  padding: 12px 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 
 .feedbackCopy {
@@ -299,64 +326,75 @@ a.row:hover {
 }
 
 .railCard {
-  padding: 18px;
+  padding: 20px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 12px;
 }
 
 .railPlaceholder {
-  min-height: 360px;
+  min-height: 344px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 12px;
 }
 
 .railTitle {
-  font-size: 20px;
+  font-size: 18px;
+  line-height: 24px;
 }
 
 .railMeta {
-  margin-top: 2px;
+  margin-top: 4px;
+  font-family: var(--font-mono), monospace;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .todayButton {
   padding: 4px 10px;
   background: var(--inset);
-  border: none;
+  border: 1px solid var(--border);
   border-radius: 6px;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text);
   cursor: pointer;
+  transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.todayButton:hover {
+  border-color: var(--text-muted);
 }
 
 .monthLabel {
-  margin-top: 10px;
-  font-size: 15px;
+  margin-top: 12px;
+  font-size: 14px;
   font-weight: 500;
 }
 
 .monthNav {
   display: flex;
   gap: 4px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .monthNav button {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   background: none;
   border: none;
   border-radius: 6px;
   font: inherit;
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1;
   color: var(--text-muted);
   cursor: pointer;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .monthNav button:hover {
@@ -367,13 +405,13 @@ a.row:hover {
 .calendarGrid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  row-gap: 8px;
-  margin-top: 10px;
+  row-gap: 4px;
+  margin-top: 12px;
   text-align: center;
 }
 
 .weekday {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
@@ -387,22 +425,24 @@ a.row:hover {
   margin: 0 auto;
   border-radius: 8px;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .dayOutside {
   color: var(--text-muted);
-  opacity: 0.7;
+  opacity: 0.6;
 }
 
 .dayDue {
   background: var(--tint);
-  font-weight: 600;
+  color: var(--on-tint);
+  font-weight: 500;
 }
 
 .dayToday {
   background: var(--primary);
   color: var(--on-primary);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .dayDot,
@@ -415,7 +455,7 @@ a.row:hover {
 
 .dayDot {
   position: absolute;
-  bottom: 3px;
+  bottom: 4px;
   left: 50%;
   transform: translateX(-50%);
 }
@@ -428,10 +468,10 @@ a.row:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -440,8 +480,14 @@ a.row:hover {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 14px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--border);
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ladderItem:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
 .ladderItem:hover .ladderTitle {
@@ -449,39 +495,44 @@ a.row:hover {
 }
 
 .ladderDate {
-  width: 38px;
+  width: 40px;
   flex-shrink: 0;
-  padding: 5px 0;
-  background: var(--tint);
+  padding: 4px 0;
+  background: var(--inset);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 20px;
-  line-height: 1.1;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
   text-align: center;
-  color: var(--on-tint);
+  color: var(--text);
 }
 
 .ladderDate small {
   display: block;
-  font-size: 9px;
-  font-weight: 600;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 .ladderTitle {
   font-size: 13px;
   font-weight: 500;
   color: var(--text);
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ladderDueToday {
   display: block;
   margin-top: 2px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--accent);
 }
 
 .ladderEmpty {
-  margin-top: 14px;
+  margin-top: 12px;
   font-size: 13px;
   color: var(--text-muted);
 }
@@ -508,7 +559,7 @@ a.row:hover {
   }
 
   .row {
-    grid-template-columns: minmax(0, 1fr) 76px;
+    grid-template-columns: minmax(0, 1fr) 80px;
     grid-template-areas:
       "main due"
       "status status";
@@ -535,16 +586,7 @@ a.row:hover {
   }
 }
 
-/* Teacher dashboard */
-.welcomeCompact {
-  min-height: 112px;
-  padding: 16px 22px;
-}
-
-.welcomeCompact .welcomeNote {
-  font-size: 15px;
-}
-
+/* Teacher & admin stat cards */
 .stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -555,7 +597,7 @@ a.row:hover {
   display: flex;
   flex-direction: column;
   min-height: 96px;
-  padding: 14px;
+  padding: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -570,21 +612,13 @@ a.row:hover {
   color: var(--text-muted);
 }
 
-.statIcon {
-  flex-shrink: 0;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .statValue {
-  margin-top: 2px;
+  margin: 8px 0 4px;
   font-family: var(--font-heading), sans-serif;
   font-weight: 500;
-  font-size: 26px;
-  line-height: 1.25;
+  font-size: 28px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .statValueAccent {
@@ -594,7 +628,12 @@ a.row:hover {
 .statSub,
 .statLink {
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+}
+
+.statLink {
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .statLink:hover {
@@ -609,7 +648,7 @@ a.row:hover {
   border: none;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--accent);
   white-space: nowrap;
   cursor: pointer;
@@ -626,9 +665,9 @@ a.row:hover {
 .progressTrack {
   display: block;
   height: 4px;
-  margin-top: 5px;
+  margin-top: 8px;
   background: var(--border);
-  border-radius: 999px;
+  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -643,7 +682,7 @@ a.row:hover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 14px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -653,13 +692,13 @@ a.row:hover {
 
 .configChevron {
   flex-shrink: 0;
-  font-size: 18px;
+  font-size: 16px;
   color: var(--text-muted);
 }
 
 .manageLink {
   display: inline-block;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 @media (max-width: 700px) {

@@ -10,26 +10,31 @@ import styles from "./landing.module.css";
 const AUDIENCES = [
   {
     title: "For students",
-    lines: ["Know what's due. Submit your code.", "Turn clear feedback into your next breakthrough."],
+    description:
+      "See upcoming deadlines, submit code or written answers step by step, and read feedback as soon as grading finishes.",
   },
   {
     title: "For educators",
-    lines: ["Create labs, review submissions, and guide", "each student—all from a single workspace."],
+    description:
+      "Author multi-step labs, configure Docker autograders, coordinate TAs, and review submissions from one queue.",
   },
 ];
 
 const PATH_STEPS = [
   {
-    title: "Set the course",
-    lines: ["Create a course and add your labs,", "or join the class you're learning with."],
+    title: "Build the lab",
+    description:
+      "Create a course, break assignments into ordered steps, and attach a test suite or manual checkoff.",
   },
   {
-    title: "Put ideas into practice",
-    lines: ["Write, run, and submit code in a", "workspace built for your assignments."],
+    title: "Submit and run",
+    description:
+      "Students upload archives or write answers directly in each step while every attempt is recorded.",
   },
   {
-    title: "Keep getting better",
-    lines: ["Review feedback, track your work,", "and take the next step with confidence."],
+    title: "Grade and review",
+    description:
+      "Autograders score submissions in isolated containers, and instructors add feedback where manual review matters.",
   },
 ];
 
@@ -37,7 +42,7 @@ const FAQS = [
   {
     question: "What is Stepladder?",
     answer:
-      "A shared workspace for coding courses. Educators create labs and assignments; students submit code and follow their progress.",
+      "A shared workspace for coding courses. Educators create multi-step labs and assignments; students submit code and follow their progress.",
   },
   {
     question: "Can I use it as a student or an educator?",
@@ -47,7 +52,7 @@ const FAQS = [
   {
     question: "Where do I find assignments and feedback?",
     answer:
-      "Your dashboard lists your courses and upcoming work. Open an assignment to see its steps, your submissions, and your feedback.",
+      "Your dashboard lists your courses and upcoming deadlines. Open an assignment to see its steps, your submissions, and instructor feedback.",
   },
   {
     question: "How does Stepladder run my code?",
@@ -68,20 +73,25 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
         <section className={styles.heroSection}>
           <div className={`${styles.shell} ${styles.heroGrid}`}>
             <div className={styles.heroContent} id="hero-headline">
-              <p className={styles.eyebrow}>A clearer path to better code</p>
+              <p className={styles.eyebrow}>Coding course workspace</p>
               <h1 className={styles.headline}>
-                <span className={styles.headlineLine}>Run and grade</span>{" "}
-                <span className={styles.headlineLine}>code with confidence.</span>{" "}
+                <span className={styles.headlineLine}>Run and grade student code</span>{" "}
                 <span className={styles.headlineLine}>
-                  One <span className={styles.headlineAccent}>step</span> at a time.
+                  one <span className={styles.headlineAccent}>step</span> at a time
                 </span>
               </h1>
               <p className={styles.lead}>
-                A calmer workspace for coding courses. Bring labs, submissions, and feedback
-                together—so the next step is always clear.
+                Build multi-step programming labs with isolated Docker autograding, manual
+                checkoffs, and clear submission history for every student.
               </p>
-              <PrimaryArrowLink href={cta.href}>{cta.label}</PrimaryArrowLink>
-              <p className={styles.tagline}>For students. For educators. For what&apos;s next.</p>
+              <div className={styles.heroActions}>
+                <PrimaryArrowLink href={cta.href}>{cta.label}</PrimaryArrowLink>
+                {!isSignedIn && (
+                  <Link href="/login" className={styles.secondaryLink}>
+                    Log in
+                  </Link>
+                )}
+              </div>
             </div>
             <HeroSteps />
           </div>
@@ -90,40 +100,32 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
         <section className={`${styles.shell} ${styles.workspaceSection}`}>
           <div className={styles.splitHeading}>
             <div>
-              <p className={styles.eyebrow}>01 / Your workspace</p>
-              <h2 className={styles.heading}>
-                Everything in view.
-                <br />
-                Nothing in your way.
-              </h2>
+              <p className={styles.eyebrow}>01 · Workspace</p>
+              <h2 className={styles.heading}>Courses, deadlines, and feedback in one view</h2>
             </div>
             <p className={styles.sideNote}>
-              Courses, deadlines, and feedback, connected in one focused space. Less searching.
-              More doing.
+              Students see what is due next and which attempt earned their highest grade. Educators
+              track submissions and grading runs without switching tools.
             </p>
           </div>
           <WorkspacePreview />
           <div className={styles.captions}>
-            <p>Your courses</p>
-            <p>Your deadlines</p>
-            <p>Your next step</p>
+            <p>Courses</p>
+            <p>Upcoming deadlines</p>
+            <p>Next step</p>
           </div>
         </section>
 
         <section id="features" className={`${styles.shell} ${styles.audienceSection}`}>
-          <p className={styles.eyebrow}>02 / Made for your side of the desk</p>
-          <h2 className={styles.headingCompact}>One platform. A shared way forward.</h2>
+          <p className={styles.eyebrow}>02 · Roles</p>
+          <h2 className={styles.headingCompact}>Built for both sides of the course</h2>
           <div className={styles.audiences}>
             {AUDIENCES.map((audience, index) => (
               <div key={audience.title} className={styles.audience}>
                 <span className={styles.audienceNumber}>0{index + 1}</span>
                 <div>
                   <h3 className={styles.audienceTitle}>{audience.title}</h3>
-                  {audience.lines.map((line) => (
-                    <p key={line} className={styles.body}>
-                      {line}
-                    </p>
-                  ))}
+                  <p className={styles.body}>{audience.description}</p>
                 </div>
               </div>
             ))}
@@ -131,18 +133,14 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
         </section>
 
         <section className={`${styles.shell} ${styles.pathSection}`}>
-          <p className={styles.eyebrow}>03 / From first lab to next level</p>
-          <h2 className={styles.headingCompact}>A little structure. A lot of possibility.</h2>
+          <p className={styles.eyebrow}>03 · Workflow</p>
+          <h2 className={styles.headingCompact}>From lab setup to final grade</h2>
           <ol className={styles.pathSteps}>
             {PATH_STEPS.map((step, index) => (
               <li key={step.title} className={styles.pathStep}>
                 <span className={styles.pathNumber}>0{index + 1}</span>
                 <h3 className={styles.pathTitle}>{step.title}</h3>
-                {step.lines.map((line) => (
-                  <p key={line} className={styles.body}>
-                    {line}
-                  </p>
-                ))}
+                <p className={styles.body}>{step.description}</p>
               </li>
             ))}
           </ol>
@@ -150,12 +148,12 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
           <div className={styles.safePanel}>
             <svg
               className={styles.shield}
-              width="46"
-              height="46"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1"
+              strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
@@ -164,28 +162,21 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
               <polyline points="9 12 11.2 14.2 15.2 9.8" />
             </svg>
             <div className={styles.safeCopy}>
-              <h3 className={styles.safeTitle}>A safe place to try. And try again.</h3>
+              <h3 className={styles.safeTitle}>Isolated Docker execution for every submission</h3>
               <p className={styles.body}>
-                Code runs in isolated containers, so experimentation stays part of learning.
+                Each autograded attempt runs in its own container with network access disabled,
+                memory limits, and a strict timeout.
               </p>
             </div>
-            <p className={styles.safeNote}>
-              Built in.
-              <br />
-              Not bolted on.
-            </p>
+            <p className={styles.safeNote}>Network off · Memory capped</p>
           </div>
         </section>
 
         <section className={`${styles.shell} ${styles.faqSection}`}>
           <div>
-            <p className={styles.eyebrow}>04 / A few good questions</p>
-            <h2 className={styles.heading}>
-              Before your
-              <br />
-              first step.
-            </h2>
-            <p className={styles.faqIntro}>A little clarity goes a long way.</p>
+            <p className={styles.eyebrow}>04 · Questions</p>
+            <h2 className={styles.heading}>Common questions</h2>
+            <p className={styles.faqIntro}>How courses, accounts, and grading work</p>
           </div>
           <div className={styles.faqList}>
             {FAQS.map((faq, index) => (
@@ -199,17 +190,11 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
 
         <section className={styles.shell}>
           <div className={styles.finalCta}>
-            <svg className={styles.finalArt} viewBox="540 1775 213 160" fill="none" aria-hidden="true">
-              <line className={styles.artMark} x1="545" y1="1935" x2="648" y2="1775" />
-              <line className={styles.artLine} x1="588" y1="1935" x2="690" y2="1775" />
-              <line className={styles.artLine} x1="630" y1="1935" x2="738" y2="1775" />
-              <line className={styles.artMark} x1="703" y1="1775" x2="703" y2="1935" />
-            </svg>
             <div className={styles.finalCopy}>
-              <p className={styles.eyebrow}>Your next chapter starts here</p>
-              <h2 className={styles.finalHeading}>Take the next step.</h2>
+              <p className={styles.eyebrow}>Get started</p>
+              <h2 className={styles.finalHeading}>Ready for your next coding course</h2>
               <p className={styles.body}>
-                More focus. Less friction. A better place to learn and teach code.
+                Set up your first multi-step lab or sign in to view your classes.
               </p>
               <div className={styles.finalActions}>
                 <PrimaryArrowLink href={cta.href}>{cta.label}</PrimaryArrowLink>
@@ -217,7 +202,7 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
                   <p className={styles.haveAccount}>
                     Already have an account?{" "}
                     <Link href="/login" className={styles.textLink}>
-                      Log in →
+                      Log in
                     </Link>
                   </p>
                 )}
@@ -231,13 +216,9 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
         <div className={styles.footer}>
           <div className={styles.footerGroup}>
             <Wordmark />
-            <p className={styles.footerNote}>Small steps. Real progress.</p>
+            <p className={styles.footerNote}>Coding labs, one step at a time</p>
           </div>
           <p className={styles.footerNote}>© 2026 Stepladder</p>
-          <div className={styles.footerLegal}>
-            <span>Privacy</span>
-            <span>Terms</span>
-          </div>
         </div>
       </footer>
     </div>

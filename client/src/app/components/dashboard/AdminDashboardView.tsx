@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import Link from "next/link";
 import type { GradingHealthDto, GradingRunsSummaryDto } from "@/lib/api/grading-runs.api";
 import type { AppLogListItemDto, LoggingSettingsDto } from "@/lib/api/admin-logs.api";
@@ -71,22 +70,14 @@ function formatCapped(value: CappedCount): string {
   return value.hasMore ? `${value.count}+` : String(value.count);
 }
 
-function StatIcon({ children }: { children: ReactNode }) {
-  return (
-    <svg className={styles.statIcon} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      {children}
-    </svg>
-  );
-}
-
 function statusSentence(health: GradingHealthDto | null, summary: GradingRunsSummaryDto | null): string {
-  if (health && health.workersOnline === null) return "The grading queue can't be reached right now.";
-  if (health && health.workersOnline === 0) return "No grading workers are online, so autograding is paused.";
+  if (health && health.workersOnline === null) return "Grading queue cannot be reached";
+  if (health && health.workersOnline === 0) return "No grading workers online · autograding paused";
   if (summary && summary.counts.error > 0) {
-    return `${plural(summary.counts.error, "grading run")} failed this week.`;
+    return `${plural(summary.counts.error, "grading run")} failed in the last 7 days`;
   }
-  if (health || summary) return "Everything is running normally.";
-  return "Here's how the platform is doing.";
+  if (health || summary) return "Workers and grading queue operating normally";
+  return "Users, grading workers, logs, and scheduled jobs";
 }
 
 function percent(part: number, whole: number): number {
@@ -94,7 +85,7 @@ function percent(part: number, whole: number): number {
 }
 
 export function AdminDashboardView({
-  userName,
+  userName: _userName,
   today,
   loading,
   userCounts,
@@ -108,6 +99,7 @@ export function AdminDashboardView({
   settings,
   configCount,
 }: AdminDashboardViewProps) {
+  void _userName;
   const nowMs = today?.getTime() ?? 0;
   const counts = summary?.counts;
   const failureRate = counts && counts.total > 0 ? Math.round(percent(counts.error, counts.total)) : null;
@@ -134,7 +126,7 @@ export function AdminDashboardView({
               year: "numeric",
             })}
           </p>
-          <h1 className={styles.welcomeTitle}>Welcome back, {userName}!</h1>
+          <h1 className={styles.welcomeTitle}>Platform overview</h1>
           <p className={styles.welcomeNote}>{statusSentence(health, summary)}</p>
         </section>
 
@@ -142,11 +134,6 @@ export function AdminDashboardView({
           <div className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Users</span>
-              <StatIcon>
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
-              </StatIcon>
             </div>
             <p className={styles.statValue}>{userCounts?.all ?? dash}</p>
             <p className={styles.statSub}>
@@ -159,11 +146,6 @@ export function AdminDashboardView({
           <div className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Grading workers</span>
-              <StatIcon>
-                <rect x="3" y="4" width="18" height="12" rx="2" />
-                <line x1="8" y1="20" x2="16" y2="20" />
-                <line x1="12" y1="16" x2="12" y2="20" />
-              </StatIcon>
             </div>
             <p
               className={`${styles.statValue} ${
@@ -180,10 +162,6 @@ export function AdminDashboardView({
           <div className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Runs this week</span>
-              <StatIcon>
-                <circle cx="12" cy="12" r="10" />
-                <polygon points="10 8 16 12 10 16" />
-              </StatIcon>
             </div>
             <p className={styles.statValue}>{counts?.total ?? dash}</p>
             <p className={styles.statSub}>
@@ -196,11 +174,6 @@ export function AdminDashboardView({
           <div className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Errors today</span>
-              <StatIcon>
-                <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-                <line x1="12" y1="9" x2="12" y2="13" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </StatIcon>
             </div>
             <p
               className={`${styles.statValue} ${errors && errors.count > 0 ? adminStyles.valueWarning : ""}`}
@@ -223,11 +196,11 @@ export function AdminDashboardView({
             </Link>
           </div>
           {!counts ? (
-            <p className={styles.emptyCard}>{loading ? "Loading grading runs…" : "Grading runs couldn't be loaded."}</p>
+            <p className={styles.emptyCard}>{loading ? "Loading grading runs…" : "Grading runs could not be loaded"}</p>
           ) : (
             <div className={adminStyles.card}>
               {counts.total === 0 ? (
-                <p className={adminStyles.muted}>No grading runs in the last 7 days.</p>
+                <p className={adminStyles.muted}>No grading runs in the last 7 days</p>
               ) : (
                 <div
                   className={adminStyles.bar}
@@ -279,7 +252,7 @@ export function AdminDashboardView({
           </div>
           {!summary || summary.failingSteps.length === 0 ? (
             <p className={styles.emptyCard}>
-              {loading ? "Loading…" : summary ? "No step had failed runs this week." : "Failing steps couldn't be loaded."}
+              {loading ? "Loading…" : summary ? "No steps had failed runs this week" : "Failing steps could not be loaded"}
             </p>
           ) : (
             <div className={styles.table}>
@@ -319,7 +292,7 @@ export function AdminDashboardView({
             </Link>
           </div>
           {recentLogs.length === 0 ? (
-            <p className={styles.emptyCard}>{loading ? "Loading logs…" : "Nothing has been logged recently."}</p>
+            <p className={styles.emptyCard}>{loading ? "Loading logs…" : "Nothing logged recently"}</p>
           ) : (
             <div className={styles.table}>
               {recentLogs.map((log) => (
@@ -346,12 +319,8 @@ export function AdminDashboardView({
         <section className={styles.railCard} aria-label="Jobs">
           <div className={styles.cardHead}>
             <h2 className={styles.railTitle}>Jobs</h2>
-            <StatIcon>
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </StatIcon>
           </div>
-          {jobs.length === 0 && <p className={styles.railMeta}>{loading ? "Loading jobs…" : "No jobs."}</p>}
+          {jobs.length === 0 && <p className={styles.railMeta}>{loading ? "Loading jobs…" : "No jobs"}</p>}
           {jobs.map((job) => (
             <Link key={job.key} href={`${JOBS_HREF}/${job.key}`} className={styles.configRow}>
               <span className={styles.rowMain}>
@@ -415,7 +384,7 @@ export function AdminDashboardView({
               title: "Grader configs",
               detail: configCount !== null ? plural(configCount, "config") : "Autograder environments",
             },
-            { href: LOGS_HREF, title: "Logs", detail: "Requests, errors and warnings" },
+            { href: LOGS_HREF, title: "Logs", detail: "Requests, errors, and warnings" },
             { href: RUNS_HREF, title: "Grading runs", detail: "Every course's autograding" },
           ].map((link) => (
             <Link key={link.href} href={link.href} className={styles.configRow}>
