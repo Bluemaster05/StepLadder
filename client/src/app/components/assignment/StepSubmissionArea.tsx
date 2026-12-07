@@ -1,9 +1,10 @@
 'use client';
 
-import { useId, useState, useEffect, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { PlainTextEditor } from '@/app/components/plain-text';
 import {
+  formatFileSize,
   getHighestGradedAttempt,
   getLatestAttempt,
   getStepSubmissionTypeName,
@@ -22,7 +23,6 @@ import {
   isAutogradeActive,
   useNow,
 } from '@/app/components/grading-status';
-import legacy from '@/app/(app)/assignments/[id]/assignment.module.css';
 import styles from './StepSubmission.module.css';
 import {
   CODE_UPLOAD_ACCEPT,
@@ -45,17 +45,56 @@ function plural(count: number, noun: string): string {
 function ArrowIcon() {
   return (
     <svg
-      width="14"
-      height="14"
+      width="16"
+      height="16"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.5"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
       <polyline points="9 18 15 12 9 6" />
+    </svg>
+  );
+}
+
+function UploadIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="17 8 12 3 7 8" />
+      <line x1="12" y1="3" x2="12" y2="15" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
     </svg>
   );
 }
@@ -111,10 +150,11 @@ export function StepSubmissionArea({
   const isCodeUpload = subType === 'FileUpload';
 
   const statusFromProgress = step.submissionStatus ?? 'IN_PROGRESS';
+  const activeReattempt = statusFromProgress === 'GRADED' && isReattempting;
   const isAwaitingGrading = statusFromProgress === 'SUBMITTED_FOR_REVIEW';
   const activeStatus = isAwaitingGrading
     ? 'SUBMITTED_FOR_REVIEW'
-    : isReattempting
+    : activeReattempt
       ? 'IN_PROGRESS'
       : statusFromProgress;
 
@@ -132,7 +172,7 @@ export function StepSubmissionArea({
   const latestAttempt = getLatestAttempt(step);
   const latestTimeline = latestAttempt ? timelineFor(latestAttempt) : null;
   const isAutograding = isAutogradeActive(latestTimeline?.status);
-  const latestFailed = latestTimeline?.status === 'ERROR' && !isReattempting;
+  const latestFailed = latestTimeline?.status === 'ERROR' && !activeReattempt;
 
   // A failed attempt reopens the step, unless that was the last attempt
   const showEditor = activeStatus === 'IN_PROGRESS' && !(latestFailed && !canReattempt);
@@ -166,7 +206,7 @@ export function StepSubmissionArea({
   if (latestFailed && latestTimeline) {
     pillDetail = (
       <>
-        <span className={styles.statusDetailError}>
+        <span className={styles.detailError}>
           {withFullStop(latestTimeline.errorReason ?? 'Grading failed')}
         </span>{' '}
         {canReattempt
@@ -204,14 +244,6 @@ export function StepSubmissionArea({
       ((activeStatus === 'GRADED' || (step.grade !== null && step.grade !== undefined)) &&
         hasPassingCondition));
 
-  // const showEditor = activeStatus === 'IN_PROGRESS';
-
-  useEffect(() => {
-    if (statusFromProgress !== 'GRADED') {
-      setIsReattempting(false);
-    }
-  }, [statusFromProgress]);
-
   const feedback = feedbacks[step.id];
   const feedbackAlert = feedback ? (
     <div
@@ -233,7 +265,7 @@ export function StepSubmissionArea({
         {onCompleteStep && (
           <div className={styles.panel}>
             <div className={styles.panelFooter}>
-              <span className={styles.footerNote}>Nothing to submit for this step.</span>
+              <span className={styles.footerNote}>Nothing to submit for this step</span>
               <div className={styles.actions}>
                 <button
                   type="button"
@@ -272,22 +304,22 @@ export function StepSubmissionArea({
         Highest grade
       </>
     ) : isUngraded ? (
-      'This step is not graded.'
+      'This step is not graded'
     ) : (
       'Highest grade'
     );
   } else if (activeStatus === 'SUBMITTED_FOR_REVIEW') {
     panelSub = isAutograding
-      ? 'Your latest attempt is being graded.'
+      ? 'Your latest attempt is being graded'
       : isCheckoff
-        ? 'Received. Waiting for a TA or your teacher to check it off.'
-        : 'Received. Waiting for grading.';
-  } else if (isReattempting) {
+        ? 'Received — waiting for a TA or instructor to check it off'
+        : 'Received — waiting for grading';
+  } else if (activeReattempt) {
     panelSub = `Working on attempt ${attemptsCount + 1}. Your earlier score stays until you submit.`;
   } else if (latestFailed) {
-    panelSub = 'Your last attempt could not be graded.';
+    panelSub = 'Your last attempt could not be graded';
   } else {
-    panelSub = attemptsCount > 0 ? 'Ready for another attempt.' : 'Not submitted yet.';
+    panelSub = attemptsCount > 0 ? 'Ready for another attempt' : 'Not submitted yet';
   }
 
   const showMinScoreNote =
@@ -309,6 +341,7 @@ export function StepSubmissionArea({
         : !codeFiles[step.id]);
 
   const handleSubmit = () => {
+    setIsReattempting(false);
     if (subType === 'RichText') onSubmitRichText(step);
     else if (subType === 'PlainText') onSubmitPlainText(step);
     else onSubmitFile(step);
@@ -336,7 +369,7 @@ export function StepSubmissionArea({
               <div className={styles.panelStatus}>
                 <span className={styles.pill}>
                   <span
-                    className={`${styles.dot} ${DOT_CLASS[badgeVariant]} ${isAutograding ? styles.dotPulse : ''}`}
+                    className={`${styles.dot} ${DOT_CLASS[badgeVariant]}`}
                     aria-hidden="true"
                   />
                   <span aria-live="polite">{badgeLabel}</span>
@@ -352,22 +385,7 @@ export function StepSubmissionArea({
               )}
             </div>
 
-            {pillDetail && (
-              <p className={styles.detail}>
-                {latestFailed && latestTimeline ? (
-                  <>
-                    <span className={styles.detailError}>
-                      {withFullStop(latestTimeline.errorReason ?? 'Grading failed')}
-                    </span>{' '}
-                    {canReattempt
-                      ? 'This attempt was not scored. You can submit again, or ask your instructor to re-run grading.'
-                      : 'This attempt was not scored and you have no attempts left. Ask your instructor to re-run grading.'}
-                  </>
-                ) : (
-                  pillDetail
-                )}
-              </p>
-            )}
+            {pillDetail && <p className={styles.detail}>{pillDetail}</p>}
 
             {feedbackAlert}
 
@@ -422,7 +440,7 @@ export function StepSubmissionArea({
             <RichTextEditor
               initialContent={richTextSubmissions[step.id]}
               onChange={(json) => onRichTextChange(step.id, json)}
-              placeholder="Type or format your rich text answer here..."
+              placeholder="Type or format your answer…"
               minHeight="140px"
               maxHeight="280px"
             />
@@ -432,46 +450,49 @@ export function StepSubmissionArea({
             <PlainTextEditor
               value={plainTextSubmissions[step.id] ?? ''}
               onChange={(text) => onPlainTextChange(step.id, text)}
-              placeholder="Type your plain text answer here..."
+              placeholder="Type your answer…"
               minHeight="140px"
               maxHeight="280px"
             />
           )}
 
           {isFileSubmissionType(subType) && (
-            <div className={legacy.fileInputGroup}>
-              <label className={legacy.fileInputLabel}>
+            <div className={styles.filePicker}>
+              <label
+                className={`${styles.fileDropzone} ${codeFiles[step.id] ? styles.fileDropzoneHasFile : ''}`}
+              >
                 <input
                   type="file"
                   accept={isCodeUpload ? CODE_UPLOAD_ACCEPT : FILE_SUBMISSION_ACCEPT}
-                  className={legacy.fileInputHidden}
+                  className={styles.fileInputHidden}
                   onChange={(e) =>
                     onFileSelect(step.id, e.target.files && e.target.files[0] ? e.target.files[0] : null)
                   }
                   disabled={isSubmitting}
                 />
-                <span className={legacy.fileSelectButton}>
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="17 8 12 3 7 8" />
-                    <line x1="12" y1="3" x2="12" y2="15" />
-                  </svg>
-                  <span>
-                    {codeFiles[step.id]
-                      ? codeFiles[step.id]!.name
-                      : isCodeUpload
-                        ? 'Choose a .zip file...'
-                        : 'Choose a file...'}
+                <span className={styles.fileDropzoneMain}>
+                  <span className={styles.fileDropzoneIcon} aria-hidden="true">
+                    <UploadIcon />
+                  </span>
+                  <span className={styles.fileDropzoneText}>
+                    <span className={styles.fileDropzoneTitle}>
+                      {codeFiles[step.id]
+                        ? codeFiles[step.id]!.name
+                        : isCodeUpload
+                          ? 'Choose a .zip archive'
+                          : 'Choose a file to upload'}
+                    </span>
+                    <span className={styles.fileDropzoneHint}>
+                      {codeFiles[step.id]
+                        ? `${formatFileSize(codeFiles[step.id]!.size)} · Click to replace`
+                        : isCodeUpload
+                          ? step.maxUploadMb != null
+                            ? `.zip archive · up to ${step.maxUploadMb} MB`
+                            : '.zip archive'
+                          : step.maxUploadMb != null
+                            ? `Image, PDF, document, or zip · up to ${step.maxUploadMb} MB`
+                            : 'Image, PDF, document, or zip'}
+                    </span>
                   </span>
                 </span>
               </label>
@@ -479,12 +500,12 @@ export function StepSubmissionArea({
               {codeFiles[step.id] && (
                 <button
                   type="button"
-                  className={legacy.clearFileBtn}
+                  className={styles.fileClearButton}
                   onClick={() => onFileSelect(step.id, null)}
                   title="Remove selected file"
                   aria-label="Remove selected file"
                 >
-                  ✕
+                  <CloseIcon />
                 </button>
               )}
             </div>
@@ -494,16 +515,11 @@ export function StepSubmissionArea({
             <div className={styles.composerMeta}>
               <span>{attemptsText}</span>
               {step.points !== undefined && <span>Worth {plural(step.points, 'point')}</span>}
-              {isFileSubmissionType(subType) && step.maxUploadMb != null && (
-                <span>
-                  {isCodeUpload ? 'Zip file' : 'Image, PDF, document or zip'}, up to {step.maxUploadMb} MB
-                </span>
-              )}
-              {isUngraded && <span>This step is not graded.</span>}
+              {isUngraded && <span>This step is not graded</span>}
             </div>
             {!isUngraded && (
               <div className={styles.actions}>
-                {isReattempting && (
+                {activeReattempt && (
                   <button
                     type="button"
                     className={`${styles.button} ${styles.buttonGhost}`}
@@ -541,7 +557,7 @@ export function StepSubmissionArea({
                   disabled={pageIndex === 0}
                   aria-label="Newer attempt"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <polyline points="15 18 9 12 15 6" />
                   </svg>
                 </button>
@@ -555,7 +571,7 @@ export function StepSubmissionArea({
                   disabled={pageIndex === sortedAttempts.length - 1}
                   aria-label="Older attempt"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <polyline points="9 18 15 12 9 6" />
                   </svg>
                 </button>
@@ -611,12 +627,12 @@ export function StepSubmissionArea({
                     </span>
                     <svg
                       className={`${styles.attemptChevron} ${expanded ? styles.attemptChevronOpen : ''}`}
-                      width="18"
-                      height="18"
+                      width="16"
+                      height="16"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="2"
+                      strokeWidth="1.5"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       aria-hidden="true"

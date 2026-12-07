@@ -1,13 +1,16 @@
 'use client';
 
-import React from 'react';
 import Link from 'next/link';
-import { AssignmentHeader } from '../assignment/AssignmentHeader';
-import { StepStatusPill } from '../assignment/StepCard';
-import { formatStepNumber, type StepStatusDisplay } from '../assignment/types';
-import { CourseSchedule, StudentCourseProgressPanel, toLadderEntries } from './CourseRail';
+import { ArrowUpRightIcon } from '../header/icons';
+import { startOfDay } from '../dashboard/types';
+import {
+  CourseSchedule,
+  StudentCourseProgressPanel,
+  formatDueCell,
+  toLadderEntries,
+} from './CourseRail';
 import type { CourseHeaderLabels, StudentAssignmentItem } from './types';
-import assignmentStyles from '../assignment/AssignmentPage.module.css';
+import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
 
 export interface StudentCourseViewProps {
@@ -19,10 +22,8 @@ export interface StudentCourseViewProps {
   emptyMessage?: string;
 }
 
-function statusFor(assignment: StudentAssignmentItem): StepStatusDisplay {
-  if (assignment.progressPercent === 100) return { label: 'Complete', variant: 'done' };
-  if (assignment.progressPercent > 0) return { label: assignment.statusLabel, variant: 'active' };
-  return { label: assignment.statusLabel, variant: 'plain' };
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 export function StudentCourseView({
@@ -34,7 +35,17 @@ export function StudentCourseView({
   emptyMessage = 'No assignments yet',
 }: StudentCourseViewProps) {
   const href = (assignmentId: number) => `/student/courses/${courseId}/assignments/${assignmentId}`;
+  const todayStart = today ? startOfDay(today) : null;
   const remaining = assignments.filter((assignment) => assignment.progressPercent < 100);
+  const completedCount = assignments.length - remaining.length;
+
+  const nextAssignment =
+    assignments.find((assignment) => assignment.progressPercent < 100 && !assignment.isUpcoming) ??
+    remaining[0] ??
+    null;
+  const nextDue = nextAssignment ? formatDueCell(nextAssignment.dueDate, todayStart) : null;
+
+  const eyebrow = [course.sequence, course.term].filter(Boolean).join(' · ');
 
   const ladder = toLadderEntries(
     remaining,
@@ -45,59 +56,134 @@ export function StudentCourseView({
   );
 
   return (
-    <div className={assignmentStyles.page}>
-      <div className={assignmentStyles.mainColumn}>
-        <AssignmentHeader
-          courseLabel={course.sequence}
-          courseTitle={course.term}
-          title={course.title}
-          meta={`${assignments.length} ${assignments.length === 1 ? 'assignment' : 'assignments'}`}
-        />
+    <div className={panelStyles.page}>
+      <div className={panelStyles.mainColumn}>
+        <header className={panelStyles.pageHeader}>
+          <div className={panelStyles.pageHeaderText}>
+            {eyebrow && <p className={panelStyles.welcomeDate}>{eyebrow}</p>}
+            <h1 className={panelStyles.welcomeTitle}>{course.title}</h1>
+            <p className={panelStyles.welcomeNote}>
+              {loading
+                ? 'Loading assignments…'
+                : assignments.length === 0
+                  ? 'No assignments posted yet'
+                  : `${completedCount} of ${plural(assignments.length, 'assignment')} complete`}
+            </p>
+          </div>
+        </header>
 
-        <div className={assignmentStyles.sectionHead}>
-          <h2 className={assignmentStyles.sectionTitle}>Assignments</h2>
-        </div>
+        {nextAssignment && (
+          <section className={panelStyles.nextStepCard} aria-label="Up next">
+            <div className={panelStyles.nextStepCopy}>
+              <div className={panelStyles.nextStepMeta}>
+                <span>Up next</span>
+                <span>·</span>
+                <span>{nextAssignment.progressPercent}% complete</span>
+              </div>
+              <h2 className={panelStyles.nextStepTitle}>{nextAssignment.title}</h2>
+              <p className={panelStyles.nextStepDue}>
+                {nextDue
+                  ? `Due ${nextDue.isToday ? 'today' : nextDue.dateLabel} at ${nextDue.timeLabel}`
+                  : 'No due date'}
+              </p>
+            </div>
+            <Link href={href(nextAssignment.id)} className={panelStyles.primaryButton}>
+              {nextAssignment.progressPercent > 0 ? 'Continue assignment' : 'Open assignment'}
+              <ArrowUpRightIcon size={14} />
+            </Link>
+          </section>
+        )}
 
-        <div className={`${assignmentStyles.stepsList} ${styles.list}`}>
+        <section aria-label="Assignments">
+          <div className={panelStyles.sectionHead}>
+            <h2 className={panelStyles.sectionTitle}>Assignments</h2>
+            {assignments.length > 0 && (
+              <span className={panelStyles.sectionCount}>{assignments.length} total</span>
+            )}
+          </div>
+
           {!loading && assignments.length === 0 ? (
-            <div className={assignmentStyles.notice}>{emptyMessage}</div>
+            <p className={panelStyles.emptyCard}>{emptyMessage}</p>
           ) : (
-            assignments.map((assignment, index) => (
-              <Link
-                key={assignment.id}
-                href={href(assignment.id)}
-                className={`${assignmentStyles.stepCard} ${assignmentStyles.stepHeader} ${styles.row}`}
-              >
-                <span className={assignmentStyles.stepNumber}>{formatStepNumber(index + 1)}</span>
-                <div className={assignmentStyles.stepHeading}>
-                  <p className={assignmentStyles.stepTitle}>{assignment.title}</p>
-                  <p className={assignmentStyles.stepMeta}>
-                    {assignment.dueDate ? assignment.dueDateText : 'No due date'}
-                  </p>
-                </div>
-                <div className={`${assignmentStyles.stepRight} ${styles.studentProgress}`}>
-                  <div
-                    className={`${assignmentStyles.progressBar} ${styles.studentBar}`}
-                    role="progressbar"
-                    aria-valuenow={assignment.progressPercent}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
+            <div className={panelStyles.table}>
+              <div className={`${panelStyles.row} ${styles.studentRow} ${panelStyles.rowHead}`}>
+                <span>Assignment</span>
+                <span>Progress</span>
+                <span>Status</span>
+                <span className={panelStyles.dueCell}>Due</span>
+              </div>
+              {assignments.map((assignment, index) => {
+                const due = formatDueCell(assignment.dueDate, todayStart);
+                const isComplete = assignment.progressPercent === 100;
+                const isActive = assignment.progressPercent > 0 && !isComplete;
+                return (
+                  <Link
+                    key={assignment.id}
+                    href={href(assignment.id)}
+                    className={`${panelStyles.row} ${styles.studentRow}`}
                   >
-                    <span
-                      className={assignmentStyles.progressDone}
-                      style={{ width: `${assignment.progressPercent}%` }}
-                    />
-                  </div>
-                  <StepStatusPill status={statusFor(assignment)} />
-                </div>
-              </Link>
-            ))
+                    <span className={`${styles.assignmentMain} ${styles.studentMain}`}>
+                      <span className={styles.assignmentIndex}>{index + 1}</span>
+                      <span className={styles.assignmentTitle}>{assignment.title}</span>
+                    </span>
+
+                    <span className={`${panelStyles.subProgress} ${styles.studentProgressCol}`}>
+                      <span className={panelStyles.rowSub}>{assignment.progressPercent}%</span>
+                      <span
+                        className={panelStyles.miniTrack}
+                        role="progressbar"
+                        aria-valuenow={assignment.progressPercent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      >
+                        <span
+                          className={panelStyles.miniFill}
+                          style={{ width: `${assignment.progressPercent}%` }}
+                        />
+                      </span>
+                    </span>
+
+                    <span className={styles.studentStatusCol}>
+                      {isComplete ? (
+                        <span className={panelStyles.statusInline}>
+                          <i className={`${panelStyles.statusDot} ${panelStyles.statusDotOk}`} aria-hidden="true" />
+                          Complete
+                        </span>
+                      ) : isActive ? (
+                        <span className={panelStyles.statusInline}>
+                          <i className={`${panelStyles.statusDot} ${panelStyles.statusDotActive}`} aria-hidden="true" />
+                          {assignment.statusLabel}
+                        </span>
+                      ) : (
+                        <span className={`${panelStyles.statusInline} ${panelStyles.statusInlineMuted}`}>
+                          <i className={panelStyles.statusDot} aria-hidden="true" />
+                          {assignment.statusLabel}
+                        </span>
+                      )}
+                    </span>
+
+                    <span className={`${panelStyles.dueCell} ${styles.studentDueCol}`}>
+                      {due ? (
+                        <>
+                          <span className={due.isToday ? panelStyles.dueToday : panelStyles.dueDate}>
+                            {due.dateLabel}
+                          </span>
+                          <span className={panelStyles.rowSub}>{due.timeLabel}</span>
+                        </>
+                      ) : (
+                        <span className={panelStyles.rowSub}>No due date</span>
+                      )}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           )}
-        </div>
+        </section>
       </div>
 
-      <aside className={assignmentStyles.rail}>
-        <StudentCourseProgressPanel assignments={assignments} />
+      <aside className={panelStyles.rail}>
+        <StudentCourseProgressPanel assignments={assignments} assignmentHref={href} />
         <CourseSchedule today={today} loading={loading} assignments={remaining} ladder={ladder} />
       </aside>
     </div>

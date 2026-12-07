@@ -14,13 +14,15 @@ export interface AssignmentHeaderProps {
 }
 
 export function AssignmentHeader({ courseLabel, courseTitle, title, meta, actions }: AssignmentHeaderProps) {
-  const eyebrow = [courseLabel, courseTitle].filter(Boolean).join('  /  ');
+  const eyebrow = [courseLabel, courseTitle].filter(Boolean).join(' · ');
 
   return (
     <section className={styles.hero}>
-      <p className={styles.heroEyebrow}>{eyebrow}</p>
-      <h1 className={styles.heroTitle}>{title}</h1>
-      {meta && <p className={styles.heroMeta}>{meta}</p>}
+      <div className={styles.heroCopy}>
+        {eyebrow && <p className={styles.heroEyebrow}>{eyebrow}</p>}
+        <h1 className={styles.heroTitle}>{title}</h1>
+        {meta && <p className={styles.heroMeta}>{meta}</p>}
+      </div>
       {actions && <div className={styles.heroActions}>{actions}</div>}
     </section>
   );

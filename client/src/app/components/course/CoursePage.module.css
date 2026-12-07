@@ -1,59 +1,192 @@
-.stats {
-  margin-top: 16px;
-}
+/* Course dashboard extensions; page grid, header, stats strip, and table shell come from DashboardPanels.module.css */
 
-.list {
-  margin-top: 14px;
-}
-
-.row {
-  transition: border-color 0.15s ease;
-}
-
-.row:hover {
-  border-color: var(--primary);
-}
-
-.rowLink {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-.studentProgress {
-  display: flex;
+.assignmentIndex {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-}
-
-.studentBar {
-  width: 120px;
-  margin-top: 0;
-}
-
-.rosterRow {
-  display: flex;
-  justify-content: space-between;
-  padding: 6px 0;
-  font-size: 13px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
-.rosterValue {
+.assignmentMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.assignmentTitle {
+  font-size: 14px;
   font-weight: 500;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.studentRow {
+  grid-template-columns: minmax(0, 1fr) 144px 124px 112px;
+}
+
+.teacherRow {
+  grid-template-columns: minmax(0, 1fr) 132px 116px;
+}
+
+.taRow {
+  grid-template-columns: minmax(0, 1fr) 128px 20px;
+}
+
+.rowChevron {
+  display: inline-flex;
+  justify-content: flex-end;
+  color: var(--text-muted);
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+a:hover .rowChevron {
   color: var(--text);
 }
 
-.panelStack {
+/* Student course progress rail card */
+.progressStat {
   display: flex;
-  flex-direction: column;
-  gap: 20px;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.progressFigure {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.progressTotal {
+  font-size: 16px;
+  color: var(--text-muted);
+}
+
+.progressLabel {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.progressBar {
+  height: 6px;
+  margin-top: 12px;
+  background: var(--inset);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+}
+
+.progressMeta {
+  margin-top: 8px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.progressDivider {
+  height: 1px;
+  margin: 16px 0 12px;
+  background: var(--border);
+}
+
+.nextLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text);
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nextLink:hover {
+  color: var(--accent);
+}
+
+.nextLinkLabel {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.nextLinkTitle {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.emptyAction {
+  margin-top: 12px;
+}
+
+@media (max-width: 780px) {
+  .studentRow {
+    grid-template-columns: minmax(0, 1fr) 112px;
+    grid-template-areas:
+      "main due"
+      "progress status";
+  }
+
+  .studentMain {
+    grid-area: main;
+  }
+
+  .studentProgressCol {
+    grid-area: progress;
+  }
+
+  .studentStatusCol {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .studentDueCol {
+    grid-area: due;
+  }
+
+  .taRow {
+    grid-template-columns: minmax(0, 1fr) 104px;
+  }
+
+  .rowChevron {
+    display: none;
+  }
 }
 
 @media (max-width: 700px) {
-  .studentProgress {
-    width: 100%;
-    justify-content: space-between;
+  .teacherRow {
+    grid-template-columns: minmax(0, 1fr) 96px;
+    grid-template-areas:
+      "main due"
+      "status status";
+  }
+
+  .taRow {
+    grid-template-columns: minmax(0, 1fr) 104px;
+    grid-template-areas: none;
+  }
+
+  .taRow > * {
+    grid-area: auto;
   }
 }

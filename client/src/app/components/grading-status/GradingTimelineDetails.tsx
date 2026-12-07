@@ -129,7 +129,7 @@ export function GradingTimelineDetails({
               onClick={onRegrade}
               disabled={isRegrading}
             >
-              {isRegrading ? 'Re-queuing...' : 'Re-run grading'}
+              {isRegrading ? 'Re-queuing…' : 'Re-run grading'}
             </button>
           )}
         </div>

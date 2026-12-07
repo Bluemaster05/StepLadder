@@ -200,7 +200,7 @@ export function toStepRunSummaries(runs: GradingRunListItemDto[]): StepRunSummar
 }
 
 export function formatStepNumber(order: number): string {
-  return String(order).padStart(2, '0');
+  return String(order);
 }
 
 /** "Written response", "Code upload", "File upload" or "No submission". */

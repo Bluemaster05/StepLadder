@@ -139,7 +139,6 @@
   padding: 20px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
   border-radius: 12px;
 }
 

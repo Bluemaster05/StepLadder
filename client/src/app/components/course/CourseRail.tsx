@@ -1,12 +1,10 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { DashboardCalendar } from '../dashboard/DashboardCalendar';
 import { DashboardLadder, type LadderEntry } from '../dashboard/DashboardLadder';
-import { DAY_MS, startOfDay } from '../dashboard/types';
+import { DAY_MS, formatTime, startOfDay } from '../dashboard/types';
 import type { BaseAssignmentItem, StudentAssignmentItem } from './types';
-import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
 
@@ -40,6 +38,41 @@ export function toLadderEntries(
     .slice(0, LADDER_LIMIT);
 }
 
+export function formatDueCell(
+  dueDate: string | null,
+  todayStart: number | null
+): { dateLabel: string; timeLabel: string; isToday: boolean } | null {
+  if (!dueDate) return null;
+  const due = new Date(dueDate);
+  if (Number.isNaN(due.getTime())) return null;
+  const isToday = todayStart !== null && startOfDay(due) === todayStart;
+  return {
+    dateLabel: isToday
+      ? 'Today'
+      : due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    timeLabel: formatTime(due),
+    isToday,
+  };
+}
+
+export function CourseChevronIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+  );
+}
+
 export interface CourseScheduleProps {
   today: Date | null;
   loading: boolean;
@@ -65,105 +98,60 @@ export function CourseSchedule({ today, loading, assignments, ladder }: CourseSc
   );
 }
 
-export interface StaffCoursePanelsProps {
-  enrolledCount: number;
-  taCount: number;
-  needsGradingCount: number;
-  rosterHref: string;
-  rosterLabel: string;
-  graderHref: string;
-}
-
-export function StaffCoursePanels({
-  enrolledCount,
-  taCount,
-  needsGradingCount,
-  rosterHref,
-  rosterLabel,
-  graderHref,
-}: StaffCoursePanelsProps) {
-  return (
-    <>
-      <section className={assignmentStyles.panel} aria-label="Roster">
-        <div className={assignmentStyles.panelHead}>
-          <h2 className={assignmentStyles.panelTitle}>Roster</h2>
-        </div>
-        <p className={styles.rosterRow}>
-          Enrolled students <span className={styles.rosterValue}>{enrolledCount}</span>
-        </p>
-        <p className={styles.rosterRow}>
-          TAs assigned <span className={styles.rosterValue}>{taCount}</span>
-        </p>
-        <Link href={rosterHref} className={assignmentStyles.panelLink}>
-          {rosterLabel} →
-        </Link>
-      </section>
-
-      <section className={assignmentStyles.panel} aria-label="Grading">
-        <div className={assignmentStyles.panelHead}>
-          <h2 className={assignmentStyles.panelTitle}>Grading</h2>
-        </div>
-        <Link href={graderHref} className={assignmentStyles.primaryLink} aria-label="View steps needing grading">
-          Open grader
-          {needsGradingCount > 0 && <span className={assignmentStyles.primaryCount}>{needsGradingCount}</span>}
-        </Link>
-        <p className={assignmentStyles.panelNote}>
-          {needsGradingCount === 0
-            ? 'Nothing needs grading right now.'
-            : `${needsGradingCount} ${needsGradingCount === 1 ? 'submission needs' : 'submissions need'} grading.`}
-        </p>
-      </section>
-    </>
-  );
-}
-
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
-export function StudentCourseProgressPanel({ assignments }: { assignments: StudentAssignmentItem[] }) {
+export interface StudentCourseProgressPanelProps {
+  assignments: StudentAssignmentItem[];
+  assignmentHref: (assignmentId: number) => string;
+}
+
+export function StudentCourseProgressPanel({
+  assignments,
+  assignmentHref,
+}: StudentCourseProgressPanelProps) {
   const completed = assignments.filter((assignment) => assignment.progressPercent === 100).length;
+  const remaining = assignments.length - completed;
   const percent = assignments.length > 0 ? Math.round((completed / assignments.length) * 100) : 0;
   const next = assignments.find((assignment) => assignment.progressPercent < 100 && !assignment.isUpcoming);
 
   return (
-    <section className={assignmentStyles.panel} aria-label="Your progress">
-      <div className={assignmentStyles.panelHead}>
-        <h2 className={assignmentStyles.panelTitle}>Your progress</h2>
-      </div>
-      <p className={assignmentStyles.bigStat}>
-        <span className={assignmentStyles.bigNumber}>
-          {completed} of {assignments.length}
+    <section className={panelStyles.railCard} aria-label="Course progress">
+      <h2 className={panelStyles.railTitle}>Course progress</h2>
+      <p className={styles.progressStat}>
+        <span className={styles.progressFigure}>
+          {completed}
+          <span className={styles.progressTotal}>/{assignments.length}</span>
         </span>
-        <span className={assignmentStyles.bigLabel}>assignments complete</span>
+        <span className={styles.progressLabel}>complete</span>
       </p>
       <div
-        className={assignmentStyles.progressBar}
+        className={styles.progressBar}
         role="progressbar"
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
       >
-        <span className={assignmentStyles.progressDone} style={{ width: `${percent}%` }} />
+        <span className={styles.progressFill} style={{ width: `${percent}%` }} />
       </div>
-      <p className={assignmentStyles.panelNote}>
-        {percent}% complete · {plural(assignments.length - completed, 'assignment')} remaining
+      <p className={styles.progressMeta}>
+        {percent}% · {plural(remaining, 'assignment')} remaining
       </p>
       {next && (
         <>
-          <div className={assignmentStyles.divider} />
-          <p className={assignmentStyles.continueLabel}>Next up</p>
-          <p className={assignmentStyles.continueTitle}>{next.title}</p>
+          <div className={styles.progressDivider} />
+          <Link href={assignmentHref(next.id)} className={styles.nextLink}>
+            <span>
+              <span className={styles.nextLinkLabel}>Up next</span>
+              <span className={styles.nextLinkTitle}>{next.title}</span>
+            </span>
+            <span className={styles.rowChevron}>
+              <CourseChevronIcon />
+            </span>
+          </Link>
         </>
       )}
     </section>
-  );
-}
-
-export function StatIcon({ children }: { children: ReactNode }) {
-  return (
-    <svg className={panelStyles.statIcon} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      {children}
-    </svg>
   );
 }
