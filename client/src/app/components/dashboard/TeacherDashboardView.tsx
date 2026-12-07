@@ -20,11 +20,19 @@ import styles from "./DashboardPanels.module.css";
 const LADDER_LIMIT = 4;
 const COURSES_HREF = "/teacher/courses";
 const GRADE_CONFIGS_HREF = "/teacher/grader-configs";
+const GRADING_RUNS_HREF = "/teacher/grading-runs";
+const STUDENTS_HREF = "/teacher/students";
 
 const RUN_STATUS_LABEL: Record<GradingRunGroup["status"], string> = {
   running: "Running",
   completed: "Completed",
   "needs-retry": "Needs retry",
+};
+
+const RUN_STATUS_DOT: Record<GradingRunGroup["status"], string> = {
+  running: styles.statusDotRunning,
+  completed: styles.statusDotOk,
+  "needs-retry": styles.statusDotError,
 };
 
 export interface TeacherDashboardViewProps {
@@ -59,6 +67,24 @@ function reviewSentence(count: number | null): string {
   if (count === null) return "Courses, deadlines, and grading queues";
   if (count === 0) return "All submissions reviewed";
   return `${plural(count, "submission")} waiting for review`;
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+  );
 }
 
 export function TeacherDashboardView({
@@ -99,44 +125,77 @@ export function TeacherDashboardView({
           })
           .slice(0, LADDER_LIMIT);
 
-  const studentsHref = "/teacher/students";
+  const totalRuns = stats.runs ?? 0;
+  const completedRuns = Math.max(0, totalRuns - stats.running - stats.failed);
+  const runSegments =
+    totalRuns > 0
+      ? [
+          { key: "completed", label: "Completed", value: completedRuns, className: styles.runsSegDone, dotClass: styles.statusDotOk },
+          { key: "running", label: "Running", value: stats.running, className: styles.runsSegRunning, dotClass: styles.statusDotRunning },
+          { key: "failed", label: "Needs retry", value: stats.failed, className: styles.runsSegFailed, dotClass: styles.statusDotError },
+        ]
+      : [];
 
   return (
     <div className={styles.page}>
       <div className={styles.mainColumn}>
-        <section className={`${styles.welcome} ${styles.welcomeCompact}`}>
-          <p className={styles.welcomeDate}>
-            {today?.toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </p>
-          <h1 className={styles.welcomeTitle}>Teaching overview</h1>
-          <p className={styles.welcomeNote}>{reviewSentence(stats.needsGrading)}</p>
-        </section>
+        <header className={styles.pageHeader}>
+          <div className={styles.pageHeaderText}>
+            <p className={styles.welcomeDate}>
+              {today?.toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </p>
+            <h1 className={styles.welcomeTitle}>Teaching overview</h1>
+            <p className={styles.welcomeNote}>{reviewSentence(stats.needsGrading)}</p>
+          </div>
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={graderHref ? styles.secondaryButton : styles.primaryButton}
+              onClick={onAddCourse}
+              title="Add a new course"
+            >
+              Create course
+            </button>
+            {graderHref && (
+              <Link href={graderHref} className={styles.primaryButton}>
+                Open grader
+                <ArrowUpRightIcon size={14} />
+              </Link>
+            )}
+          </div>
+        </header>
 
         <section className={styles.stats} aria-label="Summary">
-          <div className={styles.statCard}>
+          <Link href={STUDENTS_HREF} className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Enrolled students</span>
+              <span className={styles.statCardArrow}>
+                <ArrowUpRightIcon size={14} />
+              </span>
             </div>
             <p className={styles.statValue}>{stats.students ?? "—"}</p>
-            <Link href={studentsHref} className={styles.statLink}>
-              View students
-            </Link>
-          </div>
+            <p className={styles.statSub}>
+              {courses.length > 0 ? `Across ${plural(courses.length, "course")}` : "No courses yet"}
+            </p>
+          </Link>
 
-          <div className={styles.statCard}>
+          <Link href={graderHref ?? COURSES_HREF} className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Requires grading</span>
+              <span className={styles.statCardArrow}>
+                <ArrowUpRightIcon size={14} />
+              </span>
             </div>
             <p className={`${styles.statValue} ${styles.statValueAccent}`}>{stats.needsGrading ?? "—"}</p>
-            <Link href={graderHref ?? COURSES_HREF} className={styles.statLink}>
-              {graderHref ? "Open grader" : "View assignments"}
-            </Link>
-          </div>
+            <p className={styles.statSub}>
+              {stats.needsGrading === 0 ? "All caught up" : "Waiting across courses"}
+            </p>
+          </Link>
 
           <div className={styles.statCard}>
             <div className={styles.statTop}>
@@ -146,24 +205,24 @@ export function TeacherDashboardView({
             <p className={styles.statSub}>{plural(stats.deadlinesToday, "deadline")} today</p>
           </div>
 
-          <div className={styles.statCard}>
+          <Link href={GRADING_RUNS_HREF} className={styles.statCard}>
             <div className={styles.statTop}>
-              <span>Grading runs</span>
+              <span>Grading runs (7d)</span>
+              <span className={styles.statCardArrow}>
+                <ArrowUpRightIcon size={14} />
+              </span>
             </div>
             <p className={styles.statValue}>{stats.runs ?? "—"}</p>
             <p className={styles.statSub}>
               {stats.running} running · {stats.failed} {stats.failed === 1 ? "needs" : "need"} retry
             </p>
-          </div>
+          </Link>
         </section>
 
         <section aria-label="My courses">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>My courses</h2>
             {courses.length > 0 && <span className={styles.sectionCount}>{courses.length} teaching</span>}
-            <button type="button" className={styles.createCourse} onClick={onAddCourse} title="Add a new course">
-              + Create course
-            </button>
           </div>
           {courses.length === 0 ? (
             <p className={styles.emptyCard}>{loading ? "Loading courses…" : "No courses yet"}</p>
@@ -213,11 +272,16 @@ export function TeacherDashboardView({
               <div className={`${styles.row} ${styles.rowHead}`}>
                 <span>Assignment</span>
                 <span className={styles.statusColumn}>Submissions</span>
-                <span>Due</span>
+                <span className={styles.dueCell}>Due</span>
               </div>
               {upcoming.slice(0, TEACHER_UPCOMING_LIMIT).map((assignment) => {
                 const due = assignment.dueDate ? new Date(assignment.dueDate) : null;
                 const dueToday = due !== null && startOfDay(due) === todayStart;
+                const total = assignment.totalStudents ?? 0;
+                const pct =
+                  assignment.submitted !== null && total > 0
+                    ? Math.min(100, Math.round((assignment.submitted / total) * 100))
+                    : 0;
                 return (
                   <Link key={assignment.id} href={assignmentHref(assignment)} className={styles.row}>
                     <span className={styles.rowMain}>
@@ -226,15 +290,22 @@ export function TeacherDashboardView({
                     </span>
                     <span className={styles.statusColumn}>
                       {assignment.submitted !== null && (
-                        <>
-                          <span className={styles.dueDate}>
-                            {assignment.submitted} / {assignment.totalStudents}
+                        <span className={styles.subProgress}>
+                          <span className={styles.subProgressRow}>
+                            <span className={styles.dueDate}>
+                              {assignment.submitted} / {total}
+                            </span>
+                            <span className={styles.rowSub}>submitted</span>
                           </span>
-                          <span className={styles.rowSub}>submitted</span>
-                        </>
+                          {total > 0 && (
+                            <span className={styles.miniTrack} aria-hidden="true">
+                              <span className={styles.miniFill} style={{ width: `${pct}%` }} />
+                            </span>
+                          )}
+                        </span>
                       )}
                     </span>
-                    <span>
+                    <span className={styles.dueCell}>
                       {due ? (
                         <>
                           <span className={dueToday ? styles.dueToday : styles.dueDate}>
@@ -258,54 +329,93 @@ export function TeacherDashboardView({
         <section aria-label="Grading runs">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>Grading runs</h2>
-            <Link href="/teacher/grading-runs" className={styles.textLink}>
+            <Link href={GRADING_RUNS_HREF} className={styles.textLink}>
               View all runs →
             </Link>
           </div>
-          {gradingRuns.length === 0 ? (
+          {gradingRuns.length === 0 && totalRuns === 0 ? (
             <p className={styles.emptyCard}>{loading ? "Loading grading runs…" : "No grading runs yet"}</p>
           ) : (
             <div className={styles.table}>
-              <div className={`${styles.row} ${styles.runsRow} ${styles.rowHead}`}>
-                <span>Assignment</span>
-                <span className={styles.statusColumn}>Status</span>
-                <span>Progress</span>
-              </div>
-              {gradingRuns.map((group) => (
-                <Link
-                  key={group.assignmentId}
-                  href={`/teacher/courses/${group.courseId}/assignments/${group.assignmentId}/grading-runs`}
-                  className={`${styles.row} ${styles.runsRow}`}
-                >
-                  <span className={styles.rowMain}>
-                    <span className={styles.rowTitle}>{group.title}</span>
-                    <span className={styles.rowSub}>{group.courseTitle}</span>
-                  </span>
-                  <span className={styles.statusColumn}>
-                    <span className={styles.badge}>{RUN_STATUS_LABEL[group.status]}</span>
-                  </span>
-                  <span>
-                    <span className={styles.dueDate}>
-                      {group.graded} / {group.total} graded
-                    </span>
-                    {group.status === "running" && (
-                      <span
-                        className={styles.progressTrack}
-                        role="progressbar"
-                        aria-valuenow={Math.round((group.graded / group.total) * 100)}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                      >
+              {totalRuns > 0 && (
+                <div className={styles.runsSummary}>
+                  <div
+                    className={styles.runsBar}
+                    role="img"
+                    aria-label={runSegments.map((seg) => `${seg.value} ${seg.label.toLowerCase()}`).join(", ")}
+                  >
+                    {runSegments
+                      .filter((seg) => seg.value > 0)
+                      .map((seg) => (
                         <span
-                          className={styles.progressFill}
-                          style={{ width: `${(group.graded / group.total) * 100}%` }}
+                          key={seg.key}
+                          className={`${styles.runsSeg} ${seg.className}`}
+                          style={{ width: `${(seg.value / totalRuns) * 100}%` }}
                         />
+                      ))}
+                  </div>
+                  <div className={styles.runsLegend}>
+                    {runSegments.map((seg) => (
+                      <span key={seg.key} className={styles.runsLegendItem}>
+                        <i className={`${styles.statusDot} ${seg.dotClass}`} aria-hidden="true" />
+                        {seg.label} <strong>{seg.value}</strong>
                       </span>
-                    )}
-                    <span className={styles.rowSub}>{group.detail}</span>
-                  </span>
-                </Link>
-              ))}
+                    ))}
+                    <span className={styles.runsLegendPeriod}>Last 7 days</span>
+                  </div>
+                </div>
+              )}
+
+              {gradingRuns.length > 0 && (
+                <>
+                  <div className={`${styles.row} ${styles.runsRow} ${styles.rowHead}`}>
+                    <span>Assignment</span>
+                    <span className={styles.statusColumn}>Status</span>
+                    <span>Progress</span>
+                  </div>
+                  {gradingRuns.map((group) => {
+                    const runPct = group.total > 0 ? Math.min(100, Math.round((group.graded / group.total) * 100)) : 0;
+                    return (
+                      <Link
+                        key={group.assignmentId}
+                        href={`/teacher/courses/${group.courseId}/assignments/${group.assignmentId}/grading-runs`}
+                        className={`${styles.row} ${styles.runsRow}`}
+                      >
+                        <span className={styles.rowMain}>
+                          <span className={styles.rowTitle}>{group.title}</span>
+                          <span className={styles.rowSub}>{group.courseTitle}</span>
+                        </span>
+                        <span className={styles.statusColumn}>
+                          <span className={styles.statusInline}>
+                            <i className={`${styles.statusDot} ${RUN_STATUS_DOT[group.status]}`} aria-hidden="true" />
+                            {RUN_STATUS_LABEL[group.status]}
+                          </span>
+                        </span>
+                        <span className={styles.subProgress}>
+                          <span className={styles.subProgressRow}>
+                            <span className={styles.dueDate}>
+                              {group.graded} / {group.total}
+                            </span>
+                            <span className={styles.rowSub}>graded</span>
+                          </span>
+                          {group.status === "running" && (
+                            <span
+                              className={styles.progressTrack}
+                              role="progressbar"
+                              aria-valuenow={runPct}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                            >
+                              <span className={styles.progressFill} style={{ width: `${runPct}%` }} />
+                            </span>
+                          )}
+                          <span className={styles.rowSub}>{group.detail}</span>
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </>
+              )}
             </div>
           )}
         </section>
@@ -342,8 +452,8 @@ export function TeacherDashboardView({
                 <span className={styles.ladderTitle}>{config.name}</span>
                 <span className={styles.rowSub}>{config.detail}</span>
               </span>
-              <span className={styles.configChevron} aria-hidden="true">
-                ›
+              <span className={styles.configChevron}>
+                <ChevronRightIcon />
               </span>
             </Link>
           ))}

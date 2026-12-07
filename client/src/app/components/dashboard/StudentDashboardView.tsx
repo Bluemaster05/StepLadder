@@ -31,6 +31,10 @@ function assignmentHref(item: { courseRole: string; courseId: number }, assignme
   return `/${item.courseRole}/courses/${item.courseId}/assignments/${assignmentId}`;
 }
 
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 export function StudentDashboardView({
   userName: _userName,
   today,
@@ -48,6 +52,8 @@ export function StudentDashboardView({
     startOfDay(new Date(assignment.dueDate)) < todayStart;
 
   const nextAssignment = assignments.find((assignment) => !isOverdue(assignment)) ?? assignments[0];
+  const nextDue = nextAssignment?.dueDate ? new Date(nextAssignment.dueDate) : null;
+  const nextDueToday = nextDue !== null && startOfDay(nextDue) === todayStart;
 
   const ladder: LadderEntry[] =
     todayStart === null
@@ -75,27 +81,58 @@ export function StudentDashboardView({
   return (
     <div className={styles.page}>
       <div className={styles.mainColumn}>
-        <section className={styles.welcome}>
-          <p className={styles.welcomeDate}>
-            {today?.toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </p>
-          <h1 className={styles.welcomeTitle}>Overview</h1>
-          {nextAssignment ? (
+        <header className={styles.pageHeader}>
+          <div className={styles.pageHeaderText}>
+            <p className={styles.welcomeDate}>
+              {today?.toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </p>
+            <h1 className={styles.welcomeTitle}>Overview</h1>
+            <p className={styles.welcomeNote}>
+              {loading
+                ? "Loading your courses and assignments…"
+                : assignments.length > 0
+                  ? `${plural(courses.length, "course")} · ${plural(assignments.length, "open assignment")}`
+                  : courses.length > 0
+                    ? `${plural(courses.length, "course")} · All assignments caught up`
+                    : "No courses enrolled yet"}
+            </p>
+          </div>
+        </header>
+
+        {nextAssignment && (
+          <section className={styles.nextStepCard} aria-label="Up next">
+            <div className={styles.nextStepCopy}>
+              <div className={styles.nextStepMeta}>
+                <span>Up next</span>
+                <span>·</span>
+                <span>{nextAssignment.courseTitle}</span>
+                {isOverdue(nextAssignment) && <span className={styles.overdueBadge}>Overdue</span>}
+              </div>
+              <h2 className={styles.nextStepTitle}>{nextAssignment.title}</h2>
+              <p className={styles.nextStepDue}>
+                {nextDue
+                  ? `Due ${
+                      nextDueToday
+                        ? "today"
+                        : nextDue.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                    } at ${formatTime(nextDue)}`
+                  : "No due date"}
+              </p>
+            </div>
             <Link
               href={assignmentHref(nextAssignment, nextAssignment.id)}
-              className={styles.welcomeLink}
+              className={styles.primaryButton}
             >
-              Continue {nextAssignment.title} →
+              {nextAssignment.status === "in-progress" ? "Continue assignment" : "Open assignment"}
+              <ArrowUpRightIcon size={14} />
             </Link>
-          ) : (
-            <p className={styles.welcomeNote}>No open assignments right now</p>
-          )}
-        </section>
+          </section>
+        )}
 
         <section aria-label="My courses">
           <div className={styles.sectionHead}>
@@ -152,11 +189,12 @@ export function StudentDashboardView({
               <div className={`${styles.row} ${styles.rowHead}`}>
                 <span>Assignment</span>
                 <span className={styles.statusColumn}>Status</span>
-                <span>Due</span>
+                <span className={styles.dueCell}>Due</span>
               </div>
               {assignments.slice(0, UPCOMING_LIMIT).map((assignment) => {
                 const due = assignment.dueDate ? new Date(assignment.dueDate) : null;
                 const dueToday = due !== null && startOfDay(due) === todayStart;
+                const overdue = isOverdue(assignment);
                 return (
                   <Link
                     key={assignment.id}
@@ -168,15 +206,21 @@ export function StudentDashboardView({
                       <span className={styles.rowSub}>{assignment.courseTitle}</span>
                     </span>
                     <span className={styles.statusColumn}>
-                      {isOverdue(assignment) ? (
+                      {overdue ? (
                         <span className={styles.overdueBadge}>Overdue</span>
+                      ) : assignment.status === "in-progress" ? (
+                        <span className={styles.statusInline}>
+                          <i className={`${styles.statusDot} ${styles.statusDotActive}`} aria-hidden="true" />
+                          In progress
+                        </span>
                       ) : assignment.status ? (
-                        <span className={styles.badge}>
-                          {assignment.status === "in-progress" ? "In progress" : "Not started"}
+                        <span className={`${styles.statusInline} ${styles.statusInlineMuted}`}>
+                          <i className={styles.statusDot} aria-hidden="true" />
+                          Not started
                         </span>
                       ) : null}
                     </span>
-                    <span>
+                    <span className={styles.dueCell}>
                       {due ? (
                         <>
                           <span className={dueToday ? styles.dueToday : styles.dueDate}>

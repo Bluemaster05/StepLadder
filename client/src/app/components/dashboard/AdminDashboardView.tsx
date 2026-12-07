@@ -70,14 +70,26 @@ function formatCapped(value: CappedCount): string {
   return value.hasMore ? `${value.count}+` : String(value.count);
 }
 
-function statusSentence(health: GradingHealthDto | null, summary: GradingRunsSummaryDto | null): string {
-  if (health && health.workersOnline === null) return "Grading queue cannot be reached";
-  if (health && health.workersOnline === 0) return "No grading workers online · autograding paused";
-  if (summary && summary.counts.error > 0) {
-    return `${plural(summary.counts.error, "grading run")} failed in the last 7 days`;
+function statusState(
+  health: GradingHealthDto | null,
+  summary: GradingRunsSummaryDto | null
+): { label: string; dotClass: string } {
+  if (health && health.workersOnline === null) {
+    return { label: "Grading queue cannot be reached", dotClass: styles.statusDotError };
   }
-  if (health || summary) return "Workers and grading queue operating normally";
-  return "Users, grading workers, logs, and scheduled jobs";
+  if (health && health.workersOnline === 0) {
+    return { label: "No grading workers online · autograding paused", dotClass: styles.statusDotError };
+  }
+  if (summary && summary.counts.error > 0) {
+    return {
+      label: `${plural(summary.counts.error, "grading run")} failed in the last 7 days`,
+      dotClass: styles.statusDotError,
+    };
+  }
+  if (health || summary) {
+    return { label: "Workers and grading queue operating normally", dotClass: styles.statusDotOk };
+  }
+  return { label: "Users, grading workers, logs, and scheduled jobs", dotClass: "" };
 }
 
 function percent(part: number, whole: number): number {
@@ -104,6 +116,7 @@ export function AdminDashboardView({
   const counts = summary?.counts;
   const failureRate = counts && counts.total > 0 ? Math.round(percent(counts.error, counts.total)) : null;
   const dash = loading ? "…" : "—";
+  const status = statusState(health, summary);
 
   const bar = counts
     ? [
@@ -117,18 +130,31 @@ export function AdminDashboardView({
   return (
     <div className={styles.page}>
       <div className={styles.mainColumn}>
-        <section className={`${styles.welcome} ${styles.welcomeCompact}`}>
-          <p className={styles.welcomeDate}>
-            {today?.toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </p>
-          <h1 className={styles.welcomeTitle}>Platform overview</h1>
-          <p className={styles.welcomeNote}>{statusSentence(health, summary)}</p>
-        </section>
+        <header className={styles.pageHeader}>
+          <div className={styles.pageHeaderText}>
+            <p className={styles.welcomeDate}>
+              {today?.toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </p>
+            <h1 className={styles.welcomeTitle}>Platform overview</h1>
+            <p className={styles.welcomeNote}>
+              {status.dotClass && <i className={`${styles.statusDot} ${status.dotClass}`} aria-hidden="true" />}
+              {status.label}
+            </p>
+          </div>
+          <div className={styles.headerActions}>
+            <Link href={USERS_HREF} className={styles.secondaryButton}>
+              Manage users
+            </Link>
+            <Link href={LOGS_HREF} className={styles.secondaryButton}>
+              View logs
+            </Link>
+          </div>
+        </header>
 
         <section className={styles.stats} aria-label="Summary">
           <div className={styles.statCard}>
@@ -207,13 +233,15 @@ export function AdminDashboardView({
                   role="img"
                   aria-label={bar.map((part) => `${part.value} ${part.label.toLowerCase()}`).join(", ")}
                 >
-                  {bar.map((part) => (
-                    <span
-                      key={part.key}
-                      className={`${adminStyles.segment} ${part.className}`}
-                      style={{ width: `${percent(part.value, counts.total)}%` }}
-                    />
-                  ))}
+                  {bar
+                    .filter((part) => part.value > 0)
+                    .map((part) => (
+                      <span
+                        key={part.key}
+                        className={`${adminStyles.segment} ${part.className}`}
+                        style={{ width: `${percent(part.value, counts.total)}%` }}
+                      />
+                    ))}
                 </div>
               )}
               <div className={adminStyles.legend}>
@@ -307,7 +335,9 @@ export function AdminDashboardView({
                       {log.context ? ` · ${log.context}` : ""}
                     </span>
                   </span>
-                  <span className={styles.rowSub}>{today ? formatRelativeTime(log.createdAt, nowMs) : ""}</span>
+                  <span className={`${styles.rowSub} ${styles.dueCell}`}>
+                    {today ? formatRelativeTime(log.createdAt, nowMs) : ""}
+                  </span>
                 </div>
               ))}
             </div>
@@ -392,8 +422,20 @@ export function AdminDashboardView({
                 <span className={adminStyles.railRowTitle}>{link.title}</span>
                 <span className={styles.rowSub}>{link.detail}</span>
               </span>
-              <span className={styles.configChevron} aria-hidden="true">
-                ›
+              <span className={styles.configChevron}>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
               </span>
             </Link>
           ))}

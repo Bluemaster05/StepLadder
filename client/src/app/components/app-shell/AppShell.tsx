@@ -21,12 +21,12 @@ function NavGlyph({ children }: { children: ReactNode }) {
   return (
     <span className={styles.navIcon}>
       <svg
-        width="20"
-        height="20"
+        width="16"
+        height="16"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="2"
+        strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
@@ -66,9 +66,9 @@ export function AppShell({
   const initials =
     `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() ||
     user.name.charAt(0).toUpperCase();
-  const accountLabel = `${user.roles
+  const accountLabel = user.roles
     .map((role) => (role === "platform_admin" ? "Admin" : role.charAt(0).toUpperCase() + role.slice(1)))
-    .join(", ")} account`;
+    .join(", ");
 
   // Active role detection from path or user profile
   const roleFromPath = pathname.startsWith("/teacher")
@@ -103,8 +103,8 @@ export function AppShell({
   const gradingRunsHref = isTeacherUser
     ? "/teacher/grading-runs"
     : userCourses.some((c) => c.role === "ta")
-    ? "/ta/grading-runs"
-    : null;
+      ? "/ta/grading-runs"
+      : null;
   // A submission's page shows its runs, so it sits under grading runs
   const submissionIdMatch = pathname.match(/^\/(?:teacher|ta)\/submissions\/(\d+)/);
   const isGradingRuns = pathname.includes("/grading-runs") || submissionIdMatch !== null;
@@ -142,8 +142,9 @@ export function AppShell({
     : null;
 
   const isStaffAssignmentPage = /^\/(teacher|ta)\/courses\/\d+\/assignments\/\d+$/.test(pathname);
-  const showWorkspacePill = isDashboard && pathname.startsWith("/teacher");
+  const showWorkspaceMeta = isDashboard && pathname.startsWith("/teacher");
   const teachingTerm = latestTeachingTerm(userCourses);
+  const hasAdminNav = Boolean(logsHref || usersHref || jobsHref);
 
   return (
     <div className={styles.shellWrapper}>
@@ -157,14 +158,15 @@ export function AppShell({
             aria-label="Toggle navigation menu"
           >
             <svg
-              width="24"
-              height="24"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
+              aria-hidden="true"
             >
               <line x1="3" y1="12" x2="21" y2="12" />
               <line x1="3" y1="6" x2="21" y2="6" />
@@ -176,11 +178,10 @@ export function AppShell({
             <Wordmark />
           </Link>
 
-          {/* Breadcrumb Navigation per Section 5 */}
           <nav aria-label="breadcrumb" className={styles.breadcrumb}>
             {isDashboard ? (
               <>
-                <span className={styles.breadcrumbLink}>My workspace</span>
+                <span className={styles.breadcrumbLink}>Workspace</span>
                 <span className={styles.breadcrumbSeparator}>/</span>
                 <span className={styles.breadcrumbCurrent}>Overview</span>
               </>
@@ -227,7 +228,7 @@ export function AppShell({
                       {currentAssignmentInfo?.title ?? "Assignment"}
                     </Link>
                     <span className={styles.breadcrumbSeparator}>/</span>
-                    <span className={styles.breadcrumbCurrent}>Progress Overview</span>
+                    <span className={styles.breadcrumbCurrent}>Progress overview</span>
                   </>
                 ) : pathname.includes("/grading") ? (
                   <>
@@ -273,7 +274,7 @@ export function AppShell({
                         Students
                       </Link>
                       <span className={styles.breadcrumbSeparator}>/</span>
-                      <span className={styles.breadcrumbCurrent}>Grade Overview</span>
+                      <span className={styles.breadcrumbCurrent}>Grade overview</span>
                     </>
                   ) : (
                     <>
@@ -405,7 +406,7 @@ export function AppShell({
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
@@ -418,8 +419,8 @@ export function AppShell({
             </Link>
           )}
 
-          {showWorkspacePill && (
-            <span className={styles.workspacePill}>
+          {showWorkspaceMeta && (
+            <span className={styles.workspaceMeta}>
               {teachingTerm ? `${teachingTerm} · ` : ""}Teacher workspace
             </span>
           )}
@@ -445,31 +446,19 @@ export function AppShell({
           </Link>
         </div>
         <nav className={styles.navSection} aria-label="Sidebar Navigation">
-          <p className={styles.navLabel}>Your workspace</p>
+          <p className={styles.navLabel}>Workspace</p>
           <Link
             href={dashboardHref}
             onClick={() => setMobileOpen(false)}
-            className={`${styles.navItem} ${isDashboard ? styles.navItemActive : ""
-              }`}
+            className={`${styles.navItem} ${isDashboard ? styles.navItemActive : ""}`}
+            aria-current={isDashboard ? "page" : undefined}
           >
-            <span className={styles.navIcon}>
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="3" width="7" height="9" rx="1" />
-                <rect x="14" y="3" width="7" height="5" rx="1" />
-                <rect x="14" y="12" width="7" height="9" rx="1" />
-                <rect x="3" y="16" width="7" height="5" rx="1" />
-              </svg>
-            </span>
+            <NavGlyph>
+              <rect x="3" y="3" width="7" height="9" rx="1" />
+              <rect x="14" y="3" width="7" height="5" rx="1" />
+              <rect x="14" y="12" width="7" height="9" rx="1" />
+              <rect x="3" y="16" width="7" height="5" rx="1" />
+            </NavGlyph>
             Overview
           </Link>
           {!isAdminOnly && (
@@ -480,22 +469,10 @@ export function AppShell({
                 className={`${styles.navItem} ${styles.navItemButton}`}
                 aria-expanded={coursesExpanded}
               >
-                <span className={styles.navIcon}>
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2z" />
-                    <path d="M22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z" />
-                  </svg>
-                </span>
+                <NavGlyph>
+                  <path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2z" />
+                  <path d="M22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z" />
+                </NavGlyph>
                 <span>My courses</span>
               </button>
               {coursesExpanded && (
@@ -511,8 +488,8 @@ export function AppShell({
                           key={course.id}
                           href={`/${courseRole}/courses/${course.id}`}
                           onClick={() => setMobileOpen(false)}
-                          className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""
-                            }`}
+                          className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""}`}
+                          aria-current={isActive ? "page" : undefined}
                         >
                           <span>{course.title}</span>
                         </Link>
@@ -558,8 +535,8 @@ export function AppShell({
             <Link
               href={gradingRunsHref}
               onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isGradingRuns && !activeAssignmentId ? styles.navItemActive : ""
-                }`}
+              className={`${styles.navItem} ${isGradingRuns && !activeAssignmentId ? styles.navItemActive : ""}`}
+              aria-current={isGradingRuns && !activeAssignmentId ? "page" : undefined}
             >
               <NavGlyph>
                 <circle cx="12" cy="12" r="10" />
@@ -573,6 +550,7 @@ export function AppShell({
               href={graderConfigsHref}
               onClick={() => setMobileOpen(false)}
               className={`${styles.navItem} ${isGraderConfigs ? styles.navItemActive : ""}`}
+              aria-current={isGraderConfigs ? "page" : undefined}
             >
               <NavGlyph>
                 <line x1="4" y1="7" x2="20" y2="7" />
@@ -590,6 +568,7 @@ export function AppShell({
               href={playgroundHref}
               onClick={() => setMobileOpen(false)}
               className={`${styles.navItem} ${isPlayground ? styles.navItemActive : ""}`}
+              aria-current={isPlayground ? "page" : undefined}
             >
               <NavGlyph>
                 <path d="M9 3h6" />
@@ -599,55 +578,61 @@ export function AppShell({
               Playground
             </Link>
           )}
-          {logsHref && (
-            <Link
-              href={logsHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isLogs ? styles.navItemActive : ""}`}
-              aria-current={isLogs ? "page" : undefined}
-            >
-              <NavGlyph>
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <line x1="8" y1="13" x2="16" y2="13" />
-                <line x1="8" y1="17" x2="13" y2="17" />
-              </NavGlyph>
-              Logs
-            </Link>
-          )}
-          {usersHref && (
-            <Link
-              href={usersHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isUsers ? styles.navItemActive : ""}`}
-              aria-current={isUsers ? "page" : undefined}
-            >
-              <NavGlyph>
-                <circle cx="12" cy="12" r="10" />
-                <circle cx="12" cy="10" r="3" />
-                <path d="M6.2 18.4a7 7 0 0 1 11.6 0" />
-              </NavGlyph>
-              Users
-            </Link>
-          )}
-          {jobsHref && (
-            <Link
-              href={jobsHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isJobs ? styles.navItemActive : ""}`}
-              aria-current={isJobs ? "page" : undefined}
-            >
-              <NavGlyph>
-                <circle cx="12" cy="13" r="8" />
-                <polyline points="12 9 12 13 14.5 15.5" />
-                <line x1="9" y1="2" x2="15" y2="2" />
-              </NavGlyph>
-              Jobs
-            </Link>
+
+          {hasAdminNav && (
+            <>
+              <p className={`${styles.navLabel} ${styles.navLabelSection}`}>Platform</p>
+              {logsHref && (
+                <Link
+                  href={logsHref}
+                  onClick={() => setMobileOpen(false)}
+                  className={`${styles.navItem} ${isLogs ? styles.navItemActive : ""}`}
+                  aria-current={isLogs ? "page" : undefined}
+                >
+                  <NavGlyph>
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="8" y1="13" x2="16" y2="13" />
+                    <line x1="8" y1="17" x2="13" y2="17" />
+                  </NavGlyph>
+                  Logs
+                </Link>
+              )}
+              {usersHref && (
+                <Link
+                  href={usersHref}
+                  onClick={() => setMobileOpen(false)}
+                  className={`${styles.navItem} ${isUsers ? styles.navItemActive : ""}`}
+                  aria-current={isUsers ? "page" : undefined}
+                >
+                  <NavGlyph>
+                    <circle cx="12" cy="12" r="10" />
+                    <circle cx="12" cy="10" r="3" />
+                    <path d="M6.2 18.4a7 7 0 0 1 11.6 0" />
+                  </NavGlyph>
+                  Users
+                </Link>
+              )}
+              {jobsHref && (
+                <Link
+                  href={jobsHref}
+                  onClick={() => setMobileOpen(false)}
+                  className={`${styles.navItem} ${isJobs ? styles.navItemActive : ""}`}
+                  aria-current={isJobs ? "page" : undefined}
+                >
+                  <NavGlyph>
+                    <circle cx="12" cy="13" r="8" />
+                    <polyline points="12 9 12 13 14.5 15.5" />
+                    <line x1="9" y1="2" x2="15" y2="2" />
+                  </NavGlyph>
+                  Jobs
+                </Link>
+              )}
+            </>
           )}
         </nav>
 
-        {/* Sidebar Footer per Section 9 */}
+        {/* Sidebar Footer */}
         <div className={styles.sidebarFooter}>
           <div className={styles.themeToggleWrapper}>
             <ThemeToggle segmented />
@@ -687,7 +672,6 @@ export function AppShell({
             aria-expanded={userMenuOpen}
             aria-label={`Account menu for ${user.name}`}
           >
-            {/* Spans, since a button may only hold phrasing content; the flex layout makes them blocks */}
             <span className={styles.avatar} aria-hidden="true">
               {initials}
             </span>
@@ -702,7 +686,7 @@ export function AppShell({
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
