@@ -14,16 +14,18 @@
 
 - ✅ check the behavior of ui of a MULTI (like 20) step assignments for a grader page => add pagignation to view attempts rather than scrolling through attempts
 - ✅ student roster page & grader/progress overview page redesign
+- fix student/ta/teacher dashboard for mobile (check)
+-- > hamburger menu for landing page for (log in, theme change, etc)
+--> next step component cut off
 - if something is marked complete, i want that button to change so that you don't continously click the "mark complete" button wo any UI change
 - the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho
 - adding a minimal animation of stepladder logo on start dashboard page
-- student view: view attempt components make different
+- ✅ student view: view attempt components make different
 - add animation for opening next step
 - submitting step for grading behavior weird (check if still weird)
 - viewing attempts in grading overview - should be most recent at the top (check)
 - the student info popup inside view students page should open top left instead of bottom bc the last students get cut off by screen (check)
 - overdue flag/due in __ days card for users
-- fix student/ta/teacher dashboard for mobile (check)
 - separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable
 - when you click to create new step, i want to exit editing mode if it's on
 - change sidebar grading runs to "all grading runs"
