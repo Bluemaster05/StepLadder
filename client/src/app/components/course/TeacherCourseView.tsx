@@ -4,10 +4,9 @@ import Link from 'next/link';
 import EditIcon from '@mui/icons-material/Edit';
 import { ArrowUpRightIcon } from '../header/icons';
 import { startOfDay } from '../dashboard/types';
-import { StepStatusPill } from '../assignment/StepCard';
-import { formatStepNumber } from '../assignment/types';
-import { CourseSchedule, formatDueCell, StaffCoursePanels, StatIcon, toLadderEntries } from './CourseRail';
+import { CourseSchedule, formatDueCell, toLadderEntries } from './CourseRail';
 import type { CourseHeaderLabels, TeacherAssignmentItem, TeacherCourseStats } from './types';
+import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
 
