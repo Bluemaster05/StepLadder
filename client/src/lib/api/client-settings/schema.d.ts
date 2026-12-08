@@ -2400,20 +2400,20 @@ export interface components {
              */
             title?: string;
             /**
-             * @description The sequence number of the course
+             * @description The sequence number of the course; null clears it
              * @example 465
              */
-            sequence_number?: number;
+            sequence_number?: number | null;
             /**
-             * @description The semester in which the course is offered
-             * @enum {string}
+             * @description The semester in which the course is offered; null clears it
+             * @enum {string|null}
              */
-            semester?: "Summer" | "Fall" | "Winter";
+            semester?: "Summer" | "Fall" | "Winter" | null;
             /**
-             * @description The year in which the course is offered
+             * @description The year in which the course is offered; null clears it
              * @example 2023
              */
-            year?: number;
+            year?: number | null;
         };
         CreateAssignmentDto: {
             /**

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import EditIcon from '@mui/icons-material/Edit';
 import { AssignmentHeader } from '../assignment/AssignmentHeader';
 import { StepStatusPill } from '../assignment/StepCard';
 import { formatStepNumber } from '../assignment/types';
@@ -19,10 +20,9 @@ export interface TeacherCourseViewProps {
   today: Date | null;
   /** The course is archived: hidden from course lists for everyone in it */
   archived: boolean;
-  /** An archive or unarchive request is in flight */
-  archiveBusy: boolean;
   onOpenCreate: () => void;
-  onToggleArchived: () => void;
+  /** Opens the window for editing the course's details and archiving it */
+  onOpenEdit: () => void;
 }
 
 export function TeacherCourseView({
@@ -33,9 +33,8 @@ export function TeacherCourseView({
   loading = false,
   today,
   archived,
-  archiveBusy,
   onOpenCreate,
-  onToggleArchived,
+  onOpenEdit,
 }: TeacherCourseViewProps) {
 
   const published = assignments.filter((assignment) => assignment.visableToStudents);
@@ -62,12 +61,12 @@ export function TeacherCourseView({
                 {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
                 <button
                   type="button"
-                  className={styles.archiveButton}
-                  onClick={onToggleArchived}
-                  disabled={archiveBusy}
-                  title={archived ? 'Put this course back in course lists' : 'Hide this course from course lists'}
+                  className={assignmentStyles.iconButton}
+                  onClick={onOpenEdit}
+                  aria-label="Edit course"
+                  title="Edit course"
                 >
-                  {archived ? 'Unarchive' : 'Archive course'}
+                  <EditIcon sx={{ fontSize: 18 }} />
                 </button>
               </>
             )
@@ -77,7 +76,7 @@ export function TeacherCourseView({
         {archived && (
           <p className={styles.archivedNotice} role="status">
             This course is archived. It is hidden from course lists for you, your TAs and your students, and
-            its assignments and submissions are kept. Unarchive it to bring it back.
+            its assignments and submissions are kept. To bring it back, open Edit course and unarchive it.
           </p>
         )}
 

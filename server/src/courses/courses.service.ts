@@ -9,6 +9,7 @@ import {
   UniqueConstraintViolationException,
   wrap,
 } from '@mikro-orm/postgresql';
+import type { EntityData } from '@mikro-orm/core';
 import { isEmail } from 'class-validator';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { CourseResponseDto } from './dto/course-response.dto';
@@ -341,7 +342,15 @@ export class CoursesService {
     user: JwtPayload,
   ): Promise<CourseResponseDto> {
     const { course, role } = await this.findCourseEntity(id, user);
-    wrap(course).assign(updateCourseDto);
+    // Only the fields that were sent: the DTO also holds the others, as undefined
+    const changes: EntityData<Course> = {};
+    const { title, sequence_number, semester, year } = updateCourseDto;
+    if (title !== undefined) changes.title = title;
+    if (sequence_number !== undefined)
+      changes.sequence_number = sequence_number;
+    if (semester !== undefined) changes.semester = semester;
+    if (year !== undefined) changes.year = year;
+    wrap(course).assign(changes);
     await this.em.flush();
     return this.toDto(course, role);
   }

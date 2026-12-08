@@ -56,6 +56,8 @@ export interface AppShellProps {
   pathname: string;
   user: ShellUser;
   userCourses: ShellCourse[];
+  /** The user has at least one archived course, so the sidebar links to Archived courses */
+  hasArchivedCourses: boolean;
   currentAssignmentInfo: CurrentAssignmentInfo | null;
   onLogout: () => void;
   /** Opens the dialog for changing your own name */
@@ -68,6 +70,7 @@ export function AppShell({
   pathname,
   user,
   userCourses,
+  hasArchivedCourses,
   currentAssignmentInfo,
   onLogout,
   onEditProfile,
@@ -240,6 +243,8 @@ export function AppShell({
   });
 
   const isArchivedCourses = pathname === "/courses/archived";
+  // Archived courses gets a link once there is one, and keeps it while you are on that page
+  const showArchivedLink = hasArchivedCourses || isArchivedCourses;
   const coursesSectionItems: NavEntry[] = [
     ...(courseItems.length > 0
       ? courseItems
@@ -248,7 +253,9 @@ export function AppShell({
           active: false,
           node: <div className={styles.noCoursesItem}>No courses yet</div>,
         }]),
-    {
+  ];
+  if (showArchivedLink) {
+    coursesSectionItems.push({
       key: "archived-courses",
       active: isArchivedCourses,
       node: (
@@ -261,8 +268,8 @@ export function AppShell({
           <span>Archived courses</span>
         </Link>
       ),
-    },
-  ];
+    });
+  }
 
   const gradingItems: NavEntry[] = [];
   if (gradingRunsHref) {

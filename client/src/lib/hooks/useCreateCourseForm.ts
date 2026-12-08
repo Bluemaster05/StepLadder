@@ -2,17 +2,11 @@
 
 import { useState, type SubmitEvent } from 'react';
 import { createCourse, type CreateCourseDto } from '@/lib/api/courses.api';
-import type { CourseFormState } from '@/app/components/course/types';
+import { parseCourseForm, type CourseFormState } from '@/app/components/course/types';
 
 interface UseCreateCourseFormOptions {
   onClose: () => void;
   onCourseCreated?: () => void;
-}
-
-type SemesterType = 'Summer' | 'Fall' | 'Winter';
-
-function isValidSemester(val: string): val is SemesterType {
-  return val === 'Summer' || val === 'Fall' || val === 'Winter';
 }
 
 /**
@@ -36,57 +30,20 @@ export function useCreateCourseForm({
     e.preventDefault();
     setErrorMessage(null);
 
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) {
-      setErrorMessage('Course Title is required.');
+    const { details, error } = parseCourseForm({ title, sequenceNumber, semester, year });
+    if (error !== null) {
+      setErrorMessage(error);
       return;
-    }
-
-    if (trimmedTitle.length > 50) {
-      setErrorMessage('Course Title cannot exceed 50 characters.');
-      return;
-    }
-
-    let parsedSequence: number | undefined;
-    const trimmedSeq = sequenceNumber.trim();
-    if (trimmedSeq !== '') {
-      const parsed = parseInt(trimmedSeq, 10);
-      if (isNaN(parsed) || parsed < 0) {
-        setErrorMessage('Sequence Number must be a non-negative number.');
-        return;
-      }
-      parsedSequence = parsed;
-    }
-
-    let parsedSemester: SemesterType | undefined;
-    const trimmedSem = semester.trim();
-    if (trimmedSem !== '') {
-      if (!isValidSemester(trimmedSem)) {
-        setErrorMessage('Please select a valid semester (Fall, Winter, or Summer).');
-        return;
-      }
-      parsedSemester = trimmedSem;
-    }
-
-    let parsedYear: number | undefined;
-    const trimmedYear = year.trim();
-    if (trimmedYear !== '') {
-      const parsed = parseInt(trimmedYear, 10);
-      if (isNaN(parsed) || parsed < 0) {
-        setErrorMessage('Year must be a non-negative number.');
-        return;
-      }
-      parsedYear = parsed;
     }
 
     setIsSubmitting(true);
 
     try {
       const payload: CreateCourseDto = {
-        title: trimmedTitle,
-        ...(parsedSequence !== undefined && { sequence_number: parsedSequence }),
-        ...(parsedSemester !== undefined && { semester: parsedSemester }),
-        ...(parsedYear !== undefined && { year: parsedYear }),
+        title: details.title,
+        ...(details.sequence_number !== null && { sequence_number: details.sequence_number }),
+        ...(details.semester !== null && { semester: details.semester }),
+        ...(details.year !== null && { year: details.year }),
       };
 
       const res = await createCourse(payload);

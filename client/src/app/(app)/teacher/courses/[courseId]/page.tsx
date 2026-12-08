@@ -6,7 +6,7 @@ import {
   getCourseById,
   getCourses,
   getCourseMembers,
-  setCourseArchived,
+  type CourseResponseDto,
 } from '@/lib/api/courses.api';
 import {
   getAssignments,
@@ -17,6 +17,7 @@ import { getSteps } from '@/lib/api/steps.api';
 import { sortByDueDate } from '@/app/components/dashboard';
 import { useToday } from '@/lib/hooks/useToday';
 import { CreateAssignmentModalContainer } from './CreateAssignmentModalContainer';
+import { EditCourseModalContainer } from './EditCourseModalContainer';
 import {
   TeacherCourseView,
   formatDueDate,
@@ -42,8 +43,9 @@ export default function TeacherCoursePage() {
   });
   const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [archived, setArchived] = useState<boolean>(false);
-  const [archiveBusy, setArchiveBusy] = useState<boolean>(false);
+  // The course as loaded, for the edit window; null until it loads
+  const [courseDetails, setCourseDetails] = useState<CourseResponseDto | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
 
   // Create assignment modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
@@ -60,7 +62,7 @@ export default function TeacherCoursePage() {
 
       if (courseRes.success && courseRes.data) {
         setCourse(toCourseHeaderLabels(courseRes.data));
-        setArchived(Boolean(courseRes.data.archivedAt));
+        setCourseDetails(courseRes.data);
       } else {
         const allCoursesRes = await getCourses().catch(() => ({
           success: false,
@@ -146,29 +148,9 @@ export default function TeacherCoursePage() {
     loadTeacherCourseData();
   }, [loadTeacherCourseData]);
 
-  const handleToggleArchived = async () => {
-    const archive = !archived;
-    if (
-      archive &&
-      !window.confirm(
-        'Archive this course? It will be hidden from course lists for you, your TAs and your students. Nothing is deleted, and you can unarchive it from Archived courses.'
-      )
-    ) {
-      return;
-    }
-    setArchiveBusy(true);
-    try {
-      const res = await setCourseArchived(courseId, archive);
-      if (res.success && res.data) {
-        setArchived(Boolean(res.data.archivedAt));
-        // Refreshes the course list in the sidebar
-        window.dispatchEvent(new Event('courses-updated'));
-      } else {
-        window.alert(res.error?.message ?? 'Could not update the course');
-      }
-    } finally {
-      setArchiveBusy(false);
-    }
+  const handleCourseUpdated = (updated: CourseResponseDto) => {
+    setCourseDetails(updated);
+    setCourse(toCourseHeaderLabels(updated));
   };
 
   return (
@@ -180,10 +162,16 @@ export default function TeacherCoursePage() {
         today={today}
         assignments={assignments}
         loading={loading}
-        archived={archived}
-        archiveBusy={archiveBusy}
+        archived={Boolean(courseDetails?.archivedAt)}
         onOpenCreate={() => setIsCreateModalOpen(true)}
-        onToggleArchived={handleToggleArchived}
+        onOpenEdit={() => setIsEditModalOpen(true)}
+      />
+
+      <EditCourseModalContainer
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        course={courseDetails}
+        onCourseUpdated={handleCourseUpdated}
       />
 
       <CreateAssignmentModalContainer

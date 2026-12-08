@@ -300,3 +300,65 @@
     display: none;
   }
 }
+
+/* Edit course window */
+.modalEyebrow {
+  margin: 0 0 14px;
+  padding-right: 44px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.archiveSection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.archiveHeading {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.archiveText {
+  max-width: 340px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.archiveButton {
+  min-height: 38px;
+  padding: 0 16px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.archiveButton:hover:not(:disabled) {
+  background-color: var(--tint);
+}
+
+.archiveButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

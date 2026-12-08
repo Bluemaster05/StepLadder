@@ -591,6 +591,43 @@ describe('CoursesService', () => {
       expect(course.title).toBe('Renamed');
       expect(em.flush).toHaveBeenCalled();
     });
+
+    it('leaves fields that were not sent as they were', async () => {
+      const course = makeCourse();
+      em.findOne.mockResolvedValue(course);
+      // The validation pipe builds the DTO with every field, unsent ones undefined
+      await service.update(
+        3,
+        {
+          title: 'Renamed',
+          sequence_number: null,
+          semester: undefined,
+          year: undefined,
+        },
+        teacher,
+      );
+      expect(course).toMatchObject({
+        title: 'Renamed',
+        sequence_number: null,
+        semester: Semester.Fall,
+        year: 2026,
+      });
+    });
+
+    it('clears the optional details when sent null', async () => {
+      const course = makeCourse();
+      em.findOne.mockResolvedValue(course);
+      await service.update(
+        3,
+        { sequence_number: null, semester: null, year: null },
+        teacher,
+      );
+      expect(course).toMatchObject({
+        sequence_number: null,
+        semester: null,
+        year: null,
+      });
+    });
   });
 
   describe('setArchived', () => {
