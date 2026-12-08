@@ -9,9 +9,15 @@ interface HeaderProps {
   variant?: "default" | "transparent" | "auth";
   /** Replaces the log in and sign up links for signed-in visitors. */
   signedInNav?: ReactNode;
+  /** Plays a short load-in animation on the stepladder logo mark. */
+  animateLogo?: boolean;
 }
 
-export default function Header({ variant = "default", signedInNav }: HeaderProps) {
+export default function Header({
+  variant = "default",
+  signedInNav,
+  animateLogo = false,
+}: HeaderProps) {
   const isAuth = variant === "auth";
 
   return (
@@ -19,7 +25,7 @@ export default function Header({ variant = "default", signedInNav }: HeaderProps
       <div className={styles.container}>
         <div className={styles.bar}>
           <Link href="/" className={styles.logo}>
-            <Wordmark />
+            <Wordmark animate={animateLogo} />
           </Link>
           {isAuth ? (
             <nav className={styles.nav}>

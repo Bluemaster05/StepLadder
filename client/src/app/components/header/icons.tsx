@@ -1,3 +1,5 @@
+import styles from "./header.module.css";
+
 const strokeProps = {
   fill: "none",
   stroke: "currentColor",
@@ -6,12 +8,38 @@ const strokeProps = {
   strokeLinejoin: "round",
 } as const;
 
-export function StairMark({ size = 18 }: { size?: number }) {
+export function StairMark({
+  size = 18,
+  animate = false,
+}: {
+  size?: number;
+  animate?: boolean;
+}) {
   return (
     <svg width={size} height={size} viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
-      <rect x="0" y="12" width="6" height="6" opacity="0.6" />
-      <rect x="6" y="6" width="6" height="12" opacity="0.8" />
-      <rect x="12" y="0" width="6" height="18" />
+      <rect
+        x="0"
+        y="12"
+        width="6"
+        height="6"
+        fillOpacity="0.6"
+        className={animate ? `${styles.stairStep} ${styles.stairStep1}` : undefined}
+      />
+      <rect
+        x="6"
+        y="6"
+        width="6"
+        height="12"
+        fillOpacity="0.8"
+        className={animate ? `${styles.stairStep} ${styles.stairStep2}` : undefined}
+      />
+      <rect
+        x="12"
+        y="0"
+        width="6"
+        height="18"
+        className={animate ? `${styles.stairStep} ${styles.stairStep3}` : undefined}
+      />
     </svg>
   );
 }

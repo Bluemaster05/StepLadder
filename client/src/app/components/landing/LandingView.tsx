@@ -68,7 +68,7 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
 
   return (
     <div className={styles.pageContainer}>
-      <Header variant="transparent" signedInNav={signedInNav} />
+      <Header variant="transparent" signedInNav={signedInNav} animateLogo />
       <main>
         <section className={styles.heroSection}>
           <div className={`${styles.shell} ${styles.heroGrid}`}>
