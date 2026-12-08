@@ -28,6 +28,8 @@ interface NavSectionData {
   id: string;
   label: string;
   items: NavEntry[];
+  /** Indents items behind a subtle tree-line (used for My courses) */
+  nested?: boolean;
   /** Shown when the section is open but has nothing in it */
   empty?: ReactNode;
 }
@@ -169,7 +171,6 @@ export function AppShell({
   const isStaffAssignmentPage = /^\/(teacher|ta)\/courses\/\d+\/assignments\/\d+$/.test(pathname);
   const showWorkspaceMeta = isDashboard && pathname.startsWith("/teacher");
   const teachingTerm = latestTeachingTerm(userCourses);
-  const hasAdminNav = Boolean(logsHref || usersHref || jobsHref);
 
   const closeMobile = () => setMobileOpen(false);
   const navLink = (
@@ -234,10 +235,11 @@ export function AppShell({
         <Link
           href={`/${courseRole}/courses/${course.id}`}
           onClick={closeMobile}
+          title={course.title}
           className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""}`}
           aria-current={isActive ? "page" : undefined}
         >
-          <span>{course.title}</span>
+          <span className={styles.courseSubItemLabel}>{course.title}</span>
         </Link>
       ),
     };
@@ -266,7 +268,7 @@ export function AppShell({
           className={`${styles.courseSubItem} ${styles.archivedCoursesLink} ${isArchivedCourses ? styles.courseSubItemActive : ""}`}
           aria-current={isArchivedCourses ? "page" : undefined}
         >
-          <span>Archived courses</span>
+          <span className={styles.courseSubItemLabel}>Archived courses</span>
         </Link>
       ),
     });
@@ -362,6 +364,7 @@ export function AppShell({
           id: "courses",
           label: "My courses",
           items: coursesSectionItems,
+          nested: true,
         }]),
     { id: "grading", label: "Grading", items: gradingItems },
     { id: "manage", label: "Manage", items: manageItems },
@@ -702,12 +705,12 @@ export function AppShell({
                     <span>{section.label}</span>
                     <svg
                       className={`${styles.navGroupChevron} ${isCollapsed ? styles.navGroupChevronCollapsed : ""}`}
-                      width="14"
-                      height="14"
+                      width="16"
+                      height="16"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="2"
+                      strokeWidth="1.5"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       aria-hidden="true"
@@ -715,7 +718,10 @@ export function AppShell({
                       <polyline points="6 9 12 15 18 9" />
                     </svg>
                   </button>
-                  <div id={listId} className={styles.navGroupItems}>
+                  <div
+                    id={listId}
+                    className={`${styles.navGroupItems} ${section.nested ? styles.navGroupItemsNested : ""}`}
+                  >
                     {visible.map((item) => (
                       <Fragment key={item.key}>{item.node}</Fragment>
                     ))}
@@ -748,11 +754,11 @@ export function AppShell({
                     onEditProfile();
                   }}
                 >
-                  <ProfileIcon />
+                  <ProfileIcon size={16} />
                   Change name
                 </button>
                 <button type="button" className={styles.userMenuItem} onClick={onLogout}>
-                  <LogOutIcon />
+                  <LogOutIcon size={16} />
                   Log out
                 </button>
                 <p className={styles.appVersion}>v{appVersion}</p>

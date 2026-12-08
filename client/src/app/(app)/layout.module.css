@@ -106,6 +106,7 @@
   align-items: center;
   height: var(--topbar-height);
   padding: 0 20px;
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -114,30 +115,17 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px 12px 16px;
+  padding: 16px 12px;
   overflow-y: auto;
-}
-
-.navLabel {
-  padding: 0 12px 8px;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.navLabelSection {
-  margin-top: 24px;
 }
 
 .navItem {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-shrink: 0;
   min-height: 36px;
-
-  padding: 0 12px;
+  padding: 0 8px;
   font-size: 14px;
   font-weight: 400;
   color: var(--text-muted);
@@ -187,9 +175,7 @@
 }
 
 .navGroup + .navGroup {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  margin-top: 20px;
 }
 
 .navGroupToggle {
@@ -197,19 +183,19 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 32px;
-  padding: 0 12px;
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  min-height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--text-muted);
   background: none;
   border: none;
   border-radius: 6px;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .navGroupToggle:hover {
@@ -224,7 +210,17 @@
 
 .navGroupChevron {
   flex-shrink: 0;
-  transition: transform 0.15s ease;
+  color: var(--text-muted);
+  opacity: 0.7;
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.navGroupToggle:hover .navGroupChevron {
+  color: var(--text);
+  opacity: 1;
 }
 
 .navGroupChevronCollapsed {
@@ -235,14 +231,24 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 4px 0 4px 20px;
+  margin-top: 4px;
+}
+
+.navGroupItems:empty {
+  margin-top: 0;
+}
+
+/* Tree-line kept exclusively on My courses */
+.navGroupItemsNested {
+  margin: 4px 0 0 12px;
   padding-left: 12px;
   border-left: 1px solid var(--border);
 }
 
-.navGroupItems:not(:empty) {
-  padding-top: 2px;
-
+.navGroupItemsNested:empty {
+  margin: 0;
+  padding-left: 0;
+  border-left: none;
 }
 
 .headerAction {
@@ -268,10 +274,10 @@
 
 .courseSubItem {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
+  min-width: 0;
   min-height: 32px;
-  padding: 4px 8px;
+  padding: 0 8px;
   font-size: 13px;
   font-weight: 400;
   color: var(--text-muted);
@@ -280,6 +286,12 @@
   transition:
     background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
     color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.courseSubItemLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .courseSubItem:hover {
@@ -294,6 +306,10 @@
   font-weight: 500;
 }
 
+.archivedCoursesLink {
+  margin-top: 4px;
+}
+
 .archivedCoursesLink:not(.courseSubItemActive) {
   color: var(--text-muted);
 }
@@ -302,7 +318,7 @@
   display: flex;
   align-items: center;
   min-height: 32px;
-  padding: 4px 8px;
+  padding: 0 8px;
   font-size: 13px;
   color: var(--text-muted);
 }
@@ -313,11 +329,11 @@
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  padding: 0 16px 16px;
+  padding: 12px 12px 16px;
 }
 
 .themeToggleWrapper {
-  padding-bottom: 16px;
+  padding-bottom: 12px;
 }
 
 .sidebarDivider {
@@ -329,10 +345,10 @@
 .sidebarUserButton {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   margin-top: 12px;
-  padding: 4px;
+  padding: 6px 8px;
   background: none;
   border: none;
   border-radius: 8px;
@@ -353,7 +369,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 50%;
+  border-radius: 8px;
   background-color: var(--inset);
   border: 1px solid var(--border);
   color: var(--text-muted);
@@ -401,9 +417,9 @@
 
 .userMenu {
   position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 64px;
+  left: 12px;
+  right: 12px;
+  bottom: 68px;
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -435,12 +451,23 @@
   transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.userMenuItem svg {
+  color: var(--text-muted);
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .userMenuItem:hover {
   background-color: var(--inset);
 }
 
+.userMenuItem:hover svg {
+  color: var(--text);
+}
+
 .appVersion {
-  padding: 4px 12px 4px;
+  margin-top: 4px;
+  padding: 6px 12px 4px;
+  border-top: 1px solid var(--border);
   font-family: var(--font-mono), monospace;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
