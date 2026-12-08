@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { dmSans, hammersmithOne, ibmPlexMono, poppins } from "./fonts";
 import { ThemeScript } from "./ThemeScript";
+import ServerConnectionGate from "./ServerConnectionGate";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,7 +24,9 @@ export default function RootLayout({
       <head>
         <ThemeScript />
       </head>
-      <body>{children}</body>
+      <body>
+        <ServerConnectionGate>{children}</ServerConnectionGate>
+      </body>
     </html>
   );
 }

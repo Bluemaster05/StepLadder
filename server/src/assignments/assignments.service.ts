@@ -110,6 +110,9 @@ export class AssignmentsService {
 
     if (courseId !== undefined) {
       qb.andWhere({ 'c.id': courseId });
+    } else {
+      // Archived courses are hidden from cross-course lists; their own page still shows them
+      qb.andWhere({ 'c.archivedAt': null });
     }
 
     return qb.getResult();

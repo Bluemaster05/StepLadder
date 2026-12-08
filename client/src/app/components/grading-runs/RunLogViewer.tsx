@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import styles from './grading-runs.module.css';
+import { copyText } from '@/lib/clipboard';
 
 export interface RunLogTab {
   key: string;
@@ -39,13 +40,9 @@ export function RunLogViewer({ tabs, initialKey }: { tabs: RunLogTab[]; initialK
 
   const copy = async () => {
     if (!active.content) return;
-    try {
-      await navigator.clipboard.writeText(active.content);
-      setCopiedKey(active.key);
-      setTimeout(() => setCopiedKey(null), 2000);
-    } catch {
-      // Clipboard can be blocked (e.g. insecure context); the text is still selectable
-    }
+    if (!(await copyText(active.content))) return;
+    setCopiedKey(active.key);
+    setTimeout(() => setCopiedKey(null), 2000);
   };
 
   return (

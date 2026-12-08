@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import Link from "next/link";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import Wordmark from "@/app/components/header/Wordmark";
@@ -12,10 +12,25 @@ import {
   type ShellCourse,
   type ShellUser,
 } from "./types";
+import { useCollapsedNavSections } from "./useCollapsedNavSections";
 import styles from "@/app/(app)/layout.module.css";
 
 const ASSIGNMENTS_HREF = "/teacher/assignments";
 const STUDENTS_HREF = "/teacher/students";
+
+interface NavEntry {
+  key: string;
+  active: boolean;
+  node: ReactNode;
+}
+
+interface NavSectionData {
+  id: string;
+  label: string;
+  items: NavEntry[];
+  /** Shown when the section is open but has nothing in it */
+  empty?: ReactNode;
+}
 
 function NavGlyph({ children }: { children: ReactNode }) {
   return (
@@ -41,6 +56,8 @@ export interface AppShellProps {
   pathname: string;
   user: ShellUser;
   userCourses: ShellCourse[];
+  /** The user has at least one archived course, so the sidebar links to Archived courses */
+  hasArchivedCourses: boolean;
   currentAssignmentInfo: CurrentAssignmentInfo | null;
   onLogout: () => void;
   /** Opens the dialog for changing your own name */
@@ -53,6 +70,7 @@ export function AppShell({
   pathname,
   user,
   userCourses,
+  hasArchivedCourses,
   currentAssignmentInfo,
   onLogout,
   onEditProfile,
@@ -60,7 +78,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [coursesExpanded, setCoursesExpanded] = useState(true);
+  const { collapsed, toggle: toggleSection } = useCollapsedNavSections();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   const initials =
@@ -126,6 +144,13 @@ export function AppShell({
   // And platform jobs
   const jobsHref = user.roles.includes("platform_admin") ? "/teacher/jobs" : null;
   const isJobs = pathname.startsWith("/teacher/jobs");
+  // Storage: the whole platform for admins, their own for teachers
+  const storageHref = user.roles.includes("platform_admin")
+    ? "/teacher/storage"
+    : isTeacherUser
+      ? "/teacher/storage/mine"
+      : null;
+  const isStorage = pathname.startsWith("/teacher/storage");
   // Every assignment across the courses a teacher teaches or TAs
   const isAssignmentsList = pathname === ASSIGNMENTS_HREF;
   // Everyone in those courses
@@ -144,6 +169,202 @@ export function AppShell({
   const isStaffAssignmentPage = /^\/(teacher|ta)\/courses\/\d+\/assignments\/\d+$/.test(pathname);
   const showWorkspacePill = isDashboard && pathname.startsWith("/teacher");
   const teachingTerm = latestTeachingTerm(userCourses);
+
+  const closeMobile = () => setMobileOpen(false);
+  const navLink = (
+    key: string,
+    href: string,
+    label: string,
+    active: boolean,
+    icon: ReactNode,
+  ): NavEntry => ({
+    key,
+    active,
+    node: (
+      <Link
+        href={href}
+        onClick={closeMobile}
+        className={`${styles.navItem} ${active ? styles.navItemActive : ""}`}
+        aria-current={active ? "page" : undefined}
+      >
+        <NavGlyph>{icon}</NavGlyph>
+        {label}
+      </Link>
+    ),
+  });
+
+  const workspaceItems: NavEntry[] = [
+    navLink("overview", dashboardHref, "Overview", isDashboard, (
+      <>
+        <rect x="3" y="3" width="7" height="9" rx="1" />
+        <rect x="14" y="3" width="7" height="5" rx="1" />
+        <rect x="14" y="12" width="7" height="9" rx="1" />
+        <rect x="3" y="16" width="7" height="5" rx="1" />
+      </>
+    )),
+  ];
+  if (isTeacherUser && !isAdminOnly) {
+    workspaceItems.push(
+      navLink("assignments", ASSIGNMENTS_HREF, "Assignments", isAssignmentsList, (
+        <>
+          <rect x="5" y="4" width="14" height="17" rx="2" />
+          <path d="M9 4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9z" />
+          <line x1="9" y1="11" x2="15" y2="11" />
+          <line x1="9" y1="16" x2="15" y2="16" />
+        </>
+      )),
+      navLink("students", STUDENTS_HREF, "Students", isStudentsList, (
+        <>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
+        </>
+      )),
+    );
+  }
+
+  const courseItems: NavEntry[] = userCourses.map((course) => {
+    const isActive = course.id === effectiveCourseId;
+    const courseRole = course.role || roleFromPath;
+    return {
+      key: `course-${course.id}`,
+      active: isActive,
+      node: (
+        <Link
+          href={`/${courseRole}/courses/${course.id}`}
+          onClick={closeMobile}
+          className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""}`}
+          aria-current={isActive ? "page" : undefined}
+        >
+          <span>{course.title}</span>
+        </Link>
+      ),
+    };
+  });
+
+  const isArchivedCourses = pathname === "/courses/archived";
+  // Archived courses gets a link once there is one, and keeps it while you are on that page
+  const showArchivedLink = hasArchivedCourses || isArchivedCourses;
+  const coursesSectionItems: NavEntry[] = [
+    ...(courseItems.length > 0
+      ? courseItems
+      : [{
+          key: "no-courses",
+          active: false,
+          node: <div className={styles.noCoursesItem}>No courses yet</div>,
+        }]),
+  ];
+  if (showArchivedLink) {
+    coursesSectionItems.push({
+      key: "archived-courses",
+      active: isArchivedCourses,
+      node: (
+        <Link
+          href="/courses/archived"
+          onClick={closeMobile}
+          className={`${styles.courseSubItem} ${styles.archivedCoursesLink} ${isArchivedCourses ? styles.courseSubItemActive : ""}`}
+          aria-current={isArchivedCourses ? "page" : undefined}
+        >
+          <span>Archived courses</span>
+        </Link>
+      ),
+    });
+  }
+
+  const gradingItems: NavEntry[] = [];
+  if (gradingRunsHref) {
+    gradingItems.push(
+      navLink("grading-runs", gradingRunsHref, "Grading runs", isGradingRuns && !activeAssignmentId, (
+        <>
+          <circle cx="12" cy="12" r="10" />
+          <polygon points="10 8 16 12 10 16" />
+        </>
+      )),
+    );
+  }
+  if (graderConfigsHref) {
+    gradingItems.push(
+      navLink("grader-configs", graderConfigsHref, "Grade configs", isGraderConfigs, (
+        <>
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+          <line x1="15" y1="4" x2="15" y2="10" />
+          <line x1="8" y1="9" x2="8" y2="15" />
+          <line x1="17" y1="14" x2="17" y2="20" />
+        </>
+      )),
+    );
+  }
+  if (playgroundHref) {
+    gradingItems.push(
+      navLink("playground", playgroundHref, "Playground", isPlayground, (
+        <>
+          <path d="M9 3h6" />
+          <path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3" />
+          <line x1="7.5" y1="14" x2="16.5" y2="14" />
+        </>
+      )),
+    );
+  }
+
+  const manageItems: NavEntry[] = [];
+  if (usersHref) {
+    manageItems.push(
+      navLink("users", usersHref, "Users", isUsers, (
+        <>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+        </>
+      )),
+    );
+  }
+  if (jobsHref) {
+    manageItems.push(
+      navLink("jobs", jobsHref, "Jobs", isJobs, (
+        <>
+          <rect x="3" y="7" width="18" height="13" rx="2" />
+          <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </>
+      )),
+    );
+  }
+  if (logsHref) {
+    manageItems.push(
+      navLink("logs", logsHref, "Logs", isLogs, (
+        <>
+          <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+          <polyline points="14 3 14 9 20 9" />
+          <line x1="8" y1="13" x2="16" y2="13" />
+          <line x1="8" y1="17" x2="13" y2="17" />
+        </>
+      )),
+    );
+  }
+  if (storageHref) {
+    manageItems.push(
+      navLink("storage", storageHref, "Storage", isStorage, (
+        <>
+          <ellipse cx="12" cy="5" rx="8" ry="3" />
+          <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+          <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+        </>
+      )),
+    );
+  }
+
+  const sections: NavSectionData[] = [
+    { id: "workspace", label: "Workspace", items: workspaceItems },
+    ...(isAdminOnly
+      ? []
+      : [{
+          id: "courses",
+          label: "My courses",
+          items: coursesSectionItems,
+        }]),
+    { id: "grading", label: "Grading", items: gradingItems },
+    { id: "manage", label: "Manage", items: manageItems },
+  ];
 
   return (
     <div className={styles.shellWrapper}>
@@ -316,6 +537,8 @@ export function AppShell({
                   <span className={styles.breadcrumbCurrent}>Students</span>
                 ) : pathname === "/teacher/grader" ? (
                   <span className={styles.breadcrumbCurrent}>Grader</span>
+                ) : isArchivedCourses ? (
+                  <span className={styles.breadcrumbCurrent}>Archived courses</span>
                 ) : isLogs && logsHref ? (
                   requestLogIdMatch ? (
                     <>
@@ -340,6 +563,20 @@ export function AppShell({
                       </Link>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Job</span>
+                    </>
+                  )
+                ) : isStorage && storageHref ? (
+                  pathname === storageHref ? (
+                    <span className={styles.breadcrumbCurrent}>Storage</span>
+                  ) : (
+                    <>
+                      <Link href={storageHref} className={styles.breadcrumbLink}>
+                        Storage
+                      </Link>
+                      <span className={styles.breadcrumbSeparator}>/</span>
+                      <span className={styles.breadcrumbCurrent}>
+                        {pathname === "/teacher/storage/mine" ? "Mine" : "Person"}
+                      </span>
                     </>
                   )
                 ) : isPlayground && playgroundHref ? (
@@ -445,206 +682,47 @@ export function AppShell({
           </Link>
         </div>
         <nav className={styles.navSection} aria-label="Sidebar Navigation">
-          <p className={styles.navLabel}>Your workspace</p>
-          <Link
-            href={dashboardHref}
-            onClick={() => setMobileOpen(false)}
-            className={`${styles.navItem} ${isDashboard ? styles.navItemActive : ""
-              }`}
-          >
-            <span className={styles.navIcon}>
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="3" width="7" height="9" rx="1" />
-                <rect x="14" y="3" width="7" height="5" rx="1" />
-                <rect x="14" y="12" width="7" height="9" rx="1" />
-                <rect x="3" y="16" width="7" height="5" rx="1" />
-              </svg>
-            </span>
-            Overview
-          </Link>
-          {!isAdminOnly && (
-            <div className={styles.coursesGroup}>
-              <button
-                type="button"
-                onClick={() => setCoursesExpanded(!coursesExpanded)}
-                className={`${styles.navItem} ${styles.navItemButton}`}
-                aria-expanded={coursesExpanded}
-              >
-                <span className={styles.navIcon}>
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+          {sections
+            .filter((section) => section.items.length > 0 || section.empty)
+            .map((section) => {
+              const isCollapsed = collapsed.has(section.id);
+              // A collapsed section still shows the page you are on
+              const visible = isCollapsed ? section.items.filter((item) => item.active) : section.items;
+              const listId = `nav-section-${section.id}`;
+              return (
+                <div key={section.id} className={styles.navGroup}>
+                  <button
+                    type="button"
+                    className={styles.navGroupToggle}
+                    onClick={() => toggleSection(section.id)}
+                    aria-expanded={!isCollapsed}
+                    aria-controls={listId}
                   >
-                    <path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2z" />
-                    <path d="M22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z" />
-                  </svg>
-                </span>
-                <span>My courses</span>
-              </button>
-              {coursesExpanded && (
-                <div className={styles.coursesSubList}>
-                  {userCourses.length === 0 ? (
-                    <div className={styles.noCoursesItem}>No courses yet</div>
-                  ) : (
-                    userCourses.map((course) => {
-                      const isActive = course.id === effectiveCourseId;
-                      const courseRole = course.role || roleFromPath;
-                      return (
-                        <Link
-                          key={course.id}
-                          href={`/${courseRole}/courses/${course.id}`}
-                          onClick={() => setMobileOpen(false)}
-                          className={`${styles.courseSubItem} ${isActive ? styles.courseSubItemActive : ""
-                            }`}
-                        >
-                          <span>{course.title}</span>
-                        </Link>
-                      );
-                    })
-                  )}
+                    <span>{section.label}</span>
+                    <svg
+                      className={`${styles.navGroupChevron} ${isCollapsed ? styles.navGroupChevronCollapsed : ""}`}
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  <div id={listId} className={styles.navGroupItems}>
+                    {visible.map((item) => (
+                      <Fragment key={item.key}>{item.node}</Fragment>
+                    ))}
+                    {!isCollapsed && section.items.length === 0 && section.empty}
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
-          {isTeacherUser && !isAdminOnly && (
-            <Link
-              href={ASSIGNMENTS_HREF}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isAssignmentsList ? styles.navItemActive : ""}`}
-              aria-current={isAssignmentsList ? "page" : undefined}
-            >
-              <NavGlyph>
-                <rect x="5" y="4" width="14" height="17" rx="2" />
-                <path d="M9 4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9z" />
-                <line x1="9" y1="11" x2="15" y2="11" />
-                <line x1="9" y1="16" x2="15" y2="16" />
-              </NavGlyph>
-              Assignments
-            </Link>
-          )}
-          {isTeacherUser && !isAdminOnly && (
-            <Link
-              href={STUDENTS_HREF}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isStudentsList ? styles.navItemActive : ""}`}
-              aria-current={isStudentsList ? "page" : undefined}
-            >
-              <NavGlyph>
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
-              </NavGlyph>
-              Students
-            </Link>
-          )}
-          {gradingRunsHref && (
-            <Link
-              href={gradingRunsHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isGradingRuns && !activeAssignmentId ? styles.navItemActive : ""
-                }`}
-            >
-              <NavGlyph>
-                <circle cx="12" cy="12" r="10" />
-                <polygon points="10 8 16 12 10 16" />
-              </NavGlyph>
-              Grading runs
-            </Link>
-          )}
-          {graderConfigsHref && (
-            <Link
-              href={graderConfigsHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isGraderConfigs ? styles.navItemActive : ""}`}
-            >
-              <NavGlyph>
-                <line x1="4" y1="7" x2="20" y2="7" />
-                <line x1="4" y1="12" x2="20" y2="12" />
-                <line x1="4" y1="17" x2="20" y2="17" />
-                <line x1="15" y1="4" x2="15" y2="10" />
-                <line x1="8" y1="9" x2="8" y2="15" />
-                <line x1="17" y1="14" x2="17" y2="20" />
-              </NavGlyph>
-              Grade configs
-            </Link>
-          )}
-          {playgroundHref && (
-            <Link
-              href={playgroundHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isPlayground ? styles.navItemActive : ""}`}
-            >
-              <NavGlyph>
-                <path d="M9 3h6" />
-                <path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3" />
-                <line x1="7.5" y1="14" x2="16.5" y2="14" />
-              </NavGlyph>
-              Playground
-            </Link>
-          )}
-          {logsHref && (
-            <Link
-              href={logsHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isLogs ? styles.navItemActive : ""}`}
-              aria-current={isLogs ? "page" : undefined}
-            >
-              <NavGlyph>
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <line x1="8" y1="13" x2="16" y2="13" />
-                <line x1="8" y1="17" x2="13" y2="17" />
-              </NavGlyph>
-              Logs
-            </Link>
-          )}
-          {usersHref && (
-            <Link
-              href={usersHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isUsers ? styles.navItemActive : ""}`}
-              aria-current={isUsers ? "page" : undefined}
-            >
-              <NavGlyph>
-                <circle cx="12" cy="12" r="10" />
-                <circle cx="12" cy="10" r="3" />
-                <path d="M6.2 18.4a7 7 0 0 1 11.6 0" />
-              </NavGlyph>
-              Users
-            </Link>
-          )}
-          {jobsHref && (
-            <Link
-              href={jobsHref}
-              onClick={() => setMobileOpen(false)}
-              className={`${styles.navItem} ${isJobs ? styles.navItemActive : ""}`}
-              aria-current={isJobs ? "page" : undefined}
-            >
-              <NavGlyph>
-                <circle cx="12" cy="13" r="8" />
-                <polyline points="12 9 12 13 14.5 15.5" />
-                <line x1="9" y1="2" x2="15" y2="2" />
-              </NavGlyph>
-              Jobs
-            </Link>
-          )}
+              );
+            })}
         </nav>
 
         {/* Sidebar Footer per Section 9 */}

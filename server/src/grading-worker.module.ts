@@ -9,6 +9,7 @@ import { LogStorageModule } from './logging/logStorage.module';
 import { GraderImageBuilder } from './grader-images/graderImageBuilder';
 import { GraderImageQueueService } from './grader-images/graderImageQueue';
 import { GraderImageWorker } from './grader-images/graderImageWorker';
+import { DockerStorageService } from './grader-images/dockerStorage.service';
 
 /**
  * Everything the grading worker process needs, and nothing else: no HTTP server,
@@ -30,6 +31,8 @@ import { GraderImageWorker } from './grader-images/graderImageWorker';
     GraderImageBuilder,
     GraderImageQueueService,
     GraderImageWorker,
+    // Docker's disk use for the storage page, and dangling image cleanup
+    DockerStorageService,
   ],
 })
 export class GradingWorkerModule {}

@@ -61,3 +61,8 @@ export function getLabSamplesDir(labId: number): string {
 export function getLabRunDir(runId: number): string {
   return path.join(getLabsDir(), 'runs', String(runId));
 }
+
+/** Images saved for grading runs that allow Docker, one tarball each (see dockerImageCache). */
+export function getDockerImagesDir(): string {
+  return path.join(getStorageRoot(), 'docker-images');
+}

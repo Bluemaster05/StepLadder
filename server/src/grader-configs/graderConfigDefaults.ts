@@ -31,6 +31,8 @@ export const BUILT_IN_GRADER_CONFIG = {
   unwrapSingleFolder: true,
   recordActivity: false,
   recordFileOpens: false,
+  allowDocker: false,
+  dockerImages: null,
 } as const;
 
 /** Initial platform-wide caps; platform admins can change them. */

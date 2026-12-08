@@ -105,9 +105,11 @@
   list-style: none;
 }
 
+/* The buttons sit beside the name, and drop below it when the name would get too narrow */
 .sampleRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 6px 10px;
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -116,12 +118,14 @@
 }
 
 .sampleName {
+  flex: 1 1 9rem;
+  min-width: 0;
   font-weight: 500;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sampleMeta {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -132,6 +136,7 @@
 
 .sampleActions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: flex-start;
 }
@@ -431,9 +436,7 @@ pre.viewerPre {
   display: flex;
   gap: 4px;
   margin-bottom: 16px;
-  overflow-x: auto;
   border-bottom: 1px solid var(--border);
-  scrollbar-width: none;
 }
 
 .viewTab {

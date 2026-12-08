@@ -14,6 +14,7 @@ import {
   type StepEditorFormState,
   type StepEditorTab,
 } from './types';
+import { ScrollableTabList } from '@/app/components/scrollable-tabs';
 import styles from './StepEditorModal.module.css';
 
 export interface StepEditorModalProps {
@@ -222,7 +223,7 @@ export function StepEditorModal({
           </button>
         </header>
 
-        <div className={styles.tabList} role="tablist" aria-label="Step sections">
+        <ScrollableTabList className={styles.tabList} aria-label="Step sections">
           {STEP_EDITOR_TABS.map((tab, index) => {
             const count = missingByTab(tab.id);
             const isActive = activeTab === tab.id;
@@ -251,7 +252,7 @@ export function StepEditorModal({
               </button>
             );
           })}
-        </div>
+        </ScrollableTabList>
 
         <form
           className={styles.form}

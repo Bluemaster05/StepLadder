@@ -153,6 +153,19 @@ const settingsShape = {
   reportFilePath: z.string().nullable().optional(),
   recordActivity: z.boolean().optional(),
   recordFileOpens: z.boolean().optional(),
+  allowDocker: z
+    .boolean()
+    .optional()
+    .describe(
+      'Run a Docker daemon in each run (docker / docker compose work); needs Sysbox on the server',
+    ),
+  dockerImages: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Images loaded into that daemon before the grader starts, one per line (runs have no network to pull)',
+    ),
 };
 
 const stageSchema = z.enum(['SETUP', 'BUILD', 'WORKSPACE', 'RUN']);

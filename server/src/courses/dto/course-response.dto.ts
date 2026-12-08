@@ -44,6 +44,15 @@ export class CourseResponseDto {
   })
   updatedAt!: Date;
 
+  @ApiPropertyOptional({
+    description:
+      'When the course was archived; null while the course is active',
+    example: null,
+    type: Date,
+    nullable: true,
+  })
+  archivedAt?: Date | null;
+
   @ApiProperty({
     description: 'The ID of the teacher who owns the course',
     example: 1,

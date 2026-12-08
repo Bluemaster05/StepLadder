@@ -171,9 +171,9 @@ export function AgentAccessView(props: AgentAccessViewProps) {
           </p>
         )}
         {props.loading ? (
-          <div className={configStyles.emptyState}>Loading tokens...</div>
+          <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>Loading tokens...</div>
         ) : !info || info.tokens.length === 0 ? (
-          <div className={configStyles.emptyState}>No tokens yet.</div>
+          <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>No tokens yet.</div>
         ) : (
           <ul className={styles.tokenList}>
             {info.tokens.map((token) => {

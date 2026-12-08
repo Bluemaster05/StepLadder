@@ -27,6 +27,7 @@ describe('CoursesController', () => {
         | 'update'
         | 'remove'
         | 'removeMember'
+        | 'setArchived'
     ]: ReturnType<typeof vi.fn>;
   };
   let controller: CoursesController;
@@ -44,6 +45,7 @@ describe('CoursesController', () => {
       update: fn(),
       remove: fn(),
       removeMember: fn(),
+      setArchived: fn(),
     };
     controller = new CoursesController(stub<CoursesService>(service));
   });
@@ -56,7 +58,12 @@ describe('CoursesController', () => {
 
   it('findAll', async () => {
     await expect(controller.findAll(user)).resolves.toBe(result);
-    expect(service.findAll).toHaveBeenCalledWith(user);
+    expect(service.findAll).toHaveBeenCalledWith(user, false);
+  });
+
+  it('findAll archived', async () => {
+    await expect(controller.findAll(user, true)).resolves.toBe(result);
+    expect(service.findAll).toHaveBeenCalledWith(user, true);
   });
 
   it('findAllMembers', async () => {
@@ -88,8 +95,10 @@ describe('CoursesController', () => {
   it('findOneMember', async () => {
     await expect(controller.findOneMember(40, user)).resolves.toBe(result);
     expect(service.findOneMember).toHaveBeenCalledWith(40, user);
-  });
-
+  });
+
+
+
   it('removeMember', async () => {
     await expect(controller.removeMember(40, user)).resolves.toBe(result);
     expect(service.removeMember).toHaveBeenCalledWith(40, user);
@@ -109,5 +118,15 @@ describe('CoursesController', () => {
   it('remove', async () => {
     await expect(controller.remove(3, user)).resolves.toBe(result);
     expect(service.remove).toHaveBeenCalledWith(3, user);
+  });
+
+  it('archive', async () => {
+    await expect(controller.archive(3, user)).resolves.toBe(result);
+    expect(service.setArchived).toHaveBeenCalledWith(3, true, user);
+  });
+
+  it('unarchive', async () => {
+    await expect(controller.unarchive(3, user)).resolves.toBe(result);
+    expect(service.setArchived).toHaveBeenCalledWith(3, false, user);
   });
 });

@@ -325,6 +325,11 @@ export class GraderConfigSnapshotDto {
   @ApiProperty() recordActivity!: boolean;
   @ApiProperty() recordFileOpens!: boolean;
 
+  @ApiPropertyOptional() allowDocker?: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  dockerImages?: string | null;
+
   @ApiPropertyOptional({ type: String, nullable: true })
   setupCommand?: string | null;
 

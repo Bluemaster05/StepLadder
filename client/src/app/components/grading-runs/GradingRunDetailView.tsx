@@ -422,6 +422,17 @@ export function GradingRunDetailView({
                       : 'On'
                     : 'Off'}
                 </dd>
+                {run.configSnapshot.allowDocker && (
+                  <>
+                    <dt>Docker</dt>
+                    <dd>
+                      Allowed
+                      {run.configSnapshot.dockerImages
+                        ? ` (images: ${run.configSnapshot.dockerImages.split('\n').join(', ')})`
+                        : ''}
+                    </dd>
+                  </>
+                )}
                 <dt>Command</dt>
                 <dd className={styles.mono}>
                   {run.configSnapshot.command} (from /workspace/{run.configSnapshot.workingDir === '.' ? '' : run.configSnapshot.workingDir})

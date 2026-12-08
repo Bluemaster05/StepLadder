@@ -6,6 +6,7 @@ import {
   getCourseById,
   getCourses,
   getCourseMembers,
+  type CourseResponseDto,
 } from '@/lib/api/courses.api';
 import {
   getAssignments,
@@ -16,6 +17,7 @@ import { getSteps } from '@/lib/api/steps.api';
 import { sortByDueDate } from '@/app/components/dashboard';
 import { useToday } from '@/lib/hooks/useToday';
 import { CreateAssignmentModalContainer } from './CreateAssignmentModalContainer';
+import { EditCourseModalContainer } from './EditCourseModalContainer';
 import {
   TeacherCourseView,
   formatDueDate,
@@ -41,6 +43,9 @@ export default function TeacherCoursePage() {
   });
   const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  // The course as loaded, for the edit window; null until it loads
+  const [courseDetails, setCourseDetails] = useState<CourseResponseDto | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
 
   // Create assignment modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
@@ -57,6 +62,7 @@ export default function TeacherCoursePage() {
 
       if (courseRes.success && courseRes.data) {
         setCourse(toCourseHeaderLabels(courseRes.data));
+        setCourseDetails(courseRes.data);
       } else {
         const allCoursesRes = await getCourses().catch(() => ({
           success: false,
@@ -142,6 +148,11 @@ export default function TeacherCoursePage() {
     loadTeacherCourseData();
   }, [loadTeacherCourseData]);
 
+  const handleCourseUpdated = (updated: CourseResponseDto) => {
+    setCourseDetails(updated);
+    setCourse(toCourseHeaderLabels(updated));
+  };
+
   return (
     <>
       <TeacherCourseView
@@ -151,7 +162,16 @@ export default function TeacherCoursePage() {
         today={today}
         assignments={assignments}
         loading={loading}
+        archived={Boolean(courseDetails?.archivedAt)}
         onOpenCreate={() => setIsCreateModalOpen(true)}
+        onOpenEdit={() => setIsEditModalOpen(true)}
+      />
+
+      <EditCourseModalContainer
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        course={courseDetails}
+        onCourseUpdated={handleCourseUpdated}
       />
 
       <CreateAssignmentModalContainer

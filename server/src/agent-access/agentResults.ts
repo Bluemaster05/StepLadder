@@ -94,6 +94,8 @@ const GRADING_KEYS = [
   'unwrapSingleFolder',
   'recordActivity',
   'recordFileOpens',
+  'allowDocker',
+  'dockerImages',
   'setupCommand',
   'buildCommand',
 ] as const satisfies readonly (keyof GraderConfigSnapshotDto)[];

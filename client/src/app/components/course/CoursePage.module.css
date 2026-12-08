@@ -1,3 +1,13 @@
+.archivedNotice {
+  margin: 0;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 .stats {
   margin-top: 16px;
 }

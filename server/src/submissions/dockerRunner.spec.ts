@@ -44,6 +44,7 @@ const h = vi.hoisted(() => {
       vi.fn<
         (options: Docker.ContainerCreateOptions) => Promise<typeof container>
       >(),
+    info: vi.fn<() => Promise<{ Runtimes?: Record<string, unknown> }>>(),
     modem: {
       demuxStream:
         vi.fn<
@@ -63,6 +64,24 @@ vi.mock('./graderImages', async (importOriginal) => ({
   ensurePlatformImage,
 }));
 
+// Pulling and saving images is the host's job, not covered here
+const ensureDockerImageTarballs = vi.hoisted(() =>
+  vi.fn<
+    (
+      docker: unknown,
+      images: string[],
+      maxMb: number,
+    ) => Promise<{ image: string; hostPath: string; containerPath: string }[]>
+  >(),
+);
+const removeDockerImageTarball = vi.hoisted(() =>
+  vi.fn<(hostPath: string) => Promise<void>>(),
+);
+vi.mock('./dockerImageCache', () => ({
+  ensureDockerImageTarballs,
+  removeDockerImageTarball,
+}));
+
 vi.mock('dockerode', () => ({
   default: class FakeDocker {
     constructor(...args: unknown[]) {
@@ -74,6 +93,10 @@ vi.mock('dockerode', () => ({
 
 import {
   CappedOutput,
+  DOCKER_DISK_CHECK_MS,
+  DOCKER_LOAD_TIMEOUT_SECONDS,
+  DOCKER_START_TIMEOUT_SECONDS,
+  dockerStartupSeconds,
   GradingContainer,
   MAX_SAVED_ACTIVITY_LOG_BYTES,
   MAX_ZIP_ENTRIES,
@@ -485,6 +508,223 @@ describe('GradingContainer.start', () => {
       'Failed to remove grading container',
       expect.stringContaining('remove failed'),
     );
+  });
+});
+
+describe('GradingContainer.start with Docker allowed', () => {
+  const RUN_IMAGE = {
+    tag: 'stepladder-setup:0123456789abcdef',
+    graderBaked: false,
+  };
+  const dockerConfig = (overrides: Partial<ResolvedGraderConfig> = {}) =>
+    makeConfig({
+      allowDocker: true,
+      dockerImages: 'postgres:17',
+      ...overrides,
+    });
+
+  beforeEach(() => {
+    vi.stubEnv('GRADER_DOCKER_ENABLED', 'true');
+    removeDockerImageTarball.mockResolvedValue(undefined);
+    h.docker.info.mockResolvedValue({
+      Runtimes: { runc: {}, 'sysbox-runc': {} },
+    });
+    ensureDockerImageTarballs.mockImplementation((_docker, images) =>
+      Promise.resolve(
+        images.map((image, i) => ({
+          image,
+          hostPath: `/srv/storage/docker-images/${i}.tar`,
+          containerPath: `/opt/stepladder/docker-images/${i}.tar`,
+        })),
+      ),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // Runs first: the runner remembers once it has seen Sysbox
+  it('fails before creating a container when the host has no Sysbox runtime', async () => {
+    h.docker.info.mockResolvedValue({ Runtimes: { runc: {} } });
+
+    await expect(
+      GradingContainer.start(makeFiles(), dockerConfig(), RUN_IMAGE),
+    ).rejects.toThrow(/missing Sysbox/);
+    expect(h.docker.createContainer).not.toHaveBeenCalled();
+  });
+
+  it('fails before touching Docker when the server has Docker turned off', async () => {
+    vi.stubEnv('GRADER_DOCKER_ENABLED', 'false');
+
+    await expect(
+      GradingContainer.start(makeFiles(), dockerConfig(), RUN_IMAGE),
+    ).rejects.toBeInstanceOf(GradingError);
+    expect(h.docker.info).not.toHaveBeenCalled();
+    expect(h.docker.createContainer).not.toHaveBeenCalled();
+  });
+
+  it('runs under Sysbox, starts dockerd as root and loads the images', async () => {
+    await GradingContainer.start(
+      makeFiles(),
+      dockerConfig({
+        dockerImages: 'postgres:17\nredis:7',
+        maxDockerImageMb: 2000,
+      }),
+      RUN_IMAGE,
+    );
+
+    expect(ensureDockerImageTarballs).toHaveBeenCalledWith(
+      h.docker,
+      ['postgres:17', 'redis:7'],
+      2000,
+    );
+    const HostConfig = hostConfig();
+    expect(HostConfig).toMatchObject({
+      Runtime: 'sysbox-runc',
+      Init: true,
+      ReadonlyRootfs: false,
+      PidsLimit: 1024,
+      NetworkMode: 'none',
+      Memory: 512 * MB,
+    });
+    expect(HostConfig.Privileged).toBeUndefined();
+    expect(HostConfig.CapDrop).toBeUndefined();
+    expect(HostConfig.Binds).toEqual(
+      expect.arrayContaining([
+        '/srv/storage/docker-images/0.tar:/opt/stepladder/docker-images/0.tar:ro',
+        '/srv/storage/docker-images/1.tar:/opt/stepladder/docker-images/1.tar:ro',
+      ]),
+    );
+
+    expect(h.container.exec).toHaveBeenCalledTimes(3);
+    const start = execOptions(0);
+    expect(start.User).toBe('root');
+    expect(start.Cmd?.[2]).toContain('dockerd --group 1000');
+    expect(execOptions(1)).toMatchObject({
+      User: 'root',
+      Cmd: [
+        'docker',
+        'load',
+        '-q',
+        '-i',
+        '/opt/stepladder/docker-images/0.tar',
+      ],
+    });
+    expect(execOptions(2).Cmd?.[4]).toBe('/opt/stepladder/docker-images/1.tar');
+    expect(h.container.remove).not.toHaveBeenCalled();
+  });
+
+  it('removes the container when the inner Docker daemon does not start', async () => {
+    scriptExecs({ exitCode: 4, stderr: 'failed to start daemon' });
+
+    const err = await GradingContainer.start(
+      makeFiles(),
+      dockerConfig(),
+      RUN_IMAGE,
+    ).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GradingError);
+    expect((err as GradingError).message).toMatch(/did not start/);
+    expect(h.container.remove).toHaveBeenCalledWith({ force: true });
+  });
+
+  it('deletes a tarball that cannot be loaded, so the next run downloads it again', async () => {
+    scriptExecs({ exitCode: 0 }, { exitCode: 1, stderr: 'bad tar' });
+
+    await expect(
+      GradingContainer.start(makeFiles(), dockerConfig(), RUN_IMAGE),
+    ).rejects.toThrow('The Docker image "postgres:17" could not be loaded');
+    expect(removeDockerImageTarball).toHaveBeenCalledWith(
+      '/srv/storage/docker-images/0.tar',
+    );
+    expect(h.container.remove).toHaveBeenCalledWith({ force: true });
+  });
+
+  it('gives the container time for Docker to start and every image to load', async () => {
+    await GradingContainer.start(
+      makeFiles(),
+      dockerConfig({ dockerImages: 'postgres:17\nredis:7\nmongo:8' }),
+      RUN_IMAGE,
+    );
+
+    const startup =
+      DOCKER_START_TIMEOUT_SECONDS + 15 + 3 * DOCKER_LOAD_TIMEOUT_SECONDS;
+    expect(dockerStartupSeconds(3)).toBe(startup);
+    expect(createOptions().Cmd).toEqual([
+      String(
+        PREPARE_TIMEOUT_SECONDS + 30 + TIMEOUT_GRACE_SECONDS + 60 + startup,
+      ),
+    ]);
+  });
+
+  it("adds Docker's startup to a session's own lifetime too", async () => {
+    await GradingContainer.start(makeFiles(), dockerConfig(), RUN_IMAGE, {
+      lifetimeSeconds: 1000,
+    });
+
+    expect(createOptions().Cmd).toEqual([
+      String(1000 + dockerStartupSeconds(1)),
+    ]);
+  });
+
+  it('stops a run that uses more disk than allowed', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('GRADER_DOCKER_DISK_MB', '10000');
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      dockerConfig(),
+      RUN_IMAGE,
+    );
+    expect(h.container.exec).toHaveBeenCalledTimes(2);
+
+    // First check: under the limit
+    scriptExecs({
+      stdout: '300\t/\n9000\t/var/lib/docker\n9300\ttotal\n',
+    });
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS);
+    expect(execOptions(2).User).toBe('root');
+    expect(execOptions(2).Cmd).toEqual(
+      expect.arrayContaining(['du', '/', '/var/lib/docker']),
+    );
+    expect(h.container.kill).not.toHaveBeenCalled();
+
+    // Second check: over it, so the container is killed and the run fails for it
+    scriptExecs({ stdout: '12000\ttotal\n', exitCode: 1 });
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS);
+    expect(h.container.kill).toHaveBeenCalledTimes(1);
+
+    await expect(grading.run()).rejects.toThrow(/more than 10000 MB of disk/);
+    // No more checks once it has been stopped
+    const execs = h.container.exec.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS * 3);
+    expect(h.container.exec).toHaveBeenCalledTimes(execs);
+    await grading.remove();
+  });
+
+  it('stops measuring disk once the container is removed', async () => {
+    vi.useFakeTimers();
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      dockerConfig(),
+      RUN_IMAGE,
+    );
+    await grading.remove();
+    const execs = h.container.exec.mock.calls.length;
+
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS * 3);
+    expect(h.container.exec).toHaveBeenCalledTimes(execs);
+  });
+
+  it('leaves configs without Docker locked down as before', async () => {
+    await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ allowDocker: false }),
+    );
+
+    expect(hostConfig().Runtime).toBeUndefined();
+    expect(hostConfig().CapDrop).toEqual(['ALL']);
+    expect(h.docker.info).not.toHaveBeenCalled();
+    expect(h.container.exec).not.toHaveBeenCalled();
   });
 });
 

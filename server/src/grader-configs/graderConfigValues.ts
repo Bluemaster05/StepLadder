@@ -1,4 +1,5 @@
 import type { NetworkAccessEnum } from './enums/networkAccess.enum';
+import { checkDockerSettings, normalizeDockerImages } from './graderDocker';
 import {
   normalizeWorkspacePath,
   validateGraderConfigPaths,
@@ -25,6 +26,10 @@ export interface GraderSettings {
   unwrapSingleFolder: boolean;
   recordActivity?: boolean;
   recordFileOpens?: boolean;
+  /** Run a Docker daemon in each run's container (needs Sysbox on the grading host). */
+  allowDocker?: boolean;
+  /** Images loaded into that daemon before the grader starts, one per line. */
+  dockerImages?: string | null;
 }
 
 /** Settings after normalizeGraderSettings: optional values filled in. */
@@ -33,6 +38,8 @@ export interface NormalizedGraderSettings extends GraderSettings {
   setupCommand: string | null;
   recordActivity: boolean;
   recordFileOpens: boolean;
+  allowDocker: boolean;
+  dockerImages: string | null;
 }
 
 export interface GraderSettingsLimits {
@@ -46,6 +53,7 @@ export function checkGraderSettings(
   limits: GraderSettingsLimits,
 ): string[] {
   const errors = validateGraderConfigPaths(values);
+  errors.push(...checkDockerSettings(values));
   if (values.timeoutSeconds > limits.maxGraderTimeoutSeconds) {
     errors.push(
       `Time limit can be at most ${limits.maxGraderTimeoutSeconds} seconds (the platform maximum)`,
@@ -84,6 +92,11 @@ export function normalizeGraderSettings(
     recordActivity,
     // File opens are part of the activity log, so they need it on
     recordFileOpens: recordActivity && (values.recordFileOpens ?? false),
+    allowDocker: values.allowDocker ?? false,
+    dockerImages: normalizeDockerImages(
+      values.dockerImages,
+      values.allowDocker ?? false,
+    ),
   };
 }
 
@@ -108,5 +121,7 @@ export function pickGraderSettings(
     unwrapSingleFolder: config.unwrapSingleFolder,
     recordActivity: config.recordActivity ?? false,
     recordFileOpens: config.recordFileOpens ?? false,
+    allowDocker: config.allowDocker ?? false,
+    dockerImages: config.dockerImages ?? null,
   };
 }

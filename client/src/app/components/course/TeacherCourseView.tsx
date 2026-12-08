@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import EditIcon from '@mui/icons-material/Edit';
 import { AssignmentHeader } from '../assignment/AssignmentHeader';
 import { StepStatusPill } from '../assignment/StepCard';
 import { formatStepNumber } from '../assignment/types';
@@ -17,7 +18,11 @@ export interface TeacherCourseViewProps {
   assignments: TeacherAssignmentItem[];
   loading?: boolean;
   today: Date | null;
+  /** The course is archived: hidden from course lists for everyone in it */
+  archived: boolean;
   onOpenCreate: () => void;
+  /** Opens the window for editing the course's details and archiving it */
+  onOpenEdit: () => void;
 }
 
 export function TeacherCourseView({
@@ -27,7 +32,9 @@ export function TeacherCourseView({
   assignments,
   loading = false,
   today,
+  archived,
   onOpenCreate,
+  onOpenEdit,
 }: TeacherCourseViewProps) {
 
   const published = assignments.filter((assignment) => assignment.visableToStudents);
@@ -48,7 +55,30 @@ export function TeacherCourseView({
           courseTitle={course.term}
           title={course.title}
           meta={`${stats.enrolledStudentsCount} students · ${assignments.length} assignments`}
+          actions={
+            !loading && (
+              <>
+                {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
+                <button
+                  type="button"
+                  className={assignmentStyles.iconButton}
+                  onClick={onOpenEdit}
+                  aria-label="Edit course"
+                  title="Edit course"
+                >
+                  <EditIcon sx={{ fontSize: 18 }} />
+                </button>
+              </>
+            )
+          }
         />
+
+        {archived && (
+          <p className={styles.archivedNotice} role="status">
+            This course is archived. It is hidden from course lists for you, your TAs and your students, and
+            its assignments and submissions are kept. To bring it back, open Edit course and unarchive it.
+          </p>
+        )}
 
         <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
           <div className={panelStyles.statCard}>

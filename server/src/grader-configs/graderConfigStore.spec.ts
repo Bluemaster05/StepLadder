@@ -155,7 +155,22 @@ describe('graderConfigStore', () => {
         recordActivity: false,
         recordFileOpens: false,
         setupCommand: null,
+        allowDocker: false,
+        dockerImages: null,
         buildCommand: null,
+      });
+    });
+
+    it('copies the Docker settings, with the platform image cap for its images', () => {
+      expect(
+        resolveGraderConfig(
+          makeConfig({ allowDocker: true, dockerImages: 'postgres:17' }),
+          makeLimits({ maxImageMb: 1234 }),
+        ),
+      ).toMatchObject({
+        allowDocker: true,
+        dockerImages: 'postgres:17',
+        maxDockerImageMb: 1234,
       });
     });
 

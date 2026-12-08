@@ -9,6 +9,7 @@ import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
 import { stackOf } from '../logging/stackOf';
 import { Step } from '../steps/entities/step.entity';
+import { Lab } from '../labs/entities/lab.entity';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { GraderConfig } from '../grader-configs/entities/grader-config.entity';
 import { getSystemDefaultConfig } from '../grader-configs/graderConfigStore';
@@ -30,6 +31,17 @@ import {
   GraderImageBuildSummaryDto,
   StepGraderBuildDto,
 } from './dto/grader-image-build.dto';
+
+/** Something that uses an image: what the storage page shows as its purpose. */
+export interface ImageUsage {
+  type: 'CONFIG' | 'STEP' | 'LAB';
+  id: number;
+  label: string;
+  /** The teacher it belongs to (null for the app default config) */
+  ownerId: number | null;
+  /** Would be used by the next run. False for a lab's earlier runs. */
+  current: boolean;
+}
 
 interface StepPlan {
   step: Step;
@@ -156,12 +168,14 @@ export class GraderImageBuildsService {
       const config = step.graderConfig ?? defaultConfig;
       if (!config) continue;
       const buildCommand = step.buildCommand?.trim() || null;
-      if (!config.setupCommand?.trim() && !buildCommand) continue;
+      if (!config.setupCommand?.trim() && !buildCommand && !config.allowDocker)
+        continue;
       const zipSha = buildCommand ? await this.stepZipSha(em, step) : null;
       const plan = safePlan(
         {
           image: config.image,
           setupCommand: config.setupCommand,
+          allowDocker: config.allowDocker,
           buildCommand,
           unwrapSingleFolder: config.unwrapSingleFolder,
         },
@@ -410,6 +424,92 @@ export class GraderImageBuildsService {
       log: row.log ?? null,
       logTruncated: row.logTruncated,
     };
+  }
+
+  // ---------------- Storage ----------------
+
+  /**
+   * What uses each setup and grader image: configs (their setup image), autograded steps
+   * and playground labs (the images their runs used, and the setup image the next would).
+   */
+  async tagUsages(): Promise<Map<string, ImageUsage[]>> {
+    const em = this.em.fork();
+    const usages = new Map<string, ImageUsage[]>();
+    const add = (tag: string | undefined, usage: ImageUsage) => {
+      if (!tag) return;
+      const list = usages.get(tag) ?? [];
+      if (!list.some((u) => u.type === usage.type && u.id === usage.id)) {
+        list.push(usage);
+      }
+      usages.set(tag, list);
+    };
+    const configs = await em.find(GraderConfig, {});
+    for (const config of configs) {
+      add(safePlan(config, null)?.setup?.tag, {
+        type: 'CONFIG',
+        id: config.id,
+        label: config.isSystemDefault
+          ? `${config.name} (app default)`
+          : config.name,
+        ownerId: config.owner?.id ?? null,
+        current: true,
+      });
+    }
+    const plans = await this.planSteps(em, { all: true });
+    await em.populate(
+      plans.map((p) => p.step),
+      ['assignment.course'],
+    );
+    for (const { step, plan } of plans) {
+      const course = step.assignment.course;
+      const usage: ImageUsage = {
+        type: 'STEP',
+        id: step.id,
+        label: `${course.title} / ${step.assignment.title} / ${step.title || `Step ${step.order}`}`,
+        ownerId: course.teacher.id,
+        current: true,
+      };
+      add(plan.setup?.tag, usage);
+      add(plan.grader?.tag, usage);
+    }
+    const labs = await em.find(Lab, {});
+    for (const lab of labs) {
+      add(
+        safePlan(
+          {
+            image: lab.settings.image,
+            setupCommand: lab.settings.setupCommand,
+            allowDocker: lab.settings.allowDocker,
+            buildCommand: null,
+            unwrapSingleFolder: lab.settings.unwrapSingleFolder,
+          },
+          null,
+        )?.setup?.tag,
+        {
+          type: 'LAB',
+          id: lab.id,
+          label: lab.name,
+          ownerId: lab.owner.id,
+          current: true,
+        },
+      );
+    }
+    const labNames = new Map(labs.map((lab) => [lab.id, lab]));
+    const ran = await em.execute<{ lab_id: number; image_tag: string }[]>(
+      `select distinct "lab_id", "image_tag" from "lab_run" where "image_tag" is not null`,
+    );
+    for (const { lab_id, image_tag } of ran) {
+      const lab = labNames.get(lab_id);
+      if (!lab) continue;
+      add(image_tag, {
+        type: 'LAB',
+        id: lab.id,
+        label: lab.name,
+        ownerId: lab.owner.id,
+        current: false,
+      });
+    }
+    return usages;
   }
 
   // ---------------- Pruning ----------------

@@ -53,6 +53,8 @@ export interface LayerRecipe {
 export interface ImagePlanConfig {
   image: string;
   setupCommand?: string | null;
+  /** Install Docker in the setup image (see graderDocker.ts). */
+  allowDocker?: boolean;
   buildCommand?: string | null;
   unwrapSingleFolder: boolean;
 }
@@ -60,7 +62,8 @@ export interface ImagePlanConfig {
 /**
  * Which image a step's runs use:
  * - no setup or build command: the platform image, grader zip unpacked each run (as before)
- * - a setup command only: the setup image, grader zip still unpacked each run
+ * - a setup command only: the setup image, grader zip still unpacked each run (configs that
+ *   allow Docker always have a setup image: Docker is installed in it, before the command)
  * - a build command: a grader image with the zip unpacked and built in, FROM the setup
  *   image when there is one
  */
@@ -87,16 +90,42 @@ function runLine(command: string): string {
   return `RUN ${JSON.stringify(['bash', '-e', '-c', command])}`;
 }
 
+/**
+ * Installs the Docker daemon, CLI and (when the distro has it) Compose from the distro's
+ * own packages. Every approved image is Debian or Ubuntu. Debian trixie splits the CLI
+ * into docker-cli; Ubuntu packages Compose v2 as docker-compose-v2.
+ */
+export const DOCKER_INSTALL_COMMAND = [
+  'export DEBIAN_FRONTEND=noninteractive',
+  'apt-get update',
+  'pkgs="docker.io iptables ca-certificates"',
+  'has() { apt-cache show "$1" >/dev/null 2>&1; }',
+  'if has docker-cli; then pkgs="$pkgs docker-cli"; fi',
+  'if has docker-compose-v2; then pkgs="$pkgs docker-compose-v2"; elif has docker-compose; then pkgs="$pkgs docker-compose"; fi',
+  'apt-get install -y --no-install-recommends $pkgs',
+  'rm -rf /var/lib/apt/lists/*',
+  'command -v dockerd',
+  'docker --version',
+].join('\n');
+
+/**
+ * The setup image: Docker when the config allows it, then the setup command (either may
+ * be missing, not both).
+ */
 export function setupRecipe(
   platformTag: string,
-  setupCommand: string,
+  setupCommand: string | null,
+  allowDocker = false,
 ): LayerRecipe {
   // No image home here: setup runs as root and installs system-wide. Pointing root's
   // per-user locations (PYTHONUSERBASE…) into the image home sends system installs (e.g.
   // get-pip) somewhere Python doesn't look. The grader image adds the home for its build.
-  const dockerfile = [`FROM ${platformTag}`, runLine(setupCommand), ''].join(
-    '\n',
-  );
+  const dockerfile = [
+    `FROM ${platformTag}`,
+    ...(allowDocker ? [runLine(DOCKER_INSTALL_COMMAND)] : []),
+    ...(setupCommand ? [runLine(setupCommand)] : []),
+    '',
+  ].join('\n');
   return {
     kind: GraderImageKindEnum.SETUP,
     tag: `stepladder-setup:${shortHash(String(RECIPE_VERSION), dockerfile)}`,
@@ -163,7 +192,11 @@ export function planImages(
   const platformTag = platformImageFor(config.image).tag;
   const setupCommand = config.setupCommand?.trim() || null;
   const buildCommand = config.buildCommand?.trim() || null;
-  const setup = setupCommand ? setupRecipe(platformTag, setupCommand) : null;
+  const allowDocker = config.allowDocker ?? false;
+  const setup =
+    setupCommand || allowDocker
+      ? setupRecipe(platformTag, setupCommand, allowDocker)
+      : null;
   const grader =
     buildCommand && zipSha256
       ? graderRecipe(
@@ -177,7 +210,7 @@ export function planImages(
     platformTag,
     setup,
     grader,
-    usesSetupImages: !!(setupCommand || buildCommand),
+    usesSetupImages: !!(setupCommand || buildCommand || allowDocker),
   };
 }
 

@@ -20,6 +20,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the API and its database are up */
+        get: operations["HealthController_check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -298,6 +315,46 @@ export interface paths {
         head?: never;
         /** Update a course by ID */
         patch: operations["CoursesController_update"];
+        trace?: never;
+    };
+    "/api/courses/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a course
+         * @description Hides the course from course lists for everyone in it. Its data is kept, and it can be unarchived.
+         */
+        post: operations["CoursesController_archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unarchive a course
+         * @description Puts an archived course back in course lists.
+         */
+        post: operations["CoursesController_unarchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/assignments": {
@@ -1382,6 +1439,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Disk, Docker and database use, by category, person, course and lab (platform admins only) */
+        get: operations["AdminStorageController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One person's storage (platform admins only) */
+        get: operations["AdminStorageController_forUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measure files and Docker again (platform admins only). Returns before they finish. */
+        post: operations["AdminStorageController_refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage/images/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove an image from the Docker cache now, ignoring the prune cutoff (platform admins only)
+         * @description Queued for the worker. A run that needs the image builds it again. An image a container still uses is kept.
+         */
+        post: operations["AdminStorageController_removeImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage/images/prune-dangling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove dangling images and unused build cache (platform admins only) */
+        post: operations["AdminStorageController_pruneDangling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/storage/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The space your labs, configs, courses and uploads use (teachers and admins) */
+        get: operations["StorageController_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/storage/labs/{labId}/prune-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete a lab's finished runs except each sample's newest, with their checkpoints and logs (the lab's owner or an admin) */
+        post: operations["StorageController_pruneLabRuns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labs": {
         parameters: {
             query?: never;
@@ -1466,6 +1645,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["LabsController_updateSample"];
+        trace?: never;
+    };
+    "/api/labs/{id}/samples/{sampleId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a sample: the zip or file as uploaded, or a text sample's answer as .txt */
+        get: operations["LabsController_downloadSample"];
+        /** Replace a zip or file sample's upload, keeping its name, expected score and runs */
+        put: operations["LabsController_replaceSampleFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/labs/{id}/runs": {
@@ -1829,6 +2026,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        HealthResponseDto: {
+            /**
+             * @description Always "ok" when the API can serve requests
+             * @example ok
+             */
+            status: string;
+        };
+        ErrorResponseDto: {
+            /**
+             * @description The HTTP status code of the error response
+             * @example 404
+             */
+            statusCode: number;
+            /**
+             * @description A message describing the error
+             * @example Not Found
+             */
+            message: Record<string, never>;
+            /**
+             * @description The error message
+             * @example Resource not found
+             */
+            error: string;
+        };
         /**
          * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
          * @enum {string}
@@ -1898,23 +2119,6 @@ export interface components {
              * @example 2023-01-01T00:00:00.000Z
              */
             updatedAt: string;
-        };
-        ErrorResponseDto: {
-            /**
-             * @description The HTTP status code of the error response
-             * @example 404
-             */
-            statusCode: number;
-            /**
-             * @description A message describing the error
-             * @example Not Found
-             */
-            message: Record<string, never>;
-            /**
-             * @description The error message
-             * @example Resource not found
-             */
-            error: string;
         };
         CreateTeacherDto: {
             /**
@@ -2075,6 +2279,12 @@ export interface components {
              */
             updatedAt: string;
             /**
+             * Format: date-time
+             * @description When the course was archived; null while the course is active
+             * @example null
+             */
+            archivedAt?: string | null;
+            /**
              * @description The ID of the teacher who owns the course
              * @example 1
              */
@@ -2190,20 +2400,20 @@ export interface components {
              */
             title?: string;
             /**
-             * @description The sequence number of the course
+             * @description The sequence number of the course; null clears it
              * @example 465
              */
-            sequence_number?: number;
+            sequence_number?: number | null;
             /**
-             * @description The semester in which the course is offered
-             * @enum {string}
+             * @description The semester in which the course is offered; null clears it
+             * @enum {string|null}
              */
-            semester?: "Summer" | "Fall" | "Winter";
+            semester?: "Summer" | "Fall" | "Winter" | null;
             /**
-             * @description The year in which the course is offered
+             * @description The year in which the course is offered; null clears it
              * @example 2023
              */
-            year?: number;
+            year?: number | null;
         };
         CreateAssignmentDto: {
             /**
@@ -3095,6 +3305,8 @@ export interface components {
             unwrapSingleFolder: boolean;
             recordActivity: boolean;
             recordFileOpens: boolean;
+            allowDocker: boolean;
+            dockerImages: string | null;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -3137,6 +3349,8 @@ export interface components {
             agentAccessEnabled: boolean;
             /** @description Playground shell sessions open at once */
             maxSandboxSessions: number;
+            /** @description Grader configs may allow Docker in grading runs (the grading host has Sysbox) */
+            dockerEnabled: boolean;
             approvedImages: string[];
             /** @description The approved images with what each one includes, in display order */
             images: components["schemas"]["GraderImageDto"][];
@@ -3239,6 +3453,16 @@ export interface components {
              * @default false
              */
             recordFileOpens: boolean;
+            /**
+             * @description Run a Docker daemon in each run's container, so the grader can use docker and docker compose. Needs Sysbox on the grading host; can't be combined with recordActivity.
+             * @default false
+             */
+            allowDocker: boolean;
+            /**
+             * @description Images loaded into that Docker daemon before the grader starts, one per line (runs have no network to pull them). Needs allowDocker.
+             * @example postgres:17
+             */
+            dockerImages?: string | null;
         };
         GraderConfigExportDto: {
             /**
@@ -3384,6 +3608,16 @@ export interface components {
              * @default false
              */
             recordFileOpens: boolean;
+            /**
+             * @description Run a Docker daemon in each run's container, so the grader can use docker and docker compose. Needs Sysbox on the grading host; can't be combined with recordActivity.
+             * @default false
+             */
+            allowDocker: boolean;
+            /**
+             * @description Images loaded into that Docker daemon before the grader starts, one per line (runs have no network to pull them). Needs allowDocker.
+             * @example postgres:17
+             */
+            dockerImages?: string | null;
         };
         StepGraderBuildDto: {
             graderConfigId: number | null;
@@ -3798,6 +4032,8 @@ export interface components {
             unwrapSingleFolder: boolean;
             recordActivity: boolean;
             recordFileOpens: boolean;
+            allowDocker?: boolean;
+            dockerImages?: string | null;
             setupCommand?: string | null;
             buildCommand?: string | null;
         };
@@ -4224,6 +4460,218 @@ export interface components {
              */
             timezone?: string;
         };
+        DiskSpaceDto: {
+            path: string;
+            /** @description What can still be written. For Docker Desktop, capped by the free space of the drive its virtual disk file is on */
+            freeBytes: number;
+            /** @description The disk's size (for Docker Desktop, the most its virtual disk can grow to) */
+            totalBytes: number;
+            /** @description In use, not counting reserved space */
+            usedBytes: number;
+            /** @description Set when a host drive with less free space than the virtual disk is the limit: the folder holding the disk file */
+            limitedByHostPath: string | null;
+        };
+        /** @enum {string} */
+        StorageFileCategoryEnum: "SUBMISSIONS" | "GRADING_FILES" | "LAB_SAMPLES" | "LAB_RUNS" | "ACTIVITY_LOGS" | "ATTACHMENTS" | "UPLOAD_TMP" | "OTHER";
+        StorageCategoryDto: {
+            key: components["schemas"]["StorageFileCategoryEnum"];
+            label: string;
+            bytes: number;
+            files: number;
+        };
+        FilesUsageDto: {
+            /** Format: date-time */
+            measuredAt: string | null;
+            refreshing: boolean;
+            storageRoot: string | null;
+            disk: components["schemas"]["DiskSpaceDto"] | null;
+            totalBytes: number;
+            unattributedBytes: number;
+            categories: components["schemas"]["StorageCategoryDto"][];
+        };
+        DockerHostFootprintDto: {
+            /** @description Docker Desktop's virtual disk file, or Docker's data root on a Linux host */
+            path: string;
+            /** @enum {string} */
+            kind: "DISK_FILE" | "DATA_ROOT";
+            /** @description Space it takes on that drive */
+            bytes: number;
+            /** @description On the same drive as the storage folder */
+            sameDriveAsFiles: boolean;
+        };
+        DockerCleanupDto: {
+            /** Format: date-time */
+            at: string;
+            imagesDeleted: number;
+            imageBytesReclaimed: number;
+            buildCacheBytesReclaimed: number;
+        };
+        DockerRemovalDto: {
+            /** Format: date-time */
+            at: string;
+            removed: number;
+            kept: number;
+        };
+        DockerUsageDto: {
+            /** @description Where Docker's data takes space on the worker's machine */
+            host: components["schemas"]["DockerHostFootprintDto"] | null;
+            /** Format: date-time */
+            measuredAt: string | null;
+            /** @description A measurement or cleanup is queued or running */
+            refreshing: boolean;
+            error: string | null;
+            rootDir: string | null;
+            disk: components["schemas"]["DiskSpaceDto"] | null;
+            /** @description Every image layer once */
+            imagesBytes: number;
+            danglingImages: number;
+            danglingBytes: number;
+            buildCacheBytes: number;
+            buildCacheReclaimableBytes: number;
+            containers: number;
+            stoppedContainers: number;
+            containersBytes: number;
+            lastCleanup: components["schemas"]["DockerCleanupDto"] | null;
+            lastRemoval: components["schemas"]["DockerRemovalDto"] | null;
+        };
+        DatabaseTableDto: {
+            name: string;
+            bytes: number;
+        };
+        DatabaseUsageDto: {
+            totalBytes: number;
+            tables: components["schemas"]["DatabaseTableDto"][];
+        };
+        /** @enum {string} */
+        StorageImageKindEnum: "SETUP" | "GRADER" | "PLATFORM" | "BASE" | "DANGLING" | "OTHER";
+        /** @enum {string} */
+        ImageUsageTypeEnum: "CONFIG" | "STEP" | "LAB" | "PLATFORM";
+        ImageUsageDto: {
+            type: components["schemas"]["ImageUsageTypeEnum"];
+            id: number | null;
+            label: string;
+            ownerId: number | null;
+            ownerName: string | null;
+            /** @description False when only earlier runs used it (the next run won't) */
+            current: boolean;
+        };
+        StorageImageDto: {
+            /** @description Docker image id (sha256:...) */
+            id: string;
+            tags: string[];
+            kind: components["schemas"]["StorageImageKindEnum"];
+            /** @description Full size, including layers it shares */
+            sizeBytes: number;
+            /** @description Layers no other image uses: what removing it frees */
+            uniqueBytes: number;
+            sharedBytes: number;
+            containers: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** @description Its build row */
+            buildId: number | null;
+            usedBy: components["schemas"]["ImageUsageDto"][];
+            /** @description In words: what the image is there for */
+            purpose: string;
+            removable: boolean;
+            pendingRemoval: boolean;
+        };
+        StorageUserRefDto: {
+            id: number;
+            name: string;
+            email: string;
+            roles: string[];
+        };
+        OwnedUsageDto: {
+            gradingFiles: number;
+            labSamples: number;
+            labRuns: number;
+            attachments: number;
+            studentSubmissions: number;
+            activityLogs: number;
+        };
+        StorageOwnerDto: {
+            user: components["schemas"]["StorageUserRefDto"];
+            /** @description Files they own or that sit in their courses */
+            filesBytes: number;
+            owned: components["schemas"]["OwnedUsageDto"];
+            /** @description Their own uploads and runs */
+            ownBytes: number;
+            /** @description Unique size of the images their configs, steps and labs use */
+            imagesBytes: number;
+            /** @description Of those, images someone else also uses */
+            sharedImages: number;
+            images: number;
+        };
+        StorageLabDto: {
+            id: number;
+            name: string;
+            ownerId: number;
+            ownerName: string | null;
+            samplesBytes: number;
+            runsBytes: number;
+            runs: number;
+            oldRuns: number;
+            oldRunsBytes: number;
+            imagesBytes: number;
+        };
+        StorageCourseDto: {
+            id: number;
+            title: string;
+            teacherId: number;
+            teacherName: string | null;
+            submissionsBytes: number;
+            activityLogsBytes: number;
+            attachmentsBytes: number;
+            gradingFilesBytes: number;
+            totalBytes: number;
+        };
+        StorageOverviewDto: {
+            files: components["schemas"]["FilesUsageDto"];
+            docker: components["schemas"]["DockerUsageDto"];
+            database: components["schemas"]["DatabaseUsageDto"];
+            images: components["schemas"]["StorageImageDto"][];
+            /** @description Biggest first */
+            owners: components["schemas"]["StorageOwnerDto"][];
+            labs: components["schemas"]["StorageLabDto"][];
+            courses: components["schemas"]["StorageCourseDto"][];
+        };
+        OwnUsageDto: {
+            submissions: number;
+            labSamples: number;
+            attachments: number;
+            activityLogs: number;
+            labRuns: number;
+        };
+        StorageAssignmentDto: {
+            id: number;
+            title: string;
+            courseId: number;
+            bytes: number;
+        };
+        StorageUserDto: {
+            user: components["schemas"]["StorageUserRefDto"];
+            /** Format: date-time */
+            measuredAt: string | null;
+            refreshing: boolean;
+            owned: components["schemas"]["OwnedUsageDto"];
+            ownedBytes: number;
+            own: components["schemas"]["OwnUsageDto"];
+            ownBytes: number;
+            images: components["schemas"]["StorageImageDto"][];
+            labs: components["schemas"]["StorageLabDto"][];
+            courses: components["schemas"]["StorageCourseDto"][];
+            assignments: components["schemas"]["StorageAssignmentDto"][];
+        };
+        RemoveImageDto: {
+            /** @description The image id from the storage page */
+            imageId: string;
+        };
+        PruneLabRunsResultDto: {
+            deletedRuns: number;
+        };
         LabSummaryDto: {
             id: number;
             name: string;
@@ -4256,6 +4704,8 @@ export interface components {
             unwrapSingleFolder: boolean;
             recordActivity: boolean;
             recordFileOpens: boolean;
+            allowDocker: boolean;
+            dockerImages: string | null;
         };
         /** @enum {string} */
         LabSampleKindEnum: "ZIP" | "FILE" | "TEXT";
@@ -4383,6 +4833,16 @@ export interface components {
              * @default false
              */
             recordFileOpens: boolean;
+            /**
+             * @description Run a Docker daemon in each run's container, so the grader can use docker and docker compose. Needs Sysbox on the grading host; can't be combined with recordActivity.
+             * @default false
+             */
+            allowDocker: boolean;
+            /**
+             * @description Images loaded into that Docker daemon before the grader starts, one per line (runs have no network to pull them). Needs allowDocker.
+             * @example postgres:17
+             */
+            dockerImages?: string | null;
         };
         UpdateLabDto: {
             name?: string;
@@ -4758,6 +5218,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    HealthController_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthResponseDto"];
+                };
+            };
+            /** @description The API is running but cannot reach the database. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
             };
         };
     };
@@ -5406,7 +5894,10 @@ export interface operations {
     };
     CoursesController_findAll: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true lists only archived courses; otherwise archived courses are left out */
+                archived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6054,6 +6545,88 @@ export interface operations {
                 };
             };
             /** @description Forbidden. Only teachers can update courses. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified course does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The course has been archived. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only the teacher of the course can archive it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified course does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_unarchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The course has been unarchived. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponseDto"];
+                };
+            };
+            /** @description Forbidden. Only the teacher of the course can unarchive it. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9091,6 +9664,181 @@ export interface operations {
             };
         };
     };
+    AdminStorageController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageOverviewDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminStorageController_forUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageUserDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminStorageController_refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminStorageController_removeImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveImageDto"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminStorageController_pruneDangling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StorageController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageUserDto"];
+                };
+            };
+        };
+    };
+    StorageController_pruneLabRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                labId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PruneLabRunsResultDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     LabsController_list: {
         parameters: {
             query?: never;
@@ -9303,6 +10051,55 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateLabSampleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabSampleDto"];
+                };
+            };
+        };
+    };
+    LabsController_downloadSample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                sampleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabsController_replaceSampleFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                sampleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
             };
         };
         responses: {

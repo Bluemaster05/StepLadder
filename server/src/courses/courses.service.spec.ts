@@ -152,6 +152,7 @@ describe('CoursesService', () => {
         year: 2026,
         createdAt,
         updatedAt: createdAt,
+        archivedAt: null,
         teacher_id: teacher.id,
         role: CourseRole.TEACHER,
       });
@@ -210,7 +211,7 @@ describe('CoursesService', () => {
       const result = await service.findAll(teacher);
       expect(em.find).toHaveBeenCalledWith(
         Course,
-        { teacher: { id: teacher.id } },
+        { teacher: { id: teacher.id }, archivedAt: null },
         { populate: ['teacher'] },
       );
       expect(result.map((c) => [c.id, c.role])).toEqual([
@@ -235,13 +236,35 @@ describe('CoursesService', () => {
       const result = await service.findAll(student);
       expect(em.find).toHaveBeenCalledWith(
         CourseMembership,
-        { user: { id: student.id } },
+        { user: { id: student.id }, course: { archivedAt: null } },
         { populate: ['course', 'course.teacher'] },
       );
       expect(result.map((c) => [c.id, c.role])).toEqual([
         [3, CourseRole.STUDENT],
         [4, CourseRole.TEACHING_ASSISTANT],
       ]);
+    });
+
+    it("lists only a teacher's archived courses when asked", async () => {
+      const archivedAt = new Date('2026-12-01T00:00:00.000Z');
+      em.find.mockResolvedValue([makeCourse({ archivedAt })]);
+      const result = await service.findAll(teacher, true);
+      expect(em.find).toHaveBeenCalledWith(
+        Course,
+        { teacher: { id: teacher.id }, archivedAt: { $ne: null } },
+        { populate: ['teacher'] },
+      );
+      expect(result[0].archivedAt).toEqual(archivedAt);
+    });
+
+    it("lists only a member's archived courses when asked", async () => {
+      em.find.mockResolvedValue([]);
+      await service.findAll(student, true);
+      expect(em.find).toHaveBeenCalledWith(
+        CourseMembership,
+        { user: { id: student.id }, course: { archivedAt: { $ne: null } } },
+        { populate: ['course', 'course.teacher'] },
+      );
     });
   });
 
@@ -541,8 +564,10 @@ describe('CoursesService', () => {
       expect(result.role).toBe(CourseMembershipRole.TEACHING_ASSISTANT);
       expect(em.flush).toHaveBeenCalled();
     });
-  });
-
+  });
+
+
+
   describe('removeMember', () => {
     it('removes the membership and flushes', async () => {
       const membership = makeMembership(CourseMembershipRole.STUDENT);
@@ -565,6 +590,88 @@ describe('CoursesService', () => {
       ).resolves.toMatchObject({ title: 'Renamed', role: CourseRole.TEACHER });
       expect(course.title).toBe('Renamed');
       expect(em.flush).toHaveBeenCalled();
+    });
+
+    it('leaves fields that were not sent as they were', async () => {
+      const course = makeCourse();
+      em.findOne.mockResolvedValue(course);
+      // The validation pipe builds the DTO with every field, unsent ones undefined
+      await service.update(
+        3,
+        {
+          title: 'Renamed',
+          sequence_number: null,
+          semester: undefined,
+          year: undefined,
+        },
+        teacher,
+      );
+      expect(course).toMatchObject({
+        title: 'Renamed',
+        sequence_number: null,
+        semester: Semester.Fall,
+        year: 2026,
+      });
+    });
+
+    it('clears the optional details when sent null', async () => {
+      const course = makeCourse();
+      em.findOne.mockResolvedValue(course);
+      await service.update(
+        3,
+        { sequence_number: null, semester: null, year: null },
+        teacher,
+      );
+      expect(course).toMatchObject({
+        sequence_number: null,
+        semester: null,
+        year: null,
+      });
+    });
+  });
+
+  describe('setArchived', () => {
+    it('archives the course', async () => {
+      const course = makeCourse();
+      em.findOne.mockResolvedValue(course);
+      const result = await service.setArchived(3, true, teacher);
+      expect(course.archivedAt).toBeInstanceOf(Date);
+      expect(result.archivedAt).toBe(course.archivedAt);
+      expect(em.flush).toHaveBeenCalled();
+    });
+
+    it('keeps the first archive date when archived again', async () => {
+      const archivedAt = new Date('2026-12-01T00:00:00.000Z');
+      const course = makeCourse({ archivedAt });
+      em.findOne.mockResolvedValue(course);
+      await service.setArchived(3, true, teacher);
+      expect(course.archivedAt).toBe(archivedAt);
+    });
+
+    it('unarchives the course', async () => {
+      const course = makeCourse({ archivedAt: new Date() });
+      em.findOne.mockResolvedValue(course);
+      await expect(
+        service.setArchived(3, false, teacher),
+      ).resolves.toMatchObject({ archivedAt: null });
+      expect(course.archivedAt).toBeNull();
+    });
+
+    it('forbids a TA who is also a teacher elsewhere from archiving', async () => {
+      em.findOne.mockResolvedValue(
+        makeMembership(CourseMembershipRole.TEACHING_ASSISTANT),
+      );
+      await expect(service.setArchived(3, true, student)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it("404s a course the teacher doesn't teach", async () => {
+      await expect(service.setArchived(3, true, teacher)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(em.flush).not.toHaveBeenCalled();
     });
   });
 
