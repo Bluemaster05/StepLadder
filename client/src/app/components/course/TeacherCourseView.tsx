@@ -1,12 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import EditIcon from '@mui/icons-material/Edit';
 import { ArrowUpRightIcon } from '../header/icons';
 import { startOfDay } from '../dashboard/types';
-import { StepStatusPill } from '../assignment/StepCard';
-import { formatStepNumber } from '../assignment/types';
-import { CourseSchedule, formatDueCell, StaffCoursePanels, StatIcon, toLadderEntries } from './CourseRail';
+import { CourseSchedule, formatDueCell, toLadderEntries } from './CourseRail';
 import type { CourseHeaderLabels, TeacherAssignmentItem, TeacherCourseStats } from './types';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
@@ -71,7 +68,7 @@ export function TeacherCourseView({
           <div className={panelStyles.headerActions}>
             {!loading && (
               <>
-                {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
+                {archived && <span className={styles.archivedBadge}>Archived</span>}
                 <Link
                   href={graderHref}
                   className={hasGradingQueue ? panelStyles.primaryButton : panelStyles.secondaryButton}
@@ -95,7 +92,20 @@ export function TeacherCourseView({
                   aria-label="Edit course"
                   title="Edit course"
                 >
-                  <EditIcon sx={{ fontSize: 18 }} />
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    <path d="m15 5 4 4" />
+                  </svg>
                   Edit course
                 </button>
               </>

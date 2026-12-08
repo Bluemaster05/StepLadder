@@ -250,10 +250,10 @@ export function AppShell({
     ...(courseItems.length > 0
       ? courseItems
       : [{
-          key: "no-courses",
-          active: false,
-          node: <div className={styles.noCoursesItem}>No courses yet</div>,
-        }]),
+        key: "no-courses",
+        active: false,
+        node: <div className={styles.noCoursesItem}>No courses yet</div>,
+      }]),
   ];
   if (showArchivedLink) {
     coursesSectionItems.push({
@@ -359,10 +359,11 @@ export function AppShell({
     ...(isAdminOnly
       ? []
       : [{
-          id: "courses",
-          label: "My courses",
-          items: coursesSectionItems,
-        }]),
+        id: "courses",
+        label: "My courses",
+        items: coursesSectionItems,
+        nested: true,
+      }]),
     { id: "grading", label: "Grading", items: gradingItems },
     { id: "manage", label: "Manage", items: manageItems },
   ];

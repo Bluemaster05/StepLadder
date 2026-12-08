@@ -186,10 +186,8 @@
   flex-shrink: 0;
 }
 
-.navGroup + .navGroup {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+.navGroup+.navGroup {
+  margin-top: 20px;
 }
 
 .navGroupToggle {

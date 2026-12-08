@@ -12,15 +12,14 @@
 
 ### Create Views for the project. (Mostly Shinny)
 
-- ✅ check the behavior of ui of a MULTI (like 20) step assignments for a grader page => add pagignation to view attempts rather than scrolling through attempts
-- ✅ student roster page & grader/progress overview page redesign
+- new 404 page also cute cards for lvl 500 status codes
 - fix student/ta/teacher dashboard for mobile (check)
 -- > hamburger menu for landing page for (log in, theme change, etc)
 --> next step component cut off
 - if something is marked complete, i want that button to change so that you don't continously click the "mark complete" button wo any UI change
 - the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho
-- adding a minimal animation of stepladder logo on start dashboard page
-- ✅ student view: view attempt components make different
+- ✅ adding a minimal animation of stepladder logo on start dashboard page
+- add logo!!
 - add animation for opening next step
 - submitting step for grading behavior weird (check if still weird)
 - viewing attempts in grading overview - should be most recent at the top (check)
@@ -32,6 +31,9 @@
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.." (check)
 - change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed..
 
+- ✅ check the behavior of ui of a MULTI (like 20) step assignments for a grader page => add pagignation to view attempts rather than scrolling through attempts
+- ✅ student roster page & grader/progress overview page redesign
+- ✅ student view: view attempt components make different
 - ✅ light mode color fix (shinny)
 - ✅ edit mode for each step
 - ✅ "Progress Overview" RENAME for grade overview INSIDE assignment page, "Grade Overview" for ALL grade/students inside student (shinny)
