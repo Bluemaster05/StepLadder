@@ -16,9 +16,6 @@ interface UseEditCourseFormOptions {
   onCourseUpdated: (course: CourseResponseDto) => void;
 }
 
-const ARCHIVE_CONFIRM =
-  'Archive this course? It will be hidden from course lists for you, your TAs and your students. Nothing is deleted, and you can unarchive it from Archived courses.';
-
 /** Tells the sidebar to reload the course list. */
 function announceCoursesUpdated() {
   window.dispatchEvent(new Event('courses-updated'));
@@ -38,6 +35,7 @@ export function useEditCourseForm({ course, onClose, onCourseUpdated }: UseEditC
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [archiveBusy, setArchiveBusy] = useState(false);
+  const [confirmingArchive, setConfirmingArchive] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const archived = Boolean(course.archivedAt);
@@ -80,12 +78,7 @@ export function useEditCourseForm({ course, onClose, onCourseUpdated }: UseEditC
     }
   };
 
-  const handleToggleArchived = async () => {
-    const archive = !archived;
-    if (archive && !window.confirm(ARCHIVE_CONFIRM)) {
-      return;
-    }
-
+  const setArchived = async (archive: boolean) => {
     setErrorMessage(null);
     setArchiveBusy(true);
     try {
@@ -95,12 +88,23 @@ export function useEditCourseForm({ course, onClose, onCourseUpdated }: UseEditC
         onCourseUpdated(res.data);
         onClose();
       } else {
+        setConfirmingArchive(false);
         setErrorMessage(res.error?.message || `Failed to ${archive ? 'archive' : 'unarchive'} the course.`);
       }
     } catch {
+      setConfirmingArchive(false);
       setErrorMessage('An unexpected error occurred while updating the course.');
     } finally {
       setArchiveBusy(false);
+    }
+  };
+
+  // Archiving asks first; unarchiving puts the course straight back
+  const handleToggleArchived = () => {
+    if (archived) {
+      void setArchived(false);
+    } else {
+      setConfirmingArchive(true);
     }
   };
 
@@ -118,6 +122,10 @@ export function useEditCourseForm({ course, onClose, onCourseUpdated }: UseEditC
     handleSubmit,
     archived,
     archiveBusy,
+    courseTitle: course.title,
+    confirmingArchive,
     handleToggleArchived,
+    confirmArchive: () => void setArchived(true),
+    cancelArchive: () => setConfirmingArchive(false),
   };
 }

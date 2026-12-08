@@ -6,3 +6,4 @@ export * from './CreateAssignmentModal';
 export * from './CreateCourseModal';
 export * from './CourseFormFields';
 export * from './EditCourseModal';
+export * from './ArchiveCourseConfirm';

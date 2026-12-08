@@ -238,7 +238,16 @@ export interface EditCourseFormState extends CourseFormState {
   archived: boolean;
   /** An archive or unarchive request is in flight */
   archiveBusy: boolean;
+  /** The course's saved title, for the archive confirmation */
+  courseTitle: string;
+  /** The "are you sure" popup for archiving is open */
+  confirmingArchive: boolean;
+  /** Unarchives the course, or opens the archive confirmation */
   handleToggleArchived: () => void;
+  /** Archives the course, from the confirmation */
+  confirmArchive: () => void;
+  /** Closes the confirmation without archiving */
+  cancelArchive: () => void;
 }
 
 export type CourseSemester = 'Summer' | 'Fall' | 'Winter';

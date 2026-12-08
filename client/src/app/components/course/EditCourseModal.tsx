@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import type { EditCourseFormState } from './types';
 import { CourseFormFields } from './CourseFormFields';
+import { ArchiveCourseConfirm } from './ArchiveCourseConfirm';
 import styles from './CreateCourseModal.module.css';
 
 export interface EditCourseModalProps {
@@ -13,14 +14,29 @@ export interface EditCourseModalProps {
 
 /** Edit a course's details, and archive or unarchive it. */
 export function EditCourseModal({ isOpen, onClose, form }: EditCourseModalProps) {
-  const { isSubmitting, errorMessage, handleSubmit, archived, archiveBusy, handleToggleArchived } = form;
+  const {
+    isSubmitting,
+    errorMessage,
+    handleSubmit,
+    archived,
+    archiveBusy,
+    courseTitle,
+    confirmingArchive,
+    handleToggleArchived,
+    confirmArchive,
+    cancelArchive,
+  } = form;
   const busy = isSubmitting || archiveBusy;
 
   useEffect(() => {
     if (!isOpen) return;
 
+    // Escape closes the archive confirmation first, then the window
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key !== 'Escape') return;
+      if (confirmingArchive) {
+        if (!archiveBusy) cancelArchive();
+      } else {
         onClose();
       }
     };
@@ -29,7 +45,7 @@ export function EditCourseModal({ isOpen, onClose, form }: EditCourseModalProps)
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, confirmingArchive, archiveBusy, cancelArchive]);
 
   if (!isOpen) return null;
 
@@ -105,6 +121,15 @@ export function EditCourseModal({ isOpen, onClose, form }: EditCourseModalProps)
           </div>
         </form>
       </div>
+
+      {confirmingArchive && (
+        <ArchiveCourseConfirm
+          courseTitle={courseTitle}
+          busy={archiveBusy}
+          onConfirm={confirmArchive}
+          onCancel={cancelArchive}
+        />
+      )}
     </div>
   );
 }

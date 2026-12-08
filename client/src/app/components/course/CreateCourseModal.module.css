@@ -362,3 +362,43 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Archive "are you sure" popup, over the Edit course window */
+.confirmBackdrop {
+  z-index: 1010;
+}
+
+.confirmContainer {
+  max-width: 460px;
+  padding: 28px;
+}
+
+.confirmTitle {
+  margin: 0 0 14px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.confirmBody {
+  margin-bottom: 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.confirmBody p {
+  margin: 0;
+}
+
+.confirmList {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+  color: var(--text);
+}
+
+.confirmList li + li {
+  margin-top: 4px;
+}
