@@ -57,6 +57,10 @@ the grader user (uid 1000), with `HOME=/tmp`, under the time and memory limits, 
 network only if **networkAccess** is `FULL`. stdout and stderr are kept (capped).
 A run over its time limit is killed and fails as timed out.
 
+When the config has **allowDocker**, the run's container is started with the Sysbox runtime,
+a Docker daemon is started in it as root, and the config's **dockerImages** are loaded,
+all before the command runs. The grader user can then use `docker`.
+
 ## 4. Result
 
 After the command exits, the platform reads **outputFilePath** (default `out/out.json`):

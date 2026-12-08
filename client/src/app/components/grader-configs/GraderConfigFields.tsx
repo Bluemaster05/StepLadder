@@ -237,7 +237,55 @@ export function GraderConfigFields({
             </label>
           </div>
           {setupExtra}
-          {draft.setupCommand.trim() && (
+          {/* Only offered where the server has Docker in runs; a config that already has it on
+              still shows it, so it can be turned off */}
+          {(limits?.dockerEnabled || draft.allowDocker) && (
+            <div className={styles.fieldGrid}>
+              <div className={`${styles.field} ${styles.fieldWide}`}>
+                <label className={styles.checkboxOption}>
+                  <input
+                    type="checkbox"
+                    checked={draft.allowDocker}
+                    onChange={(e) =>
+                      onChange(
+                        e.target.checked
+                          ? { allowDocker: true, recordActivity: false, recordFileOpens: false }
+                          : { allowDocker: false },
+                      )
+                    }
+                  />
+                  Allow Docker in grading runs
+                </label>
+                <span className={`${styles.hint} ${styles.checkboxHint}`}>
+                  Each run gets its own Docker daemon, so the grader can use <code>docker</code> and{' '}
+                  <code>docker compose</code> (for example to start a database). Docker is installed in the
+                  setup image. Runs take a few seconds longer to start, and the activity log can&apos;t be
+                  recorded.
+                  {limits && !limits.dockerEnabled && (
+                    <> This server no longer offers Docker in runs, so turn this off before saving.</>
+                  )}
+                </span>
+              </div>
+              {draft.allowDocker && (
+                <label className={`${styles.field} ${styles.fieldWide}`}>
+                  <span className={styles.label}>Docker images (optional)</span>
+                  <textarea
+                    className={`${styles.textarea} ${styles.mono}`}
+                    value={draft.dockerImages}
+                    onChange={(e) => onChange({ dockerImages: e.target.value })}
+                    placeholder="e.g. postgres:17"
+                    spellCheck={false}
+                  />
+                  <span className={styles.hint}>
+                    One per line, at most 5, by tag (e.g. <code>postgres:17</code>, not a digest). Loaded into each
+                    run&apos;s Docker before the grader starts, since runs can&apos;t pull images without network
+                    access.
+                  </span>
+                </label>
+              )}
+            </div>
+          )}
+          {(draft.setupCommand.trim() || draft.allowDocker) && (
             <div className={`${styles.callout} ${styles.calloutInPanel}`} role="note">
               Grading runs still use the network setting on the Environment tab.{' '}
               {context === 'lab'
@@ -283,9 +331,15 @@ export function GraderConfigFields({
                 type="checkbox"
                 checked={draft.recordActivity}
                 onChange={(e) => onChange({ recordActivity: e.target.checked })}
+                disabled={draft.allowDocker}
               />
               Record activity log
             </label>
+            {draft.allowDocker && (
+              <span className={`${styles.hint} ${styles.checkboxHint}`}>
+                Not available while Docker is allowed (on the Setup tab).
+              </span>
+            )}
             <span className={`${styles.hint} ${styles.checkboxHint}`}>
               Records which programs the grader runs, network attempts, and files created,
               changed or deleted,{' '}

@@ -3259,6 +3259,8 @@ export interface components {
             unwrapSingleFolder: boolean;
             recordActivity: boolean;
             recordFileOpens: boolean;
+            allowDocker: boolean;
+            dockerImages: string | null;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -3301,6 +3303,8 @@ export interface components {
             agentAccessEnabled: boolean;
             /** @description Playground shell sessions open at once */
             maxSandboxSessions: number;
+            /** @description Grader configs may allow Docker in grading runs (the grading host has Sysbox) */
+            dockerEnabled: boolean;
             approvedImages: string[];
             /** @description The approved images with what each one includes, in display order */
             images: components["schemas"]["GraderImageDto"][];
@@ -3403,6 +3407,16 @@ export interface components {
              * @default false
              */
             recordFileOpens: boolean;
+            /**
+             * @description Run a Docker daemon in each run's container, so the grader can use docker and docker compose. Needs Sysbox on the grading host; can't be combined with recordActivity.
+             * @default false
+             */
+            allowDocker: boolean;
+            /**
+             * @description Images loaded into that Docker daemon before the grader starts, one per line (runs have no network to pull them). Needs allowDocker.
+             * @example postgres:17
+             */
+            dockerImages?: string | null;
         };
         GraderConfigExportDto: {
             /**
@@ -3548,6 +3562,16 @@ export interface components {
              * @default false
              */
             recordFileOpens: boolean;
+            /**
+             * @description Run a Docker daemon in each run's container, so the grader can use docker and docker compose. Needs Sysbox on the grading host; can't be combined with recordActivity.
+             * @default false
+             */
+            allowDocker: boolean;
+            /**
+             * @description Images loaded into that Docker daemon before the grader starts, one per line (runs have no network to pull them). Needs allowDocker.
+             * @example postgres:17
+             */
+            dockerImages?: string | null;
         };
         StepGraderBuildDto: {
             graderConfigId: number | null;
@@ -3962,6 +3986,8 @@ export interface components {
             unwrapSingleFolder: boolean;
             recordActivity: boolean;
             recordFileOpens: boolean;
+            allowDocker?: boolean;
+            dockerImages?: string | null;
             setupCommand?: string | null;
             buildCommand?: string | null;
         };
@@ -4632,6 +4658,8 @@ export interface components {
             unwrapSingleFolder: boolean;
             recordActivity: boolean;
             recordFileOpens: boolean;
+            allowDocker: boolean;
+            dockerImages: string | null;
         };
         /** @enum {string} */
         LabSampleKindEnum: "ZIP" | "FILE" | "TEXT";
@@ -4759,6 +4787,16 @@ export interface components {
              * @default false
              */
             recordFileOpens: boolean;
+            /**
+             * @description Run a Docker daemon in each run's container, so the grader can use docker and docker compose. Needs Sysbox on the grading host; can't be combined with recordActivity.
+             * @default false
+             */
+            allowDocker: boolean;
+            /**
+             * @description Images loaded into that Docker daemon before the grader starts, one per line (runs have no network to pull them). Needs allowDocker.
+             * @example postgres:17
+             */
+            dockerImages?: string | null;
         };
         UpdateLabDto: {
             name?: string;

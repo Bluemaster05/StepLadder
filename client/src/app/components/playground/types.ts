@@ -106,6 +106,8 @@ export function labToDraft(lab: LabDto): LabDraft {
       unwrapSingleFolder: s.unwrapSingleFolder,
       recordActivity: s.recordActivity,
       recordFileOpens: s.recordFileOpens,
+      allowDocker: s.allowDocker,
+      dockerImages: s.dockerImages ?? '',
     },
     buildCommand: lab.buildCommand ?? '',
     totalPoints: String(lab.totalPoints),
@@ -315,6 +317,8 @@ const SETTING_ROWS: SettingRow[] = [
   { label: 'Report file', value: (s) => s.reportFilePath ?? '' },
   { label: 'Unwrap a single folder', value: (s) => (s.unwrapSingleFolder ? 'Yes' : 'No') },
   { label: 'Record activity', value: (s) => (s.recordActivity ? (s.recordFileOpens ? 'Yes, with file opens' : 'Yes') : 'No') },
+  { label: 'Docker', value: (s) => (s.allowDocker ? 'Allowed' : 'No') },
+  { label: 'Docker images', value: (s) => s.dockerImages ?? '' },
 ];
 
 export interface SettingsComparisonRow {

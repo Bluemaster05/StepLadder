@@ -119,6 +119,14 @@ export class GraderConfig {
   @Property({ type: 'boolean', default: false })
   recordFileOpens: boolean & Opt = false;
 
+  /** Run a Docker daemon in each run's container (needs Sysbox on the grading host). */
+  @Property({ type: 'boolean', default: false })
+  allowDocker: boolean & Opt = false;
+
+  /** Images loaded into that daemon before the grader starts, one per line. */
+  @Property({ type: 'text', nullable: true })
+  dockerImages?: string | null;
+
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();
 
