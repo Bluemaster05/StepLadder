@@ -48,10 +48,34 @@ export function DashboardCalendar({ today, deadlines, legend }: DashboardCalenda
         </p>
         <div className={styles.monthNav}>
           <button type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}>
-            ‹
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
           </button>
           <button type="button" aria-label="Next month" onClick={() => moveMonth(1)}>
-            ›
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
           </button>
         </div>
       </div>

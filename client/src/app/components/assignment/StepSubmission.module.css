@@ -4,22 +4,20 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin-top: 24px;
+  margin-top: 20px;
 }
 
 .heading {
   margin-bottom: 8px;
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-muted);
 }
 
 /* Status panel */
 .panel {
   overflow: hidden;
-  background: var(--surface);
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 12px;
 }
@@ -27,15 +25,15 @@
 .panelBody {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px 18px;
+  gap: 12px;
+  padding: 16px;
 }
 
 .panelTop {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 16px;
+  gap: 12px 16px;
 }
 
 .panelStatus {
@@ -50,26 +48,30 @@
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  gap: 7px;
-  padding: 4px 10px;
-  background: var(--inset);
-  border-radius: 999px;
-  font-size: 13px;
+  gap: 6px;
+  padding: 4px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text);
 }
 
 .pillMeta {
+  font-family: var(--font-mono), monospace;
   font-size: 12px;
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .dotGraded {
@@ -77,25 +79,16 @@
 }
 
 .dotSubmitted {
-  background: var(--primary);
+  background: var(--accent);
 }
 
 .dotError {
   background: var(--color-grading-error);
 }
 
-.dotPulse {
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.3;
-  }
-}
-
 .panelSub {
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -107,19 +100,23 @@
 .score {
   flex-shrink: 0;
   font-family: var(--font-heading), sans-serif;
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 500;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 
 .scoreTotal {
-  font-size: 15px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .detail {
   font-size: 13px;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -129,26 +126,31 @@
 }
 
 .notice {
-  padding: 10px 12px;
+  padding: 12px;
   background: var(--inset);
+  border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 13px;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .alert {
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: 8px;
   font-size: 13px;
+  line-height: 1.5;
 }
 
 .alertSuccess {
-  background: var(--tint);
+  background: var(--inset);
+  border: 1px solid var(--border);
   color: var(--text);
 }
 
 .alertError {
+  background: var(--inset);
   border: 1px solid var(--color-grading-error);
   color: var(--color-grading-error);
 }
@@ -157,8 +159,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 12px;
-  padding: 12px 18px;
+  gap: 8px 12px;
+  padding: 12px 16px;
   background: var(--inset);
   border-top: 1px solid var(--border);
 }
@@ -166,6 +168,7 @@
 .footerNote {
   flex: 1 1 auto;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -183,41 +186,55 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: 36px;
   padding: 0 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .button:hover:not(:disabled) {
   border-color: var(--text-muted);
+  background: var(--inset);
 }
 
 .buttonPrimary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--surface);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .buttonPrimary:hover:not(:disabled) {
-  border-color: var(--accent);
+  background: var(--primary);
+  border-color: var(--primary);
   opacity: 0.9;
 }
 
 .buttonGhost {
-  background: none;
+  background: transparent;
   border-color: transparent;
+  color: var(--text-muted);
+}
+
+.buttonGhost:hover:not(:disabled) {
+  background: var(--inset);
+  border-color: transparent;
+  color: var(--text);
 }
 
 .button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -225,23 +242,145 @@
 .composer {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+.composer .heading {
+  margin-bottom: 0;
 }
 
 .composerFooter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 12px;
+  gap: 8px 12px;
 }
 
 .composerMeta {
   display: flex;
   flex: 1 1 auto;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 4px 16px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+}
+
+/* Self-contained file upload control */
+.filePicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fileDropzone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  padding: 12px 16px;
+  background: var(--bg);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fileDropzoneHasFile {
+  border-style: solid;
+}
+
+.fileDropzone:hover {
+  border-color: var(--text-muted);
+  background: var(--inset);
+}
+
+.fileDropzone:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fileInputHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.fileDropzoneMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.fileDropzoneIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+
+.fileDropzoneText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fileDropzoneTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.fileDropzoneHint {
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.fileClearButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fileClearButton:hover {
+  border-color: var(--text-muted);
+  background: var(--inset);
+  color: var(--text);
 }
 
 /* Past attempts */
@@ -256,31 +395,38 @@
 
 .attemptsHeader .heading {
   margin-bottom: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Newer / older attempt pager */
 .pager {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .pagerButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
-  color: var(--text);
+  color: var(--text-muted);
   cursor: pointer;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pagerButton:hover:not(:disabled) {
   border-color: var(--text-muted);
+  background: var(--inset);
+  color: var(--text);
 }
 
 .pagerButton:disabled {
@@ -297,6 +443,7 @@
   min-width: 52px;
   font-family: var(--font-mono), monospace;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   text-align: center;
   color: var(--text-muted);
 }
@@ -306,31 +453,37 @@
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  transition: border-color 0.15s ease;
+  border-radius: 12px;
+  transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.attemptCard:hover,
 .attemptCardExpanded {
-  border-color: var(--primary);
+  border-color: var(--text-muted);
 }
 
 .attempt {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: 8px 12px;
   width: 100%;
   padding: 12px 16px;
-  background: none;
+  background: transparent;
   border: none;
   font: inherit;
   color: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.attempt:hover .attemptTitle {
-  color: var(--accent);
+.attemptCardExpanded .attempt {
+  background: var(--inset);
+}
+
+.attempt:hover .attemptChevron {
+  color: var(--text);
 }
 
 .attempt:focus-visible {
@@ -341,7 +494,9 @@
 .attemptChevron {
   flex-shrink: 0;
   color: var(--text-muted);
-  transition: transform 0.15s ease;
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .attemptChevronOpen {
@@ -363,14 +518,15 @@
 
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 8px;
 }
 
 .fact {
-  padding: 10px 12px;
-  background: var(--inset);
-  border-radius: 10px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
 .factLabel {
@@ -379,20 +535,22 @@
 }
 
 .factValue {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 14px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  color: var(--text);
 }
 
 .contentBox {
   max-height: 320px;
   overflow-y: auto;
-  padding: 12px 14px;
-  background: var(--inset);
+  padding: 12px 16px;
+  background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .plainText {
@@ -419,18 +577,36 @@
   text-decoration: underline;
 }
 
+.fileIconBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+
 .fileDetails {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .fileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .fileHint {
+  font-family: var(--font-mono), monospace;
   font-size: 11px;
   color: var(--text-muted);
 }
@@ -440,13 +616,20 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   background: var(--inset);
-  border-radius: 50%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-family: var(--font-mono), monospace;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+}
+
+.attemptCardExpanded .attemptNumber {
+  background: var(--surface);
+  color: var(--text);
 }
 
 .attemptMain {
@@ -464,19 +647,27 @@
   gap: 8px;
   font-size: 14px;
   font-weight: 500;
+  color: var(--text);
 }
 
 .latest {
-  padding: 1px 7px;
-  background: var(--tint);
-  border-radius: 999px;
+  padding: 2px 6px;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 6px;
   font-size: 11px;
   font-weight: 500;
-  color: var(--accent);
+  color: var(--text-muted);
+}
+
+.attemptCardExpanded .latest {
+  background: var(--surface);
 }
 
 .attemptMeta {
+  font-family: var(--font-mono), monospace;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -499,10 +690,13 @@
 
 .attemptGrade {
   min-width: 52px;
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
+  color: var(--text);
 }
 
 .attemptGradeMuted {
@@ -513,7 +707,7 @@
 @media (max-width: 560px) {
   .panelBody,
   .panelFooter {
-    padding-inline: 14px;
+    padding-inline: 12px;
   }
 
   .actions {

@@ -1,7 +1,6 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import EditIcon from '@mui/icons-material/Edit';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions, type AssignmentInstructionsEditing } from './AssignmentInstructions';
@@ -10,7 +9,6 @@ import {
   StepsSectionHeader,
   StepsLoadingState,
   StepsEmptyState,
-  AddStepCard,
 } from './StepsListParts';
 import { StepCard, StepEditButton, StepStatusPill } from './StepCard';
 import { StaffStepBody } from './StaffStepBody';
@@ -102,17 +100,34 @@ export function TeacherAssignmentView({
           actions={
             assignment && (
               <>
-                <span className={styles.heroBadge}>
-                  {assignment.visableToStudents ? 'Published' : 'Not published'}
+                <span
+                  className={`${styles.heroBadge} ${
+                    assignment.visableToStudents ? styles.heroBadgePublished : ''
+                  }`}
+                >
+                  {assignment.visableToStudents ? 'Published' : 'Draft'}
                 </span>
                 <button
                   type="button"
-                  className={styles.iconButton}
+                  className={styles.secondaryButton}
                   onClick={onEditSettings}
-                  aria-label="Edit assignment settings"
                   title="Edit assignment settings"
                 >
-                  <EditIcon sx={{ fontSize: 18 }} />
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    <path d="m15 5 4 4" />
+                  </svg>
+                  Settings
                 </button>
               </>
             )
@@ -137,7 +152,7 @@ export function TeacherAssignmentView({
         />
 
         <StepsSectionHeader
-          subtitle="Manage instructions, review submissions, and grade each step."
+          subtitle="Manage instructions, review submissions, and grade each step"
           onAddStep={onOpenCreateStep}
         />
 
@@ -177,8 +192,6 @@ export function TeacherAssignmentView({
               );
             })
           )}
-
-          {steps.length > 0 && <AddStepCard onAddStep={onOpenCreateStep} />}
         </div>
       </div>
 
@@ -196,7 +209,6 @@ export function TeacherAssignmentView({
           today={today}
           totalPoints={total}
           stepCount={steps.length}
-          onEditSettings={onEditSettings}
         />
       </aside>
 

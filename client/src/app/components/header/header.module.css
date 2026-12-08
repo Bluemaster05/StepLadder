@@ -24,11 +24,11 @@
 .container {
   max-width: 1360px;
   margin: 0 auto;
-  padding: 0 clamp(20px, 6.6vw, 96px);
+  padding: 0 clamp(24px, 6vw, 80px);
 }
 
 .bar {
-  min-height: clamp(72px, 6.6vw, 95px);
+  min-height: 64px;
   padding: 12px 0;
   display: flex;
   flex-wrap: wrap;
@@ -41,11 +41,11 @@
 .logo {
   display: inline-flex;
   user-select: none;
-  transition: opacity 0.2s ease;
+  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .logo:hover {
-  opacity: 0.85;
+  opacity: 0.82;
 }
 
 .wordmark {
@@ -53,14 +53,14 @@
   align-items: center;
   gap: 8px;
   font-family: var(--font-wordmark), sans-serif;
-  font-size: 25px;
+  font-size: 20px;
   line-height: 1;
   color: var(--wordmark-color, var(--text));
 }
 
 .wordmarkIcon {
   display: inline-flex;
-  color: var(--primary);
+  color: var(--accent);
 }
 
 .nav {
@@ -74,38 +74,51 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 6px 4px;
+  min-height: 36px;
+  padding: 8px 4px;
   font: inherit;
   font-size: 14px;
   font-weight: 500;
-  color: var(--text);
+  color: var(--text-muted);
   background: none;
   border: none;
+  border-radius: 8px;
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .navAction:hover {
-  color: var(--accent);
+  color: var(--text);
 }
 
 .primaryLink {
   display: inline-flex;
   align-items: center;
-  gap: 36px;
-  min-height: 50px;
+  gap: 12px;
+  min-height: 44px;
   padding: 0 16px 0 20px;
   font-size: 14px;
   font-weight: 500;
   color: var(--on-primary);
   background: var(--primary);
-  border-radius: 4px;
-  transition: transform 0.15s ease;
+  border-radius: 8px;
+  transition:
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.header .primaryLink {
+  min-height: 36px;
+  padding: 0 12px 0 16px;
+  gap: 8px;
 }
 
 .primaryLink:hover {
-  transform: translateY(-1px);
+  opacity: 0.9;
+}
+
+.primaryLink:active {
+  transform: scale(0.98);
 }
 
 .primaryLinkArrow {
@@ -120,7 +133,7 @@
   }
 
   .navAction {
-    gap: 6px;
-    padding: 6px 0;
+    gap: 8px;
+    padding: 8px 0;
   }
 }

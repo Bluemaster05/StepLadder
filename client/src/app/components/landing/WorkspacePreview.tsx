@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ArrowUpRightIcon, StairMark } from "../header/icons";
 import styles from "./WorkspacePreview.module.css";
 
-function Glyph({ children, size = 14 }: { children: ReactNode; size?: number }) {
+function Glyph({ children, size = 16 }: { children: ReactNode; size?: number }) {
   return (
     <svg
       width={size}
@@ -10,7 +10,7 @@ function Glyph({ children, size = 14 }: { children: ReactNode; size?: number }) 
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -48,16 +48,16 @@ const COURSES = [
 ];
 
 const ASSIGNMENTS = [
-  { title: "Lab 09 · Loops & logic", course: "CS 101 · Intro to Python", status: "In progress", due: "Today", time: "11:59 PM" },
+  { title: "Lab 9 · Loops & logic", course: "CS 101 · Intro to Python", status: "In progress", due: "Today", time: "11:59 PM" },
   { title: "Responsive portfolio", course: "CS 120 · Web foundations", status: "Not started", due: "Nov 5", time: "11:59 PM" },
-  { title: "Lab 05 · Linked lists", course: "CS 201 · Data structures", status: "In progress", due: "Nov 6", time: "5:00 PM" },
+  { title: "Lab 5 · Linked lists", course: "CS 201 · Data structures", status: "In progress", due: "Nov 6", time: "5:00 PM" },
   { title: "Lab 10 · Build a function", course: "CS 101 · Intro to Python", status: "Not started", due: "Nov 10", time: "11:59 PM" },
 ];
 
 const HORIZON = [
-  { day: "03", title: "Loops & logic", course: "CS 101 · Today", time: "11:59 PM · Due today" },
-  { day: "05", title: "Responsive portfolio", course: "CS 120 · Thursday", time: "11:59 PM" },
-  { day: "06", title: "Linked lists", course: "CS 201 · Friday", time: "5:00 PM" },
+  { day: "3", title: "Loops & logic", course: "CS 101 · Today", time: "11:59 PM · Due today" },
+  { day: "5", title: "Responsive portfolio", course: "CS 120 · Thursday", time: "11:59 PM" },
+  { day: "6", title: "Linked lists", course: "CS 201 · Friday", time: "5:00 PM" },
   { day: "10", title: "Build a function", course: "CS 101 · Tuesday", time: "11:59 PM" },
 ];
 
@@ -82,18 +82,18 @@ export default function WorkspacePreview() {
           <i />
           <i />
         </span>
-        <span className={styles.titlebarText}>stepladder / my workspace</span>
+        <span className={styles.titlebarText}>stepladder / overview</span>
       </div>
 
       <div className={styles.body}>
         <aside className={styles.sidebar}>
           <div className={styles.brand}>
             <span className={styles.brandIcon}>
-              <StairMark size={18} />
+              <StairMark size={16} />
             </span>
             stepladder
           </div>
-          <p className={styles.label}>Your workspace</p>
+          <p className={styles.label}>Workspace</p>
           <p className={`${styles.navItem} ${styles.navItemActive}`}>
             <Glyph>
               <rect x="3" y="3" width="7" height="7" />
@@ -116,8 +116,6 @@ export default function WorkspacePreview() {
               <small>{course.code} · Fall 2026</small>
             </div>
           ))}
-          <p className={styles.plainItem}>Assignments</p>
-          <p className={styles.plainItem}>My progress</p>
           <div className={styles.sidebarFoot}>
             <div className={styles.themeSwitch}>
               <span className={styles.themeLight}>Light</span>
@@ -127,38 +125,40 @@ export default function WorkspacePreview() {
               <span className={styles.avatar}>JL</span>
               <span className={styles.userName}>
                 <strong>Jamie Lee</strong>
-                <small>Student account</small>
+                <small>Student</small>
               </span>
-              <span className={styles.userChevron}>⌄</span>
             </div>
           </div>
         </aside>
 
         <div className={styles.content}>
           <p className={styles.crumb}>
-            My workspace&nbsp;&nbsp;/&nbsp;&nbsp;<strong>Overview</strong>
+            Workspace&nbsp;&nbsp;/&nbsp;&nbsp;<strong>Overview</strong>
           </p>
 
           <div className={styles.panes}>
             <div className={styles.main}>
               <div className={styles.welcome}>
                 <p className={styles.label}>Tuesday, November 3, 2026</p>
-                <p className={styles.welcomeTitle}>Welcome back, Jamie!</p>
-                <p className={styles.welcomeLink}>Continue Loops &amp; logic →</p>
+                <p className={styles.welcomeTitle}>Overview</p>
+                <p className={styles.welcomeLink}>Continue Lab 9 · Loops &amp; logic →</p>
               </div>
 
-              <p className={styles.sectionTitle}>
-                My courses <span className={styles.badge}>3 enrolled</span>
-              </p>
+              <div className={styles.sectionRow}>
+                <p className={styles.sectionTitle}>My courses</p>
+                <span className={styles.countMeta}>3 enrolled</span>
+              </div>
               <div className={styles.courses}>
                 {COURSES.map((course) => (
                   <div key={course.code} className={styles.course}>
                     <div className={styles.courseTop}>
                       <span className={styles.courseCode}>
-                        <Glyph size={15}>{course.icon}</Glyph>
+                        <Glyph>{course.icon}</Glyph>
                         {course.code}
                       </span>
-                      <ArrowUpRightIcon size={13} />
+                      <span className={styles.courseArrow}>
+                        <ArrowUpRightIcon size={14} />
+                      </span>
                     </div>
                     <strong>{course.title}</strong>
                     <small>{course.teacher}</small>
@@ -172,9 +172,9 @@ export default function WorkspacePreview() {
               </div>
               <div className={styles.table}>
                 <div className={`${styles.row} ${styles.rowHead}`}>
-                  <span>Assignment / course</span>
+                  <span>Assignment</span>
                   <span className={styles.statusCell}>Status</span>
-                  <span>Due date</span>
+                  <span>Due</span>
                 </div>
                 {ASSIGNMENTS.map((assignment) => (
                   <div key={assignment.title} className={styles.row}>
@@ -183,24 +183,25 @@ export default function WorkspacePreview() {
                       <small>{assignment.course}</small>
                     </span>
                     <span className={styles.statusCell}>
-                      <span className={styles.badge}>{assignment.status}</span>
+                      <span className={styles.statusTag}>{assignment.status}</span>
                     </span>
-                    <span>
+                    <span className={styles.dueCell}>
                       <strong>{assignment.due}</strong>
                       <small>{assignment.time}</small>
                     </span>
                   </div>
                 ))}
-                <p className={styles.tableNote}>All deadlines shown in your local time · Submit before 11:59</p>
               </div>
 
               <div className={styles.feedback}>
-                <Glyph size={16}>
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                </Glyph>
+                <span className={styles.feedbackIcon}>
+                  <Glyph>
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </Glyph>
+                </span>
                 <span className={styles.feedbackCopy}>
-                  <strong>Fresh feedback on Lab 08 · Lists &amp; dictionaries</strong>
-                  <small>Dr. Maya Chen · “Nice use of helper functions, Jamie!” · Yesterday</small>
+                  <strong>Feedback on Lab 8 · Lists &amp; dictionaries</strong>
+                  <small>Dr. Maya Chen · “Clear helper decomposition on dictionary lookups” · Yesterday</small>
                 </span>
                 <span className={styles.readLink}>Read →</span>
               </div>
@@ -210,7 +211,7 @@ export default function WorkspacePreview() {
               <div className={styles.card}>
                 <div className={styles.cardHead}>
                   <p className={styles.cardTitle}>Calendar</p>
-                  <span className={styles.todayPill}>Today</span>
+                  <span className={styles.todayTag}>Today</span>
                 </div>
                 <div className={styles.cardHead}>
                   <p className={styles.monthLabel}>November 2026</p>
@@ -233,11 +234,11 @@ export default function WorkspacePreview() {
                     </span>
                   ))}
                 </div>
-                <p className={styles.legend}>Assignment due · view deadlines</p>
+                <p className={styles.legend}>Assignment due</p>
               </div>
 
               <div className={styles.card}>
-                <p className={styles.cardTitle}>On the horizon</p>
+                <p className={styles.cardTitle}>On the ladder</p>
                 <p className={styles.cardMeta}>Next 7 days · 4 deadlines</p>
                 {HORIZON.map((item) => (
                   <div key={item.day} className={styles.horizonItem}>
@@ -253,8 +254,6 @@ export default function WorkspacePreview() {
                   </div>
                 ))}
               </div>
-
-              <p className={styles.safeLine}>Your code runs safely in isolated containers</p>
             </div>
           </div>
         </div>

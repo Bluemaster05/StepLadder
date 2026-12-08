@@ -46,6 +46,11 @@ export function StudentAssignmentView({
   const { earned, total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
   const submittedCount = steps.filter((step) => step.isComplete || step.attemptsMade > 0).length;
+  const handleSelectNextStep = (step: StepDisplayItem) => {
+    if (!isStepLocked(assignment, step, false, steps) && !expandedStepIds.has(step.id)) {
+      onToggleStep(step);
+    }
+  };
 
   return (
     <div className={styles.page}>
@@ -69,7 +74,7 @@ export function StudentAssignmentView({
         )}
 
         <StepsSectionHeader
-          subtitle="Open a step to view its instructions and submit your work."
+          subtitle="Open a step to view its instructions and submit your work"
           rightContent={
             <span className={styles.sectionCount}>
               {submittedCount} of {steps.length} submitted
@@ -122,7 +127,7 @@ export function StudentAssignmentView({
       </div>
 
       <aside className={styles.rail}>
-        <StudentProgressPanel steps={steps} />
+        <StudentProgressPanel steps={steps} onSelectStep={handleSelectNextStep} />
         <StudentDetailsPanel
           assignment={assignment}
           today={today}

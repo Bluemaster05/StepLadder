@@ -44,7 +44,7 @@ export function AssignmentInstructions({ format, content, editing }: AssignmentI
     <section className={styles.resources} aria-labelledby="assignment-overview-title">
       <div className={styles.resourcesHead}>
         <div className={styles.resourcesHeading}>
-          <SubjectIcon sx={{ fontSize: 18 }} aria-hidden="true" />
+          <SubjectIcon sx={{ fontSize: 16 }} aria-hidden="true" />
           <h2 id="assignment-overview-title" className={styles.resourcesTitle}>
             Overview
           </h2>

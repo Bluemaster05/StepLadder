@@ -24,28 +24,30 @@ export function DashboardLadder({ today, loading, entries }: DashboardLadderProp
       <h2 className={styles.railTitle}>On the ladder</h2>
       <p className={styles.railMeta}>Next 7 days</p>
       {entries.length === 0 ? (
-        <p className={styles.ladderEmpty}>{loading ? "Loading…" : "Nothing due in the next 7 days."}</p>
+        <p className={styles.ladderEmpty}>{loading ? "Loading…" : "Nothing due in the next 7 days"}</p>
       ) : (
-        entries.map((entry) => {
-          const due = new Date(entry.dueDate);
-          const dueToday = startOfDay(due) === todayStart;
-          return (
-            <Link key={entry.id} href={entry.href} className={styles.ladderItem}>
-              <span className={styles.ladderDate}>
-                <small>{due.toLocaleDateString("en-US", { month: "short" })}</small>
-                {String(due.getDate()).padStart(2, "0")}
-              </span>
-              <span className={styles.rowMain}>
-                <span className={styles.ladderTitle}>{entry.title}</span>
-                <span className={styles.rowSub}>{entry.detail}</span>
-                <span className={dueToday ? styles.ladderDueToday : styles.rowSub}>
-                  {formatTime(due)}
-                  {dueToday && " · Due today"}
+        <div className={styles.ladderList}>
+          {entries.map((entry) => {
+            const due = new Date(entry.dueDate);
+            const dueToday = startOfDay(due) === todayStart;
+            return (
+              <Link key={entry.id} href={entry.href} className={styles.ladderItem}>
+                <span className={`${styles.ladderDate} ${dueToday ? styles.ladderDateToday : ""}`}>
+                  <small>{due.toLocaleDateString("en-US", { month: "short" })}</small>
+                  {due.getDate()}
                 </span>
-              </span>
-            </Link>
-          );
-        })
+                <span className={styles.rowMain}>
+                  <span className={styles.ladderTitle}>{entry.title}</span>
+                  <span className={styles.rowSub}>{entry.detail}</span>
+                  <span className={dueToday ? styles.ladderDueToday : styles.rowSub}>
+                    {formatTime(due)}
+                    {dueToday && " · Due today"}
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
       )}
     </section>
   );

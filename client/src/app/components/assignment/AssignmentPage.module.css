@@ -5,7 +5,7 @@
   --color-text: var(--text);
   --color-subtext: var(--text-muted);
   --color-accent: var(--accent);
-  --color-text-on-accent: var(--surface);
+  --color-text-on-accent: var(--on-primary);
   --color-header-line: var(--border);
   --color-hover-border: var(--border);
   --on-tint: var(--accent);
@@ -14,12 +14,11 @@
   gap: 24px;
   align-items: start;
   width: 100%;
-  max-width: 1640px;
-  padding: 28px;
+  max-width: 1440px;
+  padding: 32px;
   color: var(--text);
 }
 
-/* Lavender on the dark tint falls just short of AA for text */
 [data-theme="dark"] .page {
   --on-tint: var(--text);
 }
@@ -35,22 +34,28 @@
   flex-direction: column;
 }
 
-/* Hero */
+/* Header */
 .hero {
-  position: relative;
-  padding: 26px 22px;
-  background: var(--tint);
-  border-radius: 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.heroCopy {
+  min-width: 0;
+  flex: 1 1 320px;
 }
 
 .heroEyebrow {
   min-height: 16px;
-  padding-right: 110px;
   font-family: var(--font-mono), monospace;
   font-size: 12px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--on-tint);
+  line-height: 16px;
+  color: var(--text-muted);
 }
 
 .heroTitle,
@@ -62,33 +67,83 @@
 }
 
 .heroTitle {
-  margin-top: 12px;
-  font-size: clamp(26px, 2.4vw, 32px);
+  margin-top: 4px;
+  font-size: clamp(24px, 2.2vw, 30px);
   line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
 .heroMeta {
-  margin-top: 12px;
+  margin-top: 8px;
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .heroActions {
-  position: absolute;
-  top: 20px;
-  right: 22px;
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 8px;
 }
 
 .heroBadge {
-  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
   background: var(--surface);
-  border-radius: 999px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--accent);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.heroBadge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.heroBadgePublished {
+  color: var(--text);
+}
+
+.heroBadgePublished::before {
+  background: var(--color-grading-graded);
+}
+
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.secondaryButton:hover {
+  border-color: var(--text-muted);
+  background: var(--inset);
 }
 
 .iconButton {
@@ -97,35 +152,45 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  background: none;
-  border: none;
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 8px;
-  color: var(--accent);
+  color: var(--text-muted);
   cursor: pointer;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .iconButton:hover {
   background: var(--inset);
+  border-color: var(--border);
+  color: var(--text);
 }
 
 .iconButtonActive {
-  background: var(--tint);
+  background: var(--inset);
+  border-color: var(--border);
+  color: var(--text);
 }
 
-/* Resources: files attached to the whole assignment */
+/* Overview and Resources cards */
 .resources {
-  margin-top: 18px;
-  padding: 18px 20px;
+  margin-top: 20px;
+  padding: 20px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  border-radius: 12px;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .resourcesDragging {
   border-style: dashed;
   border-color: var(--accent);
-  background: var(--tint);
+  background: var(--inset);
 }
 
 .resourcesHead {
@@ -139,28 +204,32 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--accent);
+  color: var(--text-muted);
 }
 
 .resourcesTitle {
   font-family: var(--font-heading), sans-serif;
   font-weight: 500;
-  font-size: 19px;
+  font-size: 16px;
+  line-height: 22px;
   color: var(--text);
 }
 
 .resourcesCount {
-  padding: 1px 8px;
-  background: var(--tint);
-  border-radius: 999px;
+  padding: 2px 6px;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 6px;
   font-family: var(--font-mono), monospace;
   font-size: 12px;
-  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .resourcesSub {
-  margin: 6px 0 14px;
+  margin: 4px 0 16px;
   font-size: 13px;
+  line-height: 1.5;
   color: var(--text-muted);
 }
 
@@ -179,21 +248,25 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
   padding: 20px 16px;
-  background: var(--inset);
+  background: var(--bg);
   border: 1px dashed var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--accent);
+  font-weight: 500;
+  color: var(--text);
   cursor: pointer;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .resourcesDrop:hover {
-  border-color: var(--accent);
+  border-color: var(--text-muted);
+  background: var(--inset);
 }
 
 .resourcesDropHint {
@@ -206,7 +279,7 @@
 .resourceList {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 10px;
+  gap: 8px;
   list-style: none;
   padding: 0;
   margin: 0;
@@ -217,10 +290,10 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
-  padding: 8px 8px 8px 8px;
+  padding: 8px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .resourceRowBusy {
@@ -232,12 +305,13 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   overflow: hidden;
-  background: var(--tint);
-  border-radius: 8px;
-  color: var(--accent);
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
 }
 
 .resourceThumb img {
@@ -272,34 +346,37 @@ a.resourceName:hover {
 .resourceMeta {
   font-family: var(--font-mono), monospace;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .resourceActions {
   display: flex;
   flex-shrink: 0;
-  gap: 2px;
+  gap: 4px;
 }
 
 /* The same list inside a step or the step editor: no card of its own */
 .resourcesCompact {
-  margin-top: 14px;
-  padding: 2px;
+  margin-top: 16px;
+  padding: 0;
   border: 1px solid transparent;
-  border-radius: 12px;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  border-radius: 8px;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .resourcesTitleCompact {
   margin: 0;
   font-family: var(--font-heading), sans-serif;
   font-weight: 500;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--text);
 }
 
 .resourcesCompact .resourcesSub {
-  margin: 4px 0 10px;
+  margin: 4px 0 12px;
 }
 
 .resourcesCompact .resourcesHead {
@@ -310,7 +387,7 @@ a.resourceName:hover {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 16px;
+  gap: 12px;
 }
 
 .textButton:disabled {
@@ -322,18 +399,18 @@ a.resourceName:hover {
 .linkForm {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   background: var(--inset);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .linkFormFields {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 10px;
+  gap: 12px;
 }
 
 .linkFormField {
@@ -348,7 +425,7 @@ a.resourceName:hover {
 
 .linkInput {
   width: 100%;
-  padding: 8px 10px;
+  padding: 8px 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -357,6 +434,7 @@ a.resourceName:hover {
   font-size: 14px;
   font-weight: 400;
   outline: none;
+  transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .linkInput:focus {
@@ -371,19 +449,24 @@ a.resourceName:hover {
 
 .smallButton {
   min-height: 32px;
-  padding: 0 14px;
-  background: transparent;
+  padding: 0 12px;
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--text);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .smallButton:hover:not(:disabled) {
-  background: var(--surface);
+  border-color: var(--text-muted);
+  background: var(--inset);
 }
 
 .smallButtonPrimary {
@@ -394,7 +477,8 @@ a.resourceName:hover {
 
 .smallButtonPrimary:hover:not(:disabled) {
   background: var(--primary);
-  filter: brightness(1.08);
+  border-color: var(--primary);
+  opacity: 0.9;
 }
 
 .smallButton:disabled {
@@ -415,11 +499,11 @@ a.resourceName:hover {
 }
 
 .overviewEditor .resourcesSub {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
 }
 
 .overviewBody {
-  margin-top: 10px;
+  margin-top: 12px;
   font-size: 14px;
   line-height: 1.6;
 }
@@ -439,34 +523,38 @@ a.resourceName:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 26px;
+  margin-top: 28px;
 }
 
 .sectionTitle {
-  font-size: 21px;
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--text);
 }
 
 .sectionSub {
-  margin: 8px 0 14px;
+  margin: 4px 0 16px;
   font-size: 13px;
   color: var(--text-muted);
 }
 
 .sectionCount {
-  font-size: 13px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .textButton {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   padding: 0;
   background: none;
   border: none;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--accent);
   cursor: pointer;
 }
@@ -485,13 +573,13 @@ a.resourceName:hover {
   padding: 24px 20px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   font-size: 14px;
   color: var(--text-muted);
 }
 
 .noticeAction {
-  display: block;
+  display: inline-flex;
   margin-top: 12px;
 }
 
@@ -499,56 +587,72 @@ a.resourceName:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 48px;
-  background: none;
-  border: 1px dashed var(--primary);
+  gap: 8px;
+  min-height: 44px;
+  background: transparent;
+  border: 1px dashed var(--border);
   border-radius: 12px;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--accent);
+  font-weight: 500;
+  color: var(--text-muted);
   cursor: pointer;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .addStepCard:hover {
   background: var(--surface);
+  border-color: var(--text-muted);
+  color: var(--text);
 }
 
 /* Step card */
 .stepCard {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
+  transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stepCard:hover {
+  border-color: var(--text-muted);
 }
 
 .stepCardExpanded {
-  border-color: var(--primary);
+  border-color: var(--text-muted);
 }
 
 /* A draft step: not shown to students until it is published */
 .stepCardDraft {
   border-style: dashed;
-  border-color: var(--text-muted);
-  background: var(--inset);
+  border-color: var(--border);
+  background: var(--bg);
 }
 
 .stepCardDraft.stepCardExpanded {
-  border-color: var(--primary);
+  border-color: var(--text-muted);
 }
 
 .stepCardDimmed {
   opacity: 0.65;
 }
 
+.stepCardDimmed:hover {
+  border-color: var(--border);
+}
+
 .stepHeader {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 76px;
-  padding: 12px 18px;
+  gap: 12px;
+  min-height: 68px;
+  padding: 12px 16px;
   cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .stepHeaderDisabled {
@@ -556,7 +660,7 @@ a.resourceName:hover {
 }
 
 .stepCardExpanded .stepHeader {
-  background: var(--tint);
+  background: var(--inset);
 }
 
 .stepNumber {
@@ -564,22 +668,24 @@ a.resourceName:hover {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   background: var(--inset);
-  border-radius: 50%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-family: var(--font-mono), monospace;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .stepCardExpanded .stepNumber {
   background: var(--surface);
-  color: var(--accent);
+  color: var(--text);
 }
 
 .stepNumberDone {
-  color: var(--text);
+  color: var(--color-grading-graded);
 }
 
 .stepHeading {
@@ -588,13 +694,16 @@ a.resourceName:hover {
 }
 
 .stepTitle {
-  font-size: 17px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
 .stepMeta {
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -602,13 +711,19 @@ a.resourceName:hover {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 10px;
+  gap: 8px;
 }
 
 .chevron {
   flex-shrink: 0;
+  color: var(--text-muted);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stepHeader:hover .chevron {
   color: var(--text);
-  transition: transform 0.15s ease;
 }
 
 .chevronOpen {
@@ -619,21 +734,31 @@ a.resourceName:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .statusPlain {
-  padding: 3px 0;
+  padding: 2px 0;
   color: var(--text-muted);
 }
 
 .statusActive {
-  background: var(--tint);
-  color: var(--on-tint);
+  background: var(--inset);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.statusActive::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .stepCardExpanded .statusActive {
@@ -642,6 +767,7 @@ a.resourceName:hover {
 
 .statusDone {
   background: var(--inset);
+  border: 1px solid var(--border);
   color: var(--text);
 }
 
@@ -653,20 +779,26 @@ a.resourceName:hover {
   background: var(--color-grading-graded);
 }
 
+.stepCardExpanded .statusDone {
+  background: var(--surface);
+}
+
 .statusError {
-  background: var(--color-status-overdue);
-  color: var(--on-primary);
+  background: var(--inset);
+  border: 1px solid var(--color-grading-error);
+  color: var(--color-grading-error);
 }
 
 .stepBody {
-  padding: 22px 20px;
+  padding: 20px;
   border-top: 1px solid var(--border);
 }
 
 .bodyLabel {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-size: 13px;
   font-weight: 600;
+  color: var(--text);
 }
 
 .instructions {
@@ -679,18 +811,18 @@ a.resourceName:hover {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .detailBox {
   padding: 12px;
-  background: var(--inset);
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 
 .detailLabel {
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -698,28 +830,65 @@ a.resourceName:hover {
   margin-top: 4px;
   font-size: 14px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 
 .detailSub {
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .testStep {
-  border-top: 1px solid var(--border);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .testStepSummary {
-  padding-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--accent);
+  font-weight: 500;
+  color: var(--text);
   cursor: pointer;
+  list-style: none;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.testStepSummary::-webkit-details-marker {
+  display: none;
+}
+
+.testStepSummary:hover {
+  background: var(--inset);
+}
+
+.testStepChevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.testStepSummary:hover .testStepChevron {
+  color: var(--text);
+}
+
+.testStep[open] > .testStepSummary .testStepChevron {
+  transform: rotate(180deg);
 }
 
 .testStepBody {
-  padding-top: 16px;
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--border);
 }
 
 /* Right rail */
@@ -727,26 +896,27 @@ a.resourceName:hover {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .panel {
-  padding: 18px;
+  padding: 20px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 12px;
 }
 
 .panelHead {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-  color: var(--accent);
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--text-muted);
 }
 
 .panelTitle {
-  font-size: 19px;
+  font-size: 16px;
+  line-height: 22px;
   color: var(--text);
 }
 
@@ -759,7 +929,10 @@ a.resourceName:hover {
 .bigNumber {
   font-family: var(--font-heading), sans-serif;
   font-weight: 500;
-  font-size: 28px;
+  font-size: 24px;
+  line-height: 30px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 
 .bigLabel {
@@ -770,15 +943,16 @@ a.resourceName:hover {
 .panelNote {
   margin-top: 8px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .progressBar {
   display: flex;
-  height: 8px;
+  height: 6px;
   margin-top: 12px;
   background: var(--inset);
-  border-radius: 999px;
+  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -791,27 +965,30 @@ a.resourceName:hover {
 }
 
 .legend {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .legendRow {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 0;
+  padding: 4px 0;
   font-size: 13px;
   color: var(--text-muted);
 }
 
 .legendValue {
   margin-left: auto;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 
 .legendDot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
 }
 
@@ -835,8 +1012,9 @@ a.resourceName:hover {
   padding: 0;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--accent);
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -849,25 +1027,39 @@ a.resourceName:hover {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  margin-bottom: 14px;
-  background: var(--accent);
+  min-height: 40px;
+  padding: 0 16px;
+  margin-bottom: 12px;
+  background: var(--primary);
   border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--surface);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--on-primary);
+  text-decoration: none;
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.primaryLink:hover {
+  opacity: 0.9;
 }
 
 .primaryCount {
-  padding: 1px 7px;
-  background: var(--surface);
-  border-radius: 999px;
-  font-size: 11px;
-  color: var(--accent);
+  padding: 1px 6px;
+  background: rgba(20, 25, 30, 0.14);
+  border-radius: 6px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-primary);
 }
 
 .runRow {
-  padding: 10px 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.runRow:first-of-type {
+  border-top: none;
 }
 
 .runTop {
@@ -877,35 +1069,60 @@ a.resourceName:hover {
   gap: 8px;
   font-size: 13px;
   font-weight: 500;
+  color: var(--text);
 }
 
 .runSub {
   margin-top: 4px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .divider {
   height: 1px;
-  margin: 14px 0;
+  margin: 16px 0;
   background: var(--border);
 }
 
 .continueLabel,
 .detailEyebrow {
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .continueLabel {
-  font-weight: 500;
-  color: var(--accent);
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .continueTitle {
-  margin-top: 6px;
+  margin-top: 4px;
   font-size: 14px;
   font-weight: 500;
+  color: var(--text);
+}
+
+.continueAction {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.continueAction:hover {
+  border-color: var(--text-muted);
+  background: var(--inset);
 }
 
 .detailGroup {
@@ -921,7 +1138,12 @@ a.resourceName:hover {
 }
 
 .detailDue {
+  color: var(--text-muted);
+}
+
+.detailDueToday {
   color: var(--accent);
+  font-weight: 500;
 }
 
 @media (max-width: 1120px) {
@@ -951,7 +1173,7 @@ a.resourceName:hover {
   }
 
   .stepHeading {
-    flex-basis: calc(100% - 46px);
+    flex-basis: calc(100% - 44px);
   }
 
   .stepRight {

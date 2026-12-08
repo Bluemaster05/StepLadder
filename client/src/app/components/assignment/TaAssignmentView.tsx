@@ -71,7 +71,7 @@ export function TaAssignmentView({
           />
         )}
 
-        <StepsSectionHeader subtitle="Review instructions and submissions for each step." />
+        <StepsSectionHeader subtitle="Review instructions and submissions for each step" />
 
         <div className={styles.stepsList}>
           {loading ? (

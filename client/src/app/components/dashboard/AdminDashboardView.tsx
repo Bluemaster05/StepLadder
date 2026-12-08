@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import Link from "next/link";
 import type { GradingHealthDto, GradingRunsSummaryDto } from "@/lib/api/grading-runs.api";
 import type { AppLogListItemDto, LoggingSettingsDto } from "@/lib/api/admin-logs.api";
@@ -71,22 +70,26 @@ function formatCapped(value: CappedCount): string {
   return value.hasMore ? `${value.count}+` : String(value.count);
 }
 
-function StatIcon({ children }: { children: ReactNode }) {
-  return (
-    <svg className={styles.statIcon} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      {children}
-    </svg>
-  );
-}
-
-function statusSentence(health: GradingHealthDto | null, summary: GradingRunsSummaryDto | null): string {
-  if (health && health.workersOnline === null) return "The grading queue can't be reached right now.";
-  if (health && health.workersOnline === 0) return "No grading workers are online, so autograding is paused.";
-  if (summary && summary.counts.error > 0) {
-    return `${plural(summary.counts.error, "grading run")} failed this week.`;
+function statusState(
+  health: GradingHealthDto | null,
+  summary: GradingRunsSummaryDto | null
+): { label: string; dotClass: string } {
+  if (health && health.workersOnline === null) {
+    return { label: "Grading queue cannot be reached", dotClass: styles.statusDotError };
   }
-  if (health || summary) return "Everything is running normally.";
-  return "Here's how the platform is doing.";
+  if (health && health.workersOnline === 0) {
+    return { label: "No grading workers online · autograding paused", dotClass: styles.statusDotError };
+  }
+  if (summary && summary.counts.error > 0) {
+    return {
+      label: `${plural(summary.counts.error, "grading run")} failed in the last 7 days`,
+      dotClass: styles.statusDotError,
+    };
+  }
+  if (health || summary) {
+    return { label: "Workers and grading queue operating normally", dotClass: styles.statusDotOk };
+  }
+  return { label: "Users, grading workers, logs, and scheduled jobs", dotClass: "" };
 }
 
 function percent(part: number, whole: number): number {
@@ -94,7 +97,7 @@ function percent(part: number, whole: number): number {
 }
 
 export function AdminDashboardView({
-  userName,
+  userName: _userName,
   today,
   loading,
   userCounts,
@@ -108,10 +111,12 @@ export function AdminDashboardView({
   settings,
   configCount,
 }: AdminDashboardViewProps) {
+  void _userName;
   const nowMs = today?.getTime() ?? 0;
   const counts = summary?.counts;
   const failureRate = counts && counts.total > 0 ? Math.round(percent(counts.error, counts.total)) : null;
   const dash = loading ? "…" : "—";
+  const status = statusState(health, summary);
 
   const bar = counts
     ? [
@@ -125,28 +130,36 @@ export function AdminDashboardView({
   return (
     <div className={styles.page}>
       <div className={styles.mainColumn}>
-        <section className={`${styles.welcome} ${styles.welcomeCompact}`}>
-          <p className={styles.welcomeDate}>
-            {today?.toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </p>
-          <h1 className={styles.welcomeTitle}>Welcome back, {userName}!</h1>
-          <p className={styles.welcomeNote}>{statusSentence(health, summary)}</p>
-        </section>
+        <header className={styles.pageHeader}>
+          <div className={styles.pageHeaderText}>
+            <p className={styles.welcomeDate}>
+              {today?.toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </p>
+            <h1 className={styles.welcomeTitle}>Platform overview</h1>
+            <p className={styles.welcomeNote}>
+              {status.dotClass && <i className={`${styles.statusDot} ${status.dotClass}`} aria-hidden="true" />}
+              {status.label}
+            </p>
+          </div>
+          <div className={styles.headerActions}>
+            <Link href={USERS_HREF} className={styles.secondaryButton}>
+              Manage users
+            </Link>
+            <Link href={LOGS_HREF} className={styles.secondaryButton}>
+              View logs
+            </Link>
+          </div>
+        </header>
 
         <section className={styles.stats} aria-label="Summary">
           <div className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Users</span>
-              <StatIcon>
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
-              </StatIcon>
             </div>
             <p className={styles.statValue}>{userCounts?.all ?? dash}</p>
             <p className={styles.statSub}>
@@ -159,11 +172,6 @@ export function AdminDashboardView({
           <div className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Grading workers</span>
-              <StatIcon>
-                <rect x="3" y="4" width="18" height="12" rx="2" />
-                <line x1="8" y1="20" x2="16" y2="20" />
-                <line x1="12" y1="16" x2="12" y2="20" />
-              </StatIcon>
             </div>
             <p
               className={`${styles.statValue} ${
@@ -180,10 +188,6 @@ export function AdminDashboardView({
           <div className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Runs this week</span>
-              <StatIcon>
-                <circle cx="12" cy="12" r="10" />
-                <polygon points="10 8 16 12 10 16" />
-              </StatIcon>
             </div>
             <p className={styles.statValue}>{counts?.total ?? dash}</p>
             <p className={styles.statSub}>
@@ -196,11 +200,6 @@ export function AdminDashboardView({
           <div className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Errors today</span>
-              <StatIcon>
-                <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-                <line x1="12" y1="9" x2="12" y2="13" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </StatIcon>
             </div>
             <p
               className={`${styles.statValue} ${errors && errors.count > 0 ? adminStyles.valueWarning : ""}`}
@@ -223,24 +222,26 @@ export function AdminDashboardView({
             </Link>
           </div>
           {!counts ? (
-            <p className={styles.emptyCard}>{loading ? "Loading grading runs…" : "Grading runs couldn't be loaded."}</p>
+            <p className={styles.emptyCard}>{loading ? "Loading grading runs…" : "Grading runs could not be loaded"}</p>
           ) : (
             <div className={adminStyles.card}>
               {counts.total === 0 ? (
-                <p className={adminStyles.muted}>No grading runs in the last 7 days.</p>
+                <p className={adminStyles.muted}>No grading runs in the last 7 days</p>
               ) : (
                 <div
                   className={adminStyles.bar}
                   role="img"
                   aria-label={bar.map((part) => `${part.value} ${part.label.toLowerCase()}`).join(", ")}
                 >
-                  {bar.map((part) => (
-                    <span
-                      key={part.key}
-                      className={`${adminStyles.segment} ${part.className}`}
-                      style={{ width: `${percent(part.value, counts.total)}%` }}
-                    />
-                  ))}
+                  {bar
+                    .filter((part) => part.value > 0)
+                    .map((part) => (
+                      <span
+                        key={part.key}
+                        className={`${adminStyles.segment} ${part.className}`}
+                        style={{ width: `${percent(part.value, counts.total)}%` }}
+                      />
+                    ))}
                 </div>
               )}
               <div className={adminStyles.legend}>
@@ -279,7 +280,7 @@ export function AdminDashboardView({
           </div>
           {!summary || summary.failingSteps.length === 0 ? (
             <p className={styles.emptyCard}>
-              {loading ? "Loading…" : summary ? "No step had failed runs this week." : "Failing steps couldn't be loaded."}
+              {loading ? "Loading…" : summary ? "No steps had failed runs this week" : "Failing steps could not be loaded"}
             </p>
           ) : (
             <div className={styles.table}>
@@ -319,7 +320,7 @@ export function AdminDashboardView({
             </Link>
           </div>
           {recentLogs.length === 0 ? (
-            <p className={styles.emptyCard}>{loading ? "Loading logs…" : "Nothing has been logged recently."}</p>
+            <p className={styles.emptyCard}>{loading ? "Loading logs…" : "Nothing logged recently"}</p>
           ) : (
             <div className={styles.table}>
               {recentLogs.map((log) => (
@@ -334,7 +335,9 @@ export function AdminDashboardView({
                       {log.context ? ` · ${log.context}` : ""}
                     </span>
                   </span>
-                  <span className={styles.rowSub}>{today ? formatRelativeTime(log.createdAt, nowMs) : ""}</span>
+                  <span className={`${styles.rowSub} ${styles.dueCell}`}>
+                    {today ? formatRelativeTime(log.createdAt, nowMs) : ""}
+                  </span>
                 </div>
               ))}
             </div>
@@ -346,12 +349,8 @@ export function AdminDashboardView({
         <section className={styles.railCard} aria-label="Jobs">
           <div className={styles.cardHead}>
             <h2 className={styles.railTitle}>Jobs</h2>
-            <StatIcon>
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </StatIcon>
           </div>
-          {jobs.length === 0 && <p className={styles.railMeta}>{loading ? "Loading jobs…" : "No jobs."}</p>}
+          {jobs.length === 0 && <p className={styles.railMeta}>{loading ? "Loading jobs…" : "No jobs"}</p>}
           {jobs.map((job) => (
             <Link key={job.key} href={`${JOBS_HREF}/${job.key}`} className={styles.configRow}>
               <span className={styles.rowMain}>
@@ -415,7 +414,7 @@ export function AdminDashboardView({
               title: "Grader configs",
               detail: configCount !== null ? plural(configCount, "config") : "Autograder environments",
             },
-            { href: LOGS_HREF, title: "Logs", detail: "Requests, errors and warnings" },
+            { href: LOGS_HREF, title: "Logs", detail: "Requests, errors, and warnings" },
             { href: RUNS_HREF, title: "Grading runs", detail: "Every course's autograding" },
           ].map((link) => (
             <Link key={link.href} href={link.href} className={styles.configRow}>
@@ -423,8 +422,20 @@ export function AdminDashboardView({
                 <span className={adminStyles.railRowTitle}>{link.title}</span>
                 <span className={styles.rowSub}>{link.detail}</span>
               </span>
-              <span className={styles.configChevron} aria-hidden="true">
-                ›
+              <span className={styles.configChevron}>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
               </span>
             </Link>
           ))}

@@ -17,12 +17,12 @@ export function StepInstructions({ step, label = 'Instructions' }: StepInstructi
       {step.contentType === 'HTML' ? (
         <HtmlViewer
           html={step.step_html}
-          fallbackText="Complete the instructions and submit your work below."
+          fallbackText="Complete the instructions and submit your work below"
         />
       ) : (
         <RichTextViewer
           content={step.step_rich_text}
-          fallbackText="Complete the instructions and submit your work below."
+          fallbackText="Complete the instructions and submit your work below"
         />
       )}
     </div>

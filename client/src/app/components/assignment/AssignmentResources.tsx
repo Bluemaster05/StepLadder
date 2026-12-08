@@ -41,7 +41,7 @@ export interface AssignmentResourcesProps {
 function FileTypeIcon({ attachment }: { attachment: AttachmentItem }) {
   const { mimeType, fileName } = attachment;
   const ext = fileName.toLowerCase().split('.').pop() ?? '';
-  const sx = { fontSize: 22 };
+  const sx = { fontSize: 18 };
   if (attachment.kind === 'LINK') return <LinkIcon sx={sx} />;
   if (mimeType === 'application/pdf') return <PictureAsPdfOutlinedIcon sx={sx} />;
   if (mimeType === 'application/zip') return <FolderZipOutlinedIcon sx={sx} />;
@@ -118,7 +118,7 @@ function AttachmentRow({
             aria-label={`Open ${attachment.fileName} in a new tab`}
             title="Open in a new tab"
           >
-            <OpenInNewIcon sx={{ fontSize: 18 }} />
+            <OpenInNewIcon sx={{ fontSize: 16 }} />
           </a>
         ) : (
           attachment.downloadUrl && (
@@ -129,7 +129,7 @@ function AttachmentRow({
               aria-label={`Download ${attachment.fileName}`}
               title="Download"
             >
-              <DownloadOutlinedIcon sx={{ fontSize: 18 }} />
+              <DownloadOutlinedIcon sx={{ fontSize: 16 }} />
             </a>
           )
         )}
@@ -142,7 +142,7 @@ function AttachmentRow({
             aria-label={`Remove ${attachment.fileName}`}
             title="Remove"
           >
-            <DeleteOutlinedIcon sx={{ fontSize: 18 }} />
+            <DeleteOutlinedIcon sx={{ fontSize: 16 }} />
           </button>
         )}
       </div>
@@ -280,7 +280,7 @@ export function AssignmentResources({
     >
       <div className={styles.resourcesHead}>
         <div className={styles.resourcesHeading}>
-          <AttachFileIcon sx={{ fontSize: compact ? 16 : 18 }} aria-hidden="true" />
+          <AttachFileIcon sx={{ fontSize: 16 }} aria-hidden="true" />
           <HeadingTag
             id={headingId}
             className={compact ? styles.resourcesTitleCompact : styles.resourcesTitle}
@@ -297,7 +297,7 @@ export function AssignmentResources({
               onClick={() => setShowLinkForm(true)}
               disabled={showLinkForm}
             >
-              <AddLinkIcon sx={{ fontSize: 18 }} aria-hidden="true" />
+              <AddLinkIcon sx={{ fontSize: 16 }} aria-hidden="true" />
               Add link
             </button>
             <button
@@ -306,7 +306,7 @@ export function AssignmentResources({
               onClick={() => inputRef.current?.click()}
               disabled={isUploading}
             >
-              <UploadFileOutlinedIcon sx={{ fontSize: 18 }} aria-hidden="true" />
+              <UploadFileOutlinedIcon sx={{ fontSize: 16 }} aria-hidden="true" />
               {isUploading ? 'Uploading…' : 'Add files'}
             </button>
             <input
@@ -358,7 +358,7 @@ export function AssignmentResources({
             </span>
           </button>
         ) : (
-          <p className={styles.resourcesEmpty}>No files or links attached.</p>
+          <p className={styles.resourcesEmpty}>No files or links attached</p>
         )
       ) : (
         <ul className={styles.resourceList}>
@@ -373,7 +373,7 @@ export function AssignmentResources({
           {uploadingNames.map((name) => (
             <li key={`uploading-${name}`} className={`${styles.resourceRow} ${styles.resourceRowBusy}`}>
               <span className={styles.resourceThumb} aria-hidden="true">
-                <UploadFileOutlinedIcon sx={{ fontSize: 22 }} />
+                <UploadFileOutlinedIcon sx={{ fontSize: 18 }} />
               </span>
               <div className={styles.resourceText}>
                 <span className={styles.resourceName}>{name}</span>

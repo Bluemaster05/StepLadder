@@ -87,7 +87,7 @@ export function UsersView({
         <input
           type="text"
           className={styles.search}
-          placeholder="Search users by name or email..."
+          placeholder="Search users"
           aria-label="Search users"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
@@ -118,7 +118,7 @@ export function UsersView({
         <div className={runStyles.loadingState}>Loading users...</div>
       ) : users.length === 0 ? (
         <div className={runStyles.emptyState}>
-          {searchQuery ? "No users match your search." : "No users with this role."}
+          {searchQuery ? "No users match your search" : "No users with this role"}
         </div>
       ) : (
         <div className={styles.list}>

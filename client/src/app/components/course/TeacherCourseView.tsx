@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import EditIcon from '@mui/icons-material/Edit';
-import { AssignmentHeader } from '../assignment/AssignmentHeader';
+import { ArrowUpRightIcon } from '../header/icons';
+import { startOfDay } from '../dashboard/types';
 import { StepStatusPill } from '../assignment/StepCard';
 import { formatStepNumber } from '../assignment/types';
-import { CourseSchedule, StaffCoursePanels, StatIcon, toLadderEntries } from './CourseRail';
+import { CourseSchedule, formatDueCell, StaffCoursePanels, StatIcon, toLadderEntries } from './CourseRail';
 import type { CourseHeaderLabels, TeacherAssignmentItem, TeacherCourseStats } from './types';
-import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
 
@@ -25,6 +25,10 @@ export interface TeacherCourseViewProps {
   onOpenEdit: () => void;
 }
 
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 export function TeacherCourseView({
   courseId,
   course,
@@ -36,9 +40,13 @@ export function TeacherCourseView({
   onOpenCreate,
   onOpenEdit,
 }: TeacherCourseViewProps) {
-
   const published = assignments.filter((assignment) => assignment.visableToStudents);
+  const draftCount = assignments.length - published.length;
+  const todayStart = today ? startOfDay(today) : null;
   const href = (assignmentId: number) => `/teacher/courses/${courseId}/assignments/${assignmentId}`;
+  const rosterHref = `/teacher/courses/${courseId}/students`;
+  const graderHref = `/courses/${courseId}/grader`;
+  const eyebrow = [course.sequence, course.term].filter(Boolean).join(' · ');
 
   const ladder = toLadderEntries(
     published,
@@ -47,31 +55,53 @@ export function TeacherCourseView({
     (assignment) => href(assignment.id)
   );
 
+  const hasGradingQueue = stats.needsGradingCount > 0;
+
   return (
-    <div className={assignmentStyles.page}>
-      <div className={assignmentStyles.mainColumn}>
-        <AssignmentHeader
-          courseLabel={course.sequence}
-          courseTitle={course.term}
-          title={course.title}
-          meta={`${stats.enrolledStudentsCount} students · ${assignments.length} assignments`}
-          actions={
-            !loading && (
+    <div className={panelStyles.page}>
+      <div className={panelStyles.mainColumn}>
+        <header className={panelStyles.pageHeader}>
+          <div className={panelStyles.pageHeaderText}>
+            {eyebrow && <p className={panelStyles.welcomeDate}>{eyebrow}</p>}
+            <h1 className={panelStyles.welcomeTitle}>{course.title}</h1>
+            <p className={panelStyles.welcomeNote}>
+              {plural(stats.enrolledStudentsCount, 'student')} · {plural(assignments.length, 'assignment')}
+            </p>
+          </div>
+          <div className={panelStyles.headerActions}>
+            {!loading && (
               <>
                 {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
+                <Link
+                  href={graderHref}
+                  className={hasGradingQueue ? panelStyles.primaryButton : panelStyles.secondaryButton}
+                  aria-label="View steps needing grading"
+                >
+                  Open grader
+                  <ArrowUpRightIcon size={14} />
+                </Link>
                 <button
                   type="button"
-                  className={assignmentStyles.iconButton}
+                  className={hasGradingQueue ? panelStyles.secondaryButton : panelStyles.primaryButton}
+                  onClick={onOpenCreate}
+                  title="Add a new assignment"
+                >
+                  Create assignment
+                </button>
+                <button
+                  type="button"
+                  className={panelStyles.secondaryButton}
                   onClick={onOpenEdit}
                   aria-label="Edit course"
                   title="Edit course"
                 >
                   <EditIcon sx={{ fontSize: 18 }} />
+                  Edit course
                 </button>
               </>
-            )
-          }
-        />
+            )}
+          </div>
+        </header>
 
         {archived && (
           <p className={styles.archivedNotice} role="status">
@@ -80,113 +110,134 @@ export function TeacherCourseView({
           </p>
         )}
 
-        <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
-          <div className={panelStyles.statCard}>
+        <section className={panelStyles.stats} aria-label="Summary">
+          <Link
+            href={rosterHref}
+            className={panelStyles.statCard}
+            aria-label="View and manage enrolled students"
+          >
             <div className={panelStyles.statTop}>
               <span>Enrolled students</span>
-              <StatIcon>
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-              </StatIcon>
+              <span className={panelStyles.statCardArrow}>
+                <ArrowUpRightIcon size={14} />
+              </span>
             </div>
             <p className={panelStyles.statValue}>{stats.enrolledStudentsCount}</p>
-            <Link
-              href={`/teacher/courses/${courseId}/students`}
-              className={panelStyles.statLink}
-              aria-label="View and manage enrolled students"
-            >
-              View students
-            </Link>
-          </div>
-          <div className={panelStyles.statCard}>
+            <p className={panelStyles.statSub}>Manage roster</p>
+          </Link>
+
+          <Link href={rosterHref} className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>TAs assigned</span>
+              <span className={panelStyles.statCardArrow}>
+                <ArrowUpRightIcon size={14} />
+              </span>
             </div>
             <p className={panelStyles.statValue}>{stats.taCount}</p>
-          </div>
-          <div className={panelStyles.statCard}>
+            <p className={panelStyles.statSub}>{stats.taCount === 0 ? 'None assigned' : 'Teaching support'}</p>
+          </Link>
+
+          <Link href={graderHref} className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>Requires grading</span>
+              <span className={panelStyles.statCardArrow}>
+                <ArrowUpRightIcon size={14} />
+              </span>
             </div>
-            <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>{stats.needsGradingCount}</p>
-            <Link href={`/courses/${courseId}/grader`} className={panelStyles.statLink}>
-              Open grader
-            </Link>
-          </div>
+            <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
+              {stats.needsGradingCount}
+            </p>
+            <p className={panelStyles.statSub}>
+              {stats.needsGradingCount === 0 ? 'All caught up' : 'Waiting for review'}
+            </p>
+          </Link>
+
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
-              <span>Published assignments</span>
+              <span>Published</span>
             </div>
             <p className={panelStyles.statValue}>{published.length}</p>
-            <p className={panelStyles.statSub}>{assignments.length - published.length} not published</p>
+            <p className={panelStyles.statSub}>
+              {draftCount === 0 ? 'All published' : `${plural(draftCount, 'draft')}`}
+            </p>
           </div>
         </section>
 
-        <div className={assignmentStyles.sectionHead}>
-          <h2 className={assignmentStyles.sectionTitle}>Assignments</h2>
-          <button
-            type="button"
-            className={assignmentStyles.textButton}
-            onClick={onOpenCreate}
-            title="Add a new assignment"
-          >
-            + Create assignment
-          </button>
-        </div>
+        <section aria-label="Assignments">
+          <div className={panelStyles.sectionHead}>
+            <h2 className={panelStyles.sectionTitle}>Assignments</h2>
+            {assignments.length > 0 && (
+              <span className={panelStyles.sectionCount}>{assignments.length} total</span>
+            )}
+          </div>
 
-        <div className={`${assignmentStyles.stepsList} ${styles.list}`}>
           {!loading && assignments.length === 0 ? (
-            <div className={assignmentStyles.notice}>No assignments yet</div>
-          ) : (
-            assignments.map((assignment, index) => (
-              <Link
-                key={assignment.id}
-                href={href(assignment.id)}
-                className={`${assignmentStyles.stepCard} ${assignmentStyles.stepHeader} ${styles.row}`}
+            <div className={panelStyles.emptyCard}>
+              <p>No assignments yet</p>
+              <button
+                type="button"
+                className={`${panelStyles.secondaryButton} ${styles.emptyAction}`}
+                onClick={onOpenCreate}
               >
-                <span className={assignmentStyles.stepNumber}>{formatStepNumber(index + 1)}</span>
-                <div className={assignmentStyles.stepHeading}>
-                  <p className={assignmentStyles.stepTitle}>{assignment.title}</p>
-                  <p className={assignmentStyles.stepMeta}>
-                    {assignment.dueDate ? assignment.dueDateText : 'No due date'}
-                  </p>
-                </div>
+                Create first assignment
+              </button>
+            </div>
+          ) : (
+            <div className={panelStyles.table}>
+              <div className={`${panelStyles.row} ${styles.teacherRow} ${panelStyles.rowHead}`}>
+                <span>Assignment</span>
+                <span className={panelStyles.statusColumn}>Status</span>
+                <span className={panelStyles.dueCell}>Due</span>
+              </div>
+              {assignments.map((assignment, index) => {
+                const due = formatDueCell(assignment.dueDate, todayStart);
+                return (
+                  <Link
+                    key={assignment.id}
+                    href={href(assignment.id)}
+                    className={`${panelStyles.row} ${styles.teacherRow}`}
+                  >
+                    <span className={`${styles.assignmentMain} ${styles.studentMain}`}>
+                      <span className={styles.assignmentIndex}>{index + 1}</span>
+                      <span className={styles.assignmentTitle}>{assignment.title}</span>
+                    </span>
 
-                <div className={assignmentStyles.stepRight}>
-                  <StepStatusPill
-                    status={
-                      assignment.visableToStudents
-                        ? { label: 'Published', variant: 'done' }
-                        : { label: 'Not published', variant: 'plain' }
-                    }
-                  />
-                </div>
-              </Link>
-            ))
+                    <span className={panelStyles.statusColumn}>
+                      {assignment.visableToStudents ? (
+                        <span className={panelStyles.statusInline}>
+                          <i className={`${panelStyles.statusDot} ${panelStyles.statusDotOk}`} aria-hidden="true" />
+                          Published
+                        </span>
+                      ) : (
+                        <span className={`${panelStyles.statusInline} ${panelStyles.statusInlineMuted}`}>
+                          <i className={panelStyles.statusDot} aria-hidden="true" />
+                          Draft
+                        </span>
+                      )}
+                    </span>
+
+                    <span className={panelStyles.dueCell}>
+                      {due ? (
+                        <>
+                          <span className={due.isToday ? panelStyles.dueToday : panelStyles.dueDate}>
+                            {due.dateLabel}
+                          </span>
+                          <span className={panelStyles.rowSub}>{due.timeLabel}</span>
+                        </>
+                      ) : (
+                        <span className={panelStyles.rowSub}>No due date</span>
+                      )}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           )}
-
-          <button
-            type="button"
-            className={assignmentStyles.addStepCard}
-            aria-label="Add new assignment"
-            onClick={onOpenCreate}
-            title="Create assignment"
-          >
-            + Create a new assignment
-          </button>
-        </div>
+        </section>
       </div>
 
-      <aside className={assignmentStyles.rail}>
+      <aside className={panelStyles.rail}>
         <CourseSchedule today={today} loading={loading} assignments={published} ladder={ladder} />
-        <StaffCoursePanels
-          enrolledCount={stats.enrolledStudentsCount}
-          taCount={stats.taCount}
-          needsGradingCount={stats.needsGradingCount}
-          rosterHref={`/teacher/courses/${courseId}/students`}
-          rosterLabel="View & manage roster"
-          graderHref={`/courses/${courseId}/grader`}
-        />
       </aside>
     </div>
   );

@@ -11,7 +11,7 @@ function PlusIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -36,7 +36,7 @@ export function StepsSectionHeader({ subtitle, onAddStep, rightContent }: StepsS
       <div className={styles.sectionHead}>
         <h2 className={styles.sectionTitle}>Assignment steps</h2>
         {onAddStep ? (
-          <button type="button" className={styles.textButton} onClick={onAddStep} title="Add a new step">
+          <button type="button" className={styles.secondaryButton} onClick={onAddStep} title="Add a new step">
             <PlusIcon />
             Create step
           </button>
@@ -50,25 +50,26 @@ export function StepsSectionHeader({ subtitle, onAddStep, rightContent }: StepsS
 }
 
 export function StepsLoadingState() {
-  return <div className={styles.notice}>Loading assignment steps...</div>;
+  return <div className={styles.notice}>Loading assignment steps…</div>;
 }
 
 export interface StepsEmptyStateProps {
-  /** When provided, renders the "Create First Step" button (teacher only). */
+  /** When provided, renders the "Create first step" button (teacher only). */
   onCreateFirstStep?: () => void;
 }
 
 export function StepsEmptyState({ onCreateFirstStep }: StepsEmptyStateProps) {
   return (
     <div className={styles.notice}>
-      <p>No steps for this assignment yet.</p>
+      <p>No steps for this assignment yet</p>
       {onCreateFirstStep && (
         <button
           type="button"
-          className={`${styles.textButton} ${styles.noticeAction}`}
+          className={`${styles.secondaryButton} ${styles.noticeAction}`}
           onClick={onCreateFirstStep}
         >
-          Create First Step
+          <PlusIcon />
+          Create first step
         </button>
       )}
     </div>

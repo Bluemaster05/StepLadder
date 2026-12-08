@@ -7,11 +7,11 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px;
+  gap: 16px;
+  padding: 20px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 
 .muted {
@@ -21,15 +21,17 @@
 
 .bar {
   display: flex;
-  height: 12px;
+  gap: 2px;
+  height: 10px;
   overflow: hidden;
   background: var(--inset);
-  border-radius: 999px;
+  border-radius: 6px;
 }
 
 .segment {
   display: block;
   height: 100%;
+  border-radius: 3px;
 }
 
 .segGraded {
@@ -51,15 +53,16 @@
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 8px 20px;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .legendItem {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .legendItem strong {
@@ -76,9 +79,9 @@
 .facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
   margin: 0;
-  padding-top: 14px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
@@ -88,14 +91,15 @@
 }
 
 .facts dd {
-  margin: 2px 0 0;
-  font-family: var(--font-heading), sans-serif;
-  font-size: 18px;
+  margin: 4px 0 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 16px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .failRow {
-  grid-template-columns: minmax(0, 1.2fr) 96px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.2fr) 104px minmax(0, 1fr);
 }
 
 .logRow {
@@ -105,6 +109,7 @@
 .failRate {
   font-size: 13px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--color-grading-error);
 }
 
@@ -124,8 +129,8 @@
 .settings {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px 12px;
-  margin: 12px 0 0;
+  gap: 8px 12px;
+  margin: 16px 0 0;
   font-size: 13px;
 }
 
@@ -135,14 +140,17 @@
 
 .settings dd {
   margin: 0;
-  font-weight: 500;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
 }
 
 .secondLink {
   display: block;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 @media (max-width: 700px) {

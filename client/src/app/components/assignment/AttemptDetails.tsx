@@ -28,7 +28,7 @@ export function formatSubmissionDate(dateStr?: string | null): string {
     minute: '2-digit',
     hour12: true,
   });
-  return `${month} ${day}, ${year}   ${time}`;
+  return `${month} ${day}, ${year} · ${time}`;
 }
 
 export interface AttemptDetailsProps {
@@ -76,11 +76,11 @@ export function AttemptDetails({ attempt, step }: AttemptDetailsProps) {
             (isTipTapJson(attempt.content) ? (
               <RichTextViewer content={attempt.content} />
             ) : (
-              <HtmlViewer html={attempt.content} fallbackText="No content submitted." />
+              <HtmlViewer html={attempt.content} fallbackText="No content submitted" />
             ))}
 
           {subType === 'PlainText' && (
-            <pre className={styles.plainText}>{attempt.content || 'No text content submitted.'}</pre>
+            <pre className={styles.plainText}>{attempt.content || 'No text content submitted'}</pre>
           )}
 
           {isFileSubmissionType(subType) && (
@@ -91,20 +91,21 @@ export function AttemptDetails({ attempt, step }: AttemptDetailsProps) {
               rel="noopener noreferrer"
               title="Open the submitted file"
             >
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-              </svg>
+              <span className={styles.fileIconBox} aria-hidden="true">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                </svg>
+              </span>
               <span className={styles.fileDetails}>
                 <span className={styles.fileName}>
                   {submittedFileName(attempt.content) ??

@@ -36,12 +36,12 @@ function NavGlyph({ children }: { children: ReactNode }) {
   return (
     <span className={styles.navIcon}>
       <svg
-        width="20"
-        height="20"
+        width="16"
+        height="16"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="2"
+        strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
@@ -84,9 +84,9 @@ export function AppShell({
   const initials =
     `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() ||
     user.name.charAt(0).toUpperCase();
-  const accountLabel = `${user.roles
+  const accountLabel = user.roles
     .map((role) => (role === "platform_admin" ? "Admin" : role.charAt(0).toUpperCase() + role.slice(1)))
-    .join(", ")} account`;
+    .join(", ");
 
   // Active role detection from path or user profile
   const roleFromPath = pathname.startsWith("/teacher")
@@ -121,8 +121,8 @@ export function AppShell({
   const gradingRunsHref = isTeacherUser
     ? "/teacher/grading-runs"
     : userCourses.some((c) => c.role === "ta")
-    ? "/ta/grading-runs"
-    : null;
+      ? "/ta/grading-runs"
+      : null;
   // A submission's page shows its runs, so it sits under grading runs
   const submissionIdMatch = pathname.match(/^\/(?:teacher|ta)\/submissions\/(\d+)/);
   const isGradingRuns = pathname.includes("/grading-runs") || submissionIdMatch !== null;
@@ -167,8 +167,9 @@ export function AppShell({
     : null;
 
   const isStaffAssignmentPage = /^\/(teacher|ta)\/courses\/\d+\/assignments\/\d+$/.test(pathname);
-  const showWorkspacePill = isDashboard && pathname.startsWith("/teacher");
+  const showWorkspaceMeta = isDashboard && pathname.startsWith("/teacher");
   const teachingTerm = latestTeachingTerm(userCourses);
+  const hasAdminNav = Boolean(logsHref || usersHref || jobsHref);
 
   const closeMobile = () => setMobileOpen(false);
   const navLink = (
@@ -378,14 +379,15 @@ export function AppShell({
             aria-label="Toggle navigation menu"
           >
             <svg
-              width="24"
-              height="24"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
+              aria-hidden="true"
             >
               <line x1="3" y1="12" x2="21" y2="12" />
               <line x1="3" y1="6" x2="21" y2="6" />
@@ -397,11 +399,10 @@ export function AppShell({
             <Wordmark />
           </Link>
 
-          {/* Breadcrumb Navigation per Section 5 */}
           <nav aria-label="breadcrumb" className={styles.breadcrumb}>
             {isDashboard ? (
               <>
-                <span className={styles.breadcrumbLink}>My workspace</span>
+                <span className={styles.breadcrumbLink}>Workspace</span>
                 <span className={styles.breadcrumbSeparator}>/</span>
                 <span className={styles.breadcrumbCurrent}>Overview</span>
               </>
@@ -448,7 +449,7 @@ export function AppShell({
                       {currentAssignmentInfo?.title ?? "Assignment"}
                     </Link>
                     <span className={styles.breadcrumbSeparator}>/</span>
-                    <span className={styles.breadcrumbCurrent}>Progress Overview</span>
+                    <span className={styles.breadcrumbCurrent}>Progress overview</span>
                   </>
                 ) : pathname.includes("/grading") ? (
                   <>
@@ -494,7 +495,7 @@ export function AppShell({
                         Students
                       </Link>
                       <span className={styles.breadcrumbSeparator}>/</span>
-                      <span className={styles.breadcrumbCurrent}>Grade Overview</span>
+                      <span className={styles.breadcrumbCurrent}>Grade overview</span>
                     </>
                   ) : (
                     <>
@@ -642,7 +643,7 @@ export function AppShell({
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
@@ -655,8 +656,8 @@ export function AppShell({
             </Link>
           )}
 
-          {showWorkspacePill && (
-            <span className={styles.workspacePill}>
+          {showWorkspaceMeta && (
+            <span className={styles.workspaceMeta}>
               {teachingTerm ? `${teachingTerm} · ` : ""}Teacher workspace
             </span>
           )}
@@ -725,7 +726,7 @@ export function AppShell({
             })}
         </nav>
 
-        {/* Sidebar Footer per Section 9 */}
+        {/* Sidebar Footer */}
         <div className={styles.sidebarFooter}>
           <div className={styles.themeToggleWrapper}>
             <ThemeToggle segmented />
@@ -765,7 +766,6 @@ export function AppShell({
             aria-expanded={userMenuOpen}
             aria-label={`Account menu for ${user.name}`}
           >
-            {/* Spans, since a button may only hold phrasing content; the flex layout makes them blocks */}
             <span className={styles.avatar} aria-hidden="true">
               {initials}
             </span>
@@ -780,7 +780,7 @@ export function AppShell({
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >

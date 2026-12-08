@@ -28,8 +28,12 @@ function formatDueTime(date: Date): string {
   return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
+function isDueToday(due: Date | null, today: Date | null): boolean {
+  return Boolean(due && today && isSameDay(due, today));
+}
+
 function dueEyebrow(due: Date | null, today: Date | null): string {
-  return due && today && isSameDay(due, today) ? 'Due today' : 'Due';
+  return isDueToday(due, today) ? 'Due today' : 'Due';
 }
 
 function plural(count: number, noun: string): string {
@@ -122,7 +126,7 @@ export function StaffGradingPanel({
           {needsGradingCount > 0 && <span className={styles.primaryCount}>{needsGradingCount}</span>}
         </Link>
       )}
-      {runs.length === 0 && <p className={styles.panelNote}>No grading runs yet.</p>}
+      {runs.length === 0 && <p className={styles.panelNote}>No grading runs yet</p>}
       {runs.slice(0, VISIBLE_RUNS).map((run) => {
         const step = steps.find((s) => s.id === run.stepId);
         return (
@@ -175,7 +179,9 @@ export function StaffDetailsPanel({
         <h2 className={styles.panelTitle}>Assignment details</h2>
       </div>
       <div className={styles.detailGroup}>
-        <p className={`${styles.detailEyebrow} ${styles.detailDue}`}>{dueEyebrow(due, today)}</p>
+        <p className={`${styles.detailEyebrow} ${isDueToday(due, today) ? styles.detailDueToday : styles.detailDue}`}>
+          {dueEyebrow(due, today)}
+        </p>
         <p className={styles.detailValue}>
           {due
             ? `${due.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${formatDueTime(due)}`
@@ -204,9 +210,10 @@ export function StaffDetailsPanel({
 
 export interface StudentProgressPanelProps {
   steps: StepDisplayItem[];
+  onSelectStep?: (step: StepDisplayItem) => void;
 }
 
-export function StudentProgressPanel({ steps }: StudentProgressPanelProps) {
+export function StudentProgressPanel({ steps, onSelectStep }: StudentProgressPanelProps) {
   const isSubmitted = (step: StepDisplayItem) => step.isComplete || step.attemptsMade > 0;
   const submitted = steps.filter(isSubmitted).length;
   const remaining = steps.length - submitted;
@@ -239,8 +246,21 @@ export function StudentProgressPanel({ steps }: StudentProgressPanelProps) {
       {next && (
         <>
           <div className={styles.divider} />
-          <p className={styles.continueLabel}>Continue with step {formatStepNumber(next.order)}</p>
-          <p className={styles.continueTitle}>{next.title || `Step ${next.order}`}</p>
+          {onSelectStep ? (
+            <button
+              type="button"
+              className={styles.continueAction}
+              onClick={() => onSelectStep(next)}
+            >
+              <span className={styles.continueLabel}>Next up · Step {formatStepNumber(next.order)}</span>
+              <span className={styles.continueTitle}>{next.title || `Step ${next.order}`}</span>
+            </button>
+          ) : (
+            <>
+              <p className={styles.continueLabel}>Next up · Step {formatStepNumber(next.order)}</p>
+              <p className={styles.continueTitle}>{next.title || `Step ${next.order}`}</p>
+            </>
+          )}
         </>
       )}
     </section>
@@ -270,7 +290,9 @@ export function StudentDetailsPanel({
         <h2 className={styles.panelTitle}>Assignment details</h2>
       </div>
       <div className={styles.detailGroup}>
-        <p className={`${styles.detailEyebrow} ${styles.detailDue}`}>{dueEyebrow(due, today)}</p>
+        <p className={`${styles.detailEyebrow} ${isDueToday(due, today) ? styles.detailDueToday : styles.detailDue}`}>
+          {dueEyebrow(due, today)}
+        </p>
         <p className={styles.detailValue}>
           {due
             ? due.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })

@@ -1,7 +1,7 @@
 .wrapper {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .timingRow {
@@ -9,16 +9,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 0;
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 13px;
-  color: var(--color-subtext);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .timingPart + .timingPart::before {
   content: '·';
   margin: 0 8px;
-  color: var(--color-hover-border);
+  color: var(--border);
 }
 
 /* Narrow table cells: one item per line, no separators */
@@ -37,29 +37,12 @@
 }
 
 .activeDot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   margin-right: 8px;
   border-radius: 50%;
-  background-color: #3B82F6;
+  background-color: var(--accent);
   flex-shrink: 0;
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .activeDot {
-    animation: none;
-  }
 }
 
 .errorBox {
@@ -68,19 +51,15 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 16px;
-  font-family: var(--font-body), Roboto, sans-serif;
-  color: var(--color-text);
+  font-family: var(--font-body), sans-serif;
+  color: var(--text);
 }
 
 .errorInline {
-  font-family: var(--font-body), Roboto, sans-serif;
+  font-family: var(--font-body), sans-serif;
   font-size: 13px;
-  color: #E1779A;
+  color: var(--color-grading-error);
   overflow-wrap: anywhere;
-}
-
-[data-theme='light'] .errorInline {
-  color: #B8436A;
 }
 
 .errorText {
@@ -93,36 +72,38 @@
 .errorTitle {
   font-size: 13px;
   font-weight: 500;
-  color: #E1779A;
+  color: var(--color-grading-error);
   overflow-wrap: anywhere;
-}
-
-[data-theme='light'] .errorTitle {
-  color: #B8436A;
 }
 
 .errorHint {
   font-size: 13px;
-  color: var(--color-subtext);
+  color: var(--text-muted);
 }
 
 .regradeBtn {
-  font-family: var(--font-body), Roboto, sans-serif;
+  min-height: 32px;
+  padding: 0 12px;
+  font-family: var(--font-body), sans-serif;
   font-size: 13px;
   font-weight: 500;
-  padding: 7px 14px;
-  background: transparent;
-  color: var(--color-text);
-  border: 1px solid var(--color-hover-border);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .regradeBtn:hover:not(:disabled) {
-  background-color: var(--color-surface);
+  border-color: var(--text-muted);
+  background-color: var(--inset);
 }
 
 .regradeBtn:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
 }

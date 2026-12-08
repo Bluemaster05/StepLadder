@@ -53,7 +53,23 @@ export function StaffStepBody({ step, submission, attachments }: StaffStepBodyPr
       </div>
       {showTestArea && (
         <details className={styles.testStep}>
-          <summary className={styles.testStepSummary}>Test this step</summary>
+          <summary className={styles.testStepSummary}>
+            <span>Test this step</span>
+            <svg
+              className={styles.testStepChevron}
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </summary>
           <div className={styles.testStepBody}>
             <StepSubmissionArea step={step} submission={submission} />
           </div>

@@ -31,14 +31,19 @@ function assignmentHref(item: { courseRole: string; courseId: number }, assignme
   return `/${item.courseRole}/courses/${item.courseId}/assignments/${assignmentId}`;
 }
 
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 export function StudentDashboardView({
-  userName,
+  userName: _userName,
   today,
   loading,
   courses,
   assignments,
   feedback,
 }: StudentDashboardViewProps) {
+  void _userName;
   const todayStart = today ? startOfDay(today) : null;
 
   const isOverdue = (assignment: StudentAssignment) =>
@@ -47,6 +52,8 @@ export function StudentDashboardView({
     startOfDay(new Date(assignment.dueDate)) < todayStart;
 
   const nextAssignment = assignments.find((assignment) => !isOverdue(assignment)) ?? assignments[0];
+  const nextDue = nextAssignment?.dueDate ? new Date(nextAssignment.dueDate) : null;
+  const nextDueToday = nextDue !== null && startOfDay(nextDue) === todayStart;
 
   const ladder: LadderEntry[] =
     todayStart === null
@@ -74,32 +81,63 @@ export function StudentDashboardView({
   return (
     <div className={styles.page}>
       <div className={styles.mainColumn}>
-        <section className={styles.welcome}>
-          <p className={styles.welcomeDate}>
-            {today?.toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </p>
-          <h1 className={styles.welcomeTitle}>Welcome back, {userName}!</h1>
-          {nextAssignment ? (
+        <header className={styles.pageHeader}>
+          <div className={styles.pageHeaderText}>
+            <p className={styles.welcomeDate}>
+              {today?.toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </p>
+            <h1 className={styles.welcomeTitle}>Overview</h1>
+            <p className={styles.welcomeNote}>
+              {loading
+                ? "Loading your courses and assignments…"
+                : assignments.length > 0
+                  ? `${plural(courses.length, "course")} · ${plural(assignments.length, "open assignment")}`
+                  : courses.length > 0
+                    ? `${plural(courses.length, "course")} · All assignments caught up`
+                    : "No courses enrolled yet"}
+            </p>
+          </div>
+        </header>
+
+        {nextAssignment && (
+          <section className={styles.nextStepCard} aria-label="Up next">
+            <div className={styles.nextStepCopy}>
+              <div className={styles.nextStepMeta}>
+                <span>Up next</span>
+                <span>·</span>
+                <span>{nextAssignment.courseTitle}</span>
+                {isOverdue(nextAssignment) && <span className={styles.overdueBadge}>Overdue</span>}
+              </div>
+              <h2 className={styles.nextStepTitle}>{nextAssignment.title}</h2>
+              <p className={styles.nextStepDue}>
+                {nextDue
+                  ? `Due ${
+                      nextDueToday
+                        ? "today"
+                        : nextDue.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                    } at ${formatTime(nextDue)}`
+                  : "No due date"}
+              </p>
+            </div>
             <Link
               href={assignmentHref(nextAssignment, nextAssignment.id)}
-              className={styles.welcomeLink}
+              className={styles.primaryButton}
             >
-              Continue {nextAssignment.title} →
+              {nextAssignment.status === "in-progress" ? "Continue assignment" : "Open assignment"}
+              <ArrowUpRightIcon size={14} />
             </Link>
-          ) : (
-            <p className={styles.welcomeNote}>Let&apos;s take your next step.</p>
-          )}
-        </section>
+          </section>
+        )}
 
         <section aria-label="My courses">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>My courses</h2>
-            {courses.length > 0 && <span className={styles.badge}>{courses.length} enrolled</span>}
+            {courses.length > 0 && <span className={styles.sectionCount}>{courses.length} enrolled</span>}
           </div>
           {courses.length === 0 ? (
             <p className={styles.emptyCard}>{loading ? "Loading courses…" : "No courses yet"}</p>
@@ -114,8 +152,8 @@ export function StudentDashboardView({
                   <span className={styles.courseTop}>
                     <svg
                       className={styles.courseIcon}
-                      width="20"
-                      height="20"
+                      width="16"
+                      height="16"
                       viewBox="0 0 24 24"
                       aria-hidden="true"
                     >
@@ -124,7 +162,7 @@ export function StudentDashboardView({
                     <span className={styles.courseLabel}>{course.label}</span>
                     {course.role === "ta" && <span className={styles.badge}>TA</span>}
                     <span className={styles.courseArrow}>
-                      <ArrowUpRightIcon size={15} />
+                      <ArrowUpRightIcon size={14} />
                     </span>
                   </span>
                   <span className={styles.courseTitle}>{course.title}</span>
@@ -144,18 +182,19 @@ export function StudentDashboardView({
           </div>
           {assignments.length === 0 ? (
             <p className={styles.emptyCard}>
-              {loading ? "Loading assignments…" : "You're all caught up."}
+              {loading ? "Loading assignments…" : "All caught up"}
             </p>
           ) : (
             <div className={styles.table}>
               <div className={`${styles.row} ${styles.rowHead}`}>
-                <span>Assignment / course</span>
+                <span>Assignment</span>
                 <span className={styles.statusColumn}>Status</span>
-                <span>Due date</span>
+                <span className={styles.dueCell}>Due</span>
               </div>
               {assignments.slice(0, UPCOMING_LIMIT).map((assignment) => {
                 const due = assignment.dueDate ? new Date(assignment.dueDate) : null;
                 const dueToday = due !== null && startOfDay(due) === todayStart;
+                const overdue = isOverdue(assignment);
                 return (
                   <Link
                     key={assignment.id}
@@ -167,15 +206,21 @@ export function StudentDashboardView({
                       <span className={styles.rowSub}>{assignment.courseTitle}</span>
                     </span>
                     <span className={styles.statusColumn}>
-                      {isOverdue(assignment) ? (
+                      {overdue ? (
                         <span className={styles.overdueBadge}>Overdue</span>
+                      ) : assignment.status === "in-progress" ? (
+                        <span className={styles.statusInline}>
+                          <i className={`${styles.statusDot} ${styles.statusDotActive}`} aria-hidden="true" />
+                          In progress
+                        </span>
                       ) : assignment.status ? (
-                        <span className={styles.badge}>
-                          {assignment.status === "in-progress" ? "In progress" : "Not started"}
+                        <span className={`${styles.statusInline} ${styles.statusInlineMuted}`}>
+                          <i className={styles.statusDot} aria-hidden="true" />
+                          Not started
                         </span>
                       ) : null}
                     </span>
-                    <span>
+                    <span className={styles.dueCell}>
                       {due ? (
                         <>
                           <span className={dueToday ? styles.dueToday : styles.dueDate}>
@@ -198,7 +243,7 @@ export function StudentDashboardView({
 
         {feedback && today && (
           <section className={styles.feedback} aria-label="Latest feedback">
-            <svg className={styles.feedbackIcon} width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <svg className={styles.feedbackIcon} width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
               <line x1="8" y1="8" x2="16" y2="8" />
               <line x1="8" y1="12" x2="14" y2="12" />
