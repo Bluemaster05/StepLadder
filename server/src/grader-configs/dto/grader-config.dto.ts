@@ -325,6 +325,12 @@ export class GraderLimitsDto {
   @ApiProperty({ description: 'Playground shell sessions open at once' })
   maxSandboxSessions!: number;
 
+  @ApiProperty({
+    description:
+      'Grader configs may allow Docker in grading runs (the grading host has Sysbox)',
+  })
+  dockerEnabled!: boolean;
+
   @ApiProperty({ type: [String] })
   approvedImages!: string[];
 

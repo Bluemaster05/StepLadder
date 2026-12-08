@@ -26,12 +26,15 @@ import { PREPARE_SCRIPT } from './prepareScript';
 import { GRADER_IMAGE_DIR } from '../grader-images/graderImageRecipes';
 import { GradingError } from './gradingError';
 import {
+  DEFAULT_MAX_DOCKER_IMAGE_MB,
+  graderDockerDiskLimitMb,
   graderDockerEnabled,
   parseDockerImages,
   SYSBOX_RUNTIME,
 } from '../grader-configs/graderDocker';
 import {
   ensureDockerImageTarballs,
+  removeDockerImageTarball,
   type DockerImageTarball,
 } from './dockerImageCache';
 import {
@@ -82,9 +85,25 @@ export const GRADER_UID = 1000;
 export const GRADER_GID = 1000;
 
 // Runs that allow Docker (see graderDocker.ts): time to start the inner daemon, and to
-// load the config's images into it. Both on top of the grader's own time limit.
+// load each of the config's images into it. Both on top of the grader's own time limit.
 export const DOCKER_START_TIMEOUT_SECONDS = 60;
 export const DOCKER_LOAD_TIMEOUT_SECONDS = 300;
+// How often a Docker run's disk use is measured (see watchDisk)
+export const DOCKER_DISK_CHECK_MS = 5000;
+// Where a Docker run can write to disk rather than memory. -x keeps du on each one's own
+// filesystem, so the tmpfs folders and read-only mounts aren't counted twice.
+const DOCKER_DISK_PATHS = ['/', '/var/lib/docker', '/var/lib/containerd'];
+
+/**
+ * The longest a Docker run spends before its grader starts: starting the daemon, then
+ * loading each image (each load has its own limit). Added to the container's lifetime so
+ * `sleep` can't run out while a run that keeps to its limits is still going.
+ */
+export function dockerStartupSeconds(imageCount: number): number {
+  return (
+    DOCKER_START_TIMEOUT_SECONDS + 15 + DOCKER_LOAD_TIMEOUT_SECONDS * imageCount
+  );
+}
 // dockerd, containerd, shims and whatever the grader starts need far more than 128
 const DOCKER_PIDS_LIMIT = 1024;
 const DOCKERD_LOG = '/var/log/stepladder-dockerd.log';
@@ -313,6 +332,11 @@ export function dropToGraderUser(command: string[]): string[] {
 }
 
 export class GradingContainer {
+  // Docker runs only (see watchDisk)
+  private diskWatch: NodeJS.Timeout | undefined;
+  private diskLimitMb = 0;
+  private diskLimitHit = false;
+
   private constructor(
     private readonly container: Docker.Container,
     private readonly files: JobFiles,
@@ -352,6 +376,7 @@ export class GradingContainer {
       dockerImages = await ensureDockerImageTarballs(
         docker,
         parseDockerImages(config.dockerImages),
+        config.maxDockerImageMb ?? DEFAULT_MAX_DOCKER_IMAGE_MB,
       );
     }
 
@@ -386,16 +411,14 @@ export class GradingContainer {
       capabilities.push('SETUID', 'SETGID', 'SYS_PTRACE');
     }
     // The container only idles; the work happens in execs. It stops on its own if the
-    // worker dies before removing it.
+    // worker dies before removing it. Docker's startup comes on top of a session's own
+    // lifetime too, since it happens before the session can be used.
     const lifetimeSeconds =
-      options.lifetimeSeconds ??
-      PREPARE_TIMEOUT_SECONDS +
-        config.timeoutSeconds +
-        TIMEOUT_GRACE_SECONDS +
-        (allowDocker
-          ? DOCKER_START_TIMEOUT_SECONDS + DOCKER_LOAD_TIMEOUT_SECONDS
-          : 0) +
-        60;
+      (options.lifetimeSeconds ??
+        PREPARE_TIMEOUT_SECONDS +
+          config.timeoutSeconds +
+          TIMEOUT_GRACE_SECONDS +
+          60) + (allowDocker ? dockerStartupSeconds(dockerImages.length) : 0);
 
     const container = await docker.createContainer({
       Image: imageTag,
@@ -423,7 +446,7 @@ export class GradingContainer {
               // the host, and Sysbox gives it a writable /var/lib/docker on host disk.
               // The root filesystem stays writable for dockerd's other state (/run,
               // /etc/docker); an init reaps the daemon's exited children, which sleep
-              // wouldn't.
+              // wouldn't. Neither is capped by memoryMb, so watchDisk caps their size.
               Runtime: SYSBOX_RUNTIME,
               Init: true,
               ReadonlyRootfs: false,
@@ -443,6 +466,7 @@ export class GradingContainer {
     try {
       await container.start();
       if (allowDocker) {
+        grading.watchDisk(graderDockerDiskLimitMb());
         await grading.startDocker(dockerImages);
       }
     } catch (err) {
@@ -495,14 +519,80 @@ export class GradingContainer {
         DOCKER_LOAD_TIMEOUT_SECONDS,
         '/',
       );
+      this.throwIfDiskLimitHit();
       if (loaded.exitCode !== 0) {
+        if (!loaded.killed) {
+          // Most likely a bad or cut-off tarball: drop it so the next run downloads it
+          // again, rather than every run failing on the same file
+          await removeDockerImageTarball(tarball.hostPath).catch(
+            (err: unknown) =>
+              logger.error(
+                `Failed to remove Docker image tarball ${tarball.hostPath}`,
+                stackOf(err),
+              ),
+          );
+        }
         throw new GradingError(
           loaded.killed
             ? `Loading the Docker image "${tarball.image}" took too long`
-            : `The Docker image "${tarball.image}" could not be loaded`,
+            : `The Docker image "${tarball.image}" could not be loaded; the next run downloads it again`,
           { cause: new Error(loadErr.text()) },
         );
       }
+    }
+  }
+
+  /**
+   * Keep a Docker run's disk use under `limitMb`. Its root filesystem and the inner
+   * daemon's images and containers live on host disk, which memoryMb doesn't cap and no
+   * filesystem quota can portably cap, so this measures them every few seconds and kills
+   * the container once they're over. The run then fails with diskLimitError.
+   */
+  watchDisk(limitMb: number): void {
+    this.diskLimitMb = limitMb;
+    let busy = false;
+    const check = async () => {
+      if (busy || this.diskLimitHit) return;
+      busy = true;
+      try {
+        const out = new CappedOutput(4 * 1024);
+        const { exitCode } = await this.exec(
+          ['timeout', '-s', 'KILL', '30', 'du', '-smxc', ...DOCKER_DISK_PATHS],
+          out,
+          new CappedOutput(4 * 1024),
+          60,
+          '/',
+        );
+        // du exits 1 for paths it couldn't read (or that don't exist) but still totals
+        if (exitCode !== 0 && exitCode !== 1) return;
+        const total = /^(\d+)\s+total$/m.exec(out.text());
+        const usedMb = total ? Number(total[1]) : NaN;
+        if (Number.isFinite(usedMb) && usedMb > limitMb) {
+          this.diskLimitHit = true;
+          this.stopDiskWatch();
+          await this.container.kill().catch(() => undefined);
+        }
+      } catch {
+        // The container is gone or busy; the next check (if any) tries again
+      } finally {
+        busy = false;
+      }
+    };
+    this.diskWatch = setInterval(() => void check(), DOCKER_DISK_CHECK_MS);
+    // Never keeps the worker process alive on its own
+    this.diskWatch.unref();
+  }
+
+  private stopDiskWatch(): void {
+    if (this.diskWatch) clearInterval(this.diskWatch);
+    this.diskWatch = undefined;
+  }
+
+  private throwIfDiskLimitHit(): void {
+    if (this.diskLimitHit) {
+      throw new GradingError(
+        `The run used more than ${this.diskLimitMb} MB of disk (Docker images, containers and files outside /workspace and /tmp), so it was stopped`,
+      );
     }
   }
 
@@ -728,6 +818,9 @@ export class GradingContainer {
       traced ? 'root' : `${GRADER_UID}:${GRADER_GID}`,
     );
 
+    // Killed for filling the disk, not for running too long
+    this.throwIfDiskLimitHit();
+
     // If strace couldn't start, the command never ran: don't blame the grader for it
     if (traced && !killed && exitCode !== 0 && !(await this.hasActivityLog())) {
       throw new GradingError(
@@ -874,6 +967,7 @@ export class GradingContainer {
   }
 
   async remove(): Promise<void> {
+    this.stopDiskWatch();
     await this.container.remove({ force: true }).catch((err: unknown) => {
       logger.error('Failed to remove grading container', stackOf(err));
     });

@@ -93,7 +93,10 @@ export function normalizeGraderSettings(
     // File opens are part of the activity log, so they need it on
     recordFileOpens: recordActivity && (values.recordFileOpens ?? false),
     allowDocker: values.allowDocker ?? false,
-    dockerImages: normalizeDockerImages(values.dockerImages),
+    dockerImages: normalizeDockerImages(
+      values.dockerImages,
+      values.allowDocker ?? false,
+    ),
   };
 }
 

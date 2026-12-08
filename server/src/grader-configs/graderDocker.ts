@@ -16,9 +16,29 @@ export function graderDockerEnabled(): boolean {
   return process.env.GRADER_DOCKER_ENABLED === 'true';
 }
 
-// [registry[:port]/]name[/name...][:tag][@sha256:digest], lower-case like Docker requires
+/**
+ * Largest image dockerImages may list when a run's config snapshot doesn't carry the
+ * platform's maxImageMb (the same default as PlatformSettings.maxImageMb).
+ */
+export const DEFAULT_MAX_DOCKER_IMAGE_MB = 4096;
+
+/** Default disk a Docker run may use outside its in-memory folders (images, containers). */
+export const DEFAULT_DOCKER_DISK_MB = 10 * 1024;
+
+/**
+ * Most disk one Docker run may use on the host: its root filesystem plus the inner
+ * daemon's images and containers. GRADER_DOCKER_DISK_MB overrides the default.
+ */
+export function graderDockerDiskLimitMb(): number {
+  const value = Number(process.env.GRADER_DOCKER_DISK_MB);
+  return Number.isInteger(value) && value > 0 ? value : DEFAULT_DOCKER_DISK_MB;
+}
+
+// [registry[:port]/]name[/name...][:tag], lower-case like Docker requires. No digests: an
+// image reaches a run through docker save and docker load, which keep tags but not
+// digests, so a run's daemon (with no network) couldn't find `name@sha256:…`.
 const IMAGE_REFERENCE =
-  /^(?:[a-z0-9.-]+(?::[0-9]+)?\/)?[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*(?::[\w][\w.-]{0,127})?(?:@sha256:[a-f0-9]{64})?$/;
+  /^(?:[a-z0-9.-]+(?::[0-9]+)?\/)?[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*(?::[\w][\w.-]{0,127})?$/;
 
 /** The images in a dockerImages value: one per line (spaces and commas also separate). */
 export function parseDockerImages(value: string | null | undefined): string[] {
@@ -30,18 +50,18 @@ export function parseDockerImages(value: string | null | undefined): string[] {
   return [...new Set(images)];
 }
 
-/** Problems with a config's Docker settings, in words a teacher can act on. */
+/**
+ * Problems with a config's Docker settings, in words a teacher can act on. With Docker off
+ * the images are ignored (normalizeDockerImages drops them), so a request that only turns
+ * Docker off still saves.
+ */
 export function checkDockerSettings(values: {
   allowDocker?: boolean;
   dockerImages?: string | null;
   recordActivity?: boolean;
 }): string[] {
+  if (!values.allowDocker) return [];
   const images = parseDockerImages(values.dockerImages);
-  if (!values.allowDocker) {
-    return images.length > 0
-      ? ['Docker images need "Allow Docker" turned on']
-      : [];
-  }
   const errors: string[] = [];
   if (!graderDockerEnabled()) {
     errors.push(
@@ -55,17 +75,23 @@ export function checkDockerSettings(values: {
     errors.push(`At most ${MAX_DOCKER_IMAGES} Docker images can be listed`);
   }
   for (const image of images) {
-    if (image.length > 255 || !IMAGE_REFERENCE.test(image)) {
+    if (image.includes('@')) {
+      errors.push(
+        `"${image}" is pinned by digest; use a tag instead, e.g. postgres:17`,
+      );
+    } else if (image.length > 255 || !IMAGE_REFERENCE.test(image)) {
       errors.push(`"${image}" is not a valid Docker image name`);
     }
   }
   return errors;
 }
 
-/** dockerImages as saved: one image per line, or null for none. */
+/** dockerImages as saved: one image per line, or null for none (always none with Docker off). */
 export function normalizeDockerImages(
   value: string | null | undefined,
+  allowDocker: boolean,
 ): string | null {
+  if (!allowDocker) return null;
   const images = parseDockerImages(value);
   return images.length > 0 ? images.join('\n') : null;
 }

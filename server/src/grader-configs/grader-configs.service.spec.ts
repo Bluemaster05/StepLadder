@@ -515,6 +515,7 @@ describe('GraderConfigsService', () => {
         sandboxShellEnabled: true,
         agentAccessEnabled: true,
         maxSandboxSessions: 5,
+        dockerEnabled: false,
         approvedImages: [...APPROVED_GRADER_IMAGES],
         images: expect.any(Array),
       });

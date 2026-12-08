@@ -73,7 +73,10 @@ on) are kept under `STORAGE_DIR/activity-logs` and deleted with their runs.
 Grader configs can allow Docker inside grading runs ("Allow Docker in grading runs" on the
 Setup tab). That needs [Sysbox](https://github.com/nestybox/sysbox) installed on the Docker host
 the worker uses, and `GRADER_DOCKER_ENABLED=true` for both the API and the worker. Images
-those configs list are downloaded once and kept under `STORAGE_DIR/docker-images`.
+those configs list are downloaded once (each at most the platform's image size limit) and
+kept under `STORAGE_DIR/docker-images`; the "Remove unused Docker images for runs" job deletes
+ones no config or lab lists any more. Each Docker run may use `GRADER_DOCKER_DISK_MB`
+(default 10240) of host disk before the worker stops it.
 
 ## Create staff accounts
 

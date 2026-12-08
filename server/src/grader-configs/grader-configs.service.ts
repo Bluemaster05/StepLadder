@@ -36,6 +36,7 @@ import {
 } from './dto/grader-config.dto';
 import { GraderImageBuildsService } from '../grader-images/grader-image-builds.service';
 import { GraderConfigBuildsDto } from '../grader-images/dto/grader-image-build.dto';
+import { graderDockerEnabled } from './graderDocker';
 
 /**
  * Grader configs for teachers: each teacher manages their own and can view (and copy) the
@@ -396,6 +397,7 @@ export class GraderConfigsService {
       sandboxShellEnabled: settings.sandboxShellEnabled,
       agentAccessEnabled: settings.agentAccessEnabled,
       maxSandboxSessions: settings.maxSandboxSessions,
+      dockerEnabled: graderDockerEnabled(),
       approvedImages: [...APPROVED_GRADER_IMAGES],
       images: GRADER_IMAGE_CATALOG.map((entry) => ({
         ...entry,

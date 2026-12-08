@@ -3303,6 +3303,8 @@ export interface components {
             agentAccessEnabled: boolean;
             /** @description Playground shell sessions open at once */
             maxSandboxSessions: number;
+            /** @description Grader configs may allow Docker in grading runs (the grading host has Sysbox) */
+            dockerEnabled: boolean;
             approvedImages: string[];
             /** @description The approved images with what each one includes, in display order */
             images: components["schemas"]["GraderImageDto"][];

@@ -161,13 +161,17 @@ describe('graderConfigStore', () => {
       });
     });
 
-    it('copies the Docker settings', () => {
+    it('copies the Docker settings, with the platform image cap for its images', () => {
       expect(
         resolveGraderConfig(
           makeConfig({ allowDocker: true, dockerImages: 'postgres:17' }),
-          makeLimits(),
+          makeLimits({ maxImageMb: 1234 }),
         ),
-      ).toMatchObject({ allowDocker: true, dockerImages: 'postgres:17' });
+      ).toMatchObject({
+        allowDocker: true,
+        dockerImages: 'postgres:17',
+        maxDockerImageMb: 1234,
+      });
     });
 
     it('carries the activity log settings', () => {

@@ -44,6 +44,8 @@ export interface ResolvedGraderConfig {
   // Optional: snapshots saved before Docker in runs existed don't have them
   allowDocker?: boolean;
   dockerImages?: string | null;
+  // Largest image dockerImages may list, from the platform's image cap (Docker runs only)
+  maxDockerImageMb?: number;
   // The step's build command (it lives on the step, not the config)
   buildCommand?: string | null;
 }
@@ -124,6 +126,7 @@ export function resolveGraderConfig(
     setupCommand: config.setupCommand ?? null,
     allowDocker: config.allowDocker ?? false,
     dockerImages: config.dockerImages ?? null,
+    ...(config.allowDocker && { maxDockerImageMb: limits.maxImageMb }),
     buildCommand: null,
   };
 }
