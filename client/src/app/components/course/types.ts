@@ -214,7 +214,8 @@ export interface AssignmentFormState {
 }
 
 /** State and actions the Create Course modal renders from (see useCreateCourseForm). */
-export interface CourseFormState {
+/** The course details inputs: title, sequence number, semester and year, as typed. */
+export interface CourseFormFieldsState {
   title: string;
   setTitle: Dispatch<SetStateAction<string>>;
   sequenceNumber: string;
@@ -223,8 +224,82 @@ export interface CourseFormState {
   setSemester: Dispatch<SetStateAction<string>>;
   year: string;
   setYear: Dispatch<SetStateAction<string>>;
+}
+
+export interface CourseFormState extends CourseFormFieldsState {
   isSubmitting: boolean;
   errorMessage: string | null;
   handleSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
+}
+
+/** State and actions the Edit Course modal renders from (see useEditCourseForm). */
+export interface EditCourseFormState extends CourseFormState {
+  /** The course is archived */
+  archived: boolean;
+  /** An archive or unarchive request is in flight */
+  archiveBusy: boolean;
+  /** The course's saved title, for the archive confirmation */
+  courseTitle: string;
+  /** The "are you sure" popup for archiving is open */
+  confirmingArchive: boolean;
+  /** Unarchives the course, or opens the archive confirmation */
+  handleToggleArchived: () => void;
+  /** Archives the course, from the confirmation */
+  confirmArchive: () => void;
+  /** Closes the confirmation without archiving */
+  cancelArchive: () => void;
+}
+
+export type CourseSemester = 'Summer' | 'Fall' | 'Winter';
+
+function isCourseSemester(value: string): value is CourseSemester {
+  return value === 'Summer' || value === 'Fall' || value === 'Winter';
+}
+
+/** Course details checked and converted from the form; an empty optional field is null. */
+export interface ParsedCourseDetails {
+  title: string;
+  sequence_number: number | null;
+  semester: CourseSemester | null;
+  year: number | null;
+}
+
+/** Validates the course form as typed. Returns the details, or the message to show. */
+export function parseCourseForm(fields: {
+  title: string;
+  sequenceNumber: string;
+  semester: string;
+  year: string;
+}): { details: ParsedCourseDetails; error: null } | { details: null; error: string } {
+  const fail = (error: string) => ({ details: null, error });
+
+  const title = fields.title.trim();
+  if (!title) return fail('Course Title is required.');
+  if (title.length > 50) return fail('Course Title cannot exceed 50 characters.');
+
+  let sequenceNumber: number | null = null;
+  const sequenceText = fields.sequenceNumber.trim();
+  if (sequenceText !== '') {
+    const parsed = parseInt(sequenceText, 10);
+    if (isNaN(parsed) || parsed < 0) return fail('Sequence Number must be a non-negative number.');
+    sequenceNumber = parsed;
+  }
+
+  let semester: CourseSemester | null = null;
+  const semesterText = fields.semester.trim();
+  if (semesterText !== '') {
+    if (!isCourseSemester(semesterText)) return fail('Please select a valid semester (Fall, Winter, or Summer).');
+    semester = semesterText;
+  }
+
+  let year: number | null = null;
+  const yearText = fields.year.trim();
+  if (yearText !== '') {
+    const parsed = parseInt(yearText, 10);
+    if (isNaN(parsed) || parsed < 0) return fail('Year must be a non-negative number.');
+    year = parsed;
+  }
+
+  return { details: { title, sequence_number: sequenceNumber, semester, year }, error: null };
 }
 

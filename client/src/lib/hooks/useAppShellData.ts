@@ -22,6 +22,8 @@ import {
  */
 export function useAppShellData(pathname: string) {
   const [userCourses, setUserCourses] = useState<ShellCourse[]>([]);
+  // The sidebar links to Archived courses only when there is one
+  const [hasArchivedCourses, setHasArchivedCourses] = useState(false);
   const [currentAssignmentInfo, setCurrentAssignmentInfo] = useState<CurrentAssignmentInfo | null>(null);
   const [user, setUser] = useState<ShellUser>(DEFAULT_SHELL_USER);
   const [editingProfile, setEditingProfile] = useState(false);
@@ -51,11 +53,22 @@ export function useAppShellData(pathname: string) {
       }
     }
 
+    async function loadHasArchivedCourses() {
+      try {
+        const archivedRes = await getCourses({ archived: true });
+        setHasArchivedCourses(Boolean(archivedRes.success && archivedRes.data && archivedRes.data.length > 0));
+      } catch {
+        setHasArchivedCourses(false);
+      }
+    }
+
     loadUser();
     loadUserCourses();
+    loadHasArchivedCourses();
 
     const handleCoursesUpdated = () => {
       loadUserCourses();
+      loadHasArchivedCourses();
     };
 
     window.addEventListener("courses-updated", handleCoursesUpdated);
@@ -118,6 +131,7 @@ export function useAppShellData(pathname: string) {
   return {
     user,
     userCourses,
+    hasArchivedCourses,
     currentAssignmentInfo,
     onLogout: handleLogout,
     editingProfile,

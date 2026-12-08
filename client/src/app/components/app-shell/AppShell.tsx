@@ -56,6 +56,8 @@ export interface AppShellProps {
   pathname: string;
   user: ShellUser;
   userCourses: ShellCourse[];
+  /** The user has at least one archived course, so the sidebar links to Archived courses */
+  hasArchivedCourses: boolean;
   currentAssignmentInfo: CurrentAssignmentInfo | null;
   onLogout: () => void;
   /** Opens the dialog for changing your own name */
@@ -68,6 +70,7 @@ export function AppShell({
   pathname,
   user,
   userCourses,
+  hasArchivedCourses,
   currentAssignmentInfo,
   onLogout,
   onEditProfile,
@@ -239,6 +242,35 @@ export function AppShell({
     };
   });
 
+  const isArchivedCourses = pathname === "/courses/archived";
+  // Archived courses gets a link once there is one, and keeps it while you are on that page
+  const showArchivedLink = hasArchivedCourses || isArchivedCourses;
+  const coursesSectionItems: NavEntry[] = [
+    ...(courseItems.length > 0
+      ? courseItems
+      : [{
+          key: "no-courses",
+          active: false,
+          node: <div className={styles.noCoursesItem}>No courses yet</div>,
+        }]),
+  ];
+  if (showArchivedLink) {
+    coursesSectionItems.push({
+      key: "archived-courses",
+      active: isArchivedCourses,
+      node: (
+        <Link
+          href="/courses/archived"
+          onClick={closeMobile}
+          className={`${styles.courseSubItem} ${styles.archivedCoursesLink} ${isArchivedCourses ? styles.courseSubItemActive : ""}`}
+          aria-current={isArchivedCourses ? "page" : undefined}
+        >
+          <span>Archived courses</span>
+        </Link>
+      ),
+    });
+  }
+
   const gradingItems: NavEntry[] = [];
   if (gradingRunsHref) {
     gradingItems.push(
@@ -328,8 +360,7 @@ export function AppShell({
       : [{
           id: "courses",
           label: "My courses",
-          items: courseItems,
-          empty: <div className={styles.noCoursesItem}>No courses yet</div>,
+          items: coursesSectionItems,
         }]),
     { id: "grading", label: "Grading", items: gradingItems },
     { id: "manage", label: "Manage", items: manageItems },
@@ -506,6 +537,8 @@ export function AppShell({
                   <span className={styles.breadcrumbCurrent}>Students</span>
                 ) : pathname === "/teacher/grader" ? (
                   <span className={styles.breadcrumbCurrent}>Grader</span>
+                ) : isArchivedCourses ? (
+                  <span className={styles.breadcrumbCurrent}>Archived courses</span>
                 ) : isLogs && logsHref ? (
                   requestLogIdMatch ? (
                     <>

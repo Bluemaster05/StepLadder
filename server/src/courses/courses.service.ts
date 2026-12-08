@@ -9,6 +9,7 @@ import {
   UniqueConstraintViolationException,
   wrap,
 } from '@mikro-orm/postgresql';
+import type { EntityData } from '@mikro-orm/core';
 import { isEmail } from 'class-validator';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { CourseResponseDto } from './dto/course-response.dto';
@@ -58,6 +59,7 @@ export class CoursesService {
       year: course.year,
       createdAt: course.createdAt!,
       updatedAt: course.updatedAt!,
+      archivedAt: course.archivedAt ?? null,
       teacher_id: teacherId,
       role,
     };
@@ -115,11 +117,20 @@ export class CoursesService {
     return this.toDto(course, CourseRole.TEACHER);
   }
 
-  async findAll(user: JwtPayload): Promise<CourseResponseDto[]> {
+  /**
+   * The user's courses. Archived courses are left out, unless `archived` is true:
+   * then only archived courses are returned.
+   */
+  async findAll(
+    user: JwtPayload,
+    archived = false,
+  ): Promise<CourseResponseDto[]> {
+    const archivedAt = archived ? { $ne: null } : null;
+
     if (hasRole(user, Role.TEACHER)) {
       const courses = await this.em.find(
         Course,
-        { teacher: { id: user.id } },
+        { teacher: { id: user.id }, archivedAt },
         { populate: ['teacher'] },
       );
       return courses.map((course) => this.toDto(course, CourseRole.TEACHER));
@@ -131,7 +142,7 @@ export class CoursesService {
 
     const memberships = await this.em.find(
       CourseMembership,
-      { user: { id: user.id } },
+      { user: { id: user.id }, course: { archivedAt } },
       { populate: ['course', 'course.teacher'] },
     );
 
@@ -331,7 +342,36 @@ export class CoursesService {
     user: JwtPayload,
   ): Promise<CourseResponseDto> {
     const { course, role } = await this.findCourseEntity(id, user);
-    wrap(course).assign(updateCourseDto);
+    // Only the fields that were sent: the DTO also holds the others, as undefined
+    const changes: EntityData<Course> = {};
+    const { title, sequence_number, semester, year } = updateCourseDto;
+    if (title !== undefined) changes.title = title;
+    if (sequence_number !== undefined)
+      changes.sequence_number = sequence_number;
+    if (semester !== undefined) changes.semester = semester;
+    if (year !== undefined) changes.year = year;
+    wrap(course).assign(changes);
+    await this.em.flush();
+    return this.toDto(course, role);
+  }
+
+  /** Archives the teacher's course, or brings it back when `archived` is false. */
+  async setArchived(
+    id: number,
+    archived: boolean,
+    user: JwtPayload,
+  ): Promise<CourseResponseDto> {
+    const { course, role } = await this.findCourseEntity(id, user);
+    if (role !== CourseRole.TEACHER) {
+      throw new ForbiddenException(
+        'Only the teacher of this course can archive it',
+      );
+    }
+    if (archived && !course.archivedAt) {
+      course.archivedAt = new Date();
+    } else if (!archived) {
+      course.archivedAt = null;
+    }
     await this.em.flush();
     return this.toDto(course, role);
   }

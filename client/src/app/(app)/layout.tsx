@@ -14,6 +14,7 @@ export default function AppLayout({
   const {
     user,
     userCourses,
+    hasArchivedCourses,
     currentAssignmentInfo,
     onLogout,
     editingProfile,
@@ -27,6 +28,7 @@ export default function AppLayout({
       pathname={pathname}
       user={user}
       userCourses={userCourses}
+      hasArchivedCourses={hasArchivedCourses}
       currentAssignmentInfo={currentAssignmentInfo}
       onLogout={onLogout}
       onEditProfile={onEditProfile}
