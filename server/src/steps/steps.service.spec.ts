@@ -149,6 +149,7 @@ describe('StepsService', () => {
       stub<GradingTypeService>({ findOne: gradingTypeFindOne }),
       stub<SubmissionTypeService>({
         findOne: vi.fn().mockResolvedValue(fileUpload),
+        findAll: vi.fn().mockResolvedValue([fileUpload, noSubmission]),
       }),
       stub<AssignmentsService>({
         findOne: assignmentsFindOne,
@@ -197,6 +198,15 @@ describe('StepsService', () => {
       });
       expect(resolveForStep).not.toHaveBeenCalled();
       expect(reload).toHaveBeenCalled();
+    });
+
+    it('defaults to no submission when no submission type is given', async () => {
+      em.find.mockResolvedValue([]);
+
+      await service.create({ ...base, submission_type_id: undefined }, teacher);
+
+      const created = em.create.mock.calls.find(([e]) => e === Step)?.[1];
+      expect(created).toMatchObject({ submissionType: noSubmission });
     });
 
     it('makes the first step order 1', async () => {
