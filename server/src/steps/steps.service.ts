@@ -190,12 +190,7 @@ export class StepsService {
     } else {
       const allSubmissionTypes = await this.submissionTypesService.findAll();
       submissionType =
-        allSubmissionTypes.find(
-          (s) => s.type === SubmissionTypeEnum.FileUpload,
-        ) ??
-        allSubmissionTypes.find(
-          (s) => s.type === SubmissionTypeEnum.RichText,
-        ) ??
+        allSubmissionTypes.find((s) => s.type === SubmissionTypeEnum.None) ??
         allSubmissionTypes[0];
     }
 

@@ -140,9 +140,7 @@ export function useStepEditorForm({
         if (subRes.success) {
           setSubmissionTypes(subRes.data);
           const preferred =
-            subRes.data.find((s) => s.type === 'FileUpload') ??
-            subRes.data.find((s) => s.type === 'RichText') ??
-            subRes.data[0];
+            subRes.data.find((s) => s.type === 'None') ?? subRes.data[0];
           if (preferred) setSubmissionTypeId((current) => current ?? preferred.id);
         }
         if (gradRes.success) {
