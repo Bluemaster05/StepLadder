@@ -8,6 +8,12 @@
       "port": 4000
     },
     {
+      "name": "sandbox",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": ["--cwd", "server", "start:sandbox:dev"],
+      "port": 4300
+    },
+    {
       "name": "client",
       "runtimeExecutable": "yarn",
       "runtimeArgs": ["--cwd", "client", "dev"],

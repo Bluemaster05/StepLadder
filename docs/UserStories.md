@@ -19,7 +19,7 @@
 8. As a teacher, I want to be able to provide step content as HTML so I can fully control the appearance of my steps. ✅
 9. As a teacher, I want to be able to provide step content as Rich Text so that I can easily create content for my steps. ✅
 10. As a teacher, I want to be able to autograde code submissions so that I don't have to manually grade them and my students get instant feedback. ✅
-11. As a teacher, I want to be able to run the autograding environment localally so I can test my grading files before publishing them to the website.
+11. As a teacher, I want to be able to run the autograding environment localally so I can test my grading files before publishing them to the website. ✅ (Built as the web Grading Playground instead of a local app, after Dakota's advice. Labs, sample runs, a shell in the container, and Save to step.)
 12. As a teacher, I want to be able to control the autograding enviornment's internet access so I can control wether students can access the internet or not in their code. ✅
 13. As a teacher, I want to see audit information for autograde runs so I can see if students had malicous code run in their code. ✅
 14. As a teacher, I want to be able to make steps check-off so that TAs and I can manually check students progress. ✅
@@ -31,6 +31,9 @@
 20. As a teacher, I want to have the system flag submissions that are similar to others so I can see if students are cheating and sharing solutions.
 21. As a teacher, I want to be able to be able to see who needs check-offs so that I can do them remotely when TAs aren't available. ✅
 22. As a teacher, I want to be able to export student data so that I can use it for external purposes.
+23. As a teacher, I want to be able to archive a course when it's over so that it's out of the way but nothing is lost. ✅
+24. As a teacher, I want my AI coding agent to be able to test graders on the server so that I can build graders faster. ✅
+25. As a teacher, I want to allow Docker inside a grading run so that I can grade assignments that use containers. ✅
 
 ## Teaching Assistants (TA)
 
@@ -48,4 +51,5 @@
 
 1. As a platform admin, I want to be able to invite teachers to the platform so that I can add new teachers to the system.
 2. As a platform admin, I want to be able to view all the platform statistics so that I can see how the platform is being used. ✅
-3. As a platform admin, I want to be able to change platform level settings so that I can manage the platform.
+3. As a platform admin, I want to be able to change platform level settings so that I can manage the platform. 🔄 (grading limits, logging, playground shells, and coding agent access can be changed; no single settings page yet)
+4. As a platform admin, I want to see how much storage the platform uses and clear old grader images so that the server doesn't run out of disk. ✅
