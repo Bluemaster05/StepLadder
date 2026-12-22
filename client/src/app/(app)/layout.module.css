@@ -436,6 +436,7 @@
 
 .userMenuItem {
   display: flex;
+  text-decoration: none;
   align-items: center;
   gap: 8px;
   min-height: 36px;

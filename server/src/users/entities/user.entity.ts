@@ -60,6 +60,14 @@ export class User {
   @Property({ length: 255, hidden: true })
   hashedPassword!: string;
 
+  /**
+   * When the user proved they own `email`, by a link sent to it. Null until then, and again
+   * after an admin changes it. Course invites are only claimed, and notification emails
+   * only sent, once it is set.
+   */
+  @Property({ type: 'datetime', nullable: true })
+  emailVerifiedAt?: Date | null = null;
+
   /** "First Last", or just the first name while there is no last name */
   get fullName(): string & Opt {
     return `${this.firstName} ${this.lastName}`.trim();

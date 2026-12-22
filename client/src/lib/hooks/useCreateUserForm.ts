@@ -19,6 +19,7 @@ export function useCreateUserForm({ onCreated, onClose }: UseCreateUserFormOptio
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [sendSetupLink, setSendSetupLink] = useState(true);
   const [accountType, setAccountType] = useState<AccountType>('TEACHER');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -28,6 +29,7 @@ export function useCreateUserForm({ onCreated, onClose }: UseCreateUserFormOptio
     setLastName('');
     setEmail('');
     setPassword('');
+    setSendSetupLink(true);
     setAccountType('TEACHER');
     setErrorMessage(null);
   }, []);
@@ -44,7 +46,8 @@ export function useCreateUserForm({ onCreated, onClose }: UseCreateUserFormOptio
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       email: email.trim(),
-      password,
+      // Left out, the server emails them a link to choose one
+      ...(sendSetupLink ? {} : { password }),
       roles: rolesForAccountType(accountType),
     });
     setSubmitting(false);
@@ -54,7 +57,7 @@ export function useCreateUserForm({ onCreated, onClose }: UseCreateUserFormOptio
     } else {
       setErrorMessage(res.error?.message ?? 'Failed to create user');
     }
-  }, [firstName, lastName, email, password, accountType, reset, onCreated]);
+  }, [firstName, lastName, email, password, sendSetupLink, accountType, reset, onCreated]);
 
   const form: CreateUserFormState = {
     firstName,
@@ -65,6 +68,8 @@ export function useCreateUserForm({ onCreated, onClose }: UseCreateUserFormOptio
     setEmail,
     password,
     setPassword,
+    sendSetupLink,
+    setSendSetupLink,
     accountType,
     setAccountType,
     submitting,

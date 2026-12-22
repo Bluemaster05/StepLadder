@@ -9,9 +9,16 @@ import { CoursesModule } from '../courses/courses.module';
 import { StepCompletionService } from './step-completion.service';
 import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsModule } from '../assignments/assignments.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [UsersModule, StepsModule, CoursesModule, AssignmentsModule],
+  imports: [
+    UsersModule,
+    StepsModule,
+    CoursesModule,
+    AssignmentsModule,
+    NotificationsModule,
+  ],
   controllers: [SubmissionsController],
   providers: [
     SubmissionsService,

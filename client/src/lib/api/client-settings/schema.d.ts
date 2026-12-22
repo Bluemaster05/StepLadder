@@ -192,6 +192,61 @@ export interface paths {
         patch: operations["UsersController_updatePassword"];
         trace?: never;
     };
+    "/api/admin/email/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The mail server settings, without the password (platform admins only) */
+        get: operations["AdminEmailController_getSettings"];
+        /**
+         * Save the mail server settings (platform admins only)
+         * @description Takes effect with the next email; no restart needed. Leave password out to keep the saved one.
+         */
+        put: operations["AdminEmailController_updateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/email/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test email with the saved settings, right away (platform admins only) */
+        post: operations["AdminEmailController_sendTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/email/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every email the app sends, with who gets it and a preview with sample data (platform admins only) */
+        get: operations["AdminEmailController_templates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses": {
         parameters: {
             query?: never;
@@ -976,6 +1031,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The notification emails that apply to the current user, and which are on */
+        get: operations["NotificationsController_getPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Turn notification emails on or off for the current user */
+        patch: operations["NotificationsController_updatePreferences"];
+        trace?: never;
+    };
     "/api/grading-runs": {
         parameters: {
             query?: never;
@@ -1259,6 +1332,111 @@ export interface paths {
         head?: never;
         /** Change the current user's name */
         patch: operations["AuthController_updateProfile"];
+        trace?: never;
+    };
+    "/api/auth/verify-email/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email the current user a new link to verify their email */
+        post: operations["AuthController_resendVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify an email with the token from its link */
+        post: operations["AuthController_verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a password reset link, if an account has this email
+         * @description Always answers the same way, so it cannot be used to find out who has an account.
+         */
+        post: operations["AuthController_forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a new password with the token from a reset or welcome email. Signs out every session. */
+        post: operations["AuthController_resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/email-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start changing the current user's email: the new address is sent a link to confirm */
+        post: operations["AuthController_requestEmailChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/email-change/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish an email change with the token from its link */
+        post: operations["AuthController_confirmEmailChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/auth/csrf-token": {
@@ -2072,10 +2250,10 @@ export interface components {
              */
             email: string;
             /**
-             * @description The password of the new user (6 to 128 characters)
+             * @description The password of the new user (6 to 128 characters). Leave it out to email them a link to choose their own instead.
              * @example password123
              */
-            password: string;
+            password?: string;
             /**
              * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
              * @example [
@@ -2109,6 +2287,12 @@ export interface components {
             roles: components["schemas"]["Role"][];
             /**
              * Format: date-time
+             * @description When the user verified their email by a link sent to it. Null until they do.
+             * @example 2023-01-01T00:00:00.000Z
+             */
+            emailVerifiedAt: string | null;
+            /**
+             * Format: date-time
              * @description The date and time when the user was created
              * @example 2023-01-01T00:00:00.000Z
              */
@@ -2137,10 +2321,10 @@ export interface components {
              */
             email: string;
             /**
-             * @description The password of the new teacher (6 to 128 characters)
+             * @description The password of the new teacher (6 to 128 characters). Leave it out to email them a link to choose their own instead.
              * @example password123
              */
-            password: string;
+            password?: string;
             /**
              * @description Also make the new teacher a platform admin
              * @default false
@@ -2217,6 +2401,88 @@ export interface components {
              * @example password123
              */
             password: string;
+        };
+        MailSettingsDto: {
+            /**
+             * @description The SMTP server. Empty: emails are only written to the log
+             * @example smtp.resend.com
+             */
+            host: string;
+            /** @example 587 */
+            port: number;
+            /** @description TLS from the start (usually port 465). Otherwise STARTTLS is used when offered */
+            secure: boolean;
+            /**
+             * @description SMTP login, empty for none
+             * @example resend
+             */
+            username: string;
+            /** @description Whether a password is saved. It is never sent back */
+            passwordSet: boolean;
+            /** @description A password is saved but can't be read, because JWT_SECRET changed since. Enter it again */
+            passwordUnreadable: boolean;
+            /** @example StepLadder <noreply@labs.example.edu> */
+            fromAddress: string;
+            /**
+             * @description IANA time zone for times in emails. Empty: the server's
+             * @example America/New_York
+             */
+            timeZone: string;
+            /**
+             * @description The time zone used when timeZone is empty
+             * @example UTC
+             */
+            serverTimeZone: string;
+            /**
+             * @description The site links in emails point to (PUBLIC_APP_URL on the server)
+             * @example https://labs.example.edu
+             */
+            appUrl: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        UpdateMailSettingsDto: {
+            /** @description Empty to stop sending email */
+            host: string;
+            /** @example 587 */
+            port: number;
+            secure: boolean;
+            /** @description Empty for none */
+            username: string;
+            /** @description Left out keeps the saved password; empty removes it */
+            password?: string;
+            /** @example StepLadder <noreply@labs.example.edu> */
+            fromAddress: string;
+            /** @description Empty for the server's time zone */
+            timeZone: string;
+        };
+        SendTestEmailDto: {
+            /** @example you@example.edu */
+            to: string;
+        };
+        SendTestEmailResponseDto: {
+            /** @example Sent to you@example.edu. Check that inbox. */
+            message: string;
+        };
+        EmailTemplatePreviewDto: {
+            /** @example verify-email */
+            template: string;
+            /** @example Verify email */
+            name: string;
+            /** @enum {string} */
+            group: "Account" | "Notifications" | "Admin";
+            /** @description Who gets it */
+            sentTo: string;
+            /** @description What makes the app send it */
+            sentWhen: string;
+            /** @description Whether people can turn it off in Settings */
+            canTurnOff: boolean;
+            /** @description Subject line, with sample data */
+            subject: string;
+            /** @description The email as HTML, with sample data */
+            html: string;
+            /** @description The plain-text version, with sample data */
+            text: string;
         };
         CreateCourseDto: {
             /**
@@ -3851,6 +4117,31 @@ export interface components {
             feedback_html?: string;
         };
         /** @enum {string} */
+        NotificationType: "DUE_REMINDER" | "GRADE_POSTED" | "GRADING_DIGEST" | "JOB_FAILED";
+        NotificationPreferenceDto: {
+            type: components["schemas"]["NotificationType"];
+            /** @example Due date reminders */
+            label: string;
+            /** @example An email the day before an assignment is due, if you haven't finished it. */
+            description: string;
+            /** @description Whether the user gets this email */
+            enabled: boolean;
+        };
+        NotificationSettingsDto: {
+            /** @description The notifications that apply to the user (their roles and courses), in display order */
+            preferences: components["schemas"]["NotificationPreferenceDto"][];
+            /** @description Whether the email is verified. Notification emails are only sent once it is. */
+            emailVerified: boolean;
+        };
+        NotificationPreferenceUpdateDto: {
+            type: components["schemas"]["NotificationType"];
+            enabled: boolean;
+        };
+        UpdateNotificationPreferencesDto: {
+            /** @description The notifications to change; ones left out keep their setting */
+            preferences: components["schemas"]["NotificationPreferenceUpdateDto"][];
+        };
+        /** @enum {string} */
         GradingRunTriggerEnum: "SUBMISSION" | "REGRADE" | "RETRY_AFTER_CRASH";
         /**
          * @description Which part of the run failed
@@ -4235,6 +4526,51 @@ export interface components {
              * @example Logout successful
              */
             message: string;
+        };
+        MessageResponseDto: {
+            /**
+             * @description What happened, to show the user
+             * @example Check your email for a link.
+             */
+            message: string;
+        };
+        EmailTokenDto: {
+            /**
+             * @description The token from the link in the email
+             * @example q7Kx...
+             */
+            token: string;
+        };
+        ForgotPasswordDto: {
+            /**
+             * @description The email of the account to send a reset link to
+             * @example user@example.com
+             */
+            email: string;
+        };
+        ResetPasswordDto: {
+            /**
+             * @description The token from the link in the email
+             * @example q7Kx...
+             */
+            token: string;
+            /**
+             * @description The new password (6 to 128 characters)
+             * @example password123
+             */
+            password: string;
+        };
+        ChangeEmailDto: {
+            /**
+             * @description The new email. It changes once this address confirms.
+             * @example new@example.com
+             */
+            newEmail: string;
+            /**
+             * @description The user's current password, so a borrowed session can't take the account
+             * @example password123
+             */
+            password: string;
         };
         CSRFTokenResponseDto: {
             /**
@@ -5883,6 +6219,140 @@ export interface operations {
             };
             /** @description Not Found. The specified user does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminEmailController_getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSettingsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminEmailController_updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMailSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSettingsDto"];
+                };
+            };
+            /** @description Bad Request. An unknown time zone, or a From without an address. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminEmailController_sendTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendTestEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendTestEmailResponseDto"];
+                };
+            };
+            /** @description Bad Request. No mail server saved, or the server's error. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminEmailController_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplatePreviewDto"][];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8589,6 +9059,75 @@ export interface operations {
             };
         };
     };
+    NotificationsController_getPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationsController_updatePreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationPreferencesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsDto"];
+                };
+            };
+            /** @description Bad Request. A notification that isn't for this account. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     GradingRunsController_list: {
         parameters: {
             query?: {
@@ -9220,6 +9759,221 @@ export interface operations {
             };
             /** @description User not found. User removed in some way and id still in request token */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_resendVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description Conflict. The email is already verified. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Too Many Requests. A link was sent in the last minute. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTokenDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description Bad Request. The link is invalid, used or expired. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description Bad Request. The link is invalid, used or expired. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_requestEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description Unauthorized, or the password is wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Another account has this email, or it is already yours. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Too Many Requests. A link was sent in the last minute. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_confirmEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTokenDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description Bad Request. The link is invalid, used or expired. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. Another account took this email meanwhile. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

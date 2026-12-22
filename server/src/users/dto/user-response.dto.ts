@@ -32,6 +32,15 @@ export class UserResponseDto {
   })
   roles!: Role[];
   @ApiProperty({
+    description:
+      'When the user verified their email by a link sent to it. Null until they do.',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: '2023-01-01T00:00:00.000Z',
+  })
+  emailVerifiedAt?: Date | null;
+  @ApiProperty({
     description: 'The date and time when the user was created',
     example: '2023-01-01T00:00:00.000Z',
   })

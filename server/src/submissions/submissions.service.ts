@@ -54,6 +54,7 @@ import { getSubmissionsDir } from '../common/functions/storagePaths';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
 
@@ -71,6 +72,7 @@ export class SubmissionsService {
     private readonly gradingQueueService: GradingQueueService,
     private readonly assignmentsService: AssignmentsService,
     private readonly stepCompletionService: StepCompletionService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(
@@ -537,6 +539,7 @@ export class SubmissionsService {
     await this.stepCompletionService.evaluateStepCompletion(
       submission.solution,
     );
+    await this.notificationsService.notifyGradePosted(submission.id);
 
     return await this.em.populate(submission, ['solution', 'gradedBy']);
   }
@@ -613,6 +616,9 @@ export class SubmissionsService {
     await this.stepCompletionService.evaluateStepCompletion(
       submission.solution,
     );
+    if (checkoffDto.approve) {
+      await this.notificationsService.notifyGradePosted(submission.id);
+    }
 
     return await this.em.populate(submission, ['solution', 'gradedBy']);
   }

@@ -2,9 +2,13 @@ import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { type EntityManager } from '@mikro-orm/postgresql';
 import { JobRunner, scheduledJobsEnabled } from './jobRunner.service';
 import { type JobDefinition } from './jobDefinition';
+import { type NotificationsService } from '../notifications/notifications.service';
 
 describe('JobRunner.tick', () => {
   const em = {} as EntityManager;
+  const notifications = {
+    notifyJobFailed: vi.fn(),
+  } as unknown as NotificationsService;
   const job: JobDefinition = {
     key: 'probe',
     name: 'Probe',
@@ -22,7 +26,7 @@ describe('JobRunner.tick', () => {
   it('does nothing when SCHEDULED_JOBS=off', async () => {
     process.env.SCHEDULED_JOBS = 'off';
     expect(scheduledJobsEnabled()).toBe(false);
-    const runner = new JobRunner(em, [job]);
+    const runner = new JobRunner(em, [job], notifications);
     const runDueJobs = vi.spyOn(runner, 'runDueJobs');
     await runner.tick();
     expect(runDueJobs).not.toHaveBeenCalled();
@@ -30,7 +34,7 @@ describe('JobRunner.tick', () => {
 
   it('skips a tick while the last one is still running', async () => {
     process.env.SCHEDULED_JOBS = 'on';
-    const runner = new JobRunner(em, [job]);
+    const runner = new JobRunner(em, [job], notifications);
     let finish!: () => void;
     const runDueJobs = vi
       .spyOn(runner, 'runDueJobs')
@@ -50,7 +54,7 @@ describe('JobRunner.tick', () => {
 
   it('keeps ticking after a check fails', async () => {
     process.env.SCHEDULED_JOBS = 'on';
-    const runner = new JobRunner(em, [job]);
+    const runner = new JobRunner(em, [job], notifications);
     const runDueJobs = vi
       .spyOn(runner, 'runDueJobs')
       .mockRejectedValueOnce(new Error('db down'))
@@ -62,7 +66,7 @@ describe('JobRunner.tick', () => {
 
   it('starts nothing once shutdown begins', async () => {
     process.env.SCHEDULED_JOBS = 'on';
-    const runner = new JobRunner(em, [job]);
+    const runner = new JobRunner(em, [job], notifications);
     const runDueJobs = vi.spyOn(runner, 'runDueJobs');
     await runner.beforeApplicationShutdown();
 
@@ -74,7 +78,7 @@ describe('JobRunner.tick', () => {
   });
 
   it('finds jobs by key', () => {
-    const runner = new JobRunner(em, [job]);
+    const runner = new JobRunner(em, [job], notifications);
     expect(runner.definition('probe')).toBe(job);
     expect(() => runner.definition('nope')).toThrow(NotFoundException);
   });

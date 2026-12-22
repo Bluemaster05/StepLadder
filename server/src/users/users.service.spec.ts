@@ -18,6 +18,7 @@ import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { Role } from './enums/role.enum';
 import { claimCourseInvites } from '../courses/claimCourseInvites';
 import { CourseInvite } from '../courses/entities/course-invite.entity';
+import { AccountEmailsService } from '../auth/account-emails.service';
 import {
   asEntityManager,
   createMockEntityManager,
@@ -37,6 +38,10 @@ describe('UsersService', () => {
   let service: UsersService;
   let em: MockEntityManager;
   const refreshTokensService = { revokeAllForUser: vi.fn() };
+  const accountEmails = {
+    sendVerification: vi.fn(),
+    sendSetPassword: vi.fn(),
+  };
 
   const makeUser = (overrides: Partial<User> = {}): User =>
     Object.assign(new User(), {
@@ -44,6 +49,7 @@ describe('UsersService', () => {
       email: 'student@example.com',
       roles: [Role.STUDENT],
       hashedPassword: 'old-hash',
+      emailVerifiedAt: new Date(),
       ...overrides,
     });
 
@@ -60,6 +66,7 @@ describe('UsersService', () => {
         UsersService,
         { provide: EntityManager, useValue: asEntityManager(em) },
         { provide: RefreshTokensService, useValue: refreshTokensService },
+        { provide: AccountEmailsService, useValue: accountEmails },
       ],
     }).compile();
 
@@ -96,6 +103,7 @@ describe('UsersService', () => {
         lastName: 'Lovelace',
         roles: [Role.STUDENT],
         hashedPassword: 'hashed-pw',
+        emailVerifiedAt: null,
       });
       expect(em.persist).toHaveBeenCalledWith(result);
       expect(em.flush).toHaveBeenCalledTimes(1);
@@ -105,6 +113,7 @@ describe('UsersService', () => {
         lastName: 'Lovelace',
         roles: [Role.STUDENT],
         hashedPassword: 'hashed-pw',
+        emailVerifiedAt: null,
       });
     });
 
@@ -126,6 +135,53 @@ describe('UsersService', () => {
       expect(claimCourseInvites).toHaveBeenCalledWith(em, result, {
         dropIfNotStudent: true,
       });
+    });
+
+    it('emails a verification link to a new account with a password', async () => {
+      const result = await service.create(
+        newUser('new@example.com', [Role.STUDENT]),
+      );
+      expect(accountEmails.sendVerification).toHaveBeenCalledWith(result);
+      expect(accountEmails.sendSetPassword).not.toHaveBeenCalled();
+    });
+
+    it('emails a link to choose a password when none is given, naming the admin', async () => {
+      em.findOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(
+          makeUser({ id: 9, firstName: 'Grace', lastName: 'Hopper' }),
+        );
+      const withoutPassword = {
+        ...newUser('new@example.com', [Role.TEACHER]),
+        password: undefined,
+      };
+      const result = await service.create(withoutPassword, {
+        createdBy: {
+          id: 9,
+          email: 'admin@example.com',
+          roles: [Role.PLATFORM_ADMIN],
+        },
+      });
+      // A random password nobody knows until they choose theirs
+      expect(vi.mocked(argon2.hash).mock.calls[0][0]).toEqual(
+        expect.any(String),
+      );
+      expect(accountEmails.sendSetPassword).toHaveBeenCalledWith(
+        result,
+        'Grace Hopper',
+      );
+      expect(accountEmails.sendVerification).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing and marks the email verified when told it already is', async () => {
+      await service.create(newUser('new@example.com', [Role.TEACHER]), {
+        emailVerified: true,
+      });
+      expect(em.create).toHaveBeenCalledWith(
+        User,
+        expect.objectContaining({ emailVerifiedAt: expect.any(Date) }),
+      );
+      expect(accountEmails.sendVerification).not.toHaveBeenCalled();
     });
 
     it('never stores the plain-text password', async () => {
@@ -191,6 +247,7 @@ describe('UsersService', () => {
         lastName: 'Lovelace',
         roles: [Role.TEACHER],
         hashedPassword: 'hashed-pw',
+        emailVerifiedAt: null,
       });
       expect(result).toMatchObject({ roles: [Role.TEACHER] });
     });
@@ -576,10 +633,10 @@ describe('UsersService', () => {
       });
       expect(user.email).toBe('new@example.com');
       expect(em.flush).toHaveBeenCalledTimes(1);
-      // Through the same safe claim as sign-in
-      expect(em.count).toHaveBeenCalledWith(CourseInvite, {
-        email: 'new@example.com',
-      });
+      // Nobody has shown the new address is theirs yet
+      expect(user.emailVerifiedAt).toBeNull();
+      expect(accountEmails.sendVerification).toHaveBeenCalledWith(user);
+      expect(em.count).not.toHaveBeenCalled();
     });
 
     it('stores the new email lowercased', async () => {

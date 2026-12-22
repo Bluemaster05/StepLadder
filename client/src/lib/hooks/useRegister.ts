@@ -5,12 +5,13 @@ import { register, login } from "@/lib/api/auth.api";
 import type { RegisterFormState } from "@/app/components/auth/types";
 
 /**
- * Form state and submit for the register page.
+ * Form state and submit for the register page. `initialEmail` fills in the email from a
+ * course invite's link (/register?email=...).
  */
-export function useRegister(): RegisterFormState {
+export function useRegister(initialEmail = ""): RegisterFormState {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");

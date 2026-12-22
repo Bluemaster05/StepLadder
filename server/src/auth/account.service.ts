@@ -1,0 +1,158 @@
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from '@nestjs/common';
+import { EntityManager } from '@mikro-orm/postgresql';
+import * as argon2 from 'argon2';
+import { UsersService } from '../users/users.service';
+import { User } from '../users/entities/user.entity';
+import { normalizeEmail } from '../common/functions/normalizeEmail';
+import { AccountEmailsService } from './account-emails.service';
+import { EmailTokensService } from './email-tokens.service';
+import { EmailTokenPurpose } from './entities/email-token.entity';
+import { RefreshTokensService } from './refresh-tokens.service';
+import { AuthService } from './auth.service';
+
+class TooManyRequestsException extends HttpException {
+  constructor(message: string) {
+    super(message, HttpStatus.TOO_MANY_REQUESTS);
+  }
+}
+
+/**
+ * What a person does with their own account through emailed links: verify their email,
+ * reset a forgotten password, choose a first password, and change their email.
+ */
+@Injectable()
+export class AccountService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly usersService: UsersService,
+    private readonly authService: AuthService,
+    private readonly accountEmails: AccountEmailsService,
+    private readonly emailTokens: EmailTokensService,
+    private readonly refreshTokensService: RefreshTokensService,
+  ) {}
+
+  /** Sends the signed-in user a new verification link. */
+  async resendVerification(userId: number): Promise<void> {
+    const user = await this.usersService.findOne(userId);
+    if (user.emailVerifiedAt) {
+      throw new ConflictException('Your email is already verified');
+    }
+    if (
+      await this.accountEmails.sentRecently(
+        user,
+        EmailTokenPurpose.VERIFY_EMAIL,
+      )
+    ) {
+      throw new TooManyRequestsException(
+        'A link was just sent. Wait a minute before asking for another.',
+      );
+    }
+    await this.accountEmails.sendVerification(user);
+  }
+
+  /** Marks the email verified and joins the courses it was invited to. */
+  async verifyEmail(rawToken: string): Promise<User> {
+    return await this.em.transactional(async (em) => {
+      const token = await this.emailTokens.consume(em, rawToken, [
+        EmailTokenPurpose.VERIFY_EMAIL,
+      ]);
+      await this.usersService.setVerifiedEmail(
+        em,
+        token.user,
+        token.user.email,
+      );
+      return token.user;
+    });
+  }
+
+  /**
+   * Emails a reset link if there is an account with this email. Says nothing either way,
+   * so the form can't be used to find out who has an account.
+   */
+  async requestPasswordReset(email: string): Promise<void> {
+    const user = await this.usersService.findByEmail(email);
+    if (
+      !user ||
+      (await this.accountEmails.sentRecently(
+        user,
+        EmailTokenPurpose.RESET_PASSWORD,
+      ))
+    ) {
+      return;
+    }
+    await this.accountEmails.sendPasswordReset(user);
+  }
+
+  /**
+   * Sets a new password from a reset or set-password link and signs the user out
+   * everywhere. The link came to their inbox, so it also verifies their email.
+   */
+  async resetPassword(rawToken: string, password: string): Promise<User> {
+    const hashedPassword = await argon2.hash(password);
+    return await this.em.transactional(async (em) => {
+      const token = await this.emailTokens.consume(em, rawToken, [
+        EmailTokenPurpose.RESET_PASSWORD,
+        EmailTokenPurpose.SET_PASSWORD,
+      ]);
+      const user = token.user;
+      user.hashedPassword = hashedPassword;
+      await this.usersService.setVerifiedEmail(em, user, user.email);
+      await this.refreshTokensService.revokeAllForUser(user.id);
+      return user;
+    });
+  }
+
+  /**
+   * Starts changing the signed-in user's email: the new address gets a link to confirm,
+   * and the email only changes once it's used.
+   */
+  async requestEmailChange(
+    userId: number,
+    rawNewEmail: string,
+    password: string,
+  ): Promise<void> {
+    const user = await this.usersService.findOne(userId);
+    // Throws 401 for a wrong password
+    await this.authService.validateUser(user.email, password);
+    const newEmail = normalizeEmail(rawNewEmail);
+    if (newEmail === user.email) {
+      throw new ConflictException('That is already your email');
+    }
+    if (await this.usersService.findByEmail(newEmail)) {
+      throw new ConflictException(`User with email ${newEmail} already exists`);
+    }
+    if (
+      await this.accountEmails.sentRecently(
+        user,
+        EmailTokenPurpose.CHANGE_EMAIL,
+      )
+    ) {
+      throw new TooManyRequestsException(
+        'A link was just sent. Wait a minute before asking for another.',
+      );
+    }
+    await this.accountEmails.sendEmailChange(user, newEmail);
+  }
+
+  /** Moves the account to the new email from a confirm link. It is verified by the link. */
+  async confirmEmailChange(rawToken: string): Promise<User> {
+    return await this.em.transactional(async (em) => {
+      const token = await this.emailTokens.consume(em, rawToken, [
+        EmailTokenPurpose.CHANGE_EMAIL,
+      ]);
+      const user = token.user;
+      if (!token.newEmail) {
+        throw new ConflictException('This link has no new email');
+      }
+      // A new address needs a new proof, even if the old one was verified
+      user.emailVerifiedAt = null;
+      await this.usersService.setVerifiedEmail(em, user, token.newEmail);
+      return user;
+    });
+  }
+}

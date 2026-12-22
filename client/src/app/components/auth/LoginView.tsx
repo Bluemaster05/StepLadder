@@ -64,6 +64,9 @@ export function LoginView({ form }: LoginViewProps) {
                 className={styles.input}
               />
             </div>
+            <Link href="/forgot-password" className={styles.inlineLink}>
+              Forgot password?
+            </Link>
 
             <div className={styles.actions}>
               <button type="submit" className={styles.submitButton} disabled={loading}>

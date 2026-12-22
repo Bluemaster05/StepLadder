@@ -95,6 +95,7 @@
 
 .submitButton {
   display: inline-flex;
+  font-family: inherit;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -166,4 +167,38 @@
   --auth-error: #f87171;
   --auth-error-bg: rgba(239, 68, 68, 0.1);
   --auth-error-border: rgba(239, 68, 68, 0.25);
+}
+
+.successBox {
+  font-size: 13px;
+  color: var(--text);
+  background: var(--tint);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  line-height: 1.5;
+}
+
+.intro {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.inlineLink {
+  font-size: 13px;
+  color: var(--text-muted);
+  text-decoration: underline;
+  align-self: flex-end;
+  margin-top: -8px;
+}
+
+.inlineLink:hover {
+  color: var(--accent);
+}
+
+/* Also used on links that look like the submit button */
+a.submitButton {
+  text-decoration: none;
 }

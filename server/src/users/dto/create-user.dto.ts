@@ -4,6 +4,7 @@ import {
   IsArray,
   IsEmail,
   IsEnum,
+  IsOptional,
   IsString,
   MaxLength,
   MinLength,
@@ -21,13 +22,16 @@ export class CreateUserDto extends UserNameDto {
   email!: string;
 
   @ApiProperty({
-    description: 'The password of the new user (6 to 128 characters)',
+    description:
+      'The password of the new user (6 to 128 characters). Leave it out to email them a link to choose their own instead.',
     example: 'password123',
+    required: false,
   })
+  @IsOptional()
   @MaxLength(128)
   @MinLength(6)
   @IsString()
-  password!: string;
+  password?: string;
 
   @ApiProperty({
     description:

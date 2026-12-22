@@ -28,6 +28,7 @@ import { LabsModule } from './labs/labs.module';
 import { StorageModule } from './storage/storage.module';
 import { AgentAccessModule } from './agent-access/agent-access.module';
 import { HealthController } from './health/health.controller';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { HealthController } from './health/health.controller';
     LabsModule,
     StorageModule,
     AgentAccessModule,
+    NotificationsModule,
   ],
   controllers: [AppController, HealthController],
   providers: [
@@ -76,6 +78,11 @@ export class AppModule implements NestModule {
         'auth/register',
         'auth/csrf-token',
         'auth/refresh',
+        // Public links from emails: the token in the body is the proof
+        'auth/verify-email',
+        'auth/forgot-password',
+        'auth/reset-password',
+        'auth/email-change/confirm',
         // Agents send a bearer token or a one-time link, never cookies
         'mcp',
         'agent-uploads/:code',

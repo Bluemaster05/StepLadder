@@ -14,7 +14,12 @@ import {
 describe('claimCourseInvites', () => {
   let em: MockEntityManager;
 
-  const student = { id: 7, email: 'ada@example.com', roles: [Role.STUDENT] };
+  const student = {
+    id: 7,
+    email: 'ada@example.com',
+    roles: [Role.STUDENT],
+    emailVerifiedAt: new Date(),
+  };
   const course = (id: number) => Object.assign(new Course(), { id });
   const invite = (courseId: number) =>
     Object.assign(new CourseInvite(), {
@@ -80,6 +85,19 @@ describe('claimCourseInvites', () => {
       expect.objectContaining({ course: invites[1].course }),
     );
     expect(em.remove).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the invites alone for a student whose email is not verified', async () => {
+    await expect(
+      claimCourseInvites(
+        asEntityManager(em),
+        { ...student, emailVerifiedAt: null },
+        { dropIfNotStudent: true },
+      ),
+    ).resolves.toBe(0);
+
+    expect(em.find).not.toHaveBeenCalled();
+    expect(em.remove).not.toHaveBeenCalled();
   });
 
   it.each([

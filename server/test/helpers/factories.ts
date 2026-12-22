@@ -38,6 +38,8 @@ export async function seedUser(
     ...name,
     hashedPassword: await testPasswordHash(),
     roles,
+    // As if they used the link in their verification email
+    emailVerifiedAt: new Date(),
   });
   await em.persist(user).flush();
   return user;
@@ -74,7 +76,10 @@ export async function seedAssignment(
   em: EntityManager,
   course: Course,
   overrides: Partial<
-    Pick<Assignment, 'title' | 'visableToStudents' | 'stepProgressionMode'>
+    Pick<
+      Assignment,
+      'title' | 'visableToStudents' | 'stepProgressionMode' | 'due_date'
+    >
   > = {},
 ) {
   const assignment = em.create(Assignment, {

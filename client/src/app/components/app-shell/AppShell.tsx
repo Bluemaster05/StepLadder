@@ -4,7 +4,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import Link from "next/link";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import Wordmark from "@/app/components/header/Wordmark";
-import { LogOutIcon, ProfileIcon } from "@/app/components/header/icons";
+import { LogOutIcon, ProfileIcon, SettingsIcon } from "@/app/components/header/icons";
 import {
   getActiveAssignmentId,
   latestTeachingTerm,
@@ -64,6 +64,8 @@ export interface AppShellProps {
   onLogout: () => void;
   /** Opens the dialog for changing your own name */
   onEditProfile: () => void;
+  /** Shown above the page, e.g. the verify-email banner */
+  banner?: ReactNode;
   appVersion: string;
   children: ReactNode;
 }
@@ -76,6 +78,7 @@ export function AppShell({
   currentAssignmentInfo,
   onLogout,
   onEditProfile,
+  banner,
   appVersion,
   children,
 }: AppShellProps) {
@@ -146,6 +149,9 @@ export function AppShell({
   // And platform jobs
   const jobsHref = user.roles.includes("platform_admin") ? "/teacher/jobs" : null;
   const isJobs = pathname.startsWith("/teacher/jobs");
+  // And the mail server and the emails the app sends
+  const emailHref = user.roles.includes("platform_admin") ? "/teacher/email" : null;
+  const isEmail = pathname.startsWith("/teacher/email");
   // Storage: the whole platform for admins, their own for teachers
   const storageHref = user.roles.includes("platform_admin")
     ? "/teacher/storage"
@@ -328,6 +334,16 @@ export function AppShell({
         <>
           <rect x="3" y="7" width="18" height="13" rx="2" />
           <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </>
+      )),
+    );
+  }
+  if (emailHref) {
+    manageItems.push(
+      navLink("email", emailHref, "Email", isEmail, (
+        <>
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <polyline points="3 7 12 13 21 7" />
         </>
       )),
     );
@@ -543,6 +559,10 @@ export function AppShell({
                   <span className={styles.breadcrumbCurrent}>Grader</span>
                 ) : isArchivedCourses ? (
                   <span className={styles.breadcrumbCurrent}>Archived courses</span>
+                ) : isEmail && emailHref ? (
+                  <span className={styles.breadcrumbCurrent}>Email</span>
+                ) : pathname === "/settings" ? (
+                  <span className={styles.breadcrumbCurrent}>Settings</span>
                 ) : isLogs && logsHref ? (
                   requestLogIdMatch ? (
                     <>
@@ -757,6 +777,14 @@ export function AppShell({
                   <ProfileIcon size={16} />
                   Change name
                 </button>
+                <Link
+                  href="/settings"
+                  className={styles.userMenuItem}
+                  onClick={() => setUserMenuOpen(false)}
+                >
+                  <SettingsIcon size={16} />
+                  Settings
+                </Link>
                 <button type="button" className={styles.userMenuItem} onClick={onLogout}>
                   <LogOutIcon size={16} />
                   Log out
@@ -800,6 +828,7 @@ export function AppShell({
 
       {/* Main Content Area */}
       <main className={styles.mainContainer}>
+        {banner}
         {children}
       </main>
     </div>
