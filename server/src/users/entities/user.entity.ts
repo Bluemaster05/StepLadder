@@ -53,6 +53,9 @@ export class User {
   @Property({ length: 100 })
   firstName!: string;
 
+  @Property({ nullable: true })
+  ciProbe?: string;
+
   // Empty for accounts made before names were stored, until someone fills it in
   @Property({ length: 100 })
   lastName!: string;

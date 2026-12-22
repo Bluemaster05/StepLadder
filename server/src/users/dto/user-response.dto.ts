@@ -2,6 +2,9 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Role } from '../enums/role.enum';
 
 export class UserResponseDto {
+  @ApiProperty()
+  ciProbe!: string;
+
   @ApiProperty({
     description: 'The unique identifier of the user',
     example: 1,
