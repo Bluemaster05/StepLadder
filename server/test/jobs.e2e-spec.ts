@@ -84,23 +84,26 @@ describe('Platform jobs (e2e)', () => {
   describe('admin endpoints', () => {
     it('lists the jobs with their schedule', async () => {
       const res = await admin.get('/api/admin/jobs').expect(200);
-      expect(res.body).toEqual([
-        expect.objectContaining({
-          key: KEY,
-          name: 'Delete old logs',
-          enabled: true,
-          everyMinutes: 360,
-          defaultEveryMinutes: 360,
-          runningSince: null,
-          lastRun: null,
-        }),
-        expect.objectContaining({
-          key: 'prune-grader-images',
-          name: 'Remove unused grader images',
-          enabled: true,
-          everyMinutes: 24 * 60,
-        }),
-      ]);
+      // Every job is listed; these two are checked in detail
+      expect(res.body).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            key: KEY,
+            name: 'Delete old logs',
+            enabled: true,
+            everyMinutes: 360,
+            defaultEveryMinutes: 360,
+            runningSince: null,
+            lastRun: null,
+          }),
+          expect.objectContaining({
+            key: 'prune-grader-images',
+            name: 'Remove unused grader images',
+            enabled: true,
+            everyMinutes: 24 * 60,
+          }),
+        ]),
+      );
     });
 
     it('is only for platform admins', async () => {
@@ -435,10 +438,9 @@ describe('Platform jobs (e2e)', () => {
     Object.assign(runner, { synced: false });
 
     const res = await admin.get('/api/admin/jobs').expect(200);
-    expect((res.body as PlatformJobDto[]).map((job) => job.key)).toEqual([
-      KEY,
-      'prune-grader-images',
-    ]);
+    expect((res.body as PlatformJobDto[]).map((job) => job.key)).toEqual(
+      runner.definitions.map((job) => job.key),
+    );
     // Put back what beforeEach expects
     await setRow({ nextRunAt: new Date(Date.now() + DAY_MS) });
   });

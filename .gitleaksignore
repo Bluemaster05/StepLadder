@@ -1,0 +1,8 @@
+# Reviewed false positives and local-only placeholder values, so the scan fails only on new
+# findings. Format: commit:file:rule:line (gitleaks prints it as "Fingerprint").
+2b5c868b27a1d5c7c33e212543d7e91405fa58d2:docs/plans/grader-setup-images.md:generic-api-key:151
+f7210e54382879ec7988f06424265fffba2e1aed:server/.env.example:generic-api-key:17
+f7210e54382879ec7988f06424265fffba2e1aed:server/.env.example:generic-api-key:20
+f7210e54382879ec7988f06424265fffba2e1aed:server/.env.test:generic-api-key:17
+f7210e54382879ec7988f06424265fffba2e1aed:server/.env.test:generic-api-key:20
+f7210e54382879ec7988f06424265fffba2e1aed:server/README.md:generic-api-key:5

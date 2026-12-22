@@ -166,6 +166,8 @@ describe('Assignment student progress (e2e)', () => {
         completedSteps: 1,
         totalSteps: 3,
         progressPercent: 33,
+        pointsEarned: 10,
+        totalPoints: 30,
         isComplete: false,
         currentStepOrder: 2,
         currentStepId: steps[1].id,

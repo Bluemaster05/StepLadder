@@ -566,8 +566,6 @@ describe('CoursesService', () => {
     });
   });
 
-
-
   describe('removeMember', () => {
     it('removes the membership and flushes', async () => {
       const membership = makeMembership(CourseMembershipRole.STUDENT);

@@ -1,0 +1,47 @@
+name: Set up a project
+description: Installs Node, the project's own Yarn version, and its dependencies
+inputs:
+  project:
+    description: Folder to install, server or client
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 26
+        package-manager-cache: false
+
+    # Node no longer ships Corepack. It picks each project's Yarn from "packageManager"
+    # (server is on Yarn 1, client on Yarn 4)
+    - name: Install Corepack
+      shell: bash
+      run: |
+        npm install --global --force corepack@0.36.0
+        corepack enable
+        echo "COREPACK_ENABLE_DOWNLOAD_PROMPT=0" >> "$GITHUB_ENV"
+
+    - name: Find the Yarn cache
+      id: yarn
+      shell: bash
+      working-directory: ${{ inputs.project }}
+      run: |
+        if [[ "$(yarn --version)" == 1.* ]]; then
+          echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
+          echo "flag=--frozen-lockfile" >> "$GITHUB_OUTPUT"
+        else
+          echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
+          echo "flag=--immutable" >> "$GITHUB_OUTPUT"
+        fi
+
+    - uses: actions/cache@v6
+      with:
+        path: ${{ steps.yarn.outputs.dir }}
+        key: yarn-${{ inputs.project }}-${{ runner.os }}-${{ hashFiles(format('{0}/yarn.lock', inputs.project)) }}
+        restore-keys: yarn-${{ inputs.project }}-${{ runner.os }}-
+
+    # Fails if yarn.lock doesn't match package.json
+    - name: Install dependencies
+      shell: bash
+      working-directory: ${{ inputs.project }}
+      run: yarn install ${{ steps.yarn.outputs.flag }}

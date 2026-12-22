@@ -97,8 +97,6 @@ describe('CoursesController', () => {
     expect(service.findOneMember).toHaveBeenCalledWith(40, user);
   });
 
-
-
   it('removeMember', async () => {
     await expect(controller.removeMember(40, user)).resolves.toBe(result);
     expect(service.removeMember).toHaveBeenCalledWith(40, user);

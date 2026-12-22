@@ -9,6 +9,9 @@
 /node_modules
 /build
 
+# Written by yarn openapi:spec
+/openapi.json
+
 # Logs
 logs
 *.log

@@ -302,6 +302,10 @@ describe('Step progress and completion (e2e)', () => {
     });
 
     it('marks the assignment complete once every step is done', async () => {
+      // The seeded steps need full points before the next one unlocks
+      await em
+        .fork()
+        .nativeUpdate(Submission, submission.id, { grade: steps[1].points });
       await em
         .fork()
         .nativeUpdate(
