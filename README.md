@@ -16,7 +16,7 @@
    cp .env.example .env
    ```
 
-3. Fill in the `.env` file with your database credentials (PostgreSQL).
+3. Fill in the `.env` file with your database credentials (PostgreSQL), and generate `JWT_SECRET` and `CSRF_SECRET` with the command shown in the file. The API won't work while they're blank.
 
 4. Start the database service with Docker:
 
