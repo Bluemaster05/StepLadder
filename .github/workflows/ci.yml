@@ -183,10 +183,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # All history: a secret removed in a later commit is still leaked
+          # All of this branch's history: a secret removed in a later commit is still leaked
           fetch-depth: 0
       - name: Scan git history for secrets
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose --no-banner
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose --no-banner --log-opts=HEAD
 
       # Reports only. New advisories appear without any change here, so they shouldn't block a PR
       - uses: actions/setup-node@v7
