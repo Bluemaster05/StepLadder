@@ -1,0 +1,46 @@
+# Runs a real grader in every approved image. Apart from ci.yml because it builds all the
+# images, so it only runs when code that could break them changes, or by hand
+name: Grader images
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/grader-images.yml'
+      - 'server/src/grader-configs/graderImageCatalog.ts'
+      - 'server/src/submissions/dockerRunner.ts'
+      - 'server/src/submissions/graderImages*.ts'
+      - 'server/src/submissions/prepareScript.ts'
+      - 'server/src/submissions/prepareWorkspace.ts'
+      - 'server/src/submissions/runGrader.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grader-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Grader images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: server
+    # Builds take a lock in Redis
+    services:
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          project: server
+      - name: Grade in every approved image
+        env:
+          GRADER_IMAGE_SMOKE: '1'
+        run: yarn test:run src/submissions/graderImages.docker.spec.ts
