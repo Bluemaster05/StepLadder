@@ -1,0 +1,27 @@
+# Small updates come as one monthly PR covering both projects, to keep noise and Actions
+# minutes down.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ['/server', '/client']
+    schedule:
+      interval: monthly
+    # Major versions are upgraded by hand
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ['*']
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directories: ['/', '/.github/actions/setup']
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

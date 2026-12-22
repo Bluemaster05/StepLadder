@@ -6,6 +6,8 @@ import * as path from 'path';
 
 async function main() {
   const app = await NestFactory.create(AppModule);
+  // Same prefix as main.ts, so the paths match what the client calls
+  app.setGlobalPrefix('api');
 
   const config = new DocumentBuilder()
     .setTitle('StepLadder Backend API')
@@ -24,7 +26,7 @@ async function main() {
 
   const document = SwaggerModule.createDocument(app, config);
 
-  const outputPath = path.join(__dirname, '../../openapi.json');
+  const outputPath = path.join(__dirname, '../openapi.json');
   fs.writeFileSync(outputPath, JSON.stringify(document, null, 2));
 
   console.log(`OpenAPI spec written to ${outputPath}`);

@@ -280,6 +280,8 @@ describe('StepsController (e2e)', () => {
     const res = await teacherAgent
       .patch(`/api/steps/${stepId}`)
       .set('X-CSRF-Token', csrfToken)
+      // Only autograde steps take a file, and the test above switched this one to NONE
+      .field('grading_type_id', gradingTypeIds[0])
       .attach('file', path.join(__dirname, 'testingZips/basic-grader.zip'))
       .expect(200);
     expect(res.body.max_attempts).toBe(10);

@@ -1,0 +1,216 @@
+# What each check means and how to fix a failure: docs/CI.md
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels the run for the older commit
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  server-checks:
+    name: Server checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          project: server
+      - name: Lint
+        run: yarn lint:check
+      # The rest still run after a failure, so one run shows every problem
+      - name: Formatting
+        if: ${{ !cancelled() }}
+        run: yarn format:check
+      - name: Types (API, worker, sandbox)
+        if: ${{ !cancelled() }}
+        run: yarn typecheck
+      - name: Build API
+        if: ${{ !cancelled() }}
+        run: yarn build
+      - name: Build worker
+        if: ${{ !cancelled() }}
+        run: yarn nest build --path tsconfig.worker.json
+      - name: Build sandbox
+        if: ${{ !cancelled() }}
+        run: yarn nest build --path tsconfig.sandbox.json
+
+  server-tests:
+    name: Server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: server
+    # Same images and ports as server/docker-compose.yml; logins are from server/.env.test
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: webproject
+          POSTGRES_PASSWORD: webproject_dev
+          POSTGRES_DB: webproject
+        ports: ['5435:5432']
+        options: --health-cmd "pg_isready -U webproject" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          project: server
+      - name: Unit and e2e tests with coverage
+        run: yarn test:all
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-coverage
+          path: server/coverage/all
+          retention-days: 7
+          if-no-files-found: ignore
+
+  database:
+    name: Migrations and API types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: webproject
+          POSTGRES_PASSWORD: webproject_dev
+          POSTGRES_DB: webproject
+        ports: ['5435:5432']
+        options: --health-cmd "pg_isready -U webproject" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          project: server
+      - uses: ./.github/actions/setup
+        with:
+          project: client
+      - name: Use the test settings
+        run: cp .env.test .env
+
+      # Compares the entities with the committed snapshot, so it needs the default DB name
+      - name: Every entity change has a migration
+        run: |
+          yarn mikro-orm migration:check || {
+            echo "::error::Entities changed without a migration. Run 'yarn mikro-orm migration:create' in server/ and commit the migration and snapshot."
+            exit 1
+          }
+
+      - name: Migrations run on an empty database
+        run: DB_NAME=migrated yarn mikro-orm migration:up
+
+      # Both databases should differ from the entities in the same way. (The dump is never quite
+      # empty: Postgres rewrites the user role check, so MikroORM always sees it as changed)
+      - name: Migrations build the same schema as the entities
+        run: |
+          DB_NAME=fresh yarn mikro-orm schema:create --run
+          DB_NAME=fresh yarn --silent mikro-orm schema:update --dump > "$RUNNER_TEMP/fresh.sql"
+          DB_NAME=migrated yarn --silent mikro-orm schema:update --dump > "$RUNNER_TEMP/migrated.sql"
+          diff "$RUNNER_TEMP/fresh.sql" "$RUNNER_TEMP/migrated.sql" || {
+            echo "::error::The migrations don't build the schema the entities describe. Lines marked > are what the migrations still need."
+            exit 1
+          }
+
+      - name: Seed the migrated database
+        run: DB_NAME=migrated SEED_PROFILE=small yarn mikro-orm seeder:run
+
+      - name: Client API types match the server
+        if: ${{ !cancelled() }}
+        run: |
+          yarn openapi:spec
+          cd ../client
+          yarn openapi-typescript ../server/openapi.json -o src/lib/api/client-settings/schema.d.ts
+          git diff --exit-code -- src/lib/api/client-settings/schema.d.ts || {
+            echo "::error::schema.d.ts is out of date. Start the server, run 'yarn openapi:generate' in client/ and commit the result."
+            exit 1
+          }
+
+  client-checks:
+    name: Client checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          project: client
+      - name: Lint
+        run: yarn lint
+      - name: Types
+        if: ${{ !cancelled() }}
+        run: yarn typecheck
+      - name: Build
+        if: ${{ !cancelled() }}
+        env:
+          NEXT_PUBLIC_API_URL: ''
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: yarn build
+
+  security:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # All of this branch's history: a secret removed in a later commit is still leaked
+          fetch-depth: 0
+      - name: Scan git history for secrets
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose --no-banner --log-opts=HEAD
+
+      # Reports only. New advisories appear without any change here, so they shouldn't block a PR
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Report vulnerable dependencies (never fails)
+        continue-on-error: true
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+        run: |
+          npm install --global --force corepack@0.36.0
+          corepack enable
+          # Both audits exit non-zero when they find something
+          (cd server && yarn audit --groups dependencies --level high) > server.txt || true
+          (cd client && yarn npm audit --environment production --recursive --severity high) > client.txt || true
+          for project in server client; do
+            {
+              echo "## $project: high and critical advisories"
+              echo '```'
+              cat "$project.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            if grep -qiE 'high|critical' "$project.txt"; then
+              echo "::warning::$project has dependencies with high or critical advisories. See this run's summary."
+            fi
+          done
