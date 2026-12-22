@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint --pass-on-unpruned-suppressions",
     "lint:prune": "eslint --prune-suppressions",
+    "test": "vitest",
+    "test:run": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "openapi:generate": "openapi-typescript http://localhost:4000/api-json -o src/lib/api/client-settings/schema.d.ts"
   },
@@ -29,8 +31,8 @@
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/xterm": "^5.5.0",
     "cronstrue": "^3.38.0",
-    "dompurify": "^3.4.17",
-    "next": "16.3.3",
+    "dompurify": "^3.5.1",
+    "next": "16.5.3",
     "openapi-fetch": "^0.17.0",
     "openapi-react-query": "^0.5.4",
     "openapi-typescript": "^7.13.0",
@@ -38,13 +40,20 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10",
+    "@testing-library/react": "^16",
+    "@testing-library/user-event": "^14",
+    "@types/jsdom": "^30",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.3.3",
-    "typescript": "^5"
+    "eslint-config-next": "16.5.3",
+    "jsdom": "^30.1.3",
+    "typescript": "^5",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "packageManager": "yarn@4.12.0"
 }
