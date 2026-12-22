@@ -4236,7 +4236,7 @@ msgpackr@2.0.5:
   optionalDependencies:
     msgpackr-extract "^3.0.4"
 
-multer@2.5.0, multer@^2.4.0:
+multer@2.5.0, multer@^2.5.0:
   version "2.5.0"
   resolved "https://registry.yarnpkg.com/multer/-/multer-2.5.0.tgz#92e08d5015b53fb554d5d623398d67b8b146ded2"
   integrity sha512-BsqOzYGVq49JcW2IzoSAxeKYRevb+dGGPPWleOR8Lrlk4igwxu1/9pwSXlByhCb7MVZDrNJFC0IBP5/O5nLYRw==
