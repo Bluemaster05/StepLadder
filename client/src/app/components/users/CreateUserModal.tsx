@@ -105,18 +105,28 @@ export function CreateUserModal({ isOpen, onClose, form }: CreateUserModalProps)
               required
             />
           </label>
-          <label className={runStyles.field}>
-            Password (at least 6 characters)
+          <label className={styles.showPassword}>
             <input
-              type="password"
-              className={runStyles.input}
-              value={form.password}
-              onChange={(e) => form.setPassword(e.target.value)}
-              minLength={6}
-              required
-              autoComplete="new-password"
+              type="checkbox"
+              checked={form.sendSetupLink}
+              onChange={(e) => form.setSendSetupLink(e.target.checked)}
             />
+            Email them a link to choose their own password
           </label>
+          {!form.sendSetupLink && (
+            <label className={runStyles.field}>
+              Password (at least 6 characters)
+              <input
+                type="password"
+                className={runStyles.input}
+                value={form.password}
+                onChange={(e) => form.setPassword(e.target.value)}
+                minLength={6}
+                required
+                autoComplete="new-password"
+              />
+            </label>
+          )}
           <label className={runStyles.field}>
             Account type
             <select
@@ -136,8 +146,10 @@ export function CreateUserModal({ isOpen, onClose, form }: CreateUserModalProps)
             </select>
           </label>
           <p className={modalStyles.modalSubtext}>
-            Share the password with the new user. Teachers can then make courses; platform admins
-            manage users, logs and platform settings.
+            {form.sendSetupLink
+              ? "They get an email with a link to choose a password. The link works for 7 days."
+              : "Share the password with the new user. They also get an email to verify their address."}{" "}
+            Teachers can then make courses; platform admins manage users, logs and platform settings.
           </p>
           {form.errorMessage && (
             <p className={`${modalStyles.modalSubtext} ${runStyles.errorText}`} role="alert">

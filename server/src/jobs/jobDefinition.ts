@@ -14,6 +14,12 @@ export interface JobDefinition {
   readonly description: string;
   /** How often it runs until an admin changes it. */
   readonly defaultEveryMinutes: number;
+  /**
+   * A cron schedule to start with instead, e.g. "0 7 * * *" for 7 AM daily, in
+   * `defaultTimezone` (UTC when unset). Admins can change it on the Jobs page.
+   */
+  readonly defaultCron?: string;
+  readonly defaultTimezone?: string;
   /** Does the work and says what it did, e.g. { appLogs: 12 }. Throw to fail the run. */
   run(em: EntityManager): Promise<Record<string, number>>;
 }

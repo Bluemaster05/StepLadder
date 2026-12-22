@@ -56,7 +56,7 @@
 #### Teacher
 
 - View Courses ✅
-- Invite Students ✅ (PR #15; follow-up: issue #16, invites can be claimed by anyone registering with the invited email)
+- Invite Students ✅ (PR #15; invited emails get a sign-up link, and invites are only claimed once the email is verified, which fixes issue #16)
 - Assign Students to Courses (Standard Course Membership View) ✅
 - Assign Students to TA a Course (Standard Course Membership View) ✅
 - Create Assignments ✅
@@ -83,7 +83,7 @@
 #### Platform Admin
 
 - Manage Users ✅ (Users page: create, search, per-user page for role/name/email/password and delete. PRs #8, #13, #14, #17)
-- Invite Teachers ❌ (admins can already create teacher accounts from the Users page; no emailed invite yet)
+- Invite Teachers ✅ (Create user can email a link for the new account to choose its own password)
 - View Platform Statistics ✅ (platform admin dashboard, PR #36)
 - View Logs ✅ (PR #6)
 - Platform Jobs ✅ (PR #11)
@@ -97,10 +97,10 @@
 - Login ✅
 - Logout✅
 - Register ✅
-- Forgot Password ❌
+- Forgot Password ✅ (emailed reset link, docs/Email.md)
 - Change Password ❌ (admins can change anyone's from the Users page, PR #13; users can't change their own yet)
 - Change Name ✅ (Edit profile in the user menu)
-- Change Email ❌ (same: admin only for now)
+- Change Email ✅ (Settings page; the new address confirms by email)
 - Refresh Token Login for repeated Signin ✅ - LG
 
 

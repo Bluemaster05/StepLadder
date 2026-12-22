@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { getApiErrorMessage } from './errorMessage';
+import { apiFailure } from './apiFailure';
 type UserResponse = components['schemas']['UserResponseDto'];
 
 export async function login(email: string, password: string): Promise<ApiResponse<void>> {
@@ -122,3 +123,57 @@ export async function refreshToken(): Promise<ApiResponse<void>> {
 }
 
 
+
+type MessageResponse = components['schemas']['MessageResponseDto'];
+
+/** Asks for a new link to verify the signed-in user's email. */
+export async function resendVerificationEmail(): Promise<ApiResponse<MessageResponse>> {
+  const { data, error } = await client.POST('/api/auth/verify-email/resend');
+  if (error || !data) return apiFailure(error, 'Could not send a new link');
+  return { success: true, data, error: null };
+}
+
+/** Verifies an email with the token from its link. */
+export async function verifyEmail(token: string): Promise<ApiResponse<MessageResponse>> {
+  const { data, error } = await client.POST('/api/auth/verify-email', { body: { token } });
+  if (error || !data) return apiFailure(error, 'Could not verify your email');
+  return { success: true, data, error: null };
+}
+
+/** Emails a password reset link, if an account has this email. */
+export async function requestPasswordReset(email: string): Promise<ApiResponse<MessageResponse>> {
+  const { data, error } = await client.POST('/api/auth/forgot-password', { body: { email } });
+  if (error || !data) return apiFailure(error, 'Could not send a reset link');
+  return { success: true, data, error: null };
+}
+
+/** Sets a new password with the token from a reset or welcome email. */
+export async function resetPassword(
+  token: string,
+  password: string,
+): Promise<ApiResponse<MessageResponse>> {
+  const { data, error } = await client.POST('/api/auth/reset-password', {
+    body: { token, password },
+  });
+  if (error || !data) return apiFailure(error, 'Could not set your password');
+  return { success: true, data, error: null };
+}
+
+/** Starts changing the signed-in user's email; the new address gets a link to confirm. */
+export async function requestEmailChange(
+  newEmail: string,
+  password: string,
+): Promise<ApiResponse<MessageResponse>> {
+  const { data, error } = await client.POST('/api/auth/email-change', {
+    body: { newEmail, password },
+  });
+  if (error || !data) return apiFailure(error, 'Could not change your email');
+  return { success: true, data, error: null };
+}
+
+/** Finishes an email change with the token from its link. */
+export async function confirmEmailChange(token: string): Promise<ApiResponse<MessageResponse>> {
+  const { data, error } = await client.POST('/api/auth/email-change/confirm', { body: { token } });
+  if (error || !data) return apiFailure(error, 'Could not change your email');
+  return { success: true, data, error: null };
+}

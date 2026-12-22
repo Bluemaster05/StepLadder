@@ -10,6 +10,9 @@ import { PruneDockerImageTarballsJob } from './definitions/pruneDockerImageTarba
 import { MeasureStorageJob } from './definitions/measureStorage.job';
 import { GraderImagesModule } from '../grader-images/grader-images.module';
 import { StorageModule } from '../storage/storage.module';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { SendDueRemindersJob } from '../notifications/jobs/sendDueReminders.job';
+import { SendGradingDigestJob } from '../notifications/jobs/sendGradingDigest.job';
 
 // Every platform job. A new job only needs adding here
 const JOBS = [
@@ -18,6 +21,8 @@ const JOBS = [
   PruneDanglingImagesJob,
   PruneDockerImageTarballsJob,
   MeasureStorageJob,
+  SendDueRemindersJob,
+  SendGradingDigestJob,
 ];
 
 /**
@@ -25,7 +30,7 @@ const JOBS = [
  * for them. AppModule registers ScheduleModule, which drives JobRunner's tick.
  */
 @Module({
-  imports: [GraderImagesModule, StorageModule],
+  imports: [GraderImagesModule, StorageModule, NotificationsModule],
   controllers: [AdminJobsController],
   providers: [
     ...JOBS,

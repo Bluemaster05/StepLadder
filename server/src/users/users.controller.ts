@@ -61,8 +61,11 @@ export class UsersController {
     description: 'Conflict. User with this email already exists.',
     type: ErrorResponseDto,
   })
-  async create(@Body() createUserDto: CreateUserDto) {
-    return await this.usersService.create(createUserDto);
+  async create(
+    @Body() createUserDto: CreateUserDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return await this.usersService.create(createUserDto, { createdBy: user });
   }
 
   @Post('teacher')
@@ -93,8 +96,11 @@ export class UsersController {
     description: 'Conflict. User with this email already exists.',
     type: ErrorResponseDto,
   })
-  async createTeacher(@Body() createTeacherDto: CreateTeacherDto) {
-    return await this.usersService.createTeacher(createTeacherDto);
+  async createTeacher(
+    @Body() createTeacherDto: CreateTeacherDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return await this.usersService.createTeacher(createTeacherDto, user);
   }
 
   @Get()

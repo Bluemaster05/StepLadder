@@ -1,0 +1,127 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { getProfile, requestEmailChange, resendVerificationEmail } from "@/lib/api/auth.api";
+import {
+  getNotificationSettings,
+  updateNotificationPreferences,
+  type NotificationPreferenceDto,
+  type NotificationType,
+} from "@/lib/api/notifications.api";
+import type { UserResponseDto } from "@/lib/api/users.api";
+import { formatUserName } from "@/lib/userName";
+import { announceProfileUpdated } from "@/lib/hooks/useGreetingName";
+import type {
+  ChangeEmailFormState,
+  NotificationSettingsState,
+  ResendVerificationState,
+  SettingsAccount,
+} from "@/app/components/settings/types";
+
+/**
+ * The settings page: the user's profile and notification choices, changing their email,
+ * resending the verification link, and turning notifications on or off (each saves at once).
+ */
+export function useSettingsPage() {
+  const [profile, setProfile] = useState<UserResponseDto | null>(null);
+  const [preferences, setPreferences] = useState<NotificationPreferenceDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+
+  const [newEmail, setNewEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [changingEmail, setChangingEmail] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [emailSentMessage, setEmailSentMessage] = useState<string | null>(null);
+
+  const [savingType, setSavingType] = useState<NotificationType | null>(null);
+  const [notifyError, setNotifyError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([getProfile(), getNotificationSettings()]).then(([profileRes, notifyRes]) => {
+      if (cancelled) return;
+      if (profileRes.success && profileRes.data) setProfile(profileRes.data);
+      if (notifyRes.success && notifyRes.data) setPreferences(notifyRes.data.preferences);
+      const failed = [profileRes, notifyRes].find((r) => !r.success);
+      setLoadError(failed ? (failed.error?.message ?? "Could not load your settings") : null);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const onResend = useCallback(async () => {
+    setResending(true);
+    const res = await resendVerificationEmail();
+    setResending(false);
+    setResendMessage(res.success && res.data ? res.data.message : (res.error?.message ?? "Could not send a new link"));
+  }, []);
+
+  const onSubmitEmail = useCallback(async () => {
+    setChangingEmail(true);
+    setEmailError(null);
+    const res = await requestEmailChange(newEmail.trim(), password);
+    setChangingEmail(false);
+    if (res.success && res.data) {
+      setEmailSentMessage(res.data.message);
+      setNewEmail("");
+      setPassword("");
+    } else {
+      setEmailError(
+        res.error?.code === "401" ? "That password isn't right." : (res.error?.message ?? "Could not change your email"),
+      );
+    }
+  }, [newEmail, password]);
+
+  const onToggle = useCallback(async (type: NotificationType, enabled: boolean) => {
+    setSavingType(type);
+    setNotifyError(null);
+    // Shown at once; put back if the save fails
+    setPreferences((prefs) => prefs.map((p) => (p.type === type ? { ...p, enabled } : p)));
+    const res = await updateNotificationPreferences([{ type, enabled }]);
+    setSavingType(null);
+    if (res.success && res.data) {
+      setPreferences(res.data.preferences);
+    } else {
+      setPreferences((prefs) => prefs.map((p) => (p.type === type ? { ...p, enabled: !enabled } : p)));
+      setNotifyError(res.error?.message ?? "Could not save that change");
+    }
+  }, []);
+
+  /** After the Change name dialog saves */
+  const onProfileSaved = useCallback((saved: UserResponseDto) => {
+    setProfile(saved);
+    // The sidebar and dashboard greeting keep their own copy
+    announceProfileUpdated(saved);
+  }, []);
+
+  const account: SettingsAccount | null = profile && {
+    name: formatUserName(profile, "You"),
+    email: profile.email,
+    emailVerified: !!profile.emailVerifiedAt,
+  };
+  const resend: ResendVerificationState = { sending: resending, message: resendMessage, onResend };
+  const changeEmail: ChangeEmailFormState = {
+    newEmail,
+    setNewEmail,
+    password,
+    setPassword,
+    submitting: changingEmail,
+    error: emailError,
+    sentMessage: emailSentMessage,
+    onSubmit: onSubmitEmail,
+  };
+  const notifications: NotificationSettingsState = {
+    preferences,
+    savingType,
+    error: notifyError,
+    onToggle,
+  };
+
+  return { profile, loading, loadError, account, resend, changeEmail, notifications, onProfileSaved };
+}

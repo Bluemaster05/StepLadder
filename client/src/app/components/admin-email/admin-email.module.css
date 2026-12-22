@@ -1,0 +1,282 @@
+/* Mail server */
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--inset);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.statusDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.statusOn {
+  background: var(--primary);
+}
+
+.serverForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.serverForm input,
+.serverForm select {
+  width: 100%;
+}
+
+.serverForm input[type='checkbox'] {
+  width: auto;
+}
+
+.readonly {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  padding: 7px 0;
+  overflow-wrap: anywhere;
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.success,
+.failure {
+  font-size: 13px;
+  margin: 0;
+}
+
+.success {
+  color: var(--text-muted);
+}
+
+.failure {
+  color: var(--color-grading-error);
+}
+
+/* Test email */
+
+.testForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.testForm > label {
+  flex: 1 1 260px;
+}
+
+.testForm input {
+  width: 100%;
+}
+
+/* Gallery */
+
+.gallery {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.emailList {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.groupLabel {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.groupHint {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.groupItems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emailItem {
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.emailItem:hover {
+  background: var(--inset);
+}
+
+.emailItem:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.emailItemActive,
+.emailItemActive:hover {
+  background: var(--tint);
+  font-weight: 500;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.metaRow {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.metaRow dt {
+  color: var(--text-muted);
+}
+
+.metaRow dd {
+  margin: 0;
+}
+
+.mailFrame {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mailHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  background: var(--inset);
+  border-bottom: 1px solid var(--border);
+}
+
+.subject {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.viewToggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.viewToggle button {
+  padding: 4px 10px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.viewToggle button + button {
+  border-left: 1px solid var(--border);
+}
+
+.viewToggle .viewActive {
+  background: var(--tint);
+  color: var(--text);
+}
+
+.viewToggle button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Emails have their own light colors, whatever the site's theme */
+.mailBody {
+  display: block;
+  width: 100%;
+  height: 620px;
+  border: none;
+  background: var(--bg);
+}
+
+.mailText {
+  margin: 0;
+  padding: 16px;
+  max-height: 620px;
+  overflow: auto;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .gallery {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .serverForm {
+    grid-template-columns: 1fr;
+  }
+
+  .metaRow {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

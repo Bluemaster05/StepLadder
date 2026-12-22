@@ -26,6 +26,7 @@ import { User } from '../users/entities/user.entity';
 import { CourseInvite } from './entities/course-invite.entity';
 import { CourseInviteStatus } from './enums/course-invite-status.enum';
 import { CourseInviteResultDto } from './dto/course-invite-result.dto';
+import { AccountEmailsService } from '../auth/account-emails.service';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
 
 @Injectable()
@@ -33,6 +34,7 @@ export class CoursesService {
   constructor(
     private readonly em: EntityManager,
     private readonly UsersService: UsersService,
+    private readonly accountEmails: AccountEmailsService,
   ) {}
 
   private toDto(course: Course, role?: CourseRole): CourseResponseDto {
@@ -262,6 +264,7 @@ export class CoursesService {
   /**
    * Invites each email to the course, to join as a student when an account is made with it.
    * Emails that already have an account are refused: those students are added directly.
+   * Each newly invited email is sent a link to make an account.
    */
   async inviteByEmail(
     courseId: number,
@@ -295,6 +298,7 @@ export class CoursesService {
     const hasAccount = new Set(users.map((u) => u.email));
     const invited = new Set(invites.map((i) => i.email));
     const inviter = this.em.getReference(User, user.id);
+    const newlyInvited: string[] = [];
 
     const results = [...entries].map(([email, sent]) => {
       let status: CourseInviteStatus;
@@ -307,6 +311,7 @@ export class CoursesService {
       } else {
         status = CourseInviteStatus.INVITED;
         this.em.create(CourseInvite, { course, email, invitedBy: inviter });
+        newlyInvited.push(email);
       }
       return { email: sent, status };
     });
@@ -321,6 +326,15 @@ export class CoursesService {
         );
       }
       throw err;
+    }
+
+    if (newlyInvited.length > 0) {
+      const teacher = await this.em.findOne(User, { id: user.id });
+      await this.accountEmails.sendCourseInvites(
+        newlyInvited,
+        course.title,
+        teacher?.fullName ?? null,
+      );
     }
     return results;
   }

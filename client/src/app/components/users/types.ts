@@ -72,6 +72,9 @@ export interface CreateUserFormState {
   setEmail: (value: string) => void;
   password: string;
   setPassword: (value: string) => void;
+  /** Email them a link to choose their own password, instead of setting one here */
+  sendSetupLink: boolean;
+  setSendSetupLink: (value: boolean) => void;
   accountType: AccountType;
   setAccountType: (value: AccountType) => void;
   submitting: boolean;

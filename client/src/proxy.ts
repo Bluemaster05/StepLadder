@@ -5,7 +5,18 @@ import { isSignedInRoute, rolesForRoute, rolesFromAccessToken } from './lib/rout
 // Proxy middleware for handling requests before they reach the route handlers
 // Opt out system: We will protect all routes by default, and only allow access to those who explicitly opt out
 export default function proxy(request: NextRequest) {
-  const unprotectedRoutes = ['/', '/login', '/register', '/create-account', '/not-found'];
+  // Pages reached from links in emails stay open when signed out
+  const unprotectedRoutes = [
+    '/',
+    '/login',
+    '/register',
+    '/create-account',
+    '/not-found',
+    '/forgot-password',
+    '/reset-password',
+    '/verify-email',
+    '/confirm-email',
+  ];
   const { pathname } = request.nextUrl;
 
   if (unprotectedRoutes.includes(pathname)) {

@@ -19,13 +19,16 @@ export class CreateTeacherDto extends UserNameDto {
   email!: string;
 
   @ApiProperty({
-    description: 'The password of the new teacher (6 to 128 characters)',
+    description:
+      'The password of the new teacher (6 to 128 characters). Leave it out to email them a link to choose their own instead.',
     example: 'password123',
+    required: false,
   })
+  @IsOptional()
   @MaxLength(128)
   @MinLength(6)
   @IsString()
-  password!: string;
+  password?: string;
 
   @ApiProperty({
     description: 'Also make the new teacher a platform admin',

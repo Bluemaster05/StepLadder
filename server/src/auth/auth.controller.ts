@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Patch,
   Post,
   Req,
@@ -33,6 +34,14 @@ import { CSRFTokenResponseDto } from './dto/csrf-token-response.dto';
 import { generateCsrfToken } from '../csrf.config';
 import { Role } from '../users/enums/role.enum';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
+import { AccountService } from './account.service';
+import {
+  ChangeEmailDto,
+  EmailTokenDto,
+  ForgotPasswordDto,
+  MessageResponseDto,
+  ResetPasswordDto,
+} from './dto/account-email.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -40,6 +49,7 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly usersService: UsersService,
     private readonly refreshTokensService: RefreshTokensService,
+    private readonly accountService: AccountService,
   ) {}
 
   @Public()
@@ -270,6 +280,146 @@ export class AuthController {
     @Body() userNameDto: UserNameDto,
   ) {
     return await this.usersService.updateName(user.id, userNameDto);
+  }
+
+  @Post('verify-email/resend')
+  @HttpCode(200)
+  @ApiCookieAuth('access_token')
+  @ApiOperation({
+    summary: 'Email the current user a new link to verify their email',
+  })
+  @ApiResponse({ status: 200, type: MessageResponseDto })
+  @ApiResponse({
+    status: 409,
+    description: 'Conflict. The email is already verified.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'Too Many Requests. A link was sent in the last minute.',
+    type: ErrorResponseDto,
+  })
+  async resendVerification(
+    @CurrentUser() user: JwtPayload,
+  ): Promise<MessageResponseDto> {
+    await this.accountService.resendVerification(user.id);
+    return { message: 'We sent a new link. Check your email.' };
+  }
+
+  @Public()
+  @Post('verify-email')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Verify an email with the token from its link' })
+  @ApiResponse({ status: 200, type: MessageResponseDto })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. The link is invalid, used or expired.',
+    type: ErrorResponseDto,
+  })
+  async verifyEmail(@Body() dto: EmailTokenDto): Promise<MessageResponseDto> {
+    await this.accountService.verifyEmail(dto.token);
+    return { message: 'Your email is verified.' };
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Email a password reset link, if an account has this email',
+    description:
+      'Always answers the same way, so it cannot be used to find out who has an account.',
+  })
+  @ApiResponse({ status: 200, type: MessageResponseDto })
+  async forgotPassword(
+    @Body() dto: ForgotPasswordDto,
+  ): Promise<MessageResponseDto> {
+    await this.accountService.requestPasswordReset(dto.email);
+    return {
+      message:
+        'If an account has that email, we sent it a link to reset the password.',
+    };
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Set a new password with the token from a reset or welcome email. Signs out every session.',
+  })
+  @ApiResponse({ status: 200, type: MessageResponseDto })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. The link is invalid, used or expired.',
+    type: ErrorResponseDto,
+  })
+  async resetPassword(
+    @Body() dto: ResetPasswordDto,
+  ): Promise<MessageResponseDto> {
+    await this.accountService.resetPassword(dto.token, dto.password);
+    return { message: 'Your password is set. Sign in with it.' };
+  }
+
+  @Post('email-change')
+  @HttpCode(200)
+  @ApiCookieAuth('access_token')
+  @ApiOperation({
+    summary:
+      "Start changing the current user's email: the new address is sent a link to confirm",
+  })
+  @ApiResponse({ status: 200, type: MessageResponseDto })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized, or the password is wrong.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Conflict. Another account has this email, or it is already yours.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'Too Many Requests. A link was sent in the last minute.',
+    type: ErrorResponseDto,
+  })
+  async requestEmailChange(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: ChangeEmailDto,
+  ): Promise<MessageResponseDto> {
+    await this.accountService.requestEmailChange(
+      user.id,
+      dto.newEmail,
+      dto.password,
+    );
+    return {
+      message: `We sent a link to ${dto.newEmail.trim()}. Your email changes once you open it.`,
+    };
+  }
+
+  @Public()
+  @Post('email-change/confirm')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Finish an email change with the token from its link',
+  })
+  @ApiResponse({ status: 200, type: MessageResponseDto })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. The link is invalid, used or expired.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Conflict. Another account took this email meanwhile.',
+    type: ErrorResponseDto,
+  })
+  async confirmEmailChange(
+    @Body() dto: EmailTokenDto,
+  ): Promise<MessageResponseDto> {
+    const user = await this.accountService.confirmEmailChange(dto.token);
+    return { message: `Your email is now ${user.email}.` };
   }
 
   @Public()

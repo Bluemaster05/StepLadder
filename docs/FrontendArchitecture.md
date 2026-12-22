@@ -131,6 +131,10 @@ When several role pages need the **same** data loading or mutations, put that co
    | [`useCreateUserForm`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useCreateUserForm.ts) | `CreateUserModalContainer` | Create User form state (email, password, account type), create, clear on close |
    | [`useAppShellData`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAppShellData.ts) | `(app)/layout.tsx` | Profile, sidebar courses, current assignment for the breadcrumb, logout |
    | [`useLogin`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useLogin.ts) / [`useRegister`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useRegister.ts) | login / register pages | Form state, validation, and submit |
+   | [`useForgotPassword`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useForgotPassword.ts) / [`useResetPassword`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useResetPassword.ts) | forgot-password / reset-password pages | Ask for a reset link; choose a password from a reset or welcome link |
+   | [`useEmailLink`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useEmailLink.ts) | verify-email / confirm-email pages | Uses a one-click link from an email once, when the page opens |
+   | [`useSettingsPage`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useSettingsPage.ts) | `settings/page.tsx` | Profile, resend verification, change email, notification switches (each saves at once) |
+   | [`useAdminEmailPage`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAdminEmailPage.ts) | `teacher/email/page.tsx` (platform admins) | Mail server form and save, test send, previews of every email |
 
    Hooks aren't only for code shared between roles. Any container logic big enough to crowd a page or modal container (forms, the app shell) may live in a hook, as long as the hook doesn't branch on role.
 

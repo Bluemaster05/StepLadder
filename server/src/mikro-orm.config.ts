@@ -29,6 +29,10 @@ import { SandboxSession } from './labs/entities/sandbox-session.entity';
 import { ApiToken } from './agent-access/entities/api-token.entity';
 import { AgentToolCall } from './agent-access/entities/agent-tool-call.entity';
 import { StorageSnapshot } from './storage/entities/storage-snapshot.entity';
+import { EmailToken } from './auth/entities/email-token.entity';
+import { MailSettings } from './mail/entities/mail-settings.entity';
+import { NotificationPreference } from './notifications/entities/notification-preference.entity';
+import { NotificationSent } from './notifications/entities/notification-sent.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -65,6 +69,10 @@ export default defineConfig({
     ApiToken,
     AgentToolCall,
     StorageSnapshot,
+    EmailToken,
+    MailSettings,
+    NotificationPreference,
+    NotificationSent,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

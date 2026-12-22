@@ -200,6 +200,8 @@ export class SeedBuilder {
       ...seedName(email),
       roles: roles.length > 0 ? roles : [Role.STUDENT],
       hashedPassword: this.passwordHash,
+      // Seed accounts are made up, so there is no inbox to verify them from
+      emailVerifiedAt: this.now,
     });
     this.users.set(email, user);
     return user;

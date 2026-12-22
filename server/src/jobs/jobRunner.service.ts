@@ -21,6 +21,7 @@ import { JobRunStatusEnum } from './enums/jobRunStatus.enum';
 import { JobRunTriggerEnum } from './enums/jobRunTrigger.enum';
 import { JOB_DEFINITIONS, JobDefinition } from './jobDefinition';
 import { nextRunAfter } from './schedule';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const MINUTE_MS = 60 * 1000;
 // A running job's process refreshes heartbeatAt this often
@@ -57,6 +58,7 @@ export class JobRunner
   constructor(
     private readonly em: EntityManager,
     @Inject(JOB_DEFINITIONS) readonly definitions: JobDefinition[],
+    private readonly notifications: NotificationsService,
   ) {
     this.byKey = new Map(definitions.map((job) => [job.key, job]));
   }
@@ -81,17 +83,27 @@ export class JobRunner
     if (!this.synced) await this.syncJobs();
   }
 
-  /** Adds a row for each job that doesn't have one yet. A new job first runs right away. */
+  /**
+   * Adds a row for each job that doesn't have one yet. A new job first runs right away, or
+   * at its cron schedule's next time when it has one.
+   */
   async syncJobs() {
     const now = new Date();
     await this.em.fork().upsertMany(
       PlatformJob,
-      this.definitions.map((job) => ({
-        key: job.key,
-        everyMinutes: job.defaultEveryMinutes,
-        nextRunAt: now,
-        updatedAt: now,
-      })),
+      this.definitions.map((job) => {
+        const schedule = {
+          everyMinutes: job.defaultEveryMinutes,
+          cron: job.defaultCron ?? null,
+          timezone: job.defaultCron ? (job.defaultTimezone ?? 'UTC') : null,
+        };
+        return {
+          key: job.key,
+          ...schedule,
+          nextRunAt: schedule.cron ? nextRunAfter(schedule, now) : now,
+          updatedAt: now,
+        };
+      }),
       { onConflictFields: ['key'], onConflictAction: 'ignore' },
     );
     this.synced = true;
@@ -259,6 +271,9 @@ export class JobRunner
         },
       );
       await this.release(job.key, claimedAt, finishedAt);
+      if (error) {
+        await this.notifications.notifyJobFailed(job.key, job.name, error);
+      }
     } catch (err) {
       // The claim goes stale and is released later
       this.logger.error(

@@ -11,17 +11,19 @@ const logger = new Logger('CourseInvites');
  * Turns the course invites for the user's email into memberships, then deletes them. Safe to
  * call again: courses the user is already in are skipped.
  *
- * Only students join courses this way. Anyone else's invites are left alone, so an email
- * given to a staff account by mistake doesn't lose them, unless `dropIfNotStudent` is set
- * (a new account made as staff, which the invites were never meant for).
+ * Only students join courses this way, and only once they have verified their email:
+ * otherwise anyone could sign up with an invited student's email and get into the course.
+ * Anyone else's invites are left alone, so an email given to a staff account by mistake
+ * doesn't lose them, unless `dropIfNotStudent` is set (a new account made as staff, which
+ * the invites were never meant for).
  */
 export async function claimCourseInvites(
   em: EntityManager,
-  user: Pick<User, 'id' | 'email' | 'roles'>,
+  user: Pick<User, 'id' | 'email' | 'roles' | 'emailVerifiedAt'>,
   { dropIfNotStudent = false } = {},
 ): Promise<number> {
   const isStudent = hasRole(user, Role.STUDENT);
-  if (!isStudent && !dropIfNotStudent) {
+  if (isStudent ? !user.emailVerifiedAt : !dropIfNotStudent) {
     return 0;
   }
   const invites = await em.find(CourseInvite, { email: user.email });

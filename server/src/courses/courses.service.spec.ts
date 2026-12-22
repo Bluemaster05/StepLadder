@@ -13,6 +13,7 @@ import { CourseMembershipRole } from './enums/course-membership-role.enum';
 import { CourseRole } from './enums/course-role.enum';
 import { Semester } from './enums/semester.enum';
 import { UsersService } from '../users/users.service';
+import { AccountEmailsService } from '../auth/account-emails.service';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/enums/role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
@@ -79,6 +80,7 @@ describe('CoursesService', () => {
 
   let em: ReturnType<typeof createMockEntityManager>;
   let usersFindOne: ReturnType<typeof vi.fn>;
+  const sendCourseInvites = vi.fn();
   let service: CoursesService;
 
   beforeEach(() => {
@@ -88,6 +90,7 @@ describe('CoursesService', () => {
     service = new CoursesService(
       asEntityManager(em),
       stub<UsersService>({ findOne: usersFindOne }),
+      stub<AccountEmailsService>({ sendCourseInvites }),
     );
   });
 
@@ -456,6 +459,11 @@ describe('CoursesService', () => {
         invitedBy: { id: teacher.id },
       });
       expect(em.flush).toHaveBeenCalledTimes(1);
+      expect(sendCourseInvites).toHaveBeenCalledWith(
+        ['ada@example.com'],
+        course.title,
+        null,
+      );
     });
 
     it('reports each email on its own and invites only the new ones', async () => {
@@ -489,6 +497,12 @@ describe('CoursesService', () => {
         CourseInvite,
         expect.objectContaining({ email: 'new@example.com' }),
       );
+      // Only the new email is told about the course
+      expect(sendCourseInvites).toHaveBeenCalledWith(
+        ['new@example.com'],
+        expect.any(String),
+        null,
+      );
     });
 
     it('refuses an email longer than the column', async () => {
@@ -500,6 +514,7 @@ describe('CoursesService', () => {
         { email: long, status: CourseInviteStatus.INVALID },
       ]);
       expect(em.create).not.toHaveBeenCalled();
+      expect(sendCourseInvites).not.toHaveBeenCalled();
     });
 
     it('turns a unique violation into Conflict, for two requests racing', async () => {

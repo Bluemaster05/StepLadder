@@ -7,11 +7,14 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { JwtStrategy } from './Jwt.strategy';
 import { RefreshTokensModule } from './refresh-tokens.module';
+import { AccountEmailsModule } from './account-emails.module';
+import { AccountService } from './account.service';
 
 @Module({
   imports: [
     UsersModule,
     RefreshTokensModule,
+    AccountEmailsModule,
     PassportModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -21,7 +24,7 @@ import { RefreshTokensModule } from './refresh-tokens.module';
       }),
     }),
   ],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, AccountService, JwtStrategy],
   controllers: [AuthController],
   exports: [AuthService, RefreshTokensModule],
 })

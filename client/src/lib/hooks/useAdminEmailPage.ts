@@ -1,0 +1,152 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  getEmailTemplates,
+  getMailSettings,
+  sendTestEmail,
+  updateMailSettings,
+  type EmailTemplatePreviewDto,
+  type MailSettingsDto,
+} from '@/lib/api/admin-email.api';
+import { getProfile } from '@/lib/api/auth.api';
+import type {
+  MailServerFormState,
+  TestEmailState,
+} from '@/app/components/admin-email/types';
+
+/**
+ * The platform admin Email page: the mail server form, the test send, and the gallery of
+ * every email the app sends.
+ */
+export function useAdminEmailPage() {
+  const [settings, setSettings] = useState<MailSettingsDto | null>(null);
+  const [templates, setTemplates] = useState<EmailTemplatePreviewDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Mail server form: a copy of the saved settings until Save
+  const [host, setHost] = useState('');
+  const [port, setPort] = useState('587');
+  const [secure, setSecure] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [removePassword, setRemovePassword] = useState(false);
+  const [fromAddress, setFromAddress] = useState('');
+  const [timeZone, setTimeZone] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+
+  const [testTo, setTestTo] = useState('');
+  const [testSending, setTestSending] = useState(false);
+  const [testResult, setTestResult] = useState<TestEmailState['result']>(null);
+
+  const fillForm = useCallback((saved: MailSettingsDto) => {
+    setSettings(saved);
+    setHost(saved.host);
+    setPort(String(saved.port));
+    setSecure(saved.secure);
+    setUsername(saved.username);
+    setPassword('');
+    setRemovePassword(false);
+    setFromAddress(saved.fromAddress);
+    setTimeZone(saved.timeZone);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([getMailSettings(), getEmailTemplates(), getProfile()]).then(
+      ([settingsRes, templatesRes, profileRes]) => {
+        if (cancelled) return;
+        if (settingsRes.success && settingsRes.data) fillForm(settingsRes.data);
+        if (templatesRes.success && templatesRes.data) setTemplates(templatesRes.data);
+        // A test goes to the admin's own inbox unless they type another address
+        if (profileRes.success && profileRes.data) setTestTo(profileRes.data.email);
+        const failed = [settingsRes, templatesRes].find((r) => !r.success);
+        setLoadError(failed ? (failed.error?.message ?? 'Could not load the Email page') : null);
+        setLoading(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [fillForm]);
+
+  const onSave = useCallback(async () => {
+    setSaving(true);
+    setSaveError(null);
+    setSavedMessage(null);
+    const res = await updateMailSettings({
+      host: host.trim(),
+      port: Number(port),
+      secure,
+      username: username.trim(),
+      fromAddress: fromAddress.trim(),
+      timeZone: timeZone.trim(),
+      // Left out keeps the saved one; empty removes it
+      ...(removePassword ? { password: '' } : password ? { password } : {}),
+    });
+    setSaving(false);
+    if (res.success && res.data) {
+      fillForm(res.data);
+      setSavedMessage(
+        res.data.host
+          ? 'Saved. The next email goes out with these settings.'
+          : 'Saved. With no server, emails are only written to the log.',
+      );
+      // Times in the previews follow the time zone
+      const templatesRes = await getEmailTemplates();
+      if (templatesRes.success && templatesRes.data) setTemplates(templatesRes.data);
+    } else {
+      setSaveError(res.error?.message ?? 'Could not save the mail settings');
+    }
+  }, [host, port, secure, username, password, removePassword, fromAddress, timeZone, fillForm]);
+
+  const onSendTest = useCallback(async () => {
+    setTestSending(true);
+    setTestResult(null);
+    const res = await sendTestEmail(testTo.trim());
+    setTestSending(false);
+    setTestResult(
+      res.success && res.data
+        ? { ok: true, message: res.data.message }
+        : { ok: false, message: res.error?.message ?? 'Could not send the test email' },
+    );
+  }, [testTo]);
+
+  const form: MailServerFormState = {
+    host,
+    setHost,
+    port,
+    setPort,
+    secure,
+    setSecure,
+    username,
+    setUsername,
+    password,
+    setPassword,
+    passwordSet: settings?.passwordSet ?? false,
+    passwordUnreadable: settings?.passwordUnreadable ?? false,
+    removePassword,
+    setRemovePassword,
+    fromAddress,
+    setFromAddress,
+    timeZone,
+    setTimeZone,
+    serverTimeZone: settings?.serverTimeZone ?? '',
+    saving,
+    saveError,
+    savedMessage,
+    onSave,
+  };
+  const test: TestEmailState = {
+    to: testTo,
+    setTo: setTestTo,
+    sending: testSending,
+    result: testResult,
+    onSend: onSendTest,
+  };
+
+  return { loading, loadError, settings, form, test, templates };
+}

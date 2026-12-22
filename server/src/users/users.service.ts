@@ -29,13 +29,27 @@ import { UserNameDto } from './dto/user-name.dto';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
 import { claimCourseInvites } from '../courses/claimCourseInvites';
 import { CourseInvite } from '../courses/entities/course-invite.entity';
+import { AccountEmailsService } from '../auth/account-emails.service';
+import * as crypto from 'crypto';
 
 const DEFAULT_PAGE_SIZE = 25;
 
 export interface NewUser extends UserNameDto {
   email: string;
-  password: string;
+  /** Left out by an admin who wants the person to choose their own: they're emailed a link */
+  password?: string;
   roles: Role[];
+}
+
+export interface NewUserOptions {
+  /**
+   * The email is already known to be theirs (accounts made from the command line), so no
+   * verification email is sent. Otherwise the new account is unverified until they use
+   * the link they're sent.
+   */
+  emailVerified?: boolean;
+  /** The admin making the account, named in the set-password email */
+  createdBy?: JwtPayload;
 }
 
 /** What the role-change rules count about a user, loaded only when a rule needs it */
@@ -56,39 +70,56 @@ export class UsersService {
   constructor(
     private readonly em: EntityManager,
     private readonly refreshTokensService: RefreshTokensService,
+    private readonly accountEmails: AccountEmailsService,
   ) {}
 
-  async create({
-    email: rawEmail,
-    password,
-    firstName,
-    lastName,
-    roles,
-  }: NewUser) {
+  /**
+   * Makes an account, then emails it: a verification link, or with no password a link to
+   * choose one. Course invites for the email wait until it is verified.
+   */
+  async create(
+    { email: rawEmail, password, firstName, lastName, roles }: NewUser,
+    { emailVerified = false, createdBy }: NewUserOptions = {},
+  ) {
     const email = normalizeEmail(rawEmail);
     const allowedRoles = this.allowedRoles(roles);
-    const hashedPassword = await argon2.hash(password);
+    // No password: a random one nobody knows, until they choose theirs from the email
+    const hashedPassword = await argon2.hash(
+      password ?? crypto.randomBytes(32).toString('base64url'),
+    );
 
     const existingUser = await this.em.findOne(User, { email });
     if (existingUser) {
       throw new ConflictException(`User with email ${email} already exists`);
     }
 
-    return await this.em.transactional(async (em) => {
+    const user = await this.em.transactional(async (em) => {
       const user = em.create(User, {
         email,
         firstName,
         lastName,
         roles: allowedRoles,
         hashedPassword,
+        emailVerifiedAt: emailVerified ? new Date() : null,
       });
 
       em.persist(user);
       await this.flushWithUniqueEmail(email, em);
-      // Courses a teacher added this email to before the account existed
+      // Courses a teacher added this email to before the account existed. Only once the
+      // email is verified, but a staff account drops them now, since they were never for it
       await claimCourseInvites(em, user, { dropIfNotStudent: true });
       return user;
     });
+
+    if (password === undefined) {
+      const admin = createdBy
+        ? await this.em.findOne(User, { id: createdBy.id })
+        : null;
+      await this.accountEmails.sendSetPassword(user, admin?.fullName ?? null);
+    } else if (!emailVerified) {
+      await this.accountEmails.sendVerification(user);
+    }
+    return user;
   }
 
   /** Flushes a new or changed email, which another user may have just taken. */
@@ -104,14 +135,20 @@ export class UsersService {
     }
   }
 
-  async createTeacher(createTeacherDto: CreateTeacherDto) {
+  async createTeacher(
+    createTeacherDto: CreateTeacherDto,
+    createdBy?: JwtPayload,
+  ) {
     const { platformAdmin, ...user } = createTeacherDto;
-    return await this.create({
-      ...user,
-      roles: platformAdmin
-        ? [Role.TEACHER, Role.PLATFORM_ADMIN]
-        : [Role.TEACHER],
-    });
+    return await this.create(
+      {
+        ...user,
+        roles: platformAdmin
+          ? [Role.TEACHER, Role.PLATFORM_ADMIN]
+          : [Role.TEACHER],
+      },
+      { createdBy },
+    );
   }
 
   async updateRoles(id: number, roles: Role[], currentUser: JwtPayload) {
@@ -202,6 +239,10 @@ export class UsersService {
     return user;
   }
 
+  /**
+   * An admin changing someone's email. Nobody has shown the new address is theirs, so the
+   * account is unverified again and the new address is sent a verification link.
+   */
   async updateEmail(id: number, rawEmail: string) {
     const email = normalizeEmail(rawEmail);
     const user = await this.findOne(id);
@@ -213,9 +254,28 @@ export class UsersService {
       throw new ConflictException(`User with email ${email} already exists`);
     }
     user.email = email;
+    user.emailVerifiedAt = null;
     await this.flushWithUniqueEmail(email);
-    await this.claimCourseInvites(user);
+    await this.accountEmails.sendVerification(user);
     return user;
+  }
+
+  /**
+   * Sets a user's email to one they proved is theirs (a link sent to it), and joins the
+   * courses it was invited to. `em` is the transaction the link was used in.
+   */
+  async setVerifiedEmail(em: EntityManager, user: User, rawEmail: string) {
+    const email = normalizeEmail(rawEmail);
+    if (user.email !== email) {
+      const existingUser = await em.findOne(User, { email });
+      if (existingUser) {
+        throw new ConflictException(`User with email ${email} already exists`);
+      }
+      user.email = email;
+    }
+    user.emailVerifiedAt ??= new Date();
+    await this.flushWithUniqueEmail(email, em);
+    await claimCourseInvites(em, user);
   }
 
   /**
@@ -329,6 +389,9 @@ export class UsersService {
    * A side task: it never fails the request. A claim that fails is retried at the next sign-in.
    */
   async claimCourseInvites(user: User) {
+    if (!user.emailVerifiedAt) {
+      return;
+    }
     try {
       // Almost always none, so skip the transaction unless there is something to claim
       if ((await this.em.count(CourseInvite, { email: user.email })) === 0) {

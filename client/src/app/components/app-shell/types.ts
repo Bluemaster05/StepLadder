@@ -17,6 +17,8 @@ export interface ShellUser {
   roles: string[];
   /** Teacher or platform admin: gets the teacher dashboard, grading runs and grader configs */
   isStaff: boolean;
+  /** Whether they used the link sent to their email. True until the profile loads */
+  emailVerified: boolean;
 }
 
 export interface ShellCourse {
@@ -51,6 +53,7 @@ export const DEFAULT_SHELL_USER: ShellUser = {
   lastName: "",
   roles: ["student"],
   isStaff: false,
+  emailVerified: true,
 };
 
 export function toShellUser(profile: UserResponse): ShellUser {
@@ -61,6 +64,7 @@ export function toShellUser(profile: UserResponse): ShellUser {
     lastName: profile.lastName,
     roles: profile.roles.map((role) => role.toLowerCase()),
     isStaff: isStaffAccount(profile.roles),
+    emailVerified: !!profile.emailVerifiedAt,
   };
 }
 

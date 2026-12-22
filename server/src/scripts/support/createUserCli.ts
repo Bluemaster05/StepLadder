@@ -37,13 +37,17 @@ export async function createUserFromCli(
         return;
       }
 
-      const user = await usersService.create({
-        email,
-        password,
-        firstName,
-        lastName,
-        roles,
-      });
+      const user = await usersService.create(
+        {
+          email,
+          password,
+          firstName,
+          lastName,
+          roles,
+        },
+        // Whoever runs the script typed the email, so it needs no link
+        { emailVerified: true },
+      );
       console.log(`Created ${user.email} with roles ${user.roles.join(', ')}.`);
     });
   } catch (error) {

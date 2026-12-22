@@ -18,6 +18,7 @@ import { CoursesService } from '../courses/courses.service';
 import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { StepCompletionService } from './step-completion.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { Submission } from './entities/submission.entity';
 import { Solution } from './entities/solution.entity';
 import { Step } from '../steps/entities/step.entity';
@@ -79,6 +80,7 @@ describe('SubmissionsService', () => {
   let createSolution: ReturnType<typeof vi.fn>;
   let saveFile: ReturnType<typeof vi.fn>;
   let evaluateStepCompletion: ReturnType<typeof vi.fn>;
+  let notifyGradePosted: ReturnType<typeof vi.fn>;
   let service: SubmissionsService;
   let run: GradingRun;
 
@@ -134,6 +136,7 @@ describe('SubmissionsService', () => {
     createSolution = vi.fn(async () => makeSolution());
     saveFile = vi.fn().mockResolvedValue('3_7_123.zip');
     evaluateStepCompletion = vi.fn().mockResolvedValue(true);
+    notifyGradePosted = vi.fn().mockResolvedValue(undefined);
 
     service = new SubmissionsService(
       asEntityManager(em),
@@ -152,6 +155,7 @@ describe('SubmissionsService', () => {
       }),
       stub<AssignmentsService>({ findOne: assignmentsFindOne }),
       stub<StepCompletionService>({ evaluateStepCompletion }),
+      stub<NotificationsService>({ notifyGradePosted }),
     );
   });
 
@@ -793,6 +797,8 @@ describe('SubmissionsService', () => {
         gradingError: null,
       });
       expect(evaluateStepCompletion).toHaveBeenCalled();
+      // The student hears about it, if they want to
+      expect(notifyGradePosted).toHaveBeenCalledWith(5);
     });
 
     it('replaces the feedback when it is sent', async () => {

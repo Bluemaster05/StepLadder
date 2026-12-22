@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useAppShellData } from "@/lib/hooks/useAppShellData";
-import { AppShell } from "@/app/components/app-shell";
+import { AppShell, VerifyEmailBanner } from "@/app/components/app-shell";
 import { EditProfileModalContainer } from "./EditProfileModalContainer";
 
 export default function AppLayout({
@@ -13,6 +13,7 @@ export default function AppLayout({
   const pathname = usePathname();
   const {
     user,
+    verifyEmailBanner,
     userCourses,
     hasArchivedCourses,
     currentAssignmentInfo,
@@ -32,6 +33,7 @@ export default function AppLayout({
       currentAssignmentInfo={currentAssignmentInfo}
       onLogout={onLogout}
       onEditProfile={onEditProfile}
+      banner={verifyEmailBanner && <VerifyEmailBanner {...verifyEmailBanner} />}
       appVersion={process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"}
     >
       {children}

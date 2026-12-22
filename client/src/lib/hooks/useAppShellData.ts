@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { getProfile, logout } from "@/lib/api/auth.api";
+import { getProfile, logout, resendVerificationEmail } from "@/lib/api/auth.api";
 import type { components } from "@/lib/api/client-settings/schema";
-import { announceProfileUpdated } from "@/lib/hooks/useGreetingName";
+import { announceProfileUpdated, PROFILE_UPDATED_EVENT } from "@/lib/hooks/useGreetingName";
 import { getCourses } from "@/lib/api/courses.api";
 import { getAssignmentById } from "@/lib/api/assignments.api";
 import {
@@ -15,6 +15,7 @@ import {
   type ShellCourse,
   type ShellUser,
 } from "@/app/components/app-shell/types";
+import type { VerifyEmailBannerState } from "@/app/components/app-shell/VerifyEmailBanner";
 
 /**
  * Data for the signed-in app shell: the user's profile, their courses (sidebar), the assignment
@@ -27,6 +28,8 @@ export function useAppShellData(pathname: string) {
   const [currentAssignmentInfo, setCurrentAssignmentInfo] = useState<CurrentAssignmentInfo | null>(null);
   const [user, setUser] = useState<ShellUser>(DEFAULT_SHELL_USER);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadUser() {
@@ -71,9 +74,16 @@ export function useAppShellData(pathname: string) {
       loadHasArchivedCourses();
     };
 
+    // A name changed on the settings page
+    const handleProfileUpdated = (e: Event) => {
+      if (e instanceof CustomEvent && e.detail) setUser(toShellUser(e.detail));
+    };
+
     window.addEventListener("courses-updated", handleCoursesUpdated);
+    window.addEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
     return () => {
       window.removeEventListener("courses-updated", handleCoursesUpdated);
+      window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
     };
   }, []);
 
@@ -128,8 +138,22 @@ export function useAppShellData(pathname: string) {
     []
   );
 
+  const onResendVerification = useCallback(async () => {
+    setResending(true);
+    const res = await resendVerificationEmail();
+    setResending(false);
+    setResendMessage(res.success && res.data ? res.data.message : (res.error?.message ?? "Could not send a new link"));
+  }, []);
+
+  // Only once the profile has loaded and says the email isn't verified
+  const verifyEmailBanner: VerifyEmailBannerState | null =
+    user.email && !user.emailVerified
+      ? { email: user.email, sending: resending, message: resendMessage, onResend: onResendVerification }
+      : null;
+
   return {
     user,
+    verifyEmailBanner,
     userCourses,
     hasArchivedCourses,
     currentAssignmentInfo,

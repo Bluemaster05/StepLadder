@@ -84,7 +84,9 @@ describe('Users access rules (e2e)', () => {
         { email: uniqueEmail('short'), password: '123' },
         400,
       );
-      await createTeacher(admin, { email: uniqueEmail('missing') }, 400);
+      // No password is allowed: they're emailed a link to choose one
+      await createTeacher(admin, { email: uniqueEmail('missing') }, 201);
+      await createTeacher(admin, { password: TEST_PASSWORD }, 400);
       await createTeacher(
         admin,
         {

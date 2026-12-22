@@ -10,6 +10,7 @@ import {
   uniqueEmail,
 } from './helpers/auth';
 import { enroll, seedCourse, seedUser } from './helpers/factories';
+import { captureMail } from './helpers/mail';
 import { Course } from '../src/courses/entities/course.entity';
 import { CourseInvite } from '../src/courses/entities/course-invite.entity';
 import { CourseMembership } from '../src/courses/entities/course-membership.entity';
@@ -84,27 +85,46 @@ describe('Course invites (e2e)', () => {
     await ctx.close();
   });
 
-  it('adds an invited student to the course when they register', async () => {
-    const email = uniqueEmail('invites.new');
-    const res = await invite(teacher, [email.toUpperCase()], 201);
-    expect(res.body).toEqual([
-      { email: email.toUpperCase(), status: 'INVITED' },
-    ]);
-    expect(await invitedEmails(teacher)).toContain(email);
+  it('emails the invite, and adds the student once they register and verify their email', async () => {
+    const mail = captureMail(app);
+    try {
+      const email = uniqueEmail('invites.new');
+      const res = await invite(teacher, [email.toUpperCase()], 201);
+      expect(res.body).toEqual([
+        { email: email.toUpperCase(), status: 'INVITED' },
+      ]);
+      expect(await invitedEmails(teacher)).toContain(email);
+      expect(mail.last('course-invite', email).data).toMatchObject({
+        courseTitle: 'Invites Course',
+        link: expect.stringContaining(
+          `/register?email=${encodeURIComponent(email)}`,
+        ) as string,
+      });
 
-    // Signs up with different capitals than the teacher typed
-    await request(app.getHttpServer())
-      .post('/api/auth/register')
-      .send({
-        email: `I${email.slice(1)}`,
-        password: TEST_PASSWORD,
-        firstName: 'Ada',
-        lastName: 'Lovelace',
-      })
-      .expect(201);
-    const agent = await loginAs(app, email);
-    expect(await coursesOf(agent)).toEqual([course.id]);
-    expect(await invitedEmails(teacher)).not.toContain(email);
+      // Signs up with different capitals than the teacher typed
+      await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send({
+          email: `I${email.slice(1)}`,
+          password: TEST_PASSWORD,
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+        })
+        .expect(201);
+      const agent = await loginAs(app, email);
+      // Not yet: anyone could have typed this email at sign-up (issue #16)
+      expect(await coursesOf(agent)).toEqual([]);
+      expect(await invitedEmails(teacher)).toContain(email);
+
+      await request(app.getHttpServer())
+        .post('/api/auth/verify-email')
+        .send({ token: mail.tokenFrom('verify-email', email) })
+        .expect(200);
+      expect(await coursesOf(agent)).toEqual([course.id]);
+      expect(await invitedEmails(teacher)).not.toContain(email);
+    } finally {
+      mail.restore();
+    }
   });
 
   it('refuses an email that already has an account', async () => {

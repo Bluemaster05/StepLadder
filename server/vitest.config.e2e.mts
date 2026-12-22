@@ -13,7 +13,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],
       reportsDirectory: './coverage',
-      include: ['src/**/*.ts'],
+      include: ['src/**/*.{ts,tsx}'],
       exclude: [
         'src/**/*.module.ts',
         'src/main.ts',
@@ -33,6 +33,8 @@ export default defineConfig({
   plugins: [
     swc.vite({
       module: { type: 'es6' },
+      // Email templates (src/mail/templates) are React components
+      jsc: { transform: { react: { runtime: 'automatic' } } },
     }),
   ],
 });

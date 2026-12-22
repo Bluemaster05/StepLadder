@@ -14,6 +14,7 @@ const ROUTE_ROLES: { prefix: string; roles: AccountRole[] }[] = [
   { prefix: '/teacher/logs', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/users', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/jobs', roles: ['PLATFORM_ADMIN'] },
+  { prefix: '/teacher/email', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/storage/mine', roles: ['TEACHER', 'PLATFORM_ADMIN'] },
   { prefix: '/teacher/storage', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/dashboard', roles: ['TEACHER'] },
@@ -40,7 +41,7 @@ export function dashboardPathFor(roles: readonly string[]): string {
 }
 
 /** Sections any signed-in user can open; these pages work out the role themselves. */
-const SHARED_PREFIXES = ['/dashboard', '/courses', '/assignments'];
+const SHARED_PREFIXES = ['/dashboard', '/courses', '/assignments', '/settings'];
 
 function isUnder(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
