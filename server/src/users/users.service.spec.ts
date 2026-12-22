@@ -179,7 +179,7 @@ describe('UsersService', () => {
       });
       expect(em.create).toHaveBeenCalledWith(
         User,
-        expect.objectContaining({ emailVerifiedAt: expect.any(Date) }),
+        expect.objectContaining({ emailVerifiedAt: expect.any(Date) as Date }),
       );
       expect(accountEmails.sendVerification).not.toHaveBeenCalled();
     });

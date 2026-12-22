@@ -105,11 +105,11 @@ describe('Notifications (e2e)', () => {
       const res = await student
         .get('/api/notifications/preferences')
         .expect(200);
-      expect(res.body.emailVerified).toBe(true);
+      expect(res.body).toMatchObject({ emailVerified: true });
       expect(
-        (res.body.preferences as { type: string; enabled: boolean }[]).map(
-          (p) => [p.type, p.enabled],
-        ),
+        (
+          res.body as { preferences: { type: string; enabled: boolean }[] }
+        ).preferences.map((p) => [p.type, p.enabled]),
       ).toEqual([
         ['DUE_REMINDER', true],
         ['GRADE_POSTED', true],
@@ -118,7 +118,9 @@ describe('Notifications (e2e)', () => {
       const saved = await setPreferences(student, [
         { type: NotificationType.GRADE_POSTED, enabled: false },
       ]);
-      expect(saved.body.preferences[1]).toMatchObject({
+      expect(
+        (saved.body as { preferences: object[] }).preferences[1],
+      ).toMatchObject({
         type: 'GRADE_POSTED',
         enabled: false,
       });
@@ -131,7 +133,9 @@ describe('Notifications (e2e)', () => {
       const ta = await loginAs(app, taUser.email);
       const res = await ta.get('/api/notifications/preferences').expect(200);
       expect(
-        (res.body.preferences as { type: string }[]).map((p) => p.type),
+        (res.body as { preferences: { type: string }[] }).preferences.map(
+          (p) => p.type,
+        ),
       ).toContain('GRADING_DIGEST');
 
       await setPreferences(
@@ -178,7 +182,7 @@ describe('Notifications (e2e)', () => {
         courseTitle: 'Notify Course',
         link: expect.stringContaining(
           `/student/courses/${course.id}/assignments/${assignment.id}`,
-        ),
+        ) as string,
       });
 
       // The next run doesn't send it again
@@ -241,15 +245,17 @@ describe('Notifications (e2e)', () => {
         courses: [
           {
             title: 'Notify Course',
-            awaitingReview: expect.any(Number),
-            link: expect.stringContaining(`/teacher/courses/${course.id}`),
+            awaitingReview: expect.any(Number) as number,
+            link: expect.stringContaining(
+              `/teacher/courses/${course.id}`,
+            ) as string,
           },
         ],
       });
       expect(mail.last('grading-digest', taUser.email).data).toMatchObject({
         courses: [
           expect.objectContaining({
-            link: expect.stringContaining(`/ta/courses/${course.id}`),
+            link: expect.stringContaining(`/ta/courses/${course.id}`) as string,
           }),
         ],
       });

@@ -209,8 +209,10 @@ describe('NotificationsService', () => {
           points: 10,
           hasFeedback: true,
           stepTitle: 'Write tests',
-          link: expect.stringMatching(/\/student\/courses\/3\/assignments\/4$/),
-        }),
+          link: expect.stringMatching(
+            /\/student\/courses\/3\/assignments\/4$/,
+          ) as string,
+        }) as unknown,
       });
     });
 
@@ -244,8 +246,10 @@ describe('NotificationsService', () => {
         data: expect.objectContaining({
           jobName: 'Delete old logs',
           error: 'boom',
-          link: expect.stringMatching(/\/teacher\/jobs\/prune-old-logs$/),
-        }),
+          link: expect.stringMatching(
+            /\/teacher\/jobs\/prune-old-logs$/,
+          ) as string,
+        }) as unknown,
       }),
     ]);
   });

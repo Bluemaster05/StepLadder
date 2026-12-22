@@ -58,7 +58,7 @@ describe('Account emails (e2e)', () => {
       const verify = mail.last('verify-email', email);
       expect(verify.data).toMatchObject({
         firstName: 'Ada',
-        link: expect.stringContaining('/verify-email?token='),
+        link: expect.stringContaining('/verify-email?token=') as string,
       });
       const token = mail.tokenFrom('verify-email', email);
       // Only a hash is stored
@@ -118,7 +118,9 @@ describe('Account emails (e2e)', () => {
         .post('/api/auth/forgot-password')
         .send({ email: uniqueEmail('nobody') })
         .expect(200);
-      expect(res.body.message).toMatch(/If an account has that email/);
+      expect((res.body as { message: string }).message).toMatch(
+        /If an account has that email/,
+      );
       expect(mail.sent).toEqual([]);
     });
 
@@ -182,7 +184,7 @@ describe('Account emails (e2e)', () => {
         firstName: 'Alan',
         invitedBy: 'Grace Hopper',
         roleLabel: 'teacher',
-        link: expect.stringContaining('welcome=1'),
+        link: expect.stringContaining('welcome=1') as string,
       });
       await anonymous(app)
         .post('/api/auth/reset-password')
@@ -209,7 +211,11 @@ describe('Account emails (e2e)', () => {
         .set('X-CSRF-Token', await csrf(admin))
         .send({ email })
         .expect(200)
-        .expect((res) => expect(res.body.emailVerifiedAt).toBeNull());
+        .expect((res) =>
+          expect(
+            (res.body as { emailVerifiedAt: string | null }).emailVerifiedAt,
+          ).toBeNull(),
+        );
       expect(mail.last('verify-email', email)).toBeDefined();
     });
   });

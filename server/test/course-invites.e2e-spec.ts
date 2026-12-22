@@ -98,7 +98,7 @@ describe('Course invites (e2e)', () => {
         courseTitle: 'Invites Course',
         link: expect.stringContaining(
           `/register?email=${encodeURIComponent(email)}`,
-        ),
+        ) as string,
       });
 
       // Signs up with different capitals than the teacher typed

@@ -92,7 +92,7 @@ describe('EmailTokensService', () => {
       expect(em.findOne).toHaveBeenCalledWith(
         EmailToken,
         { tokenHash: sha256('raw') },
-        expect.objectContaining({ lockMode: expect.anything() }),
+        expect.objectContaining({ lockMode: expect.anything() as unknown }),
       );
       expect(token.usedAt).toBe(now);
       expect(em.populate).toHaveBeenCalledWith(token, ['user']);

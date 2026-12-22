@@ -55,7 +55,7 @@ export function createMockEntityManager(): MockEntityManager {
   em.count = vi.fn().mockResolvedValue(0);
   em.nativeUpdate = vi.fn().mockResolvedValue(1);
   em.nativeDelete = vi.fn().mockResolvedValue(0);
-  em.populate = vi.fn(async (entity: unknown) => entity);
+  em.populate = vi.fn((entity: unknown) => Promise.resolve(entity));
   em.insert = vi.fn().mockResolvedValue(1);
   em.upsertMany = vi.fn().mockResolvedValue([]);
   em.createQueryBuilder = vi.fn();

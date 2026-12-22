@@ -52,7 +52,7 @@ describe('Admin email page (e2e)', () => {
       port: 587,
       passwordSet: false,
       timeZone: '',
-      serverTimeZone: expect.any(String),
+      serverTimeZone: expect.any(String) as string,
     });
   });
 
@@ -82,10 +82,12 @@ describe('Admin email page (e2e)', () => {
     );
 
     // Left out keeps it; empty removes it
-    expect((await save({ host: 'smtp.example.com' })).body.passwordSet).toBe(
-      true,
-    );
-    expect((await save({ password: '' })).body.passwordSet).toBe(false);
+    expect((await save({ host: 'smtp.example.com' })).body).toMatchObject({
+      passwordSet: true,
+    });
+    expect((await save({ password: '' })).body).toMatchObject({
+      passwordSet: false,
+    });
   });
 
   it('refuses a made-up time zone or a From with no address', async () => {
@@ -100,7 +102,9 @@ describe('Admin email page (e2e)', () => {
       .set('X-CSRF-Token', await csrf(admin))
       .send({ to: 'someone@example.edu' })
       .expect(400);
-    expect(res.body.message).toMatch(/Save a mail server first/);
+    expect((res.body as { message: string }).message).toMatch(
+      /Save a mail server first/,
+    );
   });
 
   it("reports the mail server's error when a test send fails", async () => {
@@ -111,7 +115,9 @@ describe('Admin email page (e2e)', () => {
       .set('X-CSRF-Token', await csrf(admin))
       .send({ to: 'someone@example.edu' })
       .expect(400);
-    expect(res.body.message).toMatch(/The mail server refused it/);
+    expect((res.body as { message: string }).message).toMatch(
+      /The mail server refused it/,
+    );
     await save({});
   });
 
