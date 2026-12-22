@@ -135,7 +135,7 @@ describe('StepsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     em = Object.assign(createMockEntityManager(), {
-      populate: vi.fn(async (entity: unknown) => entity),
+      populate: vi.fn((entity: unknown) => Promise.resolve(entity)),
     });
     gradingTypeFindOne = vi.fn().mockResolvedValue(gradingTypes.checkoff);
     assignmentsFindOne = vi.fn().mockResolvedValue(makeAssignment());
@@ -174,7 +174,7 @@ describe('StepsService', () => {
     beforeEach(() => {
       reload = vi
         .spyOn(service, 'findOne')
-        .mockImplementation(async (id: number) => makeStep({ id }));
+        .mockImplementation((id: number) => Promise.resolve(makeStep({ id })));
     });
 
     it('puts a new step after the last one and fills in defaults', async () => {
@@ -416,8 +416,8 @@ describe('StepsService', () => {
     const DOC = '{"type":"doc","content":[]}';
 
     it('saves sanitized notes on create', async () => {
-      vi.spyOn(service, 'findOne').mockImplementation(async (id: number) =>
-        makeStep({ id }),
+      vi.spyOn(service, 'findOne').mockImplementation((id: number) =>
+        Promise.resolve(makeStep({ id })),
       );
       em.find.mockResolvedValue([]);
 

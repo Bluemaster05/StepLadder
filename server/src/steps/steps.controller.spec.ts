@@ -15,7 +15,6 @@ import { ZipUploadInterceptor } from '../common/uploads/zip-upload.interceptor';
 
 describe('StepsController', () => {
   let controller: StepsController;
-  let stepsService: StepsService;
 
   const mockUser: JwtPayload = {
     id: 1,
@@ -56,7 +55,6 @@ describe('StepsController', () => {
       .compile();
 
     controller = module.get<StepsController>(StepsController);
-    stepsService = module.get<StepsService>(StepsService);
     vi.clearAllMocks();
   });
 
@@ -72,7 +70,10 @@ describe('StepsController', () => {
 
       const result = await controller.complete(stepId, mockUser);
 
-      expect(stepsService.completeStep).toHaveBeenCalledWith(stepId, mockUser);
+      expect(mockStepsService.completeStep).toHaveBeenCalledWith(
+        stepId,
+        mockUser,
+      );
       expect(result).toEqual(expectedResult);
     });
 
@@ -87,7 +88,10 @@ describe('StepsController', () => {
       await expect(controller.complete(stepId, mockUser)).rejects.toThrow(
         ConflictException,
       );
-      expect(stepsService.completeStep).toHaveBeenCalledWith(stepId, mockUser);
+      expect(mockStepsService.completeStep).toHaveBeenCalledWith(
+        stepId,
+        mockUser,
+      );
     });
 
     it('should propagate ForbiddenException if user is not enrolled as student', async () => {
@@ -99,7 +103,10 @@ describe('StepsController', () => {
       await expect(controller.complete(stepId, mockUser)).rejects.toThrow(
         ForbiddenException,
       );
-      expect(stepsService.completeStep).toHaveBeenCalledWith(stepId, mockUser);
+      expect(mockStepsService.completeStep).toHaveBeenCalledWith(
+        stepId,
+        mockUser,
+      );
     });
 
     it('should propagate NotFoundException if step does not exist', async () => {
@@ -111,7 +118,10 @@ describe('StepsController', () => {
       await expect(controller.complete(stepId, mockUser)).rejects.toThrow(
         NotFoundException,
       );
-      expect(stepsService.completeStep).toHaveBeenCalledWith(stepId, mockUser);
+      expect(mockStepsService.completeStep).toHaveBeenCalledWith(
+        stepId,
+        mockUser,
+      );
     });
   });
 
@@ -126,7 +136,10 @@ describe('StepsController', () => {
 
       const result = await controller.findAll(assignmentId, mockUser);
 
-      expect(stepsService.findAll).toHaveBeenCalledWith(mockUser, assignmentId);
+      expect(mockStepsService.findAll).toHaveBeenCalledWith(
+        mockUser,
+        assignmentId,
+      );
       expect(result).toEqual(mockSteps);
     });
   });
@@ -139,7 +152,7 @@ describe('StepsController', () => {
 
       const result = await controller.findOne(stepId, mockUser);
 
-      expect(stepsService.findOneForUser).toHaveBeenCalledWith(
+      expect(mockStepsService.findOneForUser).toHaveBeenCalledWith(
         stepId,
         mockUser,
       );
@@ -169,7 +182,7 @@ describe('StepsController', () => {
 
       const result = await controller.create(createDto, mockTeacher, mockFile);
 
-      expect(stepsService.create).toHaveBeenCalledWith(
+      expect(mockStepsService.create).toHaveBeenCalledWith(
         createDto,
         mockTeacher,
         mockFile,
@@ -200,7 +213,7 @@ describe('StepsController', () => {
         mockFile,
       );
 
-      expect(stepsService.update).toHaveBeenCalledWith(
+      expect(mockStepsService.update).toHaveBeenCalledWith(
         stepId,
         updateDto,
         mockTeacher,
@@ -218,7 +231,7 @@ describe('StepsController', () => {
 
       const result = await controller.remove(stepId, mockTeacher);
 
-      expect(stepsService.remove).toHaveBeenCalledWith(stepId, mockTeacher);
+      expect(mockStepsService.remove).toHaveBeenCalledWith(stepId, mockTeacher);
       expect(result).toEqual(mockDeleted);
     });
   });
@@ -238,7 +251,7 @@ describe('StepsController', () => {
 
       const result = await controller.getProgress(assignmentId, mockUser);
 
-      expect(stepsService.getStepProgress).toHaveBeenCalledWith(
+      expect(mockStepsService.getStepProgress).toHaveBeenCalledWith(
         mockUser,
         assignmentId,
       );

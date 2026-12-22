@@ -1,5 +1,4 @@
 import { promises as fs } from 'fs';
-import * as path from 'path';
 import { Logger } from '@nestjs/common';
 import { stackOf } from '../logging/stackOf';
 

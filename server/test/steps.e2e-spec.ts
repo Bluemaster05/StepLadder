@@ -9,7 +9,6 @@ import { User } from '../src/users/entities/user.entity';
 import { Role } from '../src/users/enums/role.enum';
 import { Course } from '../src/courses/entities/course.entity';
 import { Assignment } from '../src/assignments/entities/assignment.entity';
-import { Step } from '../src/steps/entities/step.entity';
 import argon2 from 'argon2';
 import { Semester } from '../src/courses/enums/semester.enum';
 import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
@@ -35,13 +34,6 @@ describe('StepsController (e2e)', () => {
   const teacherPassword = 'e2ePassword123';
   const gradingTypeIds: number[] = [];
   const submissionTypeIds: number[] = [];
-
-  const asCookieArray = (value: unknown): string[] => {
-    if (Array.isArray(value)) {
-      return value as string[];
-    }
-    return [];
-  };
 
   const getCsrfToken = async (agent: ReturnType<typeof request.agent>) => {
     const csrfRes = await agent.get('/api/auth/csrf-token').expect(200);

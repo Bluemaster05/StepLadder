@@ -81,7 +81,7 @@ describe('AssignmentsService', () => {
       fn.mockReturnValue(qb);
     }
     em.createQueryBuilder.mockReturnValue(qb);
-    coursesFindOne = vi.fn(async (id: number) => ({ id }));
+    coursesFindOne = vi.fn((id: number) => Promise.resolve({ id }));
     service = new AssignmentsService(
       asEntityManager(em),
       stub<CoursesService>({ findOne: coursesFindOne }),

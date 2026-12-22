@@ -8,7 +8,6 @@ import {
   Property,
 } from '@mikro-orm/decorators/legacy';
 import { CourseMembership } from '../../courses/entities/course-membership.entity';
-import { Submission } from '../../submissions/entities/submission.entity';
 import { ALLOWED_ROLE_SETS, Role } from '../enums/role.enum';
 import { Solution } from '../../submissions/entities/solution.entity';
 import { RefreshToken } from '../../auth/entities/refresh-token.entity';

@@ -1,4 +1,4 @@
-import { Cascade, Collection, Opt, type Rel } from '@mikro-orm/core';
+import { Cascade, Collection, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   ManyToOne,

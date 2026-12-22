@@ -449,8 +449,9 @@ describe('GradingContainer.start', () => {
 
   it('makes sure the platform image is built before creating the container', async () => {
     const order: string[] = [];
-    ensurePlatformImage.mockImplementation(async () => {
+    ensurePlatformImage.mockImplementation(() => {
       order.push('ensure');
+      return Promise.resolve();
     });
     h.docker.createContainer.mockImplementation(() => {
       order.push('create');
