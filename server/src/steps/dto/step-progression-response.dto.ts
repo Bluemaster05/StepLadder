@@ -33,7 +33,8 @@ export class StepAttemptDto {
   submittedAt!: string;
 
   @ApiPropertyOptional({
-    description: 'When the autograde job was queued. Null for manually graded steps.',
+    description:
+      'When the autograde job was queued. Null for manually graded steps.',
     nullable: true,
     type: String,
   })

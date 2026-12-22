@@ -72,6 +72,10 @@ yarn next dev
 
 The app should now be running on `http://localhost:3000`.
 
+## CI
+
+Pull requests must pass the checks in [docs/CI.md](docs/CI.md), which also shows how to run them locally.
+
 ## Production
 
 Serve the client and API from one origin (e.g. nginx proxying `/api` to the API on `:4000` and everything else to Next.js on `:3000`) so the `SameSite=strict` cookies are sent.

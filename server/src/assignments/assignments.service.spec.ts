@@ -309,15 +309,13 @@ describe('AssignmentsService', () => {
 
     it('calculates step score and pointsEarned using highest grade in getStudentSteps', async () => {
       const assignment = assignmentIn(teacher.id);
-      em.findOne
-        .mockResolvedValueOnce(assignment)
-        .mockResolvedValueOnce(
-          Object.assign(new CourseMembership(), {
-            id: 10,
-            user: Object.assign(new User(), { id: 7 }),
-            role: CourseMembershipRole.STUDENT,
-          }),
-        );
+      em.findOne.mockResolvedValueOnce(assignment).mockResolvedValueOnce(
+        Object.assign(new CourseMembership(), {
+          id: 10,
+          user: Object.assign(new User(), { id: 7 }),
+          role: CourseMembershipRole.STUDENT,
+        }),
+      );
 
       const step = Object.assign(new Step(), {
         id: 1,

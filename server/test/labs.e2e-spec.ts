@@ -185,6 +185,9 @@ describe('LabsController (e2e)', () => {
 
     it('deletes a lab with its sample files', async () => {
       const lab = await createLab(teacher);
+      const dir = getLabSamplesDir(lab.id);
+      // Each test file restarts lab ids, so an earlier file may have left samples here
+      const before = await fs.readdir(dir).catch(() => []);
       await teacher
         .post(`/api/labs/${lab.id}/samples`)
         .set('X-CSRF-Token', await csrf(teacher))
@@ -192,8 +195,7 @@ describe('LabsController (e2e)', () => {
         .field('kind', 'ZIP')
         .attach('file', SAMPLE_ZIP)
         .expect(201);
-      const dir = getLabSamplesDir(lab.id);
-      expect((await fs.readdir(dir)).length).toBe(1);
+      expect((await fs.readdir(dir)).length).toBe(before.length + 1);
       await teacher
         .delete(`/api/labs/${lab.id}`)
         .set('X-CSRF-Token', await csrf(teacher))
