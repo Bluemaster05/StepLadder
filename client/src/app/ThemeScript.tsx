@@ -1,13 +1,14 @@
 "use client";
 
+import { useRef } from "react";
 import { useServerInsertedHTML } from "next/navigation";
 
 export function ThemeScript() {
-  let isInserted = false;
+  const isInserted = useRef(false);
 
   useServerInsertedHTML(() => {
-    if (isInserted) return null;
-    isInserted = true;
+    if (isInserted.current) return null;
+    isInserted.current = true;
     return (
       <script
         dangerouslySetInnerHTML={{

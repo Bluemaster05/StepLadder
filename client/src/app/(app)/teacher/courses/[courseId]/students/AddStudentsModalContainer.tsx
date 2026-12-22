@@ -12,17 +12,23 @@ interface AddStudentsModalContainerProps {
 }
 
 /**
- * Container for the Add Students modal. Owning the hook here keeps the modal's state local to
- * the modal (as before), so typing in its search box doesn't re-render the whole students page.
+ * Container for the Add Students modal. The inner component mounts only while the modal is open,
+ * so every opening starts empty. Owning the hook there also keeps typing in the search box from
+ * re-rendering the whole students page.
  */
-export function AddStudentsModalContainer({
-  isOpen,
+export function AddStudentsModalContainer({ isOpen, ...props }: AddStudentsModalContainerProps) {
+  if (!isOpen) return null;
+
+  return <AddStudentsModalInner {...props} />;
+}
+
+function AddStudentsModalInner({
   onClose,
   courseId,
   enrolledUserIds,
   onStudentsUpdated,
-}: AddStudentsModalContainerProps) {
-  const state = useAddStudents({ isOpen, courseId, enrolledUserIds, onStudentsUpdated });
+}: Omit<AddStudentsModalContainerProps, "isOpen">) {
+  const state = useAddStudents({ courseId, enrolledUserIds, onStudentsUpdated });
 
-  return <AddStudentsModal isOpen={isOpen} onClose={onClose} state={state} />;
+  return <AddStudentsModal isOpen onClose={onClose} state={state} />;
 }

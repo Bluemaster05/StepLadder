@@ -16,6 +16,44 @@ import {
 } from '@/app/components/grade-overview/types';
 import { formatUserName } from '@/lib/userName';
 
+interface LoadedGradeOverview {
+  /** Null when it couldn't be read, which leaves what is on screen as it was */
+  course: CourseResponseDto | null;
+  assignment: AssignmentResponseDto | null;
+  steps: StepResponseDto[] | null;
+  students: StudentOverviewItem[];
+}
+
+async function loadGradeOverview(courseId: number, assignmentId: number): Promise<LoadedGradeOverview> {
+  const [courseRes, assignRes, stepsRes, breakdownRes] = await Promise.all([
+    getCourseById(courseId),
+    getAssignmentById(assignmentId),
+    getSteps(assignmentId),
+    getAssignmentStudentBreakdown(assignmentId),
+  ]);
+
+  const steps = stepsRes.success && stepsRes.data ? stepsRes.data : null;
+  const totalPoints = (steps ?? []).reduce((sum, s) => sum + (s.points ?? 0), 0);
+  const breakdown = breakdownRes.success && breakdownRes.data ? breakdownRes.data : [];
+
+  return {
+    course: courseRes.success && courseRes.data ? courseRes.data : null,
+    assignment: assignRes.success && assignRes.data ? assignRes.data : null,
+    steps,
+    students: breakdown.map((b) => ({
+      id: b.student.id,
+      name: formatUserName(b.student, 'Student'),
+      email: b.student.email,
+      completedSteps: b.completedSteps,
+      totalSteps: b.totalSteps,
+      progressPercent: b.progressPercent,
+      isComplete: b.isComplete,
+      pointsEarned: b.pointsEarned ?? 0,
+      totalPoints: b.totalPoints ?? totalPoints,
+    })),
+  };
+}
+
 export function useGradeOverview(courseId: number, assignmentId: number) {
   const [course, setCourse] = useState<CourseResponseDto | null>(null);
   const [assignment, setAssignment] = useState<AssignmentResponseDto | null>(null);
@@ -33,56 +71,40 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
     return steps.reduce((sum, s) => sum + (s.points ?? 0), 0);
   }, [steps]);
 
-  // Main loader
-  const loadData = useCallback(async () => {
+  const applyLoaded = useCallback((loaded: LoadedGradeOverview) => {
+    if (loaded.course) setCourse(loaded.course);
+    if (loaded.assignment) setAssignment(loaded.assignment);
+    if (loaded.steps) setSteps(loaded.steps);
+    setStudents(loaded.students);
+  }, []);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
     try {
-      setLoading(true);
-      const [courseRes, assignRes, stepsRes, breakdownRes] = await Promise.all([
-        getCourseById(courseId),
-        getAssignmentById(assignmentId),
-        getSteps(assignmentId),
-        getAssignmentStudentBreakdown(assignmentId),
-      ]);
-
-      if (courseRes.success && courseRes.data) {
-        setCourse(courseRes.data);
-      }
-      if (assignRes.success && assignRes.data) {
-        setAssignment(assignRes.data);
-      }
-
-      let totalPoints = 0;
-      if (stepsRes.success && stepsRes.data) {
-        setSteps(stepsRes.data);
-        totalPoints = stepsRes.data.reduce((sum, s) => sum + (s.points ?? 0), 0);
-      }
-
-      if (breakdownRes.success && breakdownRes.data) {
-        const studentItems: StudentOverviewItem[] = breakdownRes.data.map((b) => ({
-          id: b.student.id,
-          name: formatUserName(b.student, 'Student'),
-          email: b.student.email,
-          completedSteps: b.completedSteps,
-          totalSteps: b.totalSteps,
-          progressPercent: b.progressPercent,
-          isComplete: b.isComplete,
-          pointsEarned: b.pointsEarned ?? 0,
-          totalPoints: b.totalPoints ?? totalPoints,
-        }));
-        setStudents(studentItems);
-      } else {
-        setStudents([]);
-      }
+      applyLoaded(await loadGradeOverview(courseId, assignmentId));
     } catch {
       setStudents([]);
     } finally {
       setLoading(false);
     }
-  }, [courseId, assignmentId]);
+  }, [courseId, assignmentId, applyLoaded]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let cancelled = false;
+    loadGradeOverview(courseId, assignmentId)
+      .then((loaded) => {
+        if (!cancelled) applyLoaded(loaded);
+      })
+      .catch(() => {
+        if (!cancelled) setStudents([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, assignmentId, applyLoaded]);
 
   // Lazy-load steps for a student when their row is expanded
   const loadStudentSteps = useCallback(
@@ -227,7 +249,7 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
     setSearchQuery,
     onToggleStudent: handleToggleStudent,
     onToggleStep: handleToggleStep,
-    reload: loadData,
+    reload,
   };
 }
 

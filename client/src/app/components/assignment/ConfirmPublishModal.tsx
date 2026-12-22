@@ -81,7 +81,7 @@ export function ConfirmPublishModal({
           <p className={styles.modalText}>
             Are you sure you want to {isUnpublish ? 'unpublish' : 'publish'}{' '}
             {assignmentTitle ? (
-              <span className={styles.assignmentTitleHighlight}>"{assignmentTitle}"</span>
+              <span className={styles.assignmentTitleHighlight}>&quot;{assignmentTitle}&quot;</span>
             ) : (
               'this assignment'
             )}
