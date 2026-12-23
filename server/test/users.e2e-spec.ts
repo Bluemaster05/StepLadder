@@ -19,15 +19,7 @@ describe('UsersController (e2e)', () => {
   const password = 'e2ePassword123';
   const teacherEmail = `teacher.e2e.${Date.now()}@test.local`;
   const teacherPassword = 'e2ePassword123';
-  let teacherLoginRes: request.Response;
   let studentLoginRes: request.Response;
-
-  const asCookieArray = (value: unknown): string[] => {
-    if (Array.isArray(value)) {
-      return value as string[];
-    }
-    return [];
-  };
 
   const getCsrfToken = async (agent: ReturnType<typeof request.agent>) => {
     const csrfRes = await agent.get('/api/auth/csrf-token').expect(200);
@@ -80,7 +72,7 @@ describe('UsersController (e2e)', () => {
 
     // Login as teacher
     teacherAgent = request.agent(app.getHttpServer());
-    teacherLoginRes = await teacherAgent
+    await teacherAgent
       .post('/api/auth/login')
       .send({ email: teacherEmail, password: teacherPassword })
       .expect(201);

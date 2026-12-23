@@ -123,7 +123,7 @@ describe('SubmissionsService', () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
     em = Object.assign(createMockEntityManager(), {
-      populate: vi.fn(async (entity: unknown) => entity),
+      populate: vi.fn((entity: unknown) => Promise.resolve(entity)),
     });
     // The service reloads the submission at the end; tests of create() stub that out
     run = Object.assign(new GradingRun(), { id: 99 });
@@ -133,7 +133,7 @@ describe('SubmissionsService', () => {
     isStepUnlocked = vi.fn().mockResolvedValue(true);
     assignmentsFindOne = vi.fn().mockResolvedValue(makeAssignment());
     findSolution = vi.fn().mockResolvedValue(null);
-    createSolution = vi.fn(async () => makeSolution());
+    createSolution = vi.fn(() => Promise.resolve(makeSolution()));
     saveFile = vi.fn().mockResolvedValue('3_7_123.zip');
     evaluateStepCompletion = vi.fn().mockResolvedValue(true);
     notifyGradePosted = vi.fn().mockResolvedValue(undefined);
@@ -141,7 +141,9 @@ describe('SubmissionsService', () => {
     service = new SubmissionsService(
       asEntityManager(em),
       stub<UsersService>({
-        findOne: vi.fn(async (id: number) => Object.assign(new User(), { id })),
+        findOne: vi.fn((id: number) =>
+          Promise.resolve(Object.assign(new User(), { id })),
+        ),
       }),
       stub<StepsService>({ findOne: stepsFindOne, isStepUnlocked }),
       stub<SubmissionStorageService>({ saveFile }),
@@ -169,8 +171,8 @@ describe('SubmissionsService', () => {
     beforeEach(() => {
       reload = vi
         .spyOn(service, 'findOne')
-        .mockImplementation(async (id: number) =>
-          Object.assign(new Submission(), { id }),
+        .mockImplementation((id: number) =>
+          Promise.resolve(Object.assign(new Submission(), { id })),
         );
     });
 

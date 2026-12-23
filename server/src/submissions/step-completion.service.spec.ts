@@ -32,7 +32,7 @@ describe('StepCompletionService', () => {
 
   beforeEach(() => {
     em = Object.assign(createMockEntityManager(), {
-      populate: vi.fn(async (entity: unknown) => entity),
+      populate: vi.fn((entity: unknown) => Promise.resolve(entity)),
     });
     service = new StepCompletionService(asEntityManager(em));
   });
@@ -145,7 +145,7 @@ describe('StepCompletionService', () => {
 
   it('uses the EntityManager it is given, as the worker process does', async () => {
     const workerEm = Object.assign(createMockEntityManager(), {
-      populate: vi.fn(async (entity: unknown) => entity),
+      populate: vi.fn((entity: unknown) => Promise.resolve(entity)),
     });
     const solution = solutionFor(
       { completionCriterion: StepCompletionCriterionEnum.FULL_POINTS },

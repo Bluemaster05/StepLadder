@@ -10,7 +10,8 @@ GitHub Actions checks every pull request and every push to `main`. The workflow 
 | **Server checks** | A new lint error, unformatted code, a type error, or the API, worker or sandbox doesn't build | In `server/`: `yarn lint:check`, `yarn format:check`, `yarn typecheck`, `yarn build` |
 | **Server tests** | A unit or e2e test fails, or coverage drops below the thresholds in `server/vitest.config.all.mts` | In `server/`: `docker compose up -d`, then `yarn test:all` |
 | **Migrations and API types** | An entity changed without a migration, the migrations don't run on an empty database or build a different schema, the small seed fails, or `schema.d.ts` is out of date | In `server/`: `yarn mikro-orm migration:check`. In `client/`, with the server running: `yarn openapi:generate`, then commit any change |
-| **Client checks** | A new lint error, a type error, or the production build fails | In `client/`: `yarn lint`, `yarn typecheck`, `yarn build` |
+| **Client checks** | A new lint error, a type error, a failing test, or the production build fails | In `client/`: `yarn lint`, `yarn typecheck`, `yarn test:run`, `yarn build` |
+| **Grader images** | A test grader can't run in one of the approved Docker images. Only runs when the grader image or container code changes, since it builds every image; start it by hand from the Actions tab | In `server/`, with Docker running: `GRADER_IMAGE_SMOKE=1 yarn test:run src/submissions/graderImages.docker.spec.ts` |
 | **Docker install** (only when the images, `deploy/` or dependencies change) | The images don't build, or a fresh install doesn't start, serve pages, create an admin or back up | On a Linux machine or VM: the steps in [Deployment.md](Deployment.md) |
 | **Secret scan** | A password, token or key is anywhere in the branch's git history | |
 
@@ -20,12 +21,11 @@ commit the lockfile. Lint warnings don't fail.
 ## Fixing common failures
 
 - **Formatting:** run `yarn format` in `server/`.
-- **Lint:** the errors that existed when CI was added are listed in `eslint-suppressions.json`
-  in each project, as a count per file and rule. Going over a file's count fails and shows all
-  of that file's errors for the rule, old ones included. Fix the new one instead of raising the
-  count. After fixing old ones, run `yarn lint:prune` to lower the counts.
-- **Coverage:** add tests for the new code. The goal is 80% (75% for branches); raise the
-  thresholds as coverage grows.
+- **Lint:** fix the error. `eslint-suppressions.json` in each project is empty and should stay
+  that way. If a branch from before the cleanup brings entries back, fix those errors and run
+  `yarn lint:prune`. Server tests may use `any` values freely (the `no-unsafe-*` rules are off).
+- **Coverage:** add tests for the new code. It must stay at 80% or above (75%
+  for branches). Don't lower the thresholds.
 - **Secret scan:** if it is real, replace the secret first, since it is still in the history.
   If it is a false positive, add the fingerprint it prints to `.gitleaksignore`.
 

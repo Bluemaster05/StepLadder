@@ -7,7 +7,6 @@ import cookieParser from 'cookie-parser';
 import { MikroORM } from '@mikro-orm/core';
 import { User } from '../src/users/entities/user.entity';
 import { Role } from '../src/users/enums/role.enum';
-import { Course } from '../src/courses/entities/course.entity';
 import argon2 from 'argon2';
 import { Semester } from '../src/courses/enums/semester.enum';
 import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
@@ -22,7 +21,6 @@ describe('CoursesController (e2e)', () => {
   let teacher2Agent: ReturnType<typeof request.agent>;
   let teacher2Id: number;
   let adminAgent: ReturnType<typeof request.agent>;
-  let adminId: number;
   let courseId: number;
   const email = `student.e2e.${Date.now()}@test.local`;
   const password = 'e2ePassword123';
@@ -32,13 +30,6 @@ describe('CoursesController (e2e)', () => {
   const teacher2Password = 'e2ePassword123';
   const adminEmail = `admin.e2e.${Date.now()}@test.local`;
   const adminPassword = 'e2ePassword123';
-
-  const asCookieArray = (value: unknown): string[] => {
-    if (Array.isArray(value)) {
-      return value as string[];
-    }
-    return [];
-  };
 
   const getCsrfToken = async (agent: ReturnType<typeof request.agent>) => {
     const csrfRes = await agent.get('/api/auth/csrf-token').expect(200);
@@ -99,7 +90,6 @@ describe('CoursesController (e2e)', () => {
     await em.flush();
     teacherId = teacher.id;
     teacher2Id = teacher2.id;
-    adminId = admin.id;
 
     // Register and login a student
     agent = request.agent(app.getHttpServer());

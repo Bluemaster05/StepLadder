@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import {
   getCourseById,
@@ -30,6 +30,95 @@ import {
 } from '@/app/components/course';
 import { memberIdSet } from '@/app/components/assignment-grader/types';
 
+interface TeacherCourse {
+  labels: CourseHeaderLabels;
+  /** Null when only the course list could be read */
+  details: CourseResponseDto | null;
+}
+
+interface TeacherCourseData {
+  assignments: TeacherAssignmentItem[];
+  stats: TeacherCourseStats;
+}
+
+async function loadTeacherCourse(courseId: number): Promise<TeacherCourse | null> {
+  const courseRes = await getCourseById(courseId).catch(() => null);
+  if (courseRes?.success && courseRes.data) {
+    return { labels: toCourseHeaderLabels(courseRes.data), details: courseRes.data };
+  }
+  const allCoursesRes = await getCourses().catch(() => null);
+  const found = allCoursesRes?.success ? allCoursesRes.data?.find((c) => c.id === courseId) : undefined;
+  return found ? { labels: toCourseHeaderLabels(found), details: null } : null;
+}
+
+async function loadTeacherCourseData(courseId: number, teacherId: number | null): Promise<TeacherCourseData> {
+  // Fetch Course Members (students & TAs)
+  let enrolledCount = 0;
+  let taCount = 0;
+  // Current members and the teacher; removed students' work isn't counted as needing grading
+  let authorIds: Set<number> | null = null;
+  try {
+    const membersRes = await getCourseMembers(courseId);
+    if (membersRes.success && membersRes.data) {
+      authorIds = memberIdSet(membersRes.data, teacherId);
+      enrolledCount = membersRes.data.filter((m) => m.role === 'STUDENT').length;
+      taCount = membersRes.data.filter((m) => m.role === 'TEACHING_ASSISTANT').length;
+    }
+  } catch {
+    // Leave counts at 0 on error
+  }
+
+  // Fetch Assignments & Steps for course
+  let mappedAssignments: TeacherAssignmentItem[] = [];
+  const courseStepIds = new Set<number>();
+  try {
+    const assignRes = await getAssignments(courseId);
+    if (assignRes.success && assignRes.data) {
+      mappedAssignments = assignRes.data.map(
+        (assignment: AssignmentResponseDto) => ({
+          id: assignment.id,
+          title: assignment.title,
+          dueDateText: formatDueDate(assignment.due_date),
+          dueDate: assignment.due_date ?? null,
+          visableToStudents: assignment.visableToStudents ?? false,
+        })
+      );
+
+      // Get steps for all assignments to accurately identify this course's steps
+      const stepResults = await Promise.all(
+        assignRes.data.map((a) => getSteps(a.id))
+      );
+      stepResults.forEach((sRes) => {
+        if (sRes.success && sRes.data) {
+          sRes.data.forEach((st) => courseStepIds.add(st.id));
+        }
+      });
+    }
+  } catch {
+    mappedAssignments = [];
+  }
+
+  // Fetch Submissions (accurate needs-grading count for this course)
+  let ungradedCount = 0;
+  try {
+    const subsRes = await getSubmissions();
+    if (subsRes.success && subsRes.data) {
+      ungradedCount = calculateCourseNeedsGradingCount(subsRes.data, courseStepIds, authorIds);
+    }
+  } catch {
+    // Leave ungraded count at 0 on error
+  }
+
+  return {
+    assignments: sortByDueDate(mappedAssignments),
+    stats: {
+      enrolledStudentsCount: enrolledCount,
+      taCount,
+      needsGradingCount: ungradedCount,
+    },
+  };
+}
+
 export default function TeacherCoursePage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
@@ -43,6 +132,8 @@ export default function TeacherCoursePage() {
   });
   const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  // Changing it loads the course again
+  const [reloadKey, setReloadKey] = useState(0);
   // The course as loaded, for the edit window; null until it loads
   const [courseDetails, setCourseDetails] = useState<CourseResponseDto | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
@@ -50,103 +141,34 @@ export default function TeacherCoursePage() {
   // Create assignment modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
 
-  const loadTeacherCourseData = useCallback(async () => {
-    setLoading(true);
-
-    try {
-      // 1. Fetch Course details
-      const courseRes = await getCourseById(courseId).catch(() => ({
-        success: false,
-        data: null,
-      }));
-
-      if (courseRes.success && courseRes.data) {
-        setCourse(toCourseHeaderLabels(courseRes.data));
-        setCourseDetails(courseRes.data);
-      } else {
-        const allCoursesRes = await getCourses().catch(() => ({
-          success: false,
-          data: null,
-        }));
-        if (allCoursesRes.success && allCoursesRes.data) {
-          const found = allCoursesRes.data.find((c) => c.id === courseId);
-          if (found) {
-            setCourse(toCourseHeaderLabels(found));
-          }
-        }
-      }
-
-      // 2. Fetch Course Members (students & TAs)
-      let enrolledCount = 0;
-      let taCount = 0;
-      // Current members and the teacher; removed students' work isn't counted as needing grading
-      let authorIds: Set<number> | null = null;
-      try {
-        const membersRes = await getCourseMembers(courseId);
-        if (membersRes.success && membersRes.data) {
-          authorIds = memberIdSet(membersRes.data, courseRes.success ? courseRes.data?.teacher_id : null);
-          enrolledCount = membersRes.data.filter((m) => m.role === 'STUDENT').length;
-          taCount = membersRes.data.filter((m) => m.role === 'TEACHING_ASSISTANT').length;
-        }
-      } catch {
-        // Leave counts at 0 on error
-      }
-
-      // 3. Fetch Assignments & Steps for course
-      let mappedAssignments: TeacherAssignmentItem[] = [];
-      const courseStepIds = new Set<number>();
-      try {
-        const assignRes = await getAssignments(courseId);
-        if (assignRes.success && assignRes.data) {
-          mappedAssignments = assignRes.data.map(
-            (assignment: AssignmentResponseDto) => ({
-              id: assignment.id,
-              title: assignment.title,
-              dueDateText: formatDueDate(assignment.due_date),
-              dueDate: assignment.due_date ?? null,
-              visableToStudents: assignment.visableToStudents ?? false,
-            })
-          );
-
-          // Get steps for all assignments to accurately identify this course's steps
-          const stepResults = await Promise.all(
-            assignRes.data.map((a) => getSteps(a.id))
-          );
-          stepResults.forEach((sRes) => {
-            if (sRes.success && sRes.data) {
-              sRes.data.forEach((st) => courseStepIds.add(st.id));
-            }
-          });
-        }
-      } catch {
-        mappedAssignments = [];
-      }
-      setAssignments(sortByDueDate(mappedAssignments));
-
-      // 4. Fetch Submissions (accurate needs-grading count for this course)
-      let ungradedCount = 0;
-      try {
-        const subsRes = await getSubmissions();
-        if (subsRes.success && subsRes.data) {
-          ungradedCount = calculateCourseNeedsGradingCount(subsRes.data, courseStepIds, authorIds);
-        }
-      } catch {
-        // Leave ungraded count at 0 on error
-      }
-
-      setStats({
-        enrolledStudentsCount: enrolledCount,
-        taCount,
-        needsGradingCount: ungradedCount,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [courseId]);
-
   useEffect(() => {
-    loadTeacherCourseData();
-  }, [loadTeacherCourseData]);
+    let cancelled = false;
+    async function load() {
+      const loadedCourse = await loadTeacherCourse(courseId);
+      if (cancelled) return;
+      if (loadedCourse) {
+        setCourse(loadedCourse.labels);
+        if (loadedCourse.details) setCourseDetails(loadedCourse.details);
+      }
+      const loaded = await loadTeacherCourseData(courseId, loadedCourse?.details?.teacher_id ?? null);
+      if (cancelled) return;
+      setAssignments(loaded.assignments);
+      setStats(loaded.stats);
+    }
+    load()
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, reloadKey]);
+
+  const handleAssignmentCreated = () => {
+    setLoading(true);
+    setReloadKey((key) => key + 1);
+  };
 
   const handleCourseUpdated = (updated: CourseResponseDto) => {
     setCourseDetails(updated);
@@ -179,7 +201,7 @@ export default function TeacherCoursePage() {
         onClose={() => setIsCreateModalOpen(false)}
         courseId={courseId}
         assignmentId={null}
-        onAssignmentCreated={loadTeacherCourseData}
+        onAssignmentCreated={handleAssignmentCreated}
       />
     </>
   );

@@ -12,17 +12,23 @@ interface CreateAssignmentModalContainerProps {
 }
 
 /**
- * Container for the Create / Edit Assignment modal. Owning the hook here keeps the form state
- * local to the modal (as before), so typing in it doesn't re-render the whole course page.
+ * Container for the Create / Edit Assignment modal. The inner component mounts only while the
+ * modal is open, so every opening starts fresh. Owning the hook there also keeps typing in the
+ * form from re-rendering the whole course page.
  */
-export function CreateAssignmentModalContainer({
-  isOpen,
+export function CreateAssignmentModalContainer({ isOpen, ...props }: CreateAssignmentModalContainerProps) {
+  if (!isOpen) return null;
+
+  return <CreateAssignmentModalInner {...props} />;
+}
+
+function CreateAssignmentModalInner({
   onClose,
   courseId,
   assignmentId,
   onAssignmentCreated,
-}: CreateAssignmentModalContainerProps) {
-  const form = useAssignmentForm({ isOpen, onClose, courseId, assignmentId, onAssignmentCreated });
+}: Omit<CreateAssignmentModalContainerProps, 'isOpen'>) {
+  const form = useAssignmentForm({ onClose, courseId, assignmentId, onAssignmentCreated });
 
-  return <CreateAssignmentModal isOpen={isOpen} onClose={onClose} form={form} />;
+  return <CreateAssignmentModal isOpen onClose={onClose} form={form} />;
 }

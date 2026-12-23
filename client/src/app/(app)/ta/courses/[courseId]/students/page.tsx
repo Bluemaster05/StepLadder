@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { getCourseById, getCourseMembers } from '@/lib/api/courses.api';
 import {
@@ -9,6 +9,11 @@ import {
   toStudentMemberItem,
   type StudentMemberItem,
 } from '@/app/components/students';
+
+async function loadTaStudentsData(courseId: number): Promise<StudentMemberItem[]> {
+  const res = await getCourseMembers(courseId);
+  return res.success && res.data ? res.data.map(toStudentMemberItem) : [];
+}
 
 export default function TaCourseStudentsPage() {
   const params = useParams();
@@ -19,30 +24,29 @@ export default function TaCourseStudentsPage() {
   const [students, setStudents] = useState<StudentMemberItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const loadTaStudentsData = useCallback(async () => {
-    try {
-      const courseRes = await getCourseById(courseId);
-      if (courseRes.success && courseRes.data) {
-        setCourseTitle(courseRes.data.title);
-        setSequenceSubtitle(formatStudentsSequence(courseRes.data));
-      }
-
-      const membersRes = await getCourseMembers(courseId);
-      if (membersRes.success && membersRes.data) {
-        setStudents(membersRes.data.map(toStudentMemberItem));
-      } else {
-        setStudents([]);
-      }
-    } catch {
-      setStudents([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [courseId]);
-
   useEffect(() => {
-    loadTaStudentsData();
-  }, [loadTaStudentsData]);
+    let cancelled = false;
+    getCourseById(courseId)
+      .then((res) => {
+        if (cancelled || !res.success || !res.data) return;
+        setCourseTitle(res.data.title);
+        setSequenceSubtitle(formatStudentsSequence(res.data));
+      })
+      .catch(() => undefined);
+    loadTaStudentsData(courseId)
+      .then((loaded) => {
+        if (!cancelled) setStudents(loaded);
+      })
+      .catch(() => {
+        if (!cancelled) setStudents([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId]);
 
   return (
     <TeacherStudentsView

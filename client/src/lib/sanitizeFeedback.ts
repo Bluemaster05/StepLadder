@@ -21,7 +21,7 @@ export function sanitizeInlineFeedback(feedback: string): string | null {
     ...INLINE_FEEDBACK_CONFIG,
     RETURN_DOM_FRAGMENT: true,
   });
-  if (!fragment.querySelector('*') && DOMPurify.removed.every(isTextLikeTag)) {
+  if (fragment && !fragment.querySelector('*') && DOMPurify.removed.every(isTextLikeTag)) {
     return null;
   }
   return DOMPurify.sanitize(feedback, INLINE_FEEDBACK_CONFIG);

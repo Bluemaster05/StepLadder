@@ -9,12 +9,10 @@ import { User } from '../src/users/entities/user.entity';
 import { Role } from '../src/users/enums/role.enum';
 import { Course } from '../src/courses/entities/course.entity';
 import { Assignment } from '../src/assignments/entities/assignment.entity';
-import { Step } from '../src/steps/entities/step.entity';
 import { GradingType } from '../src/grading-type/entities/grading-type.entity';
 import { SubmissionType } from '../src/submission-type/entities/submission-type.entity';
 import { GradingTypeEnum } from '../src/grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../src/submission-type/enums/SubmissionType.enum';
-import { CourseMembership } from '../src/courses/entities/course-membership.entity';
 import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
 import { Semester } from '../src/courses/enums/semester.enum';
 import { GradingQueueService } from '../src/submissions/grading-queue.service';
@@ -99,7 +97,7 @@ describe('SubmissionsController (e2e)', () => {
     const textSubmissionType = em.create(SubmissionType, {
       type: SubmissionTypeEnum.PlainText,
     });
-    const richTextSubmissionType = em.create(SubmissionType, {
+    em.create(SubmissionType, {
       type: SubmissionTypeEnum.RichText,
     });
     const noneSubmissionType = em.create(SubmissionType, {

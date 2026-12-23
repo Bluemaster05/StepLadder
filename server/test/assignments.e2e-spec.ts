@@ -25,13 +25,6 @@ describe('AssignmentsController (e2e)', () => {
   const teacherEmail = `teacher.e2e.${Date.now()}@test.local`;
   const teacherPassword = 'e2ePassword123';
 
-  const asCookieArray = (value: unknown): string[] => {
-    if (Array.isArray(value)) {
-      return value as string[];
-    }
-    return [];
-  };
-
   const getCsrfToken = async (agent: ReturnType<typeof request.agent>) => {
     const csrfRes = await agent.get('/api/auth/csrf-token').expect(200);
     expect(csrfRes.body.token).toEqual(expect.any(String));

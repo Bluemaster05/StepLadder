@@ -169,6 +169,9 @@ jobs:
       - name: Types
         if: ${{ !cancelled() }}
         run: yarn typecheck
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: yarn test:run
       - name: Build
         if: ${{ !cancelled() }}
         env:

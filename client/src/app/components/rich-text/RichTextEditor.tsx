@@ -208,7 +208,10 @@ export function RichTextEditor({
     },
   });
 
-  editorRef.current = editor;
+  // Lets the paste and drop handlers, which are created before the editor, reach it
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   // Sync editable property if changed
   useEffect(() => {

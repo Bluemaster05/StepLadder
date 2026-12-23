@@ -150,12 +150,10 @@ describe('AuthService', () => {
   });
 
   describe('generateAccessToken / login', () => {
-    it('signs a payload with sub, email and role', async () => {
+    it('signs a payload with sub, email and role', () => {
       mockJwtService.sign.mockReturnValue('signed.jwt');
 
-      await expect(service.generateAccessToken(user)).resolves.toBe(
-        'signed.jwt',
-      );
+      expect(service.generateAccessToken(user)).toBe('signed.jwt');
       expect(mockJwtService.sign).toHaveBeenCalledWith({
         sub: 5,
         email: 'teacher@example.com',
@@ -163,9 +161,9 @@ describe('AuthService', () => {
       });
     });
 
-    it('login returns an access token for the user', async () => {
+    it('login returns an access token for the user', () => {
       mockJwtService.sign.mockReturnValue('login.jwt');
-      await expect(service.login(user)).resolves.toBe('login.jwt');
+      expect(service.login(user)).toBe('login.jwt');
       expect(mockJwtService.sign).toHaveBeenCalledWith(
         expect.objectContaining({ sub: 5 }),
       );

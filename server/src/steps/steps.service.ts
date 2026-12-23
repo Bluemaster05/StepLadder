@@ -17,6 +17,8 @@ import { Step } from './entities/step.entity';
 import { User } from '../users/entities/user.entity';
 import { GradingTypeService } from '../grading-type/grading-type.service';
 import { SubmissionTypeService } from '../submission-type/submission-type.service';
+import { GradingType } from '../grading-type/entities/grading-type.entity';
+import { SubmissionType } from '../submission-type/entities/submission-type.entity';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import { StepsGradingStorageService } from './steps-grading-storage.service';
@@ -169,7 +171,7 @@ export class StepsService {
       user,
     );
 
-    let gradingType;
+    let gradingType: GradingType;
     if (createStepDto.grading_type_id) {
       gradingType = await this.gradingTypesService.findOne(
         createStepDto.grading_type_id,
@@ -182,7 +184,7 @@ export class StepsService {
         allGradingTypes[0];
     }
 
-    let submissionType;
+    let submissionType: SubmissionType;
     if (createStepDto.submission_type_id) {
       submissionType = await this.submissionTypesService.findOne(
         createStepDto.submission_type_id,
