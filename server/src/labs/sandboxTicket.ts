@@ -25,6 +25,15 @@ export function sandboxAddress() {
   };
 }
 
+/**
+ * Where the sandbox's internal server listens. The same address the API uses, unless they
+ * run in separate containers: there the API calls it by name and it listens on 0.0.0.0.
+ */
+export function sandboxBindAddress() {
+  const { host, port } = sandboxAddress();
+  return { host: process.env.SANDBOX_BIND_HOST || host, port };
+}
+
 function key(): Buffer {
   const own = process.env.SANDBOX_SECRET;
   if (own) return Buffer.from(own);

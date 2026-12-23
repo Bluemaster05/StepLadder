@@ -29,6 +29,13 @@ describe('redisConnection', () => {
       expect(getRedisConnection().port).toBe(6379);
     });
 
+    it('sends a password only when one is set', () => {
+      vi.stubEnv('REDIS_PASSWORD', '');
+      expect(getRedisConnection().password).toBeUndefined();
+      vi.stubEnv('REDIS_PASSWORD', 'secret');
+      expect(getRedisConnection().password).toBe('secret');
+    });
+
     it('backs off 50ms per retry, capped at 2s', () => {
       const { retryStrategy } = getRedisConnection();
       expect(retryStrategy).toBeTypeOf('function');
