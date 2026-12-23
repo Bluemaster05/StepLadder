@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { AssignmentHeader } from '../assignment/AssignmentHeader';
 import type { ArchivedCourseItem } from './types';
+import pageWidth from '@/app/components/page-width/page-width.module.css';
 import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import styles from './ArchivedCourses.module.css';
 
@@ -18,7 +19,7 @@ export interface ArchivedCoursesViewProps {
 
 export function ArchivedCoursesView({ courses, loading, error, busyCourseId, onUnarchive }: ArchivedCoursesViewProps) {
   return (
-    <div className={`${assignmentStyles.page} ${styles.page}`}>
+    <div className={`${assignmentStyles.page} ${styles.page} ${pageWidth.narrow}`}>
       <div className={assignmentStyles.mainColumn}>
         <AssignmentHeader
           courseLabel="My courses"

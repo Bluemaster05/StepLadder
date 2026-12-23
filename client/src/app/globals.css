@@ -109,6 +109,12 @@
   color-scheme: dark;
 }
 
+/* Page widths. Page frames use --page-standard unless page-width.module.css picks another. */
+:root {
+  --page-narrow: 960px;     /* settings and other single-column pages */
+  --page-standard: 1760px;  /* dashboards, courses, assignments, lists */
+}
+
 * {
   box-sizing: border-box;
   padding: 0;

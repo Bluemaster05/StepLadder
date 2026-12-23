@@ -1,7 +1,6 @@
 /* One column: this page has no rail */
 .page {
   grid-template-columns: minmax(0, 1fr);
-  max-width: 960px;
 }
 
 .list {

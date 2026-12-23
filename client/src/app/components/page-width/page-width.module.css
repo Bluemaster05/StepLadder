@@ -1,0 +1,10 @@
+/* Added next to a page frame class (.page or .container) to pick a width other than
+   --page-standard. Sets a variable, not max-width, so stylesheet order doesn't matter. */
+.narrow {
+  --page-width: var(--page-narrow);
+}
+
+/* The grader, logs and run tables: more room shows more columns or a wider work area */
+.full {
+  --page-width: none;
+}
