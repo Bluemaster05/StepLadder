@@ -78,6 +78,10 @@ Pull requests must pass the checks in [docs/CI.md](docs/CI.md), which also shows
 
 ## Production
 
+The simplest way is Docker: one command to install, one to update. See [docs/Deployment.md](docs/Deployment.md).
+
+### Without Docker
+
 Serve the client and API from one origin (e.g. nginx proxying `/api` to the API on `:4000` and everything else to Next.js on `:3000`) so the `SameSite=strict` cookies are sent.
 
 1. In `server/.env`, set `NODE_ENV=production`, `CORS_ORIGIN` to the site's origin, and `STORAGE_DIR` to an absolute path.

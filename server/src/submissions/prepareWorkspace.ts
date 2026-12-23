@@ -1,16 +1,16 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import * as os from 'os';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import {
   getGradingFilesDir,
+  getJobTempDir,
   getSubmissionsDir,
 } from '../common/functions/storagePaths';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import { originalSubmissionFileName } from './submissionFiles';
 
 export function getJobDir(submissionId: number) {
-  return path.join(os.tmpdir(), `submission-${submissionId}`);
+  return path.join(getJobTempDir(), `submission-${submissionId}`);
 }
 
 /** Where the grader works inside the container: a size-capped in-memory folder. */

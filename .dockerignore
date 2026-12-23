@@ -1,0 +1,23 @@
+# Both images build from the repo root. Everything is left out unless listed here, so
+# secrets (.env), uploads and new folders can't end up in an image by accident.
+*
+!VERSION
+!server/package.json
+!server/yarn.lock
+!server/.yarnrc.yml
+!server/nest-cli.json
+!server/tsconfig.json
+!server/tsconfig.build.json
+!server/src
+!server/agent-docs
+!client/package.json
+!client/yarn.lock
+!client/.yarnrc.yml
+!client/next.config.ts
+!client/tsconfig.json
+!client/public
+!client/src
+!client/scripts
+**/.env*
+**/node_modules
+**/*.spec.ts

@@ -1,0 +1,7 @@
+# These run on Linux, so they keep Unix line endings in a Windows checkout too
+*.sh text eol=lf
+Dockerfile text eol=lf
+Caddyfile text eol=lf
+deploy/** text eol=lf
+# Compared byte for byte in tests
+server/src/**/__fixtures__/** -text

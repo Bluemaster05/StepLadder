@@ -2,6 +2,7 @@ import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { getJobTempDir } from '../common/functions/storagePaths';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import {
   CONTAINER_GRADER_ZIP,
@@ -18,8 +19,8 @@ import {
 import { exists, listTree, makeConfig } from '../test-utils/zipFixtures';
 
 describe('workspace paths', () => {
-  it('puts each job in its own temp folder', () => {
-    expect(getJobDir(42)).toBe(path.join(os.tmpdir(), 'submission-42'));
+  it('puts each job in its own folder under storage', () => {
+    expect(getJobDir(42)).toBe(path.join(getJobTempDir(), 'submission-42'));
   });
 
   it.each([

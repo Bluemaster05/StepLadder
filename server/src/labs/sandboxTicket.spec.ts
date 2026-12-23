@@ -1,4 +1,34 @@
-import { signTicket, TICKET_TTL_MS, verifyTicket } from './sandboxTicket';
+import {
+  sandboxAddress,
+  sandboxBindAddress,
+  signTicket,
+  TICKET_TTL_MS,
+  verifyTicket,
+} from './sandboxTicket';
+
+describe('sandbox addresses', () => {
+  beforeEach(() => {
+    vi.stubEnv('SANDBOX_HOST', '');
+    vi.stubEnv('SANDBOX_BIND_HOST', '');
+    vi.stubEnv('SANDBOX_PORT', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('listens on localhost by default', () => {
+    expect(sandboxBindAddress()).toEqual({ host: '127.0.0.1', port: 4300 });
+  });
+
+  it('listens where the API connects unless told otherwise', () => {
+    vi.stubEnv('SANDBOX_HOST', '10.0.0.5');
+    expect(sandboxBindAddress().host).toBe('10.0.0.5');
+    vi.stubEnv('SANDBOX_BIND_HOST', '0.0.0.0');
+    expect(sandboxBindAddress().host).toBe('0.0.0.0');
+    expect(sandboxAddress().host).toBe('10.0.0.5');
+  });
+});
 
 describe('sandbox tickets', () => {
   const now = 1_800_000_000_000;
