@@ -25,7 +25,8 @@ MCP tools: `get_grading_guide`, `list_labs`, `get_lab`, `create_lab`, `update_la
 `read_checkpoint_file`, `diff_checkpoints`, `start_shell`, `get_shell`, `shell_exec`,
 `change_stage`, `reset_shell`, `get_shell_build_logs`, `end_shell`. The guides are also MCP
 resources (`stepladder://docs/<name>`) and plain URLs (`/api/agent-docs/<name>.md`,
-`/api/agent-docs/llms.txt`).
+`/api/agent-docs/llms.txt`). The client also has the index at `/llms.txt`, written on each
+build by `client/scripts/generate-llms-txt.mjs`.
 
 Environment (all optional):
 
@@ -33,6 +34,7 @@ Environment (all optional):
 | --- | --- | --- |
 | `PUBLIC_API_URL` | The MCP URL shown to teachers and in the kit; upload link URLs | `http://localhost:$PORT`; upload links use the request's host |
 | `PUBLIC_APP_URL` | Lab links handed to agents | first `CORS_ORIGIN` |
+| `SITE_URL` (client build) | Links in `/llms.txt`; required when `NEXT_PUBLIC_API_URL` is empty | `NEXT_PUBLIC_API_URL` |
 | `AGENT_DOCS_DIR` | Where the guides are read from | `agent-docs` (relative to the working directory) |
 
 ### Watching the agent (added after the first build)
