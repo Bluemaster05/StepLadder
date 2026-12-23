@@ -3602,9 +3602,9 @@ helmet@^8.1.0:
   integrity sha512-Qgpiaws3Sm30Av8Eah6sjMCZZwjlBu+E68rhpCWBshY1lb09HtLwj5GviX0OyQIn+ulUS0iX0AxN5n3tLZzz1w==
 
 hono@^4.11.4:
-  version "4.13.22"
-  resolved "https://registry.yarnpkg.com/hono/-/hono-4.13.22.tgz#88470124cd429a6ae1a15769cd4c6442fefde491"
-  integrity sha512-wncKd5/40Pj8grx0RZ2fgNIicFEmVFwIHT5UFLTnphR8I6AQWFf9c2JoM6ZJ9g8y4pMzg3sNlCVNe0m2Yclg0Q==
+  version "4.13.27"
+  resolved "https://registry.yarnpkg.com/hono/-/hono-4.13.27.tgz#b6d5303ab741a9dcef54d2886676d4115e03b95d"
+  integrity sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==
 
 html-encoding-sniffer@^7.0.0:
   version "7.0.0"
