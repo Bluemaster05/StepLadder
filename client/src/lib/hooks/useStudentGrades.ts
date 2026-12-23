@@ -143,17 +143,6 @@ export function useStudentGrades(courseId: number, studentId: number) {
     setAssignments(loaded.assignments);
   }, []);
 
-  const reload = useCallback(async () => {
-    setLoading(true);
-    try {
-      applyLoaded(await loadStudentGrades(courseId, studentId));
-    } catch {
-      setAssignments([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [courseId, studentId, applyLoaded]);
-
   useEffect(() => {
     let cancelled = false;
     loadStudentGrades(courseId, studentId)
@@ -206,6 +195,5 @@ export function useStudentGrades(courseId: number, studentId: number) {
     expandedStepIds,
     onToggleAssignment: handleToggleAssignment,
     onToggleStep: handleToggleStep,
-    reload,
   };
 }

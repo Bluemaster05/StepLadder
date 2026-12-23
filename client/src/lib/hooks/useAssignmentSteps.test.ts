@@ -67,6 +67,73 @@ describe('useAssignmentSteps', () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it('keeps the newest of two reloads when the older one answers first', async () => {
+    const { result } = renderHook(() => useAssignmentSteps(1));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const older = deferred<Awaited<ReturnType<typeof getSteps>>>();
+    const newer = deferred<Awaited<ReturnType<typeof getSteps>>>();
+    vi.mocked(getSteps).mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    let reloads: Promise<void>[] = [];
+    act(() => {
+      reloads = [result.current.reload(), result.current.reload()];
+    });
+    await act(async () => {
+      older.resolve(ok<StepResponseDto[]>([step(30, 1)]));
+      await reloads[0];
+    });
+    // Still waiting on the newer one
+    expect(result.current.loading).toBe(true);
+    expect(result.current.steps).toHaveLength(3);
+    await act(async () => {
+      newer.resolve(ok<StepResponseDto[]>([step(40, 1)]));
+      await reloads[1];
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.steps.map((s) => s.id)).toEqual([40]);
+  });
+
+  it('ignores a slow reload once a newer one is in', async () => {
+    const { result } = renderHook(() => useAssignmentSteps(1));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const slow = deferred<Awaited<ReturnType<typeof getSteps>>>();
+    vi.mocked(getSteps).mockReturnValueOnce(slow.promise);
+    let late: Promise<void> = Promise.resolve();
+    act(() => {
+      late = result.current.reload();
+    });
+    vi.mocked(getSteps).mockResolvedValue(ok([step(40, 1)]));
+    await act(() => result.current.reload());
+    await act(async () => {
+      slow.resolve(ok<StepResponseDto[]>([step(30, 1)]));
+      await late;
+    });
+    expect(result.current.steps.map((s) => s.id)).toEqual([40]);
+  });
+
+  it('ignores a slow reload of an assignment that is no longer shown', async () => {
+    const { result, rerender } = renderHook(({ id }) => useAssignmentSteps(id), {
+      initialProps: { id: 1 },
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const slow = deferred<Awaited<ReturnType<typeof getSteps>>>();
+    vi.mocked(getSteps).mockReturnValueOnce(slow.promise);
+    let late: Promise<void> = Promise.resolve();
+    act(() => {
+      late = result.current.reload();
+    });
+    rerender({ id: 2 });
+    await waitFor(() => expect(result.current.assignment?.id).toBe(2));
+    await act(async () => {
+      slow.resolve(ok<StepResponseDto[]>([step(30, 1)]));
+      await late;
+    });
+    expect(result.current.assignment?.id).toBe(2);
+    expect(result.current.steps).toHaveLength(3);
+  });
+
   it('works without step progress', async () => {
     vi.mocked(getStepProgress).mockRejectedValue(new Error('403'));
     const { result } = renderHook(() => useAssignmentSteps(1));

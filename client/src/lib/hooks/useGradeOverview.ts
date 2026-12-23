@@ -78,17 +78,6 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
     setStudents(loaded.students);
   }, []);
 
-  const reload = useCallback(async () => {
-    setLoading(true);
-    try {
-      applyLoaded(await loadGradeOverview(courseId, assignmentId));
-    } catch {
-      setStudents([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [courseId, assignmentId, applyLoaded]);
-
   useEffect(() => {
     let cancelled = false;
     loadGradeOverview(courseId, assignmentId)
@@ -249,7 +238,6 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
     setSearchQuery,
     onToggleStudent: handleToggleStudent,
     onToggleStep: handleToggleStep,
-    reload,
   };
 }
 

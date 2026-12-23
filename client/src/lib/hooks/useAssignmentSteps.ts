@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { getAssignmentById, AssignmentResponseDto } from '@/lib/api/assignments.api';
 import { getSteps, getStepProgress, StepProgressInfoDto } from '@/lib/api/steps.api';
 import {
@@ -54,6 +54,9 @@ export function useAssignmentSteps(assignmentId: number) {
   // Expanded steps tracking
   const [expandedStepIds, setExpandedStepIds] = useState<Set<number>>(new Set());
 
+  // Counts loads, so only the newest one may change what is on screen
+  const latestLoad = useRef(0);
+
   const applyLoaded = useCallback((loaded: LoadedAssignmentSteps) => {
     if (loaded.assignment) setAssignment(loaded.assignment);
     if (!loaded.steps) return;
@@ -67,33 +70,32 @@ export function useAssignmentSteps(assignmentId: number) {
     }
   }, []);
 
-  const reload = useCallback(async () => {
-    setLoading(true);
-    try {
-      applyLoaded(await loadAssignmentSteps(assignmentId));
-    } catch (err: unknown) {
-      console.error('Failed to load assignment steps:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [assignmentId, applyLoaded]);
-
-  useEffect(() => {
-    let cancelled = false;
-    loadAssignmentSteps(assignmentId)
+  const load = useCallback(() => {
+    const thisLoad = ++latestLoad.current;
+    const isLatest = () => latestLoad.current === thisLoad;
+    return loadAssignmentSteps(assignmentId)
       .then((loaded) => {
-        if (!cancelled) applyLoaded(loaded);
+        if (isLatest()) applyLoaded(loaded);
       })
       .catch((err: unknown) => {
-        if (!cancelled) console.error('Failed to load assignment steps:', err);
+        if (isLatest()) console.error('Failed to load assignment steps:', err);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (isLatest()) setLoading(false);
       });
-    return () => {
-      cancelled = true;
-    };
   }, [assignmentId, applyLoaded]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    return load();
+  }, [load]);
+
+  useEffect(() => {
+    void load();
+    return () => {
+      latestLoad.current += 1;
+    };
+  }, [load]);
 
   /**
    * Expand or collapse a step. Locked steps can't be toggled for students (unless allowLocked is true or in edit mode).
