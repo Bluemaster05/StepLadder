@@ -77,7 +77,7 @@ class FakeDocker {
 
   async buildImage(
     source: { context: string; src: string[] },
-    options: { t: string; nocache: boolean },
+    options: { t: string; nocache: boolean; abortSignal?: AbortSignal },
   ) {
     if (this.buildFailure) throw this.buildFailure;
     this.built.push({
@@ -304,10 +304,18 @@ describe('Grader image builds (e2e)', () => {
 
     it('stops a build that runs past the time limit', async () => {
       await setLimits({ maxBuildSeconds: 0 });
-      docker.buildImage = () =>
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('aborted')), 50),
-        );
+      let stopped = false;
+      docker.buildImage = (_source, { abortSignal }) =>
+        new Promise((_, reject) => {
+          const stop = () => {
+            stopped = true;
+            reject(new Error('aborted'));
+          };
+          if (abortSignal?.aborted) stop();
+          else abortSignal?.addEventListener('abort', stop);
+          // Never told to stop: end anyway, so only this test fails
+          setTimeout(() => reject(new Error('still building')), 2000).unref();
+        });
       try {
         await expect(
           builder.imageForRun(em, setup(), 'grader.zip'),
@@ -315,6 +323,7 @@ describe('Grader image builds (e2e)', () => {
       } finally {
         await setLimits({ maxBuildSeconds: 600 });
       }
+      expect(stopped).toBe(true);
       expect(await row()).toMatchObject({
         retryable: false,
         error: expect.stringContaining('took longer than 0 seconds'),

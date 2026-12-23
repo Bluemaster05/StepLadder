@@ -1,4 +1,6 @@
 import { promises as fs } from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { Server } from 'net';
 import { gzipSync } from 'zlib';
 import { pack } from 'tar-stream';
@@ -48,6 +50,7 @@ const tarGz = async (files: Record<string, string>) => {
 // runs here: the tests write what those would to the database and to disk.
 describe('Agent tools (e2e)', () => {
   let t: TestApp;
+  let root: string;
   let client: Client;
   let labId: number;
   let sampleId: number;
@@ -90,6 +93,8 @@ describe('Agent tools (e2e)', () => {
   };
 
   beforeAll(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'agent-tools-e2e-'));
+    vi.stubEnv('STORAGE_DIR', root);
     t = await createTestApp();
     await t.app.listen(0, '127.0.0.1');
     const server: unknown = t.app.getHttpServer();
@@ -143,10 +148,18 @@ describe('Agent tools (e2e)', () => {
     ).sampleId;
   });
 
+  // Undoes what a test stubbed, even one that failed, but keeps the storage folder
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.stubEnv('STORAGE_DIR', root);
+  });
+
   afterAll(async () => {
     await client.close();
     vi.restoreAllMocks();
     await t.close();
+    vi.unstubAllEnvs();
+    await fs.rm(root, { recursive: true, force: true });
   });
 
   describe('guides and settings', () => {
@@ -194,7 +207,6 @@ describe('Agent tools (e2e)', () => {
       vi.stubEnv('PUBLIC_APP_URL', undefined);
       vi.stubEnv('CORS_ORIGIN', 'https://a.example.edu,https://b.example.edu');
       expect(appUrl()).toBe('https://a.example.edu');
-      vi.unstubAllEnvs();
     });
   });
 

@@ -43,6 +43,12 @@ const LAYERS: LayerImages = {
   runImage: { tag: 'grader:1', graderBaked: true },
 };
 
+const exists = (file: string) =>
+  fs.access(file).then(
+    () => true,
+    () => false,
+  );
+
 /** A container that only remembers what was asked of it. */
 class FakeContainer {
   static count = 0;
@@ -95,6 +101,7 @@ vi.mock('../src/submissions/runGrader', async (importOriginal) => ({
 // The sandbox process's side of a playground shell, on the real database with fake containers
 describe('SessionManager (e2e)', () => {
   let t: TestApp;
+  let root: string;
   let manager: SessionManager;
   let layerImages: Mock<() => Promise<LayerImages>>;
   let containers: FakeContainer[];
@@ -138,6 +145,8 @@ describe('SessionManager (e2e)', () => {
   };
 
   beforeAll(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'session-e2e-'));
+    vi.stubEnv('STORAGE_DIR', root);
     t = await createTestApp();
     owner = await seedUser(fork(), Role.TEACHER, 'session.owner');
     const teacher = await loginAs(t.app, owner.email);
@@ -190,6 +199,8 @@ describe('SessionManager (e2e)', () => {
   afterAll(async () => {
     await closeLiveOutput();
     await t.close();
+    vi.unstubAllEnvs();
+    await fs.rm(root, { recursive: true, force: true });
   });
 
   describe('starting', () => {
@@ -236,7 +247,10 @@ describe('SessionManager (e2e)', () => {
 
     it('drops a session ended while its images were building', async () => {
       const id = await create();
+      const graderCopy = path.join(os.tmpdir(), `lab-session-${id}-grader.zip`);
+      let copied = false;
       layerImages.mockImplementation(async () => {
+        copied = await exists(graderCopy);
         await fork().nativeUpdate(
           SandboxSession,
           { id },
@@ -245,11 +259,13 @@ describe('SessionManager (e2e)', () => {
         return LAYERS;
       });
       manager.start(id);
-      await vi.waitFor(() => expect(layerImages).toHaveBeenCalled());
-      await vi.waitFor(async () =>
-        expect(manager.exec(id, 'ls', 5)).rejects.toThrow('not running'),
-      );
+      // Its files go once it has seen that the session ended
+      await vi.waitFor(async () => {
+        expect(copied).toBe(true);
+        expect(await exists(graderCopy)).toBe(false);
+      }, 5000);
       expect(h.start).not.toHaveBeenCalled();
+      await expect(manager.exec(id, 'ls', 5)).rejects.toThrow('not running');
     });
 
     it('closes sessions a restart lost', async () => {
