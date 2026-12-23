@@ -74,7 +74,7 @@ jobs:
       - name: Back up
         run: |
           sudo ./backup.sh
-          sudo ls -l /srv/stepladder/backups/*
+          sudo sh -c 'ls -l /srv/stepladder/backups/*/database.dump /srv/stepladder/backups/*/storage.tar.gz'
 
       - name: Logs
         if: ${{ failure() }}
