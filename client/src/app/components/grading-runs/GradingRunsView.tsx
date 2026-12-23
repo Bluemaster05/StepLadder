@@ -25,7 +25,6 @@ import {
   type RunFilterOptions,
   type RunTimeRange,
 } from './types';
-import pageWidth from '@/app/components/page-width/page-width.module.css';
 import styles from './grading-runs.module.css';
 
 const SEARCH_DEBOUNCE_MS = 400;
@@ -164,7 +163,7 @@ export function GradingRunsView({
   ];
 
   return (
-    <div className={`${styles.container} ${pageWidth.full}`}>
+    <div className={styles.container}>
       {backLink && (
         <Link href={backLink.href} className={styles.backLink}>
           <span aria-hidden="true">←</span> {backLink.label}

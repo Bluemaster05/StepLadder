@@ -2,7 +2,6 @@
 
 import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
-import pageWidth from '@/app/components/page-width/page-width.module.css';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import {
   RUN_RANGE_LABELS,
@@ -444,7 +443,7 @@ export function AdminLogsView({
   ];
 
   return (
-    <div className={`${runStyles.container} ${pageWidth.full}`}>
+    <div className={runStyles.container}>
       <div className={runStyles.titleWrapper}>
         <div className={runStyles.titleRow}>
           <h1 className={runStyles.title}>Logs</h1>

@@ -4,7 +4,7 @@
   --page-width: var(--page-narrow);
 }
 
-/* The grader, logs and run tables: more room shows more columns or a wider work area */
+/* The grader: a work area with a queue, the submission and the grading panel side by side */
 .full {
   --page-width: none;
 }
