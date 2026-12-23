@@ -12,7 +12,6 @@ import {
 } from '@/app/components/course/types';
 
 interface UseAssignmentFormOptions {
-  isOpen: boolean;
   onClose: () => void;
   courseId: number;
   assignmentId?: number | null;
@@ -21,9 +20,9 @@ interface UseAssignmentFormOptions {
 
 /**
  * Form state, edit-mode loading and create/update submit for the Create / Edit Assignment modal.
+ * Call it from a component that mounts when the modal opens, so each opening starts fresh.
  */
 export function useAssignmentForm({
-  isOpen,
   onClose,
   courseId,
   assignmentId,
@@ -36,45 +35,33 @@ export function useAssignmentForm({
   const [visableToStudents, setVisableToStudents] = useState(false);
   const [isSequential, setIsSequential] = useState(false);
 
-  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(isEditMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Load existing assignment data if in edit mode, or reset if in create mode
+  // Edit mode: fill the form in from the saved assignment
   useEffect(() => {
-    if (!isOpen) return;
+    if (!assignmentId) return;
 
-    setErrorMessage(null);
-    setIsSubmitting(false);
-
-    if (assignmentId) {
-      setIsLoadingDetails(true);
-      async function loadAssignmentForEdit() {
-        try {
-          const assignRes = await getAssignmentById(assignmentId as number);
-
-          if (assignRes.success && assignRes.data) {
-            setTitle(assignRes.data.title || '');
-            setDueDate(toDatetimeLocalString(assignRes.data.due_date));
-            setVisableToStudents(assignRes.data.visableToStudents ?? false);
-            setIsSequential(assignRes.data.stepProgressionMode === 'SEQUENTIAL');
-          }
-        } catch {
-          setErrorMessage('Failed to load assignment details for editing.');
-        } finally {
-          setIsLoadingDetails(false);
-        }
-      }
-      loadAssignmentForEdit();
-    } else {
-      // Create mode: reset form
-      setTitle('');
-      setDueDate('');
-      setVisableToStudents(false);
-      setIsSequential(false);
-      setIsLoadingDetails(false);
-    }
-  }, [isOpen, assignmentId]);
+    let cancelled = false;
+    getAssignmentById(assignmentId)
+      .then((res) => {
+        if (cancelled || !res.success || !res.data) return;
+        setTitle(res.data.title || '');
+        setDueDate(toDatetimeLocalString(res.data.due_date));
+        setVisableToStudents(res.data.visableToStudents ?? false);
+        setIsSequential(res.data.stepProgressionMode === 'SEQUENTIAL');
+      })
+      .catch(() => {
+        if (!cancelled) setErrorMessage('Failed to load assignment details for editing.');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingDetails(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [assignmentId]);
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();

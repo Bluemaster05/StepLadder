@@ -45,23 +45,6 @@ export function NumberSpinner({
     value !== null && value !== undefined ? String(value) : ''
   );
 
-  // Synchronize when external value changes
-  useEffect(() => {
-    if (value !== null && value !== undefined) {
-      if (max !== undefined && value > max) {
-        onChange(max);
-        setTextValue(String(max));
-      } else if (min !== undefined && value < min) {
-        onChange(min);
-        setTextValue(String(min));
-      } else {
-        setTextValue(String(value));
-      }
-    } else {
-      setTextValue('');
-    }
-  }, [value, min, max, onChange]);
-
   const holdTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const holdIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -89,6 +72,20 @@ export function NumberSpinner({
     },
     [min, max]
   );
+
+  // Show the new value when it changes. Done while rendering, so the old text never appears
+  const [syncedValue, setSyncedValue] = useState(value);
+  if (!Object.is(value, syncedValue)) {
+    setSyncedValue(value);
+    setTextValue(value !== null && value !== undefined ? String(clampValue(value)) : '');
+  }
+
+  // Correct a value outside the limits, including when the limits themselves change
+  useEffect(() => {
+    if (value === null || value === undefined) return;
+    const clamped = clampValue(value);
+    if (!Object.is(clamped, value)) onChange(clamped);
+  }, [value, clampValue, onChange]);
 
   const applyDelta = useCallback(
     (delta: number) => {

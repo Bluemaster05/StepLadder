@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
 import styles from './html-viewer.module.css';
 
 export interface HtmlViewerProps {
@@ -23,13 +23,15 @@ export function HtmlViewer({
   fallbackText = 'No HTML document provided.',
 }: HtmlViewerProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [calculatedHeight, setCalculatedHeight] = useState<number | null>(null);
+  // Kept with the page it was measured from, so a new page doesn't use the old one's height
+  const [measured, setMeasured] = useState<{ html: string; height: number } | null>(null);
+  const calculatedHeight = measured && measured.html === html ? measured.height : null;
 
   const parsedMinHeight = typeof minHeight === 'number' ? `${minHeight}px` : minHeight;
   const parsedMaxHeight = typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight;
 
   const handleIframeLoad = () => {
-    if (iframeRef.current && iframeRef.current.contentWindow) {
+    if (html && iframeRef.current && iframeRef.current.contentWindow) {
       try {
         const doc = iframeRef.current.contentWindow.document;
         if (doc && doc.body) {
@@ -38,7 +40,7 @@ export function HtmlViewer({
             doc.documentElement.scrollHeight
           );
           if (contentHeight > 50) {
-            setCalculatedHeight(contentHeight + 24);
+            setMeasured({ html, height: contentHeight + 24 });
           }
         }
       } catch {
@@ -46,10 +48,6 @@ export function HtmlViewer({
       }
     }
   };
-
-  useEffect(() => {
-    setCalculatedHeight(null);
-  }, [html]);
 
   if (!html || !html.trim()) {
     return (

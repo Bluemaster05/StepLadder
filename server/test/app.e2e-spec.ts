@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import cookieParser from 'cookie-parser';
 import { MikroORM } from '@mikro-orm/core';
+import { csrf } from './helpers/auth';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -12,13 +13,6 @@ describe('AppController (e2e)', () => {
   let agent: ReturnType<typeof request.agent>;
   const email = `student.e2e.${Date.now()}@test.local`;
   const password = 'e2ePassword123';
-
-  const asCookieArray = (value: unknown): string[] => {
-    if (Array.isArray(value)) {
-      return value as string[];
-    }
-    return [];
-  };
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -54,7 +48,16 @@ describe('AppController (e2e)', () => {
     await app.close();
   });
 
-  it('/api GET should return 200', async () => {
-    await agent.post('/api').expect(404);
+  it('answers GET /api', async () => {
+    await agent.get('/api').expect(200);
+  });
+
+  it('404s for a route that does not exist', async () => {
+    const token = await csrf(agent);
+    await agent.post('/api').set('X-CSRF-Token', token).expect(404);
+  });
+
+  it('checks for a CSRF token on the bare prefix too', async () => {
+    await agent.post('/api').expect(403);
   });
 });

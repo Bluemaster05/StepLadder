@@ -445,6 +445,7 @@ describe('GradingRunsService', () => {
 
     it('still answers when Redis is unreachable, with workers unknown', async () => {
       const err = new Error('ECONNREFUSED');
+      const logError = vi.spyOn(Logger.prototype, 'error');
       getWorkers.mockRejectedValue(err);
       const result = await service.health(teacher, {});
       expect(result).toMatchObject({
@@ -453,7 +454,7 @@ describe('GradingRunsService', () => {
         running: 0,
         oldestQueuedAt: null,
       });
-      expect(Logger.prototype.error).toHaveBeenCalledWith(
+      expect(logError).toHaveBeenCalledWith(
         'Could not read grading workers from Redis',
         err.stack,
       );

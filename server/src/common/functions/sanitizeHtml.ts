@@ -71,7 +71,11 @@ export function sanitizeFeedbackHtml(feedback: string): string {
     ...FEEDBACK_CONFIG,
     RETURN_DOM_FRAGMENT: true,
   });
-  if (!fragment.querySelector('*') && purifier.removed.every(isTextLikeTag)) {
+  if (
+    fragment &&
+    !fragment.querySelector('*') &&
+    purifier.removed.every(isTextLikeTag)
+  ) {
     return feedback;
   }
   return purifier.sanitize(feedback, FEEDBACK_CONFIG);

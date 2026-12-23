@@ -31,7 +31,7 @@ export class AuthService {
     throw new UnauthorizedException('Invalid credentials');
   }
 
-  async generateAccessToken(user: User) {
+  generateAccessToken(user: User) {
     const payload = {
       sub: user.id,
       email: user.email,
@@ -40,7 +40,7 @@ export class AuthService {
     return this.jwtService.sign(payload);
   }
 
-  async login(user: User) {
+  login(user: User) {
     return this.generateAccessToken(user);
   }
 
@@ -51,7 +51,7 @@ export class AuthService {
   async refresh(refreshToken: string) {
     const { user, newRefreshToken } =
       await this.refreshTokensService.rotateRefreshToken(refreshToken);
-    const accessToken = await this.generateAccessToken(user);
+    const accessToken = this.generateAccessToken(user);
     return {
       accessToken,
       refreshToken: newRefreshToken,

@@ -326,15 +326,21 @@ class FakeEntityManager {
   runs: GradingRun[] = [];
 
   fork = vi.fn(() => this);
-  flush = vi.fn(async () => {});
+  flush = vi.fn(() => Promise.resolve());
 
-  find = vi.fn(async (entity: unknown, where: Where) => {
-    if (entity !== Submission) return [];
+  find = vi.fn((entity: unknown, where: Where) => {
+    if (entity !== Submission) return Promise.resolve([]);
     const statuses = statusFilter(where) ?? [];
-    return this.submissions.filter((s) => statuses.includes(s.status));
+    return Promise.resolve(
+      this.submissions.filter((s) => statuses.includes(s.status)),
+    );
   });
 
-  findOne = vi.fn(async (entity: unknown, where: Where) => {
+  findOne = vi.fn((entity: unknown, where: Where) =>
+    Promise.resolve(this.match(entity, where)),
+  );
+
+  private match(entity: unknown, where: Where) {
     const statuses = statusFilter(where);
     if (entity === Submission) {
       return (
@@ -357,7 +363,7 @@ class FakeEntityManager {
       return matching[0] ?? null;
     }
     return null;
-  });
+  }
 
   // Only what closeSkippedRun needs: runs by id, optionally with one exact status
   nativeUpdate = vi.fn(
@@ -467,8 +473,10 @@ describe('GradingWorker', () => {
     vi.clearAllMocks();
     h.FakeWorker.instances = [];
     em = new FakeEntityManager();
-    stepCompletion = { evaluateStepCompletion: vi.fn(async () => true) };
-    queue = { getJobs: vi.fn(async () => []) };
+    stepCompletion = {
+      evaluateStepCompletion: vi.fn(() => Promise.resolve(true)),
+    };
+    queue = { getJobs: vi.fn(() => Promise.resolve([])) };
     worker = createWorker();
 
     container = makeFakeContainer();
@@ -479,7 +487,7 @@ describe('GradingWorker', () => {
     h.startContainer.mockResolvedValue(stub<GradingContainer>(container));
     vi.mocked(cleanupWorkspace).mockResolvedValue(undefined);
     vi.mocked(createQueuedRun).mockImplementation(
-      async (_em, submission, trigger) => {
+      (_em, submission, trigger) => {
         const run = makeRun({
           id: 200 + em.runs.length,
           runNumber: em.runs.length + 1,
@@ -487,7 +495,7 @@ describe('GradingWorker', () => {
           trigger,
         });
         em.runs.push(run);
-        return run;
+        return Promise.resolve(run);
       },
     );
     graderWrites(output(8));
@@ -613,10 +621,10 @@ describe('GradingWorker', () => {
       it('marks the queued run and the submission RUNNING before grading', async () => {
         const seen: Partial<Record<'submission' | 'run', GradingStatusEnum>> =
           {};
-        vi.mocked(resolveConfigForStep).mockImplementation(async () => {
+        vi.mocked(resolveConfigForStep).mockImplementation(() => {
           seen.submission = submission.status;
           seen.run = run.status;
-          return config;
+          return Promise.resolve(config);
         });
 
         await processor()(asJob(makeJob()));

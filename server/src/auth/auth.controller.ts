@@ -23,7 +23,7 @@ import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
-import { from } from 'rxjs';
+import { readCookie } from '../common/functions/readCookie';
 import { RegisterDto } from './dto/register.dto';
 import { UserNameDto } from '../users/dto/user-name.dto';
 import { LoginDto } from './dto/login.dto';
@@ -111,7 +111,7 @@ export class AuthController {
       loginDto.password,
     );
     await this.usersService.claimCourseInvites(user);
-    const token = await this.authService.login(user);
+    const token = this.authService.login(user);
     const refreshToken = await this.authService.createRefreshToken(user);
 
     res.cookie('access_token', token, {
@@ -150,7 +150,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const rawRefreshToken = req.cookies?.['refresh_token'];
+    const rawRefreshToken = readCookie(req, 'refresh_token');
     if (!rawRefreshToken) {
       throw new UnauthorizedException('No refresh token provided');
     }
@@ -206,7 +206,7 @@ export class AuthController {
     type: ErrorResponseDto,
   })
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const refreshToken = req.cookies?.['refresh_token'];
+    const refreshToken = readCookie(req, 'refresh_token');
     if (refreshToken) {
       await this.authService.revokeRefreshToken(refreshToken);
     }

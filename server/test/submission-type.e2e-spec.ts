@@ -22,13 +22,6 @@ describe('SubmissionTypeController (e2e)', () => {
   const teacherEmail = `teacher.e2e.${Date.now()}@test.local`;
   const teacherPassword = 'e2ePassword123';
 
-  const asCookieArray = (value: unknown): string[] => {
-    if (Array.isArray(value)) {
-      return value as string[];
-    }
-    return [];
-  };
-
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -90,7 +83,7 @@ describe('SubmissionTypeController (e2e)', () => {
 
     // Register and login a student
     agent = request.agent(app.getHttpServer());
-    const studentLoginRes = await agent
+    await agent
       .post('/api/auth/register')
       .send({ email, password, firstName: 'Test', lastName: 'User' })
       .expect(201);

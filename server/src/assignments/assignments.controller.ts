@@ -17,13 +17,7 @@ import { CourseMembershipRole } from '../courses/enums/course-membership-role.en
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { AssignmentQueryDto } from './dto/query-assignment.dto';
-import {
-  ApiBody,
-  ApiOperation,
-  ApiParam,
-  ApiQuery,
-  ApiResponse,
-} from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { AssignmentResponseDto } from './dto/assignment-response.dto';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { Roles } from '../auth/roles.decorator';

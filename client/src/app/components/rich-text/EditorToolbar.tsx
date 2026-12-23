@@ -13,6 +13,8 @@ export function EditorToolbar({
   editor,
   disabled = false,
 }: EditorToolbarProps) {
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
   if (!editor) return null;
 
   const handleSetLink = () => {
@@ -38,8 +40,6 @@ export function EditorToolbar({
       .setLink({ href: validUrl })
       .run();
   };
-
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

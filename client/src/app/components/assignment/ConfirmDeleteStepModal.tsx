@@ -103,7 +103,7 @@ export function ConfirmDeleteStepModal({
           <p className={styles.modalText}>
             Are you sure you want to delete{' '}
             {stepTitle ? (
-              <span className={styles.stepTitleHighlight}>"{stepTitle}"</span>
+              <span className={styles.stepTitleHighlight}>&quot;{stepTitle}&quot;</span>
             ) : (
               'this step'
             )}

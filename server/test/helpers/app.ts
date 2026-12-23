@@ -3,6 +3,7 @@ import { INestApplication, Type, ValidationPipe } from '@nestjs/common';
 import { App } from 'supertest/types';
 import cookieParser from 'cookie-parser';
 import { MikroORM } from '@mikro-orm/core';
+import Redis from 'ioredis';
 import { AppModule } from '../../src/app.module';
 import { GradingQueueService } from '../../src/submissions/grading-queue.service';
 import { DbLogger } from '../../src/logging/dbLogger';
@@ -11,6 +12,8 @@ import { LogWriter } from '../../src/logging/logWriter.service';
 import { JobRunner } from '../../src/jobs/jobRunner.service';
 import { GraderImageQueueService } from '../../src/grader-images/graderImageQueue';
 import { LabRunQueueService } from '../../src/labs/lab-run-queue.service';
+import { liveOutputKey } from '../../src/labs/liveOutput';
+import { getRedisConnection } from '../../src/submissions/redisConnection';
 import { applyAgentBodyLimits } from '../../src/agent-access/bodyLimits';
 import { MailService } from '../../src/mail/mail.service';
 
@@ -18,6 +21,18 @@ export interface TestApp {
   app: INestApplication<App>;
   orm: MikroORM;
   close: () => Promise<void>;
+}
+
+// Run ids start over with each empty database, but the output streamed by an earlier test
+// file's run stays in Redis for a while under the same id
+async function clearLiveOutput() {
+  const redis = new Redis(getRedisConnection());
+  try {
+    const keys = await redis.keys(liveOutputKey(0).replace(/0$/, '*'));
+    if (keys.length > 0) await redis.del(keys);
+  } finally {
+    redis.disconnect();
+  }
 }
 
 // Boots the app the same way main.ts does and gives each test file an empty database.
@@ -46,6 +61,7 @@ export async function createTestApp(
 
   const orm: MikroORM = app.get<MikroORM>(MikroORM);
   await orm.schema.refresh();
+  await clearLiveOutput();
   // The refresh dropped the job rows the runner added at startup
   await app.get(JobRunner).syncJobs();
 
