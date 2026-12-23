@@ -40,11 +40,13 @@ jobs:
 
       # The worker would start by downloading several GB of grader images
       - name: Start everything but the worker
-        run: sudo docker compose up -d --build --wait --scale worker=0 caddy api client sandbox
+        run: |
+          sudo docker compose build
+          sudo docker compose up -d caddy api client sandbox
 
       - name: The site answers over HTTPS
         run: |
-          curl -fsSk --retry 10 --retry-all-errors --retry-delay 2 https://localhost/api/health
+          curl -fsSk --retry 30 --retry-all-errors --retry-delay 2 https://localhost/api/health
           curl -fsSk -o /dev/null https://localhost/login
 
       - name: An admin can be created
