@@ -3,8 +3,8 @@
   "version": "0.1.4",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/generate-llms-txt.mjs --dev && next dev",
+    "build": "node scripts/generate-llms-txt.mjs && next build",
     "start": "next start",
     "lint": "eslint --pass-on-unpruned-suppressions",
     "lint:prune": "eslint --prune-suppressions",

@@ -24,6 +24,7 @@ import {
   type StepSubmissionItem,
   type StudentInfo,
 } from './types';
+import pageWidth from '@/app/components/page-width/page-width.module.css';
 import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
 import styles from './GraderWorkspace.module.css';
 
@@ -181,7 +182,7 @@ export function GraderWorkspace({
   ];
 
   return (
-    <div className={assignmentStyles.page}>
+    <div className={`${assignmentStyles.page} ${pageWidth.full}`}>
       <div className={styles.fullWidth}>
         {backLink && (
           <Link href={backLink.href} className={styles.backLink}>

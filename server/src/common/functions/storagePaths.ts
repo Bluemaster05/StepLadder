@@ -32,6 +32,15 @@ export function getUploadTempDir(): string {
   return path.join(getStorageRoot(), 'upload-tmp');
 }
 
+/**
+ * Folders of input files for the run in progress, mounted into grading containers. Under the
+ * storage root, not the system temp folder: when the worker itself runs in a container, the
+ * host's Docker can only mount paths that exist on the host too.
+ */
+export function getJobTempDir(): string {
+  return path.join(getStorageRoot(), 'job-tmp');
+}
+
 /** Saved activity logs, one gzipped file per grading run. */
 export function getActivityLogsDir(): string {
   return path.join(getStorageRoot(), 'activity-logs');

@@ -17,6 +17,7 @@
   margin: -6px 0 12px;
   font-size: 13px;
   color: var(--color-subtext);
+  overflow-wrap: anywhere; /* the storage path has no spaces to break at */
 }
 
 .bar {

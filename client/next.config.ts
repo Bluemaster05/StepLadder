@@ -14,6 +14,8 @@ function readAppVersion(): string {
 const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
+  // Set by client/Dockerfile: a server with only the files it needs. `yarn start` can't run one
+  output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
   env: {
     NEXT_PUBLIC_APP_VERSION: readAppVersion(),
   },

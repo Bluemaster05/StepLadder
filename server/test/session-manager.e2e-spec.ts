@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { getJobTempDir } from '../src/common/functions/storagePaths';
 import { EventEmitter } from 'events';
 import { PassThrough } from 'stream';
 import type { Mock } from 'vitest';
@@ -247,7 +248,10 @@ describe('SessionManager (e2e)', () => {
 
     it('drops a session ended while its images were building', async () => {
       const id = await create();
-      const graderCopy = path.join(os.tmpdir(), `lab-session-${id}-grader.zip`);
+      const graderCopy = path.join(
+        getJobTempDir(),
+        `lab-session-${id}-grader.zip`,
+      );
       let copied = false;
       layerImages.mockImplementation(async () => {
         copied = await exists(graderCopy);
@@ -516,7 +520,7 @@ describe('SessionManager (e2e)', () => {
         endReason: SandboxSessionEndReasonEnum.USER,
       });
       await expect(
-        fs.access(path.join(os.tmpdir(), `lab-session-${id}`)),
+        fs.access(path.join(getJobTempDir(), `lab-session-${id}`)),
       ).rejects.toThrow();
     });
 

@@ -176,6 +176,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           NEXT_PUBLIC_API_URL: ''
+          SITE_URL: https://labs.example.edu
           NEXT_TELEMETRY_DISABLED: '1'
         run: yarn build
 

@@ -8,6 +8,7 @@ import {
 import { DelayedError, Job, Worker } from 'bullmq';
 import { GradingJobData } from './types/GradingJobData';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import { removeOldJobFiles } from './jobTempCleanup';
 import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
 import { getQueuePrefix, getRedisConnection } from './redisConnection';
 import { cleanupWorkspace } from './cleanupWorkspace';
@@ -88,6 +89,9 @@ export class GradingWorker
     void removeOrphanedActivityLogs(this.entityManager.fork()).catch(
       (err: unknown) =>
         this.logger.error('Failed to clean up old activity logs', stackOf(err)),
+    );
+    void removeOldJobFiles().catch((err: unknown) =>
+      this.logger.error('Failed to clean up old job files', stackOf(err)),
     );
     try {
       await this.recoverOrphanedSubmissions();

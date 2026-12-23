@@ -24,6 +24,14 @@
   padding: clamp(60px, 12vh, 120px) clamp(24px, 12vw, 180px);
 }
 
+/* Past this width the 180px inset would leave the card behind the centered header:
+   line it up with the logo instead (1360px header, 80px gutter) */
+@media (min-width: 1560px) {
+  .mainContent {
+    padding-inline: calc((100% - 1360px) / 2 + 80px);
+  }
+}
+
 .cardWrapper {
   width: 100%;
   max-width: 440px;

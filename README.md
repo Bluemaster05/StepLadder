@@ -78,6 +78,10 @@ Pull requests must pass the checks in [docs/CI.md](docs/CI.md), which also shows
 
 ## Production
 
+The simplest way is Docker: one command to install, one to update. See [docs/Deployment.md](docs/Deployment.md).
+
+### Without Docker
+
 Serve the client and API from one origin (e.g. nginx proxying `/api` to the API on `:4000` and everything else to Next.js on `:3000`) so the `SameSite=strict` cookies are sent.
 
 1. In `server/.env`, set `NODE_ENV=production`, `CORS_ORIGIN` to the site's origin, and `STORAGE_DIR` to an absolute path.
@@ -89,11 +93,11 @@ Serve the client and API from one origin (e.g. nginx proxying `/api` to the API 
    yarn mikro-orm migration:up
    ```
 
-3. Build the client. `NEXT_PUBLIC_API_URL` is inlined at build time: leave it empty for a same-origin `/api`, or set the API's origin.
+3. Build the client. `NEXT_PUBLIC_API_URL` is inlined at build time: leave it empty for a same-origin `/api`, or set the API's origin. `SITE_URL` is the site's public address, used for the links in `/llms.txt`; it is required when `NEXT_PUBLIC_API_URL` is empty.
 
    ```bash
    cd client
-   yarn install && NEXT_PUBLIC_API_URL= yarn build
+   yarn install && NEXT_PUBLIC_API_URL= SITE_URL=https://labs.example.edu yarn build
    ```
 
 4. Run the API (`yarn start:prod`), the grading worker (`yarn start:worker:prod`, needs access to the Docker socket, and outbound internet to build images from grader configs' setup and build commands) and the client (`yarn start`).

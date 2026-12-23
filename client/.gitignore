@@ -20,6 +20,9 @@
 # production
 /build
 
+# written by scripts/generate-llms-txt.mjs
+/public/llms.txt
+
 # misc
 .DS_Store
 *.pem

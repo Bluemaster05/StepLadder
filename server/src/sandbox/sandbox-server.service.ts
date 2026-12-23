@@ -7,7 +7,7 @@ import {
 import * as http from 'http';
 import { WebSocketServer } from 'ws';
 import {
-  sandboxAddress,
+  sandboxBindAddress,
   TICKET_HEADER,
   verifyTicket,
 } from '../labs/sandboxTicket';
@@ -78,7 +78,7 @@ export class SandboxServer implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(private readonly sessions: SessionManager) {}
 
   onApplicationBootstrap() {
-    const { host, port } = sandboxAddress();
+    const { host, port } = sandboxBindAddress();
     this.server = http.createServer((req, res) => void this.handle(req, res));
     this.server.on('upgrade', (req, socket, head) => {
       const route = this.route(req);

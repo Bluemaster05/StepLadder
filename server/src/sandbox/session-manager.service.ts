@@ -21,6 +21,7 @@ import {
   prepareJobFiles,
   type JobFiles,
 } from '../submissions/prepareWorkspace';
+import { getJobTempDir } from '../common/functions/storagePaths';
 import { cleanupWorkspace } from '../submissions/cleanupWorkspace';
 import {
   GradingError,
@@ -193,7 +194,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       return;
     }
     const { lab, sample } = session;
-    const jobDir = path.join(os.tmpdir(), `lab-session-${sessionId}`);
+    const jobDir = path.join(getJobTempDir(), `lab-session-${sessionId}`);
     // Its own copy, so replacing the lab's grader doesn't pull it out from under the session
     const graderCopy = `${jobDir}-grader.zip`;
     // The zip recorded when the session was created, which the API keeps until the session
@@ -204,6 +205,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
         throw new GradingError('Upload a grader zip before opening a shell');
       }
       const config = await resolveLabConfig(em, lab);
+      await fs.mkdir(getJobTempDir(), { recursive: true });
       await fs.copyFile(labGraderZip(graderFileName), graderCopy);
       const files = await prepareJobFiles({
         jobDir,
