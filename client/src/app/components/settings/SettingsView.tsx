@@ -1,5 +1,6 @@
 "use client";
 
+import pageWidth from "@/app/components/page-width/page-width.module.css";
 import configStyles from "@/app/components/grader-configs/grader-configs.module.css";
 import type {
   ChangeEmailFormState,
@@ -30,7 +31,7 @@ export function SettingsView({
   onEditName,
 }: SettingsViewProps) {
   return (
-    <div className={configStyles.container}>
+    <div className={`${configStyles.container} ${pageWidth.narrow}`}>
       <div className={configStyles.titleWrapper}>
         <div className={configStyles.titleRow}>
           <h1 className={configStyles.title}>Settings</h1>
