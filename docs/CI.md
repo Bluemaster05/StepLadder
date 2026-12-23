@@ -11,6 +11,7 @@ GitHub Actions checks every pull request and every push to `main`. The workflow 
 | **Server tests** | A unit or e2e test fails, or coverage drops below the thresholds in `server/vitest.config.all.mts` | In `server/`: `docker compose up -d`, then `yarn test:all` |
 | **Migrations and API types** | An entity changed without a migration, the migrations don't run on an empty database or build a different schema, the small seed fails, or `schema.d.ts` is out of date | In `server/`: `yarn mikro-orm migration:check`. In `client/`, with the server running: `yarn openapi:generate`, then commit any change |
 | **Client checks** | A new lint error, a type error, or the production build fails | In `client/`: `yarn lint`, `yarn typecheck`, `yarn build` |
+| **Docker install** (only when the images, `deploy/` or dependencies change) | The images don't build, or a fresh install doesn't start, serve pages, create an admin or back up | On a Linux machine or VM: the steps in [Deployment.md](Deployment.md) |
 | **Secret scan** | A password, token or key is anywhere in the branch's git history | |
 
 Every check also fails if `yarn.lock` doesn't match `package.json`; run `yarn install` and
