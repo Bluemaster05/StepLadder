@@ -175,6 +175,8 @@ export function timelineFromLatest(latest: GraderQueueLatestDto): GradingTimelin
     queuedAt: latest.gradingQueuedAt,
     startedAt: latest.gradingStartedAt,
     finishedAt: latest.gradingFinishedAt,
+    // Filled in by the status polling
+    queuePosition: null,
   };
 }
 

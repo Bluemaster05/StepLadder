@@ -54,6 +54,7 @@ import { getSubmissionsDir } from '../common/functions/storagePaths';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
+import { queuePositions } from '../common/functions/queuePositions';
 import { NotificationsService } from '../notifications/notifications.service';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
@@ -379,7 +380,8 @@ export class SubmissionsService {
     if (!submission) {
       throw new NotFoundException(`Submission with id ${id} not found`);
     }
-    return this.toGradingStatus(submission, new Date());
+    const [status] = await this.toGradingStatuses([submission]);
+    return status;
   }
 
   /** Batch lookup for polling many submissions at once. Unknown or hidden ids are left out. */
@@ -394,13 +396,30 @@ export class SubmissionsService {
       .andWhere({ 's.id': { $in: ids } })
       .orderBy({ 's.id': 'asc' })
       .getResult();
+    return this.toGradingStatuses(submissions);
+  }
+
+  private async toGradingStatuses(
+    submissions: Submission[],
+  ): Promise<GradingStatusResponseDto[]> {
+    const positions = await queuePositions(
+      this.em,
+      'grading_run',
+      submissions
+        .filter((s) => s.status === GradingStatusEnum.QUEUED)
+        .map((s) => s.id),
+      'submission_id',
+    );
     const now = new Date();
-    return submissions.map((s) => this.toGradingStatus(s, now));
+    return submissions.map((s) =>
+      this.toGradingStatus(s, now, positions.get(s.id) ?? null),
+    );
   }
 
   private toGradingStatus(
     submission: Submission,
     now: Date,
+    queuePosition: number | null,
   ): GradingStatusResponseDto {
     const submittedAt = submission.createdAt ?? now;
     const queuedAt = submission.gradingQueuedAt ?? null;
@@ -427,6 +446,7 @@ export class SubmissionsService {
       queueWaitMs: queuedAt
         ? msBetween(queuedAt, startedAt ?? finishedAt ?? now)
         : null,
+      queuePosition,
       gradingDurationMs: startedAt
         ? msBetween(startedAt, finishedAt ?? now)
         : null,

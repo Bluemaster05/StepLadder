@@ -81,6 +81,7 @@ export function timelineFromAttempt(attempt: StepAttemptItem): GradingTimeline {
     queuedAt: attempt.gradingQueuedAt ?? null,
     startedAt: attempt.gradingStartedAt ?? null,
     finishedAt: attempt.gradingFinishedAt ?? null,
+    queuePosition: null,
   };
 }
 

@@ -10,6 +10,7 @@ import { EntityManager } from '@mikro-orm/postgresql';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
+import { queuePositions } from '../common/functions/queuePositions';
 import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import {
@@ -260,7 +261,27 @@ export class GradingRunsService {
     return { sql: clauses.join(' and '), params };
   }
 
-  private toListItem(row: ListRow, now: Date): GradingRunListItemDto {
+  private async toListItems(
+    rows: ListRow[],
+    now: Date,
+  ): Promise<GradingRunListItemDto[]> {
+    const positions = await queuePositions(
+      this.em,
+      'grading_run',
+      rows
+        .filter((row) => row.status === GradingStatusEnum.QUEUED)
+        .map((row) => row.id),
+    );
+    return rows.map((row) =>
+      this.toListItem(row, now, positions.get(row.id) ?? null),
+    );
+  }
+
+  private toListItem(
+    row: ListRow,
+    now: Date,
+    queuePosition: number | null,
+  ): GradingRunListItemDto {
     const queuedAt = toDate(row.queued_at) ?? now;
     const startedAt = toDate(row.started_at);
     const finishedAt = toDate(row.finished_at);
@@ -273,6 +294,7 @@ export class GradingRunsService {
       startedAt: startedAt?.toISOString() ?? null,
       finishedAt: finishedAt?.toISOString() ?? null,
       queueWaitMs: msBetween(queuedAt, startedAt ?? finishedAt ?? now),
+      queuePosition,
       durationMs: startedAt ? msBetween(startedAt, finishedAt ?? now) : null,
       finalScore: toNumber(row.final_score),
       exitCode: row.exit_code,
@@ -318,7 +340,7 @@ export class GradingRunsService {
     const now = new Date();
     const page = rows.slice(0, limit);
     return {
-      items: page.map((row) => this.toListItem(row, now)),
+      items: await this.toListItems(page, now),
       nextCursor: rows.length > limit ? page[page.length - 1].id : null,
     };
   }
@@ -511,8 +533,10 @@ export class GradingRunsService {
       },
     );
 
+    const [item] = await this.toListItems([row], new Date());
+
     return {
-      ...this.toListItem(row, new Date()),
+      ...item,
       requestedByEmail: run.requestedBy?.email ?? null,
       requestedByName: run.requestedBy?.fullName ?? null,
       jobId: run.jobId ?? null,
@@ -659,7 +683,7 @@ export class GradingRunsService {
       stepId: row.step_id,
       stepOrder: row.step_order,
       stepPoints: row.step_points,
-      runs: runRows.map((r) => this.toListItem(r, now)),
+      runs: await this.toListItems(runRows, now),
       attempts: attemptDtos,
     };
   }

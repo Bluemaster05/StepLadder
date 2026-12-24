@@ -8,6 +8,7 @@ import { EntityManager } from '@mikro-orm/postgresql';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
 import { stackOf } from '../logging/stackOf';
+import { queuePositions } from '../common/functions/queuePositions';
 import { Step } from '../steps/entities/step.entity';
 import { Lab } from '../labs/entities/lab.entity';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
@@ -56,7 +57,10 @@ type StepFilter =
   | { config: GraderConfig }
   | { all: true };
 
-function toSummary(row: GraderImageBuild): GraderImageBuildSummaryDto {
+function toSummary(
+  row: GraderImageBuild,
+  queuePosition: number | null,
+): GraderImageBuildSummaryDto {
   return {
     id: row.id,
     tag: row.tag,
@@ -66,6 +70,7 @@ function toSummary(row: GraderImageBuild): GraderImageBuildSummaryDto {
     retryable: row.retryable,
     sizeBytes: row.sizeBytes ?? null,
     queuedAt: row.queuedAt.toISOString(),
+    queuePosition,
     startedAt: row.startedAt?.toISOString() ?? null,
     finishedAt: row.finishedAt?.toISOString() ?? null,
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
@@ -298,6 +303,21 @@ export class GraderImageBuildsService {
 
   // ---------------- Reading ----------------
 
+  /** Summaries of the rows, in the same order. */
+  private async summaries(
+    em: EntityManager,
+    rows: GraderImageBuild[],
+  ): Promise<GraderImageBuildSummaryDto[]> {
+    const positions = await queuePositions(
+      em,
+      'grader_image_build',
+      rows
+        .filter((row) => row.status === GraderImageBuildStatusEnum.QUEUED)
+        .map((row) => row.id),
+    );
+    return rows.map((row) => toSummary(row, positions.get(row.id) ?? null));
+  }
+
   /** A config's setup image and one page of the using steps' images, for the config page. */
   async buildsForConfig(
     config: GraderConfig,
@@ -316,32 +336,41 @@ export class GraderImageBuildsService {
       base?.setup?.tag,
       ...[...plans.values()].map((target) => topLayer(target.plan)?.tag),
     ]);
-    const setupRow = base?.setup ? rows.get(base.setup.tag) : undefined;
     const planned = steps.flatMap((usage) => {
       const target = plans.get(usage.stepId);
       return target ? [{ usage, target }] : [];
     });
     const { info, offset } = pageOf(query, planned.length);
+    const page = planned.slice(offset, offset + info.pageSize);
+    const shownTags = new Set([
+      base?.setup?.tag,
+      ...page.map(({ target }) => topLayer(target.plan)?.tag),
+    ]);
+    const builds = new Map(
+      (
+        await this.summaries(
+          em,
+          [...rows.values()].filter((row) => shownTags.has(row.tag)),
+        )
+      ).map((build) => [build.tag, build]),
+    );
     return {
       ...info,
       usesSetupImages: (base?.usesSetupImages ?? false) || plans.size > 0,
-      setupImage: setupRow ? toSummary(setupRow) : null,
+      setupImage: (base?.setup && builds.get(base.setup.tag)) ?? null,
       unfinished: [...rows.values()].some(
         (row) =>
           row.status === GraderImageBuildStatusEnum.QUEUED ||
           row.status === GraderImageBuildStatusEnum.BUILDING,
       ),
-      steps: planned
-        .slice(offset, offset + info.pageSize)
-        .map(({ usage, target }) => {
-          const top = topLayer(target.plan);
-          const row = top ? rows.get(top.tag) : undefined;
-          return {
-            ...usage,
-            hasGradingFile: !!target.step.gradingFileName,
-            build: row ? toSummary(row) : null,
-          };
-        }),
+      steps: page.map(({ usage, target }) => {
+        const top = topLayer(target.plan);
+        return {
+          ...usage,
+          hasGradingFile: !!target.step.gradingFileName,
+          build: (top && builds.get(top.tag)) ?? null,
+        };
+      }),
     };
   }
 
@@ -372,11 +401,12 @@ export class GraderImageBuildsService {
     const row = top
       ? await em.findOne(GraderImageBuild, { tag: top.tag })
       : null;
+    const [build] = await this.summaries(em, row ? [row] : []);
     return {
       graderConfigId: step.graderConfig?.id ?? null,
       buildCommand: step.buildCommand ?? null,
       usesSetupImages: target?.plan.usesSetupImages ?? false,
-      build: row ? toSummary(row) : null,
+      build: build ?? null,
     };
   }
 
@@ -429,8 +459,9 @@ export class GraderImageBuildsService {
     if (!row || !allowed) {
       throw new NotFoundException(`Image build with id ${id} not found`);
     }
+    const [summary] = await this.summaries(em, [row]);
     return {
-      ...toSummary(row),
+      ...summary,
       dockerfile: row.dockerfile,
       log: row.log ?? null,
       logTruncated: row.logTruncated,
