@@ -53,6 +53,15 @@
   opacity: 1;
 }
 
+.courseFilter {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
+.courseFilter .control {
+  max-width: none;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -364,7 +373,8 @@
 }
 
 @media (max-width: 700px) {
-  .control {
+  .control,
+  .courseFilter {
     max-width: none;
   }
 }

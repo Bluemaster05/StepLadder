@@ -54,6 +54,9 @@ function NavGlyph({ children }: { children: ReactNode }) {
   );
 }
 
+/** Courses the sidebar lists before "Show all" */
+const SIDEBAR_COURSES = 8;
+
 export interface AppShellProps {
   pathname: string;
   user: ShellUser;
@@ -85,6 +88,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const { collapsed, toggle: toggleSection } = useCollapsedNavSections();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [showAllCourses, setShowAllCourses] = useState(false);
 
   const initials =
     `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() ||
@@ -237,7 +241,13 @@ export function AppShell({
     );
   }
 
-  const courseItems: NavEntry[] = userCourses.map((course) => {
+  // A long list starts with the first few, plus the course you are in
+  const isLongCourseList = userCourses.length > SIDEBAR_COURSES + 1;
+  const sidebarCourses =
+    isLongCourseList && !showAllCourses
+      ? userCourses.filter((course, index) => index < SIDEBAR_COURSES || course.id === effectiveCourseId)
+      : userCourses;
+  const courseItems: NavEntry[] = sidebarCourses.map((course) => {
     const isActive = course.id === effectiveCourseId;
     const courseRole = course.role || roleFromPath;
     return {
@@ -269,6 +279,22 @@ export function AppShell({
           node: <div className={styles.noCoursesItem}>No courses yet</div>,
         }]),
   ];
+  if (isLongCourseList) {
+    coursesSectionItems.push({
+      key: "all-courses",
+      active: false,
+      node: (
+        <button
+          type="button"
+          onClick={() => setShowAllCourses((shown) => !shown)}
+          className={`${styles.courseSubItem} ${styles.courseToggle}`}
+          aria-expanded={showAllCourses}
+        >
+          {showAllCourses ? "Show fewer" : `Show all ${userCourses.length} courses`}
+        </button>
+      ),
+    });
+  }
   if (showArchivedLink) {
     coursesSectionItems.push({
       key: "archived-courses",
@@ -299,7 +325,7 @@ export function AppShell({
   }
   if (graderConfigsHref) {
     gradingItems.push(
-      navLink("grader-configs", graderConfigsHref, "Grade configs", isGraderConfigs, (
+      navLink("grader-configs", graderConfigsHref, "Grader configs", isGraderConfigs, (
         <>
           <line x1="4" y1="7" x2="20" y2="7" />
           <line x1="4" y1="12" x2="20" y2="12" />
@@ -656,11 +682,11 @@ export function AppShell({
                   )
                 ) : isGraderConfigs && graderConfigsHref ? (
                   pathname === graderConfigsHref ? (
-                    <span className={styles.breadcrumbCurrent}>Grade configs</span>
+                    <span className={styles.breadcrumbCurrent}>Grader configs</span>
                   ) : (
                     <>
                       <Link href={graderConfigsHref} className={styles.breadcrumbLink}>
-                        Grade configs
+                        Grader configs
                       </Link>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>

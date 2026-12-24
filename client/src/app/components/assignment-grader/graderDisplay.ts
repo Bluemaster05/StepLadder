@@ -1,5 +1,4 @@
-import type { SubmissionResponseDto } from '@/lib/api/submissions.api';
-import type { StepResponseDto } from '@/lib/api/steps.api';
+import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assignment/types';
 import {
   formatQueuePosition,
@@ -7,14 +6,19 @@ import {
   isAutogradeActive,
   type GradingTimeline,
 } from '@/app/components/grading-status';
-import { isSubmissionGraded, timelineFromSubmission, type StepSubmissionItem } from './types';
-
-export type GraderSortOption = 'recent' | 'step' | 'assignment';
+import { isSubmissionGraded, timelineFromLatest, type GraderSortOption } from './types';
 
 export interface GraderQueueGroup {
   key: string;
   label: string | null;
-  items: StepSubmissionItem[];
+  /** The first row's place in the whole list */
+  start: number;
+  items: GraderQueueItemDto[];
+}
+
+interface StepName {
+  order: number;
+  title?: string | null;
 }
 
 export function formatSubmittedDate(dateStr?: string | null): string {
@@ -42,34 +46,28 @@ export function initialsFor(name: string): string {
     .join('');
 }
 
-export function stepTitleOf(step: StepResponseDto): string {
-  return (step as { title?: string }).title ?? '';
+export function stepLabel({ order, title }: StepName): string {
+  const isOnlyNumber = title === `Step ${order}`;
+  return `Step ${formatStepNumber(order)}${title && !isOnlyNumber ? ` · ${title}` : ''}`;
 }
 
-export function stepLabel(step: StepResponseDto): string {
-  const title = stepTitleOf(step);
-  const isOnlyNumber = title === `Step ${step.order}`;
-  return `Step ${formatStepNumber(step.order)}${title && !isOnlyNumber ? ` · ${title}` : ''}`;
+export function rowStep(row: { stepOrder: number; stepTitle: string | null }): StepName {
+  return { order: row.stepOrder, title: row.stepTitle };
 }
 
-/** Oldest first, so an attempt's position is its number. */
-export function attemptsInOrder(item: StepSubmissionItem): SubmissionResponseDto[] {
-  return [...item.allSubmissions].reverse();
-}
-
-export function isScoredAutomatically(step: StepResponseDto): boolean {
-  return step.gradingType?.type === 'AUTOGRADE' || step.gradingType?.type === 'NONE';
+export function isScoredAutomatically(row: GraderQueueItemDto): boolean {
+  return row.gradingType === 'AUTOGRADE' || row.gradingType === 'NONE';
 }
 
 export function graderItemStatus(
-  item: StepSubmissionItem,
+  row: GraderQueueItemDto,
   liveTimeline?: GradingTimeline
 ): StepStatusDisplay {
-  const latest = item.latestSubmission;
+  const { latest } = row;
   if (isSubmissionGraded(latest)) {
-    return { label: `${latest.grade}/${item.step.points ?? 0}`, variant: 'done' };
+    return { label: `${latest.grade}/${row.stepPoints}`, variant: 'done' };
   }
-  const timeline = liveTimeline ?? timelineFromSubmission(latest);
+  const timeline = liveTimeline ?? timelineFromLatest(latest);
   if (timeline.status === 'ERROR') {
     return { label: GRADING_STATUS_LABELS.ERROR, variant: 'error' };
   }
@@ -82,48 +80,35 @@ export function graderItemStatus(
   return { label: 'Needs grading', variant: 'plain' };
 }
 
-function compareRecent(a: StepSubmissionItem, b: StepSubmissionItem): number {
-  const timeA = new Date(a.latestSubmission.createdAt).getTime();
-  const timeB = new Date(b.latestSubmission.createdAt).getTime();
-  return timeB - timeA || b.latestSubmission.id - a.latestSubmission.id;
-}
-
+/**
+ * Splits rows into the headed groups of a sort. The server sorts them, so rows of a group are
+ * next to each other and a longer list only ever adds to the end.
+ */
 export function buildQueueGroups(
-  items: StepSubmissionItem[],
+  rows: GraderQueueItemDto[],
   sortBy: GraderSortOption,
-  assignments?: { id: number; title: string }[]
+  /** Names a row's assignment; null when every row is from one assignment */
+  assignmentOf: ((row: GraderQueueItemDto) => string) | null
 ): GraderQueueGroup[] {
   if (sortBy === 'recent') {
-    return [{ key: 'all', label: null, items: [...items].sort(compareRecent) }];
+    return [{ key: 'all', label: null, start: 0, items: rows }];
   }
-
-  const assignmentOrder = new Map(assignments?.map((a, index) => [a.id, index]));
-  const orderOf = (item: StepSubmissionItem) =>
-    assignmentOrder.get(item.assignmentId ?? 0) ?? Number.MAX_SAFE_INTEGER;
-
-  const sorted = [...items].sort((a, b) => {
-    const byAssignment = orderOf(a) - orderOf(b);
-    if (byAssignment !== 0) return byAssignment;
-    if (sortBy === 'assignment') return compareRecent(a, b);
-    return a.step.order - b.step.order || a.studentName.localeCompare(b.studentName);
-  });
-
-  const groups = new Map<string, GraderQueueGroup>();
-  sorted.forEach((item) => {
+  const groups: GraderQueueGroup[] = [];
+  rows.forEach((row, index) => {
     const isStepGroup = sortBy === 'step';
-    const key = isStepGroup ? `step-${item.stepId}` : `assignment-${item.assignmentId ?? 0}`;
-    const assignmentTitle = item.assignmentTitle ?? 'Assignment';
-    const label = !isStepGroup
-      ? assignmentTitle
-      : assignments
-        ? `${assignmentTitle} · ${stepLabel(item.step)}`
-        : stepLabel(item.step);
-    const group = groups.get(key);
-    if (group) {
-      group.items.push(item);
-    } else {
-      groups.set(key, { key, label, items: [item] });
+    const key = isStepGroup ? `step-${row.stepId}` : `assignment-${row.assignmentId}`;
+    const last = groups[groups.length - 1];
+    if (last?.key === key) {
+      last.items.push(row);
+      return;
     }
+    const step = stepLabel(rowStep(row));
+    const label = !isStepGroup
+      ? (assignmentOf?.(row) ?? row.assignmentTitle)
+      : assignmentOf
+        ? `${assignmentOf(row)} · ${step}`
+        : step;
+    groups.push({ key, label, start: index, items: [row] });
   });
-  return [...groups.values()];
+  return groups;
 }

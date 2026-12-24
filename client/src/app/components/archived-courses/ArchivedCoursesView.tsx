@@ -1,11 +1,17 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
+import { Pager, usePagedList } from '@/app/components/pager';
 import { AssignmentHeader } from '../assignment/AssignmentHeader';
 import type { ArchivedCourseItem } from './types';
 import pageWidth from '@/app/components/page-width/page-width.module.css';
 import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import styles from './ArchivedCourses.module.css';
+
+const COURSES_PAGE_SIZE = 20;
+/** Fewer than this are quicker to read than to search */
+const SEARCH_FROM = 5;
 
 export interface ArchivedCoursesViewProps {
   courses: ArchivedCourseItem[];
@@ -18,6 +24,13 @@ export interface ArchivedCoursesViewProps {
 }
 
 export function ArchivedCoursesView({ courses, loading, error, busyCourseId, onUnarchive }: ArchivedCoursesViewProps) {
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const matching = courses.filter(
+    (course) => !query || `${course.title} ${course.details}`.toLowerCase().includes(query)
+  );
+  const { pageItems, pager, listRef } = usePagedList(matching, { pageSize: COURSES_PAGE_SIZE, resetKey: query });
+
   return (
     <div className={`${assignmentStyles.page} ${styles.page} ${pageWidth.narrow}`}>
       <div className={assignmentStyles.mainColumn}>
@@ -25,10 +38,21 @@ export function ArchivedCoursesView({ courses, loading, error, busyCourseId, onU
           courseLabel="My courses"
           courseTitle=""
           title="Archived courses"
-          meta="Archived courses are hidden from your course lists. Their assignments and submissions are kept."
+          meta="Hidden from active course lists; all course data is preserved."
         />
 
-        <div className={styles.list}>
+        {courses.length > SEARCH_FROM && (
+          <input
+            type="search"
+            className={styles.search}
+            placeholder="Search by course or term"
+            aria-label="Search archived courses"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        )}
+
+        <div className={styles.list} ref={listRef}>
           {error ? (
             <div className={assignmentStyles.notice} role="alert">
               {error}
@@ -37,8 +61,10 @@ export function ArchivedCoursesView({ courses, loading, error, busyCourseId, onU
             <div className={assignmentStyles.notice}>Loading archived courses…</div>
           ) : courses.length === 0 ? (
             <div className={assignmentStyles.notice}>No archived courses</div>
+          ) : matching.length === 0 ? (
+            <div className={assignmentStyles.notice}>No archived courses match your search.</div>
           ) : (
-            courses.map((course) => (
+            pageItems.map((course) => (
               <div key={course.id} className={`${assignmentStyles.stepCard} ${styles.row}`}>
                 <div className={styles.heading}>
                   <Link href={course.href} className={styles.title}>
@@ -65,6 +91,7 @@ export function ArchivedCoursesView({ courses, loading, error, busyCourseId, onU
             ))
           )}
         </div>
+        <Pager {...pager} label="Archived course pages" />
       </div>
     </div>
   );

@@ -98,3 +98,7 @@
     align-items: stretch;
   }
 }
+
+.tokenToggle {
+  margin-top: 12px;
+}

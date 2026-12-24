@@ -265,6 +265,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/archived/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many archived courses the user has */
+        get: operations["CoursesController_archivedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{id}/student-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search students who are not in the course yet, to enroll them */
+        get: operations["CoursesController_studentCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses/{id}/member": {
         parameters: {
             query?: never;
@@ -424,6 +458,40 @@ export interface paths {
         put?: never;
         /** Create a new assignment */
         post: operations["AssignmentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your progress on each published assignment in the courses you take as a student */
+        get: operations["AssignmentsController_myProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/students/{studentId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One student's progress on every assignment of a course */
+        get: operations["AssignmentsController_studentCourseProgress"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -904,8 +972,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Find all submissions for the current user */
-        get: operations["SubmissionsController_findAll"];
+        get?: never;
         put?: never;
         /** Create a new submission */
         post: operations["SubmissionsController_create"];
@@ -1086,6 +1153,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grading-runs/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How grading stands per assignment or step, most recently graded first
+         * @description Counts the latest run of each student's latest attempt, so grading the same work again doesn't add to the totals.
+         */
+        get: operations["GradingRunsController_groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grading-runs/health": {
         parameters: {
             query?: never;
@@ -1240,6 +1327,60 @@ export interface paths {
         };
         /** Download the grading file this run used */
         get: operations["GradingRunsController_graderFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grader-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Students' work to grade, one row per student and step
+         * @description Only courses the user teaches or TAs. Paginate with nextCursor.
+         */
+        get: operations["GraderQueueController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grader-queue/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many students need grading and have submitted, per step */
+        get: operations["GraderQueueController_counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grader-queue/{solutionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One row with its attempts and step */
+        get: operations["GraderQueueController_detail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2063,6 +2204,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labs/step-targets/courses/{courseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assignments a lab can be saved to in a course */
+        get: operations["LabsController_stepTargetAssignments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/step-targets/assignments/{assignmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Steps a lab can be saved to in an assignment */
+        get: operations["LabsController_stepTargetSteps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labs/{id}/step-targets": {
         parameters: {
             query?: never;
@@ -2070,7 +2245,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The configs and steps (in courses you teach) the lab can be saved to */
+        /** The configs and courses you teach the lab can be saved to */
         get: operations["LabsController_stepTargets"];
         put?: never;
         post?: never;
@@ -2704,6 +2879,21 @@ export interface components {
              */
             role?: "STUDENT" | "TEACHING_ASSISTANT" | "TEACHER";
         };
+        ArchivedCourseCountDto: {
+            count: number;
+        };
+        StudentCandidateDto: {
+            id: number;
+            email: string;
+            firstName: string;
+            lastName: string;
+        };
+        StudentCandidatesDto: {
+            /** @description The first 20 matches in name order */
+            items: components["schemas"]["StudentCandidateDto"][];
+            /** @description More students match than are listed */
+            hasMore: boolean;
+        };
         MembershipResponseDto: {
             /**
              * @description The unique identifier of the course membership
@@ -2911,6 +3101,53 @@ export interface components {
              */
             instructionsFormat: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
         };
+        AssignmentProgressDto: {
+            assignmentId: number;
+            assignmentTitle: string;
+            completedSteps: number;
+            totalSteps: number;
+            /** @description Completion percentage (0 - 100) */
+            progressPercent: number;
+            /** @description Every step is done (true with no steps) */
+            isComplete: boolean;
+            /** @description A step is done or has an attempt */
+            isStarted: boolean;
+            pointsEarned: number;
+            totalPoints: number;
+        };
+        GradedByUserSummaryDto: {
+            /**
+             * @description The unique identifier of the grader
+             * @example 1
+             */
+            id: number;
+            /**
+             * @description The email of the grader
+             * @example grader@example.com
+             */
+            email: string;
+            /**
+             * @description The first name of the grader
+             * @example Ada
+             */
+            firstName: string;
+            /**
+             * @description The last name of the grader
+             * @example Lovelace
+             */
+            lastName: string;
+        };
+        LatestFeedbackDto: {
+            assignmentId: number;
+            feedbackHtml: string;
+            date: string;
+            /** @description Null when it came from the autograder */
+            gradedBy: components["schemas"]["GradedByUserSummaryDto"] | null;
+        };
+        MyProgressDto: {
+            items: components["schemas"]["AssignmentProgressDto"][];
+            latestFeedback: components["schemas"]["LatestFeedbackDto"] | null;
+        };
         StudentSummaryDto: {
             /**
              * @description The unique identifier of the student
@@ -2938,6 +3175,10 @@ export interface components {
              * @enum {string}
              */
             role?: "STUDENT" | "TEACHING_ASSISTANT";
+        };
+        StudentCourseProgressDto: {
+            student: components["schemas"]["StudentSummaryDto"];
+            items: components["schemas"]["AssignmentProgressDto"][];
         };
         AssignmentStudentBreakdownDto: {
             /** @description Student details */
@@ -3022,28 +3263,6 @@ export interface components {
          * @enum {string}
          */
         GradingStatusEnum: "QUEUED" | "RUNNING" | "AWAITING_REVIEW" | "GRADED" | "ERROR";
-        GradedByUserSummaryDto: {
-            /**
-             * @description The unique identifier of the grader
-             * @example 1
-             */
-            id: number;
-            /**
-             * @description The email of the grader
-             * @example grader@example.com
-             */
-            email: string;
-            /**
-             * @description The first name of the grader
-             * @example Ada
-             */
-            firstName: string;
-            /**
-             * @description The last name of the grader
-             * @example Lovelace
-             */
-            lastName: string;
-        };
         StudentStepSubmissionDto: {
             /**
              * @description The unique identifier of the submission
@@ -3935,6 +4154,15 @@ export interface components {
             courseId: number;
             courseTitle: string;
         };
+        GraderConfigUsageDto: {
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description At least 1, even with no rows */
+            totalPages: number;
+            items: components["schemas"]["GraderConfigUsageStepDto"][];
+        };
         /** @enum {string} */
         GraderImageKindEnum: "SETUP" | "GRADER";
         /** @enum {string} */
@@ -3975,11 +4203,20 @@ export interface components {
             build: components["schemas"]["GraderImageBuildSummaryDto"] | null;
         };
         GraderConfigBuildsDto: {
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description At least 1, even with no rows */
+            totalPages: number;
             /** @description The config has a setup command, or a step using it has a build command, so runs use built images */
             usesSetupImages: boolean;
             /** @description The setup command's image; null without a setup command */
             setupImage: components["schemas"]["GraderImageBuildSummaryDto"] | null;
+            /** @description One page of the steps whose runs use a built image */
             steps: components["schemas"]["GraderConfigStepBuildDto"][];
+            /** @description An image is still queued or building, on any page */
+            unfinished: boolean;
         };
         UpdateGraderConfigDto: {
             /** @example Node tests, 5 minutes */
@@ -4424,6 +4661,27 @@ export interface components {
             /** @description Steps with failed runs, highest failure rate first (max 5) */
             failingSteps: components["schemas"]["FailingStepDto"][];
         };
+        /** @enum {string} */
+        GradingRunGroupByEnum: "assignment" | "step";
+        GradingRunGroupDto: {
+            courseId: number;
+            courseTitle: string;
+            assignmentId: number;
+            assignmentTitle: string;
+            /** @description Null when grouped by assignment */
+            stepId: number | null;
+            stepOrder: number | null;
+            /** @description Queued or running */
+            active: number;
+            failed: number;
+            /** @description Finished without an error */
+            graded: number;
+            total: number;
+            /** @description When the newest run still going started */
+            runningSince: string | null;
+            /** @description When a run last finished */
+            lastFinishedAt: string | null;
+        };
         GradingHealthDto: {
             /** @description Worker processes connected to the grading queue, or null if Redis could not be reached */
             workersOnline: number | null;
@@ -4679,6 +4937,84 @@ export interface components {
             /** @description All of the student's submissions on this step, this one included, oldest first */
             attempts: components["schemas"]["SubmissionAttemptDto"][];
         };
+        /** @enum {string} */
+        GraderQueueStateEnum: "needs-grading" | "graded";
+        /** @enum {string} */
+        GraderQueueSortEnum: "recent" | "assignment" | "step";
+        /** @enum {string} */
+        GradingTypeEnum: "CHECKOFF" | "AUTOGRADE" | "NONE";
+        GraderQueueLatestDto: {
+            /** @description The submission id */
+            id: number;
+            grade: number | null;
+            status: components["schemas"]["GradingStatusEnum"];
+            gradingError: string | null;
+            createdAt: string;
+            gradingQueuedAt: string | null;
+            gradingStartedAt: string | null;
+            gradingFinishedAt: string | null;
+        };
+        GraderQueueItemDto: {
+            /** @description Identifies the row: the student and step */
+            solutionId: number;
+            stepId: number;
+            stepOrder: number;
+            stepTitle: string | null;
+            stepPoints: number;
+            gradingType: components["schemas"]["GradingTypeEnum"];
+            assignmentId: number;
+            assignmentTitle: string;
+            courseId: number;
+            courseTitle: string;
+            studentId: number;
+            studentName: string;
+            studentEmail: string;
+            attemptCount: number;
+            latest: components["schemas"]["GraderQueueLatestDto"];
+        };
+        GraderQueueTotalsDto: {
+            needsGrading: number;
+            graded: number;
+        };
+        GraderQueueResponseDto: {
+            items: components["schemas"]["GraderQueueItemDto"][];
+            /** @description Pass as cursor for the next page; null on the last page */
+            nextCursor: string | null;
+            /** @description Rows matching every filter but the state, for the tabs */
+            totals: components["schemas"]["GraderQueueTotalsDto"];
+        };
+        GraderQueueStepCountDto: {
+            courseId: number;
+            assignmentId: number;
+            stepId: number;
+            /** @description Students whose latest attempt has no grade */
+            needsGrading: number;
+            /** @description Students (not staff trying it out) with an attempt */
+            studentsSubmitted: number;
+            /** @description Latest attempts being autograded right now */
+            autograding: number;
+        };
+        GraderQueueCountsDto: {
+            /** @description One row per step that has any work */
+            steps: components["schemas"]["GraderQueueStepCountDto"][];
+            /** @description Sum over the steps */
+            needsGrading: number;
+        };
+        GraderQueueStudentStepDto: {
+            stepId: number;
+            stepOrder: number;
+            stepTitle: string | null;
+            /** @description Null when the student has handed in nothing for the step */
+            item: components["schemas"]["GraderQueueItemDto"] | null;
+        };
+        GraderQueueDetailDto: {
+            item: components["schemas"]["GraderQueueItemDto"];
+            step: components["schemas"]["StepResponseDto"];
+            /** @description The student's attempts on the step, newest first */
+            attempts: components["schemas"]["SubmissionResponseDto"][];
+            /** @description Every step of the assignment, with this student's work on it */
+            studentSteps: components["schemas"]["GraderQueueStudentStepDto"][];
+        };
         RegisterDto: {
             /**
              * @description The first name of the user (1 to 100 characters)
@@ -4903,8 +5239,10 @@ export interface components {
             requestBody: string | null;
             /** @description Redacted and capped */
             responseBody: string | null;
-            /** @description Logs from this request, oldest first, including logs from grading jobs it queued */
+            /** @description The first 200 logs from this request, oldest first, including logs from grading jobs it queued */
             logs: components["schemas"]["AppLogDetailDto"][];
+            /** @description How many logs the request has in all */
+            totalLogs: number;
         };
         AppLogListItemDto: {
             id: number;
@@ -5701,18 +6039,9 @@ export interface components {
             configId: number;
             name: string;
         };
-        LabStepConfigOptionDto: {
+        LabStepAssignmentOptionDto: {
             id: number;
-            name: string;
-            isSystemDefault: boolean;
-            /** @description The config this lab was started from */
-            isLabSource: boolean;
-            /** @description The user may overwrite it with the lab settings */
-            canEdit: boolean;
-            /** @description Autograded steps in your courses using it */
-            stepCount: number;
-            /** @description Settings that differ from the lab's, by label; empty if the same */
-            differences: string[];
+            title: string;
         };
         LabStepOptionDto: {
             id: number;
@@ -5729,20 +6058,33 @@ export interface components {
             /** @description Students who have submitted to it */
             submissionCount: number;
         };
-        LabStepAssignmentOptionDto: {
+        LabStepConfigOptionDto: {
             id: number;
-            title: string;
-            steps: components["schemas"]["LabStepOptionDto"][];
+            name: string;
+            isSystemDefault: boolean;
+            /** @description The config this lab was started from */
+            isLabSource: boolean;
+            /** @description The user may overwrite it with the lab settings */
+            canEdit: boolean;
+            /** @description Autograded steps in your courses using it */
+            stepCount: number;
+            /** @description Settings that differ from the lab's, by label; empty if the same */
+            differences: string[];
         };
         LabStepCourseOptionDto: {
             id: number;
             title: string;
-            assignments: components["schemas"]["LabStepAssignmentOptionDto"][];
+        };
+        LabStepSuggestionDto: {
+            courseId: number;
+            assignmentId: number;
         };
         LabStepTargetsDto: {
             configs: components["schemas"]["LabStepConfigOptionDto"][];
-            /** @description Courses you teach */
+            /** @description Courses you teach, without archived ones */
             courses: components["schemas"]["LabStepCourseOptionDto"][];
+            /** @description The first assignment that has steps, to start from */
+            suggested: components["schemas"]["LabStepSuggestionDto"] | null;
         };
         SaveLabToStepDto: {
             /** @enum {string} */
@@ -5864,6 +6206,8 @@ export interface components {
             items: components["schemas"]["AgentToolCallDto"][];
             /** @description The current state of the calls asked for in refresh */
             updated: components["schemas"]["AgentToolCallDto"][];
+            /** @description There are older calls than these; ask for them with before (the last id) */
+            hasMore: boolean;
         };
         ApiTokenDto: {
             id: number;
@@ -6890,6 +7234,68 @@ export interface operations {
             };
         };
     };
+    CoursesController_archivedCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivedCourseCountDto"];
+                };
+            };
+        };
+    };
+    CoursesController_studentCandidates: {
+        parameters: {
+            query: {
+                /** @description Text in the email or full name; at least 2 characters */
+                search: string;
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentCandidatesDto"];
+                };
+            };
+            /** @description Bad Request. The search is too short. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified course does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     CoursesController_findAllMembers: {
         parameters: {
             query?: never;
@@ -7635,6 +8041,68 @@ export interface operations {
             };
             /** @description Forbidden. The user does not have permission to create an assignment. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AssignmentsController_myProgress: {
+        parameters: {
+            query?: {
+                /** @description Only this course's assignments */
+                courseId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyProgressDto"];
+                };
+            };
+        };
+    };
+    AssignmentsController_studentCourseProgress: {
+        parameters: {
+            query: {
+                /** @description The course */
+                courseId: number;
+            };
+            header?: never;
+            path: {
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentCourseProgressDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8871,7 +9339,12 @@ export interface operations {
     };
     GraderConfigsController_usage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Rows per page (1-100, default 25) */
+                pageSize?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -8885,14 +9358,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GraderConfigUsageStepDto"][];
+                    "application/json": components["schemas"]["GraderConfigUsageDto"];
                 };
             };
         };
     };
     GraderConfigsController_builds: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Rows per page (1-100, default 25) */
+                pageSize?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -9010,35 +9488,6 @@ export interface operations {
                 };
             };
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-        };
-    };
-    SubmissionsController_findAll: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Returns all submissions for the current user. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubmissionResponseDto"][];
-                };
-            };
-            /** @description Unauthorized. Authentication is required to view submissions. */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9664,6 +10113,45 @@ export interface operations {
             };
         };
     };
+    GradingRunsController_groups: {
+        parameters: {
+            query: {
+                /** @description Only runs in this course */
+                courseId?: number;
+                /** @description Only runs in this assignment */
+                assignmentId?: number;
+                /** @description Only runs for this step */
+                stepId?: number;
+                /** @description Include runs of submissions made by the course's teacher or TAs (e.g. trying out a grader). Defaults to true. */
+                includeStaff?: boolean;
+                by: components["schemas"]["GradingRunGroupByEnum"];
+                /** @description Groups returned (1-100, default 20) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingRunGroupDto"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     GradingRunsController_health: {
         parameters: {
             query?: {
@@ -9975,6 +10463,103 @@ export interface operations {
                 };
                 content: {
                     "application/zip": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderQueueController_list: {
+        parameters: {
+            query?: {
+                /** @description Only this course */
+                courseId?: number;
+                /** @description Only this assignment */
+                assignmentId?: number;
+                /** @description Only this step */
+                stepId?: number;
+                /** @description Default needs-grading */
+                state?: components["schemas"]["GraderQueueStateEnum"];
+                /** @description Default recent */
+                sort?: components["schemas"]["GraderQueueSortEnum"];
+                /** @description Only students whose email or name contains this text */
+                search?: string;
+                /** @description nextCursor from the previous page. Only good for the sort it came from. */
+                cursor?: string;
+                /** @description Page size (1-100, default 50) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderQueueResponseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderQueueController_counts: {
+        parameters: {
+            query?: {
+                /** @description Only this course */
+                courseId?: number;
+                /** @description Only this assignment */
+                assignmentId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderQueueCountsDto"];
+                };
+            };
+        };
+    };
+    GraderQueueController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                solutionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderQueueDetailDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };
@@ -11712,6 +12297,48 @@ export interface operations {
             };
         };
     };
+    LabsController_stepTargetAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabStepAssignmentOptionDto"][];
+                };
+            };
+        };
+    };
+    LabsController_stepTargetSteps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabStepOptionDto"][];
+                };
+            };
+        };
+    };
     LabsController_stepTargets: {
         parameters: {
             query?: never;
@@ -11920,6 +12547,8 @@ export interface operations {
                 after?: number;
                 /** @description Comma-separated ids of calls to send again (still running) */
                 refresh?: string;
+                /** @description Only calls older than this id, for paging back */
+                before?: number;
             };
             header?: never;
             path: {

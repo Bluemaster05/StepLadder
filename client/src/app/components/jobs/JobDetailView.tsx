@@ -21,6 +21,7 @@ import {
   type JobRunDto,
   type PlatformJobDto,
 } from './types';
+import { SearchableSelect } from '@/app/components/searchable-select';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
 import userStyles from '@/app/components/users/users.module.css';
 import jobStyles from './jobs.module.css';
@@ -145,7 +146,7 @@ export function JobDetailView({
             ? `Running for ${formatDuration(now - new Date(job.runningSince).getTime())}`
             : job.enabled
               ? `${jobScheduleLabel(job)} · next run ${formatUntil(job.nextRunAt, now)}`
-              : 'Schedule off · runs only when started here'}
+              : 'Schedule disabled · manual only'}
         </span>
         <div className={styles.detailActions}>
           {confirmingRun ? (
@@ -158,7 +159,7 @@ export function JobDetailView({
                   onRunNow();
                 }}
               >
-                Run it now
+                Confirm run
               </button>
               <button type="button" className={styles.button} onClick={() => setConfirmingRun(false)}>
                 Cancel
@@ -217,7 +218,7 @@ export function JobDetailView({
               </dd>
             </dl>
           ) : (
-            <p className={`${styles.notice} ${styles.noMargin}`}>It hasn&apos;t run yet.</p>
+            <p className={`${styles.notice} ${styles.noMargin}`}>Never run.</p>
           )}
         </section>
 
@@ -347,11 +348,11 @@ export function JobDetailView({
                 checked={!usesCron}
                 onChange={() => (job.cron ? onScheduleChange(job.everyMinutes) : onCancelCron())}
               />
-              Every so often
+              Fixed interval
             </label>
             <label className={styles.checkboxField}>
               <input type="radio" name="schedule-mode" checked={usesCron} onChange={onEditCron} />
-              At set times (cron)
+              Cron schedule
             </label>
           </fieldset>
 
@@ -434,17 +435,18 @@ export function JobDetailView({
                 </label>
                 <label className={styles.field}>
                   Timezone
-                  <select
-                    className={styles.select}
+                  <SearchableSelect
+                    inputClassName={styles.select}
+                    placeholder="Search timezones, e.g. New York"
                     value={cronDraft.timezone}
-                    onChange={(e) => onCronDraftChange({ ...cronDraft, timezone: e.target.value })}
-                  >
-                    {timezoneOptions(cronDraft.timezone).map((zone) => (
-                      <option key={zone} value={zone}>
-                        {zone}
-                      </option>
-                    ))}
-                  </select>
+                    options={timezoneOptions(cronDraft.timezone).map((zone) => ({
+                      value: zone,
+                      // "America/New_York" is found by typing "new york"
+                      label: zone.replace(/_/g, ' '),
+                    }))}
+                    emptyText="No timezones match"
+                    onChange={(timezone) => onCronDraftChange({ ...cronDraft, timezone })}
+                  />
                 </label>
               </div>
               <p id="cron-help" className={`${styles.notice} ${jobStyles.cronHelp}`}>
@@ -453,7 +455,7 @@ export function JobDetailView({
                     <strong>{draftDescription}</strong> ({cronDraft.timezone})
                   </>
                 ) : (
-                  <span className={styles.errorText}>Not a cron expression yet.</span>
+                  <span className={styles.errorText}>Invalid cron expression.</span>
                 )}
                 <br />
                 Fields: minute, hour, day of month, month, day of week. At most every 15 minutes.

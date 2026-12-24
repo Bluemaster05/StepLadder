@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { SearchableSelect } from '@/app/components/searchable-select';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import {
   TOKEN_ENV,
@@ -56,6 +57,15 @@ export function AgentAccessView(props: AgentAccessViewProps) {
   // UI-only: which token is waiting for revoke confirmation
   const [confirmRevokeId, setConfirmRevokeId] = useState<number | null>(null);
 
+  // Revoked and expired tokens are kept as a record, out of the way of the ones in use
+  const [showInactive, setShowInactive] = useState(false);
+  const tokens = info?.tokens ?? [];
+  const inactiveTokens = tokens.filter((token) => tokenState(token) !== 'active');
+  const shownTokens = [
+    ...tokens.filter((token) => tokenState(token) === 'active'),
+    ...(showInactive ? inactiveTokens : []),
+  ];
+
   const copyButton = (key: string, text: string, label = 'Copy') => (
     <button type="button" className={configStyles.button} onClick={() => props.onCopy(key, text)}>
       {props.copiedKey === key ? 'Copied' : label}
@@ -74,10 +84,8 @@ export function AgentAccessView(props: AgentAccessViewProps) {
           <div className={configStyles.titleLine} aria-hidden="true" />
         </div>
         <p className={configStyles.subtitle}>
-          Let your AI coding agent (Claude Code, Copilot, Cursor, or any MCP client) build and test graders in
-          your playground: change a lab&apos;s settings, upload the grader, run samples, and look inside the
-          container. It can&apos;t see your courses, students or submissions, and putting a grader on an
-          assignment stays up to you.
+          Connect an MCP-compatible coding agent to build and test graders in your playground.
+          Agents cannot access courses, students, or submissions.
         </p>
       </div>
 
@@ -88,18 +96,17 @@ export function AgentAccessView(props: AgentAccessViewProps) {
       )}
       {info && !info.enabled && (
         <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="status">
-          An admin has turned agent access off. Tokens can still be made and revoked, but agents can&apos;t use
-          them until it&apos;s back on.
+          Agent access is disabled by an administrator. You can still manage tokens, but agents
+          cannot connect until access is re-enabled.
         </div>
       )}
 
       <section className={`${configStyles.panel} ${configStyles.section}`} aria-labelledby="tokens-title">
         <h2 id="tokens-title" className={configStyles.sectionTitle}>
-          1. Make an access token
+          1. Create an access token
         </h2>
         <p className={configStyles.notice}>
-          A token lets an agent act as you in the playground. Make one per agent or computer, so you can revoke
-          one without the others.
+          Create one token per agent or machine so you can revoke access individually.
         </p>
         <form
           className={styles.tokenForm}
@@ -137,7 +144,7 @@ export function AgentAccessView(props: AgentAccessViewProps) {
             className={`${configStyles.button} ${configStyles.buttonPrimary}`}
             disabled={props.creating || !props.tokenName.trim()}
           >
-            {props.creating ? 'Making...' : 'Make token'}
+            {props.creating ? 'Creating...' : 'Create token'}
           </button>
         </form>
         {props.createError && (
@@ -148,16 +155,14 @@ export function AgentAccessView(props: AgentAccessViewProps) {
 
         {props.created && (
           <div className={`${configStyles.callout} ${styles.created}`} role="status">
-            <p className={configStyles.calloutTitle}>Copy your token now: you won&apos;t see it again</p>
+            <p className={configStyles.calloutTitle}>Copy this token now — it won&apos;t be shown again</p>
             <div className={styles.tokenRow}>
               <code className={`${configStyles.codeBlock} ${styles.tokenValue}`}>{props.created.token}</code>
               {copyButton('token', props.created.token)}
             </div>
             <p className={configStyles.notice}>
-              Set it as <code className={configStyles.mono}>{TOKEN_ENV}</code> where your agent runs, e.g.{' '}
-              <code className={configStyles.mono}>export {TOKEN_ENV}=…</code> (macOS, Linux) or{' '}
-              <code className={configStyles.mono}>$env:{TOKEN_ENV} = &quot;…&quot;</code> (PowerShell). Keep it out
-              of files you share or commit.
+              Export it as <code className={configStyles.mono}>{TOKEN_ENV}</code> in your shell
+              environment and do not commit it to version control.
             </p>
             <button type="button" className={configStyles.button} onClick={props.onDismissCreated}>
               Done
@@ -172,11 +177,13 @@ export function AgentAccessView(props: AgentAccessViewProps) {
         )}
         {props.loading ? (
           <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>Loading tokens...</div>
-        ) : !info || info.tokens.length === 0 ? (
-          <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>No tokens yet.</div>
+        ) : shownTokens.length === 0 ? (
+          <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>
+            {inactiveTokens.length > 0 ? 'No active tokens.' : 'No tokens yet.'}
+          </div>
         ) : (
           <ul className={styles.tokenList}>
-            {info.tokens.map((token) => {
+            {shownTokens.map((token) => {
               const state = tokenState(token);
               return (
                 <li key={token.id} className={configStyles.configCard}>
@@ -188,7 +195,7 @@ export function AgentAccessView(props: AgentAccessViewProps) {
                       </span>
                     </span>
                     <span className={configStyles.configMeta}>
-                      <span className={configStyles.mono}>{token.prefix}…</span> · made {formatDate(token.createdAt)}{' '}
+                      <span className={configStyles.mono}>{token.prefix}…</span> · Created {formatDate(token.createdAt)}{' '}
                       · {state === 'expired' ? 'expired' : 'expires'} {formatDate(token.expiresAt)} · last used{' '}
                       {formatDate(token.lastUsedAt)}
                     </span>
@@ -229,6 +236,17 @@ export function AgentAccessView(props: AgentAccessViewProps) {
             })}
           </ul>
         )}
+        {inactiveTokens.length > 0 && (
+          <button
+            type="button"
+            className={`${configStyles.button} ${styles.tokenToggle}`}
+            aria-expanded={showInactive}
+            onClick={() => setShowInactive((shown) => !shown)}
+          >
+            {showInactive ? 'Hide' : 'Show'} {inactiveTokens.length} revoked or expired{' '}
+            {inactiveTokens.length === 1 ? 'token' : 'tokens'}
+          </button>
+        )}
       </section>
 
       {info && (
@@ -237,8 +255,8 @@ export function AgentAccessView(props: AgentAccessViewProps) {
             2. Connect your agent
           </h2>
           <p className={configStyles.notice}>
-            The MCP server is <code className={configStyles.mono}>{info.mcpUrl}</code>. The starter kit below has
-            these settings already; or add them yourself:
+            Endpoint: <code className={configStyles.mono}>{info.mcpUrl}</code>. Included in the
+            starter kit below, or configure manually:
           </p>
           <div className={styles.setups}>
             {agentSetups(info.mcpUrl).map((setup) => (
@@ -260,30 +278,30 @@ export function AgentAccessView(props: AgentAccessViewProps) {
           3. Download a starter kit
         </h2>
         <p className={configStyles.notice}>
-          A folder for one lab to open in your agent: instructions for Claude Code, Copilot and others (AGENTS.md),
-          MCP settings that read the token from <code className={configStyles.mono}>{TOKEN_ENV}</code>, the
-          lab&apos;s details, and an example grader that follows its settings.
+          Downloads a ready-to-open lab folder containing AGENTS.md, MCP config (using{' '}
+          <code className={configStyles.mono}>{TOKEN_ENV}</code>), lab metadata, and a starter
+          grader.
         </p>
         {props.labs.length === 0 ? (
           <div className={configStyles.emptyState}>
-            Make a lab in the <Link href={props.playgroundHref}>playground</Link> first.
+            Create a lab in the <Link href={props.playgroundHref}>playground</Link> first.
           </div>
         ) : (
           <div className={styles.kitRow}>
-            <label className={configStyles.field}>
-              <span className={configStyles.label}>Lab</span>
-              <select
-                className={configStyles.select}
-                value={props.kitLabId ?? ''}
-                onChange={(e) => props.onKitLabChange(Number(e.target.value))}
-              >
-                {props.labs.map((lab) => (
-                  <option key={lab.id} value={lab.id}>
-                    {lab.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className={configStyles.field}>
+              <label htmlFor="kit-lab" className={configStyles.label}>
+                Lab
+              </label>
+              <SearchableSelect
+                id="kit-lab"
+                inputClassName={configStyles.input}
+                placeholder="Search labs"
+                value={String(props.kitLabId ?? '')}
+                options={props.labs.map((lab) => ({ value: String(lab.id), label: lab.name }))}
+                emptyText="No labs match"
+                onChange={(id) => props.onKitLabChange(Number(id))}
+              />
+            </div>
             {props.kitHref && (
               <a href={props.kitHref} className={`${configStyles.button} ${configStyles.buttonPrimary}`} download>
                 Download kit
@@ -293,7 +311,7 @@ export function AgentAccessView(props: AgentAccessViewProps) {
         )}
         <p className={configStyles.notice}>
           {
-            'Then ask your agent something like: "Read AGENTS.md, build a grader for this lab that runs the student\'s code against tests with partial credit, add samples, and make sure they all score as expected."'
+            'Example prompt: "Read AGENTS.md, write a grader with partial credit for this lab, add sample submissions, and verify their scores."'
           }
         </p>
       </section>

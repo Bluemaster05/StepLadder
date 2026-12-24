@@ -2,6 +2,7 @@ import { Opt, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
+  Index,
   ManyToOne,
   PrimaryKey,
   Property,
@@ -20,6 +21,7 @@ export class CourseMembership {
   @ManyToOne(() => Course)
   course!: Rel<Course>;
 
+  @Index()
   @ManyToOne(() => User)
   user!: Rel<User>;
 

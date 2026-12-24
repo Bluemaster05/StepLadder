@@ -1,0 +1,409 @@
+import { INestApplication } from '@nestjs/common';
+import { App } from 'supertest/types';
+import { createTestApp, TestApp } from './helpers/app';
+import { Agent, anonymous, loginAs } from './helpers/auth';
+import {
+  enroll,
+  LookupTypes,
+  seedAssignment,
+  seedCourse,
+  seedLookupTypes,
+  seedSolution,
+  seedStep,
+  seedSubmission,
+  seedUser,
+} from './helpers/factories';
+import { Course } from '../src/courses/entities/course.entity';
+import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
+import { GradingTypeEnum } from '../src/grading-type/enums/gradingType.enum';
+import { GradingRun } from '../src/grading-runs/entities/grading-run.entity';
+import { GradingRunTriggerEnum } from '../src/grading-runs/enums/gradingRunTrigger.enum';
+import { Step } from '../src/steps/entities/step.entity';
+import { SubmissionTypeEnum } from '../src/submission-type/enums/SubmissionType.enum';
+import { Solution } from '../src/submissions/entities/solution.entity';
+import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
+import { User } from '../src/users/entities/user.entity';
+import { Role } from '../src/users/enums/role.enum';
+
+interface Row {
+  solutionId: number;
+  stepId: number;
+  studentId: number;
+  studentName: string;
+  attemptCount: number;
+  latest: { id: number; grade: number | null; status: string };
+}
+interface Page {
+  items: Row[];
+  nextCursor: string | null;
+  totals: { needsGrading: number; graded: number };
+}
+
+// The lists that replaced loading every submission and account: the grading queue and its
+// counts, progress summaries, grading run groups and the student search
+describe('Paged staff lists (e2e)', () => {
+  let ctx: TestApp;
+  let app: INestApplication<App>;
+  let types: LookupTypes;
+  let teacher: Agent;
+  let ta: Agent;
+  let student: Agent;
+  let otherTeacher: Agent;
+
+  let course: Course;
+  let archived: Course;
+  let students: User[];
+  let removed: User;
+  let steps: Step[];
+  let draftStep: Step;
+  let assignmentId: number;
+  let archivedAssignmentId: number;
+  let retried: Solution;
+
+  const get = async <T>(agent: Agent, url: string): Promise<T> =>
+    (await agent.get(url).expect(200)).body as T;
+  const page = (agent: Agent, query = '') =>
+    get<Page>(agent, `/api/grader-queue${query}`);
+
+  beforeAll(async () => {
+    ctx = await createTestApp();
+    app = ctx.app;
+    const em = ctx.orm.em.fork();
+    types = await seedLookupTypes(em);
+    const manual = {
+      gradingType: types.grading[GradingTypeEnum.CHECKOFF],
+      submissionType: types.submission[SubmissionTypeEnum.PlainText],
+    };
+
+    const teacherUser = await seedUser(em, Role.TEACHER);
+    const otherUser = await seedUser(em, Role.TEACHER, 'other');
+    const taUser = await seedUser(em, Role.STUDENT, 'ta');
+    removed = await seedUser(em, Role.STUDENT, 'removed');
+    students = [];
+    for (const [firstName, lastName] of [
+      ['Ada', 'Adams'],
+      ['Ben', 'Baker'],
+      ['Cal', 'Clark'],
+      ['Dee', 'Davis'],
+      ['Eli', '100% Real'],
+    ]) {
+      students.push(
+        await seedUser(em, Role.STUDENT, firstName.toLowerCase(), {
+          firstName,
+          lastName,
+        }),
+      );
+    }
+
+    course = await seedCourse(em, teacherUser, 'Queue Course');
+    archived = await seedCourse(em, teacherUser, 'Old Course');
+    archived.archivedAt = new Date();
+    await seedCourse(em, otherUser, 'Other Course');
+    await enroll(em, course, taUser, CourseMembershipRole.TEACHING_ASSISTANT);
+    for (const user of students) await enroll(em, course, user);
+    await enroll(em, archived, students[0]);
+
+    const assignment = await seedAssignment(em, course);
+    assignmentId = assignment.id;
+    steps = [
+      await seedStep(em, assignment, manual, { order: 1, title: 'First' }),
+      await seedStep(em, assignment, manual, { order: 2, title: 'Second' }),
+    ];
+    draftStep = await seedStep(em, assignment, manual, {
+      order: 3,
+      isDraft: true,
+    });
+
+    // Everyone is waiting on step 1. Ada was graded, then tried again
+    for (const user of students) {
+      const solution = await seedSolution(em, user, steps[0], { attempts: 1 });
+      if (user === students[0]) {
+        retried = solution;
+        await seedSubmission(em, solution, {
+          content: 'first try',
+          grade: 4,
+          status: GradingStatusEnum.GRADED,
+          feedback_html: '<p>Close</p>',
+        });
+      }
+      await seedSubmission(em, solution, { content: `by ${user.firstName}` });
+    }
+    // Ben finished step 2
+    await seedSubmission(
+      em,
+      await seedSolution(em, students[1], steps[1], { attempts: 1 }),
+      { grade: 10, status: GradingStatusEnum.GRADED },
+    );
+    // Someone who left the course, and work in an archived course
+    await seedSubmission(em, await seedSolution(em, removed, steps[0]));
+    const oldAssignment = await seedAssignment(em, archived);
+    archivedAssignmentId = oldAssignment.id;
+    await seedSubmission(
+      em,
+      await seedSolution(
+        em,
+        students[0],
+        await seedStep(em, oldAssignment, manual),
+      ),
+    );
+    await em.flush();
+
+    teacher = await loginAs(app, teacherUser.email);
+    otherTeacher = await loginAs(app, otherUser.email);
+    ta = await loginAs(app, taUser.email);
+    student = await loginAs(app, students[0].email);
+  });
+
+  afterAll(async () => {
+    await ctx.close();
+  });
+
+  describe('GET /api/grader-queue', () => {
+    it('lists one row per student and step whose latest attempt has no grade', async () => {
+      const { items, totals } = await page(teacher);
+      expect(totals).toEqual({ needsGrading: 5, graded: 1 });
+      expect(new Set(items.map((row) => row.studentId))).toEqual(
+        new Set(students.map((user) => user.id)),
+      );
+      const ada = items.find((row) => row.solutionId === retried.id);
+      expect(ada?.attemptCount).toBe(2);
+      expect(ada?.latest.grade).toBeNull();
+      expect(JSON.stringify(items)).not.toContain('by Ada');
+    });
+
+    it.each(['recent', 'assignment', 'step'])(
+      'pages through every row once when sorted by %s',
+      async (sort) => {
+        const seen: number[] = [];
+        let cursor: string | null = null;
+        do {
+          const { items, nextCursor }: Page = await page(
+            teacher,
+            `?sort=${sort}&limit=2${cursor ? `&cursor=${cursor}` : ''}`,
+          );
+          seen.push(...items.map((row) => row.solutionId));
+          cursor = nextCursor;
+        } while (cursor);
+        expect(seen).toHaveLength(5);
+        expect(new Set(seen).size).toBe(5);
+      },
+    );
+
+    it('orders a step by student name', async () => {
+      const { items } = await page(teacher, '?sort=step');
+      expect(items.map((row) => row.studentName.split(' ')[0])).toEqual([
+        'Ada',
+        'Ben',
+        'Cal',
+        'Dee',
+        'Eli',
+      ]);
+    });
+
+    it('filters by state, step and search, counting both tabs', async () => {
+      const graded = await page(teacher, '?state=graded');
+      expect(graded.items.map((row) => row.studentId)).toEqual([
+        students[1].id,
+      ]);
+      const step2 = await page(teacher, `?stepId=${steps[1].id}`);
+      expect(step2.totals).toEqual({ needsGrading: 0, graded: 1 });
+      const ben = await page(teacher, '?search=ben%20bak');
+      expect(ben.totals).toEqual({ needsGrading: 1, graded: 1 });
+      // Wildcards are matched as typed
+      const percent = await page(teacher, '?search=100%25');
+      expect(percent.items.map((row) => row.studentId)).toEqual([
+        students[4].id,
+      ]);
+    });
+
+    it('leaves archived courses out unless asked for', async () => {
+      const asked = await page(
+        teacher,
+        `?assignmentId=${archivedAssignmentId}`,
+      );
+      expect(asked.totals.needsGrading).toBe(1);
+    });
+
+    it('is for the staff of the course only', async () => {
+      expect((await page(ta)).totals.needsGrading).toBe(5);
+      expect((await page(otherTeacher)).items).toEqual([]);
+      expect((await page(student)).items).toEqual([]);
+      await anonymous(app).get('/api/grader-queue').expect(401);
+    });
+
+    it('refuses a cursor that is broken or from another sort', async () => {
+      await teacher.get('/api/grader-queue?cursor=nope').expect(400);
+      const { nextCursor } = await page(teacher, '?limit=1');
+      await teacher
+        .get(`/api/grader-queue?sort=step&cursor=${nextCursor}`)
+        .expect(400);
+    });
+  });
+
+  it('GET /api/grader-queue/:id opens a row with its attempts and the other steps', async () => {
+    const res = await ta.get(`/api/grader-queue/${retried.id}`).expect(200);
+    const body = res.body as {
+      step: { id: number; gradingNotesFormat: string };
+      attempts: { content: string }[];
+      studentSteps: { stepId: number; item: Row | null }[];
+    };
+    expect(body.step.id).toBe(steps[0].id);
+    expect(body.step).toHaveProperty('gradingNotes');
+    expect(body.attempts.map((a) => a.content)).toEqual([
+      'by Ada',
+      'first try',
+    ]);
+    expect(body.studentSteps.map((s) => [s.stepId, s.item !== null])).toEqual([
+      [steps[0].id, true],
+      [steps[1].id, false],
+      [draftStep.id, false],
+    ]);
+    await student.get(`/api/grader-queue/${retried.id}`).expect(404);
+    await otherTeacher.get(`/api/grader-queue/${retried.id}`).expect(404);
+  });
+
+  it('GET /api/grader-queue/counts counts per step', async () => {
+    const res = await teacher
+      .get(`/api/grader-queue/counts?assignmentId=${assignmentId}`)
+      .expect(200);
+    expect(res.body).toEqual({
+      needsGrading: 5,
+      steps: [
+        {
+          courseId: course.id,
+          assignmentId,
+          stepId: steps[0].id,
+          needsGrading: 5,
+          studentsSubmitted: 5,
+          autograding: 0,
+        },
+        {
+          courseId: course.id,
+          assignmentId,
+          stepId: steps[1].id,
+          needsGrading: 0,
+          studentsSubmitted: 1,
+          autograding: 0,
+        },
+      ],
+    });
+  });
+
+  describe('progress summaries', () => {
+    it('gives a student their progress and newest feedback, without draft steps', async () => {
+      const res = await student.get('/api/assignments/progress').expect(200);
+      // toMatchObject on an array also checks its length
+      expect(res.body).toMatchObject({
+        items: [
+          {
+            assignmentId,
+            totalSteps: 2,
+            completedSteps: 0,
+            isStarted: true,
+            isComplete: false,
+            pointsEarned: 4,
+            totalPoints: 20,
+          },
+        ],
+        latestFeedback: {
+          assignmentId,
+          feedbackHtml: '<p>Close</p>',
+          gradedBy: null,
+        },
+      });
+    });
+
+    it("gives staff one student's progress across a course", async () => {
+      const url = `/api/assignments/students/${students[1].id}/progress?courseId=${course.id}`;
+      const res = await ta.get(url).expect(200);
+      expect(res.body).toMatchObject({
+        student: { email: students[1].email },
+        items: [{ completedSteps: 1, totalSteps: 3 }],
+      });
+      await student.get(url).expect(403);
+      await otherTeacher.get(url).expect(404);
+      await teacher
+        .get(
+          `/api/assignments/students/${removed.id}/progress?courseId=${course.id}`,
+        )
+        .expect(404);
+    });
+  });
+
+  it("GET /api/grading-runs/groups counts each student's latest run", async () => {
+    const em = ctx.orm.em.fork();
+    const latest = await page(teacher, '?search=ben&sort=recent');
+    const submission = latest.items[0].latest.id;
+    // Failed, then graded again: one student, not two runs
+    [GradingStatusEnum.ERROR, GradingStatusEnum.GRADED].forEach((status, i) =>
+      em.persist(
+        em.create(GradingRun, {
+          submission,
+          runNumber: i + 1,
+          trigger: GradingRunTriggerEnum.SUBMISSION,
+          status,
+          queuedAt: new Date(),
+          finishedAt: new Date(),
+        }),
+      ),
+    );
+    await em.flush();
+    const res = await teacher
+      .get(`/api/grading-runs/groups?by=step&assignmentId=${assignmentId}`)
+      .expect(200);
+    expect(res.body).toEqual([
+      expect.objectContaining({
+        stepId: steps[0].id,
+        total: 1,
+        graded: 1,
+        failed: 0,
+        active: 0,
+      }),
+    ]);
+    const byAssignment = await teacher
+      .get('/api/grading-runs/groups?by=assignment')
+      .expect(200);
+    expect(byAssignment.body).toMatchObject([{ assignmentId, stepId: null }]);
+    await student.get('/api/grading-runs/groups?by=step').expect(403);
+    await teacher.get('/api/grading-runs/groups').expect(400);
+  });
+
+  describe('GET /api/courses/:id/student-candidates', () => {
+    const url = () => `/api/courses/${course.id}/student-candidates`;
+
+    it('finds students who are not in the course, without their account details', async () => {
+      const res = await teacher.get(`${url()}?search=removed`).expect(200);
+      expect(res.body).toEqual({
+        items: [
+          {
+            id: removed.id,
+            email: removed.email,
+            firstName: removed.firstName,
+            lastName: removed.lastName,
+          },
+        ],
+        hasMore: false,
+      });
+      // Already in the course, and not a student
+      for (const search of ['adams', 'other']) {
+        const none = await teacher.get(`${url()}?search=${search}`).expect(200);
+        expect(none.body).toEqual({ items: [], hasMore: false });
+      }
+    });
+
+    it('needs two characters, and a course you teach', async () => {
+      await teacher.get(`${url()}?search=%20a%20`).expect(400);
+      await teacher.get(url()).expect(400);
+      await otherTeacher.get(`${url()}?search=removed`).expect(404);
+      await student.get(`${url()}?search=removed`).expect(403);
+    });
+  });
+
+  it('GET /api/courses/archived/count counts only your archived courses', async () => {
+    const count = (agent: Agent) =>
+      get<{ count: number }>(agent, '/api/courses/archived/count');
+    expect(await count(teacher)).toEqual({ count: 1 });
+    expect(await count(student)).toEqual({ count: 1 });
+    expect(await count(otherTeacher)).toEqual({ count: 0 });
+  });
+});

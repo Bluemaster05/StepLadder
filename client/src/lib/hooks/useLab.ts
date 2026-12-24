@@ -133,7 +133,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
   const saveDraft = useCallback(async (): Promise<LabDto | 'unchanged' | null> => {
     if (!draft || !dirtyRef.current) return 'unchanged';
     if (labNameProblem(draft) || labDraftProblems(draft, limits).length > 0) {
-      setSaveErrors(['Fix the settings marked on the tabs first.']);
+      setSaveErrors(['Fix the highlighted errors before saving.']);
       return null;
     }
     setSaving(true);

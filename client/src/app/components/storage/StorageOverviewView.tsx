@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
+import { Pager, usePagedList } from '@/app/components/pager';
 import storageStyles from './storage.module.css';
 import { ImagesTable } from './ImagesTable';
 import { LabsTable } from './LabsTable';
@@ -15,6 +16,7 @@ import {
   ownerTotalBytes,
   percentOf,
   sortOwners,
+  STORAGE_PAGE_SIZE,
   type ImageUsageDto,
   type OwnerSort,
   type StorageOverviewDto,
@@ -54,6 +56,7 @@ export function StorageOverviewView({
   const now = useNow(true);
   // UI-only: people table sort and the cleanup confirmation
   const [sort, setSort] = useState<OwnerSort>('total');
+  const [personSearch, setPersonSearch] = useState('');
   const [confirmCleanup, setConfirmCleanup] = useState(false);
 
   const files = overview?.files;
@@ -67,6 +70,13 @@ export function StorageOverviewView({
       : usage.type === 'CONFIG' && usage.id !== null
         ? `/teacher/grader-configs/${usage.id}`
         : null;
+
+  const personQuery = personSearch.trim().toLowerCase();
+  const people = sortOwners(overview?.owners ?? [], sort).filter(
+    ({ user }) =>
+      !personQuery || user.name.toLowerCase().includes(personQuery) || user.email.toLowerCase().includes(personQuery)
+  );
+  const { pageItems: peopleRows, pager: peoplePager, listRef: peopleRef } = usePagedList(people, { pageSize: STORAGE_PAGE_SIZE, resetKey: `${sort} ${personQuery}` });
 
   const sortHeader = (key: OwnerSort, label: string, numeric = true) => (
     <th scope="col" className={numeric ? storageStyles.numeric : undefined} aria-sort={sort === key ? 'descending' : 'none'}>
@@ -87,9 +97,6 @@ export function StorageOverviewView({
           <h1 className={styles.title}>Storage</h1>
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
-        <p className={styles.subtitle}>
-          What StepLadder keeps on disk, in Docker and in the database, and who it belongs to.
-        </p>
         <div className={storageStyles.headerActions}>
           <button
             type="button"
@@ -169,11 +176,11 @@ export function StorageOverviewView({
           <div className={styles.counters}>
             <div className={styles.counter}>
               <span className={styles.counterValue}>{formatBytes(docker.danglingBytes + docker.buildCacheReclaimableBytes)}</span>
-              <span className={styles.counterLabel}>Dangling images and unused build cache</span>
+              <span className={styles.counterLabel}>Reclaimable Docker cache</span>
             </div>
             <div className={styles.counter}>
               <span className={styles.counterValue}>{formatBytes(files.unattributedBytes)}</span>
-              <span className={styles.counterLabel}>Files no one owns</span>
+              <span className={styles.counterLabel}>Unattributed files</span>
             </div>
             <div className={styles.counter}>
               <span className={styles.counterValue}>{formatBytes(overview.database.totalBytes)}</span>
@@ -186,9 +193,8 @@ export function StorageOverviewView({
               Docker image cache
             </h2>
             <p className={storageStyles.sectionNote}>
-              Setup and grader images are built from configs, steps and labs. Removing one is safe: the next run that
-              needs it builds it again. &quot;Frees&quot; is what only that image uses; layers shared with other images
-              stay.
+              Removing an image is safe; the next run rebuilds it if needed. &apos;Frees&apos; excludes layers shared
+              with other images.
             </p>
             <div className={`${styles.panel} ${storageStyles.cleanupPanel}`}>
               <div className={storageStyles.cleanupFacts}>
@@ -225,7 +231,7 @@ export function StorageOverviewView({
                       onPruneDangling();
                     }}
                   >
-                    Remove them
+                    Confirm
                   </button>
                   <button type="button" className={styles.button} onClick={() => setConfirmCleanup(false)}>
                     Cancel
@@ -234,7 +240,7 @@ export function StorageOverviewView({
               ) : (
                 <button
                   type="button"
-                  className={styles.button}
+                  className={`${styles.button} ${storageStyles.longButton}`}
                   disabled={pendingAction === 'dangling' || docker.refreshing}
                   onClick={() => setConfirmCleanup(true)}
                 >
@@ -255,7 +261,7 @@ export function StorageOverviewView({
               <div className={styles.emptyState}>
                 {docker.refreshing
                   ? 'The worker is measuring Docker...'
-                  : "Docker hasn't been measured yet. Measure again, with the grading worker running."}
+                  : "Docker hasn't been measured yet. Measure again with a grading worker running."}
               </div>
             )}
           </section>
@@ -266,9 +272,9 @@ export function StorageOverviewView({
             </h2>
             {files.storageRoot && (
               <p className={storageStyles.sectionNote}>
-                In <span className={styles.mono}>{files.storageRoot}</span>.{' '}
+                <span className={styles.mono}>{files.storageRoot}</span>
                 {files.unattributedBytes > 0 &&
-                  `${formatBytes(files.unattributedBytes)} belongs to no one (left behind, or uploads that never finished).`}
+                  ` · ${formatBytes(files.unattributedBytes)} unattributed (orphaned or incomplete uploads).`}
               </p>
             )}
             <div className={styles.tableWrapper}>
@@ -314,55 +320,67 @@ export function StorageOverviewView({
               By person
             </h2>
             <p className={storageStyles.sectionNote}>
-              Owned: their grader zips, labs and attachments, and what students left in their courses. Uploads: what
-              they submitted or uploaded themselves. Images used by more than one person count for each of them.
+              Owned includes course materials, labs, and student submissions; Uploads counts direct uploads. Shared
+              images are counted per user.
             </p>
             {overview.owners.length === 0 ? (
               <div className={styles.emptyState}>Nothing measured yet.</div>
             ) : (
-              <div className={styles.tableWrapper}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      {sortHeader('name', 'Person', false)}
-                      {sortHeader('files', 'Owned files')}
-                      {sortHeader('own', 'Uploads')}
-                      {sortHeader('images', 'Images')}
-                      {sortHeader('total', 'Total')}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sortOwners(overview.owners, sort).map((owner) => (
-                      <tr key={owner.user.id}>
-                        <td data-label="Person">
-                          <Link href={userHref(owner.user.id)} className={styles.rowLink}>
-                            <span className={styles.cellMain}>{owner.user.name}</span>
-                          </Link>
-                          <span className={styles.cellSub}>{owner.user.email}</span>
-                        </td>
-                        <td data-label="Owned files" className={storageStyles.numeric}>
-                          {formatBytes(owner.filesBytes)}
-                        </td>
-                        <td data-label="Uploads" className={storageStyles.numeric}>
-                          {formatBytes(owner.ownBytes)}
-                        </td>
-                        <td data-label="Images" className={storageStyles.numeric}>
-                          <span className={styles.cellMain}>{formatBytes(owner.imagesBytes)}</span>
-                          {owner.images > 0 && (
-                            <span className={styles.cellSub}>
-                              {owner.images} image{owner.images === 1 ? '' : 's'}
-                              {owner.sharedImages > 0 ? `, ${owner.sharedImages} shared` : ''}
-                            </span>
-                          )}
-                        </td>
-                        <td data-label="Total" className={storageStyles.numeric}>
-                          <span className={styles.cellMain}>{formatBytes(ownerTotalBytes(owner))}</span>
-                        </td>
+              <>
+                <input
+                  type="search"
+                  className={storageStyles.peopleSearch}
+                  placeholder="Search by name or email"
+                  aria-label="Search people"
+                  value={personSearch}
+                  onChange={(e) => setPersonSearch(e.target.value)}
+                />
+                <div className={styles.tableWrapper} ref={peopleRef}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        {sortHeader('name', 'Person', false)}
+                        {sortHeader('files', 'Owned files')}
+                        {sortHeader('own', 'Uploads')}
+                        {sortHeader('images', 'Images')}
+                        {sortHeader('total', 'Total')}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {peopleRows.map((owner) => (
+                        <tr key={owner.user.id}>
+                          <td data-label="Person">
+                            <Link href={userHref(owner.user.id)} className={styles.rowLink}>
+                              <span className={styles.cellMain}>{owner.user.name}</span>
+                            </Link>
+                            <span className={styles.cellSub}>{owner.user.email}</span>
+                          </td>
+                          <td data-label="Owned files" className={storageStyles.numeric}>
+                            {formatBytes(owner.filesBytes)}
+                          </td>
+                          <td data-label="Uploads" className={storageStyles.numeric}>
+                            {formatBytes(owner.ownBytes)}
+                          </td>
+                          <td data-label="Images" className={storageStyles.numeric}>
+                            <span className={styles.cellMain}>{formatBytes(owner.imagesBytes)}</span>
+                            {owner.images > 0 && (
+                              <span className={styles.cellSub}>
+                                {owner.images} image{owner.images === 1 ? '' : 's'}
+                                {owner.sharedImages > 0 ? `, ${owner.sharedImages} shared` : ''}
+                              </span>
+                            )}
+                          </td>
+                          <td data-label="Total" className={storageStyles.numeric}>
+                            <span className={styles.cellMain}>{formatBytes(ownerTotalBytes(owner))}</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {people.length === 0 && <div className={styles.emptyState}>No one matches your search.</div>}
+                <Pager {...peoplePager} label="People pages" />
+              </>
             )}
           </section>
 
@@ -391,7 +409,7 @@ export function StorageOverviewView({
               Database
             </h2>
             <p className={storageStyles.sectionNote}>
-              Largest tables. Run output, build logs and the log tables live here.
+              Largest tables by size.
             </p>
             <div className={styles.tableWrapper}>
               <table className={styles.table}>

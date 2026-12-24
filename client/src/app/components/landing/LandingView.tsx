@@ -34,13 +34,13 @@ const PATH_STEPS = [
   {
     title: "Grade and review",
     description:
-      "Autograders score submissions in isolated containers, and instructors add feedback where manual review matters.",
+      "Autograders score submissions in isolated containers; instructors and TAs handle checkoffs and feedback.",
   },
 ];
 
 const FAQS = [
   {
-    question: "What is Stepladder?",
+    question: "What is StepLadder?",
     answer:
       "A shared workspace for coding courses. Educators create multi-step labs and assignments; students submit code and follow their progress.",
   },
@@ -55,9 +55,9 @@ const FAQS = [
       "Your dashboard lists your courses and upcoming deadlines. Open an assignment to see its steps, your submissions, and instructor feedback.",
   },
   {
-    question: "How does Stepladder run my code?",
+    question: "How does StepLadder run my code?",
     answer:
-      "Each submission runs in its own container with network access turned off, memory limits, and a strict timeout.",
+      "Your code is packed into a fresh container, tested against the assignment's grader without internet access, and cleaned up immediately after scoring.",
   },
 ];
 
@@ -100,12 +100,12 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
         <section className={`${styles.shell} ${styles.workspaceSection}`}>
           <div className={styles.splitHeading}>
             <div>
-              <p className={styles.eyebrow}>01 · Workspace</p>
+              <p className={styles.eyebrow}>Workspace</p>
               <h2 className={styles.heading}>Courses, deadlines, and feedback in one view</h2>
             </div>
             <p className={styles.sideNote}>
-              Students see what is due next and which attempt earned their highest grade. Educators
-              track submissions and grading runs without switching tools.
+              Students see upcoming deadlines and their highest-scoring attempt. Instructors track
+              submissions and autograding runs from one place.
             </p>
           </div>
           <WorkspacePreview />
@@ -117,8 +117,8 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
         </section>
 
         <section id="features" className={`${styles.shell} ${styles.audienceSection}`}>
-          <p className={styles.eyebrow}>02 · Roles</p>
-          <h2 className={styles.headingCompact}>Built for both sides of the course</h2>
+          <p className={styles.eyebrow}>Roles</p>
+          <h2 className={styles.headingCompact}>Clear views for students and instructors</h2>
           <div className={styles.audiences}>
             {AUDIENCES.map((audience, index) => (
               <div key={audience.title} className={styles.audience}>
@@ -133,7 +133,7 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
         </section>
 
         <section className={`${styles.shell} ${styles.pathSection}`}>
-          <p className={styles.eyebrow}>03 · Workflow</p>
+          <p className={styles.eyebrow}>Workflow</p>
           <h2 className={styles.headingCompact}>From lab setup to final grade</h2>
           <ol className={styles.pathSteps}>
             {PATH_STEPS.map((step, index) => (
@@ -162,21 +162,20 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
               <polyline points="9 12 11.2 14.2 15.2 9.8" />
             </svg>
             <div className={styles.safeCopy}>
-              <h3 className={styles.safeTitle}>Isolated Docker execution for every submission</h3>
+              <h3 className={styles.safeTitle}>Isolated container execution</h3>
               <p className={styles.body}>
-                Each autograded attempt runs in its own container with network access disabled,
-                memory limits, and a strict timeout.
+                Each submission runs in a sandboxed Docker container with no network access, capped
+                memory, and a strict timeout.
               </p>
             </div>
-            <p className={styles.safeNote}>Network off · Memory capped</p>
+            <p className={styles.safeNote}>No network · Memory capped</p>
           </div>
         </section>
 
         <section className={`${styles.shell} ${styles.faqSection}`}>
           <div>
-            <p className={styles.eyebrow}>04 · Questions</p>
+            <p className={styles.eyebrow}>FAQ</p>
             <h2 className={styles.heading}>Common questions</h2>
-            <p className={styles.faqIntro}>How courses, accounts, and grading work</p>
           </div>
           <div className={styles.faqList}>
             {FAQS.map((faq, index) => (
@@ -192,9 +191,9 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
           <div className={styles.finalCta}>
             <div className={styles.finalCopy}>
               <p className={styles.eyebrow}>Get started</p>
-              <h2 className={styles.finalHeading}>Ready for your next coding course</h2>
+              <h2 className={styles.finalHeading}>Start your next course on StepLadder</h2>
               <p className={styles.body}>
-                Set up your first multi-step lab or sign in to view your classes.
+                Sign in to open your classes or create a student account.
               </p>
               <div className={styles.finalActions}>
                 <PrimaryArrowLink href={cta.href}>{cta.label}</PrimaryArrowLink>
@@ -216,9 +215,9 @@ export function LandingView({ isSignedIn, signedInNav }: LandingViewProps) {
         <div className={styles.footer}>
           <div className={styles.footerGroup}>
             <Wordmark />
-            <p className={styles.footerNote}>Coding labs, one step at a time</p>
+            <p className={styles.footerNote}>Coding courses, one step at a time</p>
           </div>
-          <p className={styles.footerNote}>© 2026 Stepladder</p>
+          <p className={styles.footerNote}>© 2026 StepLadder</p>
         </div>
       </footer>
     </div>

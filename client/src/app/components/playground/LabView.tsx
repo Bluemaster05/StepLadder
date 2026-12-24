@@ -72,13 +72,10 @@ export function LabView(props: LabViewProps) {
         <div className={configStyles.titleRow}>
           <h1 className={configStyles.title}>{lab.name}</h1>
           <div className={configStyles.titleLine} aria-hidden="true" />
-        </div>
-        <p className={configStyles.subtitle}>
-          Change the settings, try the container step by step in a shell, and run the samples.{' '}
           <Link href={props.agentsHref} className={styles.agentLink}>
             Work on it with a coding agent
           </Link>
-        </p>
+        </div>
       </div>
 
       <ScrollableTabList className={styles.viewTabs} aria-label="Lab">

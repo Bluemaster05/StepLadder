@@ -20,6 +20,7 @@ import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { GradingRunsService } from './grading-runs.service';
 import {
+  GradingRunGroupsQueryDto,
   GradingRunsFilterQueryDto,
   GradingRunsListQueryDto,
   GradingRunsScopeQueryDto,
@@ -27,6 +28,7 @@ import {
 import {
   GradingHealthDto,
   GradingRunDetailDto,
+  GradingRunGroupDto,
   GradingRunListResponseDto,
   GradingRunsSummaryDto,
   RerunRunResponseDto,
@@ -67,6 +69,22 @@ export class GradingRunsController {
     @Query() query: GradingRunsFilterQueryDto,
   ): Promise<GradingRunsSummaryDto> {
     return this.gradingRunsService.summary(user, query);
+  }
+
+  @Get('groups')
+  @ApiOperation({
+    summary:
+      'How grading stands per assignment or step, most recently graded first',
+    description:
+      "Counts the latest run of each student's latest attempt, so grading the same work again doesn't add to the totals.",
+  })
+  @ApiResponse({ status: 200, type: [GradingRunGroupDto] })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  groups(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: GradingRunGroupsQueryDto,
+  ): Promise<GradingRunGroupDto[]> {
+    return this.gradingRunsService.groups(user, query);
   }
 
   @Get('health')

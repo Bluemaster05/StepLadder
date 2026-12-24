@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { getUsers } from "@/lib/api/users.api";
-import { addMemberToCourse, inviteStudentsByEmail } from "@/lib/api/courses.api";
+import { useState, useEffect } from "react";
+import { addMemberToCourse, inviteStudentsByEmail, searchStudentCandidates } from "@/lib/api/courses.api";
+import { SERVER_UNREACHABLE_MESSAGE } from "@/lib/api/errorMessage";
 import type {
   AddStudentsState,
   InviteResultItem,
@@ -10,72 +10,67 @@ import type {
 } from "@/app/components/students/types";
 import { formatUserName } from "@/lib/userName";
 
-/** Everyone on the platform with the student role. Throws with a message to show. */
-async function loadPlatformStudents(): Promise<PlatformStudent[]> {
-  const res = await getUsers().catch(() => null);
-  if (!res) throw new Error("An unexpected error occurred while loading students.");
-  if (!res.success || !res.data) {
-    throw new Error(res.error?.message || "Failed to load student users");
-  }
-  return res.data
-    .filter((u) => u.roles.includes("STUDENT"))
-    .map((u) => ({
-      id: u.id,
-      email: u.email,
-      name: formatUserName(u, "Student"),
-    }));
-}
-
 interface UseAddStudentsOptions {
   courseId: number;
   enrolledUserIds: number[];
   onStudentsUpdated?: () => void;
 }
 
+/** The server needs this much to search on */
+const MIN_SEARCH_CHARS = 2;
+const SEARCH_DEBOUNCE_MS = 300;
+
+interface SearchResults {
+  query: string;
+  students: PlatformStudent[];
+  hasMore: boolean;
+}
+
 /**
- * Loads platform students and enrolls them into a course for the Add Students modal, and
- * invites by email the students who have no account yet. Call it from a component that mounts
- * when the modal opens: that is when it loads, and each opening starts empty.
+ * Searches for students and enrolls them into a course for the Add Students modal, and invites
+ * by email the students who have no account yet. Call it from a component that mounts when the
+ * modal opens, so each opening starts empty.
  */
 export function useAddStudents({
   courseId,
   enrolledUserIds,
   onStudentsUpdated,
 }: UseAddStudentsOptions): AddStudentsState {
-  const [platformStudents, setPlatformStudents] = useState<PlatformStudent[]>([]);
+  const [results, setResults] = useState<SearchResults | null>(null);
   const [addedIds, setAddedIds] = useState<Set<number>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
   const [addingUserId, setAddingUserId] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [inviteText, setInviteText] = useState("");
   const [isInviting, setIsInviting] = useState(false);
   const [inviteResults, setInviteResults] = useState<InviteResultItem[]>([]);
 
-  const enrolledIds = useMemo(() => {
-    const combined = new Set(enrolledUserIds);
-    addedIds.forEach((id) => combined.add(id));
-    return combined;
-  }, [enrolledUserIds, addedIds]);
+  const query = searchQuery.trim();
+  const canSearch = query.length >= MIN_SEARCH_CHARS;
 
   useEffect(() => {
+    if (!canSearch) return;
     let cancelled = false;
-    loadPlatformStudents()
-      .then((loaded) => {
-        if (!cancelled) setPlatformStudents(loaded);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setErrorMessage(err instanceof Error ? err.message : "Failed to load student users");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
+    const timer = setTimeout(async () => {
+      const res = await searchStudentCandidates(courseId, query).catch(() => null);
+      if (cancelled) return;
+      if (!res?.success) {
+        setErrorMessage(res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE);
+        setResults({ query, students: [], hasMore: false });
+        return;
+      }
+      setErrorMessage(null);
+      setResults({
+        query,
+        students: res.data.items.map((u) => ({ id: u.id, email: u.email, name: formatUserName(u, "Student") })),
+        hasMore: res.data.hasMore,
       });
+    }, SEARCH_DEBOUNCE_MS);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, []);
+  }, [canSearch, courseId, query]);
 
   async function handleAddStudent(studentId: number) {
     setAddingUserId(studentId);
@@ -125,25 +120,17 @@ export function useAddStudents({
     }
   }
 
-  const filteredStudents = useMemo(() => {
-    const availableStudents = platformStudents.filter(
-      (s) => !enrolledIds.has(s.id)
-    );
-    if (!searchQuery.trim()) return availableStudents;
-    const q = searchQuery.toLowerCase().trim();
-    return availableStudents.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q)
-    );
-  }, [platformStudents, enrolledIds, searchQuery]);
+  // Results stay up while the next search runs; people drop out of them as they are added
+  const enrolled = new Set([...enrolledUserIds, ...addedIds]);
 
   return {
     searchQuery,
     setSearchQuery,
-    isLoading,
+    canSearch,
+    isLoading: canSearch && results?.query !== query,
     errorMessage,
-    filteredStudents,
-    enrolledIds,
+    students: canSearch ? (results?.students ?? []).filter((s) => !enrolled.has(s.id)) : [],
+    hasMore: canSearch && (results?.hasMore ?? false),
     addingUserId,
     onAddStudent: handleAddStudent,
     inviteText,

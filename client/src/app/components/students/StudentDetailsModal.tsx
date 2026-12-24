@@ -317,13 +317,13 @@ export function ConfirmRoleChangeModal({ change, onConfirm, onClose }: ConfirmRo
       <p className={styles.confirmText}>
         {makingTa ? (
           <>
-            <strong>{person.name}</strong> will become a teaching assistant in{" "}
-            <strong>{enrollment.courseTitle}</strong> and be able to grade and check off work there.
+            <strong>{person.name}</strong> will be promoted to TA in{" "}
+            <strong>{enrollment.courseTitle}</strong> and can grade and check off work.
           </>
         ) : (
           <>
-            <strong>{person.name}</strong> will go back to being a student in{" "}
-            <strong>{enrollment.courseTitle}</strong> and will no longer be able to grade there.
+            <strong>{person.name}</strong> will be changed to a student in{" "}
+            <strong>{enrollment.courseTitle}</strong> and will lose grading access.
           </>
         )}
       </p>

@@ -33,9 +33,6 @@ export function JobsView({ jobs, loading, error, startingKey, onRunNow, jobHref 
           <h1 className={styles.title}>Jobs</h1>
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
-        <p className={styles.subtitle}>
-          Background work the server runs on a schedule, such as deleting old logs.
-        </p>
       </div>
 
       {error && (
@@ -100,7 +97,7 @@ export function JobsView({ jobs, loading, error, startingKey, onRunNow, jobHref 
                           <span className={styles.cellSub}>{formatDateTime(job.nextRunAt)}</span>
                         </>
                       ) : (
-                        <span className={styles.cellSub}>Only when run by hand</span>
+                        <span className={styles.cellSub}>Manual only</span>
                       )}
                     </td>
                     <td data-label="" className={jobStyles.actionCell}>
@@ -114,7 +111,7 @@ export function JobsView({ jobs, loading, error, startingKey, onRunNow, jobHref 
                               onRunNow(job.key);
                             }}
                           >
-                            Run it now
+                            Confirm run
                           </button>
                           <button type="button" className={styles.button} onClick={() => setConfirmKey(null)}>
                             Cancel

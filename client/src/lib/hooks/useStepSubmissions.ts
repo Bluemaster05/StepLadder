@@ -101,7 +101,7 @@ export function useStepSubmissions(
         ...prev,
         [stepId]: {
           success: false,
-          message: `${file.name} is ${(file.size / BYTES_PER_MB).toFixed(1)} MB. This step accepts uploads of at most ${maxUploadMb} MB.`,
+          message: `${file.name} is ${(file.size / BYTES_PER_MB).toFixed(1)} MB (maximum ${maxUploadMb} MB).`,
         },
       }));
       return;
@@ -121,7 +121,7 @@ export function useStepSubmissions(
         ...prev,
         [step.id]: {
           success: false,
-          message: 'Please enter content for your rich text submission.',
+          message: 'Enter a response before submitting.',
         },
       }));
       return;
@@ -148,8 +148,8 @@ export function useStepSubmissions(
           [step.id]: {
             success: true,
             message: isCheckoff
-              ? 'Checkoff request submitted successfully! An instructor will review your work.'
-              : 'Rich text submission sent successfully!',
+              ? 'Checkoff requested. An instructor or TA will review your work.'
+              : 'Submission received.',
           },
         }));
         await reload();
@@ -158,7 +158,7 @@ export function useStepSubmissions(
           ...prev,
           [step.id]: {
             success: false,
-            message: res.error?.message ?? 'Failed to submit rich text solution.',
+            message: res.error?.message ?? 'Failed to submit.',
           },
         }));
       }
@@ -184,7 +184,7 @@ export function useStepSubmissions(
         ...prev,
         [step.id]: {
           success: false,
-          message: 'Please enter content for your plain text submission.',
+          message: 'Enter a response before submitting.',
         },
       }));
       return;
@@ -211,8 +211,8 @@ export function useStepSubmissions(
           [step.id]: {
             success: true,
             message: isCheckoff
-              ? 'Checkoff request submitted successfully! An instructor will review your work.'
-              : 'Plain text submission sent successfully!',
+              ? 'Checkoff requested. An instructor or TA will review your work.'
+              : 'Submission received.',
           },
         }));
         await reload();
@@ -221,7 +221,7 @@ export function useStepSubmissions(
           ...prev,
           [step.id]: {
             success: false,
-            message: res.error?.message ?? 'Failed to submit plain text solution.',
+            message: res.error?.message ?? 'Failed to submit.',
           },
         }));
       }
@@ -277,8 +277,8 @@ export function useStepSubmissions(
           [step.id]: {
             success: true,
             message: isCheckoff
-              ? 'Checkoff request submitted successfully! An instructor will review your work.'
-              : 'Step submitted successfully! Your submission is being evaluated.',
+              ? 'Checkoff requested. An instructor or TA will review your work.'
+              : 'Submitted for grading.',
           },
         }));
 
@@ -289,7 +289,7 @@ export function useStepSubmissions(
           ...prev,
           [step.id]: {
             success: false,
-            message: res.error?.message ?? 'Failed to submit solution.',
+            message: res.error?.message ?? 'Failed to submit.',
           },
         }));
       }

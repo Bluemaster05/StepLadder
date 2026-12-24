@@ -14,7 +14,7 @@ export interface RunLogTab {
   live?: boolean;
 }
 
-const LIMIT_TEXT = 'Only the first 256 KB was kept.';
+const LIMIT_TEXT = 'Truncated at 256 KB.';
 
 /**
  * Tabbed, plain-text view of a run's output. Output comes from the grader and the student's

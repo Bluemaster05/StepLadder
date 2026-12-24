@@ -185,15 +185,15 @@ export function endpointHint(
   defaultSlowRequestMs: number
 ): string | null {
   if (endpoint.avgQueries !== null && endpoint.avgQueries >= MANY_QUERIES) {
-    return 'Runs many queries per request, maybe one per row in a loop';
+    return 'High query count (possible N+1)';
   }
   const slowLimit = endpoint.limits.slowRequestMs ?? defaultSlowRequestMs;
   if (endpoint.p95Ms === null || endpoint.p95Ms < slowLimit) return null;
   const share = dbShare(endpoint);
   if (share === null) return null;
   return share >= 0.5
-    ? 'Often slow, mostly waiting on the database'
-    : 'Often slow, mostly outside the database';
+    ? 'Slow — mostly database time'
+    : 'Slow — mostly application time';
 }
 
 export function formatPercent(share: number | null): string {

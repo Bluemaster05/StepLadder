@@ -70,7 +70,7 @@ function HealthStrip({
     <div className={styles.healthStrip} role="status">
       <span className={styles.healthItem}>
         {workers === null ? (
-          <span className={styles.healthDown}>Redis isn&apos;t running or can&apos;t be reached, so grading is paused</span>
+          <span className={styles.healthDown}>Redis unreachable — autograding is paused.</span>
         ) : workers === 0 ? (
           <span className={styles.healthDown}>No grading workers online</span>
         ) : (
@@ -235,7 +235,7 @@ export function GradingRunsView({
                         {step.failedRuns} of {step.totalRuns} runs failed ({rate}%)
                       </span>
                       {step.topError && (
-                        <span className={styles.failingError}> · most often: {step.topError}</span>
+                        <span className={styles.failingError}> · top error: {step.topError}</span>
                       )}
                     </span>
                   </div>
@@ -265,24 +265,17 @@ export function GradingRunsView({
             <>
               <label className={styles.field}>
                 Course
-                <select
-                  className={styles.select}
-                  value={filters.courseId ?? ''}
-                  onChange={(e) =>
-                    set({
-                      courseId: e.target.value ? Number(e.target.value) : null,
-                      assignmentId: null,
-                      stepId: null,
-                    })
+                <SearchableSelect
+                  inputClassName={styles.select}
+                  placeholder="Search courses"
+                  value={filters.courseId === null ? '' : String(filters.courseId)}
+                  allOption={{ value: '', label: 'All courses' }}
+                  options={filterOptions.courses.map((o) => ({ value: String(o.id), label: o.label }))}
+                  emptyText="No courses match"
+                  onChange={(next) =>
+                    set({ courseId: next ? Number(next) : null, assignmentId: null, stepId: null })
                   }
-                >
-                  <option value="">All courses</option>
-                  {filterOptions.courses.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               <label className={styles.field}>
                 Assignment
@@ -411,8 +404,8 @@ export function GradingRunsView({
               <div className={styles.failingText}>
                 <span className={styles.failingWhere}>{selectedStepLabel}</span>
                 <span className={styles.failingError}>
-                  Grade each student&apos;s latest submission again with the current grader.
-                  Attempts are not used up, and the new result replaces the old grade.
+                  Re-runs each student&apos;s latest submission with the current grader without using
+                  attempts. New results replace existing grades.
                 </span>
               </div>
               <div className={styles.failingActions}>
@@ -439,7 +432,6 @@ export function GradingRunsView({
                     className={styles.button}
                     disabled={rerunningStepId === selectedStepId}
                     onClick={() => setConfirmStepId(selectedStepId)}
-                    title="Grade each student's latest submission again, e.g. to bring everyone's score up to a fixed grader"
                   >
                     {rerunningStepId === selectedStepId ? 'Re-queuing...' : 'Re-run latest'}
                   </button>

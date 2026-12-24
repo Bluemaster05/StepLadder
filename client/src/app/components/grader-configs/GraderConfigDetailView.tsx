@@ -7,11 +7,13 @@ import {
   draftFromConfig,
   type GraderConfigBuildsDto,
   type GraderConfigResponseDto,
+  type GraderConfigUsageDto,
   type GraderConfigUsageStepDto,
   type GraderImageBuildSummaryDto,
   type GraderLimitsDto,
 } from './types';
 import { BuildRow, ContractPreview, FullNetworkWarning } from './GraderConfigParts';
+import { Pager } from '@/app/components/pager';
 import styles from './grader-configs.module.css';
 
 export interface GraderConfigDetailViewProps {
@@ -22,14 +24,18 @@ export interface GraderConfigDetailViewProps {
   config: GraderConfigResponseDto | null;
   limits: GraderLimitsDto | null;
   /** Steps using this config, in the user's courses. */
-  usage: GraderConfigUsageStepDto[] | null;
+  /** One page of the steps using it */
+  usage: GraderConfigUsageDto | null;
+  onUsagePageChange: (page: number) => void;
   usageHref: (step: GraderConfigUsageStepDto) => string;
   actionError: string | null;
   onDuplicate: () => void;
   isDuplicating: boolean;
   onExport: () => void;
   exporting: boolean;
+  /** One page of the steps with built images */
   builds: GraderConfigBuildsDto | null;
+  onBuildsPageChange: (page: number) => void;
   buildHref: (build: GraderImageBuildSummaryDto) => string;
   onRebuild: () => void;
   rebuilding: boolean;
@@ -62,6 +68,7 @@ export function GraderConfigDetailView({
   config,
   limits,
   usage,
+  onUsagePageChange,
   usageHref,
   actionError,
   onDuplicate,
@@ -69,6 +76,7 @@ export function GraderConfigDetailView({
   onExport,
   exporting,
   builds,
+  onBuildsPageChange,
   buildHref,
   onRebuild,
   rebuilding,
@@ -96,7 +104,7 @@ export function GraderConfigDetailView({
   }
 
   const image = limits?.images.find((i) => i.image === config.image);
-  const usageCount = usage?.length ?? config.usageCount;
+  const usageCount = usage?.total ?? config.usageCount;
 
   return (
     <div className={styles.container}>
@@ -108,7 +116,7 @@ export function GraderConfigDetailView({
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
         {config.isSystemDefault && (
-          <p className={styles.subtitle}>The app default, used by every autograded step that doesn&apos;t choose its own config.</p>
+          <p className={styles.subtitle}>Default config used by autograded steps without an explicit config.</p>
         )}
         <div className={styles.titleActions}>
           {config.canEdit && (
@@ -128,7 +136,7 @@ export function GraderConfigDetailView({
       {!config.canEdit && (
         <div className={styles.callout} role="note">
           <span className={styles.calloutTitle}>Only platform admins can change the app default.</span>
-          Duplicate it to make your own version you can edit.
+          Duplicate it to create an editable copy.
         </div>
       )}
 
@@ -194,11 +202,11 @@ export function GraderConfigDetailView({
                 <pre className={styles.codeBlock}>{config.setupCommand}</pre>
               </>
             ) : (
-              <p className={styles.detailsEmpty}>No setup command. Graders run on the image as it is.</p>
+              <p className={styles.detailsEmpty}>No setup command.</p>
             )}
           </Section>
 
-          <Section id="files-title" title="Files in and out">
+          <Section id="files-title" title="Paths">
             <p className={`${styles.hint} ${styles.panelIntro}`}>
               Relative to <code>/workspace</code> in the container.
             </p>
@@ -218,7 +226,7 @@ export function GraderConfigDetailView({
             </dl>
           </Section>
 
-          <Section id="run-title" title="Starting the grader">
+          <Section id="run-title" title="Execution">
             <dl className={styles.details}>
               <dt>Command</dt>
               <dd><Value value={config.command} /></dd>
@@ -235,7 +243,7 @@ export function GraderConfigDetailView({
                     : 'On'}
               </dd>
               <dt>Docker</dt>
-              <dd>{config.allowDocker ? 'Allowed: each run has its own Docker daemon' : 'Off'}</dd>
+              <dd>{config.allowDocker ? 'Allowed' : 'Off'}</dd>
               {config.allowDocker && (
                 <>
                   <dt>Docker images</dt>
@@ -249,7 +257,7 @@ export function GraderConfigDetailView({
         <aside className={styles.contract} aria-labelledby="contract-title">
           <section className={styles.panel}>
             <h2 id="contract-title" className={styles.sectionTitle}>
-              What your grader receives
+              Workspace layout
             </h2>
             <ContractPreview draft={draftFromConfig(config)} />
           </section>
@@ -273,6 +281,7 @@ export function GraderConfigDetailView({
                   />
                 ))}
               </ul>
+              <Pager {...builds} onPageChange={onBuildsPageChange} label="Image pages" />
               {config.canEdit && (
                 <div className={styles.formActions}>
                   <button type="button" className={styles.button} onClick={onRebuild} disabled={rebuilding}>
@@ -292,18 +301,23 @@ export function GraderConfigDetailView({
             <h2 id="usage-title" className={styles.sectionTitle}>
               Used by {usageCount > 0 ? `${usageCount} step${usageCount === 1 ? '' : 's'}` : ''}
             </h2>
-            {!usage || usage.length === 0 ? (
+            {!usage ? (
+              <p className={styles.notice}>Loading...</p>
+            ) : usage.total === 0 ? (
               <p className={styles.notice}>None of your autograded steps use this config.</p>
             ) : (
-              <ul className={styles.usageList}>
-                {usage.map((step) => (
-                  <li key={step.stepId}>
-                    <Link href={usageHref(step)} className={styles.usageLink}>
-                      {step.courseTitle} › {step.assignmentTitle} › Step {step.stepOrder}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className={styles.usageList}>
+                  {usage.items.map((step) => (
+                    <li key={step.stepId}>
+                      <Link href={usageHref(step)} className={styles.usageLink}>
+                        {step.courseTitle} › {step.assignmentTitle} › Step {step.stepOrder}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <Pager {...usage} onPageChange={onUsagePageChange} label="Usage pages" />
+              </>
             )}
           </section>
         </aside>

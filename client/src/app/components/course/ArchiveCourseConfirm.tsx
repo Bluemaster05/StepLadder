@@ -29,19 +29,16 @@ export function ArchiveCourseConfirm({ courseTitle, busy, onConfirm, onCancel }:
       aria-describedby="archive-confirm-text"
     >
       <div className={`${styles.modalContainer} ${styles.confirmContainer}`}>
-        <p className={styles.modalEyebrow}>Archive course</p>
         <h2 id="archive-confirm-title" className={styles.confirmTitle}>
           Archive {courseTitle}?
         </h2>
 
         <div id="archive-confirm-text" className={styles.confirmBody}>
-          <p>Archiving this course will:</p>
-          <ul className={styles.confirmList}>
-            <li>Hide it from course lists for you, your TAs and your students.</li>
-            <li>Hide its assignments from dashboards and the assignments list.</li>
-            <li>Keep everything: assignments, submissions, grades and the roster are not deleted.</li>
-          </ul>
-          <p>You can unarchive it at any time from Archived courses or the Edit course window.</p>
+          <p>
+            This hides the course and its assignments from course lists and dashboards for all members.
+            Assignments, submissions, grades, and the roster are preserved, and you can unarchive it
+            anytime.
+          </p>
         </div>
 
         <div className={styles.modalActions}>

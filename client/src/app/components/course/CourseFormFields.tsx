@@ -48,7 +48,6 @@ export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
             value={sequenceNumber}
             onChange={(e) => setSequenceNumber(e.target.value)}
           />
-          <span className={styles.fieldHelp}>Course catalog or sequence number</span>
         </div>
 
         {/* Two column row: Semester and Year */}
@@ -66,7 +65,7 @@ export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
                 value={semester}
                 onChange={(e) => setSemester(e.target.value)}
               >
-                <option value="">None / Not specified</option>
+                <option value="">None</option>
                 <option value="Fall">Fall</option>
                 <option value="Winter">Winter</option>
                 <option value="Summer">Summer</option>
@@ -86,7 +85,6 @@ export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
                 </svg>
               </div>
             </div>
-            <span className={styles.fieldHelp}>Term in which the course is offered</span>
           </div>
 
           {/* Year */}
@@ -105,7 +103,6 @@ export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
               value={year}
               onChange={(e) => setYear(e.target.value)}
             />
-            <span className={styles.fieldHelp}>Academic offering year</span>
           </div>
         </div>
       </div>

@@ -104,8 +104,8 @@ export class UsersController {
   }
 
   @Get()
-  // Teachers look up students to enroll; platform admins manage accounts
-  @Roles(Role.TEACHER, Role.PLATFORM_ADMIN)
+  // Teachers search students to enroll with GET /courses/:id/student-candidates
+  @Roles(Role.PLATFORM_ADMIN)
   @ApiOperation({ summary: 'Get all users' })
   @ApiResponse({
     status: 200,

@@ -100,7 +100,7 @@ export function LabShellPanel(props: LabShellPanelProps) {
         <h2 id="shell-title" className={configStyles.sectionTitle}>
           Shell
         </h2>
-        <p className={configStyles.hint}>An admin has turned playground shells off.</p>
+        <p className={configStyles.hint}>Playground shells are disabled by an administrator.</p>
       </section>
     );
   }
@@ -115,9 +115,8 @@ export function LabShellPanel(props: LabShellPanelProps) {
           Shell
         </h2>
         <p className={configStyles.hint}>
-          Opens a terminal in a grading container with this lab&apos;s settings and one sample. Step through what
-          the grader sees: after the setup command, after the build command, with the workspace laid out, and after
-          the grader runs.
+          Opens an interactive terminal inside a grading container using this lab&apos;s settings and a sample
+          submission.
           {!props.hasGrader && ' Upload a grader zip on the Config tab first.'}
           {props.hasGrader && props.samples.length === 0 && ' Add a sample on the Runner tab first.'}
         </p>
@@ -237,7 +236,7 @@ export function LabShellPanel(props: LabShellPanelProps) {
                 <span className={styles.stepText}>
                   {step.label}
                   {!available && <span className={styles.stepNote}>Not used</span>}
-                  {isCurrent && changing && <span className={styles.stepNote}>Getting there...</span>}
+                  {isCurrent && changing && <span className={styles.stepNote}>Switching...</span>}
                 </span>
               </button>
             </li>
@@ -357,7 +356,7 @@ export function LabShellPanel(props: LabShellPanelProps) {
             {terminal.state === 'closed' && (
               <p className={configStyles.hint} role="status">
                 {terminal.message ?? 'This terminal ended.'}{' '}
-                {changing ? 'A new one opens when the step is ready.' : 'Open a new terminal to keep going.'}
+                {changing ? 'A new one opens when the step is ready.' : 'Open a new terminal to continue.'}
               </p>
             )}
             <ShellTerminalView
@@ -369,8 +368,7 @@ export function LabShellPanel(props: LabShellPanelProps) {
         ))
       )}
       <p className={configStyles.hint}>
-        The container is read-only outside /workspace and /tmp, so packages can&apos;t be installed here; put that in
-        the setup command.
+        Only /workspace and /tmp are writable. Install packages via the setup command.
       </p>
     </section>
   );

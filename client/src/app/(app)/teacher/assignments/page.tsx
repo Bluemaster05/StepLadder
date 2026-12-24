@@ -1,13 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getCourseMembers, getCourses, type CourseResponseDto } from "@/lib/api/courses.api";
+import { getCourses, type CourseResponseDto } from "@/lib/api/courses.api";
 import { getAssignments } from "@/lib/api/assignments.api";
-import { getSteps } from "@/lib/api/steps.api";
-import { getSubmissions } from "@/lib/api/submissions.api";
+import { getGraderQueueCounts } from "@/lib/api/grader-queue.api";
 import type { ApiResponse } from "@/lib/api/types/ApiResponse.type";
-import { calculateCourseNeedsGradingCount } from "@/app/components/course/types";
-import { memberIdSet } from "@/app/components/assignment-grader/types";
 import {
   AssignmentsListView,
   type AssignmentListCourse,
@@ -45,10 +42,10 @@ function courseLabel(course: CourseResponseDto): string {
 }
 
 async function loadAssignments(): Promise<AssignmentsData> {
-  const [allCourses, allAssignments, submissions] = await Promise.all([
+  const [allCourses, allAssignments, counts] = await Promise.all([
     attempt(getCourses),
     attempt(() => getAssignments()),
-    attempt(getSubmissions),
+    attempt(() => getGraderQueueCounts()),
   ]);
 
   const courses = (allCourses ?? []).flatMap((course) => {
@@ -56,38 +53,29 @@ async function loadAssignments(): Promise<AssignmentsData> {
     return role ? [{ course, role }] : [];
   });
   const courseById = new Map(courses.map((entry) => [entry.course.id, entry]));
-  const assignments = (allAssignments ?? []).filter(
-    (assignment) => assignment.course?.id !== undefined && courseById.has(assignment.course.id)
-  );
+  const toGradeByAssignment = new Map<number, number>();
+  for (const step of counts?.steps ?? []) {
+    toGradeByAssignment.set(
+      step.assignmentId,
+      (toGradeByAssignment.get(step.assignmentId) ?? 0) + step.needsGrading
+    );
+  }
 
-  const [stepLists, rosters] = await Promise.all([
-    Promise.all(assignments.map((assignment) => attempt(() => getSteps(assignment.id)))),
-    Promise.all(courses.map(({ course }) => attempt(() => getCourseMembers(course.id)))),
-  ]);
-  const authorIdsByCourse = new Map(
-    courses.map(({ course }, index) => [course.id, memberIdSet(rosters[index], course.teacher_id)])
-  );
-
-  const items: AssignmentListItem[] = assignments.map((assignment, index) => {
-    const entry = courseById.get(assignment.course.id)!;
-    const steps = stepLists[index];
-    return {
-      id: assignment.id,
-      title: assignment.title,
-      courseId: entry.course.id,
-      courseTitle: entry.course.title,
-      role: entry.role,
-      dueDate: assignment.due_date ?? null,
-      published: assignment.visableToStudents ?? false,
-      toGrade:
-        submissions && steps
-          ? calculateCourseNeedsGradingCount(
-              submissions,
-              new Set(steps.map((step) => step.id)),
-              authorIdsByCourse.get(entry.course.id) ?? null
-            )
-          : null,
-    };
+  const items: AssignmentListItem[] = (allAssignments ?? []).flatMap((assignment) => {
+    const entry = courseById.get(assignment.course?.id);
+    if (!entry) return [];
+    return [
+      {
+        id: assignment.id,
+        title: assignment.title,
+        courseId: entry.course.id,
+        courseTitle: entry.course.title,
+        role: entry.role,
+        dueDate: assignment.due_date ?? null,
+        published: assignment.visableToStudents ?? false,
+        toGrade: counts ? (toGradeByAssignment.get(assignment.id) ?? 0) : null,
+      },
+    ];
   });
 
   return {

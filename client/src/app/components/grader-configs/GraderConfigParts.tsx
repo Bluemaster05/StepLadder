@@ -74,10 +74,9 @@ export function FullNetworkWarning({ inPanel = false }: { inPanel?: boolean }) {
       className={`${styles.callout} ${styles.calloutWarning} ${inPanel ? styles.calloutInPanel : ''}`}
       role="note"
     >
-      <span className={styles.calloutTitle}>The student&apos;s code gets internet access too.</span>
-      Student code runs in the same container as your grader, so with full access it can download
-      tools, send data out, or reach other machines. Only turn this on if your grader really needs the
-      internet while it runs.
+      <span className={styles.calloutTitle}>Student code also gets internet access</span>
+      Student code runs in the same container as your grader and can make outbound requests. Enable
+      only if your grader requires internet access at runtime.
     </div>
   );
 }

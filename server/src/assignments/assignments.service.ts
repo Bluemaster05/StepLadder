@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { CreateAssignmentDto } from './dto/create-assignment.dto';
 import { UpdateAssignmentDto } from './dto/update-assignment.dto';
-import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import { EntityManager, type Loaded, wrap } from '@mikro-orm/postgresql';
 import { promises as fs } from 'fs';
 import { getAssignmentAttachmentsFolder } from '../common/functions/storagePaths';
 import { Assignment } from './entities/assignment.entity';
@@ -20,13 +20,15 @@ import { CoursesService } from '../courses/courses.service';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
+import { CourseRole } from '../courses/enums/course-role.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
-import { isSolutionComplete } from '../steps/step-completion.rule';
+import { gradesOf, isSolutionComplete } from '../steps/step-completion.rule';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Step } from '../steps/entities/step.entity';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { Solution } from '../submissions/entities/solution.entity';
+import { Submission } from '../submissions/entities/submission.entity';
 import { byName } from '../users/entities/user.entity';
 import { gradedBySummary } from '../submissions/dto/submission-response.dto';
 import { AssignmentStudentBreakdownDto } from './dto/assignment-student-breakdown.dto';
@@ -34,6 +36,26 @@ import {
   StudentAssignmentProgressResponseDto,
   StudentStepDetailDto,
 } from './dto/student-assignment-progress.dto';
+import {
+  AssignmentProgressDto,
+  LatestFeedbackDto,
+  MyProgressDto,
+  StudentCourseProgressDto,
+} from './dto/progress-summary.dto';
+
+// Enough to work out progress; what students handed in and their feedback stay in the database
+const PROGRESS_FIELDS = [
+  'user',
+  'step',
+  'attempts',
+  'isComplete',
+  'submissions.grade',
+] as const;
+type ProgressSolution = Loaded<
+  Solution,
+  'submissions',
+  (typeof PROGRESS_FIELDS)[number]
+>;
 
 /** The assignment's instructions after a create or update. */
 function instructionFields(
@@ -306,16 +328,19 @@ export class AssignmentsService {
               step: { $in: stepIds },
               user: { $in: studentIds },
             },
-            { populate: ['step', 'user', 'submissions'] },
+            { populate: ['submissions'], fields: PROGRESS_FIELDS },
           )
         : [];
+    const byStudent = new Map<number, ProgressSolution[]>();
+    for (const solution of solutions) {
+      const own = byStudent.get(solution.user.id) ?? [];
+      own.push(solution);
+      byStudent.set(solution.user.id, own);
+    }
 
     return studentMemberships.map((m) => {
-      const studentSolutions = solutions.filter(
-        (sol) => sol.user.id === m.user.id,
-      );
       const solutionMap = new Map(
-        studentSolutions.map((sol) => [sol.step.id, sol]),
+        (byStudent.get(m.user.id) ?? []).map((sol) => [sol.step.id, sol]),
       );
 
       let completedSteps = 0;
@@ -392,6 +417,170 @@ export class AssignmentsService {
         totalPoints,
       };
     });
+  }
+
+  /**
+   * The signed-in user's progress on the published assignments of the courses they take as a
+   * student (archived ones only when asked for by id), and the newest feedback they got.
+   */
+  async getMyProgress(
+    user: JwtPayload,
+    courseId?: number,
+  ): Promise<MyProgressDto> {
+    const assignments = await this.em.find(
+      Assignment,
+      {
+        visableToStudents: true,
+        course: {
+          ...(courseId !== undefined ? { id: courseId } : { archivedAt: null }),
+          memberships: {
+            $some: { user: user.id, role: CourseMembershipRole.STUDENT },
+          },
+        },
+      },
+      { orderBy: { id: 'asc' }, fields: ['title'] },
+    );
+    const items = await this.progressOf(user.id, assignments, {
+      isDraft: false,
+    });
+    return {
+      items,
+      latestFeedback: await this.latestFeedback(
+        user.id,
+        assignments.map((a) => a.id),
+      ),
+    };
+  }
+
+  /** One student's progress on every assignment of a course, for its teacher and TAs. */
+  async getStudentCourseProgress(
+    courseId: number,
+    studentId: number,
+    user: JwtPayload,
+  ): Promise<StudentCourseProgressDto> {
+    const { role } = await this.coursesService.findCourseEntity(courseId, user);
+    if (role !== CourseRole.TEACHER && role !== CourseRole.TEACHING_ASSISTANT) {
+      throw new ForbiddenException(
+        'You do not have permission to view student progress in this course',
+      );
+    }
+    const membership = await this.em.findOne(
+      CourseMembership,
+      { course: courseId, user: studentId },
+      { populate: ['user'] },
+    );
+    if (!membership) {
+      throw new NotFoundException(
+        `Student with id ${studentId} is not enrolled in this course`,
+      );
+    }
+    const assignments = await this.em.find(
+      Assignment,
+      { course: courseId },
+      { orderBy: { id: 'asc' }, fields: ['title'] },
+    );
+    return {
+      student: {
+        id: membership.user.id,
+        email: membership.user.email,
+        firstName: membership.user.firstName,
+        lastName: membership.user.lastName,
+        role: membership.role,
+      },
+      items: await this.progressOf(studentId, assignments),
+    };
+  }
+
+  /** Steps done and points earned per assignment, in two queries however many there are. */
+  private async progressOf(
+    studentId: number,
+    assignments: { id: number; title: string }[],
+    stepFilter: { isDraft?: boolean } = {},
+  ): Promise<AssignmentProgressDto[]> {
+    if (assignments.length === 0) return [];
+    const steps = await this.em.find(
+      Step,
+      { assignment: { $in: assignments.map((a) => a.id) }, ...stepFilter },
+      {
+        orderBy: { order: 'ASC' },
+        fields: [
+          'assignment',
+          'points',
+          'min_score',
+          'max_attempts',
+          'completionCriterion',
+          'unlockedAttempts',
+        ],
+      },
+    );
+    const solutions = await this.em.find(
+      Solution,
+      { user: studentId, step: { $in: steps.map((s) => s.id) } },
+      { populate: ['submissions'], fields: PROGRESS_FIELDS },
+    );
+    const solutionByStep = new Map(solutions.map((s) => [s.step.id, s]));
+
+    return assignments.map((assignment) => {
+      const own = steps.filter((s) => s.assignment.id === assignment.id);
+      let completedSteps = 0;
+      let isStarted = false;
+      let pointsEarned = 0;
+      for (const step of own) {
+        const solution = solutionByStep.get(step.id);
+        const isComplete = isSolutionComplete(step, solution);
+        if (isComplete) completedSteps++;
+        if (isComplete || (solution && solution.attempts > 0)) isStarted = true;
+        const grades = solution ? gradesOf(solution) : [];
+        if (grades.length > 0) pointsEarned += Math.max(...grades);
+        else if (isComplete) pointsEarned += step.points ?? 0;
+      }
+      return {
+        assignmentId: assignment.id,
+        assignmentTitle: assignment.title,
+        completedSteps,
+        totalSteps: own.length,
+        progressPercent:
+          own.length > 0 ? Math.round((completedSteps / own.length) * 100) : 0,
+        isComplete: completedSteps === own.length,
+        isStarted,
+        pointsEarned,
+        totalPoints: own.reduce((sum, s) => sum + (s.points ?? 0), 0),
+      };
+    });
+  }
+
+  /** The newest feedback with something to read in it, across these assignments. */
+  private async latestFeedback(
+    studentId: number,
+    assignmentIds: number[],
+  ): Promise<LatestFeedbackDto | null> {
+    if (assignmentIds.length === 0) return null;
+    const [latest] = await this.em.execute<{ id: number }[]>(
+      `select s."id" from "submission" s
+        join "solution" sol on sol."id" = s."solution_id"
+        join "step" st on st."id" = sol."step_id"
+      where sol."user_id" = ? and st."is_draft" = false
+        and st."assignment_id" in (${assignmentIds.map(() => '?').join(', ')})
+        and trim(regexp_replace(s."feedback_html", '<[^>]*>', '', 'g')) <> ''
+      order by coalesce(s."grading_finished_at", s."created_at") desc, s."id" desc
+      limit 1`,
+      [studentId, ...assignmentIds],
+    );
+    if (!latest) return null;
+    const submission = await this.em.findOneOrFail(
+      Submission,
+      { id: latest.id },
+      { populate: ['gradedBy', 'solution.step'] },
+    );
+    const date = submission.gradingFinishedAt ?? submission.createdAt!;
+    return {
+      assignmentId: submission.solution.step.assignment.id,
+      feedbackHtml: submission.feedback_html,
+      date: date.toISOString(),
+      gradedBy: submission.gradedBy
+        ? gradedBySummary(submission.gradedBy)
+        : null,
+    };
   }
 
   async getStudentSteps(

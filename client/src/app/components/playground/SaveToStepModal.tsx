@@ -4,7 +4,9 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import modalStyles from '@/app/components/assignment/ConfirmPublishModal.module.css';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
+import { SearchableSelect } from '@/app/components/searchable-select';
 import type {
+  LabStepAssignmentOptionDto,
   LabStepConfigOptionDto,
   LabStepCourseOptionDto,
   LabStepOptionDto,
@@ -14,7 +16,6 @@ import styles from './playground.module.css';
 
 export type SaveToStepTargetMode = 'existing' | 'new';
 export type SaveToStepConfigMode = 'new' | 'existing';
-type AssignmentOption = LabStepCourseOptionDto['assignments'][number];
 
 export interface SaveToStepForm {
   loading: boolean;
@@ -26,12 +27,18 @@ export interface SaveToStepForm {
   hasGrader: boolean;
   courses: LabStepCourseOptionDto[];
   configs: LabStepConfigOptionDto[];
+  /** The picked course's assignments; null while they load */
+  assignments: LabStepAssignmentOptionDto[] | null;
+  /** The picked assignment's steps; null while they load */
+  steps: LabStepOptionDto[] | null;
+  /** Any of the courses has a step to save to */
+  hasSteps: boolean;
 
   targetMode: SaveToStepTargetMode;
   onTargetModeChange: (mode: SaveToStepTargetMode) => void;
   course: LabStepCourseOptionDto | null;
   onCourseChange: (id: number) => void;
-  assignment: AssignmentOption | null;
+  assignment: LabStepAssignmentOptionDto | null;
   onAssignmentChange: (id: number) => void;
   step: LabStepOptionDto | null;
   onStepChange: (id: number) => void;
@@ -96,9 +103,6 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
 
   if (!isOpen) return null;
 
-  const hasSteps = form.courses.some((c) => c.assignments.some((a) => a.steps.length > 0));
-  const hasAssignments = form.courses.some((c) => c.assignments.length > 0);
-
   return (
     <div
       className={modalStyles.modalBackdrop}
@@ -151,22 +155,21 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
           <p className={`${modalStyles.modalSubtext} ${styles.resultError}`} role="alert">
             {form.loadError}
           </p>
-        ) : !hasAssignments ? (
+        ) : form.courses.length === 0 ? (
           <p className={modalStyles.modalSubtext}>
-            You don&apos;t teach a course with an assignment yet. Make an assignment first, then save to one of its
-            steps.
+            No courses found. Create a course and an assignment first.
           </p>
         ) : (
           <>
             <div className={modalStyles.modalBody}>
               <p className={configStyles.hint}>
-                The step gets a copy of <strong>{form.graderName}</strong>
-                {form.hasBuildCommand ? ', the build command' : ''} and the config you pick below. Changing the lab later
-                doesn&apos;t change the step.
+                Copies <strong>{form.graderName}</strong>
+                {form.hasBuildCommand ? ', the build command,' : ''} and the selected config to the step. Future lab
+                edits won&apos;t affect the step.
               </p>
 
               <fieldset className={`${configStyles.fieldset} ${styles.saveToStepSection}`}>
-                <legend className={styles.saveToStepLegend}>1. Which step?</legend>
+                <legend className={styles.saveToStepLegend}>1. Target step</legend>
                 <div className={styles.kindChoice}>
                   <label className={configStyles.radioOption}>
                     <input
@@ -174,7 +177,7 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
                       name="saveTarget"
                       checked={form.targetMode === 'existing'}
                       onChange={() => form.onTargetModeChange('existing')}
-                      disabled={!hasSteps}
+                      disabled={!form.hasSteps}
                     />
                     An existing step
                   </label>
@@ -190,36 +193,41 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
                 </div>
 
                 <div className={styles.saveToStepPickers}>
-                  <label className={configStyles.field}>
-                    <span className={configStyles.label}>Course</span>
-                    <select
-                      className={configStyles.select}
-                      value={form.course?.id ?? ''}
-                      onChange={(e) => form.onCourseChange(Number(e.target.value))}
-                    >
-                      {form.courses.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={configStyles.field}>
-                    <span className={configStyles.label}>Assignment</span>
-                    <select
-                      className={configStyles.select}
-                      value={form.assignment?.id ?? ''}
-                      onChange={(e) => form.onAssignmentChange(Number(e.target.value))}
-                      disabled={!form.course?.assignments.length}
-                    >
-                      {form.course?.assignments.length === 0 && <option value="">No assignments</option>}
-                      {form.course?.assignments.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <div className={configStyles.field}>
+                    <label htmlFor="save-course" className={configStyles.label}>
+                      Course
+                    </label>
+                    <SearchableSelect
+                      id="save-course"
+                      inputClassName={configStyles.input}
+                      placeholder="Search courses"
+                      value={String(form.course?.id ?? '')}
+                      options={form.courses.map((c) => ({ value: String(c.id), label: c.title }))}
+                      emptyText="No courses match"
+                      onChange={(id) => form.onCourseChange(Number(id))}
+                    />
+                  </div>
+                  <div className={configStyles.field}>
+                    <label htmlFor="save-assignment" className={configStyles.label}>
+                      Assignment
+                    </label>
+                    <SearchableSelect
+                      id="save-assignment"
+                      inputClassName={configStyles.input}
+                      placeholder={
+                        form.assignments === null
+                          ? 'Loading assignments...'
+                          : form.assignments.length === 0
+                            ? 'No assignments in this course'
+                            : 'Search assignments'
+                      }
+                      value={String(form.assignment?.id ?? '')}
+                      options={(form.assignments ?? []).map((a) => ({ value: String(a.id), label: a.title }))}
+                      emptyText="No assignments match"
+                      disabled={!form.assignments?.length}
+                      onChange={(id) => form.onAssignmentChange(Number(id))}
+                    />
+                  </div>
                 </div>
 
                 {form.targetMode === 'existing' ? (
@@ -235,15 +243,14 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
                       maxLength={255}
                     />
                     <span className={configStyles.hint}>
-                      Added at the end of the assignment as a draft worth {plural(form.labPoints, 'point')}. Students
-                      don&apos;t see it until you publish it.
+                      Added as a draft step worth {plural(form.labPoints, 'point')}.
                     </span>
                   </label>
                 )}
               </fieldset>
 
               <fieldset className={`${configStyles.fieldset} ${styles.saveToStepSection}`}>
-                <legend className={styles.saveToStepLegend}>2. Which config does it grade with?</legend>
+                <legend className={styles.saveToStepLegend}>2. Grader config</legend>
                 <div className={styles.saveToStepRadios}>
                   <label className={configStyles.radioOption}>
                     <input
@@ -305,22 +312,27 @@ function ExistingStepFields({ form }: { form: SaveToStepForm }) {
   const step = form.step;
   return (
     <>
-      <label className={configStyles.field}>
-        <span className={configStyles.label}>Step</span>
-        <select
-          className={configStyles.select}
-          value={step?.id ?? ''}
-          onChange={(e) => form.onStepChange(Number(e.target.value))}
-          disabled={!form.assignment?.steps.length}
-        >
-          {form.assignment?.steps.length === 0 && <option value="">No steps in this assignment</option>}
-          {form.assignment?.steps.map((s) => (
-            <option key={s.id} value={s.id}>
-              {stepLabel(s)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className={configStyles.field}>
+        <label htmlFor="save-step" className={configStyles.label}>
+          Step
+        </label>
+        <SearchableSelect
+          id="save-step"
+          inputClassName={configStyles.input}
+          placeholder={
+            form.steps === null
+              ? 'Loading steps...'
+              : form.steps.length === 0
+                ? 'No steps in this assignment'
+                : 'Search steps'
+          }
+          value={String(step?.id ?? '')}
+          options={(form.steps ?? []).map((s) => ({ value: String(s.id), label: stepLabel(s) }))}
+          emptyText="No steps match"
+          disabled={!form.steps?.length}
+          onChange={(id) => form.onStepChange(Number(id))}
+        />
+      </div>
       {step && (
         <>
           <ul className={styles.saveToStepNotes}>
@@ -328,8 +340,8 @@ function ExistingStepFields({ form }: { form: SaveToStepForm }) {
             {step.hasGrader && <li>Its current grader zip is replaced.</li>}
             {step.submissionCount > 0 && (
               <li>
-                {plural(step.submissionCount, 'student has', 'students have')} submitted to it. Their grades stay as
-                they are; new submissions use the new grader. You can re-grade them from Grading runs.
+                {plural(step.submissionCount, 'student has', 'students have')} already submitted. Existing grades are
+                unchanged; re-grade from Grading runs if needed.
               </li>
             )}
           </ul>
@@ -357,59 +369,55 @@ function ExistingConfigFields({ form }: { form: SaveToStepForm }) {
   const others = config ? Math.max(0, config.stepCount - (savingToUser ? 1 : 0)) : 0;
   return (
     <div className={configStyles.checkboxNested}>
-      <label className={configStyles.field}>
-        <span className={configStyles.label}>Config</span>
-        <select
-          className={configStyles.select}
-          value={config?.id ?? ''}
-          onChange={(e) => form.onConfigChange(Number(e.target.value))}
-        >
-          {form.configs.map((c) => (
-            <option key={c.id} value={c.id}>
-              {configLabel(c)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {config &&
-        (config.differences.length === 0 ? (
-          <p className={configStyles.hint}>It has the same settings as the lab, so the step grades the way you tested.</p>
-        ) : (
-          <div className={`${configStyles.callout} ${configStyles.calloutWarning} ${styles.saveToStepCallout}`}>
-            <span className={configStyles.calloutTitle}>It grades differently from the lab</span>
-            Different: {config.differences.join(', ')}.
-            {config.canEdit ? (
-              <>
-                <label className={`${configStyles.checkboxOption} ${styles.saveToStepUpdate}`}>
-                  <input
-                    type="checkbox"
-                    checked={form.updateConfig}
-                    onChange={(e) => form.onUpdateConfigChange(e.target.checked)}
-                  />
-                  Update {config.name} with the lab&apos;s settings
-                </label>
-                <span className={`${configStyles.hint} ${configStyles.checkboxHint}`}>
-                  {others > 0
-                    ? `${plural(others, 'other step uses', 'other steps use')} it and will grade with these settings too.`
-                    : 'No other step uses it.'}
-                </span>
-                {!form.updateConfig && (
-                  <span className={configStyles.hint}>
-                    Left as it is, the step grades with {config.name}&apos;s settings, not the ones you tested.
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className={configStyles.hint}>
-                {config.isSystemDefault
-                  ? ' Only admins can change the app default.'
-                  : " You can't change this config."}{' '}
-                The step grades with its settings, not the ones you tested. To keep the lab&apos;s settings, use a new
-                config.
+      <div className={configStyles.field}>
+        <label htmlFor="save-config" className={configStyles.label}>
+          Config
+        </label>
+        <SearchableSelect
+          id="save-config"
+          inputClassName={configStyles.input}
+          placeholder="Search configs"
+          value={String(config?.id ?? '')}
+          options={form.configs.map((c) => ({ value: String(c.id), label: configLabel(c) }))}
+          emptyText="No configs match"
+          onChange={(id) => form.onConfigChange(Number(id))}
+        />
+      </div>
+      {config && config.differences.length > 0 && (
+        <div className={`${configStyles.callout} ${configStyles.calloutWarning} ${styles.saveToStepCallout}`}>
+          <span className={configStyles.calloutTitle}>Differs from lab settings</span>
+          Different: {config.differences.join(', ')}.
+          {config.canEdit ? (
+            <>
+              <label className={`${configStyles.checkboxOption} ${styles.saveToStepUpdate}`}>
+                <input
+                  type="checkbox"
+                  checked={form.updateConfig}
+                  onChange={(e) => form.onUpdateConfigChange(e.target.checked)}
+                />
+                Update {config.name} with the lab&apos;s settings
+              </label>
+              <span className={`${configStyles.hint} ${configStyles.checkboxHint}`}>
+                {others > 0
+                  ? `${plural(others, 'other step uses', 'other steps use')} it and will grade with these settings too.`
+                  : 'No other step uses it.'}
               </span>
-            )}
-          </div>
-        ))}
+              {!form.updateConfig && (
+                <span className={configStyles.hint}>
+                  If not updated, the step will grade with {config.name}&apos;s existing settings.
+                </span>
+              )}
+            </>
+          ) : (
+            <span className={configStyles.hint}>
+              {config.isSystemDefault
+                ? 'Only admins can edit the app default.'
+                : 'This config is read-only.'}{' '}
+              Create a new config to preserve your lab&apos;s settings.
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

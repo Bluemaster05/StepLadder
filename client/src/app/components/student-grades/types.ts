@@ -16,7 +16,9 @@ export interface StudentAssignmentGradeItem {
   progressPercent: number;
   isComplete: boolean;
   steps: StudentStepProgressItem[];
+  /** Steps load when the assignment is opened */
   isLoadingSteps?: boolean;
+  stepsFailed?: boolean;
 }
 
 export interface StudentGradesViewProps {

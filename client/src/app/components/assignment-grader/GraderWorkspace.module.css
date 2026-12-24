@@ -74,7 +74,8 @@
 
 .tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* "Needs grading" is the longer label; both fit on one line with three-digit counts */
+  grid-template-columns: 6fr 5fr;
   gap: 2px;
   padding: 3px;
   background: var(--inset);
@@ -83,7 +84,8 @@
 
 .tab {
   min-height: 36px;
-  padding: 0 6px;
+  padding: 0 4px;
+  white-space: nowrap;
   background: none;
   border: none;
   border-radius: 6px;
@@ -128,6 +130,29 @@
   min-height: 0;
   overflow-y: auto;
   border-radius: 0 0 14px 14px;
+}
+
+.loadMore {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.loadMore:hover:not(:disabled) {
+  background: var(--inset);
+}
+
+.loadMore:disabled {
+  color: var(--text-muted);
+  cursor: default;
 }
 
 .queueEmpty,

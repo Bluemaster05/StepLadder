@@ -1,6 +1,7 @@
 import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
+import { apiFailure } from './apiFailure';
 
 type AssignmentResponseDto = components['schemas']['AssignmentResponseDto'];
 type CreateAssignmentDto = components['schemas']['CreateAssignmentDto'];
@@ -10,6 +11,10 @@ type StudentAssignmentProgressResponseDto = components['schemas']['StudentAssign
 type StudentStepDetailDto = components['schemas']['StudentStepDetailDto'];
 type StudentStepSubmissionDto = components['schemas']['StudentStepSubmissionDto'];
 type StudentSummaryDto = components['schemas']['StudentSummaryDto'];
+type AssignmentProgressDto = components['schemas']['AssignmentProgressDto'];
+type LatestFeedbackDto = components['schemas']['LatestFeedbackDto'];
+type MyProgressDto = components['schemas']['MyProgressDto'];
+type StudentCourseProgressDto = components['schemas']['StudentCourseProgressDto'];
 
 type AssignmentListResponse = AssignmentResponseDto[];
 type AssignmentStudentBreakdownListResponse = AssignmentStudentBreakdownDto[];
@@ -24,6 +29,10 @@ export type {
   StudentStepDetailDto,
   StudentStepSubmissionDto,
   StudentSummaryDto,
+  AssignmentProgressDto,
+  LatestFeedbackDto,
+  MyProgressDto,
+  StudentCourseProgressDto,
   AssignmentStudentBreakdownListResponse,
 };
 
@@ -131,6 +140,27 @@ export async function deleteAssignment(id: number): Promise<ApiResponse<void>> {
     data: void 0,
     error: null,
   };
+}
+
+/** Your progress on each published assignment you take as a student, and your newest feedback. */
+export async function getMyProgress(courseId?: number): Promise<ApiResponse<MyProgressDto>> {
+  const { data, error } = await client.GET('/api/assignments/progress', {
+    params: { query: courseId ? { courseId } : {} },
+  });
+  if (error || !data) return apiFailure(error, 'Failed to load your progress');
+  return { success: true, data, error: null };
+}
+
+/** One student's progress on every assignment of a course, without the steps. */
+export async function getStudentCourseProgress(
+  courseId: number,
+  studentId: number,
+): Promise<ApiResponse<StudentCourseProgressDto>> {
+  const { data, error } = await client.GET('/api/assignments/students/{studentId}/progress', {
+    params: { path: { studentId }, query: { courseId } },
+  });
+  if (error || !data) return apiFailure(error, "Failed to load the student's progress");
+  return { success: true, data, error: null };
 }
 
 export async function getAssignmentStudentBreakdown(

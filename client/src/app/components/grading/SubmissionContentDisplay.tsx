@@ -15,7 +15,7 @@ export function SubmissionContentDisplay({
   const [viewRaw, setViewRaw] = useState(false);
 
   if (!content) {
-    return <div className={styles.contentBox}>(Empty submission content)</div>;
+    return <div className={styles.contentBox}>Empty submission</div>;
   }
 
   const fileName = submittedFileName(content);

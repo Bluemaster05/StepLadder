@@ -2,6 +2,7 @@ import type { Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
+  Index,
   ManyToOne,
   PrimaryKey,
   Property,
@@ -53,6 +54,7 @@ export class Submission {
   @Property({ onUpdate: () => new Date() })
   updatedAt?: Date = new Date();
 
+  @Index()
   @ManyToOne(() => Solution)
   solution!: Rel<Solution>;
 }

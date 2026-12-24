@@ -42,9 +42,3 @@ export interface TestEmailState {
 }
 
 export const EMAIL_GROUPS: EmailTemplatePreviewDto['group'][] = ['Account', 'Notifications', 'Admin'];
-
-export const GROUP_HINTS: Record<EmailTemplatePreviewDto['group'], string> = {
-  Account: 'Always sent. People need these to use their account.',
-  Notifications: 'People can turn these off on their Settings page.',
-  Admin: 'For platform admins.',
-};

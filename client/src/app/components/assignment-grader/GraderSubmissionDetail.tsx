@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { StepResponseDto } from '@/lib/api/steps.api';
+import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
 import { formatStepNumber } from '@/app/components/assignment/types';
 import { FeedbackCommentsDisplay } from '@/app/components/grade-overview/StepSubmissionsOverview';
@@ -14,35 +14,39 @@ import {
 } from '@/app/components/grading-status';
 import { GradingPanel } from './GradingPanel';
 import {
-  attemptsInOrder,
   formatShortDate,
   formatSubmittedDate,
   graderItemStatus,
   initialsFor,
   isScoredAutomatically,
+  rowStep,
   stepLabel,
-  stepTitleOf,
 } from './graderDisplay';
 import {
-  extractId,
   feedbackOf,
   getGraderDisplayName,
   isSubmissionGraded,
-  timelineFromSubmission,
+  latestFromSubmission,
+  timelineFromLatest,
   type GradeDraft,
-  type StepSubmissionItem,
-  type StudentInfo,
+  type GraderDetail,
 } from './types';
 import styles from './GraderWorkspace.module.css';
 
+/** Attempt buttons shown before "Show older" */
+const RECENT_ATTEMPTS = 6;
+
 export interface GraderSubmissionDetailProps {
-  item: StepSubmissionItem;
-  submissionItems: StepSubmissionItem[];
-  steps: StepResponseDto[];
+  item: GraderQueueItemDto;
+  /** Null while it loads */
+  detail: GraderDetail | null;
+  error: string | null;
+  /** Null when the whole grader is for one assignment */
+  assignmentTitle: string | null;
+  /** 0 when this isn't one of the listed rows */
   position: number;
   total: number;
-  studentMap: Map<number, StudentInfo>;
-  courseTeacherId?: number | null;
+  hasNext: boolean;
   draft: GradeDraft;
   isSaving: boolean;
   saveError?: string;
@@ -56,17 +60,18 @@ export interface GraderSubmissionDetailProps {
   onPrevious: () => void;
   onNext: () => void;
   onBackToQueue: () => void;
-  onOpenItem: (item: StepSubmissionItem) => void;
+  onOpenStep: (item: GraderQueueItemDto) => void;
 }
 
+/** The open row: who it is, their steps and attempts, and the grading panel. */
 export function GraderSubmissionDetail({
   item,
-  submissionItems,
-  steps,
+  detail,
+  error,
+  assignmentTitle,
   position,
   total,
-  studentMap,
-  courseTeacherId,
+  hasNext,
   draft,
   isSaving,
   saveError,
@@ -80,31 +85,8 @@ export function GraderSubmissionDetail({
   onPrevious,
   onNext,
   onBackToQueue,
-  onOpenItem,
+  onOpenStep,
 }: GraderSubmissionDetailProps) {
-  const [viewedAttemptId, setViewedAttemptId] = useState<number | null>(null);
-
-  const { step, latestSubmission: latest } = item;
-  const stepPoints = step.points ?? 0;
-  const attempts = attemptsInOrder(item);
-  const latestIndex = attempts.length - 1;
-  const foundIndex = attempts.findIndex((attempt) => attempt.id === viewedAttemptId);
-  const viewedIndex = foundIndex >= 0 ? foundIndex : latestIndex;
-  const viewed = attempts[viewedIndex];
-  const isLatest = viewedIndex === latestIndex;
-
-  const timeline = gradingTimelines[latest.id] ?? timelineFromSubmission(latest);
-  const showTimeline = isLatest && (timeline.queuedAt !== null || timeline.status === 'ERROR');
-  const isAutomatic = isScoredAutomatically(step);
-  const viewedFeedback = feedbackOf(viewed).trim();
-  const showAttemptFeedback =
-    viewedFeedback !== '' && (!isLatest || (isAutomatic && isSubmissionGraded(latest)));
-
-  const assignmentId = extractId(step.assignment);
-  const studentSteps = steps
-    .filter((candidate) => extractId(candidate.assignment) === assignmentId)
-    .sort((a, b) => a.order - b.order);
-
   return (
     <div className={styles.detail}>
       <button type="button" className={`${styles.linkButton} ${styles.backToQueue}`} onClick={onBackToQueue}>
@@ -119,14 +101,16 @@ export function GraderSubmissionDetail({
           <h2 className={styles.studentName}>{item.studentName}</h2>
           <p className={styles.studentEmail}>{item.studentEmail}</p>
           <p className={styles.studentStep}>
-            {item.assignmentTitle ? `${item.assignmentTitle} · ` : ''}
-            {stepLabel(step)} · {stepPoints} points
+            {assignmentTitle ? `${assignmentTitle} · ` : ''}
+            {stepLabel(rowStep(item))} · {item.stepPoints} points
           </p>
         </div>
         <div className={styles.studentNav}>
-          <span className={styles.position}>
-            {position} of {total}
-          </span>
+          {position > 0 && (
+            <span className={styles.position}>
+              {position} of {total}
+            </span>
+          )}
           <button
             type="button"
             className={styles.navButton}
@@ -140,7 +124,7 @@ export function GraderSubmissionDetail({
             type="button"
             className={styles.navButton}
             onClick={onNext}
-            disabled={position >= total}
+            disabled={!hasNext}
             aria-label="Next submission"
           >
             ›
@@ -148,31 +132,99 @@ export function GraderSubmissionDetail({
         </div>
       </header>
 
+      {detail ? (
+        <AttemptsAndGrade
+          item={item}
+          detail={detail}
+          draft={draft}
+          isSaving={isSaving}
+          saveError={saveError}
+          gradingTimelines={gradingTimelines}
+          clockOffsetMs={clockOffsetMs}
+          isRegrading={isRegrading}
+          regradeError={regradeError}
+          onDraftChange={onDraftChange}
+          onSaveGrade={onSaveGrade}
+          onRegrade={onRegrade}
+          onOpenStep={onOpenStep}
+        />
+      ) : (
+        <p className={styles.detailEmpty} role={error ? 'alert' : undefined}>
+          {error ?? 'Loading attempts...'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type AttemptsAndGradeProps = Omit<
+  GraderSubmissionDetailProps,
+  'detail' | 'error' | 'assignmentTitle' | 'position' | 'total' | 'hasNext' | 'onPrevious' | 'onNext' | 'onBackToQueue'
+> & { detail: GraderDetail };
+
+function AttemptsAndGrade({
+  item,
+  detail,
+  draft,
+  isSaving,
+  saveError,
+  gradingTimelines,
+  clockOffsetMs,
+  isRegrading,
+  regradeError,
+  onDraftChange,
+  onSaveGrade,
+  onRegrade,
+  onOpenStep,
+}: AttemptsAndGradeProps) {
+  const [viewedAttemptId, setViewedAttemptId] = useState<number | null>(null);
+  const [showOlder, setShowOlder] = useState(false);
+
+  const { step, attempts, studentSteps } = detail;
+  const { stepPoints } = item;
+  const latest = attempts[0];
+  const foundIndex = attempts.findIndex((attempt) => attempt.id === viewedAttemptId);
+  const viewedIndex = Math.max(foundIndex, 0);
+  const viewed = attempts[viewedIndex];
+  const isLatest = viewedIndex === 0;
+  // Newest first, so an attempt's number counts from the end
+  const numberOf = (index: number) => attempts.length - index;
+
+  // A single hidden attempt takes the same room as the button that would show it
+  const isLong = attempts.length > RECENT_ATTEMPTS + 1;
+  const shownAttempts = isLong && !showOlder ? attempts.slice(0, RECENT_ATTEMPTS) : attempts;
+
+  const timeline = gradingTimelines[latest.id] ?? timelineFromLatest(latestFromSubmission(latest));
+  const showTimeline = isLatest && (timeline.queuedAt !== null || timeline.status === 'ERROR');
+  const isAutomatic = isScoredAutomatically(item);
+  const viewedFeedback = feedbackOf(viewed).trim();
+  const showAttemptFeedback =
+    viewedFeedback !== '' && (!isLatest || (isAutomatic && isSubmissionGraded(latest)));
+
+  return (
+    <>
       {studentSteps.length > 1 && (
         <div className={styles.historyBlock}>
           <p className={styles.eyebrow}>This student&apos;s steps</p>
           <div className={styles.chips}>
-            {studentSteps.map((candidate) => {
-              const stepItem = submissionItems.find(
-                (other) => other.stepId === candidate.id && other.studentUserId === item.studentUserId
-              );
-              const isCurrent = candidate.id === step.id;
-              const status = stepItem
-                ? graderItemStatus(stepItem, gradingTimelines[stepItem.latestSubmission.id]).label
-                : 'No work';
-              const title = stepTitleOf(candidate);
+            {studentSteps.map(({ stepId, stepOrder, stepTitle, item: stepItem }) => {
+              const isCurrent = stepId === item.stepId;
               return (
                 <button
-                  key={candidate.id}
+                  key={stepId}
                   type="button"
                   className={`${styles.chip} ${isCurrent ? styles.chipCurrent : ''}`}
                   disabled={!stepItem}
                   aria-current={isCurrent ? 'true' : undefined}
-                  title={title || undefined}
-                  onClick={() => stepItem && onOpenItem(stepItem)}
+                  title={stepTitle || undefined}
+                  onClick={() => stepItem && !isCurrent && onOpenStep(stepItem)}
                 >
-                  <span className={styles.chipStep}>Step {formatStepNumber(candidate.order)}</span>
-                  <span className={styles.chipStatus}>{status}</span>
+                  <span className={styles.chipStep}>Step {formatStepNumber(stepOrder)}</span>
+                  <span className={styles.chipStatus}>
+                    {stepItem
+                      ? graderItemStatus(stepItem, gradingTimelines[stepItem.latest.id]).label
+                      : 'No work'}
+                  </span>
                 </button>
               );
             })}
@@ -185,7 +237,7 @@ export function GraderSubmissionDetail({
           Attempts{step.max_attempts ? ` · ${attempts.length} of ${step.max_attempts} allowed` : ''}
         </p>
         <div className={styles.chips} role="group" aria-label="Attempts">
-          {attempts.map((attempt, index) => {
+          {shownAttempts.map((attempt, index) => {
             const isGraded = isSubmissionGraded(attempt);
             const result = isGraded
               ? `${attempt.grade}/${stepPoints}`
@@ -201,8 +253,8 @@ export function GraderSubmissionDetail({
                 onClick={() => setViewedAttemptId(attempt.id)}
               >
                 <span className={styles.chipStep}>
-                  Attempt {index + 1}
-                  {index === latestIndex ? ' · Latest' : ''}
+                  Attempt {numberOf(index)}
+                  {index === 0 ? ' · Latest' : ''}
                 </span>
                 <span className={styles.chipStatus}>
                   {formatShortDate(attempt.createdAt)} · {result}
@@ -210,13 +262,25 @@ export function GraderSubmissionDetail({
               </button>
             );
           })}
+          {isLong && (
+            <button
+              type="button"
+              className={styles.chip}
+              aria-expanded={showOlder}
+              onClick={() => setShowOlder((shown) => !shown)}
+            >
+              <span className={styles.chipStep}>
+                {showOlder ? 'Show fewer' : `Show ${attempts.length - RECENT_ATTEMPTS} older`}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
       <div className={styles.detailBody}>
         <div className={styles.attemptColumn}>
           <div className={styles.attemptHead}>
-            <h3 className={styles.panelHeading}>Attempt {viewedIndex + 1}</h3>
+            <h3 className={styles.panelHeading}>Attempt {numberOf(viewedIndex)}</h3>
             <span className={styles.attemptDate}>{formatSubmittedDate(viewed.createdAt)}</span>
             {isLatest && <StepStatusPill status={graderItemStatus(item, gradingTimelines[latest.id])} />}
           </div>
@@ -248,17 +312,19 @@ export function GraderSubmissionDetail({
 
           {!isLatest && !isAutomatic && isSubmissionGraded(viewed) && (
             <p className={styles.fieldHint}>
-              Graded by <strong>{getGraderDisplayName(viewed, studentMap, courseTeacherId)}</strong>
+              Graded by <strong>{getGraderDisplayName(viewed)}</strong>
             </p>
           )}
         </div>
 
         <GradingPanel
-          item={item}
+          latest={latest}
+          step={step}
+          isScoredAutomatically={isAutomatic}
           latestAttemptNumber={attempts.length}
-          viewedAttemptNumber={viewedIndex + 1}
+          viewedAttemptNumber={numberOf(viewedIndex)}
           draft={draft}
-          graderName={getGraderDisplayName(latest, studentMap, courseTeacherId)}
+          graderName={getGraderDisplayName(latest)}
           isSaving={isSaving}
           isAutograding={isAutogradeActive(timeline.status)}
           saveError={saveError}
@@ -267,6 +333,6 @@ export function GraderSubmissionDetail({
           onBackToLatest={() => setViewedAttemptId(null)}
         />
       </div>
-    </div>
+    </>
   );
 }

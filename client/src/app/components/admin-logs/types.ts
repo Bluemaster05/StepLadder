@@ -81,7 +81,7 @@ export const LOG_SOURCE_LABELS: Record<LogSource, string> = {
 };
 
 export const REQUEST_LOG_MODE_LABELS: Record<RequestLogMode, string> = {
-  ERRORS: 'Failed and slow requests (5xx, an error was logged, or slower than the limit below)',
+  ERRORS: 'Failed and slow requests',
   ALL: 'Every request',
 };
 

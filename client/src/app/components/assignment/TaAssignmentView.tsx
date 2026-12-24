@@ -65,13 +65,10 @@ export function TaAssignmentView({
         />
 
         {(attachments.loading || attachments.items.length > 0 || attachments.error) && (
-          <AssignmentResources
-            attachments={attachments}
-            subtitle="Files and links the teacher attached for students. Images and PDFs open in a new tab."
-          />
+          <AssignmentResources attachments={attachments} />
         )}
 
-        <StepsSectionHeader subtitle="Review instructions and submissions for each step" />
+        <StepsSectionHeader />
 
         <div className={styles.stepsList}>
           {loading ? (

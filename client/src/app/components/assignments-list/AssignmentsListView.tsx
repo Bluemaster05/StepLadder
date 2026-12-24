@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
+import { Pager, usePagedList } from "@/app/components/pager";
+import { SearchableSelect } from "@/app/components/searchable-select";
 import { StepStatusPill } from "@/app/components/assignment/StepCard";
 import {
   assignmentHref,
@@ -25,6 +27,8 @@ const STATUS_FILTERS: { value: AssignmentStatusFilter; label: string }[] = [
   { value: "past", label: "Past due" },
   { value: "draft", label: "Not published" },
 ];
+
+const ASSIGNMENTS_PAGE_SIZE = 25;
 
 export interface AssignmentsListViewProps {
   /** Null until the browser's date is known */
@@ -56,6 +60,11 @@ export function AssignmentsListView({ today, loading, assignments, courses }: As
     ),
     today
   );
+
+  const { pageItems, pager, listRef } = usePagedList(visible, {
+    pageSize: ASSIGNMENTS_PAGE_SIZE,
+    resetKey: `${courseFilter} ${statusFilter} ${query}`,
+  });
 
   const published = assignments.filter((item) => item.published);
   const dueThisWeek = today ? published.filter((item) => isDueWithinWeek(item, today)).length : 0;
@@ -125,19 +134,21 @@ export function AssignmentsListView({ today, loading, assignments, courses }: As
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <select
-            className={styles.control}
-            aria-label="Filter by course"
-            value={courseFilter}
-            onChange={(e) => setCourseFilter(e.target.value)}
-          >
-            <option value="all">All courses</option>
-            {courses.map((course) => (
-              <option key={course.id} value={course.id}>
-                {course.title}
-              </option>
-            ))}
-          </select>
+          <div className={styles.courseFilter}>
+            <SearchableSelect
+              inputClassName={styles.control}
+              ariaLabel="Filter by course"
+              placeholder="Search courses"
+              value={courseFilter}
+              allOption={{ value: "all", label: "All courses" }}
+              options={courses.map((course) => ({
+                value: String(course.id),
+                label: [course.title, course.label].filter(Boolean).join(" · "),
+              }))}
+              emptyText="No courses match"
+              onChange={setCourseFilter}
+            />
+          </div>
           <div className={styles.chips} role="group" aria-label="Filter by status">
             {STATUS_FILTERS.map((filter) => (
               <button
@@ -153,7 +164,7 @@ export function AssignmentsListView({ today, loading, assignments, courses }: As
           </div>
         </div>
 
-        <div className={assignmentStyles.stepsList}>
+        <div className={assignmentStyles.stepsList} ref={listRef}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading assignments…</div>
           ) : assignments.length === 0 ? (
@@ -161,7 +172,7 @@ export function AssignmentsListView({ today, loading, assignments, courses }: As
           ) : visible.length === 0 ? (
             <div className={assignmentStyles.notice}>No assignments match your filters.</div>
           ) : (
-            visible.map((item) => {
+            pageItems.map((item) => {
               const pastDue = today !== null && item.published && isPastDue(item, today);
               return (
                 <div key={item.id} className={`${assignmentStyles.stepCard} ${styles.row}`}>
@@ -191,6 +202,7 @@ export function AssignmentsListView({ today, loading, assignments, courses }: As
             })
           )}
         </div>
+        <Pager {...pager} label="Assignment pages" />
       </div>
 
       <aside className={assignmentStyles.rail}>

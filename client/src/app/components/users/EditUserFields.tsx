@@ -80,15 +80,13 @@ export function EditUserFields({ form, subtextClassName }: EditUserFieldsProps) 
           </label>
         </>
       )}
-      <p className={subtextClassName}>
-        {form.mode === "name"
-          ? `The name shown for ${form.currentEmail} across the app.`
-          : form.mode === "email"
-          ? `They will sign in with the new email instead of ${form.currentEmail}.`
-          : form.isCurrentUser
+      {form.mode === "password" && (
+        <p className={subtextClassName}>
+          {form.isCurrentUser
             ? "Your other devices will be signed out within 30 minutes. You stay signed in here."
             : "Share the new password with them. They will be signed out everywhere within 30 minutes."}
-      </p>
+        </p>
+      )}
       {form.errorMessage && (
         <p className={`${subtextClassName} ${runStyles.errorText}`} role="alert">
           {form.errorMessage}

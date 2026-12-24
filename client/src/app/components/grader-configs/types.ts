@@ -2,6 +2,7 @@ import type {
   CapacityRecommendationDto,
   CreateGraderConfigDto,
   GraderConfigResponseDto,
+  GraderConfigUsageDto,
   GraderConfigUsageStepDto,
   GraderImageDto,
   GraderLimitsDto,
@@ -12,6 +13,7 @@ import type {
 export type {
   CapacityRecommendationDto,
   GraderConfigResponseDto,
+  GraderConfigUsageDto,
   GraderConfigUsageStepDto,
   GraderImageDto,
   GraderLimitsDto,
@@ -127,8 +129,8 @@ export const GRADER_CONFIG_TABS: { id: GraderConfigTab; label: string }[] = [
   { id: 'basics', label: 'Name and notes' },
   { id: 'environment', label: 'Environment' },
   { id: 'setup', label: 'Setup' },
-  { id: 'files', label: 'Files in and out' },
-  { id: 'run', label: 'Starting the grader' },
+  { id: 'files', label: 'Paths' },
+  { id: 'run', label: 'Execution' },
 ];
 
 /** Something to fix before saving, and the tab it is on. */

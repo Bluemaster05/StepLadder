@@ -23,6 +23,7 @@ import {
   isAutogradeActive,
   useNow,
 } from '@/app/components/grading-status';
+import { AttemptPager } from '@/app/components/pager';
 import styles from './StepSubmission.module.css';
 import {
   CODE_UPLOAD_ACCEPT,
@@ -293,7 +294,7 @@ export function StepSubmissionArea({
   const hasScore = step.grade !== null && step.grade !== undefined;
   const highestGradedAttempt = getHighestGradedAttempt(step);
 
-  let panelSub: ReactNode;
+  let panelSub: ReactNode = null;
   if (isGraded) {
     panelSub = highestGradedAttempt ? (
       <>
@@ -309,15 +310,11 @@ export function StepSubmissionArea({
       'Highest grade'
     );
   } else if (activeStatus === 'SUBMITTED_FOR_REVIEW') {
-    panelSub = isAutograding
-      ? 'Your latest attempt is being graded'
-      : isCheckoff
-        ? 'Received — waiting for a TA or instructor to check it off'
-        : 'Received — waiting for grading';
+    panelSub = !isAutograding && isCheckoff ? 'Awaiting instructor or TA checkoff.' : null;
   } else if (activeReattempt) {
     panelSub = `Working on attempt ${attemptsCount + 1}. Your earlier score stays until you submit.`;
   } else if (latestFailed) {
-    panelSub = 'Your last attempt could not be graded';
+    panelSub = null;
   } else {
     panelSub = attemptsCount > 0 ? 'Ready for another attempt' : 'Not submitted yet';
   }
@@ -375,7 +372,7 @@ export function StepSubmissionArea({
                   <span aria-live="polite">{badgeLabel}</span>
                   {pillDuration && <span className={styles.pillMeta}>{pillDuration}</span>}
                 </span>
-                <span className={styles.panelSub}>{panelSub}</span>
+                {panelSub && <span className={styles.panelSub}>{panelSub}</span>}
               </div>
               {hasScore && (
                 <span className={styles.score} aria-label={`Score ${step.grade} of ${step.points ?? 0}`}>
@@ -391,8 +388,9 @@ export function StepSubmissionArea({
 
             {showMinScoreNote && (
               <p className={styles.notice}>
-                You need at least {resolvedMinScore}/{step.points ?? 0} points to move on. Try again to
-                reach it, or use all your attempts to continue.
+                {maxAttempts != null
+                  ? `Score at least ${resolvedMinScore}/${step.points ?? 0} to unlock the next step, or exhaust remaining attempts.`
+                  : `Score at least ${resolvedMinScore}/${step.points ?? 0} to unlock the next step.`}
               </p>
             )}
           </div>
@@ -548,35 +546,7 @@ export function StepSubmissionArea({
             <p className={styles.heading}>
               {sortedAttempts.length === 1 ? 'Your attempt' : `Your attempts · ${sortedAttempts.length}`}
             </p>
-            {sortedAttempts.length > 1 && (
-              <div className={styles.pager} role="group" aria-label="Browse attempts">
-                <button
-                  type="button"
-                  className={styles.pagerButton}
-                  onClick={() => setAttemptPage(pageIndex - 1)}
-                  disabled={pageIndex === 0}
-                  aria-label="Newer attempt"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polyline points="15 18 9 12 15 6" />
-                  </svg>
-                </button>
-                <span className={styles.pagerLabel} aria-live="polite">
-                  {pageIndex + 1} of {sortedAttempts.length}
-                </span>
-                <button
-                  type="button"
-                  className={styles.pagerButton}
-                  onClick={() => setAttemptPage(pageIndex + 1)}
-                  disabled={pageIndex === sortedAttempts.length - 1}
-                  aria-label="Older attempt"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
-                </button>
-              </div>
-            )}
+            <AttemptPager index={pageIndex} count={sortedAttempts.length} onChange={setAttemptPage} />
           </div>
           {(() => {
             const attempt = sortedAttempts[pageIndex];

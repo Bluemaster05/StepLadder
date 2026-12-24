@@ -27,7 +27,7 @@ export function MailServerPanel({ settings, form }: MailServerPanelProps) {
               <strong>{settings.fromAddress}</strong>
             </>
           ) : (
-            <>Not sending. Emails are only written to the log until you add a server.</>
+            <>Not configured. Emails are logged to the server only.</>
           )}
         </span>
       </p>
@@ -48,7 +48,6 @@ export function MailServerPanel({ settings, form }: MailServerPanelProps) {
             placeholder="smtp.your-provider.com"
             maxLength={255}
           />
-          <span className={configStyles.hint}>For local development with Mailpit: 127.0.0.1, port 1025.</span>
         </label>
         <label className={configStyles.field}>
           <span className={configStyles.label}>Port</span>
@@ -72,7 +71,6 @@ export function MailServerPanel({ settings, form }: MailServerPanelProps) {
             <option value="starttls">STARTTLS (587)</option>
             <option value="tls">TLS (465)</option>
           </select>
-          <span className={configStyles.hint}>Most providers use STARTTLS on 587. Mailpit: STARTTLS.</span>
         </label>
         <label className={configStyles.field}>
           <span className={configStyles.label}>Username</span>
@@ -95,7 +93,7 @@ export function MailServerPanel({ settings, form }: MailServerPanelProps) {
             type="password"
             value={form.password}
             onChange={(e) => form.setPassword(e.target.value)}
-            placeholder={form.passwordSet ? 'Saved. Type to replace it' : 'None'}
+            placeholder={form.passwordSet ? 'Leave blank to keep saved password' : 'None'}
             autoComplete="new-password"
             disabled={form.removePassword}
           />
@@ -126,7 +124,7 @@ export function MailServerPanel({ settings, form }: MailServerPanelProps) {
             required
           />
           <span className={configStyles.hint}>
-            Use an address on a domain your provider has verified, or emails may land in spam.
+            Must use a domain verified with your mail provider.
           </span>
         </label>
         <label className={configStyles.field}>

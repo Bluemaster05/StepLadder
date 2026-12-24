@@ -8,6 +8,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import { pageOf, PageQueryDto } from '../common/dto/page.dto';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
 import { User } from '../users/entities/user.entity';
@@ -31,6 +32,7 @@ import {
   GRADER_CONFIG_EXPORT_VERSION,
   GraderConfigExportDto,
   GraderConfigResponseDto,
+  GraderConfigUsageDto,
   GraderConfigUsageStepDto,
   GraderLimitsDto,
   UpdateGraderConfigDto,
@@ -200,12 +202,33 @@ export class GraderConfigsService implements OnModuleDestroy {
     return this.withUsage(await this.findVisible(id, user), user);
   }
 
-  /** Steps (in the user's courses) that grade with this config. */
+  /** One page of the steps (in the user's courses) that grade with this config. */
   async usage(
     id: number,
     user: JwtPayload,
-  ): Promise<GraderConfigUsageStepDto[]> {
+    query: PageQueryDto = {},
+  ): Promise<GraderConfigUsageDto> {
     const config = await this.findVisible(id, user);
+    const defaultConfig = config.isSystemDefault
+      ? config
+      : await getSystemDefaultConfig(this.em);
+    const counts = await this.usageCounts(user, [config], defaultConfig.id);
+    const { info, offset } = pageOf(query, counts.get(config.id) ?? 0);
+    return {
+      ...info,
+      items: await this.usageSteps(config, user, {
+        limit: info.pageSize,
+        offset,
+      }),
+    };
+  }
+
+  /** Steps (in the user's courses) that grade with this config; all of them without a page. */
+  private async usageSteps(
+    config: GraderConfig,
+    user: JwtPayload,
+    page?: { limit: number; offset: number },
+  ): Promise<GraderConfigUsageStepDto[]> {
     const scope = this.isAdmin(user) ? 'true' : 'c."teacher_id" = ?';
     const configMatch = config.isSystemDefault
       ? '(st."grader_config_id" is null or st."grader_config_id" = ?)'
@@ -218,11 +241,12 @@ export class GraderConfigsService implements OnModuleDestroy {
       join "assignment" a on a."id" = st."assignment_id"
       join "course" c on c."id" = a."course_id"
       where gt."type" = ? and ${configMatch} and ${scope}
-      order by c."title", a."title", st."order"`,
+      order by c."title", a."title", st."order", st."id"${page ? ' limit ? offset ?' : ''}`,
       [
         GradingTypeEnum.AUTOGRADE,
         config.id,
         ...(this.isAdmin(user) ? [] : [user.id]),
+        ...(page ? [page.limit, page.offset] : []),
       ],
     );
     return rows.map((row) => ({
@@ -325,9 +349,17 @@ export class GraderConfigsService implements OnModuleDestroy {
   }
 
   /** The config's setup image and each using step's image, with their build status. */
-  async builds(id: number, user: JwtPayload): Promise<GraderConfigBuildsDto> {
+  async builds(
+    id: number,
+    user: JwtPayload,
+    query: PageQueryDto = {},
+  ): Promise<GraderConfigBuildsDto> {
     const config = await this.findVisible(id, user);
-    return this.imageBuilds.buildsForConfig(config, await this.usage(id, user));
+    return this.imageBuilds.buildsForConfig(
+      config,
+      await this.usageSteps(config, user),
+      query,
+    );
   }
 
   /** Build the config's images again from scratch (e.g. for newer packages, or a retry). */

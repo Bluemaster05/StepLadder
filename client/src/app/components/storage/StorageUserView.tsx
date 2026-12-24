@@ -4,11 +4,14 @@ import Link from 'next/link';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
+import { Pager, usePagedList } from '@/app/components/pager';
 import storageStyles from './storage.module.css';
 import { ImagesTable } from './ImagesTable';
 import { LabsTable } from './LabsTable';
 import { CoursesTable } from './CoursesTable';
-import { formatBytes, OWN_LABELS, OWNED_LABELS, type OwnedUsageDto, type OwnUsageDto, type StorageUserDto } from './types';
+import { formatBytes, OWN_LABELS, OWNED_LABELS, type OwnedUsageDto, type OwnUsageDto, type StorageUserDto,
+  STORAGE_PAGE_SIZE,
+} from './types';
 
 export interface StorageUserViewProps {
   storage: StorageUserDto | null;
@@ -42,6 +45,9 @@ export function StorageUserView({
 }: StorageUserViewProps) {
   const now = useNow(true);
   const pruningLabId = pendingAction?.startsWith('lab:') ? Number(pendingAction.slice(4)) : null;
+  const { pageItems: assignmentRows, pager: assignmentPager, listRef: assignmentsRef } = usePagedList(storage?.assignments.filter((a) => a.bytes > 0) ?? [], {
+    pageSize: STORAGE_PAGE_SIZE,
+  });
   const imagesBytes = storage?.images.reduce((t, image) => t + image.uniqueBytes, 0) ?? 0;
 
   return (
@@ -128,7 +134,7 @@ export function StorageUserView({
               Docker images
             </h2>
             <p className={storageStyles.sectionNote}>
-              Images their configs, steps and labs use. One used by someone else too is listed for both.
+              Images used by configs, steps, and labs. Shared images appear for each user.
             </p>
             <ImagesTable
               images={storage.images}
@@ -159,12 +165,12 @@ export function StorageUserView({
             </section>
           )}
 
-          {storage.assignments.some((a) => a.bytes > 0) && (
+          {assignmentPager.total > 0 && (
             <section className={styles.section} aria-labelledby="user-assignments">
               <h2 id="user-assignments" className={styles.sectionTitle}>
                 Assignments
               </h2>
-              <div className={styles.tableWrapper}>
+              <div className={styles.tableWrapper} ref={assignmentsRef}>
                 <table className={styles.table}>
                   <thead>
                     <tr>
@@ -175,24 +181,23 @@ export function StorageUserView({
                     </tr>
                   </thead>
                   <tbody>
-                    {storage.assignments
-                      .filter((a) => a.bytes > 0)
-                      .map((assignment) => (
-                        <tr key={assignment.id}>
-                          <td data-label="Assignment">
-                            <span className={styles.cellMain}>{assignment.title}</span>
-                            <span className={styles.cellSub}>
-                              {storage.courses.find((c) => c.id === assignment.courseId)?.title ?? ''}
-                            </span>
-                          </td>
-                          <td data-label="Size" className={storageStyles.numeric}>
-                            {formatBytes(assignment.bytes)}
-                          </td>
-                        </tr>
-                      ))}
+                    {assignmentRows.map((assignment) => (
+                      <tr key={assignment.id}>
+                        <td data-label="Assignment">
+                          <span className={styles.cellMain}>{assignment.title}</span>
+                          <span className={styles.cellSub}>
+                            {storage.courses.find((c) => c.id === assignment.courseId)?.title ?? ''}
+                          </span>
+                        </td>
+                        <td data-label="Size" className={storageStyles.numeric}>
+                          {formatBytes(assignment.bytes)}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
+              <Pager {...assignmentPager} label="Assignment pages" />
             </section>
           )}
         </>
