@@ -32,6 +32,7 @@ import { Assignment } from '../assignments/entities/assignment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { Step } from '../steps/entities/step.entity';
 import { StepsService } from '../steps/steps.service';
+import { orderByLastVisit } from '../courses/orderByLastVisit';
 import { stackOf } from '../logging/stackOf';
 import { Lab } from './entities/lab.entity';
 import {
@@ -74,22 +75,32 @@ export class LabStepsService {
   /**
    * The configs and courses the lab can be saved to. Assignments and steps are asked for once
    * a course and assignment are picked, so a teacher with years of work doesn't load it all.
+   * Courses are most recently opened first, and the suggestion is in the first with steps.
    */
   async targets(labId: number, user: JwtPayload): Promise<LabStepTargetsDto> {
     const lab = await this.findOwned(labId, user);
     const configs = await this.configs.list(user);
     const mine = { teacher: user.id, archivedAt: null };
-    const courses = await this.em.find(Course, mine, {
-      orderBy: { title: 'asc', id: 'asc' },
-    });
-    const suggested = await this.em.findOne(
-      Assignment,
-      { course: mine, steps: { $some: {} } },
-      {
-        orderBy: { course: { title: 'asc', id: 'asc' }, id: 'asc' },
-        populate: ['course'],
-      },
+    const courses = await orderByLastVisit(
+      this.em,
+      user.id,
+      await this.em.find(Course, mine),
+      (course) => ({ id: course.id, addedAt: course.createdAt! }),
     );
+    const withSteps = await this.em.find(
+      Course,
+      { ...mine, assignments: { $some: { steps: { $some: {} } } } },
+      { fields: ['id'] },
+    );
+    const idsWithSteps = new Set(withSteps.map((course) => course.id));
+    const startIn = courses.find((course) => idsWithSteps.has(course.id));
+    const suggested = startIn
+      ? await this.em.findOne(
+          Assignment,
+          { course: startIn.id, steps: { $some: {} } },
+          { orderBy: { id: 'asc' } },
+        )
+      : null;
     return {
       configs: configs.map((config) => ({
         id: config.id,

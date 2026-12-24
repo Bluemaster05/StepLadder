@@ -175,6 +175,45 @@ describe('Saving a lab to a step (e2e)', () => {
       .expect(404);
   });
 
+  it('lists the most recently opened course first, and starts in the first with steps', async () => {
+    const em = t.orm.em.fork();
+    const owner = await seedUser(em, Role.TEACHER, 'labstep.recent');
+    const stepTypes = {
+      gradingType: types.grading[GradingTypeEnum.CHECKOFF],
+      submissionType: types.submission[SubmissionTypeEnum.FileUpload],
+    };
+    const older = await seedCourse(em, owner, 'A course');
+    const newer = await seedCourse(em, owner, 'B course');
+    const empty = await seedCourse(em, owner, 'No steps');
+    for (const course of [older, newer]) {
+      await seedStep(em, await seedAssignment(em, course), stepTypes);
+    }
+    const agent = await loginAs(t.app, owner.email);
+    const lab = (await post(agent, '/api/labs', { name: 'Recent' }, 201)).body;
+    const targets = async () => {
+      const res = await agent
+        .get(`/api/labs/${lab.id}/step-targets`)
+        .expect(200);
+      const body = res.body as {
+        courses: { id: number }[];
+        suggested: { courseId: number } | null;
+      };
+      return {
+        ids: body.courses.map((c) => c.id),
+        startsIn: body.suggested?.courseId,
+      };
+    };
+    expect(await targets()).toEqual({
+      ids: [empty.id, newer.id, older.id],
+      startsIn: newer.id,
+    });
+    await post(agent, `/api/courses/${older.id}/visit`, {}, 204);
+    expect(await targets()).toEqual({
+      ids: [older.id, empty.id, newer.id],
+      startsIn: older.id,
+    });
+  });
+
   it('creates a draft step with a new config, a copy of the grader and the build command', async () => {
     const lab = await labWithGrader();
     const res = await post(

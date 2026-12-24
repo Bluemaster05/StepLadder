@@ -5,6 +5,7 @@ import {
   deleteLabSample,
   getLab,
   labGraderUrl,
+  recordLabVisit,
   runLab,
   saveLabAsConfig,
   updateLab,
@@ -81,8 +82,11 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
         const [labRes, limitsRes] = await Promise.all([getLab(labId), getGraderLimits()]);
         if (cancelled) return;
         if (limitsRes.success) setLimits(limitsRes.data);
-        if (labRes.success) applyLab(labRes.data);
-        else setLoadError(labRes.error.message);
+        if (labRes.success) {
+          applyLab(labRes.data);
+          // Only orders the lab list, so a failure is not worth showing
+          void recordLabVisit(labId).catch(() => undefined);
+        } else setLoadError(labRes.error.message);
       } catch {
         if (!cancelled) setLoadError('Could not reach the server.');
       } finally {
