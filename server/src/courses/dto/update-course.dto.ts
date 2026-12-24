@@ -1,8 +1,11 @@
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
-  IsNumber,
+  IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -16,6 +19,10 @@ export class UpdateCourseDto {
     example: 'Web Services',
     maxLength: 50,
   })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsNotEmpty()
   @MaxLength(50)
   @IsString()
   @IsOptional()
@@ -28,7 +35,8 @@ export class UpdateCourseDto {
     nullable: true,
   })
   @Min(0)
-  @IsNumber()
+  @Max(999_999)
+  @IsInt()
   @IsOptional()
   sequence_number?: number | null;
 
@@ -48,7 +56,8 @@ export class UpdateCourseDto {
     nullable: true,
   })
   @Min(0)
-  @IsNumber()
+  @Max(9999)
+  @IsInt()
   @IsOptional()
   year?: number | null;
 }

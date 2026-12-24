@@ -109,7 +109,11 @@ export function EditCourseModal({ isOpen, onClose, form }: EditCourseModalProps)
             </button>
           </section>
 
-          {errorMessage && <div className={styles.errorMessage}>{errorMessage}</div>}
+          {errorMessage && (
+            <div className={styles.errorMessage} role="alert">
+              {errorMessage}
+            </div>
+          )}
 
           <div className={styles.modalActions}>
             <button type="button" className={styles.cancelButton} onClick={onClose} disabled={busy}>

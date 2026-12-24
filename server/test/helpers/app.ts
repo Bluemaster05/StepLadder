@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, Type, ValidationPipe } from '@nestjs/common';
+import { INestApplication, Type } from '@nestjs/common';
 import { App } from 'supertest/types';
 import cookieParser from 'cookie-parser';
 import { MikroORM } from '@mikro-orm/core';
@@ -16,6 +16,7 @@ import { liveOutputKey } from '../../src/labs/liveOutput';
 import { getRedisConnection } from '../../src/submissions/redisConnection';
 import { applyAgentBodyLimits } from '../../src/agent-access/bodyLimits';
 import { MailService } from '../../src/mail/mail.service';
+import { createValidationPipe } from '../../src/common/validation/validationExceptionFactory';
 
 export interface TestApp {
   app: INestApplication<App>;
@@ -49,13 +50,7 @@ export async function createTestApp(
   app.useLogger(new DbLogger(LogSourceEnum.API));
   app.use(cookieParser());
   applyAgentBodyLimits(app);
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+  app.useGlobalPipes(createValidationPipe());
   app.setGlobalPrefix('api');
   await app.init();
 

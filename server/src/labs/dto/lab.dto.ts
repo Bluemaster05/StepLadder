@@ -4,7 +4,7 @@ import {
   OmitType,
   PartialType,
 } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -44,8 +44,12 @@ export class LabSettingsDto extends OmitType(CreateGraderConfigDto, [
 
 export class UpdateLabSettingsDto extends PartialType(LabSettingsDto) {}
 
+const trimString = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
 export class CreateLabDto {
   @ApiProperty({ example: 'Python unit tests' })
+  @Transform(trimString)
   @IsString()
   @MinLength(1)
   @MaxLength(80)
@@ -63,6 +67,7 @@ export class CreateLabDto {
 
 export class UpdateLabDto {
   @ApiPropertyOptional()
+  @Transform(trimString)
   @IsString()
   @MinLength(1)
   @MaxLength(80)
@@ -98,6 +103,7 @@ export class UpdateLabDto {
 /** Sent as multipart form fields, with the file (for ZIP and FILE samples) as "file". */
 export class CreateLabSampleDto {
   @ApiProperty({ example: 'Correct solution' })
+  @Transform(trimString)
   @IsString()
   @MinLength(1)
   @MaxLength(80)
@@ -127,6 +133,7 @@ export class CreateLabSampleDto {
 
 export class UpdateLabSampleDto {
   @ApiPropertyOptional()
+  @Transform(trimString)
   @IsString()
   @MinLength(1)
   @MaxLength(80)
@@ -170,6 +177,7 @@ export class SaveLabConfigDto {
   mode!: 'new' | 'update';
 
   @ApiPropertyOptional({ description: 'Name for a new config' })
+  @Transform(trimString)
   @IsString()
   @MinLength(1)
   @MaxLength(80)

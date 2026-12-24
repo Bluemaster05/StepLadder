@@ -415,6 +415,7 @@ export function StepEditorModal({
                           id="step-build-command"
                           className={styles.textarea}
                           rows={2}
+                          maxLength={4000}
                           value={buildCommand}
                           onChange={(e) => setBuildCommand(e.target.value)}
                           placeholder="e.g. npm ci"
@@ -446,6 +447,7 @@ export function StepEditorModal({
                           <NumberSpinner
                             id="step-points-input"
                             min={0}
+                            max={100000}
                             value={points}
                             onChange={(val) => setPoints(val ?? 0)}
                             aria-label="Step points"
@@ -462,6 +464,7 @@ export function StepEditorModal({
                           <NumberSpinner
                             id="step-min-score-input"
                             min={0}
+                            max={100000}
                             placeholder="0"
                             allowNull
                             disabled={isUngraded}
@@ -518,6 +521,7 @@ export function StepEditorModal({
                             className={`${styles.input} ${styles.inputShort}`}
                             type="number"
                             min="1"
+                            max="100000"
                             aria-label="Maximum attempts"
                             value={maxAttempts}
                             onChange={(e) => setMaxAttempts(Number(e.target.value))}

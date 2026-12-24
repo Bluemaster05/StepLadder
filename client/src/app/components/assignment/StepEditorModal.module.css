@@ -459,6 +459,8 @@
   border-left-width: 3px;
   border-radius: 8px;
   font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-line;
   color: var(--text);
 }
 

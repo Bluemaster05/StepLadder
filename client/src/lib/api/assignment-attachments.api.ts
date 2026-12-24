@@ -1,7 +1,7 @@
 import { apiUrl, client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
-import { getApiErrorMessage } from './errorMessage';
+import { apiFailure } from './apiFailure';
 
 type AssignmentAttachmentResponseDto = components['schemas']['AssignmentAttachmentResponseDto'];
 type AttachmentUploadBody = NonNullable<
@@ -30,16 +30,7 @@ export async function getAssignmentAttachments(
   const { data, error } = await client.GET('/api/assignments/{id}/attachments', {
     params: { path: { id: assignmentId } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to load attachments'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Failed to load attachments');
   return { success: true, data, error: null };
 }
 
@@ -57,16 +48,7 @@ export async function uploadAssignmentAttachment(
     // openapi-fetch sends FormData as is; the schema types the binary field as a string
     body: formData as unknown as AttachmentUploadBody,
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, `Could not upload ${file.name}`),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, `Could not upload ${file.name}`);
   return { success: true, data, error: null };
 }
 
@@ -80,16 +62,7 @@ export async function addAssignmentLink(
     params: { path: { id: assignmentId }, query: stepId === null ? {} : { stepId } },
     body: link,
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not add the link'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not add the link');
   return { success: true, data, error: null };
 }
 
@@ -101,15 +74,6 @@ export async function deleteAssignmentAttachment(
     '/api/assignments/{id}/attachments/{attachmentId}',
     { params: { path: { id: assignmentId, attachmentId } } }
   );
-  if (error || !response.ok) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not remove the attachment'),
-        code: error?.statusCode.toString() ?? String(response.status),
-      },
-    };
-  }
+  if (error || !response.ok) return apiFailure(error, 'Could not remove the attachment', response.status);
   return { success: true, data: null, error: null };
 }

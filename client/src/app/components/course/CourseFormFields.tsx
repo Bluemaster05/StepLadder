@@ -1,4 +1,8 @@
-import type { CourseFormFieldsState } from './types';
+import {
+  MAX_COURSE_SEQUENCE_NUMBER,
+  MAX_COURSE_TITLE_LENGTH,
+  type CourseFormFieldsState,
+} from './types';
 import styles from './CreateCourseModal.module.css';
 
 export interface CourseFormFieldsProps {
@@ -10,25 +14,43 @@ export interface CourseFormFieldsProps {
 /** The title, sequence number, semester and year inputs shared by the create and edit course windows. */
 export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
   const { title, setTitle, sequenceNumber, setSequenceNumber, semester, setSemester, year, setYear } = fields;
+  const trimmedLength = title.trim().length;
+  const displayLength = title.length;
+  const isOverLimit = trimmedLength > MAX_COURSE_TITLE_LENGTH;
+  const isNearLimit = !isOverLimit && displayLength >= MAX_COURSE_TITLE_LENGTH - 5;
 
   return (
     <>
-      {/* Header row: Course Title with underline */}
-      <div className={styles.titleRow}>
-        <div className={styles.titleInputWrapper}>
-          <input
-            id={`${idPrefix}-title`}
-            type="text"
-            className={styles.titleInput}
-            placeholder="Course Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={50}
-            autoFocus
-            required
-          />
+      {/* Header row: Course Title with underline and live character count */}
+      <div className={styles.titleBlock}>
+        <div className={styles.titleRow}>
+          <div className={styles.titleInputWrapper}>
+            <input
+              id={`${idPrefix}-title`}
+              type="text"
+              className={styles.titleInput}
+              placeholder="Course Title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              aria-describedby={`${idPrefix}-title-count`}
+              aria-invalid={isOverLimit || undefined}
+              autoFocus
+              required
+            />
+          </div>
+          <div className={`${styles.titleLine} ${isOverLimit ? styles.titleLineError : ''}`} />
         </div>
-        <div className={styles.titleLine} />
+        <div
+          id={`${idPrefix}-title-count`}
+          className={`${styles.charCount} ${
+            isOverLimit ? styles.charCountOver : isNearLimit ? styles.charCountNear : ''
+          }`}
+          aria-live="polite"
+        >
+          {isOverLimit
+            ? `${trimmedLength} / ${MAX_COURSE_TITLE_LENGTH} characters — must be ${MAX_COURSE_TITLE_LENGTH} or fewer`
+            : `${displayLength} / ${MAX_COURSE_TITLE_LENGTH} characters`}
+        </div>
       </div>
 
       {/* Fields Container */}
@@ -43,6 +65,7 @@ export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
             id={`${idPrefix}-sequence-number`}
             type="number"
             min="0"
+            max={MAX_COURSE_SEQUENCE_NUMBER}
             className={styles.input}
             placeholder="e.g. 465"
             value={sequenceNumber}

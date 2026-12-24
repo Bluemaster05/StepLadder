@@ -149,8 +149,14 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
     setLoadingMore(true);
     const res = await listGraderQueue({ ...query, cursor: nextCursor }).catch(() => null);
     setLoadingMore(false);
-    // On failure the button stays in place to try again
-    if (!res?.success) return;
+    if (!res?.success) {
+      setList((prev) =>
+        prev && prev.key === key
+          ? { ...prev, error: res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE }
+          : prev
+      );
+      return;
+    }
     setList((prev) => {
       if (!prev || prev.key !== key) return prev;
       const known = new Set(prev.items.map((item) => item.solutionId));
@@ -158,6 +164,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
         ...prev,
         items: [...prev.items, ...res.data.items.filter((item) => !known.has(item.solutionId))],
         nextCursor: res.data.nextCursor,
+        error: null,
       };
     });
   }, [query, key, nextCursor]);

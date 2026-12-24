@@ -35,6 +35,18 @@
   flex-direction: column;
 }
 
+.actionError {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background-color: var(--inset);
+  border-left: 3px solid var(--color-grading-error);
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-line;
+  color: var(--text);
+}
+
 /* Header */
 .hero {
   display: flex;

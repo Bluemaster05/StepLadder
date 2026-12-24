@@ -435,6 +435,7 @@ export class UpdateGraderLimitsDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(2_147_483_647)
   @IsOptional()
   maxGraderTimeoutSeconds?: number;
 
@@ -442,6 +443,7 @@ export class UpdateGraderLimitsDto {
   @Type(() => Number)
   @IsInt()
   @Min(64)
+  @Max(2_147_483_647)
   @IsOptional()
   maxGraderMemoryMb?: number;
 
@@ -449,6 +451,7 @@ export class UpdateGraderLimitsDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(2_147_483_647)
   @IsOptional()
   maxUploadMb?: number;
 

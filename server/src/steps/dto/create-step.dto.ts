@@ -122,6 +122,7 @@ export class CreateStepDto {
   // Sent as a multipart field, so "" and "null" mean unlimited
   @Transform(toNullableNumber)
   @IsInt()
+  @Min(0)
   @Max(MAX_STEP_NUMBER)
   @IsOptional()
   max_attempts?: number | null;
@@ -134,6 +135,7 @@ export class CreateStepDto {
   })
   @Type(() => Number)
   @IsInt()
+  @Min(0)
   @Max(MAX_STEP_NUMBER)
   @IsOptional()
   min_score?: number | null;
@@ -145,6 +147,8 @@ export class CreateStepDto {
   })
   @Type(() => Number)
   @IsInt()
+  @Min(0)
+  @Max(MAX_STEP_NUMBER)
   @IsOptional()
   order?: number;
 
@@ -205,6 +209,7 @@ export class CreateStepDto {
   })
   @Type(() => Number)
   @IsInt()
+  @Min(0)
   @Max(MAX_STEP_NUMBER)
   @IsOptional()
   unlocked_attempts?: number;

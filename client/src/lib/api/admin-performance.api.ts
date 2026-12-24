@@ -1,7 +1,7 @@
 import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
-import { getApiErrorMessage } from './errorMessage';
+import { apiFailure as failure } from './apiFailure';
 
 type LatencyDto = components['schemas']['LatencyDto'];
 type LatencyBucketDto = components['schemas']['LatencyBucketDto'];
@@ -31,20 +31,6 @@ export type {
   RequestPerformanceQuery,
   PerformanceRangeQuery,
 };
-
-function failure<T>(
-  body: { message?: unknown; statusCode?: number } | undefined,
-  fallback: string
-): ApiResponse<T> {
-  return {
-    success: false,
-    data: null,
-    error: {
-      message: getApiErrorMessage(body, fallback),
-      code: body?.statusCode?.toString() ?? '0',
-    },
-  };
-}
 
 export async function getRequestPerformance(
   query: RequestPerformanceQuery

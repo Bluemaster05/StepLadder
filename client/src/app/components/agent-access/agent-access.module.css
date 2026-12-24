@@ -87,6 +87,13 @@
   min-width: 220px;
 }
 
+.errorText {
+  margin: 10px 0 0;
+  font-size: 13px;
+  white-space: pre-line;
+  color: var(--color-grading-error);
+}
+
 @media (max-width: 760px) {
   .tokenForm,
   .setups {

@@ -27,11 +27,13 @@ function StudentAssignmentPageContent() {
   } = useAssignmentSteps(assignmentId);
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
   const [completingStepId, setCompletingStepId] = useState<number | null>(null);
+  const [completeError, setCompleteError] = useState<string | null>(null);
   const today = useToday();
   const attachments = useAssignmentAttachments(assignmentId);
 
   const handleCompleteStep = async (step: StepDisplayItem) => {
     try {
+      setCompleteError(null);
       setCompletingStepId(step.id);
       const currentIndex = steps.findIndex((s) => s.id === step.id);
       const nextStep =
@@ -55,7 +57,7 @@ function StudentAssignmentPageContent() {
         );
         const res = await completeStep(step.id);
         if (!res.success) {
-          console.error('Failed to complete step:', res.error);
+          setCompleteError(res.error?.message ?? 'Could not mark this step complete.');
           await reload();
           return;
         }
@@ -67,8 +69,9 @@ function StudentAssignmentPageContent() {
       } else {
         expandOnlyStep(step.id);
       }
-    } catch (err) {
-      console.error('Failed to complete step:', err);
+    } catch {
+      setCompleteError('Could not mark this step complete. Try again.');
+      await reload();
     } finally {
       setCompletingStepId(null);
     }
@@ -88,6 +91,7 @@ function StudentAssignmentPageContent() {
       stepAttachments={attachments.forPlace}
       onCompleteStep={handleCompleteStep}
       completingStepId={completingStepId}
+      completeError={completeError}
     />
   );
 }
