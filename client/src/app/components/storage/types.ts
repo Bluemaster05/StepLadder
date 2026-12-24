@@ -70,6 +70,9 @@ export const USAGE_TYPE_LABELS: Record<ImageUsageDto['type'], string> = {
   PLATFORM: 'Platform',
 };
 
+/** Rows per page in every storage table; there are several on one page */
+export const STORAGE_PAGE_SIZE = 10;
+
 /** Image filter tabs on the storage page. */
 export type ImageFilter = 'all' | 'unused' | 'dangling' | 'stepladder' | 'other';
 

@@ -4,8 +4,14 @@ import { useState } from 'react';
 import Link from 'next/link';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
+import { Pager, usePagedList } from '@/app/components/pager';
+import { SearchableSelect } from '@/app/components/searchable-select';
 import type { LabSummaryDto } from './types';
 import styles from './playground.module.css';
+
+const LABS_PAGE_SIZE = 20;
+/** Fewer than this are quicker to read than to search */
+const SEARCH_FROM = 5;
 
 export interface PlaygroundListViewProps {
   labs: LabSummaryDto[];
@@ -48,6 +54,15 @@ export function PlaygroundListView({
 }: PlaygroundListViewProps) {
   // UI-only: which lab is waiting for delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const matching = labs.filter(
+    (lab) => !query || lab.name.toLowerCase().includes(query) || lab.image.toLowerCase().includes(query)
+  );
+  const { pageItems, pager, listRef } = usePagedList<LabSummaryDto, HTMLUListElement>(matching, {
+    pageSize: LABS_PAGE_SIZE,
+    resetKey: query,
+  });
 
   return (
     <div className={configStyles.container}>
@@ -87,23 +102,23 @@ export function PlaygroundListView({
               maxLength={80}
             />
           </label>
-          <label className={configStyles.field}>
-            <span className={configStyles.label}>Start from</span>
-            <select
-              className={configStyles.select}
-              value={newFromConfigId ?? ''}
-              onChange={(e) => onNewFromConfigChange(e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">App default config</option>
-              {configOptions
+          <div className={configStyles.field}>
+            <label htmlFor="new-lab-config" className={configStyles.label}>
+              Start from
+            </label>
+            <SearchableSelect
+              id="new-lab-config"
+              inputClassName={configStyles.input}
+              placeholder="Search configs"
+              value={String(newFromConfigId ?? '')}
+              allOption={{ value: '', label: 'App default config' }}
+              options={configOptions
                 .filter((option) => !option.isSystemDefault)
-                .map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-            </select>
-          </label>
+                .map((option) => ({ value: String(option.id), label: option.label }))}
+              emptyText="No configs match"
+              onChange={(value) => onNewFromConfigChange(value ? Number(value) : null)}
+            />
+          </div>
           <button
             type="submit"
             className={`${configStyles.button} ${configStyles.buttonPrimary}`}
@@ -133,50 +148,64 @@ export function PlaygroundListView({
         ) : labs.length === 0 ? (
           <div className={configStyles.emptyState}>No labs yet.</div>
         ) : (
-          <ul className={styles.labList}>
-            {labs.map((lab) => (
-              <li key={lab.id} className={configStyles.configCard}>
-                <div className={configStyles.configText}>
-                  <Link href={labHref(lab.id)} className={configStyles.configName}>
-                    {lab.name}
-                  </Link>
-                  <span className={configStyles.configMeta}>
-                    {lab.image} · {lab.sampleCount} {lab.sampleCount === 1 ? 'sample' : 'samples'}
-                    {!lab.hasGrader && ' · no grader yet'}
-                  </span>
-                </div>
-                <div className={configStyles.configActions}>
-                  {confirmDeleteId === lab.id ? (
-                    <>
+          <>
+            {labs.length > SEARCH_FROM && (
+              <input
+                type="search"
+                className={`${configStyles.input} ${configStyles.listSearch}`}
+                placeholder="Search labs by name or image"
+                aria-label="Search labs"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            )}
+            {matching.length === 0 && <div className={configStyles.emptyState}>No labs match your search.</div>}
+            <ul className={styles.labList} ref={listRef}>
+              {pageItems.map((lab) => (
+                <li key={lab.id} className={configStyles.configCard}>
+                  <div className={configStyles.configText}>
+                    <Link href={labHref(lab.id)} className={configStyles.configName}>
+                      {lab.name}
+                    </Link>
+                    <span className={configStyles.configMeta}>
+                      {lab.image} · {lab.sampleCount} {lab.sampleCount === 1 ? 'sample' : 'samples'}
+                      {!lab.hasGrader && ' · no grader yet'}
+                    </span>
+                  </div>
+                  <div className={configStyles.configActions}>
+                    {confirmDeleteId === lab.id ? (
+                      <>
+                        <button
+                          type="button"
+                          className={`${configStyles.button} ${configStyles.buttonDanger}`}
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            onDelete(lab.id);
+                          }}
+                          disabled={busyLabId === lab.id}
+                        >
+                          Delete lab
+                        </button>
+                        <button type="button" className={configStyles.button} onClick={() => setConfirmDeleteId(null)}>
+                          Keep
+                        </button>
+                      </>
+                    ) : (
                       <button
                         type="button"
-                        className={`${configStyles.button} ${configStyles.buttonDanger}`}
-                        onClick={() => {
-                          setConfirmDeleteId(null);
-                          onDelete(lab.id);
-                        }}
+                        className={configStyles.button}
+                        onClick={() => setConfirmDeleteId(lab.id)}
                         disabled={busyLabId === lab.id}
                       >
-                        Delete lab
+                        {busyLabId === lab.id ? 'Deleting...' : 'Delete'}
                       </button>
-                      <button type="button" className={configStyles.button} onClick={() => setConfirmDeleteId(null)}>
-                        Keep
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className={configStyles.button}
-                      onClick={() => setConfirmDeleteId(lab.id)}
-                      disabled={busyLabId === lab.id}
-                    >
-                      {busyLabId === lab.id ? 'Deleting...' : 'Delete'}
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <Pager {...pager} label="Lab pages" />
+          </>
         )}
       </section>
     </div>

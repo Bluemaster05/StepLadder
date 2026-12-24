@@ -162,7 +162,7 @@ describe('Users access rules (e2e)', () => {
     });
 
     it('never returns password hashes in the user list', async () => {
-      const res = await teacher.get('/api/users').expect(200);
+      const res = await admin.get('/api/users').expect(200);
       expect(res.body.length).toBeGreaterThan(0);
       for (const user of res.body) {
         expect(user).not.toHaveProperty('hashedPassword');
@@ -176,7 +176,8 @@ describe('Users access rules (e2e)', () => {
       await admin.get(`/api/users/${studentUser.id}`).expect(200);
     });
 
-    it('is closed to students', async () => {
+    it('is closed to students, and to teachers, who search for students instead', async () => {
+      await teacher.get('/api/users').expect(403);
       await student.get('/api/users').expect(403);
       await student.get(`/api/users/${studentUser.id}`).expect(403);
     });

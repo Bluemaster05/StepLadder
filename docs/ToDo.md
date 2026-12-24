@@ -12,7 +12,7 @@
 
 ### Create Views for the project. (Mostly Shinny)
 
-- ✅ check the behavior of ui of a MULTI (like 20) step assignments for a grader page => add pagignation to view attempts rather than scrolling through attempts (grader and student view page through attempts; the per-step grading overview is still one long list)
+- ✅ check the behavior of ui of a MULTI (like 20) step assignments for a grader page => add pagignation to view attempts rather than scrolling through attempts (grader, student view and the per-step grading overview all page through attempts)
 - ✅ student roster page & grader/progress overview page redesign
 - 🔄 fix student/ta/teacher dashboard for mobile (12/14: dashboards have breakpoints and the app shell gets a hamburger menu under 768px)
 -- > hamburger menu for landing page for (log in, theme change, etc) (still none; the landing header just spaces out on small screens)
@@ -23,7 +23,7 @@
 - ✅ student view: view attempt components make different
 - add animation for opening next step
 - submitting step for grading behavior weird (check if still weird)
-- 🔄 viewing attempts in grading overview - should be most recent at the top (student view is newest first; grader attempt chips and the step grading overview are still oldest first)
+- ✅ viewing attempts in grading overview - should be most recent at the top (done: newest first everywhere)
 - ✅ the student info popup inside view students page should open top left instead of bottom bc the last students get cut off by screen (roster opens a dialog and All Students expands rows inline, so nothing gets cut off)
 - 🔄 overdue flag/due in __ days card for users (student dashboard has an Overdue badge; no "due in N days" yet)
 - 🔄 separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable (teacher Assignments page has Upcoming / Past due filters; student course page has no split; there's no closed assignment yet)

@@ -1,13 +1,15 @@
 'use client';
 
+import type { StepResponseDto } from '@/lib/api/steps.api';
 import type { SubmissionResponseDto } from '@/lib/api/submissions.api';
 import { GradingNotes } from '@/app/components/grading-notes';
-import { isScoredAutomatically } from './graderDisplay';
-import { feedbackDraftOf, isSubmissionGraded, type GradeDraft, type StepSubmissionItem } from './types';
+import { feedbackDraftOf, isSubmissionGraded, type GradeDraft } from './types';
 import styles from './GraderWorkspace.module.css';
 
 export interface GradingPanelProps {
-  item: StepSubmissionItem;
+  latest: SubmissionResponseDto;
+  step: StepResponseDto;
+  isScoredAutomatically: boolean;
   latestAttemptNumber: number;
   viewedAttemptNumber: number;
   draft: GradeDraft;
@@ -34,7 +36,9 @@ function hasChanges(latest: SubmissionResponseDto, draft: GradeDraft, score: str
 }
 
 export function GradingPanel({
-  item,
+  latest,
+  step,
+  isScoredAutomatically,
   latestAttemptNumber,
   viewedAttemptNumber,
   draft,
@@ -46,11 +50,10 @@ export function GradingPanel({
   onSaveGrade,
   onBackToLatest,
 }: GradingPanelProps) {
-  const latest = item.latestSubmission;
-  const stepPoints = item.step.points ?? 0;
+  const stepPoints = step.points ?? 0;
   const isGraded = isSubmissionGraded(latest);
   const isViewingOlder = viewedAttemptNumber !== latestAttemptNumber;
-  const isReadOnly = isScoredAutomatically(item.step) && isGraded;
+  const isReadOnly = isScoredAutomatically && isGraded;
 
   const score = draft.grade.trim();
   const scoreError = validateScore(score, stepPoints);
@@ -68,7 +71,7 @@ export function GradingPanel({
     <aside className={styles.gradingPanel} aria-label="Grading">
       <h3 className={styles.panelHeading}>Grade attempt {latestAttemptNumber}</h3>
 
-      <GradingNotes format={item.step.gradingNotesFormat} content={item.step.gradingNotes} />
+      <GradingNotes format={step.gradingNotesFormat} content={step.gradingNotes} />
 
       {isViewingOlder && (
         <p className={styles.olderNotice}>
@@ -145,7 +148,7 @@ export function GradingPanel({
               {saveError}
             </p>
           )}
-          {isGraded && !isScoredAutomatically(item.step) && (
+          {isGraded && !isScoredAutomatically && (
             <p className={styles.fieldHint}>
               Graded by <strong>{graderName}</strong>
             </p>

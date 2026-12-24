@@ -306,6 +306,16 @@
   font-weight: 500;
 }
 
+.courseToggle {
+  width: 100%;
+  background: none;
+  border: none;
+  font-family: inherit;
+  color: var(--accent);
+  text-align: left;
+  cursor: pointer;
+}
+
 .archivedCoursesLink {
   margin-top: 4px;
 }

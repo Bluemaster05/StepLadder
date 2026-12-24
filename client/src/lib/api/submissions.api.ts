@@ -19,14 +19,11 @@ type CheckoffStepDto = components['schemas']['CheckoffStepDto'];
 type GradingStatusResponseDto = components['schemas']['GradingStatusResponseDto'];
 type GradingStatus = GradingStatusResponseDto['status'];
 
-type SubmissionListResponse = SubmissionResponseDto[];
-
 export type {
   SubmissionResponseDto,
   CreateSubmissionDto,
   UpdateSubmissionDto,
   CheckoffStepDto,
-  SubmissionListResponse,
   GradingStatusResponseDto,
   GradingStatus,
 };
@@ -61,25 +58,6 @@ export async function createSubmission(data: CreateSubmissionDto, file?: File): 
   return {
     success: true,
     data: res,
-    error: null,
-  };
-}
-
-export async function getSubmissions(): Promise<ApiResponse<SubmissionListResponse>> {
-  const { data, error } = await client.GET('/api/submissions');
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to fetch submissions'),
-        code: error.statusCode.toString() ?? '0',
-      },
-    };
-  }
-  return {
-    success: true,
-    data,
     error: null,
   };
 }
@@ -191,11 +169,25 @@ export async function getSubmissionGradingStatus(id: number): Promise<ApiRespons
   };
 }
 
-/** Batch version for polling many submissions. Ids the user can't see are left out of the result. */
+/** The server refuses more ids than this in one request */
+const MAX_STATUS_IDS = 100;
+
+/**
+ * Batch version for polling many submissions, e.g. a whole class after a re-run. Ids the user
+ * can't see are left out of the result.
+ */
 export async function getSubmissionGradingStatuses(ids: number[]): Promise<ApiResponse<GradingStatusResponseDto[]>> {
-  if (ids.length === 0) {
-    return { success: true, data: [], error: null };
+  const batches: number[][] = [];
+  for (let start = 0; start < ids.length; start += MAX_STATUS_IDS) {
+    batches.push(ids.slice(start, start + MAX_STATUS_IDS));
   }
+  const results = await Promise.all(batches.map(fetchGradingStatuses));
+  const failed = results.find((res) => !res.success);
+  if (failed) return failed;
+  return { success: true, data: results.flatMap((res) => res.data ?? []), error: null };
+}
+
+async function fetchGradingStatuses(ids: number[]): Promise<ApiResponse<GradingStatusResponseDto[]>> {
   const { data, error } = await client.GET('/api/submissions/status', {
     params: { query: { ids: ids.join(',') } },
   });

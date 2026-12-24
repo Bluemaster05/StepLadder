@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { SearchableSelect } from '@/app/components/searchable-select';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import {
   TOKEN_ENV,
@@ -55,6 +56,15 @@ export function AgentAccessView(props: AgentAccessViewProps) {
   const { info } = props;
   // UI-only: which token is waiting for revoke confirmation
   const [confirmRevokeId, setConfirmRevokeId] = useState<number | null>(null);
+
+  // Revoked and expired tokens are kept as a record, out of the way of the ones in use
+  const [showInactive, setShowInactive] = useState(false);
+  const tokens = info?.tokens ?? [];
+  const inactiveTokens = tokens.filter((token) => tokenState(token) !== 'active');
+  const shownTokens = [
+    ...tokens.filter((token) => tokenState(token) === 'active'),
+    ...(showInactive ? inactiveTokens : []),
+  ];
 
   const copyButton = (key: string, text: string, label = 'Copy') => (
     <button type="button" className={configStyles.button} onClick={() => props.onCopy(key, text)}>
@@ -167,11 +177,13 @@ export function AgentAccessView(props: AgentAccessViewProps) {
         )}
         {props.loading ? (
           <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>Loading tokens...</div>
-        ) : !info || info.tokens.length === 0 ? (
-          <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>No tokens yet.</div>
+        ) : shownTokens.length === 0 ? (
+          <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>
+            {inactiveTokens.length > 0 ? 'No active tokens.' : 'No tokens yet.'}
+          </div>
         ) : (
           <ul className={styles.tokenList}>
-            {info.tokens.map((token) => {
+            {shownTokens.map((token) => {
               const state = tokenState(token);
               return (
                 <li key={token.id} className={configStyles.configCard}>
@@ -224,6 +236,17 @@ export function AgentAccessView(props: AgentAccessViewProps) {
             })}
           </ul>
         )}
+        {inactiveTokens.length > 0 && (
+          <button
+            type="button"
+            className={`${configStyles.button} ${styles.tokenToggle}`}
+            aria-expanded={showInactive}
+            onClick={() => setShowInactive((shown) => !shown)}
+          >
+            {showInactive ? 'Hide' : 'Show'} {inactiveTokens.length} revoked or expired{' '}
+            {inactiveTokens.length === 1 ? 'token' : 'tokens'}
+          </button>
+        )}
       </section>
 
       {info && (
@@ -265,20 +288,20 @@ export function AgentAccessView(props: AgentAccessViewProps) {
           </div>
         ) : (
           <div className={styles.kitRow}>
-            <label className={configStyles.field}>
-              <span className={configStyles.label}>Lab</span>
-              <select
-                className={configStyles.select}
-                value={props.kitLabId ?? ''}
-                onChange={(e) => props.onKitLabChange(Number(e.target.value))}
-              >
-                {props.labs.map((lab) => (
-                  <option key={lab.id} value={lab.id}>
-                    {lab.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className={configStyles.field}>
+              <label htmlFor="kit-lab" className={configStyles.label}>
+                Lab
+              </label>
+              <SearchableSelect
+                id="kit-lab"
+                inputClassName={configStyles.input}
+                placeholder="Search labs"
+                value={String(props.kitLabId ?? '')}
+                options={props.labs.map((lab) => ({ value: String(lab.id), label: lab.name }))}
+                emptyText="No labs match"
+                onChange={(id) => props.onKitLabChange(Number(id))}
+              />
+            </div>
             {props.kitHref && (
               <a href={props.kitHref} className={`${configStyles.button} ${configStyles.buttonPrimary}`} download>
                 Download kit

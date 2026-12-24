@@ -1,5 +1,6 @@
 import type { Step } from './entities/step.entity';
 import type { Solution } from '../submissions/entities/solution.entity';
+import type { Submission } from '../submissions/entities/submission.entity';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 
 type StepRuleFields = Pick<
@@ -56,8 +57,14 @@ function meetsCriterion(
   }
 }
 
+type SolutionRuleFields = Pick<Solution, 'attempts' | 'isComplete'> & {
+  submissions: Iterable<Pick<Submission, 'grade'>>;
+};
+
 /** Grades of a solution's graded submissions. The submissions must be loaded. */
-export function gradesOf(solution: Solution): number[] {
+export function gradesOf(
+  solution: Pick<SolutionRuleFields, 'submissions'>,
+): number[] {
   return [...solution.submissions]
     .map((s) => s.grade)
     .filter((g): g is number => g !== null && g !== undefined);
@@ -71,7 +78,7 @@ export function gradesOf(solution: Solution): number[] {
  */
 export function isSolutionComplete(
   step: StepRuleFields,
-  solution: Solution | undefined | null,
+  solution: SolutionRuleFields | undefined | null,
 ): boolean {
   if (!solution) return false;
   if (!step.completionCriterion || [...solution.submissions].length === 0) {

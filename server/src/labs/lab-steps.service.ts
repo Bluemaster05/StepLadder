@@ -17,7 +17,10 @@ import {
 } from '../common/functions/storagePaths';
 import { GraderConfig } from '../grader-configs/entities/grader-config.entity';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
-import { getPlatformSettings } from '../grader-configs/graderConfigStore';
+import {
+  getPlatformSettings,
+  getSystemDefaultConfig,
+} from '../grader-configs/graderConfigStore';
 import {
   checkGraderSettings,
   pickGraderSettings,
@@ -26,11 +29,14 @@ import {
 import { GradingTypeService } from '../grading-type/grading-type.service';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Assignment } from '../assignments/entities/assignment.entity';
+import { Course } from '../courses/entities/course.entity';
 import { Step } from '../steps/entities/step.entity';
 import { StepsService } from '../steps/steps.service';
 import { stackOf } from '../logging/stackOf';
 import { Lab } from './entities/lab.entity';
 import {
+  LabStepAssignmentOptionDto,
+  LabStepOptionDto,
   LabStepTargetsDto,
   SaveLabToStepDto,
   SavedLabToStepDto,
@@ -65,68 +71,25 @@ export class LabStepsService {
     return lab;
   }
 
-  /** The configs and steps (in courses this teacher teaches) the lab can be saved to. */
+  /**
+   * The configs and courses the lab can be saved to. Assignments and steps are asked for once
+   * a course and assignment are picked, so a teacher with years of work doesn't load it all.
+   */
   async targets(labId: number, user: JwtPayload): Promise<LabStepTargetsDto> {
     const lab = await this.findOwned(labId, user);
     const configs = await this.configs.list(user);
-
-    const assignments = await this.em.find(
+    const mine = { teacher: user.id, archivedAt: null };
+    const courses = await this.em.find(Course, mine, {
+      orderBy: { title: 'asc', id: 'asc' },
+    });
+    const suggested = await this.em.findOne(
       Assignment,
-      { course: { teacher: user.id } },
+      { course: mine, steps: { $some: {} } },
       {
+        orderBy: { course: { title: 'asc', id: 'asc' }, id: 'asc' },
         populate: ['course'],
-        orderBy: { course: { title: 'asc' }, id: 'asc' },
       },
     );
-    const steps = await this.em.find(
-      Step,
-      { assignment: { course: { teacher: user.id } } },
-      {
-        populate: ['gradingType', 'graderConfig'],
-        orderBy: { order: 'asc', id: 'asc' },
-      },
-    );
-    const submissions = await this.submissionCounts(steps.map((s) => s.id));
-    const defaultConfig = configs.find((c) => c.isSystemDefault) ?? null;
-
-    const courses = new Map<number, LabStepTargetsDto['courses'][number]>();
-    const byAssignment = new Map<
-      number,
-      LabStepTargetsDto['courses'][number]['assignments'][number]
-    >();
-    for (const assignment of assignments) {
-      const course = assignment.course;
-      if (!courses.has(course.id)) {
-        courses.set(course.id, {
-          id: course.id,
-          title: course.title,
-          assignments: [],
-        });
-      }
-      const entry = { id: assignment.id, title: assignment.title, steps: [] };
-      byAssignment.set(assignment.id, entry);
-      courses.get(course.id)?.assignments.push(entry);
-    }
-    for (const step of steps) {
-      const autograded = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
-      byAssignment.get(step.assignment.id)?.steps.push({
-        id: step.id,
-        title: step.title ?? `Step ${step.order}`,
-        order: step.order,
-        isDraft: step.isDraft,
-        autograded,
-        hasGrader: !!step.gradingFileName,
-        configName: autograded
-          ? (step.graderConfig?.name ?? defaultConfig?.name ?? null)
-          : null,
-        configId: autograded
-          ? (step.graderConfig?.id ?? defaultConfig?.id ?? null)
-          : null,
-        points: step.points,
-        submissionCount: submissions.get(step.id) ?? 0,
-      });
-    }
-
     return {
       configs: configs.map((config) => ({
         id: config.id,
@@ -137,8 +100,74 @@ export class LabStepsService {
         stepCount: config.usageCount,
         differences: settingsDifferences(lab.settings, config),
       })),
-      courses: [...courses.values()],
+      courses: courses.map(({ id, title }) => ({ id, title })),
+      suggested: suggested && {
+        courseId: suggested.course.id,
+        assignmentId: suggested.id,
+      },
     };
+  }
+
+  /** The assignments of a course this teacher teaches. */
+  async targetAssignments(
+    courseId: number,
+    user: JwtPayload,
+  ): Promise<LabStepAssignmentOptionDto[]> {
+    const course = await this.em.count(Course, {
+      id: courseId,
+      teacher: user.id,
+    });
+    if (course === 0) {
+      throw new NotFoundException(`Course with id ${courseId} not found`);
+    }
+    const assignments = await this.em.find(
+      Assignment,
+      { course: courseId },
+      { orderBy: { id: 'asc' }, fields: ['title'] },
+    );
+    return assignments.map(({ id, title }) => ({ id, title }));
+  }
+
+  /** The steps of an assignment in a course this teacher teaches. */
+  async targetSteps(
+    assignmentId: number,
+    user: JwtPayload,
+  ): Promise<LabStepOptionDto[]> {
+    const assignment = await this.em.count(Assignment, {
+      id: assignmentId,
+      course: { teacher: user.id },
+    });
+    if (assignment === 0) {
+      throw new NotFoundException(
+        `Assignment with id ${assignmentId} not found`,
+      );
+    }
+    const steps = await this.em.find(
+      Step,
+      { assignment: assignmentId },
+      {
+        populate: ['gradingType', 'graderConfig'],
+        orderBy: { order: 'asc', id: 'asc' },
+      },
+    );
+    const submissions = await this.submissionCounts(steps.map((s) => s.id));
+    const defaultConfig = await getSystemDefaultConfig(this.em);
+    return steps.map((step) => {
+      const autograded = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
+      const config = step.graderConfig ?? defaultConfig;
+      return {
+        id: step.id,
+        title: step.title ?? `Step ${step.order}`,
+        order: step.order,
+        isDraft: step.isDraft,
+        autograded,
+        hasGrader: !!step.gradingFileName,
+        configName: autograded ? config.name : null,
+        configId: autograded ? config.id : null,
+        points: step.points,
+        submissionCount: submissions.get(step.id) ?? 0,
+      };
+    });
   }
 
   /** Put the lab's grader and settings on an existing step or a new draft step. */

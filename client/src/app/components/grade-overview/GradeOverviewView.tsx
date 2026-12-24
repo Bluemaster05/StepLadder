@@ -6,6 +6,7 @@ import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { StaffDetailsPanel } from '@/app/components/assignment/AssignmentRail';
 import { assignmentCourseLabels } from '@/app/components/assignment/types';
+import { Pager, usePagedList } from '@/app/components/pager';
 import { StudentGradeRow } from './StudentGradeRow';
 import {
   studentProgressStatus,
@@ -16,6 +17,8 @@ import {
 import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
 import panelStyles from '@/app/components/dashboard/DashboardPanels.module.css';
 import styles from './ProgressOverview.module.css';
+
+const STUDENTS_PAGE_SIZE = 25;
 
 type StatusFilter = 'All' | StepProgressStatus;
 
@@ -86,6 +89,11 @@ export function GradeOverviewView({
           student.email.toLowerCase().includes(query))
     );
 
+  const { pageItems, pager, listRef } = usePagedList(visibleStudents, {
+    pageSize: STUDENTS_PAGE_SIZE,
+    resetKey: `${statusFilter} ${query}`,
+  });
+
   const stats = [
     { label: 'Students', value: students.length, sub: `${stepCount} steps per student` },
     { label: 'Completed', value: completed, sub: `${percentOfClass(completed)}% of class` },
@@ -149,7 +157,7 @@ export function GradeOverviewView({
           </div>
         </div>
 
-        <div className={assignmentStyles.stepsList}>
+        <div className={assignmentStyles.stepsList} ref={listRef}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading student progress overview...</div>
           ) : students.length === 0 ? (
@@ -157,7 +165,7 @@ export function GradeOverviewView({
           ) : visibleStudents.length === 0 ? (
             <div className={assignmentStyles.notice}>No students match your search.</div>
           ) : (
-            visibleStudents.map((student) => (
+            pageItems.map((student) => (
               <StudentGradeRow
                 key={student.id}
                 student={student}
@@ -172,6 +180,7 @@ export function GradeOverviewView({
             ))
           )}
         </div>
+        <Pager {...pager} label="Student pages" />
       </div>
 
       <aside className={assignmentStyles.rail}>

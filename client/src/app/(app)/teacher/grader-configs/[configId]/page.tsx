@@ -18,6 +18,7 @@ export default function TeacherGraderConfigPage() {
       config={detail.config}
       limits={detail.limits}
       usage={detail.usage}
+      onUsagePageChange={detail.onUsagePageChange}
       usageHref={detail.usageHref}
       actionError={detail.actionError}
       onDuplicate={detail.onDuplicate}
@@ -25,6 +26,7 @@ export default function TeacherGraderConfigPage() {
       onExport={detail.onExport}
       exporting={detail.exporting}
       builds={detail.builds}
+      onBuildsPageChange={detail.onBuildsPageChange}
       buildHref={detail.buildHref}
       onRebuild={detail.onRebuild}
       rebuilding={detail.rebuilding}

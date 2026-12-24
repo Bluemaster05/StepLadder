@@ -7,11 +7,13 @@ import {
   draftFromConfig,
   type GraderConfigBuildsDto,
   type GraderConfigResponseDto,
+  type GraderConfigUsageDto,
   type GraderConfigUsageStepDto,
   type GraderImageBuildSummaryDto,
   type GraderLimitsDto,
 } from './types';
 import { BuildRow, ContractPreview, FullNetworkWarning } from './GraderConfigParts';
+import { Pager } from '@/app/components/pager';
 import styles from './grader-configs.module.css';
 
 export interface GraderConfigDetailViewProps {
@@ -22,14 +24,18 @@ export interface GraderConfigDetailViewProps {
   config: GraderConfigResponseDto | null;
   limits: GraderLimitsDto | null;
   /** Steps using this config, in the user's courses. */
-  usage: GraderConfigUsageStepDto[] | null;
+  /** One page of the steps using it */
+  usage: GraderConfigUsageDto | null;
+  onUsagePageChange: (page: number) => void;
   usageHref: (step: GraderConfigUsageStepDto) => string;
   actionError: string | null;
   onDuplicate: () => void;
   isDuplicating: boolean;
   onExport: () => void;
   exporting: boolean;
+  /** One page of the steps with built images */
   builds: GraderConfigBuildsDto | null;
+  onBuildsPageChange: (page: number) => void;
   buildHref: (build: GraderImageBuildSummaryDto) => string;
   onRebuild: () => void;
   rebuilding: boolean;
@@ -62,6 +68,7 @@ export function GraderConfigDetailView({
   config,
   limits,
   usage,
+  onUsagePageChange,
   usageHref,
   actionError,
   onDuplicate,
@@ -69,6 +76,7 @@ export function GraderConfigDetailView({
   onExport,
   exporting,
   builds,
+  onBuildsPageChange,
   buildHref,
   onRebuild,
   rebuilding,
@@ -96,7 +104,7 @@ export function GraderConfigDetailView({
   }
 
   const image = limits?.images.find((i) => i.image === config.image);
-  const usageCount = usage?.length ?? config.usageCount;
+  const usageCount = usage?.total ?? config.usageCount;
 
   return (
     <div className={styles.container}>
@@ -273,6 +281,7 @@ export function GraderConfigDetailView({
                   />
                 ))}
               </ul>
+              <Pager {...builds} onPageChange={onBuildsPageChange} label="Image pages" />
               {config.canEdit && (
                 <div className={styles.formActions}>
                   <button type="button" className={styles.button} onClick={onRebuild} disabled={rebuilding}>
@@ -292,18 +301,23 @@ export function GraderConfigDetailView({
             <h2 id="usage-title" className={styles.sectionTitle}>
               Used by {usageCount > 0 ? `${usageCount} step${usageCount === 1 ? '' : 's'}` : ''}
             </h2>
-            {!usage || usage.length === 0 ? (
+            {!usage ? (
+              <p className={styles.notice}>Loading...</p>
+            ) : usage.total === 0 ? (
               <p className={styles.notice}>None of your autograded steps use this config.</p>
             ) : (
-              <ul className={styles.usageList}>
-                {usage.map((step) => (
-                  <li key={step.stepId}>
-                    <Link href={usageHref(step)} className={styles.usageLink}>
-                      {step.courseTitle} › {step.assignmentTitle} › Step {step.stepOrder}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className={styles.usageList}>
+                  {usage.items.map((step) => (
+                    <li key={step.stepId}>
+                      <Link href={usageHref(step)} className={styles.usageLink}>
+                        {step.courseTitle} › {step.assignmentTitle} › Step {step.stepOrder}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <Pager {...usage} onPageChange={onUsagePageChange} label="Usage pages" />
+              </>
             )}
           </section>
         </aside>

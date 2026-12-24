@@ -1,0 +1,316 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  getGraderQueueItem,
+  listGraderQueue,
+  type GraderQueueItemDto,
+  type GraderQueueQuery,
+  type GraderQueueStudentStepDto,
+  type GraderQueueTotalsDto,
+} from '@/lib/api/grader-queue.api';
+import { getSteps, type StepResponseDto } from '@/lib/api/steps.api';
+import {
+  isSubmissionGraded,
+  type GraderFilterOption,
+  type GraderFilterTab,
+  type GraderQueue,
+  type GraderSortOption,
+} from '@/app/components/assignment-grader/types';
+import { stepLabel } from '@/app/components/assignment-grader/graderDisplay';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { useSubmissionGrading } from './useSubmissionGrading';
+
+const PAGE_SIZE = 50;
+const SEARCH_DEBOUNCE_MS = 300;
+/** Load the next page once this few rows are left after the open one, so Next never waits */
+const PREFETCH_ROWS = 5;
+
+interface QueueList {
+  /** Which filters this was loaded for; loading is "this is for other filters" */
+  key: string;
+  items: GraderQueueItemDto[];
+  nextCursor: string | null;
+  totals: GraderQueueTotalsDto;
+  error: string | null;
+}
+
+interface LoadedDetail {
+  step: StepResponseDto;
+  attemptIds: number[];
+  studentSteps: GraderQueueStudentStepDto[];
+}
+
+interface Selection {
+  solutionId: number | null;
+  /** Where it was in the list, so the row that takes its place opens when it leaves */
+  index: number;
+  /** A row opened from outside the list, e.g. another of the student's steps */
+  unlisted: GraderQueueItemDto | null;
+}
+
+const FIRST_ROW: Selection = { solutionId: null, index: 0, unlisted: null };
+const NO_ROWS: GraderQueueItemDto[] = [];
+const NO_TOTALS: GraderQueueTotalsDto = { needsGrading: 0, graded: 0 };
+
+/** What the grader covers; leave everything out for all of the user's courses. */
+export interface GraderScope {
+  courseId?: number;
+  assignmentId?: number;
+  stepId?: number;
+}
+
+function toStepOptions(steps: StepResponseDto[]): GraderFilterOption[] {
+  return [...steps].sort((a, b) => a.order - b.order).map((step) => ({ id: step.id, title: stepLabel(step) }));
+}
+
+/**
+ * The grader's list and open row, for every grader page. The server filters, sorts and pages the
+ * list; an attempt's content and feedback load when its row is opened. `steps` are the steps of
+ * the one assignment being graded, when there is just one.
+ */
+export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): GraderQueue {
+  const { courseId, assignmentId, stepId } = scope;
+  const [filterTab, setFilterTab] = useState<GraderFilterTab>('needs-grading');
+  const [sortBy, setSortBy] = useState<GraderSortOption>('recent');
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [assignmentFilter, setAssignmentFilter] = useState<number | null>(null);
+  const [stepFilter, setStepFilter] = useState<number | null>(null);
+  const [filterSteps, setFilterSteps] = useState<{ assignmentId: number; options: GraderFilterOption[] } | null>(null);
+
+  const [list, setList] = useState<QueueList | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [selection, setSelection] = useState<Selection>(FIRST_ROW);
+  const [details, setDetails] = useState<Record<number, LoadedDetail>>({});
+  const [detailErrors, setDetailErrors] = useState<Record<number, string>>({});
+
+  const grading = useSubmissionGrading(list?.items ?? NO_ROWS);
+  const { applyUpdates, clearLatestUpdates, latestUpdates } = grading;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // ---------- The list ----------
+
+  const query = useMemo<GraderQueueQuery>(
+    () => ({
+      courseId,
+      assignmentId: assignmentId ?? assignmentFilter ?? undefined,
+      stepId: stepId ?? stepFilter ?? undefined,
+      state: filterTab,
+      sort: sortBy,
+      search: debouncedSearch || undefined,
+      limit: PAGE_SIZE,
+    }),
+    [courseId, assignmentId, stepId, assignmentFilter, stepFilter, filterTab, sortBy, debouncedSearch]
+  );
+  const key = JSON.stringify([query, reloadToken]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listGraderQueue(query)
+      .catch(() => null)
+      .then((res) => {
+        if (cancelled) return;
+        // The new list already has every change made since the last one
+        clearLatestUpdates();
+        setSelection(FIRST_ROW);
+        setList(
+          res?.success
+            ? { key, ...res.data, error: null }
+            : {
+                key,
+                items: [],
+                nextCursor: null,
+                totals: NO_TOTALS,
+                error: res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE,
+              }
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [query, key, clearLatestUpdates]);
+
+  const loading = list?.key !== key;
+  const nextCursor = loading ? null : list.nextCursor;
+
+  const loadMore = useCallback(async () => {
+    if (nextCursor === null) return;
+    setLoadingMore(true);
+    const res = await listGraderQueue({ ...query, cursor: nextCursor }).catch(() => null);
+    setLoadingMore(false);
+    // On failure the button stays in place to try again
+    if (!res?.success) return;
+    setList((prev) => {
+      if (!prev || prev.key !== key) return prev;
+      const known = new Set(prev.items.map((item) => item.solutionId));
+      return {
+        ...prev,
+        items: [...prev.items, ...res.data.items.filter((item) => !known.has(item.solutionId))],
+        nextCursor: res.data.nextCursor,
+      };
+    });
+  }, [query, key, nextCursor]);
+
+  // Rows with the changes made since they were listed. One that was just graded no longer
+  // belongs in "Needs grading", so it leaves and the totals move with it.
+  const withUpdate = (item: GraderQueueItemDto): GraderQueueItemDto => {
+    const latest = latestUpdates[item.latest.id];
+    return latest ? { ...item, latest } : item;
+  };
+  const belongsInTab = (item: GraderQueueItemDto) => isSubmissionGraded(item.latest) === (filterTab === 'graded');
+  const items = loading ? NO_ROWS : list.items.map(withUpdate);
+  const rows = items.filter(belongsInTab);
+  const moved = items.length - rows.length;
+  const totals = list?.totals ?? NO_TOTALS;
+  const towardGraded = filterTab === 'graded' ? -moved : moved;
+
+  // ---------- The open row ----------
+
+  const foundIndex = rows.findIndex((row) => row.solutionId === selection.solutionId);
+  if (foundIndex >= 0 && foundIndex !== selection.index) {
+    setSelection({ ...selection, index: foundIndex });
+  }
+  const isUnlisted = foundIndex < 0 && selection.unlisted !== null;
+  const selectedIndex = isUnlisted
+    ? -1
+    : foundIndex >= 0
+      ? foundIndex
+      : Math.min(selection.index, rows.length - 1);
+  const selected = isUnlisted && selection.unlisted ? withUpdate(selection.unlisted) : (rows[selectedIndex] ?? null);
+  const selectedId = selected?.solutionId ?? null;
+
+  useEffect(() => {
+    if (selectedId === null) return;
+    let cancelled = false;
+    getGraderQueueItem(selectedId)
+      .catch(() => null)
+      .then((res) => {
+        if (cancelled) return;
+        if (!res?.success) {
+          setDetailErrors((prev) => ({
+            ...prev,
+            [selectedId]: res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE,
+          }));
+          return;
+        }
+        const { item, step, attempts, studentSteps } = res.data;
+        applyUpdates(attempts);
+        setDetails((prev) => ({
+          ...prev,
+          [selectedId]: { step, studentSteps, attemptIds: attempts.map((attempt) => attempt.id) },
+        }));
+        // The student may have handed in another attempt since the list loaded
+        setList((prev) =>
+          prev && { ...prev, items: prev.items.map((row) => (row.solutionId === selectedId ? item : row)) }
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, reloadToken, applyUpdates]);
+
+  const loaded = selectedId !== null ? details[selectedId] : undefined;
+  const attempts = (loaded?.attemptIds ?? []).flatMap((id) => grading.submissions.find((s) => s.id === id) ?? []);
+
+  const prefetchAfter = (index: number, remaining: number) => {
+    if (remaining - index <= PREFETCH_ROWS && nextCursor !== null && !loadingMore) void loadMore();
+  };
+
+  const onSelect = (index: number) => {
+    const row = rows[index];
+    if (!row) return;
+    setSelection({ solutionId: row.solutionId, index, unlisted: null });
+    prefetchAfter(index, rows.length);
+  };
+
+  const onSaveGrade = (subId: number) => {
+    void grading.handleSaveGrade(subId);
+    prefetchAfter(selectedIndex, rows.length - 1);
+  };
+
+  // ---------- Filters ----------
+
+  useEffect(() => {
+    if (assignmentFilter === null) return;
+    let cancelled = false;
+    getSteps(assignmentFilter)
+      .then((res) => {
+        if (!cancelled && res.success) {
+          setFilterSteps({ assignmentId: assignmentFilter, options: toStepOptions(res.data) });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [assignmentFilter]);
+
+  let stepOptions: GraderFilterOption[] = [];
+  if (steps) stepOptions = toStepOptions(steps);
+  else if (filterSteps && filterSteps.assignmentId === assignmentFilter) stepOptions = filterSteps.options;
+
+  const justGraded = [...(list?.items ?? NO_ROWS), ...(selection.unlisted ? [selection.unlisted] : [])].find((item) =>
+    grading.saveSuccessIds.has(item.latest.id)
+  );
+
+  return {
+    filterTab,
+    onFilterTabChange: setFilterTab,
+    sortBy,
+    onSortByChange: setSortBy,
+    search,
+    onSearchChange: setSearch,
+    assignmentFilter,
+    onAssignmentFilterChange: (next) => {
+      setAssignmentFilter(next);
+      setStepFilter(null);
+    },
+    stepFilter,
+    onStepFilterChange: setStepFilter,
+    stepOptions,
+
+    rows,
+    totals: {
+      needsGrading: totals.needsGrading - towardGraded,
+      graded: totals.graded + towardGraded,
+    },
+    loading,
+    error: loading ? null : list.error,
+    onRetry: () => setReloadToken((token) => token + 1),
+    hasMore: nextCursor !== null,
+    loadingMore,
+    onLoadMore: () => void loadMore(),
+
+    selected,
+    selectedIndex,
+    onSelect,
+    onOpenStep: (item) => setSelection({ solutionId: item.solutionId, index: Math.max(selectedIndex, 0), unlisted: item }),
+    detail:
+      loaded && attempts.length > 0
+        ? {
+            step: loaded.step,
+            attempts,
+            studentSteps: loaded.studentSteps.map((s) => ({ ...s, item: s.item && withUpdate(s.item) })),
+          }
+        : null,
+    detailError: selectedId !== null ? (detailErrors[selectedId] ?? null) : null,
+    justGradedName: justGraded?.studentName ?? null,
+
+    gradeDrafts: grading.gradeDrafts,
+    savingSubIds: grading.savingSubIds,
+    saveErrors: grading.saveErrors,
+    gradingTimelines: grading.gradingTimelines,
+    gradingClockOffsetMs: grading.gradingClockOffsetMs,
+    regradingSubIds: grading.regradingSubIds,
+    regradeErrors: grading.regradeErrors,
+    onDraftChange: grading.handleDraftChange,
+    onSaveGrade,
+    onRegrade: grading.handleRegrade,
+  };
+}

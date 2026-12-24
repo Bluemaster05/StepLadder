@@ -35,6 +35,11 @@ import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { CreateCourseInvitesDto } from './dto/create-course-invites.dto';
 import { CourseInviteResponseDto } from './dto/course-invite-response.dto';
 import { CourseInviteResultDto } from './dto/course-invite-result.dto';
+import {
+  ArchivedCourseCountDto,
+  StudentCandidatesDto,
+  StudentCandidatesQueryDto,
+} from './dto/student-candidates.dto';
 
 @Controller('courses')
 export class CoursesController {
@@ -99,6 +104,44 @@ export class CoursesController {
     archived?: boolean,
   ) {
     return await this.coursesService.findAll(user, archived ?? false);
+  }
+
+  @Get('archived/count')
+  @ApiOperation({ summary: 'How many archived courses the user has' })
+  @ApiResponse({ status: 200, type: ArchivedCourseCountDto })
+  async archivedCount(
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ArchivedCourseCountDto> {
+    return { count: await this.coursesService.countArchived(user) };
+  }
+
+  @Get(':id/student-candidates')
+  @Roles(Role.TEACHER)
+  @ApiOperation({
+    summary: 'Search students who are not in the course yet, to enroll them',
+  })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiResponse({ status: 200, type: StudentCandidatesDto })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request. The search is too short.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified course does not exist.',
+    type: ErrorResponseDto,
+  })
+  async studentCandidates(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: StudentCandidatesQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<StudentCandidatesDto> {
+    return await this.coursesService.findStudentCandidates(
+      id,
+      query.search,
+      user,
+    );
   }
 
   @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)

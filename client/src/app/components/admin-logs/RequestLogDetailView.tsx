@@ -21,6 +21,8 @@ export interface RequestLogDetailViewProps {
   error: string | null;
   backHref: string;
   gradingRunHref: (runId: number) => string;
+  /** The logs page, showing every log of one request */
+  allLogsHref: (requestId: string) => string;
 }
 
 export function RequestLogDetailView({
@@ -29,6 +31,7 @@ export function RequestLogDetailView({
   error,
   backHref,
   gradingRunHref,
+  allLogsHref,
 }: RequestLogDetailViewProps) {
   return (
     <div className={runStyles.container}>
@@ -145,30 +148,38 @@ export function RequestLogDetailView({
                 {request.logs.length === 0 ? (
                   <div className={runStyles.emptyState}>No errors or warnings logged.</div>
                 ) : (
-                  <div className={styles.timeline}>
-                    {request.logs.map((log) => (
-                      <article key={log.id} className={styles.timelineItem}>
-                        <div className={styles.timelineHeader}>
-                          <LogLevelPill level={log.level} />
-                          <span>{LOG_SOURCE_LABELS[log.source]}</span>
-                          {log.context && <span className={runStyles.mono}>{log.context}</span>}
-                          <span className={runStyles.cellSub}>{formatDateTime(log.createdAt)}</span>
-                          {log.gradingRunId !== null && (
-                            <Link href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
-                              Grading run #{log.gradingRunId}
-                            </Link>
+                  <>
+                    {request.totalLogs > request.logs.length && (
+                      <p className={runStyles.notice}>
+                        Showing the first {request.logs.length} of {request.totalLogs}.{' '}
+                        <Link href={allLogsHref(request.requestId)}>See them all in the logs</Link>
+                      </p>
+                    )}
+                    <div className={styles.timeline}>
+                      {request.logs.map((log) => (
+                        <article key={log.id} className={styles.timelineItem}>
+                          <div className={styles.timelineHeader}>
+                            <LogLevelPill level={log.level} />
+                            <span>{LOG_SOURCE_LABELS[log.source]}</span>
+                            {log.context && <span className={runStyles.mono}>{log.context}</span>}
+                            <span className={runStyles.cellSub}>{formatDateTime(log.createdAt)}</span>
+                            {log.gradingRunId !== null && (
+                              <Link href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
+                                Grading run #{log.gradingRunId}
+                              </Link>
+                            )}
+                          </div>
+                          <div className={styles.logMessage}>{log.message}</div>
+                          {log.stack && (
+                            <details className={styles.stack}>
+                              <summary>Stack trace</summary>
+                              <pre className={runStyles.logPre}>{log.stack}</pre>
+                            </details>
                           )}
-                        </div>
-                        <div className={styles.logMessage}>{log.message}</div>
-                        {log.stack && (
-                          <details className={styles.stack}>
-                            <summary>Stack trace</summary>
-                            <pre className={runStyles.logPre}>{log.stack}</pre>
-                          </details>
-                        )}
-                      </article>
-                    ))}
-                  </div>
+                        </article>
+                      ))}
+                    </div>
+                  </>
                 )}
               </section>
             </div>

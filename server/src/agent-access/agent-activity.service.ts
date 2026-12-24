@@ -185,16 +185,24 @@ export class AgentActivityService {
     user: JwtPayload,
     after?: number,
     refresh: number[] = [],
+    before?: number,
   ): Promise<AgentActivityDto> {
     const lab = await this.em.count(Lab, { id: labId, owner: user.id });
     if (lab === 0)
       throw new NotFoundException(`Lab with id ${labId} not found`);
     await this.closeAbandoned(labId);
-    const calls = await this.em.find(
+    const rows = await this.em.find(
       AgentToolCall,
-      { lab: labId, ...(after !== undefined && { id: { $gt: after } }) },
-      { orderBy: { id: 'desc' }, limit: ACTIVITY_PAGE_SIZE },
+      {
+        lab: labId,
+        $and: [
+          ...(after !== undefined ? [{ id: { $gt: after } }] : []),
+          ...(before !== undefined ? [{ id: { $lt: before } }] : []),
+        ],
+      },
+      { orderBy: { id: 'desc' }, limit: ACTIVITY_PAGE_SIZE + 1 },
     );
+    const calls = rows.slice(0, ACTIVITY_PAGE_SIZE);
     const updated =
       refresh.length > 0
         ? await this.em.find(
@@ -203,6 +211,10 @@ export class AgentActivityService {
             { orderBy: { id: 'desc' } },
           )
         : [];
-    return { items: calls.map(toDto), updated: updated.map(toDto) };
+    return {
+      items: calls.map(toDto),
+      updated: updated.map(toDto),
+      hasMore: rows.length > ACTIVITY_PAGE_SIZE,
+    };
   }
 }

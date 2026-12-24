@@ -12,11 +12,14 @@ import {
   type StudentMemberItem,
   type StudentRoleFilter,
 } from "./types";
+import { Pager, usePagedList } from "@/app/components/pager";
 import { RosterRow } from "./RosterRow";
 import { PendingInviteModal, RosterPersonDialogs } from "./StudentDetailsModal";
 import assignmentStyles from "@/app/components/assignment/AssignmentPage.module.css";
 import panelStyles from "@/app/components/dashboard/DashboardPanels.module.css";
 import styles from "./Roster.module.css";
+
+const ROSTER_PAGE_SIZE = 25;
 
 export interface TeacherStudentsViewProps {
   rolePrefix?: "teacher" | "ta";
@@ -104,6 +107,16 @@ export function TeacherStudentsView({
     if (roleFilter !== "all" && roleFilter !== "pending") return [];
     return invites.filter((invite) => !query || invite.email.toLowerCase().includes(query));
   }, [invites, roleFilter, query]);
+
+  // Members and then invites, paged as one list
+  const entries = [
+    ...visiblePeople.map((person) => ({ person, invite: null })),
+    ...visibleInvites.map((invite) => ({ person: null, invite })),
+  ];
+  const { pageItems, pager, listRef } = usePagedList(entries, {
+    pageSize: ROSTER_PAGE_SIZE,
+    resetKey: `${roleFilter} ${query}`,
+  });
 
   const studentCount = students.filter((s) => s.role === "student").length;
   const taCount = students.length - studentCount;
@@ -237,14 +250,14 @@ export function TeacherStudentsView({
           </div>
         )}
 
-        <div className={assignmentStyles.stepsList}>
+        <div className={assignmentStyles.stepsList} ref={listRef}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading roster…</div>
-          ) : visiblePeople.length === 0 && visibleInvites.length === 0 ? (
+          ) : entries.length === 0 ? (
             <div className={assignmentStyles.notice}>{emptyMessage}</div>
           ) : (
-            <>
-              {visiblePeople.map((person) => {
+            pageItems.map(({ person, invite }) => {
+              if (person) {
                 const enrollment = person.enrollments[0];
                 const isTa = enrollment.role === "ta";
                 return (
@@ -264,8 +277,8 @@ export function TeacherStudentsView({
                     }
                   />
                 );
-              })}
-              {visibleInvites.map((invite) => (
+              }
+              return (
                 <RosterRow
                   key={`invite-${invite.id}`}
                   title={invite.email}
@@ -279,10 +292,11 @@ export function TeacherStudentsView({
                     </span>
                   }
                 />
-              ))}
-            </>
+              );
+            })
           )}
         </div>
+        <Pager {...pager} label="Roster pages" />
       </div>
 
       <aside className={assignmentStyles.rail}>

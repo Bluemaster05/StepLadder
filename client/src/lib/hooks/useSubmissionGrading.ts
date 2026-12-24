@@ -9,12 +9,13 @@ import {
   type GradingStatusResponseDto,
   type SubmissionResponseDto,
 } from '@/lib/api/submissions.api';
+import type { GraderQueueItemDto, GraderQueueLatestDto } from '@/lib/api/grader-queue.api';
 import {
-  createGradeDrafts,
   draftFrom,
   extractId,
   feedbackToSave,
   isDraftUntouched,
+  latestFromSubmission,
   type GradeDraft,
 } from '@/app/components/assignment-grader/types';
 import { isAutogradeActive } from '@/app/components/grading-status/types';
@@ -45,12 +46,13 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 /**
- * Grading state and actions shared by the assignment, course and step graders: the loaded
- * submissions, grade drafts, saving, re-running the autograder, and following autograding until
- * it finishes.
+ * Grading state and actions for the grader: the attempts of the rows opened so far, grade
+ * drafts, saving, re-running the autograder, and following autograding of the listed rows until
+ * it finishes. `latestUpdates` holds what changed since the rows were listed, by submission id.
  */
-export function useSubmissionGrading() {
+export function useSubmissionGrading(rows: GraderQueueItemDto[]) {
   const [submissions, setSubmissions] = useState<SubmissionResponseDto[]>([]);
+  const [latestUpdates, setLatestUpdates] = useState<Record<number, GraderQueueLatestDto>>({});
   const [gradeDrafts, setGradeDrafts] = useState<Record<number, GradeDraft>>({});
   const [savingSubIds, setSavingSubIds] = useState<Set<number>>(new Set());
   const [saveSuccessIds, setSaveSuccessIds] = useState<Set<number>>(new Set());
@@ -64,10 +66,7 @@ export function useSubmissionGrading() {
     submissionsRef.current = submissions;
   }, [submissions]);
 
-  const loadSubmissions = useCallback((loaded: SubmissionResponseDto[]) => {
-    setSubmissions(loaded);
-    setGradeDrafts(createGradeDrafts(loaded));
-  }, []);
+  const clearLatestUpdates = useCallback(() => setLatestUpdates({}), []);
 
   // Newer copies replace the old ones; a draft follows only if the grader hasn't edited it
   const applyUpdates = useCallback((updates: SubmissionResponseDto[]) => {
@@ -75,7 +74,14 @@ export function useSubmissionGrading() {
     const byId = new Map(updates.map((update) => [update.id, update]));
     const previous = submissionsRef.current;
 
-    setSubmissions((prev) => prev.map((s) => byId.get(s.id) ?? s));
+    setSubmissions((prev) => {
+      const known = new Set(prev.map((s) => s.id));
+      return [...prev.map((s) => byId.get(s.id) ?? s), ...updates.filter((s) => !known.has(s.id))];
+    });
+    setLatestUpdates((prev) => ({
+      ...prev,
+      ...Object.fromEntries(updates.map((s) => [s.id, latestFromSubmission(s)])),
+    }));
     setGradeDrafts((prev) => {
       const next = { ...prev };
       byId.forEach((updated, id) => {
@@ -88,7 +94,27 @@ export function useSubmissionGrading() {
 
   const handleAutogradeSettled = useCallback(
     async (settled: GradingStatusResponseDto[]) => {
-      const ids = [...new Set(settled.map((s) => s.submissionId))];
+      setLatestUpdates((prev) => ({
+        ...prev,
+        ...Object.fromEntries(
+          settled.map((s) => [
+            s.submissionId,
+            {
+              id: s.submissionId,
+              grade: s.grade,
+              status: s.status,
+              gradingError: s.errorReason,
+              createdAt: s.submittedAt,
+              gradingQueuedAt: s.queuedAt,
+              gradingStartedAt: s.startedAt,
+              gradingFinishedAt: s.finishedAt,
+            },
+          ])
+        ),
+      }));
+      // Feedback is only needed for attempts that have been opened
+      const opened = new Set(submissionsRef.current.map((s) => s.id));
+      const ids = [...new Set(settled.map((s) => s.submissionId))].filter((id) => opened.has(id));
       const results = await Promise.all(ids.map((id) => getSubmissionById(id).catch(() => null)));
       applyUpdates(results.flatMap((res) => (res?.success && res.data ? [res.data] : [])));
     },
@@ -96,8 +122,14 @@ export function useSubmissionGrading() {
   );
 
   const activeAutogradeIds = useMemo(
-    () => submissions.filter((s) => isAutogradeActive(s.status)).map((s) => s.id),
-    [submissions]
+    () =>
+      [
+        ...submissions,
+        ...rows.map((row) => latestUpdates[row.latest.id] ?? row.latest),
+      ]
+        .filter((s) => isAutogradeActive(s.status))
+        .map((s) => s.id),
+    [submissions, rows, latestUpdates]
   );
   const { timelines: gradingTimelines, clockOffsetMs: gradingClockOffsetMs } =
     useGradingStatusPolling(activeAutogradeIds, handleAutogradeSettled);
@@ -129,27 +161,23 @@ export function useSubmissionGrading() {
         if (res.success && res.data) {
           const saved = res.data;
           notifySubmissionGraded(subId);
-          setSubmissions((prev) =>
-            prev.map((s) =>
-              s.id !== subId
-                ? s
-                : {
-                    ...s,
-                    ...saved,
-                    grade,
-                    feedbackHtml,
-                    gradedBy: saved.gradedBy ?? s.gradedBy,
-                    solution: s.solution
-                      ? {
-                          ...s.solution,
-                          ...(saved.solution ?? {}),
-                          step: extractId(saved.solution?.step) || extractId(s.solution.step),
-                          user: extractId(saved.solution?.user) || extractId(s.solution.user),
-                        }
-                      : saved.solution,
-                  }
-            )
-          );
+          const updated: SubmissionResponseDto = {
+            ...sub,
+            ...saved,
+            grade,
+            feedbackHtml,
+            gradedBy: saved.gradedBy ?? sub.gradedBy,
+            solution: sub.solution
+              ? {
+                  ...sub.solution,
+                  ...(saved.solution ?? {}),
+                  step: extractId(saved.solution?.step) || extractId(sub.solution.step),
+                  user: extractId(saved.solution?.user) || extractId(sub.solution.user),
+                }
+              : saved.solution,
+          };
+          setSubmissions((prev) => prev.map((s) => (s.id === subId ? updated : s)));
+          setLatestUpdates((prev) => ({ ...prev, [subId]: latestFromSubmission(updated) }));
           setSaveSuccessIds((prev) => withId(prev, subId));
           setTimeout(() => setSaveSuccessIds((prev) => withoutId(prev, subId)), SAVED_NOTICE_MS);
         } else {
@@ -186,7 +214,9 @@ export function useSubmissionGrading() {
 
   return {
     submissions,
-    loadSubmissions,
+    applyUpdates,
+    latestUpdates,
+    clearLatestUpdates,
     gradeDrafts,
     savingSubIds,
     saveSuccessIds,

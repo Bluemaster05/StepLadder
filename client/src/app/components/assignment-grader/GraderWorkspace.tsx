@@ -2,28 +2,21 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import type { StepResponseDto } from '@/lib/api/steps.api';
+import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
+import { scrollToStart } from '@/app/components/pager';
 import { SearchableSelect } from '@/app/components/searchable-select';
-import type { GradingTimeline } from '@/app/components/grading-status';
 import { GraderSubmissionDetail } from './GraderSubmissionDetail';
 import {
   buildQueueGroups,
   formatShortDate,
   graderItemStatus,
   initialsFor,
+  rowStep,
   stepLabel,
-  type GraderSortOption,
 } from './graderDisplay';
-import {
-  feedbackDraftOf,
-  isSubmissionGraded,
-  type GradeDraft,
-  type GraderFilterTab,
-  type StepSubmissionItem,
-  type StudentInfo,
-} from './types';
+import type { GradeDraft, GraderFilterOption, GraderQueue, GraderSortOption } from './types';
 import pageWidth from '@/app/components/page-width/page-width.module.css';
 import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
 import styles from './GraderWorkspace.module.css';
@@ -32,141 +25,62 @@ export interface GraderWorkspaceProps {
   courseLabel: string;
   courseTitle: string;
   meta: string;
-  courseTeacherId?: number | null;
-  steps: StepResponseDto[];
-  /** Only the course-wide grader passes this. It adds the assignment filter and sort. */
-  assignments?: { id: number; title: string }[];
-  loading: boolean;
-  submissionItems: StepSubmissionItem[];
-  studentMap: Map<number, StudentInfo>;
-  gradeDrafts: Record<number, GradeDraft>;
-  savingSubIds: Set<number>;
-  saveSuccessIds: Set<number>;
-  saveErrors: Record<number, string>;
-  gradingTimelines: Record<number, GradingTimeline>;
-  gradingClockOffsetMs: number;
-  regradingSubIds: Set<number>;
-  regradeErrors: Record<number, string>;
-  filterTab: GraderFilterTab;
-  onFilterTabChange: (tab: GraderFilterTab) => void;
-  sortBy: GraderSortOption;
-  onSortByChange: (sort: GraderSortOption) => void;
-  onDraftChange: (subId: number, field: 'grade' | 'feedback', value: string) => void;
-  onSaveGrade: (subId: number) => void;
-  onRegrade: (subId: number) => void;
+  queue: GraderQueue;
+  /** Graders covering several assignments pass these; they add the assignment filter and sort */
+  assignments?: GraderFilterOption[];
   gradingRunsHref?: string;
-  /** On an assignment's grader: the course-wide grader with every assignment */
   courseGraderHref?: string;
   backLink?: { href: string; label: string };
-  /** The page is about one step, so its filter and sort are hidden. */
+  /** Everything is for one step, so there is no step filter */
   isSingleStep?: boolean;
 }
 
-const FIRST_ROW = { id: null, index: 0 };
+const EMPTY_DRAFT: GradeDraft = { grade: '', feedback: '' };
 
-function draftFor(item: StepSubmissionItem, drafts: Record<number, GradeDraft>): GradeDraft {
-  const latest = item.latestSubmission;
-  return (
-    drafts[latest.id] ?? {
-      grade: isSubmissionGraded(latest) ? String(latest.grade) : '',
-      feedback: feedbackDraftOf(latest),
-    }
-  );
-}
+const SORT_LABELS: Record<GraderSortOption, string> = {
+  recent: 'Most recent',
+  assignment: 'By assignment',
+  step: 'By step',
+};
 
+/** The two-pane grader: a list of students' work on the left, the open one on the right. */
 export function GraderWorkspace({
   courseLabel,
   courseTitle,
   meta,
-  courseTeacherId,
-  steps,
+  queue,
   assignments,
-  loading,
-  submissionItems,
-  studentMap,
-  gradeDrafts,
-  savingSubIds,
-  saveSuccessIds,
-  saveErrors,
-  gradingTimelines,
-  gradingClockOffsetMs,
-  regradingSubIds,
-  regradeErrors,
-  filterTab,
-  onFilterTabChange,
-  sortBy,
-  onSortByChange,
-  onDraftChange,
-  onSaveGrade,
-  onRegrade,
   gradingRunsHref,
   courseGraderHref,
   backLink,
   isSingleStep = false,
 }: GraderWorkspaceProps) {
-  const [search, setSearch] = useState('');
-  const [assignmentFilter, setAssignmentFilter] = useState('all');
-  const [stepFilter, setStepFilter] = useState('all');
-  const [selection, setSelection] = useState<{ id: string | null; index: number }>(FIRST_ROW);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const detailRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
 
-  const isGraded = (item: StepSubmissionItem) => isSubmissionGraded(item.latestSubmission);
-  const needsGradingCount = submissionItems.filter((item) => !isGraded(item)).length;
-  const gradedCount = submissionItems.length - needsGradingCount;
-  const tabItems = submissionItems.filter((item) =>
-    filterTab === 'graded' ? isGraded(item) : !isGraded(item)
-  );
+  const { filterTab, rows, totals, loading, selected, selectedIndex } = queue;
+  // The options' titles name the course too when the grader covers several courses
+  const titles = assignments && new Map(assignments.map(({ id, title }) => [id, title]));
+  const assignmentOf = titles
+    ? (item: GraderQueueItemDto) => titles.get(item.assignmentId) ?? item.assignmentTitle
+    : null;
+  const groups = buildQueueGroups(rows, queue.sortBy, assignmentOf);
+  const hasFilters =
+    queue.search.trim() !== '' || queue.stepFilter !== null || queue.assignmentFilter !== null;
+  const total = filterTab === 'graded' ? totals.graded : totals.needsGrading;
+  const sortOptions: GraderSortOption[] = assignments ? ['recent', 'assignment', 'step'] : ['recent', 'step'];
+  // Step numbers repeat across assignments, so steps are offered once one assignment is chosen
+  const needsAssignmentFirst = Boolean(assignments) && queue.assignmentFilter === null;
 
-  const assignmentItems = tabItems.filter(
-    (item) => assignmentFilter === 'all' || String(item.assignmentId) === assignmentFilter
-  );
-  const stepOptions = [
-    ...new Map(assignmentItems.map((item) => [item.stepId, item])).values(),
-  ].sort((a, b) => (a.assignmentId ?? 0) - (b.assignmentId ?? 0) || a.step.order - b.step.order);
-
-  const query = search.trim().toLowerCase();
-  const matchingItems = assignmentItems.filter(
-    (item) =>
-      (stepFilter === 'all' || String(item.stepId) === stepFilter) &&
-      (!query ||
-        item.studentName.toLowerCase().includes(query) ||
-        item.studentEmail.toLowerCase().includes(query))
-  );
-  const groups = buildQueueGroups(matchingItems, sortBy, assignments);
-  const visibleItems = groups.flatMap((group) => group.items);
-  const hasFilters = query !== '' || stepFilter !== 'all' || assignmentFilter !== 'all';
-
-  // When the selected row leaves the list (it was just graded), the row now in its place opens.
-  const foundIndex = visibleItems.findIndex((item) => item.id === selection.id);
-  if (foundIndex >= 0 && foundIndex !== selection.index) {
-    setSelection({ id: selection.id, index: foundIndex });
-  }
-  const activeIndex =
-    foundIndex >= 0 ? foundIndex : Math.min(selection.index, visibleItems.length - 1);
-  const selected = visibleItems[activeIndex] ?? null;
-
-  const justGraded = submissionItems.find((item) => saveSuccessIds.has(item.latestSubmission.id));
-
-  const selectRow = (item: StepSubmissionItem, index: number) => {
-    setSelection({ id: item.id, index });
+  const showDetail = () => {
     setIsDetailOpen(true);
-    if (window.matchMedia('(max-width: 900px)').matches) {
-      // Only the content area scrolls; scrollIntoView would also shift the app shell
-      detailRef.current?.closest('main')?.scrollTo({ top: 0 });
-    }
+    // On narrow screens the submission replaces the list, so start at its top
+    if (window.matchMedia('(max-width: 900px)').matches) scrollToStart(workspaceRef.current);
   };
 
-  const changeTab = (tab: GraderFilterTab) => {
-    onFilterTabChange(tab);
-    setStepFilter('all');
-    setSelection(FIRST_ROW);
-  };
-
-  const openItem = (item: StepSubmissionItem) => {
-    onFilterTabChange(isGraded(item) ? 'graded' : 'needs-grading');
-    setStepFilter('all');
-    setSelection({ id: item.id, index: 0 });
+  const selectRow = (index: number) => {
+    queue.onSelect(index);
+    showDetail();
   };
 
   const emptyMessage = hasFilters
@@ -174,12 +88,6 @@ export function GraderWorkspace({
     : filterTab === 'needs-grading'
       ? 'Nothing needs grading.'
       : 'No graded submissions yet.';
-
-  const sortOptions: { value: GraderSortOption; label: string }[] = [
-    { value: 'recent', label: 'Most recent' },
-    ...(assignments ? [{ value: 'assignment' as const, label: 'By assignment' }] : []),
-    { value: 'step', label: 'By step' },
-  ];
 
   return (
     <div className={`${assignmentStyles.page} ${pageWidth.full}`}>
@@ -213,13 +121,13 @@ export function GraderWorkspace({
           }
         />
 
-        {justGraded && (
+        {queue.justGradedName && (
           <p className={styles.savedNotice} role="status">
-            Grade submitted for {justGraded.studentName}.
+            Grade submitted for {queue.justGradedName}.
           </p>
         )}
 
-        <div className={`${styles.workspace} ${isDetailOpen ? styles.detailOpen : ''}`}>
+        <div ref={workspaceRef} className={`${styles.workspace} ${isDetailOpen ? styles.detailOpen : ''}`}>
           <section className={styles.queue} aria-label="Submissions">
             <div className={styles.queueControls}>
               <div className={styles.tabs}>
@@ -227,17 +135,17 @@ export function GraderWorkspace({
                   type="button"
                   className={`${styles.tab} ${filterTab === 'needs-grading' ? styles.tabActive : ''}`}
                   aria-pressed={filterTab === 'needs-grading'}
-                  onClick={() => changeTab('needs-grading')}
+                  onClick={() => queue.onFilterTabChange('needs-grading')}
                 >
-                  Needs grading ({needsGradingCount})
+                  Needs grading ({totals.needsGrading})
                 </button>
                 <button
                   type="button"
                   className={`${styles.tab} ${filterTab === 'graded' ? styles.tabActive : ''}`}
                   aria-pressed={filterTab === 'graded'}
-                  onClick={() => changeTab('graded')}
+                  onClick={() => queue.onFilterTabChange('graded')}
                 >
-                  Graded ({gradedCount})
+                  Graded ({totals.graded})
                 </button>
               </div>
 
@@ -246,11 +154,8 @@ export function GraderWorkspace({
                 className={styles.control}
                 placeholder="Search by name or email"
                 aria-label="Search submissions"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setSelection(FIRST_ROW);
-                }}
+                value={queue.search}
+                onChange={(e) => queue.onSearchChange(e.target.value)}
               />
 
               {assignments && (
@@ -258,18 +163,14 @@ export function GraderWorkspace({
                   inputClassName={styles.control}
                   ariaLabel="Filter by assignment"
                   placeholder="Search assignments"
-                  value={assignmentFilter}
+                  value={String(queue.assignmentFilter ?? 'all')}
                   allOption={{ value: 'all', label: 'All assignments' }}
                   options={assignments.map((assignment) => ({
                     value: String(assignment.id),
                     label: assignment.title,
                   }))}
                   emptyText="No assignments match"
-                  onChange={(next) => {
-                    setAssignmentFilter(next);
-                    setStepFilter('all');
-                    setSelection(FIRST_ROW);
-                  }}
+                  onChange={(next) => queue.onAssignmentFilterChange(next === 'all' ? null : Number(next))}
                 />
               )}
 
@@ -278,33 +179,32 @@ export function GraderWorkspace({
                   <select
                     className={styles.control}
                     aria-label="Filter by step"
-                    value={stepFilter}
-                    onChange={(e) => {
-                      setStepFilter(e.target.value);
-                      setSelection(FIRST_ROW);
-                    }}
+                    value={queue.stepFilter ?? 'all'}
+                    disabled={needsAssignmentFirst}
+                    title={needsAssignmentFirst ? 'Choose an assignment to filter by step' : undefined}
+                    onChange={(e) =>
+                      queue.onStepFilterChange(e.target.value === 'all' ? null : Number(e.target.value))
+                    }
                   >
                     <option value="all">All steps</option>
-                    {stepOptions.map((option) => (
-                      <option key={option.stepId} value={option.stepId}>
-                        {assignments && option.assignmentTitle ? `${option.assignmentTitle} · ` : ''}
-                        {stepLabel(option.step)}
+                    {queue.stepOptions.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.title}
                       </option>
                     ))}
                   </select>
                   <select
                     className={styles.control}
                     aria-label="Sort submissions"
-                    value={sortBy}
+                    value={queue.sortBy}
                     onChange={(e) => {
-                      const next = sortOptions.find((option) => option.value === e.target.value);
-                      if (next) onSortByChange(next.value);
-                      setSelection(FIRST_ROW);
+                      const next = sortOptions.find((option) => option === e.target.value);
+                      if (next) queue.onSortByChange(next);
                     }}
                   >
                     {sortOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
+                      <option key={option} value={option}>
+                        {SORT_LABELS[option]}
                       </option>
                     ))}
                   </select>
@@ -315,22 +215,28 @@ export function GraderWorkspace({
             <div className={styles.queueList}>
               {loading ? (
                 <p className={styles.queueEmpty}>Loading submissions...</p>
-              ) : visibleItems.length === 0 ? (
+              ) : queue.error ? (
+                <div className={styles.queueEmpty} role="alert">
+                  <p>{queue.error}</p>
+                  <button type="button" className={styles.linkButton} onClick={queue.onRetry}>
+                    Try again
+                  </button>
+                </div>
+              ) : rows.length === 0 && !queue.hasMore ? (
                 <p className={styles.queueEmpty}>{emptyMessage}</p>
               ) : (
                 groups.map((group) => (
                   <div key={group.key}>
                     {group.label && <p className={styles.groupLabel}>{group.label}</p>}
-                    {group.items.map((item) => {
-                      const index = visibleItems.indexOf(item);
-                      const attemptCount = item.allSubmissions.length;
+                    {group.items.map((item, position) => {
+                      const index = group.start + position;
                       return (
                         <button
-                          key={item.id}
+                          key={item.solutionId}
                           type="button"
-                          className={`${styles.row} ${index === activeIndex ? styles.rowActive : ''}`}
-                          aria-current={index === activeIndex ? 'true' : undefined}
-                          onClick={() => selectRow(item, index)}
+                          className={`${styles.row} ${index === selectedIndex ? styles.rowActive : ''}`}
+                          aria-current={index === selectedIndex ? 'true' : undefined}
+                          onClick={() => selectRow(index)}
                         >
                           <span className={styles.avatar} aria-hidden="true">
                             {initialsFor(item.studentName)}
@@ -338,19 +244,16 @@ export function GraderWorkspace({
                           <span className={styles.rowText}>
                             <span className={styles.rowName}>{item.studentName}</span>
                             <span className={styles.rowStep}>
-                              {item.assignmentTitle ? `${item.assignmentTitle} · ` : ''}
-                              {stepLabel(item.step)}
+                              {assignmentOf ? `${assignmentOf(item)} · ` : ''}
+                              {stepLabel(rowStep(item))}
                             </span>
                             <span className={styles.rowMeta}>
                               <StepStatusPill
-                                status={graderItemStatus(
-                                  item,
-                                  gradingTimelines[item.latestSubmission.id]
-                                )}
+                                status={graderItemStatus(item, queue.gradingTimelines[item.latest.id])}
                               />
                               <span>
-                                {attemptCount} {attemptCount === 1 ? 'attempt' : 'attempts'} ·{' '}
-                                {formatShortDate(item.latestSubmission.createdAt)}
+                                {item.attemptCount} {item.attemptCount === 1 ? 'attempt' : 'attempts'} ·{' '}
+                                {formatShortDate(item.latest.createdAt)}
                               </span>
                             </span>
                           </span>
@@ -360,34 +263,47 @@ export function GraderWorkspace({
                   </div>
                 ))
               )}
+              {!loading && queue.hasMore && (
+                <button
+                  type="button"
+                  className={styles.loadMore}
+                  onClick={queue.onLoadMore}
+                  disabled={queue.loadingMore}
+                >
+                  {queue.loadingMore ? 'Loading...' : `Load more (${rows.length} of ${total})`}
+                </button>
+              )}
             </div>
           </section>
 
-          <div className={styles.detailPane} ref={detailRef}>
+          <div className={styles.detailPane}>
             {selected ? (
               <GraderSubmissionDetail
-                key={selected.id}
+                key={selected.solutionId}
                 item={selected}
-                submissionItems={submissionItems}
-                steps={steps}
-                position={activeIndex + 1}
-                total={visibleItems.length}
-                studentMap={studentMap}
-                courseTeacherId={courseTeacherId}
-                draft={draftFor(selected, gradeDrafts)}
-                isSaving={savingSubIds.has(selected.latestSubmission.id)}
-                saveError={saveErrors[selected.latestSubmission.id]}
-                gradingTimelines={gradingTimelines}
-                clockOffsetMs={gradingClockOffsetMs}
-                isRegrading={regradingSubIds.has(selected.latestSubmission.id)}
-                regradeError={regradeErrors[selected.latestSubmission.id]}
-                onDraftChange={onDraftChange}
-                onSaveGrade={onSaveGrade}
-                onRegrade={onRegrade}
-                onPrevious={() => selectRow(visibleItems[activeIndex - 1], activeIndex - 1)}
-                onNext={() => selectRow(visibleItems[activeIndex + 1], activeIndex + 1)}
+                detail={queue.detail}
+                error={queue.detailError}
+                assignmentTitle={assignmentOf?.(selected) ?? null}
+                position={selectedIndex + 1}
+                total={total}
+                hasNext={selectedIndex + 1 < rows.length}
+                draft={queue.gradeDrafts[selected.latest.id] ?? EMPTY_DRAFT}
+                isSaving={queue.savingSubIds.has(selected.latest.id)}
+                saveError={queue.saveErrors[selected.latest.id]}
+                gradingTimelines={queue.gradingTimelines}
+                clockOffsetMs={queue.gradingClockOffsetMs}
+                isRegrading={queue.regradingSubIds.has(selected.latest.id)}
+                regradeError={queue.regradeErrors[selected.latest.id]}
+                onDraftChange={queue.onDraftChange}
+                onSaveGrade={queue.onSaveGrade}
+                onRegrade={queue.onRegrade}
+                onPrevious={() => selectRow(selectedIndex - 1)}
+                onNext={() => selectRow(selectedIndex + 1)}
                 onBackToQueue={() => setIsDetailOpen(false)}
-                onOpenItem={openItem}
+                onOpenStep={(item) => {
+                  queue.onOpenStep(item);
+                  showDetail();
+                }}
               />
             ) : (
               <p className={styles.detailEmpty}>{loading ? 'Loading...' : emptyMessage}</p>

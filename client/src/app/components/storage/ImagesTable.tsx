@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
+import { Pager, usePagedList } from '@/app/components/pager';
 import storageStyles from './storage.module.css';
 import {
   filterImages,
@@ -11,6 +12,7 @@ import {
   IMAGE_FILTERS,
   IMAGE_KIND_LABELS,
   shortImageId,
+  STORAGE_PAGE_SIZE,
   USAGE_TYPE_LABELS,
   type ImageFilter,
   type ImageUsageDto,
@@ -42,6 +44,7 @@ export function ImagesTable({
   const [filter, setFilter] = useState<ImageFilter>('all');
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const shown = filterable ? filterImages(images, filter) : images;
+  const { pageItems, pager, listRef } = usePagedList(shown, { pageSize: STORAGE_PAGE_SIZE, resetKey: filter });
 
   return (
     <>
@@ -63,7 +66,7 @@ export function ImagesTable({
       {shown.length === 0 ? (
         <div className={styles.emptyState}>No images here.</div>
       ) : (
-        <div className={styles.tableWrapper}>
+        <div className={styles.tableWrapper} ref={listRef}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -84,7 +87,7 @@ export function ImagesTable({
               </tr>
             </thead>
             <tbody>
-              {shown.map((image) => (
+              {pageItems.map((image) => (
                 <tr key={image.id}>
                   <td data-label="Image">
                     <div className={storageStyles.kindRow}>
@@ -107,27 +110,7 @@ export function ImagesTable({
                   </td>
                   <td data-label="Used by">
                     <span className={storageStyles.purpose}>{image.purpose}</span>
-                    {image.usedBy.length > 0 && (
-                      <ul className={storageStyles.usageList}>
-                        {image.usedBy.map((usage) => {
-                          const href = usageHref?.(usage) ?? null;
-                          return (
-                            <li key={`${usage.type}-${usage.id}`} className={usage.current ? '' : storageStyles.earlier}>
-                              <span className={storageStyles.usageType}>{USAGE_TYPE_LABELS[usage.type]}</span>{' '}
-                              {href ? (
-                                <Link href={href} className={styles.rowLink}>
-                                  {usage.label}
-                                </Link>
-                              ) : (
-                                usage.label
-                              )}
-                              {usage.ownerName ? ` · ${usage.ownerName}` : ''}
-                              {usage.current ? '' : ' (earlier runs)'}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
+                    <UsedBy usages={image.usedBy} usageHref={usageHref} />
                   </td>
                   <td data-label="Frees" className={storageStyles.numeric}>
                     <span className={styles.cellMain}>{formatBytes(image.uniqueBytes)}</span>
@@ -188,6 +171,57 @@ export function ImagesTable({
             </tbody>
           </table>
         </div>
+      )}
+      <Pager {...pager} label="Image pages" />
+    </>
+  );
+}
+
+/** Uses listed before "Show more"; an image for the app default can have hundreds */
+const USES_SHOWN = 5;
+
+interface UsedByProps {
+  usages: ImageUsageDto[];
+  usageHref?: (usage: ImageUsageDto) => string | null;
+}
+
+/** The configs, steps and labs an image is for, the first few until asked for the rest. */
+function UsedBy({ usages, usageHref }: UsedByProps) {
+  const [showAll, setShowAll] = useState(false);
+  if (usages.length === 0) return null;
+
+  const isLong = usages.length > USES_SHOWN + 1;
+  const shown = isLong && !showAll ? usages.slice(0, USES_SHOWN) : usages;
+  return (
+    <>
+      <ul className={storageStyles.usageList}>
+        {shown.map((usage) => {
+          const href = usageHref?.(usage) ?? null;
+          return (
+            <li key={`${usage.type}-${usage.id}`} className={usage.current ? '' : storageStyles.earlier}>
+              <span className={storageStyles.usageType}>{USAGE_TYPE_LABELS[usage.type]}</span>{' '}
+              {href ? (
+                <Link href={href} className={styles.rowLink}>
+                  {usage.label}
+                </Link>
+              ) : (
+                usage.label
+              )}
+              {usage.ownerName ? ` · ${usage.ownerName}` : ''}
+              {usage.current ? '' : ' (earlier runs)'}
+            </li>
+          );
+        })}
+      </ul>
+      {isLong && (
+        <button
+          type="button"
+          className={storageStyles.showMore}
+          aria-expanded={showAll}
+          onClick={() => setShowAll((all) => !all)}
+        >
+          {showAll ? 'Show fewer' : `Show ${usages.length - USES_SHOWN} more`}
+        </button>
       )}
     </>
   );

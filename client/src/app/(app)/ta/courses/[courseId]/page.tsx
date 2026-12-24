@@ -12,8 +12,7 @@ import {
   getAssignments,
   type AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
-import { getSubmissions } from '@/lib/api/submissions.api';
-import { getSteps } from '@/lib/api/steps.api';
+import { getGraderQueueCounts } from '@/lib/api/grader-queue.api';
 import { sortByDueDate } from '@/app/components/dashboard';
 import { useToday } from '@/lib/hooks/useToday';
 import {
@@ -22,11 +21,9 @@ import {
   EMPTY_COURSE_LABELS,
   toCourseHeaderLabels,
   type CourseHeaderLabels,
-  calculateCourseNeedsGradingCount,
   type TaAssignmentItem,
   type TaCourseStats,
 } from '@/app/components/course';
-import { memberIdSet } from '@/app/components/assignment-grader/types';
 
 interface TaCourse {
   labels: CourseHeaderLabels;
@@ -49,16 +46,13 @@ async function loadTaCourse(courseId: number): Promise<TaCourse | null> {
   return found ? { labels: toCourseHeaderLabels(found), details: null } : null;
 }
 
-async function loadTaCourseData(courseId: number, teacherId: number | null): Promise<TaCourseData> {
+async function loadTaCourseData(courseId: number): Promise<TaCourseData> {
   // Fetch Course Members (students & TAs enrolled)
   let enrolledCount = 0;
   let taCount = 0;
-  // Current members and the teacher; removed students' work isn't counted as needing grading
-  let authorIds: Set<number> | null = null;
   try {
     const membersRes = await getCourseMembers(courseId);
     if (membersRes.success && membersRes.data) {
-      authorIds = memberIdSet(membersRes.data, teacherId);
       enrolledCount = membersRes.data.filter((m) => m.role === 'STUDENT').length;
       taCount = membersRes.data.filter((m) => m.role === 'TEACHING_ASSISTANT').length;
     }
@@ -66,9 +60,8 @@ async function loadTaCourseData(courseId: number, teacherId: number | null): Pro
     // Leave counts at 0 on error
   }
 
-  // Fetch Assignments & Steps for course
+  // Fetch Assignments for course
   let mappedAssignments: TaAssignmentItem[] = [];
-  const courseStepIds = new Set<number>();
   try {
     const assignRes = await getAssignments(courseId);
     if (assignRes.success && assignRes.data) {
@@ -81,38 +74,20 @@ async function loadTaCourseData(courseId: number, teacherId: number | null): Pro
           visableToStudents: assignment.visableToStudents ?? false,
         })
       );
-
-      // Get steps for all assignments to accurately identify this course's steps
-      const stepResults = await Promise.all(
-        assignRes.data.map((a) => getSteps(a.id))
-      );
-      stepResults.forEach((sRes) => {
-        if (sRes.success && sRes.data) {
-          sRes.data.forEach((st) => courseStepIds.add(st.id));
-        }
-      });
     }
   } catch {
     mappedAssignments = [];
   }
 
-  // Fetch Submissions (accurate needs-grading count for TA in this course)
-  let ungradedCount = 0;
-  try {
-    const subsRes = await getSubmissions();
-    if (subsRes.success && subsRes.data) {
-      ungradedCount = calculateCourseNeedsGradingCount(subsRes.data, courseStepIds, authorIds);
-    }
-  } catch {
-    // Leave ungraded count at 0 on error
-  }
+  // How much of the course's work needs grading
+  const countsRes = await getGraderQueueCounts({ courseId }).catch(() => null);
 
   return {
     assignments: sortByDueDate(mappedAssignments),
     stats: {
       enrolledStudentsCount: enrolledCount,
       taCount,
-      needsGradingCount: ungradedCount,
+      needsGradingCount: countsRes?.success ? countsRes.data.needsGrading : 0,
     },
   };
 }
@@ -139,7 +114,7 @@ export default function TaCoursePage() {
       if (loadedCourse) {
         setCourse(loadedCourse.labels);
       }
-      const loaded = await loadTaCourseData(courseId, loadedCourse?.details?.teacher_id ?? null);
+      const loaded = await loadTaCourseData(courseId);
       if (cancelled) return;
       setAssignments(loaded.assignments);
       setStats(loaded.stats);

@@ -10,6 +10,8 @@ import {
   type RosterEnrollment,
   type RosterPerson,
 } from "./types";
+import { Pager, usePagedList } from "@/app/components/pager";
+import { SearchableSelect } from "@/app/components/searchable-select";
 import { RosterRow } from "./RosterRow";
 import { StudentDetailsPanel, useRosterConfirmations } from "./StudentDetailsModal";
 import assignmentStyles from "@/app/components/assignment/AssignmentPage.module.css";
@@ -21,6 +23,13 @@ const ROLE_FILTERS: { value: AllStudentsRoleFilter; label: string }[] = [
   { value: "student", label: "Students" },
   { value: "ta", label: "TAs" },
 ];
+
+const PEOPLE_PAGE_SIZE = 25;
+
+/** "Web Services · Fall 2026": the same course is often taught again */
+function courseOptionLabel(course: RosterCourse): string {
+  return [course.title, course.label].filter(Boolean).join(" · ");
+}
 
 export interface AllStudentsViewProps {
   loading: boolean;
@@ -88,6 +97,11 @@ export function AllStudentsView({
     return [{ ...person, enrollments }];
   });
 
+  const { pageItems, pager, listRef } = usePagedList(visible, {
+    pageSize: PEOPLE_PAGE_SIZE,
+    resetKey: `${courseFilter} ${roleFilter} ${query}`,
+  });
+
   const studentPeople = people.filter((p) => p.enrollments.some((e) => e.role === "student")).length;
   const taPeople = people.filter((p) => p.enrollments.some((e) => e.role === "ta")).length;
   const teacherCourses = courses.filter((course) => course.role === "teacher");
@@ -153,19 +167,21 @@ export function AllStudentsView({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <select
-            className={styles.control}
-            aria-label="Filter by course"
-            value={courseFilter}
-            onChange={(e) => setCourseFilter(e.target.value)}
-          >
-            <option value="all">All courses</option>
-            {courses.map((course) => (
-              <option key={course.id} value={course.id}>
-                {course.title}
-              </option>
-            ))}
-          </select>
+          <div className={styles.courseFilter}>
+            <SearchableSelect
+              inputClassName={styles.control}
+              ariaLabel="Filter by course"
+              placeholder="Search courses"
+              value={courseFilter}
+              allOption={{ value: "all", label: "All courses" }}
+              options={courses.map((course) => ({
+                value: String(course.id),
+                label: courseOptionLabel(course),
+              }))}
+              emptyText="No courses match"
+              onChange={setCourseFilter}
+            />
+          </div>
           <div className={styles.chips} role="group" aria-label="Filter by role">
             {ROLE_FILTERS.map((filter) => (
               <button
@@ -182,7 +198,7 @@ export function AllStudentsView({
           </div>
         </div>
 
-        <div className={assignmentStyles.stepsList}>
+        <div className={assignmentStyles.stepsList} ref={listRef}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading students…</div>
           ) : people.length === 0 ? (
@@ -192,7 +208,7 @@ export function AllStudentsView({
           ) : visible.length === 0 ? (
             <div className={assignmentStyles.notice}>No one matches your filters.</div>
           ) : (
-            visible.map((person) => {
+            pageItems.map((person) => {
               const onlyTa = person.enrollments.every((e) => e.role === "ta");
               const expanded = expandedUserIds.has(person.userId);
               // Details list every course of yours they're in, not just the ones matching the filters
@@ -220,6 +236,7 @@ export function AllStudentsView({
             })
           )}
         </div>
+        <Pager {...pager} label="Student pages" />
       </div>
 
       <aside className={assignmentStyles.rail}>

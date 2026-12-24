@@ -9,7 +9,7 @@ import {
   UniqueConstraintViolationException,
   wrap,
 } from '@mikro-orm/postgresql';
-import type { EntityData } from '@mikro-orm/core';
+import { raw, type EntityData } from '@mikro-orm/core';
 import { isEmail } from 'class-validator';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { CourseResponseDto } from './dto/course-response.dto';
@@ -22,12 +22,16 @@ import { CourseMembershipRole } from './enums/course-membership-role.enum';
 import { CourseRole } from './enums/course-role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasRole, Role } from '../users/enums/role.enum';
-import { User } from '../users/entities/user.entity';
+import { byName, fullNameSql, User } from '../users/entities/user.entity';
 import { CourseInvite } from './entities/course-invite.entity';
 import { CourseInviteStatus } from './enums/course-invite-status.enum';
 import { CourseInviteResultDto } from './dto/course-invite-result.dto';
 import { AccountEmailsService } from '../auth/account-emails.service';
+import { containing } from '../common/functions/containing';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
+import { StudentCandidatesDto } from './dto/student-candidates.dto';
+
+const MAX_STUDENT_CANDIDATES = 20;
 
 @Injectable()
 export class CoursesService {
@@ -155,6 +159,57 @@ export class CoursesService {
           : CourseRole.STUDENT;
       return this.toDto(m.course, role);
     });
+  }
+
+  /** How many archived courses the user has, without loading them. */
+  async countArchived(user: JwtPayload): Promise<number> {
+    const archivedAt = { $ne: null };
+    if (hasRole(user, Role.TEACHER)) {
+      return await this.em.count(Course, { teacher: user.id, archivedAt });
+    }
+    return await this.em.count(CourseMembership, {
+      user: user.id,
+      course: { archivedAt },
+    });
+  }
+
+  /**
+   * Students matching the search who aren't in the course yet, for enrolling them. Only
+   * the first few: a teacher narrows the search rather than reading every account.
+   */
+  async findStudentCandidates(
+    courseId: number,
+    search: string,
+    user: JwtPayload,
+  ): Promise<StudentCandidatesDto> {
+    await this.findCourseEntity(courseId, user);
+    const pattern = containing(search);
+    const students = await this.em.find(
+      User,
+      {
+        roles: { $contains: [Role.STUDENT] },
+        courseMemberships: { $none: { course: courseId } },
+        $or: [
+          { email: { $ilike: pattern } },
+          { [raw(fullNameSql)]: { $ilike: pattern } },
+        ],
+      },
+      {
+        orderBy: [...byName(), { id: 'asc' }],
+        limit: MAX_STUDENT_CANDIDATES + 1,
+      },
+    );
+    return {
+      items: students
+        .slice(0, MAX_STUDENT_CANDIDATES)
+        .map(({ id, email, firstName, lastName }) => ({
+          id,
+          email,
+          firstName,
+          lastName,
+        })),
+      hasMore: students.length > MAX_STUDENT_CANDIDATES,
+    };
   }
 
   async findOne(id: number, user: JwtPayload): Promise<CourseResponseDto> {

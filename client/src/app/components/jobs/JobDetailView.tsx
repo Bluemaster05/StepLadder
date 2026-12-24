@@ -21,6 +21,7 @@ import {
   type JobRunDto,
   type PlatformJobDto,
 } from './types';
+import { SearchableSelect } from '@/app/components/searchable-select';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
 import userStyles from '@/app/components/users/users.module.css';
 import jobStyles from './jobs.module.css';
@@ -434,17 +435,18 @@ export function JobDetailView({
                 </label>
                 <label className={styles.field}>
                   Timezone
-                  <select
-                    className={styles.select}
+                  <SearchableSelect
+                    inputClassName={styles.select}
+                    placeholder="Search timezones, e.g. New York"
                     value={cronDraft.timezone}
-                    onChange={(e) => onCronDraftChange({ ...cronDraft, timezone: e.target.value })}
-                  >
-                    {timezoneOptions(cronDraft.timezone).map((zone) => (
-                      <option key={zone} value={zone}>
-                        {zone}
-                      </option>
-                    ))}
-                  </select>
+                    options={timezoneOptions(cronDraft.timezone).map((zone) => ({
+                      value: zone,
+                      // "America/New_York" is found by typing "new york"
+                      label: zone.replace(/_/g, ' '),
+                    }))}
+                    emptyText="No timezones match"
+                    onChange={(timezone) => onCronDraftChange({ ...cronDraft, timezone })}
+                  />
                 </label>
               </div>
               <p id="cron-help" className={`${styles.notice} ${jobStyles.cronHelp}`}>

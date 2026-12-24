@@ -7,7 +7,7 @@ import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
 import { useStepDeletion } from '@/lib/hooks/useStepDeletion';
 import { StepEditorModalContainer } from './StepEditorModalContainer';
-import { useAssignmentSubmissions } from '@/lib/hooks/useAssignmentSubmissions';
+import { useAssignmentGradingCounts } from '@/lib/hooks/useAssignmentGradingCounts';
 import { useAssignmentOverview } from '@/lib/hooks/useAssignmentOverview';
 import { useToday } from '@/lib/hooks/useToday';
 import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
@@ -37,9 +37,7 @@ function TeacherAssignmentPageContent() {
   } = useAssignmentSteps(assignmentId);
 
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
-  const courseId = params?.courseId ? Number(params.courseId) : assignment?.course?.id ?? 0;
-  const staffSubmissions = useAssignmentSubmissions(courseId, steps.map((s) => s.id));
-  const { needsGradingCount } = staffSubmissions;
+  const gradingCounts = useAssignmentGradingCounts(assignmentId);
 
   // The step editor: a new step (null) or a draft step being finished
   const [stepEditor, setStepEditor] = useState<{ isOpen: boolean; step: StepResponseDto | null }>({
@@ -47,11 +45,7 @@ function TeacherAssignmentPageContent() {
     step: null,
   });
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-  const overview = useAssignmentOverview(
-    assignmentId,
-    staffSubmissions.submissions,
-    staffSubmissions.authorIds
-  );
+  const overview = useAssignmentOverview(assignmentId, gradingCounts);
   const today = useToday();
   const attachments = useAssignmentAttachments(assignmentId);
   const instructionsEditing = useAssignmentInstructions(assignment, (saved) =>
@@ -100,7 +94,7 @@ function TeacherAssignmentPageContent() {
       instructionsEditing={instructionsEditing}
       overview={overview}
       graderHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
-      needsGradingCount={needsGradingCount}
+      needsGradingCount={gradingCounts?.needsGrading}
       gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
       progressOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
       onEditSettings={() => setIsSettingsModalOpen(true)}

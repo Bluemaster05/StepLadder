@@ -23,6 +23,7 @@ import {
   isAutogradeActive,
   useNow,
 } from '@/app/components/grading-status';
+import { AttemptPager } from '@/app/components/pager';
 import styles from './StepSubmission.module.css';
 import {
   CODE_UPLOAD_ACCEPT,
@@ -545,35 +546,7 @@ export function StepSubmissionArea({
             <p className={styles.heading}>
               {sortedAttempts.length === 1 ? 'Your attempt' : `Your attempts · ${sortedAttempts.length}`}
             </p>
-            {sortedAttempts.length > 1 && (
-              <div className={styles.pager} role="group" aria-label="Browse attempts">
-                <button
-                  type="button"
-                  className={styles.pagerButton}
-                  onClick={() => setAttemptPage(pageIndex - 1)}
-                  disabled={pageIndex === 0}
-                  aria-label="Newer attempt"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polyline points="15 18 9 12 15 6" />
-                  </svg>
-                </button>
-                <span className={styles.pagerLabel} aria-live="polite">
-                  {pageIndex + 1} of {sortedAttempts.length}
-                </span>
-                <button
-                  type="button"
-                  className={styles.pagerButton}
-                  onClick={() => setAttemptPage(pageIndex + 1)}
-                  disabled={pageIndex === sortedAttempts.length - 1}
-                  aria-label="Older attempt"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
-                </button>
-              </div>
-            )}
+            <AttemptPager index={pageIndex} count={sortedAttempts.length} onChange={setAttemptPage} />
           </div>
           {(() => {
             const attempt = sortedAttempts[pageIndex];
