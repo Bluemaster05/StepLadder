@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { createValidationPipe } from '../src/common/validation/validationExceptionFactory';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import cookieParser from 'cookie-parser';
@@ -112,13 +113,7 @@ describe('GraderConfigsController (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     app.setGlobalPrefix('api');
     await app.init();
 
@@ -568,12 +563,12 @@ describe('GraderConfigsController (e2e)', () => {
         config: { ...validConfig, name: 'Imported' },
       };
       const cases: [object, string][] = [
-        [{ ...file, format: 'something-else' }, 'format must be'],
-        [{ ...file, version: 2 }, 'version must be 1'],
-        [{ format: file.format, version: 1 }, 'config must be an object'],
+        [{ ...file, format: 'something-else' }, 'Format must be'],
+        [{ ...file, version: 2 }, 'Version must be 1'],
+        [{ format: file.format, version: 1 }, 'Config must be an object'],
         [
           { ...file, config: { ...file.config, sneaky: true } },
-          'property sneaky should not exist',
+          'Unexpected field',
         ],
         [
           { ...file, config: { ...file.config, studentDir: '../escape' } },
@@ -585,7 +580,7 @@ describe('GraderConfigsController (e2e)', () => {
         ],
         [
           { ...file, config: { ...file.config, image: 'ubuntu:latest' } },
-          'image must be one of',
+          'Image must be one of',
         ],
       ];
       for (const [body, message] of cases) {

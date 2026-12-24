@@ -160,7 +160,18 @@ export function useAdminLogsPage() {
         if (res.success) {
           setData((prev) =>
             prev && prev.key === filtersKey
-              ? { ...prev, requests: [...prev.requests, ...res.data.items], nextCursor: res.data.nextCursor }
+              ? {
+                  ...prev,
+                  requests: [...prev.requests, ...res.data.items],
+                  nextCursor: res.data.nextCursor,
+                  error: null,
+                }
+              : prev
+          );
+        } else {
+          setData((prev) =>
+            prev && prev.key === filtersKey
+              ? { ...prev, error: res.error?.message ?? 'Failed to load more requests.' }
               : prev
           );
         }
@@ -169,13 +180,28 @@ export function useAdminLogsPage() {
         if (res.success) {
           setData((prev) =>
             prev && prev.key === filtersKey
-              ? { ...prev, logs: [...prev.logs, ...res.data.items], nextCursor: res.data.nextCursor }
+              ? {
+                  ...prev,
+                  logs: [...prev.logs, ...res.data.items],
+                  nextCursor: res.data.nextCursor,
+                  error: null,
+                }
+              : prev
+          );
+        } else {
+          setData((prev) =>
+            prev && prev.key === filtersKey
+              ? { ...prev, error: res.error?.message ?? 'Failed to load more logs.' }
               : prev
           );
         }
       }
     } catch {
-      // Leave the button in place so it can be tried again
+      setData((prev) =>
+        prev && prev.key === filtersKey
+          ? { ...prev, error: 'Could not reach the server. Try again in a moment.' }
+          : prev
+      );
     } finally {
       setLoadingMore(false);
     }
@@ -305,11 +331,17 @@ export function useAdminLogsPage() {
     let cancelled = false;
     getLoggingSettings()
       .then((res) => {
-        if (cancelled || !res.success) return;
+        if (cancelled) return;
+        if (!res.success) {
+          setSettingsMessage(res.error?.message ?? 'Failed to load logging settings.');
+          return;
+        }
         setSettings(res.data);
         setSettingsDraft(toDraft(res.data));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setSettingsMessage('Could not reach the server. Try again in a moment.');
+      });
     return () => {
       cancelled = true;
     };

@@ -7,17 +7,19 @@ import { getApiErrorMessage } from './errorMessage';
  */
 export function apiFailure<T>(
   body: { message?: unknown; statusCode?: number } | undefined,
-  fallback: string
+  fallback: string,
+  fallbackStatusCode?: number
 ): ApiResponse<T> {
   const list = Array.isArray(body?.message)
-    ? body.message.filter((m): m is string => typeof m === 'string')
+    ? body.message.filter((m): m is string => typeof m === 'string' && m.trim() !== '')
     : [];
+  const code = body?.statusCode ?? fallbackStatusCode;
   return {
     success: false,
     data: null,
     error: {
       message: list.length > 0 ? list.join('\n') : getApiErrorMessage(body, fallback),
-      code: body?.statusCode?.toString() ?? '0',
+      code: code !== undefined ? String(code) : '0',
     },
   };
 }

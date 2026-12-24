@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import type { AssignmentFormState } from './types';
+import { MAX_ASSIGNMENT_TITLE_LENGTH, type AssignmentFormState } from './types';
 import styles from './CreateAssignmentModal.module.css';
 
 export interface CreateAssignmentModalProps {
@@ -108,6 +108,11 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
     }
   };
 
+  const trimmedLength = title.trim().length;
+  const displayLength = title.length;
+  const isOverLimit = trimmedLength > MAX_ASSIGNMENT_TITLE_LENGTH;
+  const isNearLimit = !isOverLimit && displayLength >= MAX_ASSIGNMENT_TITLE_LENGTH - 5;
+
   return (
     <div
       className={styles.backdrop}
@@ -145,22 +150,42 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
           </div>
         ) : (
           <form onSubmit={handleSubmit} className={styles.form}>
-            {/* Header row: Assignment Name with underline */}
-            <div className={styles.titleRow}>
-              <div className={styles.titleInputWrapper}>
-                <input
-                  id="modal-assignment-title"
-                  type="text"
-                  className={styles.titleInput}
-                  placeholder="Assignment Name"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  maxLength={50}
-                  autoFocus
-                  required
+            {/* Header row: Assignment Name with underline and live character count */}
+            <div className={styles.titleBlock}>
+              <div className={styles.titleRow}>
+                <div className={styles.titleInputWrapper}>
+                  <input
+                    id="modal-assignment-title"
+                    type="text"
+                    className={styles.titleInput}
+                    placeholder="Assignment Name"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    aria-describedby="modal-assignment-title-count"
+                    aria-invalid={isOverLimit || undefined}
+                    autoFocus
+                    required
+                  />
+                </div>
+                <div
+                  className={`${styles.titleLine} ${isOverLimit ? styles.titleLineError : ''}`}
                 />
               </div>
-              <div className={styles.titleLine} />
+              <div
+                id="modal-assignment-title-count"
+                className={`${styles.charCount} ${
+                  isOverLimit
+                    ? styles.charCountOver
+                    : isNearLimit
+                    ? styles.charCountNear
+                    : ''
+                }`}
+                aria-live="polite"
+              >
+                {isOverLimit
+                  ? `${trimmedLength} / ${MAX_ASSIGNMENT_TITLE_LENGTH} characters — must be ${MAX_ASSIGNMENT_TITLE_LENGTH} or fewer`
+                  : `${displayLength} / ${MAX_ASSIGNMENT_TITLE_LENGTH} characters`}
+              </div>
             </div>
 
             {/* Due Date Section */}
@@ -282,7 +307,11 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
             </div>
 
             {/* Error Message */}
-            {errorMessage && <div className={styles.errorMessage}>{errorMessage}</div>}
+            {errorMessage && (
+              <div className={styles.errorMessage} role="alert">
+                {errorMessage}
+              </div>
+            )}
 
             {/* Modal Actions */}
             <div className={styles.modalActions}>

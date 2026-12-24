@@ -125,6 +125,7 @@ export function AddLabSampleModal({ isOpen, onClose, form }: AddLabSampleModalPr
               <textarea
                 className={`${configStyles.textarea} ${configStyles.mono} ${styles.sampleTextarea}`}
                 value={form.textContent}
+                maxLength={200000}
                 onChange={(e) => form.onTextChange(e.target.value)}
                 spellCheck={false}
               />

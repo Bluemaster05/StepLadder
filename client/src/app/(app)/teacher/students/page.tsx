@@ -150,18 +150,22 @@ export default function TeacherStudentsOverviewPage() {
     setActionError(null);
     setBusyMembershipId(enrollment.membershipId);
     applyPeople((people) => withRole(people, enrollment.membershipId, nextRole));
-    let failed = false;
+    let errorMsg: string | null = null;
     try {
       const res = await updateMember(enrollment.membershipId, {
         role: nextRole === "ta" ? "TEACHING_ASSISTANT" : "STUDENT",
       });
-      failed = !res.success;
+      if (!res.success) {
+        errorMsg =
+          res.error?.message ??
+          `Could not change ${person.name}'s role in ${enrollment.courseTitle}.`;
+      }
     } catch {
-      failed = true;
+      errorMsg = `Could not change ${person.name}'s role in ${enrollment.courseTitle}. Try again.`;
     }
-    if (failed) {
+    if (errorMsg) {
       applyPeople((people) => withRole(people, enrollment.membershipId, enrollment.role));
-      setActionError(`Could not change ${person.name}'s role in ${enrollment.courseTitle}. Please try again.`);
+      setActionError(errorMsg);
     }
     setBusyMembershipId(null);
   }

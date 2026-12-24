@@ -123,6 +123,7 @@ export function SettingsView({
                       value={changeEmail.password}
                       onChange={(e) => changeEmail.setPassword(e.target.value)}
                       autoComplete="current-password"
+                      maxLength={128}
                       required
                     />
                   </label>

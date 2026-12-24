@@ -306,7 +306,16 @@ export class CoursesService {
       user: UserEntity,
       role: createCourseMember.role,
     });
-    await this.em.persist(membership).flush();
+    try {
+      await this.em.persist(membership).flush();
+    } catch (error) {
+      if (error instanceof UniqueConstraintViolationException) {
+        throw new ConflictException(
+          `User with id ${createCourseMember.userId} is already a member of course with id ${courseId}`,
+        );
+      }
+      throw error;
+    }
     return membership;
   }
 

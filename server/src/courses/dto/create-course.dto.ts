@@ -1,6 +1,8 @@
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
@@ -16,6 +18,10 @@ export class CreateCourseDto {
     example: 'Web Services',
     maxLength: 50,
   })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsNotEmpty()
   @MaxLength(50)
   @IsString()
   title!: string;
