@@ -255,6 +255,7 @@ describe('SubmissionsController (e2e)', () => {
       startedAt: null,
       finishedAt: null,
       gradingDurationMs: null,
+      queuePosition: 1,
     });
     expect(res.body.queuedAt).toEqual(expect.any(String));
     expect(res.body.serverTime).toEqual(expect.any(String));

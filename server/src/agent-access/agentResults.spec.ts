@@ -88,6 +88,7 @@ describe('summarizeRun', () => {
     status: GradingStatusEnum.GRADED,
     phase: null,
     queuedAt: '',
+    queuePosition: null,
     startedAt: null,
     finishedAt: null,
     durationMs: 10,

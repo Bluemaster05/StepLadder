@@ -32,6 +32,7 @@ import { isZipUpload } from '../common/uploads/zip-file.pipe';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { currentLogContext } from '../logging/logContext';
 import { stackOf } from '../logging/stackOf';
+import { queuePositions } from '../common/functions/queuePositions';
 import { Lab } from './entities/lab.entity';
 import { LabSample } from './entities/lab-sample.entity';
 import { LabRun } from './entities/lab-run.entity';
@@ -47,6 +48,7 @@ import {
   LabDto,
   LabRunDetailDto,
   LabRunsResponseDto,
+  LabRunSummaryDto,
   LabSampleDto,
   LabSummaryDto,
   RunLabDto,
@@ -463,7 +465,7 @@ export class LabsService {
       }
     }
     await this.em.flush();
-    return { items: runs.map(toLabRunSummary) };
+    return { items: await this.runSummaries(runs) };
   }
 
   /** The lab's runs, newest first, optionally for one sample. */
@@ -478,7 +480,7 @@ export class LabsService {
       { lab: lab.id, ...(sampleId !== undefined ? { sample: sampleId } : {}) },
       { orderBy: { queuedAt: 'desc', id: 'desc' }, limit: 100 },
     );
-    return { items: runs.map(toLabRunSummary) };
+    return { items: await this.runSummaries(runs) };
   }
 
   async runDetail(
@@ -495,7 +497,8 @@ export class LabsService {
     if (!run) {
       throw new NotFoundException(`Run with id ${runId} not found`);
     }
-    return toLabRunDetail(run);
+    const positions = await this.queuePositionsOf([run]);
+    return toLabRunDetail(run, positions.get(run.id) ?? null);
   }
 
   /**
@@ -661,8 +664,27 @@ export class LabsService {
     );
   }
 
+  private queuePositionsOf(runs: LabRun[]): Promise<Map<number, number>> {
+    return queuePositions(
+      this.em,
+      'lab_run',
+      runs
+        .filter((run) => run.status === GradingStatusEnum.QUEUED)
+        .map((run) => run.id),
+    );
+  }
+
+  private async runSummaries(runs: LabRun[]): Promise<LabRunSummaryDto[]> {
+    const positions = await this.queuePositionsOf(runs);
+    return runs.map((run) =>
+      toLabRunSummary(run, positions.get(run.id) ?? null),
+    );
+  }
+
   /** Each sample's newest run. */
-  private async latestRuns(labId: number): Promise<Map<number, LabRun>> {
+  private async latestRuns(
+    labId: number,
+  ): Promise<Map<number, LabRunSummaryDto>> {
     // The newest run of each sample, however many runs the lab holds
     const rows = await this.em.execute<{ id: number }[]>(
       'select distinct on (sample_id) id from lab_run where lab_id = ? order by sample_id, queued_at desc, id desc',
@@ -671,10 +693,14 @@ export class LabsService {
     const runs = rows.length
       ? await this.em.find(LabRun, { id: { $in: rows.map((row) => row.id) } })
       : [];
-    return new Map(runs.map((run) => [run.sample.id, run]));
+    const summaries = await this.runSummaries(runs);
+    return new Map(summaries.map((run) => [run.sampleId, run]));
   }
 
-  private toSampleDto(sample: LabSample, latest: LabRun | null): LabSampleDto {
+  private toSampleDto(
+    sample: LabSample,
+    latest: LabRunSummaryDto | null,
+  ): LabSampleDto {
     return {
       id: sample.id,
       name: sample.name,
@@ -682,7 +708,7 @@ export class LabsService {
       textContent: sample.textContent ?? null,
       originalName: sample.originalName ?? null,
       expectedScore: sample.expectedScore ?? null,
-      latestRun: latest ? toLabRunSummary(latest) : null,
+      latestRun: latest,
     };
   }
 

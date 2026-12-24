@@ -247,6 +247,7 @@ describe('GradingRunsService', () => {
         startedAt: '2026-09-30T12:00:02.000Z',
         finishedAt: '2026-09-30T12:00:07.000Z',
         queueWaitMs: 2000,
+        queuePosition: null,
         durationMs: 5000,
         finalScore: 8,
         exitCode: 0,
@@ -285,6 +286,18 @@ describe('GradingRunsService', () => {
         durationMs: null,
         finalScore: null,
       });
+    });
+
+    it('gives queued runs their place in the queue', async () => {
+      em.execute
+        .mockResolvedValueOnce([
+          makeRow({ id: 3, status: GradingStatusEnum.QUEUED }),
+          makeRow({ id: 2, status: GradingStatusEnum.RUNNING }),
+        ])
+        .mockResolvedValueOnce([{ key: 3, position: 4 }]);
+      const items = (await service.list(teacher, {})).items;
+      expect(executed(1).params).toEqual([3]);
+      expect(items.map((i) => i.queuePosition)).toEqual([4, null]);
     });
 
     it('measures a running run up to now', async () => {

@@ -3876,6 +3876,11 @@ export interface components {
             sizeBytes: number | null;
             /** Format: date-time */
             queuedAt: string;
+            /**
+             * @description Place in line among the image builds waiting: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */
@@ -4011,6 +4016,11 @@ export interface components {
             sizeBytes: number | null;
             /** Format: date-time */
             queuedAt: string;
+            /**
+             * @description Place in line among the image builds waiting: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */
@@ -4195,6 +4205,11 @@ export interface components {
              */
             queueWaitMs: number | null;
             /**
+             * @description Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
+            /**
              * @description Milliseconds the grader has been running. Still counting while RUNNING. Null until grading starts.
              * @example 25000
              */
@@ -4274,6 +4289,11 @@ export interface components {
             finishedAt: string | null;
             /** @description Time spent queued, or so far if still queued */
             queueWaitMs: number;
+            /**
+             * @description Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** @description Time spent grading, or so far if still running */
             durationMs: number | null;
             finalScore: number | null;
@@ -4462,6 +4482,11 @@ export interface components {
             finishedAt: string | null;
             /** @description Time spent queued, or so far if still queued */
             queueWaitMs: number;
+            /**
+             * @description Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** @description Time spent grading, or so far if still running */
             durationMs: number | null;
             finalScore: number | null;
@@ -5330,6 +5355,11 @@ export interface components {
             phase: components["schemas"]["GradingRunPhaseEnum"] | null;
             /** Format: date-time */
             queuedAt: string;
+            /**
+             * @description Place in the playground queue, across every lab: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */
@@ -5506,6 +5536,11 @@ export interface components {
             phase: components["schemas"]["GradingRunPhaseEnum"] | null;
             /** Format: date-time */
             queuedAt: string;
+            /**
+             * @description Place in the playground queue, across every lab: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */

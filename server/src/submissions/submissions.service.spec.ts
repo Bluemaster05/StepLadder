@@ -70,6 +70,7 @@ describe('SubmissionsService', () => {
   };
 
   let em: ReturnType<typeof createMockEntityManager> & {
+    execute: ReturnType<typeof vi.fn>;
     populate: ReturnType<typeof vi.fn>;
   };
   let queueAdd: ReturnType<typeof vi.fn>;
@@ -123,6 +124,7 @@ describe('SubmissionsService', () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
     em = Object.assign(createMockEntityManager(), {
+      execute: vi.fn().mockResolvedValue([]),
       populate: vi.fn((entity: unknown) => Promise.resolve(entity)),
     });
     // The service reloads the submission at the end; tests of create() stub that out
@@ -620,6 +622,7 @@ describe('SubmissionsService', () => {
         errorReason: null,
         sinceSubmissionMs: 60_000,
         queueWaitMs: 10_000,
+        queuePosition: null,
         gradingDurationMs: 15_000,
       });
     });
@@ -633,6 +636,7 @@ describe('SubmissionsService', () => {
           gradingQueuedAt: new Date('2026-01-01T00:00:30Z'),
         }),
       );
+      em.execute.mockResolvedValueOnce([{ key: 5, position: 3 }]);
 
       const status = await service.getGradingStatus(5, student);
 
@@ -640,6 +644,7 @@ describe('SubmissionsService', () => {
         isFinal: false,
         grade: null,
         queueWaitMs: 30_000,
+        queuePosition: 3,
         gradingDurationMs: null,
         startedAt: null,
       });

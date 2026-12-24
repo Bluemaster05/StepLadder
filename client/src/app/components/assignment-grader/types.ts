@@ -116,6 +116,7 @@ export function timelineFromSubmission(submission: SubmissionResponseDto): Gradi
     queuedAt: submission.gradingQueuedAt ?? null,
     startedAt: submission.gradingStartedAt ?? null,
     finishedAt: submission.gradingFinishedAt ?? null,
+    queuePosition: null,
   };
 }
 
