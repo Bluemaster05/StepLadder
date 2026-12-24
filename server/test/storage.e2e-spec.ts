@@ -181,6 +181,7 @@ describe('Storage (e2e)', () => {
     );
     const run = em.create(GradingRun, {
       submission,
+      step,
       runNumber: 1,
       trigger: GradingRunTriggerEnum.SUBMISSION,
       status: GradingStatusEnum.GRADED,

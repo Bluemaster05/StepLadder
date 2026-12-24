@@ -4,6 +4,7 @@ import { AdminJobsService } from './adminJobs.service';
 import { JobRunner } from './jobRunner.service';
 import { JOB_DEFINITIONS, JobDefinition } from './jobDefinition';
 import { PruneOldLogsJob } from './definitions/pruneOldLogs.job';
+import { PruneExpiredSessionsJob } from './definitions/pruneExpiredSessions.job';
 import { PruneGraderImagesJob } from './definitions/pruneGraderImages.job';
 import { PruneDanglingImagesJob } from './definitions/pruneDanglingImages.job';
 import { PruneDockerImageTarballsJob } from './definitions/pruneDockerImageTarballs.job';
@@ -17,6 +18,7 @@ import { SendGradingDigestJob } from '../notifications/jobs/sendGradingDigest.jo
 // Every platform job. A new job only needs adding here
 const JOBS = [
   PruneOldLogsJob,
+  PruneExpiredSessionsJob,
   PruneGraderImagesJob,
   PruneDanglingImagesJob,
   PruneDockerImageTarballsJob,

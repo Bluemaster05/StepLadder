@@ -264,6 +264,7 @@ describe('Grader setup images (e2e)', () => {
     );
     const run = em.create(GradingRun, {
       submission,
+      step,
       runNumber: 1,
       trigger: GradingRunTriggerEnum.SUBMISSION,
       status: GradingStatusEnum.ERROR,

@@ -13,6 +13,7 @@ export class RefreshToken {
   @PrimaryKey()
   id!: number;
 
+  @Index()
   @ManyToOne(() => User, { deleteRule: 'cascade' })
   user!: Rel<User>;
 

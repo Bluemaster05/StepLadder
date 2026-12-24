@@ -36,7 +36,10 @@ import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { GradingStatusEnum } from './enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
-import { createQueuedRun } from '../grading-runs/createQueuedRun';
+import {
+  createQueuedRun,
+  createQueuedRuns,
+} from '../grading-runs/createQueuedRun';
 import {
   asEntityManager,
   createMockEntityManager,
@@ -45,6 +48,7 @@ import { stub } from '../test-utils/stub';
 
 vi.mock('../grading-runs/createQueuedRun', () => ({
   createQueuedRun: vi.fn(),
+  createQueuedRuns: vi.fn(),
 }));
 
 // The entities here are plain objects, not managed by an EntityManager, so assign() just copies
@@ -75,6 +79,7 @@ describe('SubmissionsService', () => {
     populate: ReturnType<typeof vi.fn>;
   };
   let queueAdd: ReturnType<typeof vi.fn>;
+  let queueAddBulk: ReturnType<typeof vi.fn>;
   let stepsFindOne: ReturnType<typeof vi.fn>;
   let isStepUnlocked: ReturnType<typeof vi.fn>;
   let isCourseStaff: ReturnType<typeof vi.fn>;
@@ -133,6 +138,9 @@ describe('SubmissionsService', () => {
     run = Object.assign(new GradingRun(), { id: 99 });
     vi.mocked(createQueuedRun).mockResolvedValue(run);
     queueAdd = vi.fn().mockResolvedValue({ id: 'job-1' });
+    queueAddBulk = vi.fn((jobs: unknown[]) =>
+      Promise.resolve(jobs.map((_, i) => ({ id: `job-${i}` }))),
+    );
     stepsFindOne = vi.fn().mockResolvedValue(makeStep());
     isStepUnlocked = vi.fn().mockResolvedValue(true);
     isCourseStaff = vi.fn().mockResolvedValue(false);
@@ -158,7 +166,10 @@ describe('SubmissionsService', () => {
       }),
       stub<CoursesService>({}),
       stub<GradingQueueService>({
-        queue: stub<GradingQueueService['queue']>({ add: queueAdd }),
+        queue: stub<GradingQueueService['queue']>({
+          add: queueAdd,
+          addBulk: queueAddBulk,
+        }),
       }),
       stub<AssignmentsService>({
         findOne: assignmentsFindOne,
@@ -592,6 +603,126 @@ describe('SubmissionsService', () => {
         service.requeueSubmission(submission, admin),
       ).rejects.toThrow(`current status: ${status}`);
       expect(createQueuedRun).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('requeueSubmissions', () => {
+    const graded = (id: number, status = GradingStatusEnum.GRADED) =>
+      Object.assign(new Submission(), {
+        id,
+        content: `work-${id}.zip`,
+        status,
+        solution: { step: makeStep() },
+      });
+    const unavailable =
+      'Grading is currently unavailable. Please try again later.';
+
+    /** Which submissions the claiming update finds still graded or failed. */
+    const claims = (...ids: number[]) =>
+      em.execute.mockResolvedValueOnce(ids.map((id) => ({ id })));
+
+    beforeEach(() => {
+      vi.mocked(createQueuedRuns).mockImplementation((_em, submissions) =>
+        Promise.resolve(
+          submissions.map((s) =>
+            Object.assign(new GradingRun(), { id: s.id + 100 }),
+          ),
+        ),
+      );
+    });
+
+    it('queues them all at once and says why the others were skipped', async () => {
+      const noGrader = graded(4);
+      noGrader.solution.step.gradingFileName = undefined;
+      // 3 is graded when loaded, but someone else re-ran it before the claim
+      claims(1, 5);
+
+      await expect(
+        service.requeueSubmissions(
+          [
+            graded(1),
+            graded(2, GradingStatusEnum.RUNNING),
+            graded(3),
+            noGrader,
+            graded(5),
+          ],
+          admin,
+        ),
+      ).resolves.toEqual({
+        requeued: 2,
+        skipped: [
+          {
+            submissionId: 2,
+            reason: expect.stringContaining('current status: RUNNING'),
+          },
+          {
+            submissionId: 3,
+            reason: expect.stringContaining('by someone else'),
+          },
+          {
+            submissionId: 4,
+            reason: 'No grading file configured for step id 3',
+          },
+        ],
+      });
+      expect(queueAddBulk).toHaveBeenCalledTimes(1);
+      expect(queueAddBulk).toHaveBeenCalledWith([
+        {
+          name: 'grading',
+          data: expect.objectContaining({
+            submissionId: 1,
+            runId: 101,
+            content: 'work-1.zip',
+            instructorCodeName: 'grader.zip',
+          }),
+        },
+        {
+          name: 'grading',
+          data: expect.objectContaining({ submissionId: 5, runId: 105 }),
+        },
+      ]);
+    });
+
+    it('puts every submission back when the queue is down', async () => {
+      claims(1, 2);
+      queueAddBulk.mockRejectedValueOnce(new Error('down'));
+
+      await expect(
+        service.requeueSubmissions(
+          [graded(1), graded(2, GradingStatusEnum.ERROR)],
+          admin,
+        ),
+      ).resolves.toEqual({
+        requeued: 0,
+        skipped: [
+          { submissionId: 1, reason: unavailable },
+          { submissionId: 2, reason: unavailable },
+        ],
+      });
+      expect(em.nativeDelete).toHaveBeenCalledWith(GradingRun, {
+        id: { $in: [101, 102] },
+      });
+      for (const [id, status] of [
+        [1, GradingStatusEnum.GRADED],
+        [2, GradingStatusEnum.ERROR],
+      ]) {
+        expect(em.nativeUpdate).toHaveBeenCalledWith(
+          Submission,
+          { id },
+          expect.objectContaining({ status }),
+        );
+      }
+    });
+
+    it('does nothing when none can be re-run', async () => {
+      await expect(
+        service.requeueSubmissions(
+          [graded(1, GradingStatusEnum.QUEUED)],
+          admin,
+        ),
+      ).resolves.toMatchObject({ requeued: 0 });
+      expect(em.execute).not.toHaveBeenCalled();
+      expect(queueAddBulk).not.toHaveBeenCalled();
     });
   });
 

@@ -45,6 +45,7 @@ export class Submission {
   gradingFinishedAt?: Date | null;
 
   // Who manually graded or checked off the submission (null for autograded)
+  @Index()
   @ManyToOne(() => User, { nullable: true, deleteRule: 'set null' })
   gradedBy?: Rel<User> | null;
 
@@ -54,7 +55,13 @@ export class Submission {
   @Property({ onUpdate: () => new Date() })
   updatedAt?: Date = new Date();
 
-  @Index()
+  // Newest first with the grade, so the grader queue reads a solution's latest attempt from
+  // the index instead of the row, which holds the whole answer and feedback
+  @Index({
+    name: 'submission_solution_latest_index',
+    expression:
+      'create index "submission_solution_latest_index" on "submission" ("solution_id", "created_at" desc, "id" desc) include ("grade", "status")',
+  })
   @ManyToOne(() => Solution)
   solution!: Rel<Solution>;
 }

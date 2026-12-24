@@ -509,6 +509,7 @@ export class SeedBuilder {
 
     this.em.create(GradingRun, {
       submission,
+      step,
       runNumber: input.runNumber,
       trigger: input.trigger,
       requestedBy: input.requestedBy ?? null,
