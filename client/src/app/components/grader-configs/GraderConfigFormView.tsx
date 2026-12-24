@@ -96,7 +96,7 @@ export function GraderConfigFormView({
         {back}
         <div className={styles.callout} role="alert">
           <span className={styles.calloutTitle}>Only platform admins can change the app default.</span>
-          Go back to the config to duplicate it and make your own version.
+          Duplicate this config to create an editable copy.
         </div>
       </div>
     );
@@ -116,16 +116,15 @@ export function GraderConfigFormView({
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
         {mode === 'create' && (
-          <p className={styles.subtitle}>Starts from the app default. Change only what your grader needs.</p>
+          <p className={styles.subtitle}>Pre-filled from the app default.</p>
         )}
       </div>
 
       {isDefault && (
         <div className={`${styles.callout} ${styles.calloutWarning}`} role="note">
           <span className={styles.calloutTitle}>You are editing the app default.</span>
-          Every autograded step that doesn&apos;t choose its own config uses it, across all courses.
-          Changing its paths, command or limits can break professors&apos; graders the next time a
-          submission is graded. Prefer making a new config for new needs.
+          Changes affect every autograded step using the default config across all courses. Create a
+          separate config for custom requirements.
         </div>
       )}
 
@@ -190,7 +189,7 @@ export function GraderConfigFormView({
 
           <section className={styles.panel}>
             <h2 id="contract-title" className={styles.sectionTitle}>
-              What your grader receives
+              Workspace layout
             </h2>
             <ContractPreview draft={draft} />
           </section>

@@ -129,7 +129,7 @@ export function useAdminPerformancePage() {
     if (!endpoint || !limitsDraft) return;
     const next = draftToLimits(limitsDraft);
     if (!next) {
-      setLimitsMessage('Limits are whole numbers from 1 to 600000 milliseconds.');
+      setLimitsMessage('Thresholds must be whole numbers between 1 and 600000 ms.');
       return;
     }
     setSavingLimits(true);

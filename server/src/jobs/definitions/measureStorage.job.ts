@@ -14,7 +14,7 @@ export class MeasureStorageJob implements JobDefinition {
   readonly key = 'measure-storage';
   readonly name = 'Measure storage';
   readonly description =
-    'Adds up the files under the storage folder and the images in Docker for the Storage page.';
+    'Calculates disk and Docker storage usage for the Storage page.';
   readonly defaultEveryMinutes = 6 * 60;
 
   constructor(private readonly storage: StorageService) {}

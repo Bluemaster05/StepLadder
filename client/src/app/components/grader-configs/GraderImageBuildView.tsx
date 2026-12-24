@@ -19,8 +19,8 @@ const KIND_TITLES: Record<GraderImageBuildDto['kind'], string> = {
 };
 
 const KIND_DESCRIPTIONS: Record<GraderImageBuildDto['kind'], string> = {
-  SETUP: "Built from the config's setup command. Every step using the config shares it.",
-  GRADER: "Your grader zip, unpacked and built with the config's build command.",
+  SETUP: 'Shared across all steps using this config.',
+  GRADER: "Built from the step's grader archive and build command.",
 };
 
 function formatTime(iso: string | null): string {
@@ -71,7 +71,7 @@ export function GraderImageBuildView({ backHref, loading, loadError, build }: Gr
         <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
           <span className={styles.calloutTitle}>
             {build.retryable
-              ? 'The build hit a problem on the server. It will be tried again on the next submission.'
+              ? 'Server build error. The image will rebuild on the next submission.'
               : 'The build failed.'}
           </span>
           {build.error}

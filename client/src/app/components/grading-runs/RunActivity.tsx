@@ -92,15 +92,14 @@ export function RunActivity({ status, summary, bytes, fileUrl }: RunActivityProp
           />
           {summary.incomplete && (
             <p className={styles.notice}>
-              Some lists were cut short. The raw log may have more detail about the calls, but
-              file changes come from before/after snapshots and aren&apos;t in it.
+              Summary truncated; download the raw log for complete call details (file diffs are
+              snapshot-only).
             </p>
           )}
         </>
       )}
       <p className={styles.notice}>
-        When grader code loads student code they run as one process, so the log can&apos;t tell
-        which one did something.
+        Imported student code shares the grader process, so calls cannot be attributed separately.
       </p>
     </div>
   );

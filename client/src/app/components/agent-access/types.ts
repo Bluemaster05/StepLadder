@@ -33,7 +33,7 @@ export function agentSetups(mcpUrl: string): AgentSetup[] {
     {
       key: 'claude',
       title: 'Claude Code',
-      where: 'Run in a terminal, with the token in your environment:',
+      where: `Run in a terminal with ${TOKEN_ENV} set:`,
       code: `claude mcp add --transport http stepladder ${mcpUrl} --header "Authorization: Bearer $${TOKEN_ENV}"`,
     },
     {
@@ -74,7 +74,7 @@ export function agentSetups(mcpUrl: string): AgentSetup[] {
     {
       key: 'other',
       title: 'Any other MCP client',
-      where: 'An HTTP (Streamable HTTP) server with this header:',
+      where: 'Streamable HTTP endpoint with header:',
       code: `URL:    ${mcpUrl}\nHeader: Authorization: Bearer <your token>`,
     },
   ];

@@ -75,7 +75,7 @@ function dayClass(day: number): string {
 
 export default function WorkspacePreview() {
   return (
-    <div className={styles.frame} role="img" aria-label="Preview of a student's Stepladder workspace">
+    <div className={styles.frame} role="img" aria-label="Preview of a student's StepLadder workspace">
       <div className={styles.titlebar}>
         <span className={styles.dots}>
           <i />

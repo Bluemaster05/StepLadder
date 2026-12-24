@@ -139,7 +139,7 @@ export function ContentEditor({
                   </button>
                 </span>
               ) : (
-                <span className={styles.hint}>Upload a .html file, or paste the code.</span>
+                <span className={styles.hint}>Upload an .html file or paste raw HTML.</span>
               )}
             </div>
             <button
@@ -175,7 +175,7 @@ export function ContentEditor({
             </div>
             <HtmlViewer
               html={draft.html}
-              fallbackText="No HTML yet. Upload a .html file or edit the raw HTML to preview it."
+              fallbackText="No HTML to preview yet."
               minHeight="200px"
               maxHeight="360px"
             />

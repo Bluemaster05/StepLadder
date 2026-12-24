@@ -87,7 +87,7 @@ export function useAdminStoragePage() {
           setError(null);
           if (done) setNotice(done);
         } else {
-          setError(res.error?.message ?? 'That failed');
+          setError(res.error?.message ?? 'Action failed.');
         }
       } catch {
         setError(SERVER_UNREACHABLE_MESSAGE);
@@ -100,7 +100,7 @@ export function useAdminStoragePage() {
   );
 
   const onRefresh = useCallback(
-    () => act('refresh', refreshStorage, 'Measuring files and Docker again. This page updates when it finishes.'),
+    () => act('refresh', refreshStorage, 'Recalculating storage usage...'),
     [act]
   );
   const onPruneDangling = useCallback(
@@ -109,7 +109,7 @@ export function useAdminStoragePage() {
   );
   const onRemoveImage = useCallback(
     (imageId: string) =>
-      act(`image:${imageId}`, () => removeStorageImage(imageId), 'Removing the image. A run that needs it builds it again.'),
+      act(`image:${imageId}`, () => removeStorageImage(imageId), 'Removing image...'),
     [act]
   );
   const onPruneLabRuns = useCallback(

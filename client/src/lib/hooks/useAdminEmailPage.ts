@@ -92,8 +92,8 @@ export function useAdminEmailPage() {
       fillForm(res.data);
       setSavedMessage(
         res.data.host
-          ? 'Saved. The next email goes out with these settings.'
-          : 'Saved. With no server, emails are only written to the log.',
+          ? 'Settings saved.'
+          : 'Settings saved. Without a mail server, emails are logged only.',
       );
       // Times in the previews follow the time zone
       const templatesRes = await getEmailTemplates();

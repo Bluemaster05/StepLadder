@@ -138,7 +138,6 @@ export function AllStudentsView({
               <span>Teaching assistants</span>
             </div>
             <p className={panelStyles.statValue}>{loading ? dash : taPeople}</p>
-            <p className={panelStyles.statSub}>In at least one course</p>
           </div>
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
@@ -156,7 +155,6 @@ export function AllStudentsView({
             <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
               {loading ? dash : (pending ?? "—")}
             </p>
-            <p className={panelStyles.statSub}>Waiting to sign up</p>
           </div>
         </section>
 

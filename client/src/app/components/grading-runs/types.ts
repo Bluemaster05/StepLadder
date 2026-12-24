@@ -84,9 +84,9 @@ export const RUN_PHASE_LABELS: Record<GradingRunPhase, string> = {
 export const ACTIVITY_STATUS_LABELS: Record<ActivityStatus, string> = {
   NOT_REQUESTED: 'Not recorded',
   RECORDED: 'Recorded',
-  TRUNCATED: 'Recorded, but cut short at the size limit',
-  LOST: 'Lost: the container was stopped before the log could be saved',
-  FAILED: 'Could not be recorded',
+  TRUNCATED: 'Truncated at size limit',
+  LOST: 'Lost (container stopped before save)',
+  FAILED: 'Recording failed',
 };
 
 /** One activity entry as a line: detail, the result when it isn't "0", and ×N when repeated. */

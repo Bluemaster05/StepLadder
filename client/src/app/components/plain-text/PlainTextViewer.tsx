@@ -14,7 +14,7 @@ export interface PlainTextViewerProps {
 
 export const PlainTextViewer: React.FC<PlainTextViewerProps> = ({
   content,
-  fallbackText = 'No text content provided.',
+  fallbackText = 'No text provided.',
   title = 'Plain Text',
   className,
   showCopyButton = true,

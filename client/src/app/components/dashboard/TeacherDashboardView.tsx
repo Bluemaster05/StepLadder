@@ -67,8 +67,8 @@ function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-function reviewSentence(count: number | null): string {
-  if (count === null) return "Courses, deadlines, and grading queues";
+function reviewSentence(count: number | null): string | null {
+  if (count === null) return null;
   if (count === 0) return "All submissions reviewed";
   return `${plural(count, "submission")} waiting for review`;
 }
@@ -130,6 +130,7 @@ export function TeacherDashboardView({
           })
           .slice(0, LADDER_LIMIT);
 
+  const welcomeNote = reviewSentence(stats.needsGrading);
   const totalRuns = stats.runs ?? 0;
   const completedRuns = Math.max(0, totalRuns - stats.running - stats.failed);
   const runSegments =
@@ -155,7 +156,7 @@ export function TeacherDashboardView({
               })}
             </p>
             <h1 className={styles.welcomeTitle}>Teaching overview</h1>
-            <p className={styles.welcomeNote}>{reviewSentence(stats.needsGrading)}</p>
+            {welcomeNote && <p className={styles.welcomeNote}>{welcomeNote}</p>}
           </div>
           <div className={styles.headerActions}>
             <button
@@ -431,7 +432,7 @@ export function TeacherDashboardView({
 
       <div className={styles.rail}>
         {today ? (
-          <DashboardCalendar today={today} deadlines={deadlines} legend="Assignment submission deadline" />
+          <DashboardCalendar today={today} deadlines={deadlines} legend="Assignment due" />
         ) : (
           <div className={styles.railPlaceholder} />
         )}
@@ -449,9 +450,9 @@ export function TeacherDashboardView({
           </section>
         )}
 
-        <section className={styles.railCard} aria-label="Grade configs">
+        <section className={styles.railCard} aria-label="Grader configs">
           <div className={styles.cardHead}>
-            <h2 className={styles.railTitle}>Grade configs</h2>
+            <h2 className={styles.railTitle}>Grader configs</h2>
           </div>
           {configCount !== null && <p className={styles.railMeta}>{plural(configCount, "config")}</p>}
           {configs.map((config) => (
@@ -466,7 +467,7 @@ export function TeacherDashboardView({
             </Link>
           ))}
           <Link href={GRADE_CONFIGS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
-            Manage grade configs →
+            Manage grader configs →
           </Link>
         </section>
       </div>

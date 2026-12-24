@@ -39,7 +39,7 @@ export function useRequestLogDetail(id: number) {
   return {
     request: isCurrent ? loaded.request : null,
     loading: !invalid && !isCurrent,
-    error: invalid ? 'This request log link is not valid.' : isCurrent ? loaded.error : null,
+    error: invalid ? 'Invalid request log link.' : isCurrent ? loaded.error : null,
     backHref: ADMIN_LOGS_PATH,
     gradingRunHref: (runId: number) => `/teacher/grading-runs/${runId}`,
     allLogsHref: (requestId: string) => `${ADMIN_LOGS_PATH}?tab=logs&requestId=${encodeURIComponent(requestId)}`,

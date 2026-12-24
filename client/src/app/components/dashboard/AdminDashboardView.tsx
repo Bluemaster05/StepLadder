@@ -74,9 +74,9 @@ function formatCapped(value: CappedCount): string {
 function statusState(
   health: GradingHealthDto | null,
   summary: GradingRunsSummaryDto | null
-): { label: string; dotClass: string } {
+): { label: string; dotClass: string } | null {
   if (health && health.workersOnline === null) {
-    return { label: "Redis isn't running or can't be reached · autograding paused", dotClass: styles.statusDotError };
+    return { label: "Redis unreachable · autograding paused", dotClass: styles.statusDotError };
   }
   if (health && health.workersOnline === 0) {
     return { label: "No grading workers online · autograding paused", dotClass: styles.statusDotError };
@@ -90,7 +90,7 @@ function statusState(
   if (health || summary) {
     return { label: "Workers and grading queue operating normally", dotClass: styles.statusDotOk };
   }
-  return { label: "Users, grading workers, logs, and scheduled jobs", dotClass: "" };
+  return null;
 }
 
 function percent(part: number, whole: number): number {
@@ -142,10 +142,12 @@ export function AdminDashboardView({
               })}
             </p>
             <h1 className={styles.welcomeTitle}>Platform overview</h1>
-            <p className={styles.welcomeNote}>
-              {status.dotClass && <i className={`${styles.statusDot} ${status.dotClass}`} aria-hidden="true" />}
-              {status.label}
-            </p>
+            {status && (
+              <p className={styles.welcomeNote}>
+                {status.dotClass && <i className={`${styles.statusDot} ${status.dotClass}`} aria-hidden="true" />}
+                {status.label}
+              </p>
+            )}
           </div>
           <div className={styles.headerActions}>
             <Link href={USERS_HREF} className={styles.secondaryButton}>
@@ -163,11 +165,11 @@ export function AdminDashboardView({
               <span>Users</span>
             </div>
             <p className={styles.statValue}>{userCounts?.all ?? dash}</p>
-            <p className={styles.statSub}>
-              {userCounts
-                ? `${plural(userCounts.STUDENT, "student")} · ${plural(userCounts.TEACHER, "teacher")} · ${plural(userCounts.PLATFORM_ADMIN, "admin")}`
-                : "Accounts on the platform"}
-            </p>
+            {userCounts && (
+              <p className={styles.statSub}>
+                {`${plural(userCounts.STUDENT, "student")} · ${plural(userCounts.TEACHER, "teacher")} · ${plural(userCounts.PLATFORM_ADMIN, "admin")}`}
+              </p>
+            )}
           </div>
 
           <div className={styles.statCard}>
@@ -385,23 +387,23 @@ export function AdminDashboardView({
             <dd>{limits ? `${limits.graderCpuLimit} vCPU` : "—"}</dd>
             <dt>Playground shells</dt>
             <dd>{limits ? String(limits.maxSandboxSessions) : "—"}</dd>
-            <dt>Longest grading time</dt>
+            <dt>Max grading time</dt>
             <dd>{limits ? `${limits.maxGraderTimeoutSeconds}s` : "—"}</dd>
-            <dt>Most grader memory</dt>
+            <dt>Max grader memory</dt>
             <dd>{limits ? `${limits.maxGraderMemoryMb} MB` : "—"}</dd>
             <dt>Max upload size</dt>
             <dd>{limits ? `${limits.maxUploadMb} MB` : "—"}</dd>
-            <dt>Longest image build</dt>
+            <dt>Max image build time</dt>
             <dd>{limits ? `${limits.maxBuildSeconds}s` : "—"}</dd>
             <dt>Image build memory</dt>
             <dd>{limits ? `${limits.maxBuildMemoryMb} MB` : "—"}</dd>
-            <dt>Largest grader image</dt>
+            <dt>Max grader image size</dt>
             <dd>{limits ? `${limits.maxImageMb} MB` : "—"}</dd>
             <dt>Requests recorded</dt>
             <dd title={settings ? REQUEST_LOG_MODE_LABELS[settings.requestLogMode] : undefined}>
               {settings ? (settings.requestLogMode === "ALL" ? "Every request" : "Failed only") : "—"}
             </dd>
-            <dt>Logs kept for</dt>
+            <dt>Log retention</dt>
             <dd>{settings ? plural(settings.logRetentionDays, "day") : "—"}</dd>
           </dl>
           <Link href={CONFIGS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
@@ -425,7 +427,7 @@ export function AdminDashboardView({
             },
             { href: LOGS_HREF, title: "Logs", detail: "Requests, errors, and warnings" },
             { href: PERFORMANCE_HREF, title: "Performance", detail: "Response times and server load" },
-            { href: RUNS_HREF, title: "Grading runs", detail: "Every course's autograding" },
+            { href: RUNS_HREF, title: "Grading runs", detail: "Autograding across all courses" },
           ].map((link) => (
             <Link key={link.href} href={link.href} className={styles.configRow}>
               <span className={styles.rowMain}>

@@ -151,8 +151,7 @@ export function GraderConfigFields({
               placeholder={'e.g. Step build command: npm ci && npm run build\nUpload grader.zip with tests/ at the top level'}
             />
             <span className={styles.hint}>
-              For you: what steps using this config need, like their build command. Not used for
-              grading, and kept when you export the config.
+              Internal notes saved with the config (included in exports, not used during grading).
             </span>
           </label>
         </div>
@@ -216,12 +215,8 @@ export function GraderConfigFields({
       {activeTab === 'setup' && (
         <>
           <p className={`${styles.hint} ${styles.panelIntro}`}>
-            The setup command runs once and is saved into the grader&apos;s image, not on every
-            submission. It has internet access while it runs and stops at the first line that
-            fails.{' '}
-            {context === 'lab'
-              ? 'The build command below runs after it, with your grader zip in place.'
-              : 'Each step can add its own build command for its grader zip.'}
+            Runs once as root with internet access when building the setup image. Stops on the first
+            failing command.
           </p>
           <div className={styles.fieldGrid}>
             <label className={`${styles.field} ${styles.fieldWide}`}>
@@ -233,7 +228,7 @@ export function GraderConfigFields({
                 placeholder="e.g. apt-get update && apt-get install -y python3-pip"
                 spellCheck={false}
               />
-              <span className={styles.hint}>Runs as root when the image is built. Install runtimes and tools here.</span>
+              <span className={styles.hint}>Install runtimes and system packages here.</span>
             </label>
           </div>
           {setupExtra}
@@ -257,12 +252,10 @@ export function GraderConfigFields({
                   Allow Docker in grading runs
                 </label>
                 <span className={`${styles.hint} ${styles.checkboxHint}`}>
-                  Each run gets its own Docker daemon, so the grader can use <code>docker</code> and{' '}
-                  <code>docker compose</code> (for example to start a database). Docker is installed in the
-                  setup image. Runs take a few seconds longer to start, and the activity log can&apos;t be
-                  recorded.
+                  Provides an isolated Docker daemon per run (disables activity logging and adds
+                  startup time).
                   {limits && !limits.dockerEnabled && (
-                    <> This server no longer offers Docker in runs, so turn this off before saving.</>
+                    <> Disabled on this server — turn off before saving.</>
                   )}
                 </span>
               </div>
@@ -277,9 +270,8 @@ export function GraderConfigFields({
                     spellCheck={false}
                   />
                   <span className={styles.hint}>
-                    One per line, at most 5, by tag (e.g. <code>postgres:17</code>, not a digest). Loaded into each
-                    run&apos;s Docker before the grader starts, since runs can&apos;t pull images without network
-                    access.
+                    Up to 5 image tags (one per line, no digests). Pre-loaded into each run for
+                    offline use.
                   </span>
                 </label>
               )}
@@ -287,10 +279,10 @@ export function GraderConfigFields({
           )}
           {(draft.setupCommand.trim() || draft.allowDocker) && (
             <div className={`${styles.callout} ${styles.calloutInPanel}`} role="note">
-              Grading runs still use the network setting on the Environment tab.{' '}
+              Grading runs still follow the Environment network setting.{' '}
               {context === 'lab'
-                ? 'The image is built the first time you run; later runs reuse it until the setup or build command changes.'
-                : 'Saving builds the image in the background; submissions wait for it the first time.'}
+                ? 'The image builds on first run and is reused until setup or build commands change.'
+                : 'Image builds run in the background after saving.'}
             </div>
           )}
         </>
@@ -307,7 +299,7 @@ export function GraderConfigFields({
             <TextField label="Student folder" hint="Where the student's work is placed." value={draft.studentDir} onChange={set('studentDir')} />
             <TextField label="Input file" hint="JSON the app writes for your grader." value={draft.inputFilePath} onChange={set('inputFilePath')} />
             <TextField label="Output file" hint='JSON your grader writes: {"score", "feedbackHtml"}.' value={draft.outputFilePath} onChange={set('outputFilePath')} />
-            <TextField label="Report file (optional)" hint="A longer log your grader writes; saved on each run for you." value={draft.reportFilePath} onChange={set('reportFilePath')} placeholder="e.g. out/report.txt" />
+            <TextField label="Report file (optional)" hint="Optional report file saved with each run." value={draft.reportFilePath} onChange={set('reportFilePath')} placeholder="e.g. out/report.txt" />
             <TextField label="Text answer file" hint="File name for a text step's answer, in the student folder." value={draft.textAnswerFileName} onChange={set('textAnswerFileName')} />
           </div>
         </>
@@ -323,7 +315,7 @@ export function GraderConfigFields({
               checked={draft.unwrapSingleFolder}
               onChange={(e) => onChange({ unwrapSingleFolder: e.target.checked })}
             />
-            If a zip holds a single folder, unpack it from inside that folder
+            Strip single top-level folder when unpacking zips
           </label>
           <div className={`${styles.field} ${styles.fieldWide}`}>
             <label className={styles.checkboxOption}>
@@ -341,11 +333,8 @@ export function GraderConfigFields({
               </span>
             )}
             <span className={`${styles.hint} ${styles.checkboxHint}`}>
-              Records which programs the grader runs, network attempts, and files created,
-              changed or deleted,{' '}
-              {context === 'lab'
-                ? 'for every run in this lab.'
-                : "for every run of steps using this config. Students aren't told."}
+              Logs executed processes, network attempts, and file changes for each run (visible to
+              instructors only).
             </span>
             <div className={`${styles.field} ${styles.checkboxNested}`}>
               <label className={styles.checkboxOption}>

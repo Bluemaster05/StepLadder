@@ -111,7 +111,7 @@ export function CreateUserModal({ isOpen, onClose, form }: CreateUserModalProps)
               checked={form.sendSetupLink}
               onChange={(e) => form.setSendSetupLink(e.target.checked)}
             />
-            Email them a link to choose their own password
+            Send password setup link by email
           </label>
           {!form.sendSetupLink && (
             <label className={runStyles.field}>
@@ -147,9 +147,8 @@ export function CreateUserModal({ isOpen, onClose, form }: CreateUserModalProps)
           </label>
           <p className={modalStyles.modalSubtext}>
             {form.sendSetupLink
-              ? "They get an email with a link to choose a password. The link works for 7 days."
-              : "Share the password with the new user. They also get an email to verify their address."}{" "}
-            Teachers can then make courses; platform admins manage users, logs and platform settings.
+              ? "Sends a 7-day password setup link to the user."
+              : "Share the password with the user. A verification email will also be sent."}
           </p>
           {form.errorMessage && (
             <p className={`${modalStyles.modalSubtext} ${runStyles.errorText}`} role="alert">

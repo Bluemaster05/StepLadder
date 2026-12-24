@@ -49,10 +49,7 @@ export function RunDetailView({
   const frameStyle = useFrameThemeStyle();
   const active = isLabRunActive(run);
   const snapshot = run.configSnapshot;
-  const waitingText =
-    run.status === 'QUEUED' || run.phase !== 'RUN'
-      ? 'Output shows here as soon as the grader starts.'
-      : 'Nothing yet. Output shows here as the grader prints it.';
+  const waitingText = 'Waiting for output...';
   const missedExpected = expectedScore !== null && run.score !== null && run.score !== expectedScore;
 
   return (
@@ -70,7 +67,7 @@ export function RunDetailView({
 
       {run.timedOut && (
         <div className={`${runStyles.callout} ${runStyles.calloutWarning}`}>
-          The grader ran out of time and was stopped. Output up to that point is below.
+          Grader timed out. Partial output is shown below.
         </div>
       )}
 
@@ -134,7 +131,7 @@ export function RunDetailView({
               key: 'out',
               label: snapshot?.outputFilePath.split('/').pop() ?? 'out.json',
               content: run.rawOutput,
-              emptyText: 'The grader did not write its output file, or the run did not get that far.',
+              emptyText: 'No output file written.',
             },
             ...(run.report !== null || snapshot?.reportFilePath
               ? [
@@ -160,7 +157,7 @@ export function RunDetailView({
       {run.feedbackHtml && (
         <section className={runStyles.panel} aria-labelledby={`feedback-title-${run.id}`}>
           <h3 id={`feedback-title-${run.id}`} className={runStyles.sectionTitle}>
-            Feedback a student would see
+            Student feedback preview
           </h3>
           {/* Grader output is untrusted: an empty sandbox blocks scripts and isolates the origin */}
           <iframe

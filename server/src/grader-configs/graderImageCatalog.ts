@@ -12,7 +12,7 @@ export const GRADER_IMAGE_CATALOG = [
     name: 'Node.js 20 (legacy)',
     environment: 'Node.js 20 on Debian 11',
     description:
-      'The original grader image, kept so existing graders work unchanged. Node 20 and Debian 11 no longer get security updates; pick Node.js 24 for new JavaScript graders.',
+      'Legacy default image for existing graders. Use Node.js 24 for new JavaScript or TypeScript graders.',
     included: ['Node.js 20', 'npm', 'Python 3.9', 'git', 'curl', 'make', 'gcc'],
   },
   {
@@ -20,7 +20,7 @@ export const GRADER_IMAGE_CATALOG = [
     name: 'Node.js 24',
     environment: 'Node.js 24 LTS on Debian 13',
     description:
-      'JavaScript and TypeScript graders. Install packages like jest or tsx with a setup command.',
+      'JavaScript and TypeScript graders. Install test runners like Jest or tsx via a setup command.',
     included: [
       'Node.js 24',
       'npm',
@@ -37,7 +37,7 @@ export const GRADER_IMAGE_CATALOG = [
     name: 'Python 3.12',
     environment: 'Python 3.12 on Debian 13 (slim)',
     description:
-      'Python graders. Install pytest or other packages with a setup command.',
+      'Python graders. Install packages like pytest via a setup command.',
     included: ['Python 3.12', 'pip'],
   },
   {
@@ -45,7 +45,7 @@ export const GRADER_IMAGE_CATALOG = [
     name: 'Java 21',
     environment: 'Eclipse Temurin JDK 21 on Ubuntu 24.04',
     description:
-      'Java graders. Maven, Gradle and JUnit are not included; add them with a setup command.',
+      'Java graders. Install Maven, Gradle, or JUnit via a setup command.',
     included: ['JDK 21 (javac, java, jar)', 'Python 3.12', 'curl'],
   },
   {
@@ -53,7 +53,7 @@ export const GRADER_IMAGE_CATALOG = [
     name: '.NET 10',
     environment: '.NET 10 LTS SDK on Ubuntu 24.04',
     description:
-      'C# and F# graders. Restore NuGet packages in a setup or build command, since grading runs offline.',
+      'C# and F# graders. Restore NuGet packages in a setup or build command for offline runs.',
     included: ['.NET 10 SDK', 'PowerShell', 'Python 3.12', 'git', 'curl'],
   },
   {
@@ -68,7 +68,7 @@ export const GRADER_IMAGE_CATALOG = [
     name: 'Ubuntu (minimal)',
     environment: 'Ubuntu 24.04 LTS',
     description:
-      'A nearly empty image to build your own environment on. Install what you need with apt-get in a setup command.',
+      'Minimal base image for custom environments via apt-get setup commands.',
     included: [
       'Python 3.12',
       'bash',

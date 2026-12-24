@@ -318,12 +318,12 @@ export function useAdminLogsPage() {
     if (!settingsDraft) return;
     const days = Number(settingsDraft.logRetentionDays);
     if (!Number.isInteger(days) || days < 1 || days > 365) {
-      setSettingsMessage('Keep logs for a whole number of days, from 1 to 365.');
+      setSettingsMessage('Log retention must be a whole number from 1 to 365 days.');
       return;
     }
     const slowRequestMs = Number(settingsDraft.slowRequestMs);
     if (!Number.isInteger(slowRequestMs) || slowRequestMs < 50 || slowRequestMs > 60_000) {
-      setSettingsMessage('Slow requests can start anywhere from 50 to 60000 milliseconds.');
+      setSettingsMessage('Slow request threshold must be between 50 and 60000 ms.');
       return;
     }
     setSavingSettings(true);

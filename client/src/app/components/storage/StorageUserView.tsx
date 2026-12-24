@@ -134,7 +134,7 @@ export function StorageUserView({
               Docker images
             </h2>
             <p className={storageStyles.sectionNote}>
-              Images their configs, steps and labs use. One used by someone else too is listed for both.
+              Images used by configs, steps, and labs. Shared images appear for each user.
             </p>
             <ImagesTable
               images={storage.images}

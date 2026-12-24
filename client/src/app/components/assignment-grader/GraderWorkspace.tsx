@@ -86,7 +86,7 @@ export function GraderWorkspace({
   const emptyMessage = hasFilters
     ? 'No submissions match your filters.'
     : filterTab === 'needs-grading'
-      ? 'All caught up. Nothing needs grading.'
+      ? 'Nothing needs grading.'
       : 'No graded submissions yet.';
 
   return (

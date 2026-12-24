@@ -85,9 +85,9 @@ export function StepSubmissionsOverview({
       <div className={styles.stepSubmissionsArea}>
         <div className={styles.stepSubmissionsEmpty}>
           {step.status === 'Completed'
-            ? 'Completed without submission (manual checkoff or completion criteria).'
+            ? 'Completed without a submission.'
             : step.status === 'In progress'
-            ? 'In progress — no attempts have been submitted yet.'
+            ? 'In progress — no submissions yet.'
             : 'Not started.'}
         </div>
       </div>

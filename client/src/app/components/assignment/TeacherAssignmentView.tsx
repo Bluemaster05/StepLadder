@@ -142,7 +142,7 @@ export function TeacherAssignmentView({
 
         <AssignmentResources
           attachments={attachments}
-          subtitle="Files and links for the whole assignment, such as handouts, images, starter files and reference pages. Students and TAs can open them."
+          subtitle="Visible to students and TAs."
           manage={{
             accept: attachmentAccept,
             onUpload: onUploadAttachments,
@@ -151,10 +151,7 @@ export function TeacherAssignmentView({
           }}
         />
 
-        <StepsSectionHeader
-          subtitle="Manage instructions, review submissions, and grade each step"
-          onAddStep={onOpenCreateStep}
-        />
+        <StepsSectionHeader onAddStep={onOpenCreateStep} />
 
         <div className={styles.stepsList}>
           {loading ? (

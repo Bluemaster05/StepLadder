@@ -13,7 +13,7 @@ export class PruneDanglingImagesJob implements JobDefinition {
   readonly key = 'prune-dangling-images';
   readonly name = 'Remove dangling images';
   readonly description =
-    'Removes untagged images left behind when an image is rebuilt, and Docker build cache nothing uses. The worker does the removing.';
+    'Prunes untagged Docker images and unused build cache on the grading worker.';
   readonly defaultEveryMinutes = 24 * 60;
 
   constructor(private readonly queue: GraderImageQueueService) {}

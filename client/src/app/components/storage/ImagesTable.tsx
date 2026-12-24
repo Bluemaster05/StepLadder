@@ -71,7 +71,7 @@ export function ImagesTable({
             <thead>
               <tr>
                 <th scope="col">Image</th>
-                <th scope="col">What it&apos;s for</th>
+                <th scope="col">Used by</th>
                 <th scope="col" className={storageStyles.numeric}>
                   Frees
                 </th>
@@ -108,7 +108,7 @@ export function ImagesTable({
                       )}
                     </div>
                   </td>
-                  <td data-label="What it's for">
+                  <td data-label="Used by">
                     <span className={storageStyles.purpose}>{image.purpose}</span>
                     <UsedBy usages={image.usedBy} usageHref={usageHref} />
                   </td>
@@ -148,7 +148,7 @@ export function ImagesTable({
                               onRemove(image.id);
                             }}
                           >
-                            Remove it
+                            Confirm
                           </button>
                           <button type="button" className={styles.button} onClick={() => setConfirmId(null)}>
                             Cancel

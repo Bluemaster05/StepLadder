@@ -103,7 +103,7 @@ export function StudentDashboardView({
                 : assignments.length > 0
                   ? `${plural(courses.length, "course")} · ${plural(assignments.length, "open assignment")}`
                   : courses.length > 0
-                    ? `${plural(courses.length, "course")} · All assignments caught up`
+                    ? `${plural(courses.length, "course")} · All caught up`
                     : "No courses enrolled yet"}
             </p>
           </div>
