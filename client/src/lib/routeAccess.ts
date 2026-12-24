@@ -42,7 +42,7 @@ export function dashboardPathFor(roles: readonly string[]): string {
 }
 
 /** Sections any signed-in user can open; these pages work out the role themselves. */
-const SHARED_PREFIXES = ['/dashboard', '/courses', '/assignments', '/settings'];
+const SHARED_PREFIXES = ['/dashboard', '/courses', '/assignments', '/settings', '/feedback'];
 
 function isUnder(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
