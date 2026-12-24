@@ -9,6 +9,7 @@ import {
   type GradingRunListItemDto,
   type GradingRunsSummaryDto,
 } from '@/lib/api/grading-runs.api';
+import { SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
 import {
   toFilterQuery,
   toScopeQuery,
@@ -105,14 +106,14 @@ export function useGradingRuns(filters: GradingRunsFilters) {
         if (!cancelled) {
           setData((prev) =>
             prev
-              ? { ...prev, error: 'Could not reach the server. Retrying...' }
+              ? { ...prev, error: SERVER_UNREACHABLE_RETRYING_MESSAGE }
               : {
                   key: filtersKey,
                   health: null,
                   summary: null,
                   runs: [],
                   nextCursor: null,
-                  error: 'Could not reach the server. Retrying...',
+                  error: SERVER_UNREACHABLE_RETRYING_MESSAGE,
                   lastUpdatedAt: Date.now(),
                 }
           );
