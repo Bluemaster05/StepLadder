@@ -127,14 +127,16 @@ export class LabStepOptionDto {
 export class LabStepAssignmentOptionDto {
   @ApiProperty() id!: number;
   @ApiProperty() title!: string;
-  @ApiProperty({ type: [LabStepOptionDto] }) steps!: LabStepOptionDto[];
 }
 
 export class LabStepCourseOptionDto {
   @ApiProperty() id!: number;
   @ApiProperty() title!: string;
-  @ApiProperty({ type: [LabStepAssignmentOptionDto] })
-  assignments!: LabStepAssignmentOptionDto[];
+}
+
+export class LabStepSuggestionDto {
+  @ApiProperty() courseId!: number;
+  @ApiProperty() assignmentId!: number;
 }
 
 export class LabStepTargetsDto {
@@ -142,9 +144,15 @@ export class LabStepTargetsDto {
   configs!: LabStepConfigOptionDto[];
   @ApiProperty({
     type: [LabStepCourseOptionDto],
-    description: 'Courses you teach',
+    description: 'Courses you teach, without archived ones',
   })
   courses!: LabStepCourseOptionDto[];
+  @ApiProperty({
+    type: LabStepSuggestionDto,
+    nullable: true,
+    description: 'The first assignment that has steps, to start from',
+  })
+  suggested!: LabStepSuggestionDto | null;
 }
 
 export class SavedLabToStepDto {

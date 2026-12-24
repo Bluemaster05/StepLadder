@@ -16,6 +16,12 @@ import { CourseRoles } from '../auth/course-roles.decorator';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
+import {
+  CourseIdQueryDto,
+  MyProgressDto,
+  MyProgressQueryDto,
+  StudentCourseProgressDto,
+} from './dto/progress-summary.dto';
 import { AssignmentQueryDto } from './dto/query-assignment.dto';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { AssignmentResponseDto } from './dto/assignment-response.dto';
@@ -82,6 +88,39 @@ export class AssignmentsController {
   })
   findAll(@CurrentUser() user: JwtPayload, @Query() query: AssignmentQueryDto) {
     return this.assignmentsService.findAll(user, query.courseId);
+  }
+
+  @Get('progress')
+  @ApiOperation({
+    summary:
+      'Your progress on each published assignment in the courses you take as a student',
+  })
+  @ApiResponse({ status: 200, type: MyProgressDto })
+  myProgress(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: MyProgressQueryDto,
+  ): Promise<MyProgressDto> {
+    return this.assignmentsService.getMyProgress(user, query.courseId);
+  }
+
+  @Get('students/:studentId/progress')
+  @ApiOperation({
+    summary: "One student's progress on every assignment of a course",
+  })
+  @ApiParam({ name: 'studentId', type: Number })
+  @ApiResponse({ status: 200, type: StudentCourseProgressDto })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  studentCourseProgress(
+    @Param('studentId', ParseIntPipe) studentId: number,
+    @Query() query: CourseIdQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<StudentCourseProgressDto> {
+    return this.assignmentsService.getStudentCourseProgress(
+      query.courseId,
+      studentId,
+      user,
+    );
   }
 
   @Get(':id')

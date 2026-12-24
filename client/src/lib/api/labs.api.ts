@@ -15,6 +15,7 @@ type SavedLabConfigDto = components['schemas']['SavedLabConfigDto'];
 type LabStepTargetsDto = components['schemas']['LabStepTargetsDto'];
 type LabStepConfigOptionDto = components['schemas']['LabStepConfigOptionDto'];
 type LabStepCourseOptionDto = components['schemas']['LabStepCourseOptionDto'];
+type LabStepAssignmentOptionDto = components['schemas']['LabStepAssignmentOptionDto'];
 type LabStepOptionDto = components['schemas']['LabStepOptionDto'];
 type SaveLabToStepDto = components['schemas']['SaveLabToStepDto'];
 type SavedLabToStepDto = components['schemas']['SavedLabToStepDto'];
@@ -50,6 +51,7 @@ export type {
   LabStepTargetsDto,
   LabStepConfigOptionDto,
   LabStepCourseOptionDto,
+  LabStepAssignmentOptionDto,
   LabStepOptionDto,
   SaveLabToStepDto,
   SavedLabToStepDto,
@@ -215,7 +217,25 @@ export async function saveLabAsConfig(
   return { success: true, data, error: null };
 }
 
-/** The configs and steps (in courses you teach) a lab can be saved to. */
+/** The assignments of a course you teach, for saving a lab to one of their steps. */
+export async function getLabTargetAssignments(courseId: number): Promise<ApiResponse<LabStepAssignmentOptionDto[]>> {
+  const { data, error } = await client.GET('/api/labs/step-targets/courses/{courseId}', {
+    params: { path: { courseId } },
+  });
+  if (error || !data) return apiFailure(error, "Could not load the course's assignments");
+  return { success: true, data, error: null };
+}
+
+/** The steps of an assignment a lab can be saved to. */
+export async function getLabTargetSteps(assignmentId: number): Promise<ApiResponse<LabStepOptionDto[]>> {
+  const { data, error } = await client.GET('/api/labs/step-targets/assignments/{assignmentId}', {
+    params: { path: { assignmentId } },
+  });
+  if (error || !data) return apiFailure(error, "Could not load the assignment's steps");
+  return { success: true, data, error: null };
+}
+
+/** The configs and the courses you teach that a lab can be saved to. */
 export async function getLabStepTargets(id: number): Promise<ApiResponse<LabStepTargetsDto>> {
   const { data, error } = await client.GET('/api/labs/{id}/step-targets', { params: { path: { id } } });
   if (error || !data) return apiFailure(error, 'Could not load your steps and configs');

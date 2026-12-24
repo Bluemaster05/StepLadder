@@ -7,6 +7,7 @@ type GradingRunListItemDto = components['schemas']['GradingRunListItemDto'];
 type GradingRunListResponseDto = components['schemas']['GradingRunListResponseDto'];
 type GradingRunDetailDto = components['schemas']['GradingRunDetailDto'];
 type GradingRunsSummaryDto = components['schemas']['GradingRunsSummaryDto'];
+type GradingRunGroupDto = components['schemas']['GradingRunGroupDto'];
 type GradingHealthDto = components['schemas']['GradingHealthDto'];
 type RerunLatestResponseDto = components['schemas']['RerunLatestResponseDto'];
 type GradingRunTrigger = components['schemas']['GradingRunTriggerEnum'];
@@ -24,6 +25,9 @@ type GradingRunsListQuery = NonNullable<
 type GradingRunsFilterQuery = NonNullable<
   operations['GradingRunsController_summary']['parameters']['query']
 >;
+type GradingRunGroupsQuery = NonNullable<
+  operations['GradingRunsController_groups']['parameters']['query']
+>;
 type GradingRunsScopeQuery = NonNullable<
   operations['GradingRunsController_health']['parameters']['query']
 >;
@@ -33,6 +37,7 @@ export type {
   GradingRunListResponseDto,
   GradingRunDetailDto,
   GradingRunsSummaryDto,
+  GradingRunGroupDto,
   GradingHealthDto,
   RerunLatestResponseDto,
   GradingRunTrigger,
@@ -75,6 +80,15 @@ export async function getGradingRunsSummary(
 ): Promise<ApiResponse<GradingRunsSummaryDto>> {
   const { data, error } = await client.GET('/api/grading-runs/summary', { params: { query } });
   if (error || !data) return failure(error, 'Failed to load the grading summary');
+  return { success: true, data, error: null };
+}
+
+/** How grading stands per assignment or step, most recently graded first. */
+export async function listGradingRunGroups(
+  query: GradingRunGroupsQuery
+): Promise<ApiResponse<GradingRunGroupDto[]>> {
+  const { data, error } = await client.GET('/api/grading-runs/groups', { params: { query } });
+  if (error || !data) return failure(error, 'Failed to load grading runs');
   return { success: true, data, error: null };
 }
 

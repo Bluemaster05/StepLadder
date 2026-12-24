@@ -2,6 +2,7 @@ import { Collection, type Opt, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
+  Index,
   ManyToOne,
   OneToMany,
   PrimaryKey,
@@ -113,6 +114,7 @@ export class Step {
   })
   graderConfig?: Rel<GraderConfig> | null;
 
+  @Index()
   @ManyToOne(() => Assignment)
   assignment!: Rel<Assignment>;
 

@@ -122,21 +122,8 @@ describe('UsersController (e2e)', () => {
       });
   });
 
-  it('should allow teachers to get all users (GET /api/users)', async () => {
-    await teacherAgent
-      .get('/api/users')
-      .expect(200)
-      .expect((res) => {
-        expect(Array.isArray(res.body)).toBe(true);
-        const user = res.body.find((u) => u.email === email);
-        expect(user).toBeDefined();
-        expect(user).toEqual(
-          expect.objectContaining({
-            email,
-            roles: ['STUDENT'],
-          }),
-        );
-      });
+  it('should not allow teachers to get all users (GET /api/users)', async () => {
+    await teacherAgent.get('/api/users').expect(403);
   });
 
   it('should not allow teachers to delete users (DELETE /api/users/:id)', async () => {

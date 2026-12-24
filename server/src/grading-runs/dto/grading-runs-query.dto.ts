@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -102,6 +102,28 @@ export class GradingRunsFilterQueryDto extends GradingRunsScopeQueryDto {
   @MaxLength(100)
   @IsOptional()
   student?: string;
+}
+
+export enum GradingRunGroupByEnum {
+  ASSIGNMENT = 'assignment',
+  STEP = 'step',
+}
+
+export class GradingRunGroupsQueryDto extends GradingRunsScopeQueryDto {
+  @ApiProperty({
+    enum: GradingRunGroupByEnum,
+    enumName: 'GradingRunGroupByEnum',
+  })
+  @IsEnum(GradingRunGroupByEnum)
+  by!: GradingRunGroupByEnum;
+
+  @ApiPropertyOptional({ description: 'Groups returned (1-100, default 20)' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  @IsOptional()
+  limit?: number;
 }
 
 export class GradingRunsListQueryDto extends GradingRunsFilterQueryDto {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { Pager, scrollToStart } from "@/app/components/pager";
 import runStyles from "@/app/components/grading-runs/grading-runs.module.css";
 import userStyles from "@/app/components/users/users.module.css";
 import {
@@ -26,8 +27,8 @@ export interface AdminUserFeedbackViewProps {
   /** 1-based */
   page: number;
   totalPages: number;
-  onPreviousPage: () => void;
-  onNextPage: () => void;
+  pageSize: number;
+  onPageChange: (page: number) => void;
 }
 
 const FILTERS: { filter: FeedbackTypeFilter; label: string }[] = [
@@ -45,15 +46,10 @@ export function AdminUserFeedbackView({
   onTypeFilterChange,
   page,
   totalPages,
-  onPreviousPage,
-  onNextPage,
+  pageSize,
+  onPageChange,
 }: AdminUserFeedbackViewProps) {
-  // Changing page from the pager at the bottom starts the reader at the top of the list
   const topRef = useRef<HTMLDivElement>(null);
-  function goToPage(change: () => void) {
-    change();
-    topRef.current?.closest("main")?.scrollTo({ top: 0 });
-  }
 
   return (
     <div className={runStyles.container} ref={topRef}>
@@ -118,28 +114,19 @@ export function AdminUserFeedbackView({
       )}
 
       {/* Stays in place while the next page loads */}
-      {totalPages > 1 && (
-        <nav className={userStyles.pager} aria-label="Feedback pages">
-          <button
-            type="button"
-            className={runStyles.button}
-            onClick={() => goToPage(onPreviousPage)}
-            disabled={loading || page <= 1}
-          >
-            Previous
-          </button>
-          <span className={userStyles.pagerStatus}>
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            className={runStyles.button}
-            onClick={() => goToPage(onNextPage)}
-            disabled={loading || page >= totalPages}
-          >
-            Next
-          </button>
-        </nav>
+      {counts && (
+        <Pager
+          page={page}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          total={counts[typeFilter]}
+          onPageChange={(next) => {
+            onPageChange(next);
+            scrollToStart(topRef.current);
+          }}
+          disabled={loading}
+          label="Feedback pages"
+        />
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import {
   GraderImageBuildStatusEnum,
   GraderImageKindEnum,
 } from '../enums/graderImageBuild.enum';
+import { PageInfoDto } from '../../common/dto/page.dto';
 import { GraderConfigUsageStepDto } from '../../grader-configs/dto/grader-config.dto';
 
 export class GraderImageBuildSummaryDto {
@@ -67,7 +68,7 @@ export class GraderConfigStepBuildDto extends GraderConfigUsageStepDto {
   build!: GraderImageBuildSummaryDto | null;
 }
 
-export class GraderConfigBuildsDto {
+export class GraderConfigBuildsDto extends PageInfoDto {
   @ApiProperty({
     description:
       'The config has a setup command, or a step using it has a build command, so runs use built images',
@@ -81,8 +82,16 @@ export class GraderConfigBuildsDto {
   })
   setupImage!: GraderImageBuildSummaryDto | null;
 
-  @ApiProperty({ type: [GraderConfigStepBuildDto] })
+  @ApiProperty({
+    type: [GraderConfigStepBuildDto],
+    description: 'One page of the steps whose runs use a built image',
+  })
   steps!: GraderConfigStepBuildDto[];
+
+  @ApiProperty({
+    description: 'An image is still queued or building, on any page',
+  })
+  unfinished!: boolean;
 }
 
 export class StepGraderBuildDto {

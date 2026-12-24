@@ -265,24 +265,17 @@ export function GradingRunsView({
             <>
               <label className={styles.field}>
                 Course
-                <select
-                  className={styles.select}
-                  value={filters.courseId ?? ''}
-                  onChange={(e) =>
-                    set({
-                      courseId: e.target.value ? Number(e.target.value) : null,
-                      assignmentId: null,
-                      stepId: null,
-                    })
+                <SearchableSelect
+                  inputClassName={styles.select}
+                  placeholder="Search courses"
+                  value={filters.courseId === null ? '' : String(filters.courseId)}
+                  allOption={{ value: '', label: 'All courses' }}
+                  options={filterOptions.courses.map((o) => ({ value: String(o.id), label: o.label }))}
+                  emptyText="No courses match"
+                  onChange={(next) =>
+                    set({ courseId: next ? Number(next) : null, assignmentId: null, stepId: null })
                   }
-                >
-                  <option value="">All courses</option>
-                  {filterOptions.courses.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               <label className={styles.field}>
                 Assignment

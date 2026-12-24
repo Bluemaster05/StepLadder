@@ -27,6 +27,7 @@ import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
 import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { UserNameDto } from './dto/user-name.dto';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
+import { containing } from '../common/functions/containing';
 import { claimCourseInvites } from '../courses/claimCourseInvites';
 import { CourseInvite } from '../courses/entities/course-invite.entity';
 import { AccountEmailsService } from '../auth/account-emails.service';
@@ -56,11 +57,6 @@ export interface NewUserOptions {
 interface RoleChangeCounts {
   courseMemberships: () => Promise<number>;
   taughtCourses: () => Promise<number>;
-}
-
-// For $ilike: match the text literally, anywhere
-function containing(text: string): string {
-  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
 @Injectable()

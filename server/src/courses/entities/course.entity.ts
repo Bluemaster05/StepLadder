@@ -2,6 +2,7 @@ import { Collection, OptionalProps, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
+  Index,
   ManyToOne,
   OneToMany,
   PrimaryKey,
@@ -47,6 +48,7 @@ export class Course {
   @OneToMany(() => CourseMembership, (membership) => membership.course)
   memberships = new Collection<CourseMembership>(this);
 
+  @Index()
   @ManyToOne(() => User)
   teacher!: Rel<User>;
 }

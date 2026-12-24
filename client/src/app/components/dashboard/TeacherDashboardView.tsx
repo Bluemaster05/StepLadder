@@ -1,3 +1,5 @@
+"use client";
+
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRightIcon } from "../header/icons";
@@ -15,6 +17,8 @@ import {
   type TeacherCourse,
   type TeacherDashboardStats,
 } from "./types";
+import { ShowMore } from "@/app/components/pager";
+import { useShownCourses } from "./useShownCourses";
 import styles from "./DashboardPanels.module.css";
 
 const LADDER_LIMIT = 4;
@@ -103,6 +107,7 @@ export function TeacherDashboardView({
   onAddCourse,
   createCourseModal,
 }: TeacherDashboardViewProps) {
+  const { shownCourses, toggle } = useShownCourses(courses);
   void _userName;
   const todayStart = today ? startOfDay(today) : null;
 
@@ -227,32 +232,35 @@ export function TeacherDashboardView({
           {courses.length === 0 ? (
             <p className={styles.emptyCard}>{loading ? "Loading courses…" : "No courses yet"}</p>
           ) : (
-            <div className={styles.courses}>
-              {courses.map((course) => (
-                <Link key={course.id} href={`/teacher/courses/${course.id}`} className={styles.courseCard}>
-                  <span className={styles.courseTop}>
-                    <svg
-                      className={styles.courseIcon}
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      {courseIconFor(course.id)}
-                    </svg>
-                    <span className={styles.courseLabel}>{course.label}</span>
-                    <span className={styles.courseArrow}>
-                      <ArrowUpRightIcon size={14} />
+            <>
+              <div className={styles.courses}>
+                {shownCourses.map((course) => (
+                  <Link key={course.id} href={`/teacher/courses/${course.id}`} className={styles.courseCard}>
+                    <span className={styles.courseTop}>
+                      <svg
+                        className={styles.courseIcon}
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        {courseIconFor(course.id)}
+                      </svg>
+                      <span className={styles.courseLabel}>{course.label}</span>
+                      <span className={styles.courseArrow}>
+                        <ArrowUpRightIcon size={14} />
+                      </span>
                     </span>
-                  </span>
-                  <span className={styles.courseTitle}>{course.title}</span>
-                  <span className={styles.courseTerm}>
-                    {course.studentCount === null ? "" : `${plural(course.studentCount, "student")} · `}
-                    {plural(course.activeAssignments, "active assignment")}
-                  </span>
-                </Link>
-              ))}
-            </div>
+                    <span className={styles.courseTitle}>{course.title}</span>
+                    <span className={styles.courseTerm}>
+                      {course.studentCount === null ? "" : `${plural(course.studentCount, "student")} · `}
+                      {plural(course.activeAssignments, "active assignment")}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+              {toggle && <ShowMore onClick={toggle.onClick}>{toggle.label}</ShowMore>}
+            </>
           )}
         </section>
 

@@ -305,6 +305,9 @@ export default function TeacherLabPage() {
           loading={agent.loading}
           error={agent.error}
           agentsHref={agentAccessHref(labId)}
+          hasOlder={agent.hasOlder}
+          loadingOlder={agent.loadingOlder}
+          onLoadOlder={agent.onLoadOlder}
         />
       }
       snackbar={

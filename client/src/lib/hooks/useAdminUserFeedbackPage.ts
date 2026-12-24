@@ -63,10 +63,6 @@ export function useAdminUserFeedbackPage() {
     setPage(1);
   }, []);
 
-  const totalPages = data?.totalPages ?? 1;
-  const onPreviousPage = useCallback(() => setPage((p) => Math.max(1, p - 1)), []);
-  const onNextPage = useCallback(() => setPage((p) => Math.min(totalPages, p + 1)), [totalPages]);
-
   const current = data?.key === key ? data : null;
 
   return {
@@ -77,8 +73,8 @@ export function useAdminUserFeedbackPage() {
     typeFilter,
     onTypeFilterChange,
     page,
-    totalPages,
-    onPreviousPage,
-    onNextPage,
+    totalPages: data?.totalPages ?? 1,
+    pageSize: PAGE_SIZE,
+    onPageChange: setPage,
   };
 }

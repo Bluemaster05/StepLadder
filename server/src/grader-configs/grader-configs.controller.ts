@@ -8,11 +8,13 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
+import { PageQueryDto } from '../common/dto/page.dto';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
 import { GraderConfigsService } from './grader-configs.service';
@@ -20,7 +22,7 @@ import {
   CreateGraderConfigDto,
   GraderConfigExportDto,
   GraderConfigResponseDto,
-  GraderConfigUsageStepDto,
+  GraderConfigUsageDto,
   GraderLimitsDto,
   UpdateGraderConfigDto,
   UpdateGraderLimitsDto,
@@ -120,12 +122,13 @@ export class GraderConfigsController {
     summary: "Steps in the current teacher's courses that use this config",
   })
   @ApiParam({ name: 'id', type: Number })
-  @ApiResponse({ status: 200, type: [GraderConfigUsageStepDto] })
+  @ApiResponse({ status: 200, type: GraderConfigUsageDto })
   usage(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseIntPipe) id: number,
-  ): Promise<GraderConfigUsageStepDto[]> {
-    return this.graderConfigsService.usage(id, user);
+    @Query() query: PageQueryDto,
+  ): Promise<GraderConfigUsageDto> {
+    return this.graderConfigsService.usage(id, user, query);
   }
 
   @Get(':id/builds')
@@ -138,8 +141,9 @@ export class GraderConfigsController {
   builds(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseIntPipe) id: number,
+    @Query() query: PageQueryDto,
   ): Promise<GraderConfigBuildsDto> {
-    return this.graderConfigsService.builds(id, user);
+    return this.graderConfigsService.builds(id, user, query);
   }
 
   @Post(':id/rebuild')

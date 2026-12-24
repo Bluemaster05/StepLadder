@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SearchableSelect } from '@/app/components/searchable-select';
 import type { GraderConfigOption } from './types';
 import styles from './grader-configs.module.css';
 
@@ -8,7 +9,7 @@ export interface GraderConfigSelectProps {
   value: number | null;
   options: GraderConfigOption[];
   onChange: (configId: number | null) => void;
-  /** The surrounding form's select style, so the dropdown matches it. */
+  /** The surrounding form's field style, so the dropdown matches it. */
   selectClassName?: string;
   manageHref: string;
   disabled?: boolean;
@@ -29,20 +30,17 @@ export function GraderConfigSelect({
 
   return (
     <div className={styles.selectWrapper}>
-      <select
+      <SearchableSelect
         id={id}
-        className={selectClassName}
-        value={value ?? ''}
+        inputClassName={selectClassName}
+        placeholder="Search configs"
+        value={String(value ?? '')}
+        allOption={{ value: '', label: defaultOption ? `${defaultOption.label} (app-wide)` : 'App default' }}
+        options={own.map((o) => ({ value: String(o.id), label: o.label }))}
+        emptyText="No configs match"
         disabled={disabled}
-        onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-      >
-        <option value="">{defaultOption ? `${defaultOption.label} (app-wide)` : 'App default'}</option>
-        {own.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+        onChange={(next) => onChange(next ? Number(next) : null)}
+      />
       <Link href={manageHref} className={styles.manageLink} target="_blank">
         Manage grader configs
       </Link>

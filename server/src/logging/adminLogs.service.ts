@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { type FilterQuery } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/postgresql';
+import { containing } from '../common/functions/containing';
 import { AppLog } from './entities/app-log.entity';
 import { RequestLog } from './entities/request-log.entity';
 import {
@@ -20,11 +21,6 @@ import {
 const DEFAULT_PAGE_SIZE = 50;
 // A request detail shows at most this many logs
 const MAX_REQUEST_LOGS = 200;
-
-// For $ilike: match the text literally, anywhere
-function containing(text: string): string {
-  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
-}
 
 function statusRange(status: StatusClass) {
   const low = Number(status[0]) * 100;
@@ -140,7 +136,7 @@ export class AdminLogsService {
     if (!log) {
       throw new NotFoundException(`Request log ${id} not found`);
     }
-    const logs = await this.em.find(
+    const [logs, totalLogs] = await this.em.findAndCount(
       AppLog,
       { requestId: log.requestId },
       { orderBy: { id: 'asc' }, limit: MAX_REQUEST_LOGS },
@@ -155,6 +151,7 @@ export class AdminLogsService {
       responseBody: log.responseBody ?? null,
       slowestQueries: log.slowestQueries ?? null,
       logs: logs.map((appLog) => toAppLogDetail(appLog, true)),
+      totalLogs,
     };
   }
 

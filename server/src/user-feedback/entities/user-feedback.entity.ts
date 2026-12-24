@@ -2,6 +2,7 @@ import { Opt, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
+  Index,
   ManyToOne,
   PrimaryKey,
   Property,
@@ -15,6 +16,7 @@ export class UserFeedback {
   @PrimaryKey()
   id!: number;
 
+  @Index()
   @Enum(() => FeedbackType)
   type!: FeedbackType;
 
@@ -23,6 +25,7 @@ export class UserFeedback {
   message!: string;
 
   // Null once the account is deleted; the feedback stays
+  @Index()
   @ManyToOne(() => User, { nullable: true, deleteRule: 'set null' })
   user?: Rel<User> | null;
 

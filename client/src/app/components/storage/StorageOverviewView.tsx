@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
+import { Pager, usePagedList } from '@/app/components/pager';
 import storageStyles from './storage.module.css';
 import { ImagesTable } from './ImagesTable';
 import { LabsTable } from './LabsTable';
@@ -15,6 +16,7 @@ import {
   ownerTotalBytes,
   percentOf,
   sortOwners,
+  STORAGE_PAGE_SIZE,
   type ImageUsageDto,
   type OwnerSort,
   type StorageOverviewDto,
@@ -54,6 +56,7 @@ export function StorageOverviewView({
   const now = useNow(true);
   // UI-only: people table sort and the cleanup confirmation
   const [sort, setSort] = useState<OwnerSort>('total');
+  const [personSearch, setPersonSearch] = useState('');
   const [confirmCleanup, setConfirmCleanup] = useState(false);
 
   const files = overview?.files;
@@ -67,6 +70,13 @@ export function StorageOverviewView({
       : usage.type === 'CONFIG' && usage.id !== null
         ? `/teacher/grader-configs/${usage.id}`
         : null;
+
+  const personQuery = personSearch.trim().toLowerCase();
+  const people = sortOwners(overview?.owners ?? [], sort).filter(
+    ({ user }) =>
+      !personQuery || user.name.toLowerCase().includes(personQuery) || user.email.toLowerCase().includes(personQuery)
+  );
+  const { pageItems: peopleRows, pager: peoplePager, listRef: peopleRef } = usePagedList(people, { pageSize: STORAGE_PAGE_SIZE, resetKey: `${sort} ${personQuery}` });
 
   const sortHeader = (key: OwnerSort, label: string, numeric = true) => (
     <th scope="col" className={numeric ? storageStyles.numeric : undefined} aria-sort={sort === key ? 'descending' : 'none'}>
@@ -234,7 +244,7 @@ export function StorageOverviewView({
               ) : (
                 <button
                   type="button"
-                  className={styles.button}
+                  className={`${styles.button} ${storageStyles.longButton}`}
                   disabled={pendingAction === 'dangling' || docker.refreshing}
                   onClick={() => setConfirmCleanup(true)}
                 >
@@ -320,49 +330,61 @@ export function StorageOverviewView({
             {overview.owners.length === 0 ? (
               <div className={styles.emptyState}>Nothing measured yet.</div>
             ) : (
-              <div className={styles.tableWrapper}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      {sortHeader('name', 'Person', false)}
-                      {sortHeader('files', 'Owned files')}
-                      {sortHeader('own', 'Uploads')}
-                      {sortHeader('images', 'Images')}
-                      {sortHeader('total', 'Total')}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sortOwners(overview.owners, sort).map((owner) => (
-                      <tr key={owner.user.id}>
-                        <td data-label="Person">
-                          <Link href={userHref(owner.user.id)} className={styles.rowLink}>
-                            <span className={styles.cellMain}>{owner.user.name}</span>
-                          </Link>
-                          <span className={styles.cellSub}>{owner.user.email}</span>
-                        </td>
-                        <td data-label="Owned files" className={storageStyles.numeric}>
-                          {formatBytes(owner.filesBytes)}
-                        </td>
-                        <td data-label="Uploads" className={storageStyles.numeric}>
-                          {formatBytes(owner.ownBytes)}
-                        </td>
-                        <td data-label="Images" className={storageStyles.numeric}>
-                          <span className={styles.cellMain}>{formatBytes(owner.imagesBytes)}</span>
-                          {owner.images > 0 && (
-                            <span className={styles.cellSub}>
-                              {owner.images} image{owner.images === 1 ? '' : 's'}
-                              {owner.sharedImages > 0 ? `, ${owner.sharedImages} shared` : ''}
-                            </span>
-                          )}
-                        </td>
-                        <td data-label="Total" className={storageStyles.numeric}>
-                          <span className={styles.cellMain}>{formatBytes(ownerTotalBytes(owner))}</span>
-                        </td>
+              <>
+                <input
+                  type="search"
+                  className={storageStyles.peopleSearch}
+                  placeholder="Search by name or email"
+                  aria-label="Search people"
+                  value={personSearch}
+                  onChange={(e) => setPersonSearch(e.target.value)}
+                />
+                <div className={styles.tableWrapper} ref={peopleRef}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        {sortHeader('name', 'Person', false)}
+                        {sortHeader('files', 'Owned files')}
+                        {sortHeader('own', 'Uploads')}
+                        {sortHeader('images', 'Images')}
+                        {sortHeader('total', 'Total')}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {peopleRows.map((owner) => (
+                        <tr key={owner.user.id}>
+                          <td data-label="Person">
+                            <Link href={userHref(owner.user.id)} className={styles.rowLink}>
+                              <span className={styles.cellMain}>{owner.user.name}</span>
+                            </Link>
+                            <span className={styles.cellSub}>{owner.user.email}</span>
+                          </td>
+                          <td data-label="Owned files" className={storageStyles.numeric}>
+                            {formatBytes(owner.filesBytes)}
+                          </td>
+                          <td data-label="Uploads" className={storageStyles.numeric}>
+                            {formatBytes(owner.ownBytes)}
+                          </td>
+                          <td data-label="Images" className={storageStyles.numeric}>
+                            <span className={styles.cellMain}>{formatBytes(owner.imagesBytes)}</span>
+                            {owner.images > 0 && (
+                              <span className={styles.cellSub}>
+                                {owner.images} image{owner.images === 1 ? '' : 's'}
+                                {owner.sharedImages > 0 ? `, ${owner.sharedImages} shared` : ''}
+                              </span>
+                            )}
+                          </td>
+                          <td data-label="Total" className={storageStyles.numeric}>
+                            <span className={styles.cellMain}>{formatBytes(ownerTotalBytes(owner))}</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {people.length === 0 && <div className={styles.emptyState}>No one matches your search.</div>}
+                <Pager {...peoplePager} label="People pages" />
+              </>
             )}
           </section>
 

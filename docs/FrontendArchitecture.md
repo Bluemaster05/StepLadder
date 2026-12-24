@@ -39,7 +39,8 @@ Each route `page.tsx` acts as a **Container**:
 
 2. **No Over-Fetching**:
    - Fetch **only** what that specific role and page view actually needs.
-   - *Example*: On the course pages, teachers and TAs don't need student step progress (`getStepProgress`); students never need teacher course member rosters (`getCourseMembers`) or ungraded submissions queues (`getSubmissions`).
+   - *Example*: On the course pages, teachers and TAs don't need student step progress (`getStepProgress`); students never need teacher course member rosters (`getCourseMembers`) or the grading queue (`listGraderQueue`).
+   - When a page only shows a number, ask for the number (e.g. `getGraderQueueCounts`), not the rows to count.
    - Check what the view actually renders before removing a call. For example, the teacher and TA **assignment** pages do use `getStepProgress`, because it drives the step lock badges and the "x/y steps complete" counter.
 
 3. **State & Action Orchestration**:
@@ -120,13 +121,15 @@ When several role pages need the **same** data loading or mutations, put that co
 
    | Hook | Used by | Responsibility |
    |---|---|---|
-   | [`useStepGrading`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useStepGrading.ts) | teacher & TA grading pages | Loads course, assignment, step, members, and submissions; grade drafts; save grade and check-off |
+   | [`useGraderQueue`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useGraderQueue.ts) | every grader page | The grader's list, 50 rows at a time (search, filters and sort run on the server), the open row's attempts, grade drafts, saving and re-running |
+   | [`useStepGrading`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useStepGrading.ts) / [`useAssignmentGrader`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAssignmentGrader.ts) / [`useCourseGrader`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useCourseGrader.ts) / [`useAllCoursesGrader`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAllCoursesGrader.ts) | the grader page of that scope | The page's header data, plus `useGraderQueue` |
+   | [`useAssignmentGradingCounts`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAssignmentGradingCounts.ts) | teacher & TA assignment pages | How many students need grading and have submitted per step; refreshes after grading and polls while visible |
    | [`useAssignmentSteps`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAssignmentSteps.ts) | teacher, TA & student assignment pages | Loads assignment, steps, and step progress; expanded-step state; `toggleStep`, `expandStep`, `reload` |
    | [`useStepSubmissions`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useStepSubmissions.ts) | teacher, TA & student assignment pages | Rich text, plain text, and file submission drafts, feedback, and submit actions |
    | [`useStepEditing`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useStepEditing.ts) | teacher assignment page only | Edit mode, inline step edit draft, HTML file upload, save step |
    | [`useCreateStepForm`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useCreateStepForm.ts) | `CreateStepModalContainer` | Create Step form state, loads submission/grading types and next order on open, create step |
    | [`useAssignmentForm`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAssignmentForm.ts) | `CreateAssignmentModalContainer` | Create/Edit Assignment form state, loads the assignment in edit mode, create/update |
-   | [`useAddStudents`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAddStudents.ts) | `AddStudentsModalContainer` | Loads platform students, search, enrolls a student in the course |
+   | [`useAddStudents`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAddStudents.ts) | `AddStudentsModalContainer` | Searches students on the server as you type, enrolls one in the course, invites by email |
    | [`useAdminUsersPage`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAdminUsersPage.ts) | `teacher/users/page.tsx` (platform admins) | Pages through users 25 at a time (search, role tab and page run on the server), the signed-in admin; change account type, delete, reload after create |
    | [`useCreateUserForm`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useCreateUserForm.ts) | `CreateUserModalContainer` | Create User form state (email, password, account type), create, clear on close |
    | [`useAppShellData`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAppShellData.ts) | `(app)/layout.tsx` | Profile, sidebar courses, whether feedback is on, current assignment for the breadcrumb, logout |
@@ -183,3 +186,20 @@ See the Course Views implementation for the standard implementation:
 - **Step grading**: [`components/grading/`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/grading/). A single `StepGradingView` is shared by the teacher and TA grading pages through `useStepGrading`.
 - **Dashboard**: [`components/dashboard/`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/dashboard/). A single `DashboardView`; each dashboard page has its own loader.
 - **Course students**: [`components/students/`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/app/components/students/). `TeacherStudentsView` receives `AddStudentsModal` as a slot.
+
+---
+
+## 5. Long Lists and Select Boxes
+
+Decide how a list grows before rendering it with `.map()`:
+
+| The list | Do this |
+|---|---|
+| Grows without limit (submissions, runs, logs, accounts) | Page it on the server. Use a cursor and "Load more" for a feed people work through, or page numbers for a table (`PageQueryDto` / `pageOf` on the server). |
+| Bounded, but can be long on screen (a roster, a teacher's assignments) | Load it once and page it in the presenter with `usePagedList` and `Pager` from `components/pager/`. Totals and stats still use the whole list. |
+| A few rows with the odd long one | Show the first few and a "Show all" button (`ShowMore`). |
+| A select box that can pass about 10 options | `SearchableSelect`. It draws at most 50 matches and asks for more typing. |
+| A select box over everything on the platform | Search on the server as the user types (see `useAddStudents`). |
+
+- `usePagedList` is UI-only state, so presenters may use it. Pass the search and filters as `resetKey` so changing them goes back to page 1.
+- Don't make one request per row. Add an endpoint that returns the summary for all of them (see `GET /assignments/progress`).

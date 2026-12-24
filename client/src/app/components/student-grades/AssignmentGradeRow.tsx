@@ -156,6 +156,10 @@ export function AssignmentGradeRow({
         <div className={styles.steps}>
           {assignment.isLoadingSteps ? (
             <p className={styles.stepsNote}>Loading steps…</p>
+          ) : assignment.stepsFailed ? (
+            <p className={styles.stepsNote} role="alert">
+              Could not load the steps. Close and open this assignment to try again.
+            </p>
           ) : assignment.steps.length === 0 ? (
             <p className={styles.stepsNote}>This assignment has no steps yet.</p>
           ) : (

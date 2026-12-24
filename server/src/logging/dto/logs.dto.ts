@@ -205,9 +205,12 @@ export class RequestLogDetailDto extends RequestLogListItemDto {
   @ApiProperty({
     type: [AppLogDetailDto],
     description:
-      'Logs from this request, oldest first, including logs from grading jobs it queued',
+      'The first 200 logs from this request, oldest first, including logs from grading jobs it queued',
   })
   logs!: AppLogDetailDto[];
+
+  @ApiProperty({ description: 'How many logs the request has in all' })
+  totalLogs!: number;
 }
 
 export class RequestLogListResponseDto {

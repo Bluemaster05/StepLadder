@@ -5,8 +5,6 @@ import { getLabAgentActivity, type AgentToolCallDto } from '@/lib/api/agent-acce
 
 /** How often the lab page checks for new agent calls. */
 const POLL_MS = 3000;
-/** Most calls kept on the page. */
-const MAX_CALLS = 200;
 
 /**
  * The MCP calls coding agents make in a lab, kept up to date. `onFinished` hears about calls
@@ -19,6 +17,8 @@ export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCal
   const [error, setError] = useState<string | null>(null);
   // The lab is gone, e.g. the agent deleted it: polling stops
   const [gone, setGone] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
   const callsRef = useRef<AgentToolCallDto[]>([]);
   const onFinishedRef = useRef(onFinished);
@@ -39,7 +39,7 @@ export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCal
       const known = callsRef.current;
       const newest = known[0]?.id;
       const running = known.filter((c) => c.ok === null).map((c) => c.id);
-      const res = await getLabAgentActivity(labId, first ? undefined : newest, first ? [] : running);
+      const res = await getLabAgentActivity(labId, first ? {} : { after: newest, refresh: running });
       if (cancelled) return;
       if (!res.success) {
         if (res.error.code === '404') {
@@ -51,7 +51,8 @@ export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCal
       }
       setError(null);
       const updated = new Map(res.data.updated.map((c) => [c.id, c]));
-      const merged = [...res.data.items, ...known.map((c) => updated.get(c.id) ?? c)].slice(0, MAX_CALLS);
+      const merged = [...res.data.items, ...known.map((c) => updated.get(c.id) ?? c)];
+      if (first) setHasOlder(res.data.hasMore);
       if (!first) {
         const finished = [
           ...res.data.items.filter((c) => c.ok !== null),
@@ -79,8 +80,28 @@ export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCal
     };
   }, [labId]);
 
+  const onLoadOlder = async () => {
+    const oldest = callsRef.current[callsRef.current.length - 1]?.id;
+    if (oldest === undefined) return;
+    setLoadingOlder(true);
+    const res = await getLabAgentActivity(labId, { before: oldest });
+    setLoadingOlder(false);
+    if (!res.success) {
+      setError(res.error.message);
+      return;
+    }
+    // New calls may have come in at the front while this loaded
+    const known = new Set(callsRef.current.map((c) => c.id));
+    callsRef.current = [...callsRef.current, ...res.data.items.filter((c) => !known.has(c.id))];
+    setCalls(callsRef.current);
+    setHasOlder(res.data.hasMore);
+  };
+
   return {
     calls,
+    hasOlder,
+    loadingOlder,
+    onLoadOlder: () => void onLoadOlder(),
     loading,
     error,
     /** The lab no longer exists (an agent may have deleted it). */

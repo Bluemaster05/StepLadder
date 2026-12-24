@@ -459,9 +459,16 @@ describe('GraderConfigsController (e2e)', () => {
     const usage = await teacher
       .get(`/api/grader-configs/${configId}/usage`)
       .expect(200);
-    expect(usage.body).toEqual([
-      expect.objectContaining({ stepId, stepOrder: 1, assignmentId }),
-    ]);
+    expect(usage.body).toMatchObject({
+      page: 1,
+      total: 1,
+      totalPages: 1,
+      items: [{ stepId, stepOrder: 1, assignmentId }],
+    });
+    const past = await teacher
+      .get(`/api/grader-configs/${configId}/usage?page=2&pageSize=1`)
+      .expect(200);
+    expect(past.body).toMatchObject({ page: 2, items: [] });
 
     const list = await teacher.get('/api/grader-configs').expect(200);
     const own = list.body.find((c: { id: number }) => c.id === configId);

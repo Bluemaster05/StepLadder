@@ -1,15 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
-  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
-  Max,
   MaxLength,
-  Min,
 } from 'class-validator';
+import { PageInfoDto, PageQueryDto } from '../../common/dto/page.dto';
 import { FeedbackType } from '../enums/feedbackType.enum';
 
 export const MAX_FEEDBACK_LENGTH = 5000;
@@ -43,7 +41,7 @@ export class CreateUserFeedbackDto {
   message!: string;
 }
 
-export class UserFeedbackQueryDto {
+export class UserFeedbackQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     description: 'Only feedback of this type',
     enum: FeedbackType,
@@ -52,21 +50,6 @@ export class UserFeedbackQueryDto {
   @IsEnum(FeedbackType)
   @IsOptional()
   type?: FeedbackType;
-
-  @ApiPropertyOptional({ description: 'Page number, from 1 (default 1)' })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @IsOptional()
-  page?: number;
-
-  @ApiPropertyOptional({ description: 'Items per page (1-100, default 25)' })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  @IsOptional()
-  pageSize?: number;
 }
 
 export class UserFeedbackAuthorDto {
@@ -104,19 +87,9 @@ export class UserFeedbackCountsDto {
   @ApiProperty() OTHER!: number;
 }
 
-export class UserFeedbackListResponseDto {
+export class UserFeedbackListResponseDto extends PageInfoDto {
   @ApiProperty({ type: [UserFeedbackDto] })
   items!: UserFeedbackDto[];
-
-  @ApiProperty({ description: 'The page returned, from 1' })
-  page!: number;
-
-  @ApiProperty() pageSize!: number;
-
-  @ApiProperty({
-    description: 'Pages for this type (at least 1, even with no feedback)',
-  })
-  totalPages!: number;
 
   @ApiProperty({ type: UserFeedbackCountsDto })
   counts!: UserFeedbackCountsDto;

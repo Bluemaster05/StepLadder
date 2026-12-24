@@ -17,8 +17,8 @@ export default function AdminFeedbackPage() {
       onTypeFilterChange={page.onTypeFilterChange}
       page={page.page}
       totalPages={page.totalPages}
-      onPreviousPage={page.onPreviousPage}
-      onNextPage={page.onNextPage}
+      pageSize={page.pageSize}
+      onPageChange={page.onPageChange}
     />
   );
 }

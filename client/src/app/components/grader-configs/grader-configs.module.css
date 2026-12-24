@@ -340,6 +340,16 @@ label.button:focus-within {
   width: 100%;
 }
 
+.panel nav + .formActions {
+  margin-top: 16px;
+}
+
+.input.listSearch {
+  max-width: 360px;
+  min-height: 38px;
+  margin-bottom: 12px;
+}
+
 .input:disabled,
 .select:disabled,
 .textarea:disabled {

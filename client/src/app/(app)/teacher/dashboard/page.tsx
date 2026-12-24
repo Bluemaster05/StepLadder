@@ -3,16 +3,11 @@
 import { useEffect, useState } from "react";
 import { getCourseMembers, getCourses } from "@/lib/api/courses.api";
 import { getAssignments, getAssignmentStudentBreakdown } from "@/lib/api/assignments.api";
-import { getSteps } from "@/lib/api/steps.api";
-import { getSubmissions } from "@/lib/api/submissions.api";
-import { getGradingRunsSummary, listGradingRuns } from "@/lib/api/grading-runs.api";
+import { getGraderQueueCounts } from "@/lib/api/grader-queue.api";
+import { getGradingRunsSummary, listGradingRunGroups } from "@/lib/api/grading-runs.api";
 import { listGraderConfigs } from "@/lib/api/grader-configs.api";
 import { getProfile } from "@/lib/api/auth.api";
 import type { ApiResponse } from "@/lib/api/types/ApiResponse.type";
-import { calculateCourseNeedsGradingCount } from "@/app/components/course/types";
-import { memberIdSet } from "@/app/components/assignment-grader/types";
-import type { AssignmentResponseDto } from "@/lib/api/assignments.api";
-import type { CourseResponseDto, MembershipResponseDto } from "@/lib/api/courses.api";
 import {
   DAY_MS,
   TEACHER_UPCOMING_LIMIT,
@@ -20,7 +15,7 @@ import {
   sortByDueDate,
   startOfDay,
   toGradeConfigSummary,
-  toGradingRunGroups,
+  toGradingRunGroup,
   toTeacherCourse,
   type GradeConfigSummary,
   type GradingRunGroup,
@@ -32,7 +27,6 @@ import { useGreetingName } from "@/lib/hooks/useGreetingName";
 import { useToday } from "@/lib/hooks/useToday";
 import { CreateCourseModalContainer } from "./CreateCourseModalContainer";
 
-const GRADING_RUN_LIMIT = 100;
 const GRADING_RUN_ROWS = 3;
 const GRADE_CONFIG_ROWS = 3;
 
@@ -80,29 +74,6 @@ async function attempt<T>(load: () => Promise<ApiResponse<T>>): Promise<T | null
   }
 }
 
-/** Needs-grading submissions across the teacher's courses, counting only each course's current members. */
-async function loadNeedsGrading(
-  assignments: AssignmentResponseDto[],
-  courses: CourseResponseDto[],
-  rostersPromise: Promise<(MembershipResponseDto[] | null)[]>
-): Promise<number | null> {
-  const [submissions, stepLists, rosters] = await Promise.all([
-    attempt(getSubmissions),
-    Promise.all(assignments.map((assignment) => attempt(() => getSteps(assignment.id)))),
-    rostersPromise,
-  ]);
-  if (!submissions || stepLists.some((steps) => steps === null)) return null;
-  const counts = courses.map((course, index) => {
-    const stepIds = new Set(
-      assignments.flatMap((assignment, i) =>
-        assignment.course?.id === course.id ? (stepLists[i] ?? []).map((step) => step.id) : []
-      )
-    );
-    return calculateCourseNeedsGradingCount(submissions, stepIds, memberIdSet(rosters[index], course.teacher_id));
-  });
-  return counts.reduce((sum, count) => sum + count, 0);
-}
-
 async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
   const now = new Date();
   const todayStart = startOfDay(now);
@@ -122,20 +93,24 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
     })
   );
 
-  const rostersPromise = Promise.all(courses.map((course) => attempt(() => getCourseMembers(course.id))));
-  const [rosters, needsGrading, breakdowns, runs, summary, configs] = await Promise.all([
-    rostersPromise,
-    loadNeedsGrading(published, courses, rostersPromise),
+  const [rosters, gradingCounts, breakdowns, runGroups, summary, configs] = await Promise.all([
+    Promise.all(courses.map((course) => attempt(() => getCourseMembers(course.id)))),
+    attempt(() => getGraderQueueCounts()),
     Promise.all(
       upcoming
         .slice(0, TEACHER_UPCOMING_LIMIT)
         .map(({ assignment }) => attempt(() => getAssignmentStudentBreakdown(assignment.id)))
     ),
-    attempt(() => listGradingRuns({ limit: GRADING_RUN_LIMIT })),
+    attempt(() => listGradingRunGroups({ by: "assignment", limit: GRADING_RUN_ROWS })),
     attempt(() => getGradingRunsSummary({ from: new Date(now.getTime() - 7 * DAY_MS).toISOString() })),
     attempt(listGraderConfigs),
   ]);
 
+  const publishedIds = new Set(published.map((assignment) => assignment.id));
+  const needsGrading =
+    gradingCounts?.steps
+      .filter((step) => publishedIds.has(step.assignmentId))
+      .reduce((sum, step) => sum + step.needsGrading, 0) ?? null;
   const studentCounts = rosters.map((members) =>
     members ? members.filter((member) => member.role === "STUDENT").length : null
   );
@@ -161,7 +136,7 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
       };
     }),
     deadlines: published.flatMap((assignment) => (assignment.due_date ? [assignment.due_date] : [])),
-    gradingRuns: toGradingRunGroups(runs?.items ?? [], now).slice(0, GRADING_RUN_ROWS),
+    gradingRuns: (runGroups ?? []).map((group) => toGradingRunGroup(group, now)),
     configs: [...(configs ?? [])]
       .sort((a, b) => b.usageCount - a.usageCount)
       .slice(0, GRADE_CONFIG_ROWS)
