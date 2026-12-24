@@ -32,3 +32,20 @@ This is a full-stack web application that allows students to submit and view ass
 
 # Common Issues
 - Api client gives error for url string. Or type errors on data from the api client: make sure that the schema.d.ts files is up to date from the server. Run `yarn openapi:generate` in the client project to update the schema. This requires the backend project to be running.
+
+# User-Facing Copy Rules
+- **Authoring model**: All user-facing UI text—including page subtitles, section subheadings, descriptions, helper text, empty states, banners, modals, tooltips, error/status messages, email templates, and server-supplied UI descriptions—must be written by **Gemini Neon**, never left in Claude Opus's prose style.
+- **Delegate to Neon first**: If you are **not** Gemini Neon and your task adds or edits user-facing copy:
+  1. Check whether a Gemini Neon model is available for delegation (e.g. via subagent / `delegate_task` / orchestrator capabilities).
+  2. If available, spawn a Gemini Neon subagent to write or rewrite all user-facing copy for the feature before finishing.
+- **Fallback marker when Neon is unavailable**: If no Gemini Neon model is available in your environment, write minimal, direct functional copy yourself AND place a `COPY-AUDIT` comment immediately above (or inline next to) every user-facing prose string or block you add/edit so it can be audited and replaced later:
+  - In JSX (`.tsx`): `{/* COPY-AUDIT: <model-name> */}`
+  - In TypeScript (`.ts`): `// COPY-AUDIT: <model-name>`
+  - Example: `{/* COPY-AUDIT: claude-opus */}` or `// COPY-AUDIT: gpt-5`
+  - **Never** remove a `COPY-AUDIT` marker unless Gemini Neon (or the user) has reviewed and approved/replaced the text.
+  - To find all pending copy for audit: `rg "COPY-AUDIT:"` (or PowerShell `Select-String -Path client/src,server/src -Pattern "COPY-AUDIT:"`).
+- **Copy style guidelines** (apply to all copy, including fallback drafts):
+  - **Omit unnecessary subheadings**: Do not add a page subtitle or section subheading if the heading and visible controls are self-explanatory.
+  - **No UI narration or lecturing**: Never narrate tabs/sections below the heading, explain how accordions/links/browsers work, or lecture admins on concepts like N+1 queries or Docker layers.
+  - **No folksy filler or colon-splice walls**: Avoid phrases like "Make an account", "Only when run by hand", "Every so often", "This link works for X", "You get this email because of...", or multi-clause helper paragraphs. Keep helper text to one short sentence and include it only when stating a non-obvious constraint, side effect, or visibility rule.
+  - **Brand casing**: Always write `StepLadder` (capital `L`) in user-facing copy (only the styled navbar/footer wordmark uses lowercase).
