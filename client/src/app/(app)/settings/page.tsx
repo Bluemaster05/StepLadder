@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { useAccentColor } from "@/lib/hooks/useAccentColor";
 import { useSettingsPage } from "@/lib/hooks/useSettingsPage";
 import { SettingsView } from "@/app/components/settings";
 import { toShellUser } from "@/app/components/app-shell/types";
 import { EditProfileModalContainer } from "../EditProfileModalContainer";
 
-/** The signed-in user's settings: account and email notifications. */
+/** The signed-in user's settings: account, accent color and email notifications. */
 export default function SettingsPage() {
   const { profile, loading, loadError, account, resend, changeEmail, notifications, onProfileSaved } =
     useSettingsPage();
+  const { accent, setAccent } = useAccentColor();
   const [editingName, setEditingName] = useState(false);
 
   return (
@@ -21,6 +23,8 @@ export default function SettingsPage() {
         resend={resend}
         changeEmail={changeEmail}
         notifications={notifications}
+        accent={accent}
+        onAccentChange={setAccent}
         onEditName={() => setEditingName(true)}
       />
       {editingName && profile && (
