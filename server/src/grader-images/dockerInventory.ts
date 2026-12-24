@@ -295,12 +295,22 @@ export async function takeDockerInventory(
       isRecord(info) && typeof info.DockerRootDir === 'string'
         ? info.DockerRootDir
         : null;
+    const ncpu = isRecord(info) ? num(info.NCPU) : 0;
+    const memTotal = isRecord(info) ? num(info.MemTotal) : 0;
+    const hostResources =
+      ncpu > 0 && memTotal > 0
+        ? {
+            cpuCores: Math.round(ncpu),
+            memoryMb: Math.round(memTotal / (1024 * 1024)),
+          }
+        : null;
     const parsed = parseDf(df);
     return {
       host: await hostFootprint(
         rootDir,
         parsed.layersBytes + parsed.buildCache.bytes + parsed.containers.bytes,
       ),
+      hostResources,
       rootDir,
       disk: rootDir
         ? await dockerRootDisk(docker, rootDir, parsed.images)
@@ -312,6 +322,7 @@ export async function takeDockerInventory(
   } catch (err) {
     return {
       host: previous?.host ?? null,
+      hostResources: previous?.hostResources ?? null,
       rootDir: previous?.rootDir ?? null,
       disk: previous?.disk ?? null,
       layersBytes: previous?.layersBytes ?? 0,

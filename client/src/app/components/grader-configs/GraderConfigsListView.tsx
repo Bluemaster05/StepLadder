@@ -8,6 +8,8 @@ import {
   type GraderLimitsDto,
   type PlatformLimitsDraft,
 } from './types';
+import { CapacityCalculatorModal } from './CapacityCalculatorModal';
+import { formatGb } from './capacity';
 import styles from './grader-configs.module.css';
 
 export interface GraderConfigsListViewProps {
@@ -57,6 +59,7 @@ export function GraderConfigsListView({
 }: GraderConfigsListViewProps) {
   // UI-only: which config is waiting for delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
 
   return (
     <div className={styles.container}>
@@ -203,13 +206,138 @@ export function GraderConfigsListView({
               Platform limits (platform admins)
             </h2>
             <p className={styles.panelIntro}>
-              No grader config can ask for more than this, and no step can accept bigger uploads.
-              Lowering a limit also holds existing configs and steps to it. The build limits apply
-              when a config&apos;s setup or build command is built into an image. Playground shells
-              are live terminals teachers open in a grading container; each one holds a container
-              for up to an hour.
+              Control runner concurrency, per-container CPU caps, and the ceilings on grader configs,
+              uploads, image builds, and playground shells. Concurrency changes apply live without
+              restarting the worker or sandbox.
             </p>
+
+            {limits.hostResources && limits.recommendedCapacity && (
+              <div className={styles.recommendationBox}>
+                <div className={styles.recommendationHead}>
+                  <span className={styles.recommendationTitle}>Detected server</span>
+                  <span className={styles.recommendationSource}>
+                    {limits.hostResources.source === 'docker' ? 'Docker host' : 'API host'}
+                  </span>
+                </div>
+                <div className={styles.specLine}>
+                  <strong>{limits.hostResources.cpuCores}</strong> vCPU
+                  {limits.hostResources.cpuCores === 1 ? '' : 's'} ·{' '}
+                  <strong>{formatGb(limits.hostResources.memoryMb)}</strong> RAM
+                  {limits.hostResources.freeDiskMb !== null &&
+                    limits.hostResources.freeDiskMb !== undefined && (
+                      <>
+                        {' '}
+                        · <strong>{formatGb(limits.hostResources.freeDiskMb)}</strong> free disk
+                      </>
+                    )}
+                </div>
+                <p className={styles.recommendationSummary}>
+                  Recommended: <strong>{limits.recommendedCapacity.gradingConcurrency}</strong>{' '}
+                  student · <strong>{limits.recommendedCapacity.sandboxConcurrency}</strong>{' '}
+                  playground · <strong>{limits.recommendedCapacity.graderCpuLimit}</strong> vCPU cap
+                  · <strong>{limits.recommendedCapacity.maxSandboxSessions}</strong> shells
+                </p>
+                <p className={styles.hint}>{limits.recommendedCapacity.summary}</p>
+                <div className={styles.recommendationActions}>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    onClick={() => {
+                      const rec = limits.recommendedCapacity;
+                      if (!rec) return;
+                      onLimitsDraftChange({
+                        gradingConcurrency: String(rec.gradingConcurrency),
+                        sandboxConcurrency: String(rec.sandboxConcurrency),
+                        graderCpuLimit: String(rec.graderCpuLimit),
+                        maxSandboxSessions: String(rec.maxSandboxSessions),
+                        maxGraderMemoryMb: String(rec.maxGraderMemoryMb),
+                        maxBuildMemoryMb: String(rec.maxBuildMemoryMb),
+                      });
+                    }}
+                  >
+                    Apply recommended
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    onClick={() => setCalculatorOpen(true)}
+                  >
+                    Capacity calculator
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!limits.hostResources && (
+              <div className={styles.recommendationActions}>
+                <button
+                  type="button"
+                  className={styles.button}
+                  onClick={() => setCalculatorOpen(true)}
+                >
+                  Open capacity calculator
+                </button>
+              </div>
+            )}
+
             <div className={styles.limitsForm}>
+              <h3 className={styles.limitsGroupTitle}>Runner capacity &amp; CPU</h3>
+              <label className={styles.field}>
+                <span className={styles.label}>Student grading concurrency</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={1}
+                  max={64}
+                  value={limitsDraft.gradingConcurrency}
+                  onChange={(e) => onLimitsDraftChange({ gradingConcurrency: e.target.value })}
+                />
+                <span className={styles.hint}>Student submissions graded at once (applies live).</span>
+              </label>
+              <label className={styles.field}>
+                <span className={styles.label}>Playground run concurrency</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={1}
+                  max={32}
+                  value={limitsDraft.sandboxConcurrency}
+                  onChange={(e) => onLimitsDraftChange({ sandboxConcurrency: e.target.value })}
+                />
+                <span className={styles.hint}>Lab test runs graded at once (applies live).</span>
+              </label>
+              <label className={styles.field}>
+                <span className={styles.label}>CPU limit per container (vCPUs)</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={0.25}
+                  max={64}
+                  step={0.25}
+                  value={limitsDraft.graderCpuLimit}
+                  onChange={(e) => onLimitsDraftChange({ graderCpuLimit: e.target.value })}
+                />
+                <span className={styles.hint}>
+                  Hard CPU cap per grading or playground container (e.g. 1 or 1.5). Stops runaway
+                  runs from starving other jobs.
+                </span>
+              </label>
+              <label className={styles.field}>
+                <span className={styles.label}>Playground shells open at once</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={limitsDraft.maxSandboxSessions}
+                  onChange={(e) => onLimitsDraftChange({ maxSandboxSessions: e.target.value })}
+                />
+                <span className={styles.hint}>
+                  Live teacher terminals across the site (each holds a container up to an hour).
+                </span>
+              </label>
+
+              <h3 className={styles.limitsGroupTitle}>Grader &amp; upload caps</h3>
               <label className={styles.field}>
                 <span className={styles.label}>Longest time limit (seconds)</span>
                 <input
@@ -240,6 +368,8 @@ export function GraderConfigsListView({
                   onChange={(e) => onLimitsDraftChange({ maxUploadMb: e.target.value })}
                 />
               </label>
+
+              <h3 className={styles.limitsGroupTitle}>Image build caps</h3>
               <label className={styles.field}>
                 <span className={styles.label}>Longest image build (seconds)</span>
                 <input
@@ -273,17 +403,8 @@ export function GraderConfigsListView({
                   onChange={(e) => onLimitsDraftChange({ maxImageMb: e.target.value })}
                 />
               </label>
-              <label className={styles.field}>
-                <span className={styles.label}>Playground shells open at once</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={limitsDraft.maxSandboxSessions}
-                  onChange={(e) => onLimitsDraftChange({ maxSandboxSessions: e.target.value })}
-                />
-              </label>
+
+              <h3 className={styles.limitsGroupTitle}>Playground access</h3>
               <label className={styles.checkboxOption}>
                 <input
                   type="checkbox"
@@ -317,6 +438,31 @@ export function GraderConfigsListView({
           </section>
         )}
       </div>
+
+      {isAdmin && limits && calculatorOpen && (
+        <CapacityCalculatorModal
+          hostResources={limits.hostResources}
+          limits={limits}
+          initialDials={{
+            gradingConcurrency: Number(limitsDraft.gradingConcurrency) || limits.gradingConcurrency,
+            sandboxConcurrency: Number(limitsDraft.sandboxConcurrency) || limits.sandboxConcurrency,
+            graderCpuLimit: Number(limitsDraft.graderCpuLimit) || limits.graderCpuLimit,
+            maxSandboxSessions:
+              limitsDraft.maxSandboxSessions === ''
+                ? limits.maxSandboxSessions
+                : Number(limitsDraft.maxSandboxSessions),
+          }}
+          onApply={(dials) => {
+            onLimitsDraftChange({
+              gradingConcurrency: String(dials.gradingConcurrency),
+              sandboxConcurrency: String(dials.sandboxConcurrency),
+              graderCpuLimit: String(dials.graderCpuLimit),
+              maxSandboxSessions: String(dials.maxSandboxSessions),
+            });
+          }}
+          onClose={() => setCalculatorOpen(false)}
+        />
+      )}
     </div>
   );
 }

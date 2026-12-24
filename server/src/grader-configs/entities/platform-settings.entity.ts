@@ -27,6 +27,9 @@ export class PlatformSettings {
     | 'maxImageMb'
     | 'sandboxShellEnabled'
     | 'maxSandboxSessions'
+    | 'gradingConcurrency'
+    | 'sandboxConcurrency'
+    | 'graderCpuLimit'
     | 'agentAccessEnabled';
 
   @PrimaryKey({ autoincrement: false })
@@ -74,8 +77,20 @@ export class PlatformSettings {
   sandboxShellEnabled: boolean = true;
 
   /** Playground shell sessions open at once, across all teachers. */
-  @Property({ type: 'integer', default: 5 })
-  maxSandboxSessions: number = 5;
+  @Property({ type: 'integer', default: 2 })
+  maxSandboxSessions: number = 2;
+
+  /** Student submissions the grading worker grades at once. */
+  @Property({ type: 'integer', default: 1 })
+  gradingConcurrency: number = 1;
+
+  /** Playground runs the sandbox worker grades at once. */
+  @Property({ type: 'integer', default: 1 })
+  sandboxConcurrency: number = 1;
+
+  /** CPU limit per grading or playground container, in vCPUs (passed to Docker as NanoCpus). */
+  @Property({ type: 'double', default: 1 })
+  graderCpuLimit: number = 1;
 
   /** Teachers' coding agents may use the playground with access tokens. Off refuses every token. */
   @Property({ type: 'boolean', default: true })
