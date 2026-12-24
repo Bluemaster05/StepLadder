@@ -40,6 +40,11 @@ export const DEFAULT_PLATFORM_LIMITS = {
   maxGraderTimeoutSeconds: 600,
   maxGraderMemoryMb: 2048,
   maxUploadMb: 500,
+  // Safe defaults for a small server (e.g. 2 vCPU / 4 GB RAM); admins can raise them
+  gradingConcurrency: 1,
+  sandboxConcurrency: 1,
+  graderCpuLimit: 1,
+  maxSandboxSessions: 2,
 } as const;
 
 /** A new step's upload limit; the teacher can change it, up to the platform maximum. */

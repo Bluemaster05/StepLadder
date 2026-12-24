@@ -21,7 +21,7 @@ import {
   type GraderConfigProblem,
   type GraderLimitsDto,
 } from '@/app/components/grader-configs/types';
-import { formatDuration } from '@/app/components/grading-status/types';
+import { formatDuration, formatQueuePosition } from '@/app/components/grading-status/types';
 import type {
   SandboxSessionDto,
   SandboxSessionEndReason,
@@ -158,7 +158,11 @@ export function isLabRunActive(run: Pick<LabRunSummaryDto, 'status'> | null | un
 
 /** What a run is doing right now, in a few words. */
 export function labRunActivityLabel(run: LabRunSummaryDto): string {
-  if (run.status === 'QUEUED') return run.phase === 'SETUP' ? 'Building image...' : 'Waiting...';
+  if (run.status === 'QUEUED') {
+    // Reached the front once already, and waits for its image rather than its turn
+    if (run.phase === 'SETUP') return 'Building image...';
+    return formatQueuePosition(run.queuePosition) ?? 'Waiting...';
+  }
   if (run.status === 'RUNNING') {
     if (run.phase === 'SETUP') return 'Building image...';
     if (run.phase === 'PREPARE') return 'Preparing...';

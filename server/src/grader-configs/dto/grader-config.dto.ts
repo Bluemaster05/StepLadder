@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsIn,
   IsInt,
+  IsNumber,
   IsObject,
   IsOptional,
   IsString,
@@ -289,6 +290,58 @@ export class GraderImageDto {
   included!: string[];
 }
 
+export class HostResourcesDto {
+  @ApiProperty({ description: 'Logical CPU cores detected on the host' })
+  cpuCores!: number;
+
+  @ApiProperty({ description: 'Total RAM detected on the host, in MB' })
+  memoryMb!: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Free disk space on the grading/storage drive, in MB',
+  })
+  freeDiskMb!: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Total disk space on the grading/storage drive, in MB',
+  })
+  totalDiskMb!: number | null;
+
+  @ApiProperty({
+    enum: ['docker', 'api'],
+    description:
+      'Whether CPU and RAM came from the grading Docker host or the API host',
+  })
+  source!: 'docker' | 'api';
+}
+
+export class CapacityRecommendationDto {
+  @ApiProperty()
+  gradingConcurrency!: number;
+
+  @ApiProperty()
+  sandboxConcurrency!: number;
+
+  @ApiProperty()
+  graderCpuLimit!: number;
+
+  @ApiProperty()
+  maxSandboxSessions!: number;
+
+  @ApiProperty()
+  maxGraderMemoryMb!: number;
+
+  @ApiProperty()
+  maxBuildMemoryMb!: number;
+
+  @ApiProperty()
+  summary!: string;
+}
+
 export class GraderLimitsDto {
   @ApiProperty({ description: 'Most seconds a grader config may allow' })
   maxGraderTimeoutSeconds!: number;
@@ -326,10 +379,39 @@ export class GraderLimitsDto {
   maxSandboxSessions!: number;
 
   @ApiProperty({
+    description: 'Student submissions the grading worker runs at once',
+  })
+  gradingConcurrency!: number;
+
+  @ApiProperty({
+    description: 'Playground test runs the sandbox worker runs at once',
+  })
+  sandboxConcurrency!: number;
+
+  @ApiProperty({
+    description: 'CPU cap per grading or playground container, in vCPUs',
+  })
+  graderCpuLimit!: number;
+
+  @ApiProperty({
     description:
       'Grader configs may allow Docker in grading runs (the grading host has Sysbox)',
   })
   dockerEnabled!: boolean;
+
+  @ApiPropertyOptional({
+    type: () => HostResourcesDto,
+    description:
+      'Detected host hardware (platform admins only) for sizing runner capacity',
+  })
+  hostResources?: HostResourcesDto;
+
+  @ApiPropertyOptional({
+    type: () => CapacityRecommendationDto,
+    description:
+      'Recommended runner settings derived from detected host hardware (platform admins only)',
+  })
+  recommendedCapacity?: CapacityRecommendationDto;
 
   @ApiProperty({ type: [String] })
   approvedImages!: string[];
@@ -399,13 +481,37 @@ export class UpdateGraderLimitsDto {
   @IsOptional()
   agentAccessEnabled?: boolean;
 
-  @ApiPropertyOptional({ example: 5, minimum: 0, maximum: 100 })
+  @ApiPropertyOptional({ example: 2, minimum: 0, maximum: 100 })
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(100)
   @IsOptional()
   maxSandboxSessions?: number;
+
+  @ApiPropertyOptional({ example: 1, minimum: 1, maximum: 64 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(64)
+  @IsOptional()
+  gradingConcurrency?: number;
+
+  @ApiPropertyOptional({ example: 1, minimum: 1, maximum: 32 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(32)
+  @IsOptional()
+  sandboxConcurrency?: number;
+
+  @ApiPropertyOptional({ example: 1, minimum: 0.25, maximum: 64 })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.25)
+  @Max(64)
+  @IsOptional()
+  graderCpuLimit?: number;
 }
 
 export const GRADER_CONFIG_EXPORT_FORMAT = 'stepladder-grader-config';

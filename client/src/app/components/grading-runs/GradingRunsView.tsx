@@ -490,7 +490,7 @@ export function GradingRunsView({
                         </span>
                       </td>
                       <td data-label="Status">
-                        <RunStatusPill status={run.status} />
+                        <RunStatusPill status={run.status} queuePosition={run.queuePosition} />
                       </td>
                       <td data-label="Student">
                         <span className={styles.cellMain}>

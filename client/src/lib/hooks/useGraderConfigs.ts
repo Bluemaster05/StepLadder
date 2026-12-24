@@ -44,6 +44,9 @@ function limitsToDraft(limits: GraderLimitsDto): PlatformLimitsDraft {
     sandboxShellEnabled: limits.sandboxShellEnabled,
     agentAccessEnabled: limits.agentAccessEnabled,
     maxSandboxSessions: String(limits.maxSandboxSessions),
+    gradingConcurrency: String(limits.gradingConcurrency),
+    sandboxConcurrency: String(limits.sandboxConcurrency),
+    graderCpuLimit: String(limits.graderCpuLimit),
   };
 }
 
@@ -82,6 +85,9 @@ export function useGraderConfigs() {
     sandboxShellEnabled: true,
     agentAccessEnabled: true,
     maxSandboxSessions: '',
+    gradingConcurrency: '',
+    sandboxConcurrency: '',
+    graderCpuLimit: '',
   });
   const [busyConfigId, setBusyConfigId] = useState<number | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -202,6 +208,9 @@ export function useGraderConfigs() {
         sandboxShellEnabled: limitsDraft.sandboxShellEnabled,
         agentAccessEnabled: limitsDraft.agentAccessEnabled,
         maxSandboxSessions: Number(limitsDraft.maxSandboxSessions),
+        gradingConcurrency: Number(limitsDraft.gradingConcurrency),
+        sandboxConcurrency: Number(limitsDraft.sandboxConcurrency),
+        graderCpuLimit: Number(limitsDraft.graderCpuLimit),
       });
       if (res.success) {
         setLimits(res.data);

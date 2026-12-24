@@ -2,13 +2,18 @@ import type { LabRun } from './entities/lab-run.entity';
 import type { LabRunDetailDto, LabRunSummaryDto } from './dto/lab.dto';
 import { CHECKPOINTS } from './checkpoints';
 
-export function toLabRunSummary(run: LabRun): LabRunSummaryDto {
+/** `queuePosition` comes from queuePositions(); null unless the run is QUEUED. */
+export function toLabRunSummary(
+  run: LabRun,
+  queuePosition: number | null,
+): LabRunSummaryDto {
   return {
     id: run.id,
     sampleId: run.sample.id,
     status: run.status,
     phase: run.phase ?? null,
     queuedAt: run.queuedAt.toISOString(),
+    queuePosition,
     startedAt: run.startedAt?.toISOString() ?? null,
     finishedAt: run.finishedAt?.toISOString() ?? null,
     durationMs:
@@ -24,9 +29,12 @@ export function toLabRunSummary(run: LabRun): LabRunSummaryDto {
 }
 
 /** The run with everything it found. The sample must be loaded. */
-export function toLabRunDetail(run: LabRun): LabRunDetailDto {
+export function toLabRunDetail(
+  run: LabRun,
+  queuePosition: number | null,
+): LabRunDetailDto {
   return {
-    ...toLabRunSummary(run),
+    ...toLabRunSummary(run, queuePosition),
     labId: run.lab.id,
     sampleName: run.sample.name,
     feedbackHtml: run.feedbackHtml ?? null,

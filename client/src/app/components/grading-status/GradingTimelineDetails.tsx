@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import {
   computeGradingTimings,
   formatDuration,
+  formatQueuePosition,
   isAutogradeActive,
   type GradingTimeline,
 } from './types';
@@ -48,10 +49,12 @@ export function GradingTimelineDetails({
 
   const timings = computeGradingTimings(timeline, now + clockOffsetMs);
   const parts: string[] = [];
+  const queuePosition = formatQueuePosition(timeline.queuePosition);
 
   switch (timeline.status) {
     case 'QUEUED':
       parts.push(`Submitted ${formatDuration(timings.sinceSubmissionMs)} ago`);
+      if (queuePosition) parts.push(queuePosition);
       if (timings.queueWaitMs != null) {
         parts.push(`Waiting in queue ${formatDuration(timings.queueWaitMs)}`);
       }

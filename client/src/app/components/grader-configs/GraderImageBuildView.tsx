@@ -61,7 +61,7 @@ export function GraderImageBuildView({ backHref, loading, loadError, build }: Gr
       <div className={styles.titleWrapper}>
         <div className={styles.titleRow}>
           <h1 className={styles.title}>{KIND_TITLES[build.kind]}</h1>
-          <ImageBuildStatusPill status={build.status} />
+          <ImageBuildStatusPill status={build.status} queuePosition={build.queuePosition} />
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
         <p className={styles.subtitle}>{KIND_DESCRIPTIONS[build.kind]}</p>

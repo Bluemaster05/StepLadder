@@ -9,8 +9,13 @@ import {
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import { originalSubmissionFileName } from './submissionFiles';
 
-export function getJobDir(submissionId: number) {
-  return path.join(getJobTempDir(), `submission-${submissionId}`);
+export function getJobDir(submissionId: number, runId?: number) {
+  return path.join(
+    getJobTempDir(),
+    runId !== undefined
+      ? `submission-${submissionId}-run-${runId}`
+      : `submission-${submissionId}`,
+  );
 }
 
 /** Where the grader works inside the container: a size-capped in-memory folder. */
@@ -43,6 +48,7 @@ export function containerWorkspacePath(relative: string): string {
 
 export interface WorkspaceJob {
   submissionId: number;
+  runId?: number;
   type: SubmissionTypeEnum;
   content: string;
   graderFileName: string;
@@ -152,7 +158,7 @@ export async function prepareWorkspace(job: WorkspaceJob): Promise<JobFiles> {
     answer = { kind: 'none' };
   }
   return prepareJobFiles({
-    jobDir: getJobDir(job.submissionId),
+    jobDir: getJobDir(job.submissionId, job.runId),
     graderZip,
     answer,
     totalPoints: job.totalPoints,

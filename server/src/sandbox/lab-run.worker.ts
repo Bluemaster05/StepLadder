@@ -27,6 +27,12 @@ import {
   type RunOutcome,
 } from '../submissions/runGrader';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
+import { DEFAULT_PLATFORM_LIMITS } from '../grader-configs/graderConfigDefaults';
+import {
+  clampConcurrency,
+  subscribeConcurrencyUpdates,
+  type ConcurrencySubscription,
+} from '../grader-configs/concurrencySync';
 import { GraderImageBuilder } from '../grader-images/graderImageBuilder';
 import { getLabRunDir } from '../common/functions/storagePaths';
 import { closeLiveOutput, LiveOutputPublisher } from '../labs/liveOutput';
@@ -63,6 +69,8 @@ const IMAGE_WAIT_MARGIN_SECONDS = 600;
 export const RUNS_KEPT_PER_SAMPLE = 20;
 // Runs queued this recently may not have their job yet
 const ORPHAN_GRACE_MS = 60_000;
+// Periodic DB check so concurrency stays in sync even if a Redis pub/sub message is missed
+const CONCURRENCY_POLL_MS = 60_000;
 
 /**
  * Runs playground jobs from the lab-runs queue in the sandbox process. Each run grades one
@@ -74,6 +82,8 @@ export class LabRunWorker
   implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy
 {
   private worker?: Worker<LabRunJobData>;
+  private concurrencySub?: ConcurrencySubscription;
+  private concurrencyTimer?: NodeJS.Timeout;
   private readonly logger = new Logger(LabRunWorker.name);
 
   constructor(
@@ -83,10 +93,6 @@ export class LabRunWorker
   ) {}
 
   onModuleInit() {
-    const concurrency = Math.max(
-      1,
-      Number(process.env.SANDBOX_CONCURRENCY ?? 2) || 2,
-    );
     this.worker = new Worker<LabRunJobData>(
       LAB_RUNS_QUEUE,
       async (job, token) =>
@@ -94,7 +100,7 @@ export class LabRunWorker
       {
         connection: getRedisConnection(),
         prefix: getQueuePrefix(),
-        concurrency,
+        concurrency: DEFAULT_PLATFORM_LIMITS.sandboxConcurrency,
       },
     );
     this.worker.on('error', (err) =>
@@ -113,9 +119,49 @@ export class LabRunWorker
     } catch (err) {
       this.logger.error('Failed to recover orphaned lab runs', stackOf(err));
     }
+    await this.syncConcurrency();
+    this.concurrencySub = subscribeConcurrencyUpdates(
+      ({ sandboxConcurrency }) => this.applyConcurrency(sandboxConcurrency),
+    );
+    this.concurrencyTimer = setInterval(
+      () => void this.syncConcurrency(),
+      CONCURRENCY_POLL_MS,
+    );
+    this.concurrencyTimer.unref();
+  }
+
+  private applyConcurrency(next: number) {
+    if (!this.worker) return;
+    const clamped = clampConcurrency(
+      next,
+      DEFAULT_PLATFORM_LIMITS.sandboxConcurrency,
+    );
+    if (this.worker.concurrency !== clamped) {
+      this.worker.concurrency = clamped;
+      this.logger.log(`Lab run worker concurrency set to ${clamped}`);
+    }
+  }
+
+  private async syncConcurrency() {
+    try {
+      const settings = await getPlatformSettings(this.entityManager.fork());
+      this.applyConcurrency(settings.sandboxConcurrency);
+    } catch (err) {
+      this.logger.warn(
+        `Could not read sandbox concurrency from settings: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 
   async onModuleDestroy() {
+    if (this.concurrencyTimer) {
+      clearInterval(this.concurrencyTimer);
+      this.concurrencyTimer = undefined;
+    }
+    if (this.concurrencySub) {
+      await this.concurrencySub.close();
+      this.concurrencySub = undefined;
+    }
     await this.worker?.close();
     await closeLiveOutput();
   }

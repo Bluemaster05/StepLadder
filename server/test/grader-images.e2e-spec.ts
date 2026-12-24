@@ -132,6 +132,7 @@ describe('Grader setup images (e2e)', () => {
       setupImage: {
         kind: GraderImageKindEnum.SETUP,
         status: GraderImageBuildStatusEnum.QUEUED,
+        queuePosition: 1,
       },
       steps: [],
     });
@@ -170,6 +171,8 @@ describe('Grader setup images (e2e)', () => {
       build: {
         kind: GraderImageKindEnum.GRADER,
         status: GraderImageBuildStatusEnum.QUEUED,
+        // Behind the setup image it is built on
+        queuePosition: 2,
       },
     });
     const all = await rows();

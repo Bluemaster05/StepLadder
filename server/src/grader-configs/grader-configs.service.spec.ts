@@ -16,6 +16,7 @@ import {
   getPlatformSettings,
   getSystemDefaultConfig,
 } from './graderConfigStore';
+import { publishConcurrencyUpdate } from './concurrencySync';
 import { APPROVED_GRADER_IMAGES } from './graderConfigDefaults';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/enums/role.enum';
@@ -25,6 +26,11 @@ import {
   asEntityManager,
   createMockEntityManager,
 } from '../test-utils/mock-entity-manager';
+
+vi.mock('./concurrencySync', () => ({
+  publishConcurrencyUpdate: vi.fn().mockResolvedValue(undefined),
+  closeConcurrencyPublisher: vi.fn().mockResolvedValue(undefined),
+}));
 
 // The default config and platform caps are get-or-create helpers tested in graderConfigStore.spec;
 // path validation and normalization stay real
@@ -504,7 +510,7 @@ describe('GraderConfigsService', () => {
   });
 
   describe('limits', () => {
-    it('returns the platform caps and approved images', async () => {
+    it('returns the platform caps and approved images for teachers without host internals', async () => {
       await expect(service.limits(teacher)).resolves.toEqual({
         maxGraderTimeoutSeconds: 600,
         maxGraderMemoryMb: 2048,
@@ -514,10 +520,60 @@ describe('GraderConfigsService', () => {
         maxImageMb: 4096,
         sandboxShellEnabled: true,
         agentAccessEnabled: true,
-        maxSandboxSessions: 5,
+        maxSandboxSessions: 2,
+        gradingConcurrency: 1,
+        sandboxConcurrency: 1,
+        graderCpuLimit: 1,
         dockerEnabled: false,
         approvedImages: [...APPROVED_GRADER_IMAGES],
         images: expect.any(Array),
+      });
+    });
+
+    it('includes detected host specs and capacity recommendations for platform admins', async () => {
+      em.findOne.mockResolvedValueOnce({
+        data: {
+          images: [],
+          hostResources: { cpuCores: 8, memoryMb: 16384 },
+          disk: {
+            path: '/var/lib/docker',
+            freeBytes: 50 * 1024 * 1024 * 1024,
+            totalBytes: 100 * 1024 * 1024 * 1024,
+            usedBytes: 50 * 1024 * 1024 * 1024,
+          },
+        },
+      });
+      const result = await service.limits(admin);
+      expect(result.hostResources).toEqual({
+        cpuCores: 8,
+        memoryMb: 16384,
+        freeDiskMb: 51200,
+        totalDiskMb: 102400,
+        source: 'docker',
+      });
+      expect(result.recommendedCapacity).toMatchObject({
+        gradingConcurrency: 4,
+        sandboxConcurrency: 2,
+        graderCpuLimit: 1.5,
+      });
+    });
+
+    it('updates runner dials and publishes live concurrency updates', async () => {
+      const updated = await service.updateLimits(admin, {
+        gradingConcurrency: 4,
+        sandboxConcurrency: 2,
+        graderCpuLimit: 1.5,
+        maxSandboxSessions: 5,
+      });
+      expect(updated).toMatchObject({
+        gradingConcurrency: 4,
+        sandboxConcurrency: 2,
+        graderCpuLimit: 1.5,
+        maxSandboxSessions: 5,
+      });
+      expect(publishConcurrencyUpdate).toHaveBeenCalledWith({
+        gradingConcurrency: 4,
+        sandboxConcurrency: 2,
       });
     });
 

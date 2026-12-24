@@ -13,6 +13,8 @@ export interface GradingTimeline {
   queuedAt: string | null;
   startedAt: string | null;
   finishedAt: string | null;
+  /** Place in the grading queue (1 is next). Null unless queued, and until the first poll answers. */
+  queuePosition: number | null;
 }
 
 export interface GradingTimings {
@@ -34,6 +36,7 @@ export function timelineFromStatusResponse(dto: GradingStatusResponseDto): Gradi
     queuedAt: dto.queuedAt ?? null,
     startedAt: dto.startedAt ?? null,
     finishedAt: dto.finishedAt ?? null,
+    queuePosition: dto.queuePosition,
   };
 }
 
@@ -76,15 +79,32 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(totalHours / 24)}d ${totalHours % 24}h`;
 }
 
+const ORDINAL_RULES = new Intl.PluralRules('en', { type: 'ordinal' });
+const ORDINAL_SUFFIXES: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'st', two: 'nd', few: 'rd' };
+
+/** "Next in queue", "2nd in queue", "11th in queue". Null when the position isn't known. */
+export function formatQueuePosition(position: number | null | undefined): string | null {
+  if (position == null) return null;
+  if (position <= 1) return 'Next in queue';
+  return `${position}${ORDINAL_SUFFIXES[ORDINAL_RULES.select(position)] ?? 'th'} in queue`;
+}
+
 /**
- * The one duration worth showing next to a status label:
- * "waiting 12s", "7s", "in 10s", "after 10s", "2h 03m ago". Null when there's nothing to time.
+ * What's worth showing next to a status label: "3rd in queue · waiting 12s", "7s", "in 10s",
+ * "after 10s", "2h 03m ago". Null when there's nothing to time.
  */
 export function formatStatusDuration(timeline: GradingTimeline, nowMs: number): string | null {
   const t = computeGradingTimings(timeline, nowMs);
   switch (timeline.status) {
     case 'QUEUED':
-      return t.queueWaitMs != null ? `waiting ${formatDuration(t.queueWaitMs)}` : null;
+      return (
+        [
+          formatQueuePosition(timeline.queuePosition),
+          t.queueWaitMs != null ? `waiting ${formatDuration(t.queueWaitMs)}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || null
+      );
     case 'RUNNING':
       return t.gradingDurationMs != null ? formatDuration(t.gradingDurationMs) : null;
     case 'GRADED':

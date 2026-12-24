@@ -29,6 +29,15 @@ export class GraderImageBuildSummaryDto {
 
   @ApiProperty({ type: String, format: 'date-time' }) queuedAt!: string;
 
+  @ApiProperty({
+    description:
+      'Place in line among the image builds waiting: 1 is next. Null unless status is QUEUED.',
+    example: 3,
+    type: Number,
+    nullable: true,
+  })
+  queuePosition!: number | null;
+
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   startedAt!: string | null;
 

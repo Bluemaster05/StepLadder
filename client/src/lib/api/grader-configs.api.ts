@@ -8,6 +8,8 @@ type CreateGraderConfigDto = components['schemas']['CreateGraderConfigDto'];
 type UpdateGraderConfigDto = components['schemas']['UpdateGraderConfigDto'];
 type GraderConfigUsageStepDto = components['schemas']['GraderConfigUsageStepDto'];
 type GraderLimitsDto = components['schemas']['GraderLimitsDto'];
+type HostResourcesDto = components['schemas']['HostResourcesDto'];
+type CapacityRecommendationDto = components['schemas']['CapacityRecommendationDto'];
 type GraderImageDto = components['schemas']['GraderImageDto'];
 type UpdateGraderLimitsDto = components['schemas']['UpdateGraderLimitsDto'];
 type NetworkAccess = components['schemas']['NetworkAccessEnum'];
@@ -18,6 +20,8 @@ export type {
   UpdateGraderConfigDto,
   GraderConfigUsageStepDto,
   GraderLimitsDto,
+  HostResourcesDto,
+  CapacityRecommendationDto,
   GraderImageDto,
   UpdateGraderLimitsDto,
   NetworkAccess,

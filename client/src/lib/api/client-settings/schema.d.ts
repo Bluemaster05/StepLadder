@@ -3644,6 +3644,30 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        HostResourcesDto: {
+            /** @description Logical CPU cores detected on the host */
+            cpuCores: number;
+            /** @description Total RAM detected on the host, in MB */
+            memoryMb: number;
+            /** @description Free disk space on the grading/storage drive, in MB */
+            freeDiskMb?: number | null;
+            /** @description Total disk space on the grading/storage drive, in MB */
+            totalDiskMb?: number | null;
+            /**
+             * @description Whether CPU and RAM came from the grading Docker host or the API host
+             * @enum {string}
+             */
+            source: "docker" | "api";
+        };
+        CapacityRecommendationDto: {
+            gradingConcurrency: number;
+            sandboxConcurrency: number;
+            graderCpuLimit: number;
+            maxSandboxSessions: number;
+            maxGraderMemoryMb: number;
+            maxBuildMemoryMb: number;
+            summary: string;
+        };
         GraderImageDto: {
             /** @example python:3.12-slim-bookworm */
             image: string;
@@ -3683,8 +3707,18 @@ export interface components {
             agentAccessEnabled: boolean;
             /** @description Playground shell sessions open at once */
             maxSandboxSessions: number;
+            /** @description Student submissions the grading worker runs at once */
+            gradingConcurrency: number;
+            /** @description Playground test runs the sandbox worker runs at once */
+            sandboxConcurrency: number;
+            /** @description CPU cap per grading or playground container, in vCPUs */
+            graderCpuLimit: number;
             /** @description Grader configs may allow Docker in grading runs (the grading host has Sysbox) */
             dockerEnabled: boolean;
+            /** @description Detected host hardware (platform admins only) for sizing runner capacity */
+            hostResources?: components["schemas"]["HostResourcesDto"];
+            /** @description Recommended runner settings derived from detected host hardware (platform admins only) */
+            recommendedCapacity?: components["schemas"]["CapacityRecommendationDto"];
             approvedImages: string[];
             /** @description The approved images with what each one includes, in display order */
             images: components["schemas"]["GraderImageDto"][];
@@ -3704,8 +3738,14 @@ export interface components {
             maxImageMb?: number;
             sandboxShellEnabled?: boolean;
             agentAccessEnabled?: boolean;
-            /** @example 5 */
+            /** @example 2 */
             maxSandboxSessions?: number;
+            /** @example 1 */
+            gradingConcurrency?: number;
+            /** @example 1 */
+            sandboxConcurrency?: number;
+            /** @example 1 */
+            graderCpuLimit?: number;
         };
         CreateGraderConfigDto: {
             /** @example Node tests, 5 minutes */
@@ -3836,6 +3876,11 @@ export interface components {
             sizeBytes: number | null;
             /** Format: date-time */
             queuedAt: string;
+            /**
+             * @description Place in line among the image builds waiting: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */
@@ -3971,6 +4016,11 @@ export interface components {
             sizeBytes: number | null;
             /** Format: date-time */
             queuedAt: string;
+            /**
+             * @description Place in line among the image builds waiting: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */
@@ -4155,6 +4205,11 @@ export interface components {
              */
             queueWaitMs: number | null;
             /**
+             * @description Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
+            /**
              * @description Milliseconds the grader has been running. Still counting while RUNNING. Null until grading starts.
              * @example 25000
              */
@@ -4234,6 +4289,11 @@ export interface components {
             finishedAt: string | null;
             /** @description Time spent queued, or so far if still queued */
             queueWaitMs: number;
+            /**
+             * @description Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** @description Time spent grading, or so far if still running */
             durationMs: number | null;
             finalScore: number | null;
@@ -4422,6 +4482,11 @@ export interface components {
             finishedAt: string | null;
             /** @description Time spent queued, or so far if still queued */
             queueWaitMs: number;
+            /**
+             * @description Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** @description Time spent grading, or so far if still running */
             durationMs: number | null;
             finalScore: number | null;
@@ -5290,6 +5355,11 @@ export interface components {
             phase: components["schemas"]["GradingRunPhaseEnum"] | null;
             /** Format: date-time */
             queuedAt: string;
+            /**
+             * @description Place in the playground queue, across every lab: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */
@@ -5466,6 +5536,11 @@ export interface components {
             phase: components["schemas"]["GradingRunPhaseEnum"] | null;
             /** Format: date-time */
             queuedAt: string;
+            /**
+             * @description Place in the playground queue, across every lab: 1 is next. Null unless status is QUEUED.
+             * @example 3
+             */
+            queuePosition: number | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */

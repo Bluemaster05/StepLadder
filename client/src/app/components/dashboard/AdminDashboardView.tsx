@@ -379,6 +379,14 @@ export function AdminDashboardView({
             <h2 className={styles.railTitle}>Platform settings</h2>
           </div>
           <dl className={adminStyles.settings}>
+            <dt>Student grading slots</dt>
+            <dd>{limits ? String(limits.gradingConcurrency) : "—"}</dd>
+            <dt>Playground run slots</dt>
+            <dd>{limits ? String(limits.sandboxConcurrency) : "—"}</dd>
+            <dt>Container CPU cap</dt>
+            <dd>{limits ? `${limits.graderCpuLimit} vCPU` : "—"}</dd>
+            <dt>Playground shells</dt>
+            <dd>{limits ? String(limits.maxSandboxSessions) : "—"}</dd>
             <dt>Max grading time</dt>
             <dd>{limits ? `${limits.maxGraderTimeoutSeconds}s` : "—"}</dd>
             <dt>Max grader memory</dt>

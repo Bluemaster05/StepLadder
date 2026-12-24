@@ -262,6 +262,44 @@ describe('GradingRunsController (e2e)', () => {
     ]);
   });
 
+  it('gives each queued run its place, whatever part of the queue is asked for', async () => {
+    const positions = async (query: string) => {
+      const res = await teacher.get(`/api/grading-runs${query}`).expect(200);
+      return (
+        res.body.items as { id: number; queuePosition: number | null }[]
+      ).map((r) => [r.id, r.queuePosition]);
+    };
+    const [[teacherRunId]] = await positions('');
+    expect(await positions('')).toEqual([
+      [teacherRunId, 2],
+      [studentRunId, 1],
+    ]);
+    // Counted over the whole queue, not the page
+    expect(await positions('?limit=1')).toEqual([[teacherRunId, 2]]);
+
+    const detail = await teacher
+      .get(`/api/grading-runs/${teacherRunId}`)
+      .expect(200);
+    expect(detail.body.queuePosition).toBe(2);
+
+    // Once the first run starts, the one behind it moves up
+    const em = orm.em.fork();
+    await em.nativeUpdate(
+      GradingRun,
+      { id: studentRunId },
+      { status: GradingStatusEnum.RUNNING },
+    );
+    expect(await positions('')).toEqual([
+      [teacherRunId, 1],
+      [studentRunId, null],
+    ]);
+    await em.nativeUpdate(
+      GradingRun,
+      { id: studentRunId },
+      { status: GradingStatusEnum.QUEUED },
+    );
+  });
+
   it('filters by status, assignment and student, and paginates', async () => {
     const queued = await teacher
       .get(`/api/grading-runs?status=QUEUED&assignmentId=${assignmentId}`)

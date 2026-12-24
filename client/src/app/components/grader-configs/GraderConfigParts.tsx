@@ -54,7 +54,7 @@ export function BuildRow({
     <li className={styles.buildRow}>
       <span className={styles.buildLabel}>{label}</span>
       <span className={styles.buildStatus}>
-        <ImageBuildStatusPill status={build?.status ?? null} />
+        <ImageBuildStatusPill status={build?.status ?? null} queuePosition={build?.queuePosition} />
         {build && buildHref && (
           <Link href={buildHref(build)} className={styles.usageLink}>
             {build.status === 'FAILED' ? 'Why it failed' : 'Log'}

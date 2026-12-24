@@ -387,7 +387,10 @@ export function StepEditorModal({
                         {graderBuild?.usesSetupImages && (
                           <div className={styles.graderImageStatus} role="status">
                             <span>Grader image</span>
-                            <ImageBuildStatusPill status={graderBuild.build?.status ?? null} />
+                            <ImageBuildStatusPill
+                              status={graderBuild.build?.status ?? null}
+                              queuePosition={graderBuild.build?.queuePosition}
+                            />
                             {graderBuild.build && (graderBuild.graderConfigId ?? defaultConfigId) !== null && (
                               <Link
                                 href={`/teacher/grader-configs/${graderBuild.graderConfigId ?? defaultConfigId}/builds/${graderBuild.build.id}`}

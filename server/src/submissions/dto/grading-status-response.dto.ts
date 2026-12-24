@@ -91,6 +91,15 @@ export class GradingStatusResponseDto {
 
   @ApiProperty({
     description:
+      'Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED.',
+    example: 3,
+    type: Number,
+    nullable: true,
+  })
+  queuePosition!: number | null;
+
+  @ApiProperty({
+    description:
       'Milliseconds the grader has been running. Still counting while RUNNING. Null until grading starts.',
     example: 25000,
     nullable: true,
