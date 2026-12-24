@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { deleteUserFeedback, listUserFeedback } from '@/lib/api/user-feedback.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   toFeedbackItem,
   type FeedbackCounts,
@@ -61,7 +62,7 @@ export function useAdminUserFeedbackPage() {
         });
       })
       .catch(() => {
-        if (!cancelled) fail('Could not reach the server. Try again in a moment.');
+        if (!cancelled) fail(SERVER_UNREACHABLE_MESSAGE);
       });
     return () => {
       cancelled = true;
@@ -92,7 +93,7 @@ export function useAdminUserFeedbackPage() {
       // Also after a failure: another admin may have deleted it first
       setReloadToken((n) => n + 1);
     } catch {
-      setDeleteError('Could not reach the server. Try again in a moment.');
+      setDeleteError(SERVER_UNREACHABLE_MESSAGE);
     }
     setDeletingId(null);
   }, []);
