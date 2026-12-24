@@ -7,6 +7,8 @@ import { Role } from '../src/users/enums/role.enum';
 import { User } from '../src/users/entities/user.entity';
 import { AppLog } from '../src/logging/entities/app-log.entity';
 import { RequestLog } from '../src/logging/entities/request-log.entity';
+import { RequestTiming } from '../src/performance/entities/request-timing.entity';
+import { ServerSample } from '../src/performance/entities/server-sample.entity';
 import { LogLevelEnum } from '../src/logging/enums/logLevel.enum';
 import { LogSourceEnum } from '../src/logging/enums/logSource.enum';
 import { PlatformJob } from '../src/jobs/entities/platform-job.entity';
@@ -46,7 +48,14 @@ describe('Platform jobs (e2e)', () => {
     const gate = new Promise<void>((resolve) => (release = resolve));
     vi.spyOn(pruneJob, 'run').mockImplementationOnce(async () => {
       await gate;
-      return { appLogs: 0, requestLogs: 0, jobRuns: 0, agentCalls: 0 };
+      return {
+        appLogs: 0,
+        requestLogs: 0,
+        requestTimings: 0,
+        serverSamples: 0,
+        jobRuns: 0,
+        agentCalls: 0,
+      };
     });
     return release;
   };
@@ -475,6 +484,28 @@ describe('Platform jobs (e2e)', () => {
         durationMs: 1,
       },
     ]);
+    await em.insertMany(RequestTiming, [
+      {
+        createdAt: old,
+        method: 'GET',
+        statusCode: 200,
+        durationMs: 1,
+        dbMs: 0,
+        queryCount: 0,
+      },
+    ]);
+    await em.insertMany(ServerSample, [
+      {
+        createdAt: old,
+        processId: 'test:1',
+        cpuPercent: 1,
+        memoryPercent: 1,
+        eventLoopDelayMs: 0,
+        dbPingMs: 1,
+        gradingRunning: 0,
+        gradingQueued: 0,
+      },
+    ]);
     await em.insertMany(JobRun, [
       {
         jobKey: KEY,
@@ -488,6 +519,8 @@ describe('Platform jobs (e2e)', () => {
     expect(await pruneJob.run(ctx.orm.em.fork())).toEqual({
       appLogs: 1,
       requestLogs: 1,
+      requestTimings: 1,
+      serverSamples: 1,
       jobRuns: 1,
       agentCalls: 0,
     });

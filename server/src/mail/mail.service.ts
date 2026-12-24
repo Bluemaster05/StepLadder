@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { Queue } from 'bullmq';
+import { FailFastQueue } from '../submissions/failFastQueue';
 import type { EmailMessage } from './emailMessage';
 import {
   getQueuePrefix,
@@ -17,10 +17,10 @@ export const EMAIL_QUEUE = 'email';
 @Injectable()
 export class MailService implements OnModuleDestroy {
   private readonly logger = new Logger(MailService.name);
-  readonly queue: Queue<EmailMessage>;
+  readonly queue: FailFastQueue<EmailMessage>;
 
   constructor() {
-    this.queue = new Queue<EmailMessage>(EMAIL_QUEUE, {
+    this.queue = new FailFastQueue<EmailMessage>(EMAIL_QUEUE, {
       connection: {
         ...getRedisConnection(),
         // Fail fast when Redis is down rather than holding the request

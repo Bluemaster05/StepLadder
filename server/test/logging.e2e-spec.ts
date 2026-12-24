@@ -310,6 +310,7 @@ describe('Logging (e2e)', () => {
       expect(res.body).toEqual({
         requestLogMode: RequestLogModeEnum.ERRORS,
         logRetentionDays: 14,
+        slowRequestMs: 1000,
       });
     });
   });

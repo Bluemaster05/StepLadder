@@ -70,7 +70,7 @@ function HealthStrip({
     <div className={styles.healthStrip} role="status">
       <span className={styles.healthItem}>
         {workers === null ? (
-          <span className={styles.healthDown}>Can&apos;t reach the grading queue</span>
+          <span className={styles.healthDown}>Redis isn&apos;t running or can&apos;t be reached, so grading is paused</span>
         ) : workers === 0 ? (
           <span className={styles.healthDown}>No grading workers online</span>
         ) : (

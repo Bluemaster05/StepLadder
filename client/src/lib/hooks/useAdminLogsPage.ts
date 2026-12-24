@@ -42,6 +42,7 @@ function toDraft(settings: LoggingSettingsDto): LoggingSettingsDraft {
   return {
     requestLogMode: settings.requestLogMode,
     logRetentionDays: String(settings.logRetentionDays),
+    slowRequestMs: String(settings.slowRequestMs),
   };
 }
 
@@ -320,12 +321,18 @@ export function useAdminLogsPage() {
       setSettingsMessage('Keep logs for a whole number of days, from 1 to 365.');
       return;
     }
+    const slowRequestMs = Number(settingsDraft.slowRequestMs);
+    if (!Number.isInteger(slowRequestMs) || slowRequestMs < 50 || slowRequestMs > 60_000) {
+      setSettingsMessage('Slow requests can start anywhere from 50 to 60000 milliseconds.');
+      return;
+    }
     setSavingSettings(true);
     setSettingsMessage(null);
     try {
       const res = await updateLoggingSettings({
         requestLogMode: settingsDraft.requestLogMode,
         logRetentionDays: days,
+        slowRequestMs,
       });
       if (res.success) {
         setSettings(res.data);

@@ -1,0 +1,422 @@
+/* Only what the shared grading-runs styles don't already cover */
+
+/* While other numbers load, the old ones stay in place */
+.stale {
+  opacity: 0.5;
+  transition: opacity 0.15s;
+}
+
+.endpointChip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.endpointActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.limitFields {
+  gap: 14px;
+}
+
+.flagged {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+}
+
+.sectionNote {
+  margin: -6px 0 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ---------- Chart ---------- */
+
+.chart {
+  min-width: 0;
+  margin: 0;
+  padding: 16px 18px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.chartHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 16px;
+}
+
+.chartTitle {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.chartDescription {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.legendItem,
+.tooltipRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* p50, p95 and p99 are steps of one scale, so they are shades of one color */
+.toneStrong { --tone: var(--accent); }
+.toneMedium { --tone: color-mix(in srgb, var(--accent) 60%, var(--surface)); }
+.toneLight { --tone: color-mix(in srgb, var(--text-muted) 55%, var(--surface)); }
+
+.lineKey {
+  flex-shrink: 0;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--tone);
+}
+
+.plotRow {
+  display: flex;
+  gap: 8px;
+}
+
+.yAxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex-shrink: 0;
+  width: 52px;
+  /* Centers each label on its gridline */
+  margin: -7px 0;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 220px;
+  border-radius: 4px;
+  touch-action: pan-y;
+}
+
+.plotSmall {
+  height: 96px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.lines {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.gridline {
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.line {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background-color: var(--text-muted);
+  pointer-events: none;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-left: 10px;
+  padding: 8px 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tooltip strong {
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipLeft {
+  margin-left: -10px;
+  transform: translateX(-100%);
+}
+
+.tooltipTime {
+  font-size: 11px;
+}
+
+.xAxis {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0 60px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.chartEmpty {
+  margin: 0;
+  padding: 24px 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.numbers {
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.numbers summary {
+  width: fit-content;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.numbersScroll {
+  max-height: 220px;
+  margin-top: 8px;
+  overflow: auto;
+}
+
+.numbers table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.numbers th,
+.numbers td {
+  padding: 4px 8px 4px 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.numbers th {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* ---------- Endpoints ---------- */
+
+.sortButton {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sortButton:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.sorted {
+  color: var(--text);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.sectionHead h2 {
+  margin: 0;
+}
+
+.clickableRow {
+  cursor: pointer;
+}
+
+/* Each section is a tbody; the shared styles drop the line under a tbody's last row */
+.cards tbody + tbody tr:first-child td {
+  border-top: 1px solid var(--border);
+}
+
+.sectionButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sectionButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chevron {
+  width: 10px;
+  color: var(--accent);
+  text-align: center;
+  transition: transform 0.15s;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.sectionSub {
+  padding-left: 18px;
+}
+
+table.cards tbody td.endpointCell {
+  padding-left: 30px;
+}
+
+.endpointButton {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.route {
+  overflow-wrap: anywhere;
+}
+
+.mobileSort {
+  display: none;
+}
+
+/* On phones each row is a card: what it is across the top, its numbers in a grid below.
+   "table.cards" outranks the shared one-value-per-line layout */
+@media (max-width: 768px) {
+  .mobileSort {
+    display: flex;
+    margin-bottom: 12px;
+  }
+
+  table.cards tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 12px;
+    padding: 14px;
+  }
+
+  table.cards tbody td {
+    width: auto;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  table.cards tbody td:first-child {
+    grid-column: 1 / -1;
+  }
+
+  table.cards tbody td.wideCell {
+    grid-column: span 2;
+  }
+
+  table.cards tbody td.endpointCell {
+    padding-left: 0;
+  }
+
+  table.cards tbody + tbody {
+    border-top: 1px solid var(--border);
+  }
+
+  table.cards tbody + tbody tr:first-child td {
+    border-top: none;
+  }
+
+  /* A section is a heading here: just the numbers that say whether to open it */
+  table.cards tr.sectionRow {
+    background-color: var(--inset);
+  }
+
+  table.cards tr.sectionRow td {
+    display: none;
+  }
+
+  table.cards tr.sectionRow td:first-child,
+  table.cards tr.sectionRow td[data-label='Requests'],
+  table.cards tr.sectionRow td[data-label='p99'],
+  table.cards tr.sectionRow td[data-label='Total time'] {
+    display: block;
+  }
+
+  /* The name needs no label */
+  table.cards tbody td:first-child[data-label]:not([data-label=''])::before {
+    display: none;
+  }
+}

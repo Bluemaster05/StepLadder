@@ -37,6 +37,7 @@ export interface AdminLogsFilters {
   path: string;
   user: string;
   hasLogs: boolean;
+  flagged: boolean;
   // Logs tab
   level: LogLevel | null;
   source: LogSource | null;
@@ -53,6 +54,7 @@ export const DEFAULT_LOG_FILTERS: AdminLogsFilters = {
   path: '',
   user: '',
   hasLogs: false,
+  flagged: false,
   level: null,
   source: null,
   search: '',
@@ -79,7 +81,7 @@ export const LOG_SOURCE_LABELS: Record<LogSource, string> = {
 };
 
 export const REQUEST_LOG_MODE_LABELS: Record<RequestLogMode, string> = {
-  ERRORS: 'Failed requests only (5xx, an error was logged, or the client gave up after 10s)',
+  ERRORS: 'Failed and slow requests (5xx, an error was logged, or slower than the limit below)',
   ALL: 'Every request',
 };
 
@@ -87,6 +89,7 @@ export const REQUEST_LOG_MODE_LABELS: Record<RequestLogMode, string> = {
 export interface LoggingSettingsDraft {
   requestLogMode: RequestLogMode;
   logRetentionDays: string;
+  slowRequestMs: string;
 }
 
 /** A log row the admin opened, with its stack once loaded. */
@@ -109,6 +112,7 @@ export function logFiltersFromSearchParams(params: URLSearchParams): AdminLogsFi
     path: params.get('path') ?? '',
     user: params.get('user') ?? '',
     hasLogs: params.get('hasLogs') === 'true',
+    flagged: params.get('flagged') === 'true',
     level: pick(LOG_LEVEL_OPTIONS, params.get('level')),
     source: pick(LOG_SOURCE_OPTIONS, params.get('source')),
     search: params.get('search') ?? '',
@@ -125,6 +129,7 @@ export function logFiltersToSearchParams(filters: AdminLogsFilters): URLSearchPa
   if (filters.path) params.set('path', filters.path);
   if (filters.user) params.set('user', filters.user);
   if (filters.hasLogs) params.set('hasLogs', 'true');
+  if (filters.flagged) params.set('flagged', 'true');
   if (filters.level) params.set('level', filters.level);
   if (filters.source) params.set('source', filters.source);
   if (filters.search) params.set('search', filters.search);
@@ -155,6 +160,7 @@ export function toRequestLogsQuery(filters: AdminLogsFilters, nowMs: number): Re
     path: filters.path || undefined,
     user: filters.user || undefined,
     hasLogs: filters.hasLogs || undefined,
+    flagged: filters.flagged || undefined,
     requestId: filters.requestId ?? undefined,
   };
 }
@@ -186,7 +192,12 @@ export function formatJson(value: unknown): string | null {
 
 /** Requests are usually well under a second, so short ones show milliseconds. */
 export function formatRequestDuration(ms: number): string {
-  return ms < 1000 ? `${ms} ms` : formatDuration(ms);
+  // Non-breaking spaces keep the unit beside its number in narrow columns
+  if (ms < 10) return `${Math.round(ms * 10) / 10}\u00a0ms`;
+  if (ms < 999.5) return `${Math.round(ms)}\u00a0ms`;
+  // Up to a minute, a fraction still matters: 1.9 s isn't 1 s
+  if (ms < 60_000) return `${Math.round(ms / 100) / 10}\u00a0s`;
+  return formatDuration(ms).replaceAll(' ', ' ');
 }
 
 const ROLE_LABELS: Record<string, string> = {

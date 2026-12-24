@@ -3,7 +3,11 @@ import { randomUUID } from 'crypto';
 import Redis from 'ioredis';
 import { setTimeout as sleep } from 'timers/promises';
 import { stackOf } from '../logging/stackOf';
-import { getQueuePrefix, getRedisConnection } from './redisConnection';
+import {
+  getQueuePrefix,
+  getRedisConnection,
+  withRedisTimeout,
+} from './redisConnection';
 
 /**
  * Makes sure one image tag is built by one process at a time. The API, Sandbox and Grading
@@ -91,17 +95,6 @@ export function redisBuildLockStore(redis: BuildLockRedis): BuildLockStore {
       await redis.eval(RELEASE_SCRIPT, 1, key, owner);
     },
   };
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`No answer from Redis within ${ms} ms`)),
-      ms,
-    );
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 /** The Redis key locking a tag. */
@@ -209,7 +202,7 @@ export class ImageBuildCoordinator {
   }
 
   private command<T>(promise: Promise<T>): Promise<T> {
-    return withTimeout(promise, this.timing.commandTimeoutMs);
+    return withRedisTimeout(promise, this.timing.commandTimeoutMs);
   }
 }
 

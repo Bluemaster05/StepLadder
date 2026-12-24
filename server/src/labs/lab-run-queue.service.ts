@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { Queue } from 'bullmq';
+import { FailFastQueue } from '../submissions/failFastQueue';
 import {
   getQueuePrefix,
   getRedisConnection,
@@ -10,11 +10,11 @@ import { LAB_RUNS_QUEUE, type LabRunJobData } from './types/LabRunJobData';
 /** The playground's own queue, worked by the sandbox process, never the grading worker. */
 @Injectable()
 export class LabRunQueueService implements OnModuleDestroy {
-  readonly queue: Queue<LabRunJobData>;
+  readonly queue: FailFastQueue<LabRunJobData>;
   private readonly logger = new Logger(LabRunQueueService.name);
 
   constructor() {
-    this.queue = new Queue<LabRunJobData>(LAB_RUNS_QUEUE, {
+    this.queue = new FailFastQueue<LabRunJobData>(LAB_RUNS_QUEUE, {
       connection: { ...getRedisConnection(), enableOfflineQueue: false },
       prefix: getQueuePrefix(),
       defaultJobOptions: {

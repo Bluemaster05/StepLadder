@@ -4,7 +4,7 @@ import Link from 'next/link';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import { RunLogViewer } from '@/app/components/grading-runs/RunLogViewer';
 import { formatDateTime } from '@/app/components/grading-runs/types';
-import { LogLevelPill, StatusCodePill } from './LogPills';
+import { FlaggedPill, LogLevelPill, StatusCodePill } from './LogPills';
 import {
   LOG_SOURCE_LABELS,
   formatBody,
@@ -56,6 +56,7 @@ export function RequestLogDetailView({
 
           <div className={runStyles.detailHeader}>
             <StatusCodePill statusCode={request.statusCode} />
+            <FlaggedPill overMs={request.flaggedOverMs} />
             <span>{request.userEmail ?? 'Not signed in'}</span>
             <span className={`${runStyles.notice} ${runStyles.noMargin}`}>
               {formatDateTime(request.createdAt)} · {formatRequestDuration(request.durationMs)}
@@ -101,6 +102,42 @@ export function RequestLogDetailView({
                   Passwords, tokens and cookies are removed before saving, and bodies are cut off after 16 KB.
                 </p>
               </section>
+
+              {request.slowestQueries && request.slowestQueries.length > 0 && (
+                <section className={runStyles.panel} aria-labelledby="request-queries-title">
+                  <h2 id="request-queries-title" className={runStyles.sectionTitle}>
+                    Slowest database queries
+                  </h2>
+                  <div className={runStyles.tableWrapper}>
+                    <table className={runStyles.table}>
+                      <thead>
+                        <tr>
+                          <th scope="col">Query</th>
+                          <th scope="col">Times run</th>
+                          <th scope="col">Total</th>
+                          <th scope="col">Slowest</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {request.slowestQueries.map((query) => (
+                          <tr key={query.sql}>
+                            <td data-label="Query">
+                              <code className={`${runStyles.mono} ${styles.logMessage}`}>{query.sql}</code>
+                            </td>
+                            <td data-label="Times run">{query.count}</td>
+                            <td data-label="Total">{formatRequestDuration(query.totalMs)}</td>
+                            <td data-label="Slowest">{formatRequestDuration(query.maxMs)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className={runStyles.notice}>
+                    Values are left out. A query run many times is usually in a loop, and one query for all rows would be
+                    faster. Times include waiting for a free database connection.
+                  </p>
+                </section>
+              )}
 
               <section className={runStyles.panel} aria-labelledby="request-logs-title">
                 <h2 id="request-logs-title" className={runStyles.sectionTitle}>
@@ -169,6 +206,17 @@ export function RequestLogDetailView({
                   <dd>{request.statusCode}</dd>
                   <dt>Duration</dt>
                   <dd>{formatRequestDuration(request.durationMs)}</dd>
+                  {request.dbMs !== null && (
+                    <>
+                      <dt>In database</dt>
+                      <dd>
+                        {formatRequestDuration(request.dbMs)} ({request.queryCount}{' '}
+                        {request.queryCount === 1 ? 'query' : 'queries'})
+                      </dd>
+                      <dt>Everything else</dt>
+                      <dd>{formatRequestDuration(Math.max(0, request.durationMs - request.dbMs))}</dd>
+                    </>
+                  )}
                   {request.errorMessage && (
                     <>
                       <dt>Failed with</dt>

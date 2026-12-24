@@ -82,6 +82,9 @@ function toRequestLogListItem(log: RequestLog): RequestLogListItemDto {
     route: log.route ?? null,
     statusCode: log.statusCode,
     durationMs: log.durationMs,
+    flaggedOverMs: log.flaggedOverMs ?? null,
+    dbMs: log.dbMs ?? null,
+    queryCount: log.queryCount ?? null,
     userId: log.user?.id ?? null,
     userEmail: log.userEmail ?? null,
     userRoles: log.userRoles ?? null,
@@ -101,12 +104,18 @@ export class AdminLogsService {
     query: RequestLogsQueryDto,
   ): Promise<RequestLogListResponseDto> {
     const where: FilterQuery<RequestLog> = {};
-    if (query.cursor) where.id = { $lt: query.cursor };
+    const slowest = query.sort === 'slowest';
+    if (query.cursor && !slowest) where.id = { $lt: query.cursor };
     if (query.status) where.statusCode = statusRange(query.status);
     if (query.method) where.method = query.method;
     if (query.path) where.path = { $ilike: containing(query.path) };
+    if (query.route) where.route = query.route;
+    if (query.minDurationMs !== undefined) {
+      where.durationMs = { $gte: query.minDurationMs };
+    }
     if (query.user) where.userEmail = { $ilike: containing(query.user) };
     if (query.requestId) where.requestId = query.requestId;
+    if (query.flagged) where.flaggedOverMs = { $ne: null };
     if (query.hasLogs) {
       where.$or = [{ errorCount: { $gt: 0 } }, { warnCount: { $gt: 0 } }];
     }
@@ -115,13 +124,14 @@ export class AdminLogsService {
 
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const rows = await this.em.find(RequestLog, where, {
-      orderBy: { id: 'desc' },
+      orderBy: slowest ? { durationMs: 'desc', id: 'desc' } : { id: 'desc' },
       limit: limit + 1,
     });
     const page = rows.slice(0, limit);
     return {
       items: page.map(toRequestLogListItem),
-      nextCursor: rows.length > limit ? page[page.length - 1].id : null,
+      nextCursor:
+        rows.length > limit && !slowest ? page[page.length - 1].id : null,
     };
   }
 
@@ -143,6 +153,7 @@ export class AdminLogsService {
       requestHeaders: log.requestHeaders ?? null,
       requestBody: log.requestBody ?? null,
       responseBody: log.responseBody ?? null,
+      slowestQueries: log.slowestQueries ?? null,
       logs: logs.map((appLog) => toAppLogDetail(appLog, true)),
     };
   }

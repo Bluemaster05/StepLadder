@@ -99,6 +99,29 @@ export class RequestLogListItemDto {
 
   @ApiProperty() durationMs!: number;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      "The endpoint's flag limit this request reached (ms), as it was then; null if it isn't flagged",
+  })
+  flaggedOverMs!: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Time spent waiting on the database (ms); null if it was not measured',
+  })
+  dbMs!: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Database queries run',
+  })
+  queryCount!: number | null;
+
   @ApiProperty({ type: Number, nullable: true })
   userId!: number | null;
 
@@ -121,7 +144,28 @@ export class RequestLogListItemDto {
   warnCount!: number;
 }
 
+export class QueryGroupDto {
+  @ApiProperty({ description: 'The SQL, without its values' })
+  sql!: string;
+
+  @ApiProperty({ description: 'Times the request ran it' })
+  count!: number;
+
+  @ApiProperty({ description: 'Time all of them took (ms)' })
+  totalMs!: number;
+
+  @ApiProperty({ description: 'Time the slowest one took (ms)' })
+  maxMs!: number;
+}
+
 export class RequestLogDetailDto extends RequestLogListItemDto {
+  @ApiProperty({
+    type: [QueryGroupDto],
+    nullable: true,
+    description: 'The SQL that took the most time, slowest first (at most 10)',
+  })
+  slowestQueries!: QueryGroupDto[] | null;
+
   @ApiProperty({
     type: 'object',
     additionalProperties: true,

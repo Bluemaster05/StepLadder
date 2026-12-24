@@ -23,6 +23,7 @@ import { RolesGuard } from './auth/roles.guard';
 import { CourseAccessService } from './auth/course-access.service';
 import { LoggingModule } from './logging/logging.module';
 import { RequestLoggingMiddleware } from './logging/requestLogging.middleware';
+import { PerformanceModule } from './performance/performance.module';
 import { JobsModule } from './jobs/jobs.module';
 import { LabsModule } from './labs/labs.module';
 import { StorageModule } from './storage/storage.module';
@@ -47,6 +48,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     GraderImagesModule,
     AuthModule,
     LoggingModule,
+    PerformanceModule,
     JobsModule,
     LabsModule,
     StorageModule,

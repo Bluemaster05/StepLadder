@@ -3,6 +3,7 @@ import Redis from 'ioredis';
 import {
   getQueuePrefix,
   getRedisConnection,
+  REDIS_TIMEOUT_MS,
 } from '../submissions/redisConnection';
 import { UPLOAD_LINK_TTL_MS, type UploadLink } from './uploadLinks';
 
@@ -12,7 +13,11 @@ export class UploadLinksService implements OnModuleDestroy {
   private redis: Redis | null = null;
 
   private connection(): Redis {
-    this.redis ??= new Redis(getRedisConnection());
+    this.redis ??= new Redis({
+      ...getRedisConnection(),
+      // Otherwise an upload waits for as long as Redis is down
+      commandTimeout: REDIS_TIMEOUT_MS,
+    });
     return this.redis;
   }
 

@@ -47,7 +47,8 @@ export function LoggingSettingsModal({
   if (!isOpen || !settings || !draft) return null;
   const dirty =
     draft.requestLogMode !== settings.requestLogMode ||
-    draft.logRetentionDays !== String(settings.logRetentionDays);
+    draft.logRetentionDays !== String(settings.logRetentionDays) ||
+    draft.slowRequestMs !== String(settings.slowRequestMs);
 
   return (
     <div
@@ -115,6 +116,17 @@ export function LoggingSettingsModal({
             </select>
           </label>
           <label className={runStyles.field}>
+            A request is slow from (milliseconds)
+            <input
+              type="number"
+              min={50}
+              max={60000}
+              className={runStyles.input}
+              value={draft.slowRequestMs}
+              onChange={(e) => onDraftChange({ ...draft, slowRequestMs: e.target.value })}
+            />
+          </label>
+          <label className={runStyles.field}>
             Keep logs for (days)
             <input
               type="number"
@@ -126,8 +138,8 @@ export function LoggingSettingsModal({
             />
           </label>
           <p className={modalStyles.modalSubtext}>
-            Errors and warnings from the API and grading workers are always kept. Recording every
-            request also stores each request and response body (secrets removed), so the log grows
+            Errors and warnings from the API and grading workers are always kept, and so is how long
+            every request took (see Performance). Recording every request also stores each request and response body (secrets removed), so the log grows
             much faster.
           </p>
           {message && (

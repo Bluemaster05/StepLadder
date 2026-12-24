@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { Queue } from 'bullmq';
+import { FailFastQueue } from '../submissions/failFastQueue';
 import {
   getQueuePrefix,
   getRedisConnection,
@@ -27,11 +27,11 @@ export function buildJobId(tag: string, force: boolean): string {
  */
 @Injectable()
 export class GraderImageQueueService implements OnModuleDestroy {
-  readonly queue: Queue<GraderImageJobData>;
+  readonly queue: FailFastQueue<GraderImageJobData>;
   private readonly logger = new Logger(GraderImageQueueService.name);
 
   constructor() {
-    this.queue = new Queue<GraderImageJobData>(GRADER_IMAGE_QUEUE, {
+    this.queue = new FailFastQueue<GraderImageJobData>(GRADER_IMAGE_QUEUE, {
       connection: { ...getRedisConnection(), enableOfflineQueue: false },
       prefix: getQueuePrefix(),
       defaultJobOptions: { removeOnComplete: true, removeOnFail: true },
