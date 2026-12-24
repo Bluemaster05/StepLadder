@@ -8,6 +8,7 @@ import {
   rerunGradingRun,
   type GradingRunDetailDto,
 } from '@/lib/api/grading-runs.api';
+import { SERVER_UNREACHABLE_MESSAGE, SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
 import { isRunActive, type GradingRunsRole } from '@/app/components/grading-runs/types';
 import { useCanOpenCourse } from './useCanOpenCourse';
 
@@ -54,7 +55,7 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
         setState((prev) => ({
           runId,
           run: prev?.runId === runId ? prev.run : null,
-          error: 'Could not reach the server. Retrying...',
+          error: SERVER_UNREACHABLE_RETRYING_MESSAGE,
         }));
         active = true;
       }
@@ -87,7 +88,7 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
       }
       router.push(`/${role}/grading-runs/${res.data}`);
     } catch {
-      setRerunError('Could not reach the server. Try again in a moment.');
+      setRerunError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setIsRerunning(false);
     }

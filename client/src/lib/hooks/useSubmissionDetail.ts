@@ -7,6 +7,7 @@ import {
   submissionUploadFileUrl,
   type SubmissionDetailDto,
 } from '@/lib/api/grading-runs.api';
+import { SERVER_UNREACHABLE_MESSAGE, SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
 import { isRunActive, type GradingRunsRole } from '@/app/components/grading-runs/types';
 import { useCanOpenCourse } from './useCanOpenCourse';
 
@@ -58,7 +59,7 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
         setState((prev) => ({
           submissionId,
           submission: prev?.submissionId === submissionId ? prev.submission : null,
-          error: 'Could not reach the server. Retrying...',
+          error: SERVER_UNREACHABLE_RETRYING_MESSAGE,
         }));
         active = true;
       }
@@ -93,7 +94,7 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
       }
       setReloadKey((key) => key + 1);
     } catch {
-      setRerunError('Could not reach the server. Try again in a moment.');
+      setRerunError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setIsRerunning(false);
     }

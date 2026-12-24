@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createLab, deleteLab, listLabs, type LabSummaryDto } from '@/lib/api/labs.api';
 import { listGraderConfigs } from '@/lib/api/grader-configs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { toConfigOptions, type GraderConfigOption } from '@/app/components/grader-configs/types';
 import { labHref } from '@/app/components/playground/types';
 
@@ -30,7 +31,7 @@ export function usePlayground() {
         else setError(labsRes.error.message);
         if (configsRes.success) setConfigOptions(toConfigOptions(configsRes.data));
       } catch {
-        if (!cancelled) setError('Could not reach the server.');
+        if (!cancelled) setError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -54,7 +55,7 @@ export function usePlayground() {
       }
       router.push(labHref(res.data.id));
     } catch {
-      setCreateError('Could not reach the server. Try again in a moment.');
+      setCreateError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setCreating(false);
     }
@@ -68,7 +69,7 @@ export function usePlayground() {
       if (res.success) setLabs((all) => all.filter((lab) => lab.id !== id));
       else setError(res.error.message);
     } catch {
-      setError('Could not reach the server. Try again in a moment.');
+      setError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setBusyLabId(null);
     }

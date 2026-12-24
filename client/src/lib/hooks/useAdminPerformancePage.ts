@@ -12,6 +12,7 @@ import {
   type RequestPerformanceDto,
   type ServerPerformanceDto,
 } from '@/lib/api/admin-performance.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   draftToLimits,
   limitsToDraft,
@@ -103,7 +104,7 @@ export function useAdminPerformancePage() {
         setResult((prev) => ({
           key: loadKey,
           data: prev?.data ?? null,
-          error: 'Could not reach the server. Try again in a moment.',
+          error: SERVER_UNREACHABLE_MESSAGE,
           loadedAt: prev?.loadedAt ?? now,
         }));
       });
@@ -146,7 +147,7 @@ export function useAdminPerformancePage() {
         setLimitsMessage(res.error.message);
       }
     } catch {
-      setLimitsMessage('Could not reach the server. Try again in a moment.');
+      setLimitsMessage(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setSavingLimits(false);
     }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getRequestLog, type RequestLogDetailDto } from '@/lib/api/admin-logs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { ADMIN_LOGS_PATH } from './useAdminLogsPage';
 
 /** Container logic for one recorded request: the request, its bodies and the logs it produced. */
@@ -26,7 +27,7 @@ export function useRequestLogDetail(id: number) {
       })
       .catch(() => {
         if (!cancelled) {
-          setLoaded({ id, request: null, error: 'Could not reach the server. Try again in a moment.' });
+          setLoaded({ id, request: null, error: SERVER_UNREACHABLE_MESSAGE });
         }
       });
     return () => {
