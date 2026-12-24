@@ -23,6 +23,7 @@ import {
 } from '../test-utils/mock-entity-manager';
 import { stub } from '../test-utils/stub';
 import { CourseInvite } from './entities/course-invite.entity';
+import { CourseVisit } from './entities/course-visit.entity';
 import { CourseInviteStatus } from './enums/course-invite-status.enum';
 
 // The entities here are plain objects, not managed by an EntityManager, so assign() just copies
@@ -209,18 +210,49 @@ describe('CoursesService', () => {
   });
 
   describe('findAll', () => {
+    const makeVisit = (course: Course, visitedAt: string): CourseVisit =>
+      Object.assign(new CourseVisit(), {
+        course,
+        visitedAt: new Date(visitedAt),
+      });
+
     it("lists a teacher's courses", async () => {
-      em.find.mockResolvedValue([makeCourse(), makeCourse({ id: 4 })]);
+      em.find
+        .mockResolvedValueOnce([makeCourse(), makeCourse({ id: 4 })])
+        .mockResolvedValueOnce([]);
       const result = await service.findAll(teacher);
       expect(em.find).toHaveBeenCalledWith(
         Course,
         { teacher: { id: teacher.id }, archivedAt: null },
         { populate: ['teacher'] },
       );
+      // Never opened and added at the same time: the newer id first
       expect(result.map((c) => [c.id, c.role])).toEqual([
-        [3, CourseRole.TEACHER],
         [4, CourseRole.TEACHER],
+        [3, CourseRole.TEACHER],
       ]);
+    });
+
+    it('puts the most recently opened course first', async () => {
+      const [first, second, neverOpened] = [3, 4, 5].map((id) =>
+        makeCourse({ id }),
+      );
+      const brandNew = makeCourse({
+        id: 6,
+        createdAt: new Date('2026-09-15T00:00:00.000Z'),
+      });
+      em.find
+        .mockResolvedValueOnce([neverOpened, first, second, brandNew])
+        .mockResolvedValueOnce([
+          makeVisit(first, '2026-09-10T00:00:00.000Z'),
+          makeVisit(second, '2026-09-20T00:00:00.000Z'),
+        ]);
+      const result = await service.findAll(teacher);
+      expect(em.find).toHaveBeenLastCalledWith(CourseVisit, {
+        user: teacher.id,
+        course: { $in: [5, 3, 4, 6] },
+      });
+      expect(result.map((c) => c.id)).toEqual([4, 6, 3, 5]);
     });
 
     it('returns nothing for a platform admin', async () => {
@@ -229,13 +261,17 @@ describe('CoursesService', () => {
     });
 
     it("lists a member's courses with their role in each", async () => {
-      em.find.mockResolvedValue([
-        makeMembership(CourseMembershipRole.STUDENT),
-        makeMembership(
-          CourseMembershipRole.TEACHING_ASSISTANT,
-          makeCourse({ id: 4 }),
-        ),
-      ]);
+      const course = makeCourse();
+      em.find
+        .mockResolvedValueOnce([
+          makeMembership(
+            CourseMembershipRole.TEACHING_ASSISTANT,
+            makeCourse({ id: 4 }),
+          ),
+          makeMembership(CourseMembershipRole.STUDENT, course),
+        ])
+        // Opened after they joined, so it moves ahead of the other
+        .mockResolvedValueOnce([makeVisit(course, '2999-01-01T00:00:00.000Z')]);
       const result = await service.findAll(student);
       expect(em.find).toHaveBeenCalledWith(
         CourseMembership,
@@ -268,6 +304,25 @@ describe('CoursesService', () => {
         { user: { id: student.id }, course: { archivedAt: { $ne: null } } },
         { populate: ['course', 'course.teacher'] },
       );
+    });
+  });
+
+  describe('recordVisit', () => {
+    it('saves when the user opened the course', async () => {
+      em.findOne.mockResolvedValue(makeCourse());
+      await service.recordVisit(3, teacher);
+      expect(em.upsert).toHaveBeenCalledWith(
+        CourseVisit,
+        { user: teacher.id, course: 3, visitedAt: expect.any(Date) as Date },
+        { onConflictFields: ['user', 'course'] },
+      );
+    });
+
+    it("404s a course that isn't theirs, saving nothing", async () => {
+      await expect(service.recordVisit(3, student)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(em.upsert).not.toHaveBeenCalled();
     });
   });
 

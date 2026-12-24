@@ -80,7 +80,7 @@ export class CoursesController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all courses' })
+  @ApiOperation({ summary: 'Get all courses, most recently opened first' })
   @ApiQuery({
     name: 'archived',
     required: false,
@@ -473,6 +473,31 @@ export class CoursesController {
     @CurrentUser() user: JwtPayload,
   ) {
     return await this.coursesService.findOne(id, user);
+  }
+
+  @Post(':id/visit')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Record that you opened a course',
+    description: 'Puts the course first in your course lists.',
+  })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiResponse({ status: 204, description: 'The visit has been recorded.' })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized. Authentication is required.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. It is not one of your courses.',
+    type: ErrorResponseDto,
+  })
+  async recordVisit(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.coursesService.recordVisit(id, user);
   }
 
   @Patch(':id')

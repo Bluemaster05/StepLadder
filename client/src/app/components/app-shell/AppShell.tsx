@@ -7,6 +7,7 @@ import Wordmark from "@/app/components/header/Wordmark";
 import { LogOutIcon, ProfileIcon, SettingsIcon } from "@/app/components/header/icons";
 import {
   getActiveAssignmentId,
+  getActiveCourseId,
   latestTeachingTerm,
   type CurrentAssignmentInfo,
   type ShellCourse,
@@ -179,8 +180,7 @@ export function AppShell({
   // Everyone in those courses
   const isStudentsList = pathname === STUDENTS_HREF;
 
-  const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
-  const activeCourseId = courseMatch ? Number(courseMatch[1]) : null;
+  const activeCourseId = getActiveCourseId(pathname);
 
   const activeAssignmentId = getActiveAssignmentId(pathname);
 

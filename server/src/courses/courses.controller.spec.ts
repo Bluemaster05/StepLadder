@@ -28,6 +28,7 @@ describe('CoursesController', () => {
         | 'remove'
         | 'removeMember'
         | 'setArchived'
+        | 'recordVisit'
     ]: ReturnType<typeof vi.fn>;
   };
   let controller: CoursesController;
@@ -46,6 +47,7 @@ describe('CoursesController', () => {
       remove: fn(),
       removeMember: fn(),
       setArchived: fn(),
+      recordVisit: fn(),
     };
     controller = new CoursesController(stub<CoursesService>(service));
   });
@@ -116,6 +118,11 @@ describe('CoursesController', () => {
   it('remove', async () => {
     await expect(controller.remove(3, user)).resolves.toBe(result);
     expect(service.remove).toHaveBeenCalledWith(3, user);
+  });
+
+  it('recordVisit', async () => {
+    await controller.recordVisit(3, user);
+    expect(service.recordVisit).toHaveBeenCalledWith(3, user);
   });
 
   it('archive', async () => {
