@@ -46,7 +46,7 @@ The two servers may have different limits. The import lists each change it makes
 ## For admins
 
 - **Both servers need a version with this page.** The new server must be the same version or newer.
-- A file can be as large as the platform's upload limit (**Grade configs > Platform limits**). Raise
+- A file can be as large as the platform's upload limit (**Grader configs > Platform limits**). Raise
   it on the new server if a teacher's export is refused, or have them export fewer courses at a
   time.
 - Grader images build again on the new server after an import, so the first runs may wait.

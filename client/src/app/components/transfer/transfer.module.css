@@ -67,12 +67,9 @@
   text-decoration: underline;
 }
 
-/* Scrolls once it's long, so the Export button stays within reach */
 .items {
-  max-height: 320px;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
   border: 1px solid var(--border);
   border-radius: 8px;

@@ -54,6 +54,20 @@ describe('TeacherTransferPage', () => {
     expect(screen.getByText('A file is missing')).toBeTruthy();
   });
 
+  it('pages a long list, and selects across every page', async () => {
+    const courses = Array.from({ length: 23 }, (_, i) => ({ ...OPTIONS.courses[0], id: i + 1, title: `Course ${i + 1}` }));
+    vi.mocked(getTransferOptions).mockResolvedValue(ok({ ...OPTIONS, courses }));
+    render(<TeacherTransferPage />);
+    await screen.findByText('Course 1');
+    await userEvent.click(screen.getAllByRole('checkbox')[0]);
+    expect(screen.queryByText('Course 11')).toBeNull();
+    await userEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Course 11')).toBeTruthy();
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Select all courses' }));
+    expect(screen.getByText('23 selected')).toBeTruthy();
+  });
+
   it('downloads nothing when the export is refused', async () => {
     vi.mocked(getExportSummary).mockResolvedValue(failed('Something you chose no longer exists.'));
     render(<TeacherTransferPage />);

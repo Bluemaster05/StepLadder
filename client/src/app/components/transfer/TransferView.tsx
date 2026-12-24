@@ -2,9 +2,12 @@
 
 import Link from 'next/link';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
+import { Pager, usePagedList } from '@/app/components/pager';
 import pageWidth from '@/app/components/page-width/page-width.module.css';
-import type { ExportNotice, ImportOutcome, TransferGroup, TransferGroupKey } from './types';
+import type { ExportNotice, ImportOutcome, TransferGroup, TransferGroupKey, TransferItem } from './types';
 import styles from './transfer.module.css';
+
+const ITEMS_PAGE_SIZE = 10;
 
 export interface TransferViewProps {
   loading: boolean;
@@ -41,6 +44,61 @@ function MessageList({ title, items, warning }: { title: string; items: string[]
           <li key={item}>{item}</li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** One kind of thing to export. "Select all" covers every page, not just the one shown. */
+function ExportGroup({
+  group,
+  isSelected,
+  onToggle,
+  onToggleAll,
+}: { group: TransferGroup } & Pick<TransferViewProps, 'isSelected' | 'onToggle' | 'onToggleAll'>) {
+  const { pageItems, pager, listRef } = usePagedList<TransferItem, HTMLUListElement>(group.items, {
+    pageSize: ITEMS_PAGE_SIZE,
+  });
+  const allSelected = group.items.length > 0 && group.items.every((item) => isSelected(group.key, item.id));
+
+  return (
+    <div role="group" aria-labelledby={`export-${group.key}`} className={styles.group}>
+      <div className={styles.groupHeader}>
+        <h3 id={`export-${group.key}`} className={styles.groupTitle}>
+          {group.title}
+        </h3>
+        {group.items.length > 0 && (
+          <button
+            type="button"
+            className={styles.selectAll}
+            onClick={() => onToggleAll(group.key)}
+            aria-label={`${allSelected ? 'Clear' : 'Select all'} ${group.title.toLowerCase()}`}
+          >
+            {allSelected ? 'Clear' : 'Select all'}
+          </button>
+        )}
+      </div>
+      {group.items.length === 0 ? (
+        <p className={styles.details}>{group.empty}</p>
+      ) : (
+        <ul className={styles.items} ref={listRef}>
+          {pageItems.map((item) => (
+            <li key={item.id}>
+              <label className={styles.item}>
+                <input
+                  type="checkbox"
+                  checked={isSelected(group.key, item.id)}
+                  onChange={() => onToggle(group.key, item.id)}
+                />
+                <span className={styles.itemText}>
+                  <span className={styles.itemLabel}>{item.label}</span>
+                  {item.details && <span className={styles.details}>{item.details}</span>}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pager {...pager} label={`${group.title} pages`} />
     </div>
   );
 }
@@ -155,50 +213,15 @@ export function TransferView({
           <div className={configStyles.emptyState}>Loading your courses and labs...</div>
         ) : (
           <>
-            {groups.map((group) => {
-              const allSelected =
-                group.items.length > 0 && group.items.every((item) => isSelected(group.key, item.id));
-              return (
-                <div key={group.key} role="group" aria-labelledby={`export-${group.key}`} className={styles.group}>
-                  <div className={styles.groupHeader}>
-                    <h3 id={`export-${group.key}`} className={styles.groupTitle}>
-                      {group.title}
-                    </h3>
-                    {group.items.length > 0 && (
-                      <button
-                        type="button"
-                        className={styles.selectAll}
-                        onClick={() => onToggleAll(group.key)}
-                        aria-label={`${allSelected ? 'Clear' : 'Select all'} ${group.title.toLowerCase()}`}
-                      >
-                        {allSelected ? 'Clear' : 'Select all'}
-                      </button>
-                    )}
-                  </div>
-                  {group.items.length === 0 ? (
-                    <p className={styles.details}>{group.empty}</p>
-                  ) : (
-                    <ul className={styles.items}>
-                      {group.items.map((item) => (
-                        <li key={item.id}>
-                          <label className={styles.item}>
-                            <input
-                              type="checkbox"
-                              checked={isSelected(group.key, item.id)}
-                              onChange={() => onToggle(group.key, item.id)}
-                            />
-                            <span className={styles.itemText}>
-                              <span className={styles.itemLabel}>{item.label}</span>
-                              {item.details && <span className={styles.details}>{item.details}</span>}
-                            </span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
+            {groups.map((group) => (
+              <ExportGroup
+                key={group.key}
+                group={group}
+                isSelected={isSelected}
+                onToggle={onToggle}
+                onToggleAll={onToggleAll}
+              />
+            ))}
             <div className={configStyles.formActions}>
               <button
                 type="button"
