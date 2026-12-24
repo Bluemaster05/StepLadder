@@ -1,5 +1,5 @@
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
-import { LOG_LEVEL_LABELS, type LogLevel } from './types';
+import { LOG_LEVEL_LABELS, formatRequestDuration, type LogLevel } from './types';
 import styles from './admin-logs.module.css';
 
 // Same pill as grading run statuses, so levels and statuses read the same way
@@ -25,6 +25,20 @@ function statusVariant(statusCode: number): string {
   if (statusCode >= 400) return styles.pillWarn;
   if (statusCode >= 300) return runStyles.pillQueued;
   return runStyles.pillGraded;
+}
+
+/** Marks a request that reached the flag limit its endpoint had. */
+export function FlaggedPill({ overMs }: { overMs: number | null }) {
+  if (overMs === null) return null;
+  return (
+    <span
+      className={`${runStyles.pill} ${styles.pillWarn}`}
+      title={`Reached this endpoint's flag limit of ${formatRequestDuration(overMs)}`}
+    >
+      <span className={runStyles.pillDot} aria-hidden="true" />
+      Flagged
+    </span>
+  );
 }
 
 export function StatusCodePill({ statusCode }: { statusCode: number }) {

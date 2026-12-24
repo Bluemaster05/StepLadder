@@ -6,6 +6,8 @@ import {
 import { type EntityClass, type RequiredEntityData } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { AppLog } from './entities/app-log.entity';
+import { RequestTiming } from '../performance/entities/request-timing.entity';
+import { runWithoutLogContext } from './logContext';
 import { RequestLog } from './entities/request-log.entity';
 
 // Rows are saved in batches, at most this long after they were logged
@@ -14,6 +16,8 @@ const MAX_BATCH = 50;
 
 export type AppLogRow = RequiredEntityData<AppLog>;
 export type RequestLogRow = RequiredEntityData<RequestLog>;
+
+export type RequestTimingRow = RequiredEntityData<RequestTiming>;
 
 const registry: { writer?: LogWriter } = {};
 
@@ -31,6 +35,7 @@ export function getLogWriter(): LogWriter | undefined {
 export class LogWriter implements OnModuleInit, OnApplicationShutdown {
   private appLogs: AppLogRow[] = [];
   private requestLogs: RequestLogRow[] = [];
+  private timings: RequestTimingRow[] = [];
   private timer?: NodeJS.Timeout;
   private readonly inFlight = new Set<Promise<void>>();
 
@@ -55,16 +60,30 @@ export class LogWriter implements OnModuleInit, OnApplicationShutdown {
     this.schedule();
   }
 
+  writeRequestTiming(row: RequestTimingRow) {
+    this.timings.push(row);
+    this.schedule();
+  }
+
+  private get pending(): number {
+    return this.appLogs.length + this.requestLogs.length + this.timings.length;
+  }
+
   /** Save everything logged so far, and wait for saves already under way. */
   async flush(): Promise<void> {
     clearTimeout(this.timer);
     this.timer = undefined;
-    if (this.appLogs.length > 0 || this.requestLogs.length > 0) {
+    if (this.pending > 0) {
       const appLogs = this.appLogs;
       const requestLogs = this.requestLogs;
+      const timings = this.timings;
       this.appLogs = [];
       this.requestLogs = [];
-      const save = this.save(appLogs, requestLogs);
+      this.timings = [];
+      // Saving isn't part of the request that happened to trigger it
+      const save = runWithoutLogContext(() =>
+        this.save(appLogs, requestLogs, timings),
+      );
       this.inFlight.add(save);
       void save.finally(() => this.inFlight.delete(save));
     }
@@ -72,7 +91,7 @@ export class LogWriter implements OnModuleInit, OnApplicationShutdown {
   }
 
   private schedule() {
-    if (this.appLogs.length + this.requestLogs.length >= MAX_BATCH) {
+    if (this.pending >= MAX_BATCH) {
       void this.flush();
       return;
     }
@@ -83,10 +102,15 @@ export class LogWriter implements OnModuleInit, OnApplicationShutdown {
     }
   }
 
-  private async save(appLogs: AppLogRow[], requestLogs: RequestLogRow[]) {
+  private async save(
+    appLogs: AppLogRow[],
+    requestLogs: RequestLogRow[],
+    timings: RequestTimingRow[],
+  ) {
     const em = this.em.fork();
     await insertAll(em, RequestLog, requestLogs, 'request log');
     await insertAll(em, AppLog, appLogs, 'log');
+    await insertAll(em, RequestTiming, timings, 'request timing');
   }
 }
 

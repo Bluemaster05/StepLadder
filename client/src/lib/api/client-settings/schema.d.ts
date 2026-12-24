@@ -1545,6 +1545,74 @@ export interface paths {
         patch: operations["AdminLogsController_updateSettings"];
         trace?: never;
     };
+    "/api/admin/performance/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Request latency percentiles, overall and over time, for all endpoints or one (platform admins only) */
+        get: operations["AdminPerformanceController_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/performance/endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latency of each endpoint, most total time first (platform admins only) */
+        get: operations["AdminPerformanceController_endpoints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/performance/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set one endpoint's slow limit and flag limit (platform admins only) */
+        put: operations["AdminPerformanceController_updateLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/performance/server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CPU, memory, event loop delay, database round trip and grading load over time (platform admins only) */
+        get: operations["AdminPerformanceController_server"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/jobs": {
         parameters: {
             query?: never;
@@ -4592,6 +4660,12 @@ export interface components {
             route: string | null;
             statusCode: number;
             durationMs: number;
+            /** @description The endpoint's flag limit this request reached (ms), as it was then; null if it isn't flagged */
+            flaggedOverMs: number | null;
+            /** @description Time spent waiting on the database (ms); null if it was not measured */
+            dbMs: number | null;
+            /** @description Database queries run */
+            queryCount: number | null;
             userId: number | null;
             userEmail: string | null;
             userRoles: components["schemas"]["Role"][] | null;
@@ -4606,6 +4680,16 @@ export interface components {
             items: components["schemas"]["RequestLogListItemDto"][];
             /** @description Pass as cursor to get the next page; null on the last page */
             nextCursor: number | null;
+        };
+        QueryGroupDto: {
+            /** @description The SQL, without its values */
+            sql: string;
+            /** @description Times the request ran it */
+            count: number;
+            /** @description Time all of them took (ms) */
+            totalMs: number;
+            /** @description Time the slowest one took (ms) */
+            maxMs: number;
         };
         /** @enum {string} */
         LogLevelEnum: "FATAL" | "ERROR" | "WARN" | "INFO" | "DEBUG";
@@ -4650,6 +4734,12 @@ export interface components {
             route: string | null;
             statusCode: number;
             durationMs: number;
+            /** @description The endpoint's flag limit this request reached (ms), as it was then; null if it isn't flagged */
+            flaggedOverMs: number | null;
+            /** @description Time spent waiting on the database (ms); null if it was not measured */
+            dbMs: number | null;
+            /** @description Database queries run */
+            queryCount: number | null;
             userId: number | null;
             userEmail: string | null;
             userRoles: components["schemas"]["Role"][] | null;
@@ -4659,6 +4749,8 @@ export interface components {
             errorCount: number;
             /** @description Warnings logged while the request ran */
             warnCount: number;
+            /** @description The SQL that took the most time, slowest first (at most 10) */
+            slowestQueries: components["schemas"]["QueryGroupDto"][] | null;
             query: {
                 [key: string]: unknown;
             } | null;
@@ -4700,23 +4792,166 @@ export interface components {
             nextCursor: number | null;
         };
         /**
-         * @description ERRORS keeps requests that failed with a 5xx, logged an error, or that the client gave up on after 10 seconds or more (stored as 499); ALL keeps every request
+         * @description ERRORS keeps requests that failed with a 5xx, logged an error, or were slow or flagged (stored as 499 when the client gave up first); ALL keeps every request
          * @enum {string}
          */
         RequestLogModeEnum: "ERRORS" | "ALL";
         LoggingSettingsDto: {
-            /** @description ERRORS keeps requests that failed with a 5xx, logged an error, or that the client gave up on after 10 seconds or more (stored as 499); ALL keeps every request */
+            /** @description ERRORS keeps requests that failed with a 5xx, logged an error, or were slow or flagged (stored as 499 when the client gave up first); ALL keeps every request */
             requestLogMode: components["schemas"]["RequestLogModeEnum"];
             /**
              * @description Logs and request log rows older than this are deleted
              * @example 30
              */
             logRetentionDays: number;
+            /**
+             * @description Requests that take at least this many milliseconds count as slow and are always recorded. Endpoints can have their own limit (/api/admin/performance/limits)
+             * @example 1000
+             */
+            slowRequestMs: number;
         };
         UpdateLoggingSettingsDto: {
             requestLogMode?: components["schemas"]["RequestLogModeEnum"];
             /** @example 30 */
             logRetentionDays?: number;
+            /** @example 1000 */
+            slowRequestMs?: number;
+        };
+        LatencyDto: {
+            /** @description Requests measured */
+            count: number;
+            /** @description Half of requests were at least this fast (ms) */
+            p50Ms: number | null;
+            /** @description 95% of requests were at least this fast (ms) */
+            p95Ms: number | null;
+            /** @description 99% of requests were at least this fast (ms) */
+            p99Ms: number | null;
+            /** @description The slowest request (ms) */
+            maxMs: number | null;
+            /** @description Requests that reached their endpoint's slow limit, as it is now */
+            slowCount: number;
+            /** @description Requests that reached their endpoint's flag limit, as it was when they ran */
+            flaggedCount: number;
+            /** @description Requests that failed with a 5xx */
+            errorCount: number;
+            /** @description Average time (ms) */
+            avgMs: number | null;
+            /** @description Average time spent waiting on the database (ms) */
+            avgDbMs: number | null;
+            /** @description Average database queries per request */
+            avgQueries: number | null;
+        };
+        LatencyBucketDto: {
+            /** @description Requests measured */
+            count: number;
+            /** @description Half of requests were at least this fast (ms) */
+            p50Ms: number | null;
+            /** @description 95% of requests were at least this fast (ms) */
+            p95Ms: number | null;
+            /** @description 99% of requests were at least this fast (ms) */
+            p99Ms: number | null;
+            /** @description The slowest request (ms) */
+            maxMs: number | null;
+            /** @description Requests that reached their endpoint's slow limit, as it is now */
+            slowCount: number;
+            /** @description Requests that reached their endpoint's flag limit, as it was when they ran */
+            flaggedCount: number;
+            /** @description Requests that failed with a 5xx */
+            errorCount: number;
+            /** @description Average time (ms) */
+            avgMs: number | null;
+            /** @description Average time spent waiting on the database (ms) */
+            avgDbMs: number | null;
+            /** @description Average database queries per request */
+            avgQueries: number | null;
+            /** Format: date-time */
+            at: string;
+        };
+        EndpointLimitsDto: {
+            /** @description Requests at least this long (ms) count as slow and are recorded; null uses the platform's limit */
+            slowRequestMs: number | null;
+            /** @description Requests at least this long (ms) are flagged as well as recorded; null turns flagging off */
+            flagOverMs: number | null;
+        };
+        RequestPerformanceDto: {
+            summary: components["schemas"]["LatencyDto"];
+            /** @description Seconds each bucket covers */
+            bucketSeconds: number;
+            buckets: components["schemas"]["LatencyBucketDto"][];
+            /** @description The platform's slow limit (ms), for endpoints without their own */
+            slowRequestMs: number;
+            /** @description The endpoint's own limits; null unless one was asked for */
+            limits: components["schemas"]["EndpointLimitsDto"] | null;
+        };
+        EndpointPerformanceDto: {
+            /** @description Requests measured */
+            count: number;
+            /** @description Half of requests were at least this fast (ms) */
+            p50Ms: number | null;
+            /** @description 95% of requests were at least this fast (ms) */
+            p95Ms: number | null;
+            /** @description 99% of requests were at least this fast (ms) */
+            p99Ms: number | null;
+            /** @description The slowest request (ms) */
+            maxMs: number | null;
+            /** @description Requests that reached their endpoint's slow limit, as it is now */
+            slowCount: number;
+            /** @description Requests that reached their endpoint's flag limit, as it was when they ran */
+            flaggedCount: number;
+            /** @description Requests that failed with a 5xx */
+            errorCount: number;
+            /** @description Average time (ms) */
+            avgMs: number | null;
+            /** @description Average time spent waiting on the database (ms) */
+            avgDbMs: number | null;
+            /** @description Average database queries per request */
+            avgQueries: number | null;
+            /** @example GET */
+            method: string;
+            /**
+             * @description Null for requests no route matched
+             * @example /api/submissions/:id
+             */
+            route: string | null;
+            /**
+             * @description The controller that handles it; null when the API has no such route (any more)
+             * @example Submissions
+             */
+            controller: string | null;
+            limits: components["schemas"]["EndpointLimitsDto"];
+            /** @description Time spent on this endpoint in total (ms) */
+            totalMs: number;
+        };
+        UpdateEndpointLimitsDto: {
+            /** @description Requests at least this long (ms) count as slow and are recorded; null uses the platform's limit */
+            slowRequestMs: number | null;
+            /** @description Requests at least this long (ms) are flagged as well as recorded; null turns flagging off */
+            flagOverMs: number | null;
+            /** @example GET */
+            method: string;
+            /** @example /api/submissions/:id */
+            route: string;
+        };
+        ServerBucketDto: {
+            /** Format: date-time */
+            at: string;
+            /** @description CPU use of the whole machine: the average (%) */
+            cpuPercent: number | null;
+            /** @description Memory use of the whole machine: the highest (%) */
+            memoryPercent: number | null;
+            /** @description p99 event loop delay: the highest (ms) */
+            eventLoopDelayMs: number | null;
+            /** @description Round trip of a trivial query: the highest (ms) */
+            dbPingMs: number | null;
+            /** @description Grading runs under way: the most at once */
+            gradingRunning: number | null;
+            /** @description Grading runs waiting: the most at once */
+            gradingQueued: number | null;
+        };
+        ServerPerformanceDto: {
+            /** @description Seconds each bucket covers */
+            bucketSeconds: number;
+            buckets: components["schemas"]["ServerBucketDto"][];
         };
         /** @enum {string} */
         JobRunTriggerEnum: "SCHEDULED" | "MANUAL";
@@ -10018,10 +10253,18 @@ export interface operations {
                 method?: string;
                 /** @description Only requests whose path contains this text */
                 path?: string;
+                /** @description Only requests to this route, exactly */
+                route?: string;
+                /** @description Only requests that took at least this many milliseconds */
+                minDurationMs?: number;
+                /** @description newest (the default), or slowest, which returns one page: nextCursor is always null and cursor is ignored */
+                sort?: "newest" | "slowest";
                 /** @description Only requests whose user's email contains this text */
                 user?: string;
                 /** @description Only requests that logged an error or warning */
                 hasLogs?: boolean;
+                /** @description Only requests that reached their endpoint's flag limit */
+                flagged?: boolean;
                 /** @description The X-Request-Id of one request */
                 requestId?: string;
             };
@@ -10213,6 +10456,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoggingSettingsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminPerformanceController_requests: {
+        parameters: {
+            query?: {
+                /** @description Start of the range (default: 24 hours before its end) */
+                from?: string;
+                /** @description End of the range (default: now) */
+                to?: string;
+                /** @description Only this method */
+                method?: string;
+                /** @description Only this route, exactly */
+                route?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestPerformanceDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminPerformanceController_endpoints: {
+        parameters: {
+            query?: {
+                /** @description Start of the range (default: 24 hours before its end) */
+                from?: string;
+                /** @description End of the range (default: now) */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointPerformanceDto"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminPerformanceController_updateLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEndpointLimitsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointLimitsDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminPerformanceController_server: {
+        parameters: {
+            query?: {
+                /** @description Start of the range (default: 24 hours before its end) */
+                from?: string;
+                /** @description End of the range (default: now) */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerPerformanceDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
             403: {

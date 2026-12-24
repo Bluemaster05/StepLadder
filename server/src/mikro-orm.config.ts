@@ -19,6 +19,10 @@ import { GraderConfig } from './grader-configs/entities/grader-config.entity';
 import { PlatformSettings } from './grader-configs/entities/platform-settings.entity';
 import { AppLog } from './logging/entities/app-log.entity';
 import { RequestLog } from './logging/entities/request-log.entity';
+import { EndpointLimit } from './performance/entities/endpoint-limit.entity';
+import { RequestTiming } from './performance/entities/request-timing.entity';
+import { ServerSample } from './performance/entities/server-sample.entity';
+import { QueryTimingLogger } from './performance/queryTimingLogger';
 import { PlatformJob } from './jobs/entities/platform-job.entity';
 import { JobRun } from './jobs/entities/job-run.entity';
 import { GraderImageBuild } from './grader-images/entities/grader-image-build.entity';
@@ -59,6 +63,9 @@ export default defineConfig({
     PlatformSettings,
     AppLog,
     RequestLog,
+    RequestTiming,
+    EndpointLimit,
+    ServerSample,
     PlatformJob,
     JobRun,
     GraderImageBuild,
@@ -81,4 +88,6 @@ export default defineConfig({
   },
   // Logs every query, so only in development
   debug: process.env.NODE_ENV === 'develop',
+  // Adds up each request's database time, whether or not queries are logged
+  loggerFactory: QueryTimingLogger.create,
 });

@@ -21,6 +21,7 @@ export class PlatformSettings {
     | 'updatedAt'
     | 'requestLogMode'
     | 'logRetentionDays'
+    | 'slowRequestMs'
     | 'maxBuildSeconds'
     | 'maxBuildMemoryMb'
     | 'maxImageMb'
@@ -47,6 +48,10 @@ export class PlatformSettings {
     default: RequestLogModeEnum.ERRORS,
   })
   requestLogMode: RequestLogModeEnum = RequestLogModeEnum.ERRORS;
+
+  /** Requests that take at least this long are slow: the request log keeps them in either mode. */
+  @Property({ type: 'integer', default: 1000 })
+  slowRequestMs: number = 1000;
 
   /** App logs and request log rows older than this are deleted. */
   @Property({ type: 'integer', default: 30 })

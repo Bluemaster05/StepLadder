@@ -12,6 +12,7 @@ const ACCOUNT_ROLES: AccountRole[] = ['STUDENT', 'TEACHER', 'PLATFORM_ADMIN'];
  */
 const ROUTE_ROLES: { prefix: string; roles: AccountRole[] }[] = [
   { prefix: '/teacher/logs', roles: ['PLATFORM_ADMIN'] },
+  { prefix: '/teacher/performance', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/users', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/jobs', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/email', roles: ['PLATFORM_ADMIN'] },

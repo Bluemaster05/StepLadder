@@ -20,6 +20,19 @@ import { LogSourceEnum } from '../enums/logSource.enum';
 export const STATUS_CLASSES = ['2xx', '3xx', '4xx', '5xx'] as const;
 export type StatusClass = (typeof STATUS_CLASSES)[number];
 
+export const HTTP_METHODS = [
+  'GET',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+  'OPTIONS',
+  'HEAD',
+] as const;
+
+export const REQUEST_LOG_SORTS = ['newest', 'slowest'] as const;
+export type RequestLogSort = (typeof REQUEST_LOG_SORTS)[number];
+
 const toBoolean = ({ value }: { value: unknown }) =>
   value === undefined ? undefined : value === true || value === 'true';
 
@@ -68,7 +81,7 @@ export class RequestLogsQueryDto extends LogsPageQueryDto {
   status?: StatusClass;
 
   @ApiPropertyOptional({ example: 'POST' })
-  @IsIn(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'])
+  @IsIn(HTTP_METHODS)
   @IsOptional()
   method?: string;
 
@@ -80,6 +93,33 @@ export class RequestLogsQueryDto extends LogsPageQueryDto {
   @MaxLength(200)
   @IsOptional()
   path?: string;
+
+  @ApiPropertyOptional({
+    description: 'Only requests to this route, exactly',
+    example: '/api/submissions/:id',
+  })
+  @IsString()
+  @MaxLength(300)
+  @IsOptional()
+  route?: string;
+
+  @ApiPropertyOptional({
+    description: 'Only requests that took at least this many milliseconds',
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  minDurationMs?: number;
+
+  @ApiPropertyOptional({
+    enum: REQUEST_LOG_SORTS,
+    description:
+      'newest (the default), or slowest, which returns one page: nextCursor is always null and cursor is ignored',
+  })
+  @IsIn(REQUEST_LOG_SORTS)
+  @IsOptional()
+  sort?: RequestLogSort;
 
   @ApiPropertyOptional({
     description: "Only requests whose user's email contains this text",
@@ -97,6 +137,15 @@ export class RequestLogsQueryDto extends LogsPageQueryDto {
   @IsBoolean()
   @IsOptional()
   hasLogs?: boolean;
+
+  @ApiPropertyOptional({
+    description: "Only requests that reached their endpoint's flag limit",
+    type: Boolean,
+  })
+  @Transform(toBoolean)
+  @IsBoolean()
+  @IsOptional()
+  flagged?: boolean;
 
   @ApiPropertyOptional({ description: 'The X-Request-Id of one request' })
   @IsUUID()

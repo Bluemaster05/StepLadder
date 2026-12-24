@@ -4,13 +4,15 @@ import { RequestLogModeEnum } from '../enums/requestLogMode.enum';
 
 export const MIN_LOG_RETENTION_DAYS = 1;
 export const MAX_LOG_RETENTION_DAYS = 365;
+export const MIN_SLOW_REQUEST_MS = 50;
+export const MAX_SLOW_REQUEST_MS = 60_000;
 
 export class LoggingSettingsDto {
   @ApiProperty({
     enum: RequestLogModeEnum,
     enumName: 'RequestLogModeEnum',
     description:
-      'ERRORS keeps requests that failed with a 5xx, logged an error, or that the client gave up on after 10 seconds or more (stored as 499); ALL keeps every request',
+      'ERRORS keeps requests that failed with a 5xx, logged an error, or were slow or flagged (stored as 499 when the client gave up first); ALL keeps every request',
   })
   requestLogMode!: RequestLogModeEnum;
 
@@ -19,6 +21,13 @@ export class LoggingSettingsDto {
     example: 30,
   })
   logRetentionDays!: number;
+
+  @ApiProperty({
+    description:
+      'Requests that take at least this many milliseconds count as slow and are always recorded. Endpoints can have their own limit (/api/admin/performance/limits)',
+    example: 1000,
+  })
+  slowRequestMs!: number;
 }
 
 export class UpdateLoggingSettingsDto {
@@ -40,4 +49,15 @@ export class UpdateLoggingSettingsDto {
   @Max(MAX_LOG_RETENTION_DAYS)
   @IsOptional()
   logRetentionDays?: number;
+
+  @ApiPropertyOptional({
+    minimum: MIN_SLOW_REQUEST_MS,
+    maximum: MAX_SLOW_REQUEST_MS,
+    example: 1000,
+  })
+  @IsInt()
+  @Min(MIN_SLOW_REQUEST_MS)
+  @Max(MAX_SLOW_REQUEST_MS)
+  @IsOptional()
+  slowRequestMs?: number;
 }

@@ -8,6 +8,7 @@ import {
   Property,
 } from '@mikro-orm/decorators/legacy';
 import { User } from '../../users/entities/user.entity';
+import { type QueryGroup } from '../../performance/queryStats';
 import { Role } from '../../users/enums/role.enum';
 
 /**
@@ -53,6 +54,21 @@ export class RequestLog {
 
   @Property({ type: 'integer' })
   durationMs!: number;
+
+  // The endpoint's flag limit (EndpointLimit) it reached, as it was then. Null if it isn't flagged
+  @Property({ type: 'integer', nullable: true })
+  flaggedOverMs?: number | null;
+
+  // Time at least one query was running, and how many ran. Null on rows from before this was measured
+  @Property({ type: 'integer', nullable: true })
+  dbMs?: number | null;
+
+  @Property({ type: 'integer', nullable: true })
+  queryCount?: number | null;
+
+  // The SQL that took the most time, without its values
+  @Property({ type: 'json', nullable: true })
+  slowestQueries?: QueryGroup[] | null;
 
   @ManyToOne(() => User, { nullable: true, deleteRule: 'set null' })
   user?: Rel<User> | null;

@@ -10,7 +10,7 @@ import {
   formatRelativeTime,
   type RunTimeRange,
 } from '@/app/components/grading-runs/types';
-import { LogLevelPill, StatusCodePill } from './LogPills';
+import { FlaggedPill, LogLevelPill, StatusCodePill } from './LogPills';
 import {
   DEFAULT_LOG_FILTERS,
   LOG_LEVEL_LABELS,
@@ -154,6 +154,14 @@ function RequestFilters({
         />
         Only requests that logged errors or warnings
       </label>
+      <label className={runStyles.checkboxField}>
+        <input
+          type="checkbox"
+          checked={filters.flagged}
+          onChange={(e) => set({ flagged: e.target.checked })}
+        />
+        Only flagged requests
+      </label>
     </>
   );
 }
@@ -261,7 +269,10 @@ function RequestsTable({
                 <span className={runStyles.cellMain}>{formatRelativeTime(req.createdAt, now)}</span>
                 <span className={runStyles.cellSub}>{formatDateTime(req.createdAt)}</span>
               </td>
-              <td data-label="Duration">{formatRequestDuration(req.durationMs)}</td>
+              <td data-label="Duration">
+                <span className={runStyles.cellMain}>{formatRequestDuration(req.durationMs)}</span>
+                <FlaggedPill overMs={req.flaggedOverMs} />
+              </td>
               <td data-label="Problems">
                 {req.errorMessage && (
                   <span className={`${runStyles.cellMain} ${runStyles.cellError}`}>
@@ -432,7 +443,8 @@ export function AdminLogsView({
       filters.method !== null ||
       filters.path !== '' ||
       filters.user !== '' ||
-      filters.hasLogs
+      filters.hasLogs ||
+      filters.flagged
     : filters.level !== null || filters.source !== null || filters.search !== '';
   const anyFilter =
     isFiltered || filters.range !== DEFAULT_LOG_FILTERS.range || filters.requestId !== null;
@@ -460,7 +472,7 @@ export function AdminLogsView({
         <p className={runStyles.subtitle}>
           Errors from the API and grading workers, and the requests they came from.
           {settings &&
-            ` Recording ${settings.requestLogMode === 'ALL' ? 'every request' : 'failed requests only'}, kept for ${settings.logRetentionDays} day${settings.logRetentionDays === 1 ? '' : 's'}.`}
+            ` Recording ${settings.requestLogMode === 'ALL' ? 'every request' : 'failed and slow requests'}, kept for ${settings.logRetentionDays} day${settings.logRetentionDays === 1 ? '' : 's'}.`}
         </p>
       </div>
 
@@ -563,7 +575,7 @@ export function AdminLogsView({
       ) : rows === 0 ? (
         <div className={runStyles.emptyState}>
           {filters.requestId && isRequests
-            ? 'This request was not recorded. Only failed requests are kept unless the settings above say every request.'
+            ? 'This request was not recorded. Only failed and slow requests are kept unless the settings above say every request.'
             : isFiltered
               ? 'Nothing matches these filters.'
               : isRequests

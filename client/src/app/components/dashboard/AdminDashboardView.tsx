@@ -17,6 +17,7 @@ import adminStyles from "./AdminDashboard.module.css";
 
 const RUNS_HREF = "/teacher/grading-runs";
 const LOGS_HREF = "/teacher/logs";
+const PERFORMANCE_HREF = "/teacher/performance";
 const USERS_HREF = "/teacher/users";
 const JOBS_HREF = "/teacher/jobs";
 const CONFIGS_HREF = "/teacher/grader-configs";
@@ -75,7 +76,7 @@ function statusState(
   summary: GradingRunsSummaryDto | null
 ): { label: string; dotClass: string } {
   if (health && health.workersOnline === null) {
-    return { label: "Grading queue cannot be reached", dotClass: styles.statusDotError };
+    return { label: "Redis isn't running or can't be reached · autograding paused", dotClass: styles.statusDotError };
   }
   if (health && health.workersOnline === 0) {
     return { label: "No grading workers online · autograding paused", dotClass: styles.statusDotError };
@@ -415,6 +416,7 @@ export function AdminDashboardView({
               detail: configCount !== null ? plural(configCount, "config") : "Autograder environments",
             },
             { href: LOGS_HREF, title: "Logs", detail: "Requests, errors, and warnings" },
+            { href: PERFORMANCE_HREF, title: "Performance", detail: "Response times and server load" },
             { href: RUNS_HREF, title: "Grading runs", detail: "Every course's autograding" },
           ].map((link) => (
             <Link key={link.href} href={link.href} className={styles.configRow}>

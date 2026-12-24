@@ -143,6 +143,9 @@ export function AppShell({
   const logsHref = user.roles.includes("platform_admin") ? "/teacher/logs" : null;
   const isLogs = pathname.startsWith("/teacher/logs");
   const requestLogIdMatch = pathname.match(/\/logs\/requests\/(\d+)/);
+  // So are response times and server load
+  const performanceHref = user.roles.includes("platform_admin") ? "/teacher/performance" : null;
+  const isPerformance = pathname.startsWith("/teacher/performance");
   // So is managing user accounts
   const usersHref = user.roles.includes("platform_admin") ? "/teacher/users" : null;
   const isUsers = pathname.startsWith("/teacher/users");
@@ -356,6 +359,16 @@ export function AppShell({
           <polyline points="14 3 14 9 20 9" />
           <line x1="8" y1="13" x2="16" y2="13" />
           <line x1="8" y1="17" x2="13" y2="17" />
+        </>
+      )),
+    );
+  }
+  if (performanceHref) {
+    manageItems.push(
+      navLink("performance", performanceHref, "Performance", isPerformance, (
+        <>
+          <path d="M4 19a9 9 0 1 1 16 0" />
+          <line x1="12" y1="15" x2="16" y2="10" />
         </>
       )),
     );
@@ -575,6 +588,8 @@ export function AppShell({
                   ) : (
                     <span className={styles.breadcrumbCurrent}>Logs</span>
                   )
+                ) : isPerformance && performanceHref ? (
+                  <span className={styles.breadcrumbCurrent}>Performance</span>
                 ) : isUsers && usersHref ? (
                   <span className={styles.breadcrumbCurrent}>Users</span>
                 ) : isJobs && jobsHref ? (
