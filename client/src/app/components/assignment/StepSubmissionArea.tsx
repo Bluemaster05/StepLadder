@@ -27,6 +27,7 @@ import {
   useNow,
 } from '@/app/components/grading-status';
 import { AttemptPager } from '@/app/components/pager';
+import { TruncatedText } from '@/app/components/tooltip';
 import styles from './StepSubmission.module.css';
 import {
   CODE_UPLOAD_ACCEPT,
@@ -483,13 +484,13 @@ export function StepSubmissionArea({
                     <UploadIcon />
                   </span>
                   <span className={styles.fileDropzoneText}>
-                    <span className={styles.fileDropzoneTitle}>
+                    <TruncatedText className={styles.fileDropzoneTitle} focusable={false}>
                       {codeFiles[step.id]
                         ? codeFiles[step.id]!.name
                         : isCodeUpload
                           ? 'Choose a .zip archive'
                           : 'Choose a file to upload'}
-                    </span>
+                    </TruncatedText>
                     <span className={styles.fileDropzoneHint}>
                       {codeFiles[step.id]
                         ? `${formatFileSize(codeFiles[step.id]!.size)} · Click to replace`

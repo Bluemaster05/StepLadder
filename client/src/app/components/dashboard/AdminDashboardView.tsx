@@ -8,6 +8,7 @@ import type { PlatformJobDto } from "@/lib/api/admin-jobs.api";
 import type { GraderLimitsDto } from "@/lib/api/grader-configs.api";
 import type { UserListResponseDto } from "@/lib/api/users.api";
 import { formatDuration } from "@/app/components/grading-status";
+import { TruncatedText } from "@/app/components/tooltip";
 import { formatRelativeTime } from "@/app/components/grading-runs/types";
 import { JobStatusPill } from "@/app/components/jobs/JobStatusPill";
 import { formatUntil, jobScheduleLabel } from "@/app/components/jobs/types";
@@ -310,7 +311,9 @@ export function AdminDashboardView({
                     {step.failedRuns} of {step.totalRuns}
                     <span className={styles.rowSub}>{Math.round(percent(step.failedRuns, step.totalRuns))}%</span>
                   </span>
-                  <span className={adminStyles.clip}>{step.topError ?? "—"}</span>
+                  <TruncatedText className={adminStyles.clip} focusable={false}>
+                    {step.topError ?? "—"}
+                  </TruncatedText>
                 </Link>
               ))}
             </div>
@@ -334,7 +337,7 @@ export function AdminDashboardView({
                     <LogLevelPill level={log.level} />
                   </span>
                   <span className={styles.rowMain}>
-                    <span className={`${styles.rowTitle} ${adminStyles.clip}`}>{log.message}</span>
+                    <TruncatedText className={`${styles.rowTitle} ${adminStyles.clip}`}>{log.message}</TruncatedText>
                     <span className={styles.rowSub}>
                       {LOG_SOURCE_LABELS[log.source]}
                       {log.context ? ` · ${log.context}` : ""}

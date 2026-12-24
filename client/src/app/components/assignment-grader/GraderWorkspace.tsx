@@ -7,6 +7,8 @@ import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
 import { scrollToStart } from '@/app/components/pager';
 import { SearchableSelect } from '@/app/components/searchable-select';
+import type { StudentCards } from '@/app/components/student-card';
+import { DisabledReason, InfoTip, TIPS, TipText } from '@/app/components/tooltip';
 import { GraderSubmissionDetail } from './GraderSubmissionDetail';
 import {
   buildQueueGroups,
@@ -33,6 +35,8 @@ export interface GraderWorkspaceProps {
   backLink?: { href: string; label: string };
   /** Everything is for one step, so there is no step filter */
   isSingleStep?: boolean;
+  /** Left out until it's known which grades pages the user can open */
+  studentCards?: StudentCards;
 }
 
 const EMPTY_DRAFT: GradeDraft = { grade: '', feedback: '' };
@@ -54,6 +58,7 @@ export function GraderWorkspace({
   courseGraderHref,
   backLink,
   isSingleStep = false,
+  studentCards,
 }: GraderWorkspaceProps) {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -142,23 +147,26 @@ export function GraderWorkspace({
           <div className={`${styles.workspace} ${isDetailOpen ? styles.detailOpen : ''}`}>
             <section className={styles.queue} aria-label="Submissions">
               <div className={styles.queueControls}>
-                <div className={styles.tabs}>
-                  <button
-                    type="button"
-                    className={`${styles.tab} ${filterTab === 'needs-grading' ? styles.tabActive : ''}`}
-                    aria-pressed={filterTab === 'needs-grading'}
-                    onClick={() => queue.onFilterTabChange('needs-grading')}
-                  >
-                    Needs grading ({totals.needsGrading})
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.tab} ${filterTab === 'graded' ? styles.tabActive : ''}`}
-                    aria-pressed={filterTab === 'graded'}
-                    onClick={() => queue.onFilterTabChange('graded')}
-                  >
-                    Graded ({totals.graded})
-                  </button>
+                <div className={styles.tabsRow}>
+                  <div className={styles.tabs}>
+                    <button
+                      type="button"
+                      className={`${styles.tab} ${filterTab === 'needs-grading' ? styles.tabActive : ''}`}
+                      aria-pressed={filterTab === 'needs-grading'}
+                      onClick={() => queue.onFilterTabChange('needs-grading')}
+                    >
+                      Needs grading ({totals.needsGrading})
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.tab} ${filterTab === 'graded' ? styles.tabActive : ''}`}
+                      aria-pressed={filterTab === 'graded'}
+                      onClick={() => queue.onFilterTabChange('graded')}
+                    >
+                      Graded ({totals.graded})
+                    </button>
+                  </div>
+                  <InfoTip label="Needs grading">{TIPS.needsGrading}</InfoTip>
                 </div>
 
                 <input
@@ -188,23 +196,24 @@ export function GraderWorkspace({
 
                 {!isSingleStep && (
                   <div className={styles.controlRow}>
-                    <select
-                      className={styles.control}
-                      aria-label="Filter by step"
-                      value={queue.stepFilter ?? 'all'}
-                      disabled={needsAssignmentFirst}
-                      title={needsAssignmentFirst ? 'Choose an assignment to filter by step' : undefined}
-                      onChange={(e) =>
-                        queue.onStepFilterChange(e.target.value === 'all' ? null : Number(e.target.value))
-                      }
-                    >
-                      <option value="all">All steps</option>
-                      {queue.stepOptions.map((option) => (
-                        <option key={option.id} value={option.id}>
-                          {option.title}
-                        </option>
-                      ))}
-                    </select>
+                    <DisabledReason reason={needsAssignmentFirst ? TIPS.chooseAssignmentFirst : null} block>
+                      <select
+                        className={styles.control}
+                        aria-label="Filter by step"
+                        value={queue.stepFilter ?? 'all'}
+                        disabled={needsAssignmentFirst}
+                        onChange={(e) =>
+                          queue.onStepFilterChange(e.target.value === 'all' ? null : Number(e.target.value))
+                        }
+                      >
+                        <option value="all">All steps</option>
+                        {queue.stepOptions.map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.title}
+                          </option>
+                        ))}
+                      </select>
+                    </DisabledReason>
                     <select
                       className={styles.control}
                       aria-label="Sort submissions"
@@ -256,7 +265,11 @@ export function GraderWorkspace({
                             <span className={styles.rowText}>
                               <span className={styles.rowName}>
                                 {item.studentName}
-                                {item.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
+                                {item.isStaffSubmission && (
+                                  <TipText tip={TIPS.staffSubmission} className={styles.staffTag} focusable={false}>
+                                    staff
+                                  </TipText>
+                                )}
                               </span>
                               <span
                                 className={styles.rowStep}
@@ -299,6 +312,7 @@ export function GraderWorkspace({
                 <GraderSubmissionDetail
                   key={selected.solutionId}
                   item={selected}
+                  studentCards={studentCards}
                   detail={queue.detail}
                   error={queue.detailError}
                   assignmentTitle={assignmentOf?.(selected) ?? null}

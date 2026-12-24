@@ -650,7 +650,11 @@ a.resourceName:hover {
   border-color: var(--text-muted);
 }
 
-.stepCardDimmed {
+/* All but the line that says how to unlock it, which has to stay readable */
+.stepCardDimmed .stepNumber,
+.stepCardDimmed .stepTitle,
+.stepCardDimmed .stepMeta,
+.stepCardDimmed .stepRight {
   opacity: 0.65;
 }
 
@@ -718,6 +722,13 @@ a.resourceName:hover {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+}
+
+.stepLockReason {
+  margin-top: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 
 .stepRight {

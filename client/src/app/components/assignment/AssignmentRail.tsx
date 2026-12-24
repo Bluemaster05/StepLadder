@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type { GradeOverride } from '@/app/components/grade-override';
+import { InfoTip, TIPS } from '@/app/components/tooltip';
 import { StepStatusPill } from './StepCard';
 import {
   countCompletedSteps,
@@ -78,7 +79,9 @@ export function StaffProgressPanel({ overview, href }: StaffProgressPanelProps) 
         </p>
         <p className={styles.legendRow}>
           <i className={`${styles.legendDot} ${styles.dotActive}`} aria-hidden="true" />
-          In progress <span className={styles.legendValue}>{inProgress}</span>
+          In progress
+          <InfoTip label="In progress">{TIPS.inProgress}</InfoTip>
+          <span className={styles.legendValue}>{inProgress}</span>
         </p>
         <p className={styles.legendRow}>
           <i className={`${styles.legendDot} ${styles.dotIdle}`} aria-hidden="true" />

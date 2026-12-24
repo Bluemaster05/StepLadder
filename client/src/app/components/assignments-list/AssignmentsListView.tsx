@@ -6,6 +6,7 @@ import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
 import { Pager, usePagedList } from "@/app/components/pager";
 import { SearchableSelect } from "@/app/components/searchable-select";
 import { StepStatusPill } from "@/app/components/assignment/StepCard";
+import { InfoTip, TIPS } from "@/app/components/tooltip";
 import {
   assignmentHref,
   dueLabel,
@@ -112,7 +113,10 @@ export function AssignmentsListView({ today, loading, assignments, courses }: As
           </div>
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
-              <span>To grade</span>
+              <span className={panelStyles.statLabel}>
+                To grade
+                <InfoTip label="To grade">{TIPS.needsGrading}</InfoTip>
+              </span>
             </div>
             <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>{toGrade ?? dash}</p>
             {courses.length > 0 ? (

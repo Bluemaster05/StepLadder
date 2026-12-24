@@ -1,10 +1,13 @@
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type { CourseResponseDto } from '@/lib/api/courses.api';
 import type { GraderQueue } from '@/app/components/assignment-grader/types';
+import type { StudentCards } from '@/app/components/student-card';
 
 export interface CourseGraderViewProps {
   course: CourseResponseDto | null;
   assignments: AssignmentResponseDto[];
   queue: GraderQueue;
   gradingRunsHref?: string;
+  /** Left out until it's known which grades pages the user can open */
+  studentCards?: StudentCards;
 }

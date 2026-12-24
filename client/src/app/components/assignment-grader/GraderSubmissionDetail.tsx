@@ -14,6 +14,8 @@ import {
   type GradingTimeline,
 } from '@/app/components/grading-status';
 import { keptAttempt } from '@/lib/gradePolicy';
+import { StudentHoverCard, type StudentCards } from '@/app/components/student-card';
+import { TIPS, TipText } from '@/app/components/tooltip';
 import { GradingPanel } from './GradingPanel';
 import {
   formatShortDate,
@@ -40,6 +42,7 @@ const RECENT_ATTEMPTS = 6;
 
 export interface GraderSubmissionDetailProps {
   item: GraderQueueItemDto;
+  studentCards?: StudentCards;
   /** Null while it loads */
   detail: GraderDetail | null;
   error: string | null;
@@ -69,6 +72,7 @@ export interface GraderSubmissionDetailProps {
 /** The open row: who it is, their steps and attempts, and the grading panel. */
 export function GraderSubmissionDetail({
   item,
+  studentCards,
   detail,
   error,
   assignmentTitle,
@@ -103,8 +107,23 @@ export function GraderSubmissionDetail({
         </span>
         <div className={styles.studentText}>
           <h2 className={styles.studentName}>
-            {item.studentName}
-            {item.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
+            {studentCards && !item.isStaffSubmission ? (
+              <StudentHoverCard
+                courseId={item.courseId}
+                studentId={item.studentId}
+                name={item.studentName}
+                email={item.studentEmail}
+                courseTitle={item.courseTitle}
+                cards={studentCards}
+              />
+            ) : (
+              item.studentName
+            )}
+            {item.isStaffSubmission && (
+              <TipText tip={TIPS.staffSubmission} className={styles.staffTag}>
+                staff
+              </TipText>
+            )}
           </h2>
           <p className={styles.studentEmail}>{item.studentEmail}</p>
           <p className={styles.studentStep}>
@@ -167,7 +186,7 @@ export function GraderSubmissionDetail({
 
 type AttemptsAndGradeProps = Omit<
   GraderSubmissionDetailProps,
-  'detail' | 'error' | 'assignmentTitle' | 'position' | 'total' | 'hasNext' | 'onPrevious' | 'onNext' | 'onBackToQueue'
+  'studentCards' | 'detail' | 'error' | 'assignmentTitle' | 'position' | 'total' | 'hasNext' | 'onPrevious' | 'onNext' | 'onBackToQueue'
 > & { detail: GraderDetail };
 
 function AttemptsAndGrade({

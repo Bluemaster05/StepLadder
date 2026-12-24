@@ -77,17 +77,20 @@ export interface CourseScheduleProps {
   today: Date | null;
   loading: boolean;
   assignments: BaseAssignmentItem[];
+  assignmentHref: (assignmentId: number) => string;
   ladder: LadderEntry[];
 }
 
 /** The shared Calendar and On the ladder panels. */
-export function CourseSchedule({ today, loading, assignments, ladder }: CourseScheduleProps) {
+export function CourseSchedule({ today, loading, assignments, assignmentHref, ladder }: CourseScheduleProps) {
   return (
     <>
       {today ? (
         <DashboardCalendar
           today={today}
-          deadlines={assignments.flatMap((assignment) => (assignment.dueDate ? [assignment.dueDate] : []))}
+          deadlines={assignments.flatMap(({ id, title, dueDate }) =>
+            dueDate ? [{ id, title, dueDate, href: assignmentHref(id) }] : []
+          )}
           legend="Assignment due"
         />
       ) : (

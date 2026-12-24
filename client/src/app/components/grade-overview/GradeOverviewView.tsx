@@ -7,6 +7,7 @@ import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { StaffDetailsPanel } from '@/app/components/assignment/AssignmentRail';
 import { assignmentCourseLabels } from '@/app/components/assignment/types';
 import { Pager, usePagedList } from '@/app/components/pager';
+import { InfoTip, TIPS } from '@/app/components/tooltip';
 import { StudentGradeRow } from './StudentGradeRow';
 import {
   studentProgressStatus,
@@ -102,7 +103,12 @@ export function GradeOverviewView({
   const stats = [
     { label: 'Students', value: students.length, sub: `${stepCount} steps per student` },
     { label: 'Completed', value: completed, sub: `${percentOfClass(completed)}% of class` },
-    { label: 'In progress', value: inProgress, sub: `${percentOfClass(inProgress)}% of class` },
+    {
+      label: 'In progress',
+      value: inProgress,
+      sub: `${percentOfClass(inProgress)}% of class`,
+      info: TIPS.inProgress,
+    },
     { label: 'Not started', value: notStarted, sub: `${percentOfClass(notStarted)}% of class` },
   ];
 
@@ -126,7 +132,10 @@ export function GradeOverviewView({
           {stats.map((stat) => (
             <div key={stat.label} className={panelStyles.statCard}>
               <div className={panelStyles.statTop}>
-                <span>{stat.label}</span>
+                <span className={panelStyles.statLabel}>
+                  {stat.label}
+                  {stat.info && <InfoTip label={stat.label}>{stat.info}</InfoTip>}
+                </span>
               </div>
               <p className={panelStyles.statValue}>{loading ? '—' : stat.value}</p>
               <p className={panelStyles.statSub}>{stat.sub}</p>
@@ -135,7 +144,10 @@ export function GradeOverviewView({
         </section>
 
         <div className={assignmentStyles.sectionHead}>
-          <h2 className={assignmentStyles.sectionTitle}>Students</h2>
+          <span className={panelStyles.statLabel}>
+            <h2 className={assignmentStyles.sectionTitle}>Students</h2>
+            <InfoTip label="Scores">{TIPS.keptGrade}</InfoTip>
+          </span>
         </div>
 
         <div className={styles.filters}>
@@ -212,7 +224,10 @@ export function GradeOverviewView({
           </div>
           <div className={assignmentStyles.divider} />
           <p className={styles.statRow}>
-            Average score
+            <span className={panelStyles.statLabel}>
+              Average score
+              <InfoTip label="Average score">{TIPS.averageScore}</InfoTip>
+            </span>
             <span className={styles.statValue}>
               {Math.round(averageScore * 10) / 10} / {totalPossiblePoints}
             </span>
