@@ -14,7 +14,7 @@ import {
   toScopeQuery,
   type GradingRunsFilters,
 } from '@/app/components/grading-runs/types';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { SERVER_UNREACHABLE_MESSAGE, SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
 import { actionErrors } from '@/lib/notifications';
 import { useErrorSnackbar } from './useErrorSnackbar';
 
@@ -110,14 +110,14 @@ export function useGradingRuns(filters: GradingRunsFilters) {
         if (!cancelled) {
           setData((prev) =>
             prev
-              ? { ...prev, error: SERVER_UNREACHABLE_MESSAGE }
+              ? { ...prev, error: SERVER_UNREACHABLE_RETRYING_MESSAGE }
               : {
                   key: filtersKey,
                   health: null,
                   summary: null,
                   runs: [],
                   nextCursor: null,
-                  error: SERVER_UNREACHABLE_MESSAGE,
+                  error: SERVER_UNREACHABLE_RETRYING_MESSAGE,
                   lastUpdatedAt: Date.now(),
                 }
           );

@@ -145,7 +145,7 @@ export function AgentAccessView(props: AgentAccessViewProps) {
           </button>
         </form>
         {props.createError && (
-          <p className={configStyles.hint} role="alert">
+          <p className={styles.errorText} role="alert">
             {props.createError}
           </p>
         )}

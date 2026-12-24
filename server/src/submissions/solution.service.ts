@@ -1,5 +1,8 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { EntityManager } from '@mikro-orm/postgresql';
+import {
+  EntityManager,
+  UniqueConstraintViolationException,
+} from '@mikro-orm/postgresql';
 import { Solution } from './entities/solution.entity';
 import { Step } from '../steps/entities/step.entity';
 import { User } from '../users/entities/user.entity';
@@ -25,7 +28,16 @@ export class SolutionService {
     });
 
     this.em.persist(solution);
-    await this.em.flush();
+    try {
+      await this.em.flush();
+    } catch (error) {
+      if (error instanceof UniqueConstraintViolationException) {
+        throw new ConflictException(
+          `Solution for step id ${step.id} and user id ${user.id} already exists`,
+        );
+      }
+      throw error;
+    }
     return solution;
   }
 

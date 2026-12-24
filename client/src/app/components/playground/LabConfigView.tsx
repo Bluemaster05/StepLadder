@@ -76,6 +76,7 @@ export function LabConfigView(props: LabConfigViewProps) {
                   className={configStyles.input}
                   type="number"
                   min={0}
+                  max={10000}
                   value={draft.totalPoints}
                   onChange={(e) => props.onPointsChange(e.target.value)}
                 />
@@ -98,6 +99,7 @@ export function LabConfigView(props: LabConfigViewProps) {
                     <textarea
                       className={`${configStyles.textarea} ${configStyles.mono}`}
                       value={draft.buildCommand}
+                      maxLength={4000}
                       onChange={(e) => props.onBuildCommandChange(e.target.value)}
                       placeholder="e.g. npm ci && npm run build"
                       spellCheck={false}

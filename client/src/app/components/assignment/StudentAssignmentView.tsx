@@ -15,6 +15,7 @@ import {
   isStepLocked,
   nextStepToDo,
   stepTypeLabel,
+  unlockRule,
   type BaseAssignmentViewProps,
   type StepDisplayItem,
 } from './types';
@@ -78,6 +79,7 @@ export function StudentAssignmentView({
           }
         />
 
+
         <div className={styles.stepsList}>
           {loading ? (
             <StepsLoadingState />
@@ -98,6 +100,7 @@ export function StudentAssignmentView({
                   allowExpandWhenLocked={false}
                   onToggle={() => onToggleStep(step)}
                   meta={stepMeta(step)}
+                  lockReason={locked && idx > 0 ? unlockRule(steps[idx - 1]) : undefined}
                   isDone={step.isComplete}
                   status={<StepStatusPill status={getStudentStepStatus(step, locked, submission)} />}
                 >

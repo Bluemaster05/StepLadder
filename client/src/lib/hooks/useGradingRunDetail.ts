@@ -10,7 +10,7 @@ import {
 } from '@/lib/api/grading-runs.api';
 import { isRunActive, type GradingRunsRole } from '@/app/components/grading-runs/types';
 import { useCanOpenCourse } from './useCanOpenCourse';
-import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE, SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
 import { actionErrors } from '@/lib/notifications';
 import { useErrorSnackbar } from './useErrorSnackbar';
 
@@ -68,7 +68,7 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
         setState((prev) => ({
           runId,
           run: prev?.runId === runId ? prev.run : null,
-          error: SERVER_UNREACHABLE_MESSAGE,
+          error: SERVER_UNREACHABLE_RETRYING_MESSAGE,
           willRetry: true,
         }));
         active = true;

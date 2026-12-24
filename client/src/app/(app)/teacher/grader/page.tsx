@@ -2,6 +2,7 @@
 
 import { GraderWorkspace } from '@/app/components/assignment-grader';
 import { useAllCoursesGrader } from '@/lib/hooks/useAllCoursesGrader';
+import { useStudentCards } from '@/lib/hooks/useStudentCards';
 
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
@@ -10,6 +11,7 @@ function plural(count: number, noun: string): string {
 /** Every course's submissions in one grader, reached from the dashboard. */
 export default function AllCoursesGraderPage() {
   const { courseCount, assignments, queue } = useAllCoursesGrader();
+  const studentCards = useStudentCards('teacher');
 
   return (
     <GraderWorkspace
@@ -21,6 +23,7 @@ export default function AllCoursesGraderPage() {
           : `${plural(assignments.length, 'assignment')} across ${plural(courseCount, 'course')}`
       }
       queue={queue}
+      studentCards={studentCards}
       assignments={assignments}
       gradingRunsHref="/teacher/grading-runs"
     />

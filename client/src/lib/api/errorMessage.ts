@@ -1,6 +1,9 @@
 /** For when a request never got a response, e.g. the API is down or the network dropped. */
 export const SERVER_UNREACHABLE_MESSAGE = 'Could not reach the server. Try again in a moment.';
 
+/** For views that poll, where the next request goes out without the user doing anything. */
+export const SERVER_UNREACHABLE_RETRYING_MESSAGE = 'Could not reach the server. Retrying...';
+
 /** The error code of a request that never got a response. */
 export const NO_RESPONSE_CODE = '0';
 
@@ -81,7 +84,7 @@ export function getApiErrorMessage(error: ApiErrorBody | undefined, fallback: st
   const message = error?.message;
   const statusCode = error?.statusCode;
   if (Array.isArray(message)) {
-    const parts = message.filter((m): m is string => typeof m === 'string');
+    const parts = message.filter((m): m is string => typeof m === 'string' && m.trim() !== '');
     if (parts.length > 0) return parts.map(asSentence).join(' ');
   }
   if (typeof message === 'string' && !isGeneric(message, statusCode)) return message;

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { sendUserFeedback } from '@/lib/api/user-feedback.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import type { FeedbackType, SendFeedbackFormState } from '@/app/components/user-feedback/types';
 
 /** The Send feedback form: what kind it is, the message, and sending it. */
@@ -29,7 +30,7 @@ export function useSendFeedbackForm(): SendFeedbackFormState {
         setErrorMessage(res.error.message);
       }
     } catch {
-      setErrorMessage('Could not reach the server. Try again in a moment.');
+      setErrorMessage(SERVER_UNREACHABLE_MESSAGE);
     }
     setSubmitting(false);
   }, [type, trimmed, submitting]);

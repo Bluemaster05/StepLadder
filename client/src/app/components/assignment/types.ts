@@ -331,6 +331,24 @@ export function isStepLocked(
   return false;
 }
 
+/**
+ * What a student has to do to open a locked step: finish the one before it. Mirrors the
+ * server's step-completion rule, but never says more than a student can act on.
+ */
+export function unlockRule(previous: StepDisplayItem): string {
+  const name = `Step ${formatStepNumber(previous.order)}`;
+  const needed = scoreToFinish(previous);
+  let rule = `Complete ${name}`;
+  if (!isReadOnlyStep(previous)) {
+    if (needed !== null) rule = `Score at least ${needed}/${previous.points ?? 0} on ${name}`;
+    else if (previous.completionCriterion === 'MANUAL_CHECKOFF') rule = `Receive a grade on ${name}`;
+    if (previous.max_attempts != null) {
+      rule += previous.max_attempts === 1 ? ' or use your only attempt' : ` or use all ${previous.max_attempts} attempts`;
+    }
+  }
+  return `${rule} to unlock`;
+}
+
 /** Whether a step takes nothing the student hands in, so they mark it complete themselves. */
 export function isReadOnlyStep(step: StepDisplayItem): boolean {
   return getStepSubmissionTypeName(step) === 'None' || step.gradingType?.type === 'NONE';

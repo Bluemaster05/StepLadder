@@ -17,6 +17,7 @@ import {
   toGradeConfigSummary,
   toGradingRunGroup,
   toTeacherCourse,
+  type CalendarDeadline,
   type GradeConfigSummary,
   type GradingRunGroup,
   type TeacherAssignment,
@@ -34,7 +35,7 @@ const GRADE_CONFIG_ROWS = 3;
 interface TeacherDashboardData {
   courses: TeacherCourse[];
   upcoming: TeacherAssignment[];
-  deadlines: string[];
+  deadlines: CalendarDeadline[];
   gradingRuns: GradingRunGroup[];
   configs: GradeConfigSummary[];
   configCount: number | null;
@@ -136,11 +137,23 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
         courseId: assignment.course?.id ?? 0,
         courseTitle: assignment.course?.title ?? "Course",
         dueDate,
-        submitted: students ? students.filter((row) => row.isComplete).length : null,
+        completed: students ? students.filter((row) => row.isComplete).length : null,
         totalStudents: students ? students.length : null,
       };
     }),
-    deadlines: published.flatMap((assignment) => (assignment.due_date ? [assignment.due_date] : [])),
+    deadlines: published.flatMap(({ id, title, course, due_date }) =>
+      due_date
+        ? [
+            {
+              id,
+              title,
+              courseTitle: course?.title ?? "Course",
+              dueDate: due_date,
+              href: `/teacher/courses/${course?.id ?? 0}/assignments/${id}`,
+            },
+          ]
+        : []
+    ),
     gradingRuns: (runGroups ?? []).map((group) => toGradingRunGroup(group, now)),
     configs: [...(configs ?? [])]
       .sort((a, b) => b.usageCount - a.usageCount)

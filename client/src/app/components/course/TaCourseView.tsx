@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { ArrowUpRightIcon } from '../header/icons';
+import { LinkedStatCard } from '../dashboard/LinkedStatCard';
 import { startOfDay } from '../dashboard/types';
+import { TIPS } from '../tooltip';
 import { CourseChevronIcon, CourseSchedule, formatDueCell, toLadderEntries } from './CourseRail';
 import type { CourseHeaderLabels, TaAssignmentItem, TaCourseStats } from './types';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
@@ -100,18 +102,13 @@ export function TaCourseView({
             <p className={panelStyles.statValue}>{loading ? '…' : (taCount ?? '—')}</p>
           </div>
 
-          <Link href={graderHref} className={panelStyles.statCard}>
-            <div className={panelStyles.statTop}>
-              <span>Requires grading</span>
-              <span className={panelStyles.statCardArrow}>
-                <ArrowUpRightIcon size={14} />
-              </span>
-            </div>
-            <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
-              {loading ? '…' : (needsGradingCount ?? '—')}
-            </p>
-            {!loading && needsGradingCount === 0 && <p className={panelStyles.statSub}>All caught up</p>}
-          </Link>
+          <LinkedStatCard
+            href={graderHref}
+            label="Requires grading"
+            info={TIPS.needsGrading}
+            value={loading ? '…' : (needsGradingCount ?? '—')}
+            sub={!loading && needsGradingCount === 0 && 'All caught up'}
+          />
 
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
@@ -184,7 +181,7 @@ export function TaCourseView({
       </div>
 
       <aside className={panelStyles.rail}>
-        <CourseSchedule today={today} loading={loading} assignments={assignments} ladder={ladder} />
+        <CourseSchedule today={today} loading={loading} assignments={assignments} assignmentHref={href} ladder={ladder} />
       </aside>
     </div>
   );

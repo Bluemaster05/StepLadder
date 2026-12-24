@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class UpdateSubmissionDto {
   @ApiProperty({
@@ -7,7 +7,8 @@ export class UpdateSubmissionDto {
     example: 85,
   })
   @Min(0)
-  @IsNumber()
+  @Max(2_147_483_647)
+  @IsInt()
   grade!: number;
 
   @ApiPropertyOptional({

@@ -1,7 +1,7 @@
 import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
-import { getApiErrorMessage } from './errorMessage';
+import { apiFailure } from './apiFailure';
 
 type UserResponseDto = components['schemas']['UserResponseDto'];
 type CreateUserDto = components['schemas']['CreateUserDto'];
@@ -26,16 +26,7 @@ export async function getUserById(id: number): Promise<ApiResponse<UserResponseD
   const { data, error } = await client.GET('/api/users/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not load user'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load user');
   return { success: true, data, error: null };
 }
 
@@ -47,16 +38,7 @@ export async function getUserRoleOptions(id: number): Promise<ApiResponse<RoleOp
   const { data, error } = await client.GET('/api/users/{id}/role-options', {
     params: { path: { id } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not load role options'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load role options');
   return { success: true, data, error: null };
 }
 
@@ -64,16 +46,7 @@ export async function deleteUser(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.DELETE('/api/users/{id}', {
     params: { path: { id } },
   });
-  if (error) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not delete user'),
-        code: error.statusCode.toString(),
-      },
-    };
-  }
+  if (error) return apiFailure(error, 'Could not delete user');
   return {
     success: true,
     data: void 0,
@@ -84,32 +57,14 @@ export async function deleteUser(id: number): Promise<ApiResponse<void>> {
 /** One page of users in email order, with counts per role. Platform admins only. */
 export async function searchUsers(query: UsersQuery): Promise<ApiResponse<UserListResponseDto>> {
   const { data, error } = await client.GET('/api/users/search', { params: { query } });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not load users'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load users');
   return { success: true, data, error: null };
 }
 
 /** Platform admins only. */
 export async function createUser(body: CreateUserDto): Promise<ApiResponse<UserResponseDto>> {
   const { data, error } = await client.POST('/api/users', { body });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not create user'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not create user');
   return { success: true, data, error: null };
 }
 
@@ -122,16 +77,7 @@ export async function updateUserRoles(
     params: { path: { id } },
     body: { roles },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not update user roles'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not update user roles');
   return { success: true, data, error: null };
 }
 
@@ -144,16 +90,7 @@ export async function updateUserName(
     params: { path: { id } },
     body,
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not update user name'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not update user name');
   return { success: true, data, error: null };
 }
 
@@ -166,16 +103,7 @@ export async function updateUserEmail(
     params: { path: { id } },
     body: { email },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not update user email'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not update user email');
   return { success: true, data, error: null };
 }
 
@@ -188,15 +116,6 @@ export async function updateUserPassword(
     params: { path: { id } },
     body: { password },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not update user password'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not update user password');
   return { success: true, data, error: null };
 }

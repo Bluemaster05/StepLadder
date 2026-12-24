@@ -11,6 +11,7 @@ import {
   TEACHER_UPCOMING_LIMIT,
   formatTime,
   startOfDay,
+  type CalendarDeadline,
   type GradeConfigSummary,
   type GradingRunGroup,
   type TeacherAssignment,
@@ -18,6 +19,8 @@ import {
   type TeacherDashboardStats,
 } from "./types";
 import { ShowMore } from "@/app/components/pager";
+import { InfoTip, TIPS } from "@/app/components/tooltip";
+import { LinkedStatCard } from "./LinkedStatCard";
 import { useShownCourses } from "./useShownCourses";
 import styles from "./DashboardPanels.module.css";
 import { LoadError } from "@/app/components/load-error";
@@ -50,7 +53,7 @@ export interface TeacherDashboardViewProps {
   onRetry: () => void;
   courses: TeacherCourse[];
   upcoming: TeacherAssignment[];
-  deadlines: string[];
+  deadlines: CalendarDeadline[];
   gradingRuns: GradingRunGroup[];
   configs: GradeConfigSummary[];
   configCount: number | null;
@@ -180,7 +183,6 @@ export function TeacherDashboardView({
               type="button"
               className={graderHref ? styles.secondaryButton : styles.primaryButton}
               onClick={onAddCourse}
-              title="Add a new course"
             >
               Create course
             </button>
@@ -207,22 +209,20 @@ export function TeacherDashboardView({
             </p>
           </Link>
 
-          <Link href={graderHref ?? ASSIGNMENTS_HREF} className={styles.statCard}>
-            <div className={styles.statTop}>
-              <span>Requires grading</span>
-              <span className={styles.statCardArrow}>
-                <ArrowUpRightIcon size={14} />
-              </span>
-            </div>
-            <p className={`${styles.statValue} ${styles.statValueAccent}`}>{stats.needsGrading ?? "—"}</p>
-            <p className={styles.statSub}>
-              {stats.needsGrading === 0 ? "All caught up" : "Waiting across courses"}
-            </p>
-          </Link>
+          <LinkedStatCard
+            href={graderHref ?? ASSIGNMENTS_HREF}
+            label="Requires grading"
+            info={TIPS.needsGrading}
+            value={stats.needsGrading ?? "—"}
+            sub={stats.needsGrading === 0 ? "All caught up" : "Waiting across courses"}
+          />
 
           <div className={styles.statCard}>
             <div className={styles.statTop}>
-              <span>Active assignments</span>
+              <span className={styles.statLabel}>
+                Active assignments
+                <InfoTip label="Active assignments">{TIPS.activeAssignments}</InfoTip>
+              </span>
             </div>
             <p className={styles.statValue}>{loading ? "—" : stats.activeAssignments}</p>
             <p className={styles.statSub}>{plural(stats.deadlinesToday, "deadline")} today</p>
@@ -299,7 +299,7 @@ export function TeacherDashboardView({
             <div className={styles.table}>
               <div className={`${styles.row} ${styles.rowHead}`}>
                 <span>Assignment</span>
-                <span className={styles.statusColumn}>Submissions</span>
+                <span className={styles.statusColumn}>Completed</span>
                 <span className={styles.dueCell}>Due</span>
               </div>
               {upcoming.slice(0, TEACHER_UPCOMING_LIMIT).map((assignment) => {
@@ -307,8 +307,8 @@ export function TeacherDashboardView({
                 const dueToday = due !== null && startOfDay(due) === todayStart;
                 const total = assignment.totalStudents ?? 0;
                 const pct =
-                  assignment.submitted !== null && total > 0
-                    ? Math.min(100, Math.round((assignment.submitted / total) * 100))
+                  assignment.completed !== null && total > 0
+                    ? Math.min(100, Math.round((assignment.completed / total) * 100))
                     : 0;
                 return (
                   <Link key={assignment.id} href={assignmentHref(assignment)} className={styles.row}>
@@ -317,13 +317,13 @@ export function TeacherDashboardView({
                       <span className={styles.rowSub}>{assignment.courseTitle}</span>
                     </span>
                     <span className={styles.statusColumn}>
-                      {assignment.submitted !== null && (
+                      {assignment.completed !== null && (
                         <span className={styles.subProgress}>
                           <span className={styles.subProgressRow}>
                             <span className={styles.dueDate}>
-                              {assignment.submitted} / {total}
+                              {assignment.completed} / {total}
                             </span>
-                            <span className={styles.rowSub}>submitted</span>
+                            <span className={styles.rowSub}>completed</span>
                           </span>
                           {total > 0 && (
                             <span className={styles.miniTrack} aria-hidden="true">

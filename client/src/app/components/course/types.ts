@@ -216,6 +216,11 @@ export interface ParsedCourseDetails {
   year: number | null;
 }
 
+export const MAX_ASSIGNMENT_TITLE_LENGTH = 50;
+export const MAX_COURSE_TITLE_LENGTH = 50;
+export const MAX_COURSE_SEQUENCE_NUMBER = 999_999;
+export const MAX_COURSE_YEAR = 9999;
+
 /** Validates the course form as typed. Returns the details, or the message to show. */
 export function parseCourseForm(fields: {
   title: string;
@@ -226,29 +231,41 @@ export function parseCourseForm(fields: {
   const fail = (error: string) => ({ details: null, error });
 
   const title = fields.title.trim();
-  if (!title) return fail('Course Title is required.');
-  if (title.length > 50) return fail('Course Title cannot exceed 50 characters.');
+  if (!title) return fail('Course title is required.');
+  if (title.length > MAX_COURSE_TITLE_LENGTH) {
+    return fail(`Course title must be ${MAX_COURSE_TITLE_LENGTH} characters or fewer.`);
+  }
 
   let sequenceNumber: number | null = null;
   const sequenceText = fields.sequenceNumber.trim();
   if (sequenceText !== '') {
-    const parsed = parseInt(sequenceText, 10);
-    if (isNaN(parsed) || parsed < 0) return fail('Sequence Number must be a non-negative number.');
+    if (!/^\d+$/.test(sequenceText)) {
+      return fail('Sequence number must be a non-negative whole number.');
+    }
+    const parsed = Number(sequenceText);
+    if (!Number.isSafeInteger(parsed) || parsed > MAX_COURSE_SEQUENCE_NUMBER) {
+      return fail(`Sequence number must be at most ${MAX_COURSE_SEQUENCE_NUMBER.toLocaleString('en-US')}.`);
+    }
     sequenceNumber = parsed;
   }
 
   let semester: CourseSemester | null = null;
   const semesterText = fields.semester.trim();
   if (semesterText !== '') {
-    if (!isCourseSemester(semesterText)) return fail('Please select a valid semester (Fall, Winter, or Summer).');
+    if (!isCourseSemester(semesterText)) return fail('Select a valid semester (Fall, Winter, or Summer).');
     semester = semesterText;
   }
 
   let year: number | null = null;
   const yearText = fields.year.trim();
   if (yearText !== '') {
-    const parsed = parseInt(yearText, 10);
-    if (isNaN(parsed) || parsed < 0) return fail('Year must be a non-negative number.');
+    if (!/^\d+$/.test(yearText)) {
+      return fail('Year must be a non-negative whole number.');
+    }
+    const parsed = Number(yearText);
+    if (!Number.isSafeInteger(parsed) || parsed > MAX_COURSE_YEAR) {
+      return fail(`Year must be at most ${MAX_COURSE_YEAR}.`);
+    }
     year = parsed;
   }
 

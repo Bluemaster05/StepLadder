@@ -7,6 +7,7 @@ import {
   getAssignmentById,
 } from '@/lib/api/assignments.api';
 import {
+  MAX_ASSIGNMENT_TITLE_LENGTH,
   toDatetimeLocalString,
   type AssignmentFormState,
 } from '@/app/components/course/types';
@@ -81,7 +82,13 @@ export function useAssignmentForm({
 
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setErrorMessage('Assignment Name is required.');
+      setErrorMessage('Assignment title is required.');
+      return;
+    }
+    if (trimmedTitle.length > MAX_ASSIGNMENT_TITLE_LENGTH) {
+      setErrorMessage(
+        `Assignment title must be ${MAX_ASSIGNMENT_TITLE_LENGTH} characters or fewer.`
+      );
       return;
     }
 

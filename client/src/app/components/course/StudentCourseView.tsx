@@ -211,7 +211,7 @@ export function StudentCourseView({
           next={nextAssignment}
           assignmentHref={href}
         />
-        <CourseSchedule today={today} loading={loading} assignments={remaining} ladder={ladder} />
+        <CourseSchedule today={today} loading={loading} assignments={remaining} assignmentHref={href} ladder={ladder} />
       </aside>
     </div>
   );

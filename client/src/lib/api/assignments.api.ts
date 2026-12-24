@@ -1,5 +1,4 @@
 import { client } from './client-settings/client';
-import { getApiErrorMessage } from './errorMessage';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
@@ -41,16 +40,7 @@ export async function createAssignment(data: CreateAssignmentDto): Promise<ApiRe
   const { data: res, error } = await client.POST('/api/assignments', {
     body: data,
   });
-  if (error || !res) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not create assignment'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !res) return apiFailure(error, 'Could not create assignment');
   return {
     success: true,
     data: res,
@@ -62,16 +52,7 @@ export async function getAssignments(courseId?: number): Promise<ApiResponse<Ass
   const { data, error } = await client.GET('/api/assignments', {
     params: { query: courseId ? { courseId } : {} },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not load assignments'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load assignments');
   return {
     success: true,
     data,
@@ -83,16 +64,7 @@ export async function getAssignmentById(id: number): Promise<ApiResponse<Assignm
   const { data, error } = await client.GET('/api/assignments/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not load assignment'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load assignment');
   return {
     success: true,
     data,
@@ -105,16 +77,7 @@ export async function updateAssignment(id: number, data: UpdateAssignmentDto): P
     params: { path: { id } },
     body: data,
   });
-  if (error || !res) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not update assignment'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !res) return apiFailure(error, 'Could not update assignment');
   return {
     success: true,
     data: res,
@@ -126,16 +89,7 @@ export async function deleteAssignment(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.DELETE('/api/assignments/{id}', {
     params: { path: { id } },
   });
-  if (error) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not delete assignment'),
-        code: error.statusCode.toString(),
-      },
-    };
-  }
+  if (error) return apiFailure(error, 'Could not delete assignment');
   return {
     success: true,
     data: void 0,
@@ -170,16 +124,7 @@ export async function getAssignmentStudentBreakdown(
   const { data, error } = await client.GET('/api/assignments/{id}/students', {
     params: { path: { id } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not load student progress'),
-        code: error?.statusCode?.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load student progress');
   return {
     success: true,
     data,
@@ -197,16 +142,7 @@ export async function getStudentAssignmentSteps(
       params: { path: { id: assignmentId, studentId } },
     },
   );
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not load student steps'),
-        code: error?.statusCode?.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load student steps');
   return {
     success: true,
     data,

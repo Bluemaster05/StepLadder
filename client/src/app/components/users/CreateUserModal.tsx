@@ -102,6 +102,7 @@ export function CreateUserModal({ isOpen, onClose, form }: CreateUserModalProps)
               className={runStyles.input}
               value={form.email}
               onChange={(e) => form.setEmail(e.target.value)}
+              maxLength={255}
               required
             />
           </label>
@@ -122,6 +123,7 @@ export function CreateUserModal({ isOpen, onClose, form }: CreateUserModalProps)
                 value={form.password}
                 onChange={(e) => form.setPassword(e.target.value)}
                 minLength={6}
+                maxLength={128}
                 required
                 autoComplete="new-password"
               />

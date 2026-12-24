@@ -1,7 +1,6 @@
 import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
-import { getApiErrorMessage } from './errorMessage';
 import { apiFailure } from './apiFailure';
 type UserResponse = components['schemas']['UserResponseDto'];
 
@@ -9,16 +8,7 @@ export async function login(email: string, password: string): Promise<ApiRespons
   const { error } = await client.POST('/api/auth/login', {
     body: { email, password },
   });
-  if (error) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not sign in'),
-        code: error.statusCode.toString()
-      },
-    };
-  }
+  if (error) return apiFailure(error, 'Could not sign in');
   return {
     success: true,
     data: void 0,
@@ -28,16 +18,7 @@ export async function login(email: string, password: string): Promise<ApiRespons
 
 export async function logout(): Promise<ApiResponse<void>> {
   const { error } = await client.POST('/api/auth/logout');
-  if (error) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not sign out'),
-        code: error.statusCode.toString()
-      },
-    };
-  }
+  if (error) return apiFailure(error, 'Could not sign out');
   return {
     success: true,
     data: void 0,
@@ -47,16 +28,7 @@ export async function logout(): Promise<ApiResponse<void>> {
 
 export async function getProfile(): Promise<ApiResponse<UserResponse | null>> {
   const { data, error } = await client.GET('/api/auth/profile');
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not load your profile'),
-        code: error?.statusCode.toString() ?? '0'
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load your profile');
   return {
     success: true,
     data,
@@ -69,16 +41,7 @@ export async function updateProfile(
   body: components['schemas']['UserNameDto'],
 ): Promise<ApiResponse<UserResponse>> {
   const { data, error } = await client.PATCH('/api/auth/profile', { body });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not update your name'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not update your name');
   return { success: true, data, error: null };
 }
 
@@ -86,16 +49,7 @@ export async function register(
   body: components['schemas']['RegisterDto'],
 ): Promise<ApiResponse<void>> {
   const { error } = await client.POST('/api/auth/register', { body });
-  if (error) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not create your account'),
-        code: error.statusCode.toString()
-      },
-    };
-  }
+  if (error) return apiFailure(error, 'Could not create your account');
   return {
     success: true,
     data: void 0,
@@ -105,16 +59,7 @@ export async function register(
 
 export async function refreshToken(): Promise<ApiResponse<void>> {
   const { error } = await client.POST('/api/auth/refresh');
-  if (error) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Could not refresh your session'),
-        code: error.statusCode.toString(),
-      },
-    };
-  }
+  if (error) return apiFailure(error, 'Could not refresh your session');
   return {
     success: true,
     data: void 0,

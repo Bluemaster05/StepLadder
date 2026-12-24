@@ -74,6 +74,7 @@ function StudentAssignmentPageContent() {
       }
     } catch (err) {
       actionError.show(loadErrorMessage(err));
+      await reload();
     } finally {
       setCompletingStepId(null);
     }

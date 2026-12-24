@@ -20,6 +20,11 @@
   overflow-wrap: anywhere; /* the storage path has no spaces to break at */
 }
 
+/* What the table headers explain, for phones, where tables have no headers */
+.phoneOnly {
+  display: none;
+}
+
 .bar {
   position: relative;
   height: 6px;
@@ -346,6 +351,10 @@
 
 /* Tables turn into cards here, where everything else is on the left */
 @media (max-width: 768px) {
+  .phoneOnly {
+    display: inline;
+  }
+
   .numeric,
   .actionCell {
     text-align: left;

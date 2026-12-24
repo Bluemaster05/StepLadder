@@ -95,6 +95,7 @@ export function MailServerPanel({ settings, form }: MailServerPanelProps) {
             onChange={(e) => form.setPassword(e.target.value)}
             placeholder={form.passwordSet ? 'Leave blank to keep saved password' : 'None'}
             autoComplete="new-password"
+            maxLength={1000}
             disabled={form.removePassword}
           />
           {form.passwordUnreadable && (

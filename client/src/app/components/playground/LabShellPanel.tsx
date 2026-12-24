@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import { RunStatusPill } from '@/app/components/grading-runs/RunStatusPill';
+import { DisabledReason, TIPS } from '@/app/components/tooltip';
 import { ShellTerminalView } from './ShellTerminalView';
 import {
   MAX_SHELL_TERMINALS,
@@ -92,6 +93,7 @@ export function LabShellPanel(props: LabShellPanelProps) {
   const ready = session?.status === 'READY';
   const changing = session?.status === 'CHANGING';
   const locked = props.busy !== null || !ready;
+  const atTerminalLimit = props.terminals.length >= MAX_SHELL_TERMINALS;
 
   if (!props.shellEnabled && !open) {
     return (
@@ -327,14 +329,16 @@ export function LabShellPanel(props: LabShellPanelProps) {
             </button>
           </span>
         ))}
-        <button
-          type="button"
-          className={`${configStyles.button} ${styles.smallButton}`}
-          onClick={props.onNewTerminal}
-          disabled={!ready || props.terminals.length >= MAX_SHELL_TERMINALS}
-        >
-          New terminal
-        </button>
+        <DisabledReason reason={ready && atTerminalLimit ? TIPS.terminalLimit(MAX_SHELL_TERMINALS) : null}>
+          <button
+            type="button"
+            className={`${configStyles.button} ${styles.smallButton}`}
+            onClick={props.onNewTerminal}
+            disabled={!ready || atTerminalLimit}
+          >
+            New terminal
+          </button>
+        </DisabledReason>
       </div>
 
       {props.terminals.length === 0 ? (

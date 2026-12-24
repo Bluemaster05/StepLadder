@@ -4,6 +4,7 @@ import type { CourseResponseDto } from '@/lib/api/courses.api';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type { StepResponseDto } from '@/lib/api/steps.api';
 import { assignmentCourseLabels } from '@/app/components/assignment/types';
+import type { StudentCards } from '@/app/components/student-card';
 import { GraderWorkspace } from './GraderWorkspace';
 import type { GraderQueue } from './types';
 
@@ -14,6 +15,7 @@ export interface AssignmentGraderViewProps {
   queue: GraderQueue;
   gradingRunsHref?: string;
   courseGraderHref?: string;
+  studentCards?: StudentCards;
 }
 
 function plural(count: number, noun: string): string {

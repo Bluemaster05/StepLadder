@@ -1,7 +1,7 @@
 import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
-import { getApiErrorMessage } from './errorMessage';
+import { apiFailure as failure } from './apiFailure';
 
 type StorageOverviewDto = components['schemas']['StorageOverviewDto'];
 type StorageUserDto = components['schemas']['StorageUserDto'];
@@ -38,20 +38,6 @@ export type {
   ImageUsageDto,
   StorageImageKind,
 };
-
-function failure<T>(
-  body: { message?: unknown; statusCode?: number } | undefined,
-  fallback: string
-): ApiResponse<T> {
-  return {
-    success: false,
-    data: null,
-    error: {
-      message: getApiErrorMessage(body, fallback),
-      code: body?.statusCode?.toString() ?? '0',
-    },
-  };
-}
 
 export async function getStorageOverview(): Promise<ApiResponse<StorageOverviewDto>> {
   const { data, error } = await client.GET('/api/admin/storage');

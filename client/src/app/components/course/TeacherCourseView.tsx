@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import EditIcon from '@mui/icons-material/Edit';
 import { ArrowUpRightIcon } from '../header/icons';
+import { LinkedStatCard } from '../dashboard/LinkedStatCard';
 import { startOfDay } from '../dashboard/types';
+import { TIPS } from '../tooltip';
 import { CourseSchedule, formatDueCell, toLadderEntries } from './CourseRail';
 import type { CourseHeaderLabels, TeacherAssignmentItem, TeacherCourseStats } from './types';
 import assignmentStyles from '../assignment/AssignmentPage.module.css';
@@ -94,7 +96,6 @@ export function TeacherCourseView({
                   type="button"
                   className={hasGradingQueue ? panelStyles.secondaryButton : panelStyles.primaryButton}
                   onClick={onOpenCreate}
-                  title="Add a new assignment"
                 >
                   Create assignment
                 </button>
@@ -102,8 +103,6 @@ export function TeacherCourseView({
                   type="button"
                   className={panelStyles.secondaryButton}
                   onClick={onOpenEdit}
-                  aria-label="Edit course"
-                  title="Edit course"
                 >
                   <EditIcon sx={{ fontSize: 18 }} />
                   Edit course
@@ -146,18 +145,13 @@ export function TeacherCourseView({
             {stats.taCount === 0 && <p className={panelStyles.statSub}>None assigned</p>}
           </Link>
 
-          <Link href={graderHref} className={panelStyles.statCard}>
-            <div className={panelStyles.statTop}>
-              <span>Requires grading</span>
-              <span className={panelStyles.statCardArrow}>
-                <ArrowUpRightIcon size={14} />
-              </span>
-            </div>
-            <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
-              {stats.needsGradingCount ?? '—'}
-            </p>
-            {stats.needsGradingCount === 0 && <p className={panelStyles.statSub}>All caught up</p>}
-          </Link>
+          <LinkedStatCard
+            href={graderHref}
+            label="Requires grading"
+            info={TIPS.needsGrading}
+            value={stats.needsGradingCount ?? '—'}
+            sub={stats.needsGradingCount === 0 && 'All caught up'}
+          />
 
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
@@ -246,7 +240,7 @@ export function TeacherCourseView({
       </div>
 
       <aside className={panelStyles.rail}>
-        <CourseSchedule today={today} loading={loading} assignments={published} ladder={ladder} />
+        <CourseSchedule today={today} loading={loading} assignments={published} assignmentHref={href} ladder={ladder} />
       </aside>
     </div>
   );

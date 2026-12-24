@@ -7,12 +7,12 @@
   --color-bg: #F8F6F4;
   --color-text: #272C31;
   --color-subtext: #656A70;
-  --color-accent: #AB89F1;
+  --color-accent: var(--primary);
   --color-surface: #ECE9E5;        /* card / container background */
   --color-sidebar-bg: #ECE9E5;
   --color-sidebar-hover: #d8d5de;
   --color-create-assignment-bg: #d8d5de;
-  --color-create-assignment-hover: #AB89F1;
+  --color-create-assignment-hover: var(--primary);
   --color-header-line: #BEBAB5;
   --color-hover-border: #656A70;
   --color-text-on-accent: #181D22;
@@ -43,7 +43,7 @@
   --color-bg: #181D22;
   --color-text: #F8F4F4;
   --color-subtext: #A2A2A2;
-  --color-accent: #AB89F1;
+  --color-accent: var(--primary);
   --color-surface: #272C31;        /* card / container background */
   --color-sidebar-bg: #272C31;     
   --color-sidebar-hover: #21262A;
@@ -86,7 +86,7 @@
   --on-primary: #14191E;
   --hero-headline: #14191E;
   --hero-line: #D7D0C8;
-  --hero-mark: #7351A8;
+  --hero-mark: var(--accent);
   --progress-done: var(--accent);
   --progress-active: var(--primary);
   color-scheme: light;
@@ -97,17 +97,36 @@
   --surface: #232A2F;
   --text: #FAF7F2;
   --text-muted: #B6BEC4;
-  --primary: #AB89F1;
-  --accent: #AB89F1;
+  --accent: var(--primary);
   --tint: #3A304A;
   --border: #3B434A;
   --inset: #14191E;
   --hero-headline: #FFFFFF;
   --hero-line: #FFFFFF;
-  --hero-mark: #AB89F1;
-  --progress-done: #AB89F1;
-  --progress-active: #6B55A3; /* dimmer purple so it reads apart from done */
+  --progress-active: #6B55A3; /* dimmer so it reads apart from done */
   color-scheme: dark;
+}
+
+/*
+ * Accent colors the user can pick in settings (names in lib/accentColors.ts). Purple is the
+ * default above. --primary is a fill under dark text; --accent is text on light backgrounds.
+ * These aren't tied to :root, so a swatch can carry data-accent to show its own color.
+ */
+[data-accent="purple"] { --primary: #AB89F1; --accent: #7351A8; --tint: #EAE1F7; }
+[data-accent="blue"] { --primary: #7FAAF2; --accent: #2F5FA8; --tint: #DFE9F9; }
+[data-accent="green"] { --primary: #74BF8E; --accent: #2A6B43; --tint: #DCEFE2; }
+[data-accent="orange"] { --primary: #E8A15C; --accent: #8F4E12; --tint: #F8E6D3; }
+[data-accent="pink"] { --primary: #E38BD0; --accent: #8F3580; --tint: #F6E0F1; }
+
+/* Dark mode uses --primary for text too, so only the tint and the dimmer progress color differ */
+:root[data-theme="dark"][data-accent="blue"] { --tint: #2A394F; --progress-active: #4668A3; }
+:root[data-theme="dark"][data-accent="green"] { --tint: #29402F; --progress-active: #3F7D56; }
+:root[data-theme="dark"][data-accent="orange"] { --tint: #46372A; --progress-active: #95622F; }
+:root[data-theme="dark"][data-accent="pink"] { --tint: #452F42; --progress-active: #905084; }
+
+/* Dark mode shows graded in the default purple; with another accent it is green, as in light mode */
+:root[data-theme="dark"]:is([data-accent="blue"], [data-accent="green"], [data-accent="orange"], [data-accent="pink"]) {
+  --color-grading-graded: #74BF8E;
 }
 
 /* Page widths. Page frames use --page-standard unless page-width.module.css picks another. */

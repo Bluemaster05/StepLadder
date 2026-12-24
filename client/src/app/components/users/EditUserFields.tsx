@@ -51,6 +51,7 @@ export function EditUserFields({ form, subtextClassName }: EditUserFieldsProps) 
             className={runStyles.input}
             value={form.value}
             onChange={(e) => form.setValue(e.target.value)}
+            maxLength={255}
             required
             autoFocus
           />
@@ -65,6 +66,7 @@ export function EditUserFields({ form, subtextClassName }: EditUserFieldsProps) 
               value={form.value}
               onChange={(e) => form.setValue(e.target.value)}
               minLength={6}
+              maxLength={128}
               required
               autoFocus
               autoComplete="new-password"

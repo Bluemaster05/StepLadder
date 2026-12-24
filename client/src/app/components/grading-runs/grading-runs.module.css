@@ -302,6 +302,7 @@ button.counter:hover,
 
 .errorText {
   color: var(--color-grading-error);
+  white-space: pre-line;
 }
 
 /* ---------- Filters ---------- */
