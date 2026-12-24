@@ -206,9 +206,12 @@ export function formatRelativeTime(iso: string, nowMs: number): string {
 }
 
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-US', {
+  const date = new Date(iso);
+  return date.toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
+    // Only when it isn't this year
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
     hour: 'numeric',
     minute: '2-digit',
     second: '2-digit',

@@ -36,7 +36,7 @@ function ActivityList({ title, lines }: { title: string; lines: string[] }) {
 /** What the grader did during the run, from the opt-in activity log. */
 export function RunActivity({ status, summary, bytes, fileUrl }: RunActivityProps) {
   return (
-    <div className={styles.panel}>
+    <div>
       {summary && summary.graderFilesChanged.length > 0 && (
         <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
           Changed files in the grader&apos;s folder:{' '}

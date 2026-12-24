@@ -9,6 +9,7 @@ import { ImageBuildStatusPill } from '@/app/components/grading-runs/ImageBuildSt
 import Link from 'next/link';
 import { AssignmentResources, type AttachmentManageProps } from './AssignmentResources';
 import {
+  MAX_STEP_TITLE_LENGTH,
   STEP_EDITOR_TABS,
   type AttachmentsState,
   type StepEditorFormState,
@@ -119,7 +120,7 @@ export function StepEditorModal({
     isConfirmingClose,
     cancelClose,
     discardAndClose,
-    saveDraftAndClose,
+    saveAndClose,
   } = form;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -261,6 +262,7 @@ export function StepEditorModal({
                       placeholder={`Step ${order}: Introduction`}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
+                      maxLength={MAX_STEP_TITLE_LENGTH}
                       autoFocus
                     />
                   </div>
@@ -457,7 +459,6 @@ export function StepEditorModal({
                           <NumberSpinner
                             id="step-min-score-input"
                             min={0}
-                            max={points}
                             placeholder="0"
                             allowNull
                             disabled={isUngraded}
@@ -613,10 +614,10 @@ export function StepEditorModal({
                   <button
                     type="button"
                     className={styles.draftButton}
-                    onClick={() => void saveDraftAndClose()}
+                    onClick={() => void saveAndClose()}
                     disabled={isSaving}
                   >
-                    Save draft and close
+                    {isDraft ? 'Save draft and close' : 'Save and close'}
                   </button>
                 </div>
               </div>

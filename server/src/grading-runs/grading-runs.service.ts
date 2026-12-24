@@ -241,6 +241,7 @@ export class GradingRunsService {
       params.push(...values);
     };
 
+    if (scope.mine) add('c."teacher_id" = ?', user.id);
     if (scope.courseId) add('c."id" = ?', scope.courseId);
     if (scope.assignmentId) add('a."id" = ?', scope.assignmentId);
     if (scope.stepId) add('st."id" = ?', scope.stepId);

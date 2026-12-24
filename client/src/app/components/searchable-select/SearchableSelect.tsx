@@ -115,7 +115,13 @@ export function SearchableSelect({
           setActiveIndex(0);
           setOpen(true);
         }}
-        onMouseDown={() => setOpen(true)}
+        // After a choice the input keeps focus, so opening the list again selects the text too
+        onClick={(e) => {
+          if (open) return;
+          e.currentTarget.select();
+          setActiveIndex(0);
+          setOpen(true);
+        }}
         onBlur={close}
         onChange={(e) => {
           setQuery(e.target.value);

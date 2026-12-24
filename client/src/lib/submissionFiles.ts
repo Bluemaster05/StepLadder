@@ -25,7 +25,8 @@ export function submittedFileName(content: string | null | undefined): string | 
   if (!content) return null;
   const named = STORED_FILE_NAME.exec(content);
   if (named) return named[1];
-  if (/^\d+_\d+_\d+\.zip$/.test(content)) return content;
+  // The second form is what the dev seed writes
+  if (/^(?:\d+_\d+_\d+|seed-\d+-[\w-]+)\.zip$/.test(content)) return content;
   return null;
 }
 

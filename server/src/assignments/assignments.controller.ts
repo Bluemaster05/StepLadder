@@ -283,7 +283,7 @@ export class AssignmentsController {
       'Not Found. The assignment with the specified ID does not exist.',
     type: ErrorResponseDto,
   })
-  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  @CourseRoles()
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateAssignmentDto: UpdateAssignmentDto,
@@ -328,7 +328,7 @@ export class AssignmentsController {
       'Conflict. The assignment cannot be deleted because it has associated submissions.',
     type: ErrorResponseDto,
   })
-  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  @CourseRoles()
   remove(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,

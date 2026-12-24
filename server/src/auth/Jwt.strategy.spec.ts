@@ -1,4 +1,6 @@
+import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { EntityManager } from '@mikro-orm/postgresql';
 import type { Request } from 'express';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { JwtStrategy } from './Jwt.strategy';
@@ -13,6 +15,8 @@ function isExtractor(value: unknown): value is Extractor {
 describe('JwtStrategy', () => {
   const getOrThrow = vi.fn();
   const configService = { getOrThrow } as unknown as ConfigService;
+  const findOne = vi.fn();
+  const em = { fork: () => ({ findOne }) } as unknown as EntityManager;
   let strategy: JwtStrategy;
 
   const makeRequest = (init: {
@@ -32,7 +36,8 @@ describe('JwtStrategy', () => {
 
   beforeEach(() => {
     getOrThrow.mockReset().mockReturnValue('test-secret');
-    strategy = new JwtStrategy(configService);
+    findOne.mockReset();
+    strategy = new JwtStrategy(configService, em);
   });
 
   it('reads the JWT secret from config', () => {
@@ -43,54 +48,35 @@ describe('JwtStrategy', () => {
     getOrThrow.mockImplementation(() => {
       throw new Error('JWT_SECRET missing');
     });
-    expect(() => new JwtStrategy(configService)).toThrow('JWT_SECRET missing');
+    expect(() => new JwtStrategy(configService, em)).toThrow(
+      'JWT_SECRET missing',
+    );
   });
 
   describe('validate', () => {
-    it('maps the JWT payload to the request user', () => {
-      expect(
-        strategy.validate({
-          sub: 7,
-          email: 'a@b.com',
-          roles: ['TEACHER', 'PLATFORM_ADMIN'],
-        }),
-      ).toEqual({
+    it("uses the account's current email and roles, not the token's", async () => {
+      findOne.mockResolvedValue({
         id: 7,
-        email: 'a@b.com',
-        roles: [Role.TEACHER, Role.PLATFORM_ADMIN],
+        email: 'new@b.com',
+        roles: [Role.TEACHER],
       });
-    });
-
-    it('reads the single role of a token issued before multiple roles', () => {
-      expect(
-        strategy.validate({ sub: 7, email: 'a@b.com', role: 'TEACHER' }),
-      ).toEqual({ id: 7, email: 'a@b.com', roles: [Role.TEACHER] });
-    });
-
-    it('drops values that are not roles', () => {
-      expect(
-        strategy.validate({
-          sub: 7,
-          email: 'a@b.com',
-          roles: ['TEACHER', 'ROOT', 5],
-        }).roles,
-      ).toEqual([Role.TEACHER]);
-      expect(strategy.validate({ sub: 7, email: 'a@b.com' }).roles).toEqual([]);
-    });
-
-    it('drops extra claims', () => {
-      const payload = {
-        sub: 1,
-        email: 'x@y.com',
-        roles: ['STUDENT'],
-        iat: 1,
-        exp: 2,
+      const oldToken = {
+        sub: 7,
+        email: 'old@b.com',
+        roles: ['PLATFORM_ADMIN'],
       };
-      expect(strategy.validate(payload)).toEqual({
-        id: 1,
-        email: 'x@y.com',
-        roles: [Role.STUDENT],
+      await expect(strategy.validate(oldToken)).resolves.toEqual({
+        id: 7,
+        email: 'new@b.com',
+        roles: [Role.TEACHER],
       });
+    });
+
+    it('refuses the token of a deleted account', async () => {
+      findOne.mockResolvedValue(null);
+      await expect(strategy.validate({ sub: 7 })).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
   });
 

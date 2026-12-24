@@ -25,7 +25,6 @@ import { StepsGradingStorageService } from './steps-grading-storage.service';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
-import { Submission } from '../submissions/entities/submission.entity';
 import { gradedBySummary } from '../submissions/dto/submission-response.dto';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import {
@@ -44,7 +43,7 @@ import {
 import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from './enums/stepContentType.enum';
-import { isSolutionComplete } from './step-completion.rule';
+import { gradesOf, isSolutionComplete } from './step-completion.rule';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
@@ -734,42 +733,31 @@ export class StepsService {
       step.submissionType?.type?.toLowerCase() === 'none' ||
       step.gradingType?.type === GradingTypeEnum.NONE;
 
-    let solution = await this.em.findOne(Solution, {
-      step: { id: step.id },
-      user: { id: user.id },
-    });
+    let solution: Solution | null = await this.em.findOne(
+      Solution,
+      { step: { id: step.id }, user: { id: user.id } },
+      { populate: ['submissions'] },
+    );
 
-    const hasGradedSubmission =
-      solution &&
-      (await this.em.count(Submission, {
-        solution: { id: solution.id },
-        grade: { $ne: null },
-      })) > 0;
-
-    const attemptsMade = solution?.attempts ?? 0;
-    const reachedMaxAttempts =
-      step.max_attempts != null && attemptsMade >= step.max_attempts;
-
-    let meetsPassingScore = true;
-    if (step.min_score != null && step.min_score > 0) {
-      const highestOrLatestGraded = solution
-        ? await this.em.findOne(Submission, {
-            solution: { id: solution.id },
-            grade: { $gte: step.min_score },
-          })
-        : null;
-      meetsPassingScore = highestOrLatestGraded !== null;
-    }
-
+    // Only grading finishes a step that takes a submission. This call confirms it, so it
+    // must never write a grade or complete a step the student hasn't finished
     if (!isNoSubmission) {
-      if (!hasGradedSubmission) {
+      const grades = solution ? gradesOf(solution) : [];
+      if (!solution || solution.submissions.length === 0) {
         throw new ConflictException(
           `Step ${stepId} requires a submission and cannot be marked complete directly`,
         );
       }
-      if (!meetsPassingScore && !reachedMaxAttempts) {
+      if (!isSolutionComplete(step, solution)) {
+        if (grades.length === 0) {
+          throw new ConflictException(`Step ${stepId} has not been graded yet`);
+        }
+        const passed =
+          !step.min_score || grades.some((g) => g >= (step.min_score ?? 0));
         throw new ConflictException(
-          `Step ${stepId} requires a minimum score of ${step.min_score} or reaching maximum attempts to continue`,
+          passed
+            ? `Step ${stepId} has not met its completion requirement`
+            : `Step ${stepId} requires a minimum score of ${step.min_score} or reaching maximum attempts to continue`,
         );
       }
     }
@@ -811,36 +799,6 @@ export class StepsService {
       solution.isComplete = true;
       if (solution.attempts === 0) {
         solution.attempts = 1;
-      }
-    }
-
-    const fullPoints = step.points ?? 0;
-
-    if (!isNoSubmission) {
-      const existingSubmission = solution.id
-        ? await this.em.findOne(
-            Submission,
-            { solution: { id: solution.id } },
-            { orderBy: { createdAt: QueryOrder.DESC } },
-          )
-        : null;
-
-      if (existingSubmission) {
-        if (
-          existingSubmission.grade === null ||
-          existingSubmission.grade === undefined
-        ) {
-          existingSubmission.grade = fullPoints;
-        }
-      } else {
-        const submission = this.em.create(Submission, {
-          solution,
-          content: 'Completed',
-          grade: fullPoints,
-          feedback_html: '<p>Completed</p>',
-          status: GradingStatusEnum.GRADED,
-        });
-        this.em.persist(submission);
       }
     }
 

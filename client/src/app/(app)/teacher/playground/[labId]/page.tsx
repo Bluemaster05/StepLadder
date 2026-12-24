@@ -150,7 +150,9 @@ export default function TeacherLabPage() {
       loading={lab.loading && !agent.gone}
       loadError={
         agent.gone
-          ? 'This lab was deleted. Unsaved changes cannot be saved.'
+          ? lab.lab
+            ? 'This lab was deleted. Unsaved changes cannot be saved.'
+            : 'Lab not found.'
           : lab.loadError
       }
       tab={tab}

@@ -216,7 +216,8 @@ export function RichTextEditor({
   // Sync editable property if changed
   useEffect(() => {
     if (editor) {
-      editor.setEditable(editable && !disabled);
+      // false: don't emit an update, or onChange reports an edit nobody made
+      editor.setEditable(editable && !disabled, false);
     }
   }, [editor, editable, disabled]);
 

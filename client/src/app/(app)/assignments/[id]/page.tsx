@@ -3,40 +3,37 @@
 import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { getAssignmentById } from "@/lib/api/assignments.api";
-import { getProfile } from "@/lib/api/auth.api";
-import { isStaffAccount } from "@/lib/routeAccess";
+import { getCourseById } from "@/lib/api/courses.api";
+import { routeId } from "@/lib/hooks/useCourseRouteGuard";
 
+/** /assignments/:id: opens the assignment in the section for the user's role in its course. */
 export default function LegacyAssignmentRedirectPage() {
   const params = useParams();
   const router = useRouter();
-  const assignmentId = params?.id ? Number(params.id) : 1;
+  const assignmentId = routeId(params?.id);
 
   useEffect(() => {
-    async function determineRouteAndRedirect() {
-      let rolePrefix = "student";
-      let courseId = 1;
-
-      try {
-        const [assignRes, profileRes] = await Promise.all([
-          getAssignmentById(assignmentId).catch(() => ({ success: false, data: null })),
-          getProfile().catch(() => ({ success: false, data: null })),
-        ]);
-
-        if (assignRes.success && assignRes.data) {
-          if (assignRes.data.course?.id) {
-            courseId = assignRes.data.course.id;
-          }
-        }
-
-        if (profileRes.success && profileRes.data && isStaffAccount(profileRes.data.roles)) {
-          rolePrefix = "teacher";
-        }
-      } catch {}
-
-      router.replace(`/${rolePrefix}/courses/${courseId}/assignments/${assignmentId}`);
+    let cancelled = false;
+    async function findDestination(): Promise<string> {
+      if (assignmentId === null) return "/not-found";
+      const assignment = await getAssignmentById(assignmentId);
+      const courseId = assignment.success ? assignment.data?.course?.id : undefined;
+      if (courseId === undefined) return "/not-found";
+      const course = await getCourseById(courseId);
+      const role = course.success ? (course.data?.role ?? "").toUpperCase() : "";
+      const section =
+        role === "TEACHER" ? "teacher" : role === "TEACHING_ASSISTANT" ? "ta" : "student";
+      return `/${section}/courses/${courseId}/assignments/${assignmentId}`;
     }
 
-    determineRouteAndRedirect();
+    findDestination()
+      .catch(() => "/not-found")
+      .then((destination) => {
+        if (!cancelled) router.replace(destination);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [assignmentId, router]);
 
   return null;

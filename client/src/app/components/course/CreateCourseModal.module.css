@@ -374,6 +374,7 @@
 }
 
 .confirmTitle {
+  overflow-wrap: anywhere;
   margin: 0 0 14px;
   font-family: var(--font-heading), sans-serif;
   font-size: 22px;

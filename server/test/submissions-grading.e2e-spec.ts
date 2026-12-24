@@ -367,6 +367,17 @@ describe('Submission grading and check-off (e2e)', () => {
       }
     });
 
+    it("lets only the course's teacher delete a submission, not its TAs", async () => {
+      const own = await submit(fullPointsStep, classmateUser);
+      const remove = async (agent: Agent, status: number) =>
+        agent
+          .delete(`/api/submissions/${own.id}`)
+          .set('X-CSRF-Token', await csrf(agent))
+          .expect(status);
+      await remove(ta, 403);
+      await remove(teacher, 200);
+    });
+
     it('does not let a TA from another course grade their own work via ?courseId', async () => {
       // The classmate is a TA in the other course, but only a student in this one
       const own = await submit(fullPointsStep, classmateUser);

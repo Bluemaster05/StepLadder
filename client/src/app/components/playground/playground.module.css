@@ -382,6 +382,7 @@ pre.viewerPre {
 /* ---- Shell ---- */
 
 .shellSampleField {
+  font-size: 13px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -886,7 +887,7 @@ pre.viewerPre {
 }
 
 .agentLink {
-  color: var(--primary);
+  color: var(--accent);
   font-weight: 500;
   white-space: nowrap;
 }

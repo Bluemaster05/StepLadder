@@ -19,8 +19,6 @@ export default function TeacherCoursesRedirectPage() {
             router.replace(`/teacher/courses/${teacherCourse.id}`);
             return;
           }
-          router.replace(`/teacher/courses/${res.data[0].id}`);
-          return;
         }
       } catch {}
       router.replace("/teacher/dashboard");

@@ -24,6 +24,7 @@ import {
   type LabDraft,
 } from '@/app/components/playground/types';
 import { GRADER_CONFIGS_PATH } from './useGraderConfigs';
+import { useUnsavedChangesWarning } from './useUnsavedChangesWarning';
 
 // While a run is waiting or running, the lab is reloaded this often
 const POLL_MS = 2000;
@@ -109,13 +110,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
     return () => window.clearInterval(timer);
   }, [hasActiveRun, reload]);
 
-  // Ask before closing the tab or reloading with unsaved changes
-  useEffect(() => {
-    if (!isDirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [isDirty]);
+  useUnsavedChangesWarning(isDirty);
 
   const onConfigChange = useCallback((patch: Partial<GraderConfigDraft>) => {
     setDraft((d) => (d ? { ...d, config: { ...d.config, ...patch } } : d));

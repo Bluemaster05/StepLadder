@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import type { Editor } from '@tiptap/react';
+import { useEditorState, type Editor } from '@tiptap/react';
 import styles from './rich-text.module.css';
 
 export interface EditorToolbarProps {
@@ -9,13 +9,43 @@ export interface EditorToolbarProps {
   disabled?: boolean;
 }
 
-export function EditorToolbar({
-  editor,
-  disabled = false,
-}: EditorToolbarProps) {
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+/** What the toolbar shows about the selection. Read through useEditorState, since the editor
+ *  object stays the same as its content changes and React wouldn't draw the toolbar again. */
+function toolbarState({ editor }: { editor: Editor }) {
+  const can = editor.can();
+  return {
+    bold: editor.isActive('bold'),
+    italic: editor.isActive('italic'),
+    underline: editor.isActive('underline'),
+    strike: editor.isActive('strike'),
+    code: editor.isActive('code'),
+    h1: editor.isActive('heading', { level: 1 }),
+    h2: editor.isActive('heading', { level: 2 }),
+    h3: editor.isActive('heading', { level: 3 }),
+    bulletList: editor.isActive('bulletList'),
+    orderedList: editor.isActive('orderedList'),
+    taskList: editor.isActive('taskList'),
+    blockquote: editor.isActive('blockquote'),
+    codeBlock: editor.isActive('codeBlock'),
+    link: editor.isActive('link'),
+    canBold: can.toggleBold(),
+    canItalic: can.toggleItalic(),
+    canUnderline: can.toggleUnderline(),
+    canStrike: can.toggleStrike(),
+    canCode: can.toggleCode(),
+    canUndo: can.undo(),
+    canRedo: can.redo(),
+  };
+}
 
-  if (!editor) return null;
+/** The formatting buttons. Nothing until the editor is ready. */
+export function EditorToolbar({ editor, disabled = false }: EditorToolbarProps) {
+  return editor ? <ReadyToolbar editor={editor} disabled={disabled} /> : null;
+}
+
+function ReadyToolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const state = useEditorState({ editor, selector: toolbarState });
 
   const handleSetLink = () => {
     if (editor.isActive('link')) {
@@ -32,7 +62,20 @@ export function EditorToolbar({
       return;
     }
 
-    const validUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    const validUrl = /^(https?:\/\/|mailto:)/i.test(url) ? url : `https://${url}`;
+    if (editor.state.selection.empty && !editor.isActive('link')) {
+      // Nothing to turn into a link, so insert the address as its own text
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: 'text',
+          text: url.trim(),
+          marks: [{ type: 'link', attrs: { href: validUrl } }],
+        })
+        .run();
+      return;
+    }
     editor
       .chain()
       .focus()
@@ -79,10 +122,10 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('bold') ? styles.toolbarBtnActive : ''
+            state.bold ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleBold().run()}
-          disabled={disabled || !editor.can().chain().focus().toggleBold().run()}
+          disabled={disabled || !state.canBold}
           title="Bold (Ctrl+B)"
           aria-label="Bold"
         >
@@ -92,10 +135,10 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('italic') ? styles.toolbarBtnActive : ''
+            state.italic ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleItalic().run()}
-          disabled={disabled || !editor.can().chain().focus().toggleItalic().run()}
+          disabled={disabled || !state.canItalic}
           title="Italic (Ctrl+I)"
           aria-label="Italic"
         >
@@ -105,10 +148,10 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('underline') ? styles.toolbarBtnActive : ''
+            state.underline ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleUnderline().run()}
-          disabled={disabled || !editor.can().chain().focus().toggleUnderline().run()}
+          disabled={disabled || !state.canUnderline}
           title="Underline (Ctrl+U)"
           aria-label="Underline"
         >
@@ -118,10 +161,10 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('strike') ? styles.toolbarBtnActive : ''
+            state.strike ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleStrike().run()}
-          disabled={disabled || !editor.can().chain().focus().toggleStrike().run()}
+          disabled={disabled || !state.canStrike}
           title="Strikethrough"
           aria-label="Strikethrough"
         >
@@ -131,10 +174,10 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('code') ? styles.toolbarBtnActive : ''
+            state.code ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleCode().run()}
-          disabled={disabled || !editor.can().chain().focus().toggleCode().run()}
+          disabled={disabled || !state.canCode}
           title="Inline Code"
           aria-label="Inline Code"
         >
@@ -149,7 +192,7 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('heading', { level: 1 }) ? styles.toolbarBtnActive : ''
+            state.h1 ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
           disabled={disabled}
@@ -162,7 +205,7 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('heading', { level: 2 }) ? styles.toolbarBtnActive : ''
+            state.h2 ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
           disabled={disabled}
@@ -175,7 +218,7 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('heading', { level: 3 }) ? styles.toolbarBtnActive : ''
+            state.h3 ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
           disabled={disabled}
@@ -193,7 +236,7 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('bulletList') ? styles.toolbarBtnActive : ''
+            state.bulletList ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
           disabled={disabled}
@@ -213,7 +256,7 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('orderedList') ? styles.toolbarBtnActive : ''
+            state.orderedList ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
           disabled={disabled}
@@ -231,7 +274,7 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('taskList') ? styles.toolbarBtnActive : ''
+            state.taskList ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleTaskList().run()}
           disabled={disabled}
@@ -254,7 +297,7 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('blockquote') ? styles.toolbarBtnActive : ''
+            state.blockquote ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
           disabled={disabled}
@@ -269,7 +312,7 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('codeBlock') ? styles.toolbarBtnActive : ''
+            state.codeBlock ? styles.toolbarBtnActive : ''
           }`}
           onClick={() => editor.chain().focus().toggleCodeBlock().run()}
           disabled={disabled}
@@ -298,11 +341,11 @@ export function EditorToolbar({
         <button
           type="button"
           className={`${styles.toolbarBtn} ${
-            editor.isActive('link') ? styles.toolbarBtnActive : ''
+            state.link ? styles.toolbarBtnActive : ''
           }`}
           onClick={handleSetLink}
           disabled={disabled}
-          title={editor.isActive('link') ? 'Remove Link' : 'Insert Link'}
+          title={state.link ? 'Remove Link' : 'Insert Link'}
           aria-label="Insert Link"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -345,7 +388,7 @@ export function EditorToolbar({
           type="button"
           className={styles.toolbarBtn}
           onClick={() => editor.chain().focus().undo().run()}
-          disabled={disabled || !editor.can().chain().focus().undo().run()}
+          disabled={disabled || !state.canUndo}
           title="Undo (Ctrl+Z)"
           aria-label="Undo"
         >
@@ -359,7 +402,7 @@ export function EditorToolbar({
           type="button"
           className={styles.toolbarBtn}
           onClick={() => editor.chain().focus().redo().run()}
-          disabled={disabled || !editor.can().chain().focus().redo().run()}
+          disabled={disabled || !state.canRedo}
           title="Redo (Ctrl+Y)"
           aria-label="Redo"
         >

@@ -80,11 +80,17 @@ export interface CronDraft {
   timezone: string;
 }
 
+/** Results whose key doesn't read as "<count> <words>" */
+const JOB_RESULT_UNITS: Record<string, string> = {
+  megabytes: 'MB',
+  removedMb: 'MB removed',
+};
+
 /** "12 app logs · 40 request logs" from { appLogs: 12, requestLogs: 40 }. */
 export function formatJobResult(result: Record<string, number> | null): string | null {
   if (!result) return null;
   const parts = Object.entries(result).map(([name, count]) => {
-    const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    const words = JOB_RESULT_UNITS[name] ?? name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
     return `${count} ${words}`;
   });
   return parts.length > 0 ? parts.join(' · ') : null;

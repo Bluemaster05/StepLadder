@@ -41,7 +41,10 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { GradingStatusResponseDto } from './dto/grading-status-response.dto';
-import { SubmissionResponseDto } from './dto/submission-response.dto';
+import {
+  SubmissionResponseDto,
+  withGraderSummary,
+} from './dto/submission-response.dto';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 
 @Controller('submissions')
@@ -266,11 +269,11 @@ export class SubmissionsController {
     description: 'Not Found. The specified submission does not exist.',
     type: ErrorResponseDto,
   })
-  findOne(
+  async findOne(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.submissionsService.findOne(id, user);
+    return withGraderSummary(await this.submissionsService.findOne(id, user));
   }
 
   @Patch(':id')
@@ -308,12 +311,14 @@ export class SubmissionsController {
     type: ErrorResponseDto,
   })
   @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
-  update(
+  async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateSubmissionDto: UpdateSubmissionDto,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.submissionsService.update(id, updateSubmissionDto, user);
+    return withGraderSummary(
+      await this.submissionsService.update(id, updateSubmissionDto, user),
+    );
   }
 
   @Delete(':id')
@@ -340,7 +345,7 @@ export class SubmissionsController {
     description: 'Not Found. The specified submission does not exist.',
     type: ErrorResponseDto,
   })
-  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  @CourseRoles()
   remove(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
@@ -382,11 +387,13 @@ export class SubmissionsController {
     type: ErrorResponseDto,
   })
   @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
-  checkoff(
+  async checkoff(
     @Param('submissionId', ParseIntPipe) submissionId: number,
     @Body() checkoffDto: CheckoffStepDto,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.submissionsService.checkoff(submissionId, checkoffDto, user);
+    return withGraderSummary(
+      await this.submissionsService.checkoff(submissionId, checkoffDto, user),
+    );
   }
 }

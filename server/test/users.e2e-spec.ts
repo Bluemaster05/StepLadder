@@ -108,18 +108,8 @@ describe('UsersController (e2e)', () => {
     await unauthAgent.get('/api/users/profile').expect(401);
   });
 
-  it('should allow teachers to access user profiles (GET /api/users/:id)', async () => {
-    await teacherAgent
-      .get(`/api/users/${userId}`)
-      .expect(200)
-      .expect((res) => {
-        expect(res.body).toEqual(
-          expect.objectContaining({
-            email,
-            roles: ['STUDENT'],
-          }),
-        );
-      });
+  it('should not allow teachers to access user profiles (GET /api/users/:id)', async () => {
+    await teacherAgent.get(`/api/users/${userId}`).expect(403);
   });
 
   it('should not allow teachers to get all users (GET /api/users)', async () => {
@@ -151,7 +141,9 @@ describe('UsersController (e2e)', () => {
       .set('X-CSRF-Token', csrfToken)
       .expect(403);
     // Verify the user still exists
-    await teacherAgent.get(`/api/users/${deleteUserId}`).expect(200);
+    await expect(orm.em.fork().count(User, { id: deleteUserId })).resolves.toBe(
+      1,
+    );
   });
 
   it('should not allow students to delete users (DELETE /api/users/:id)', async () => {
@@ -177,6 +169,8 @@ describe('UsersController (e2e)', () => {
       .set('X-CSRF-Token', csrfToken)
       .expect(403);
     // Verify the user still exists
-    await teacherAgent.get(`/api/users/${deleteUserId}`).expect(200);
+    await expect(orm.em.fork().count(User, { id: deleteUserId })).resolves.toBe(
+      1,
+    );
   });
 });

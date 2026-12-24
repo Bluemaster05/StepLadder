@@ -53,10 +53,11 @@
 /* Queue */
 .queue {
   position: sticky;
-  top: 16px;
+  /* Below the fixed top bar */
+  top: calc(var(--topbar-height, 0px) + 16px);
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - var(--topbar-height, 0px) - 32px);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;

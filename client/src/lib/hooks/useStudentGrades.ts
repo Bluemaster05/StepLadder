@@ -9,32 +9,20 @@ import {
   type StudentStepDetailDto,
 } from '@/lib/api/assignments.api';
 import {
-  type StepProgressStatus,
+  stepProgressStatus,
   type StudentStepProgressItem,
 } from '@/app/components/grade-overview';
 import type { StudentAssignmentGradeItem } from '@/app/components/student-grades/types';
 import { formatUserName } from '@/lib/userName';
 
-function mapStepDetail(st: StudentStepDetailDto, index: number): StudentStepProgressItem {
-  let status: StepProgressStatus = 'Not started';
-  if (st.isComplete) {
-    status = 'Completed';
-  } else if (
-    st.isCurrent ||
-    (st.isUnlocked && (st.attempts > 0 || index === 0))
-  ) {
-    status = 'In progress';
-  } else {
-    status = 'Not started';
-  }
-
+function mapStepDetail(st: StudentStepDetailDto): StudentStepProgressItem {
   return {
     id: st.id,
     order: st.order,
     title: st.title || `Step ${st.order}`,
     points: st.points,
     score: st.score ?? (st.isComplete ? st.points : 0),
-    status,
+    status: stepProgressStatus(st),
     isComplete: st.isComplete,
     isUnlocked: st.isUnlocked,
     isCurrent: st.isCurrent,
@@ -104,6 +92,7 @@ export function useStudentGrades(courseId: number, studentId: number) {
     totalSteps: item.totalSteps,
     progressPercent: item.progressPercent,
     isComplete: item.isComplete && item.totalSteps > 0,
+    isStarted: item.isStarted,
     steps: stepsByAssignment[item.assignmentId] ?? [],
     isLoadingSteps: stepsByAssignment[item.assignmentId] === undefined,
     stepsFailed: stepsByAssignment[item.assignmentId] === null,
@@ -141,6 +130,7 @@ export function useStudentGrades(courseId: number, studentId: number) {
     studentEmail: progress?.student.email ?? '',
     assignments,
     loading,
+    loadFailed: !loading && progress === null,
     expandedAssignmentIds,
     expandedStepIds,
     onToggleAssignment: handleToggleAssignment,

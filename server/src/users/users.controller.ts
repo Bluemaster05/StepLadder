@@ -157,7 +157,7 @@ export class UsersController {
   }
 
   @Get(':id')
-  @Roles(Role.TEACHER, Role.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN)
   @ApiOperation({ summary: 'Get a user by ID' })
   @ApiParam({
     name: 'id',
@@ -172,8 +172,7 @@ export class UsersController {
   })
   @ApiResponse({
     status: 403,
-    description:
-      'Forbidden. Only teachers and platform admins can view a user.',
+    description: 'Forbidden. Only platform admins can view a user.',
     type: ErrorResponseDto,
   })
   @ApiResponse({

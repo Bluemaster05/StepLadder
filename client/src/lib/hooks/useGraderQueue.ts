@@ -311,6 +311,16 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
     regradeErrors: grading.regradeErrors,
     onDraftChange: grading.handleDraftChange,
     onSaveGrade,
-    onRegrade: grading.handleRegrade,
+    onRegrade: (subId) => {
+      // Keep this work open once it is graded and leaves the list, so its result shows
+      if (selected) {
+        setSelection({
+          solutionId: selected.solutionId,
+          index: Math.max(selectedIndex, 0),
+          unlisted: selected,
+        });
+      }
+      return grading.handleRegrade(subId);
+    },
   };
 }

@@ -15,7 +15,7 @@ export interface ContentViewerProps {
 export function ContentViewer({ format, content, fallbackText = 'No content yet.' }: ContentViewerProps) {
   switch (format ?? 'RICH_TEXT') {
     case 'HTML':
-      return <HtmlViewer html={content} fallbackText={fallbackText} minHeight="120px" />;
+      return <HtmlViewer html={content} fallbackText={fallbackText} />;
     case 'PLAIN_TEXT':
       return content?.trim() ? (
         <p className={styles.plainText}>{content}</p>

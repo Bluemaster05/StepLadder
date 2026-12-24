@@ -36,7 +36,7 @@ function TeacherAssignmentPageContent() {
     reload,
   } = useAssignmentSteps(assignmentId);
 
-  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
+  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
   const gradingCounts = useAssignmentGradingCounts(assignmentId);
 
   // The step editor: a new step (null) or a draft step being finished

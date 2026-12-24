@@ -40,6 +40,10 @@ export function useCreateUserForm({ onCreated, onClose }: UseCreateUserFormOptio
   }, [reset, onClose]);
 
   const onSubmit = useCallback(async () => {
+    if (!firstName.trim() || !lastName.trim()) {
+      setErrorMessage('Enter a first and last name.');
+      return;
+    }
     setSubmitting(true);
     setErrorMessage(null);
     const res = await createUser({

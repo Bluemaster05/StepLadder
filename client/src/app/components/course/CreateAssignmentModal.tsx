@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { AssignmentFormState } from './types';
 import styles from './CreateAssignmentModal.module.css';
 
@@ -28,6 +28,15 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
   } = form;
 
   const dateInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -146,6 +155,7 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
                   placeholder="Assignment Name"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  maxLength={50}
                   autoFocus
                   required
                 />

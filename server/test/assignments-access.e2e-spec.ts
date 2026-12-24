@@ -224,8 +224,14 @@ describe('Assignments access rules (e2e)', () => {
   });
 
   describe('PATCH and DELETE /api/assignments/:id', () => {
-    it('lets a TA of the course edit', async () => {
-      const res = await update(ta, draftId, { visableToStudents: true }, 200);
+    it("lets only the course's teacher edit, not its TAs", async () => {
+      await update(ta, draftId, { visableToStudents: true }, 403);
+      const res = await update(
+        teacher,
+        draftId,
+        { visableToStudents: true },
+        200,
+      );
       expect(res.body.visableToStudents).toBe(true);
       await update(teacher, draftId, { visableToStudents: false }, 200);
     });
@@ -259,13 +265,14 @@ describe('Assignments access rules (e2e)', () => {
       await remove(teacher, 99999, 404);
     });
 
-    it('lets a TA delete, after which it is gone', async () => {
+    it('lets only the teacher delete, after which it is gone', async () => {
       const created = await create(
         teacher,
         { title: 'Temporary', course_id: courseId },
         201,
       );
-      await remove(ta, created.body.id, 200);
+      await remove(ta, created.body.id, 403);
+      await remove(teacher, created.body.id, 200);
       await teacher.get(`/api/assignments/${created.body.id}`).expect(404);
     });
   });

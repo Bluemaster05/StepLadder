@@ -8,15 +8,20 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
 
-export const MAX_BUILD_COMMAND_LENGTH = 4000;
 import { type Express } from 'express';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
+
+export const MAX_BUILD_COMMAND_LENGTH = 4000;
+export const MAX_STEP_TITLE_LENGTH = 255;
+/** Largest points, scores and attempt counts a step takes; well inside the integer columns. */
+export const MAX_STEP_NUMBER = 100_000;
 
 /** Multipart can't carry null, so an empty or "null" field means null. */
 function toNullableNumber({ value }: { value: unknown }) {
@@ -31,6 +36,7 @@ export class CreateStepDto {
     example: 'Step 1: Introduction',
   })
   @IsString()
+  @MaxLength(MAX_STEP_TITLE_LENGTH)
   @IsOptional()
   title?: string;
 
@@ -99,7 +105,9 @@ export class CreateStepDto {
     example: 10,
   })
   @Type(() => Number)
-  @IsNumber()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_STEP_NUMBER)
   @IsOptional()
   points?: number;
 
@@ -113,6 +121,7 @@ export class CreateStepDto {
   // Sent as a multipart field, so "" and "null" mean unlimited
   @Transform(toNullableNumber)
   @IsInt()
+  @Max(MAX_STEP_NUMBER)
   @IsOptional()
   max_attempts?: number | null;
 
@@ -124,6 +133,7 @@ export class CreateStepDto {
   })
   @Type(() => Number)
   @IsInt()
+  @Max(MAX_STEP_NUMBER)
   @IsOptional()
   min_score?: number | null;
 
@@ -183,6 +193,7 @@ export class CreateStepDto {
   })
   @Type(() => Number)
   @IsInt()
+  @Max(MAX_STEP_NUMBER)
   @IsOptional()
   unlocked_attempts?: number;
 

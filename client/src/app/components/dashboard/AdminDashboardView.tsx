@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useNow } from "@/app/components/grading-status";
 import type { GradingHealthDto, GradingRunsSummaryDto } from "@/lib/api/grading-runs.api";
 import type { AppLogListItemDto, LoggingSettingsDto } from "@/lib/api/admin-logs.api";
 import type { PlatformJobDto } from "@/lib/api/admin-jobs.api";
@@ -113,7 +114,8 @@ export function AdminDashboardView({
   configCount,
 }: AdminDashboardViewProps) {
   void _userName;
-  const nowMs = today?.getTime() ?? 0;
+  // Zero until it runs in the browser. `today` is midnight, so it can't stand in for now
+  const nowMs = useNow(today !== null);
   const counts = summary?.counts;
   const failureRate = counts && counts.total > 0 ? Math.round(percent(counts.error, counts.total)) : null;
   const dash = loading ? "…" : "—";

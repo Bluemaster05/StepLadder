@@ -24,6 +24,7 @@ export function StudentGradesView({
   studentEmail,
   assignments,
   loading,
+  loadFailed,
   expandedAssignmentIds,
   expandedStepIds,
   onToggleAssignment,
@@ -38,6 +39,7 @@ export function StudentGradesView({
       totalSteps: 0,
       progressPercent: 0,
       isComplete: false,
+      isStarted: false,
       pointsEarned: 0,
       totalPoints: 0,
     }),
@@ -76,6 +78,10 @@ export function StudentGradesView({
         <div className={assignmentStyles.stepsList}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading grades…</div>
+          ) : loadFailed ? (
+            <div className={assignmentStyles.notice} role="alert">
+              Could not find grades for this student in this course.
+            </div>
           ) : assignments.length === 0 ? (
             <div className={assignmentStyles.notice}>This course has no assignments yet.</div>
           ) : (

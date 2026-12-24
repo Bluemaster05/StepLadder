@@ -584,7 +584,7 @@
 
 .attemptMain {
   display: flex;
-  flex: 1 1 200px;
+  flex: 1 1 140px;
   flex-direction: column;
   gap: 2px;
   min-width: 0;

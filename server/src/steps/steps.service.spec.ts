@@ -722,6 +722,46 @@ describe('StepsService', () => {
       expect(em.create).not.toHaveBeenCalled();
     });
 
+    describe('on a step that takes a submission', () => {
+      const withGrades = (...grades: (number | null)[]) => {
+        const submissions = grades.map((grade) => makeSubmission({ grade }));
+        const existing = solution({ attempts: grades.length });
+        existing.submissions = Object.assign(submissions);
+        em.findOne.mockResolvedValue(existing);
+        em.count.mockResolvedValue(1);
+        return submissions;
+      };
+
+      it('never grades a waiting attempt, even when an earlier one was graded', async () => {
+        vi.spyOn(service, 'findOne').mockResolvedValue(
+          makeStep({
+            completionCriterion: StepCompletionCriterionEnum.FULL_POINTS,
+          }),
+        );
+        const submissions = withGrades(2, null);
+
+        await expect(service.completeStep(30, student)).rejects.toThrow(
+          ConflictException,
+        );
+        expect(submissions[1].grade).toBeNull();
+        expect(em.flush).not.toHaveBeenCalled();
+      });
+
+      it('accepts a step the student has finished, leaving grades alone', async () => {
+        vi.spyOn(service, 'findOne').mockResolvedValue(
+          makeStep({
+            completionCriterion: StepCompletionCriterionEnum.FULL_POINTS,
+          }),
+        );
+        const submissions = withGrades(10, null);
+
+        await expect(service.completeStep(30, student)).resolves.toMatchObject({
+          isComplete: true,
+        });
+        expect(submissions[1].grade).toBeNull();
+      });
+    });
+
     it('refuses users who are not enrolled students', async () => {
       vi.spyOn(service, 'findOne').mockResolvedValue(readOnly());
       await expect(service.completeStep(30, teacher)).rejects.toThrow(

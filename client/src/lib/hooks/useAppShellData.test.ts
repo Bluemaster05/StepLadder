@@ -10,6 +10,11 @@ import {
 import { ok } from '@/test/api';
 import { useAppShellData } from './useAppShellData';
 
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock('next/navigation', () => {
+  const router = { replace };
+  return { useRouter: () => router };
+});
 vi.mock('@/lib/api/auth.api');
 vi.mock('@/lib/api/courses.api');
 vi.mock('@/lib/api/assignments.api');
@@ -81,5 +86,32 @@ describe('useAppShellData course order', () => {
     vi.mocked(recordCourseVisit).mockRejectedValue(new Error('offline'));
     const shell = render('/teacher/courses/3');
     await waitFor(() => expect(shell.ids()).toEqual([1, 2, 3]));
+  });
+});
+
+describe('useAppShellData role check', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(getCourses).mockResolvedValue(ok([]));
+    vi.mocked(getArchivedCourseCount).mockResolvedValue(ok(0));
+    vi.mocked(getProfile).mockResolvedValue(
+      ok({ id: 1, email: 's@test.local', firstName: 'S', lastName: 'T', roles: ['STUDENT'] })
+    );
+  });
+
+  it("sends an account out of a section its roles don't open", async () => {
+    const { result } = renderHook(() => useAppShellData('/teacher/grading-runs'));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/not-found'));
+    expect(result.current.isWrongSection).toBe(true);
+  });
+
+  it('leaves its own sections and shared pages alone', async () => {
+    const { result, rerender } = renderHook(({ path }) => useAppShellData(path), {
+      initialProps: { path: '/student/dashboard' },
+    });
+    await waitFor(() => expect(result.current.user.email).toBe('s@test.local'));
+    rerender({ path: '/settings' });
+    expect(result.current.isWrongSection).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
   });
 });

@@ -157,7 +157,16 @@
   .failRow,
   .logRow {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
     gap: 4px;
+  }
+
+  /* One column: undo the areas the shared rows use on phones */
+  .failRow > *,
+  .failRow > *:last-child,
+  .logRow > *,
+  .logRow > *:last-child {
+    grid-area: auto;
   }
 
   .facts {

@@ -10,6 +10,8 @@ export interface BaseAssignmentItem {
 
 export interface StudentAssignmentItem extends BaseAssignmentItem {
   progressPercent: number;
+  /** Whether the student has completed or attempted any step. */
+  isStarted: boolean;
   statusLabel: string;
   isUpcoming: boolean;
   visableToStudents?: boolean;

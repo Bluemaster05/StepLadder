@@ -1,4 +1,5 @@
 import { client } from './client-settings/client';
+import { getApiErrorMessage } from './errorMessage';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 
@@ -13,7 +14,7 @@ export async function getGradingTypes(): Promise<ApiResponse<GradingTypeListResp
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to fetch grading types',
+        message: getApiErrorMessage(error, 'Failed to fetch grading types'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -34,7 +35,7 @@ export async function getGradingTypeById(id: number): Promise<ApiResponse<Gradin
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to fetch grading type',
+        message: getApiErrorMessage(error, 'Failed to fetch grading type'),
         code: error?.statusCode.toString() ?? '0',
       },
     };

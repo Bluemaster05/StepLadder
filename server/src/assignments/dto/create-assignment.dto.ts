@@ -22,12 +22,16 @@ export class CreateAssignmentDto {
   title!: string;
 
   @ApiPropertyOptional({
-    description: 'The date the assignment is due. Must be in ISO 8601 format.',
+    description:
+      'The date the assignment is due. Must be in ISO 8601 format. Null means no due date.',
     example: '2023-01-01T00:00:00.000Z',
+    type: String,
+    format: 'date-time',
+    nullable: true,
   })
   @IsISO8601()
   @IsOptional()
-  due_date?: Date;
+  due_date?: Date | null;
 
   @ApiProperty({
     description: 'The ID of the course the assignment belongs to',

@@ -53,6 +53,19 @@ export class GradingRunsScopeQueryDto {
   @IsBoolean()
   @IsOptional()
   includeStaff?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Only runs in courses you teach. Platform admins otherwise get every course.',
+    example: true,
+    type: Boolean,
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    value === undefined ? undefined : value === true || value === 'true',
+  )
+  @IsBoolean()
+  @IsOptional()
+  mine?: boolean;
 }
 
 /** Filters for the runs table and summary. */

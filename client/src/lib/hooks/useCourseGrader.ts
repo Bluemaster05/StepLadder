@@ -10,6 +10,8 @@ export function useCourseGrader(courseId: number) {
   const [course, setCourse] = useState<CourseResponseDto | null>(null);
   const [assignments, setAssignments] = useState<AssignmentResponseDto[]>([]);
   const queue = useGraderQueue({ courseId });
+  // The API won't show this course to the user, or there is no such course
+  const [isMissing, setIsMissing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -17,6 +19,7 @@ export function useCourseGrader(courseId: number) {
       .then(([courseRes, assignmentsRes]) => {
         if (cancelled) return;
         if (courseRes.success) setCourse(courseRes.data);
+        else setIsMissing(['400', '403', '404'].includes(courseRes.error.code));
         if (assignmentsRes.success) {
           setAssignments([...assignmentsRes.data].sort((a, b) => a.title.localeCompare(b.title)));
         }
@@ -27,5 +30,5 @@ export function useCourseGrader(courseId: number) {
     };
   }, [courseId]);
 
-  return { course, assignments, queue };
+  return { course, isMissing, assignments, queue };
 }

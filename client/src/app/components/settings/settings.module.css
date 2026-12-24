@@ -145,3 +145,9 @@
     gap: 4px;
   }
 }
+
+.error {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--color-grading-error);
+}
