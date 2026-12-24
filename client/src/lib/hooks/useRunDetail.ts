@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { followLabRunOutput, getLabRun, type LabRunDetailDto } from '@/lib/api/labs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { isLabRunActive, type LiveRunOutput } from '@/app/components/playground/types';
 
 const POLL_MS = 2000;
@@ -43,7 +44,7 @@ export function useRunDetail(labId: number, runId: number | null) {
           setError(res.error.message);
         }
       } catch {
-        if (!cancelled) setError('Could not reach the server.');
+        if (!cancelled) setError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         if (!cancelled) setLoading(false);
       }

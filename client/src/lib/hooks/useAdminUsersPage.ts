@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getProfile } from '@/lib/api/auth.api';
 import { searchUsers } from '@/lib/api/users.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   toUserItem,
   type UserCounts,
@@ -89,7 +90,7 @@ export function useAdminUsersPage() {
       .catch(() => {
         if (cancelled) return;
         setData({ key, users: [], totalPages: 1, counts: null });
-        setMessage('Could not reach the server.');
+        setMessage(SERVER_UNREACHABLE_MESSAGE);
       });
     return () => {
       cancelled = true;

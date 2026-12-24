@@ -6,6 +6,7 @@ import { getCourses, getCourseById } from '@/lib/api/courses.api';
 import { getAssignments, getAssignmentById } from '@/lib/api/assignments.api';
 import { getSteps } from '@/lib/api/steps.api';
 import { rerunLatest } from '@/lib/api/grading-runs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { courseOptionLabel, toShellCourse } from '@/app/components/app-shell/types';
 import {
   filtersFromSearchParams,
@@ -167,7 +168,7 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
           setRerunMessage(res.error.message);
         }
       } catch {
-        setRerunMessage('Could not reach the server. Try again in a moment.');
+        setRerunMessage(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setRerunningStepId(null);
       }

@@ -13,6 +13,7 @@ import {
   type SandboxImageLogsDto,
   type SandboxSessionDto,
 } from '@/lib/api/sandbox-sessions.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { MAX_SHELL_TERMINALS, type SandboxStage, type ShellTerminalTab } from '@/app/components/playground/types';
 
 // While the container starts or changes step, its session is checked this often
@@ -140,7 +141,7 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     try {
       await run();
     } catch {
-      setError('Could not reach the server.');
+      setError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setBusy(null);
       setNow(Date.now());

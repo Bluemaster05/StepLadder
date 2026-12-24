@@ -19,6 +19,7 @@ import {
   type GraderConfigBuildsDto,
   type GraderImageBuildSummaryDto,
 } from '@/lib/api/grader-images.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { GRADER_CONFIGS_PATH } from './useGraderConfigs';
 
 // How often the page checks on image builds that are still queued or building
@@ -53,7 +54,7 @@ export function useGraderConfigDetail(configId: number) {
         else setLoadError(res.error.message);
         if (lim.success) setLimits(lim.data);
       } catch {
-        if (!cancelled) setLoadError('Could not reach the server.');
+        if (!cancelled) setLoadError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         if (!cancelled) setLoaded(true);
       }
@@ -108,7 +109,7 @@ export function useGraderConfigDetail(configId: number) {
       if (res.success) router.push(`${GRADER_CONFIGS_PATH}/${res.data.id}/edit`);
       else setActionError(res.error.message);
     } catch {
-      setActionError('Could not reach the server.');
+      setActionError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setIsDuplicating(false);
     }
@@ -133,7 +134,7 @@ export function useGraderConfigDetail(configId: number) {
       link.click();
       URL.revokeObjectURL(url);
     } catch {
-      setActionError('Could not reach the server.');
+      setActionError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setExporting(false);
     }
@@ -151,7 +152,7 @@ export function useGraderConfigDetail(configId: number) {
         setRebuildMessage(res.error.message);
       }
     } catch {
-      setRebuildMessage('Could not reach the server.');
+      setRebuildMessage(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setRebuilding(false);
     }

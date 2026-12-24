@@ -13,6 +13,7 @@ import {
   type LabDto,
 } from '@/lib/api/labs.api';
 import { getGraderLimits, type GraderLimitsDto } from '@/lib/api/grader-configs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import type { GraderConfigDraft, GraderConfigTab } from '@/app/components/grader-configs/types';
 import {
   draftToLabUpdate,
@@ -89,7 +90,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
           void recordLabVisit(labId).catch(() => undefined);
         } else setLoadError(labRes.error.message);
       } catch {
-        if (!cancelled) setLoadError('Could not reach the server.');
+        if (!cancelled) setLoadError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         if (!cancelled) setLoaded(true);
       }
@@ -149,7 +150,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
       onSavedRef.current?.(res.data);
       return res.data;
     } catch {
-      setSaveErrors(['Could not reach the server. Try again in a moment.']);
+      setSaveErrors([SERVER_UNREACHABLE_MESSAGE]);
       return null;
     } finally {
       setSaving(false);
@@ -179,7 +180,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
           onSavedRef.current?.(res.data);
         } else setGraderError(res.error.message);
       } catch {
-        setGraderError('Could not reach the server. Try again in a moment.');
+        setGraderError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setUploadingGrader(false);
       }
@@ -200,7 +201,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
         }
         await reload();
       } catch {
-        setRunError('Could not reach the server. Try again in a moment.');
+        setRunError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setStarting(false);
       }
@@ -217,7 +218,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
         if (!res.success) setRunError(res.error.message);
         await reload();
       } catch {
-        setRunError('Could not reach the server. Try again in a moment.');
+        setRunError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setBusySampleId(null);
       }
@@ -241,7 +242,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
         setSavedConfigHref(`${GRADER_CONFIGS_PATH}/${res.data.configId}`);
         await reload();
       } catch {
-        setConfigMessage('Could not reach the server. Try again in a moment.');
+        setConfigMessage(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setSavingConfig(false);
       }

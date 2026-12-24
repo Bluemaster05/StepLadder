@@ -6,6 +6,7 @@ import {
   isBuildUnfinished,
   type GraderImageBuildDto,
 } from '@/lib/api/grader-images.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { GRADER_CONFIGS_PATH } from './useGraderConfigs';
 
 const BUILD_POLL_MS = 5000;
@@ -26,7 +27,7 @@ export function useGraderImageBuild(configId: number, buildId: number) {
         setLoadError(res.error.message);
       }
     } catch {
-      setLoadError('Could not reach the server.');
+      setLoadError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setLoaded(true);
     }
@@ -41,7 +42,7 @@ export function useGraderImageBuild(configId: number, buildId: number) {
         else setLoadError(res.error.message);
       })
       .catch(() => {
-        if (!cancelled) setLoadError('Could not reach the server.');
+        if (!cancelled) setLoadError(SERVER_UNREACHABLE_MESSAGE);
       })
       .finally(() => {
         if (!cancelled) setLoaded(true);

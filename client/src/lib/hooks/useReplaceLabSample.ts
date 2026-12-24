@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { replaceLabSampleFile, updateLabSample, type LabSampleDto } from '@/lib/api/labs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import type { ReplaceLabSampleForm } from '@/app/components/playground/ReplaceLabSampleModal';
 
 /**
@@ -46,7 +47,7 @@ export function useReplaceLabSample(
       reset();
       onReplaced();
     } catch {
-      setError('Could not reach the server. Try again in a moment.');
+      setError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setSaving(false);
     }

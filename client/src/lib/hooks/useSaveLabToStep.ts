@@ -122,7 +122,7 @@ export function useSaveLabToStep(
       const firstCourseId = data.suggested?.courseId ?? data.courses[0]?.id;
       if (firstCourseId !== undefined) void loadAssignments(firstCourseId, data.suggested?.assignmentId);
     } catch {
-      setLoadError('Could not reach the server. Try again in a moment.');
+      setLoadError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setLoading(false);
     }
@@ -175,7 +175,7 @@ export function useSaveLabToStep(
       setSaved(res.data);
       onSaved();
     } catch {
-      setError('Could not reach the server. Try again in a moment.');
+      setError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setSaving(false);
     }
