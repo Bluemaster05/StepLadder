@@ -74,9 +74,6 @@ export function UsersView({
             Create user
           </button>
         </div>
-        <p className={runStyles.subtitle}>
-          Every account on the platform. A teacher can also be a platform admin.
-        </p>
       </div>
 
       <div className={styles.toolbar}>

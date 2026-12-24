@@ -12,7 +12,7 @@ export interface ContentViewerProps {
 }
 
 /** Shows teacher-written text saved in any content format. */
-export function ContentViewer({ format, content, fallbackText = 'Nothing written yet.' }: ContentViewerProps) {
+export function ContentViewer({ format, content, fallbackText = 'No content yet.' }: ContentViewerProps) {
   switch (format ?? 'RICH_TEXT') {
     case 'HTML':
       return <HtmlViewer html={content} fallbackText={fallbackText} minHeight="120px" />;

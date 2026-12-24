@@ -27,7 +27,7 @@ export class SendDueRemindersJob implements JobDefinition {
   readonly key = 'send-due-reminders';
   readonly name = 'Send due date reminders';
   readonly description =
-    "Emails students about assignments due within a day that they haven't finished, if they have due date reminders on.";
+    'Emails opted-in students about unfinished assignments due within 24 hours.';
   readonly defaultEveryMinutes = 60;
 
   constructor(

@@ -18,7 +18,7 @@ export interface PlainTextEditorProps {
 export const PlainTextEditor: React.FC<PlainTextEditorProps> = ({
   value,
   onChange,
-  placeholder = 'Type your plain text response here...',
+  placeholder = 'Write your response...',
   disabled = false,
   minHeight = '140px',
   maxHeight = '320px',
@@ -44,7 +44,6 @@ export const PlainTextEditor: React.FC<PlainTextEditorProps> = ({
       />
       {showStats && (
         <div className={styles.editorFooter}>
-          <span className={styles.editorHint}>Plain Text Format</span>
           <div className={styles.editorStats}>
             <span>{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>
             <span>{wordCount} {wordCount === 1 ? 'word' : 'words'}</span>

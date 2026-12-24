@@ -102,7 +102,7 @@ export function RequestLogDetailView({
                   ]}
                 />
                 <p className={runStyles.notice}>
-                  Passwords, tokens and cookies are removed before saving, and bodies are cut off after 16 KB.
+                  Sensitive fields are redacted before saving; bodies are truncated at 16 KB.
                 </p>
               </section>
 
@@ -136,8 +136,7 @@ export function RequestLogDetailView({
                     </table>
                   </div>
                   <p className={runStyles.notice}>
-                    Values are left out. A query run many times is usually in a loop, and one query for all rows would be
-                    faster. Times include waiting for a free database connection.
+                    Query parameters omitted. Durations include connection pool wait time.
                   </p>
                 </section>
               )}
@@ -147,7 +146,7 @@ export function RequestLogDetailView({
                   Errors and warnings from this request
                 </h2>
                 {request.logs.length === 0 ? (
-                  <div className={runStyles.emptyState}>Nothing was logged while this request ran.</div>
+                  <div className={runStyles.emptyState}>No errors or warnings logged.</div>
                 ) : (
                   <>
                     {request.totalLogs > request.logs.length && (

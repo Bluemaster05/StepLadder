@@ -16,17 +16,16 @@ export function verifyEmail({
     subject: 'Verify your email for StepLadder',
     element: (
       <EmailLayout
-        preview="Confirm this is your email address"
+        preview="Confirm your email address"
         heading="Verify your email"
       >
         <Text style={textStyle}>Hi {firstName},</Text>
         <Text style={textStyle}>
-          Confirm that this is your email address to finish setting up your
-          StepLadder account. Courses you were invited to will show up once
-          it&apos;s verified.
+          Confirm your email address to finish setting up your StepLadder
+          account and access any pending course invites.
         </Text>
         <ActionButton href={link}>Verify email</ActionButton>
-        <Text style={mutedTextStyle}>This link works for 48 hours.</Text>
+        <Text style={mutedTextStyle}>This link expires in 48 hours.</Text>
       </EmailLayout>
     ),
   };
@@ -40,18 +39,19 @@ export function resetPassword({
     subject: 'Reset your StepLadder password',
     element: (
       <EmailLayout
-        preview="Someone asked to reset your password"
+        preview="Reset your StepLadder password"
         heading="Reset your password"
       >
         <Text style={textStyle}>Hi {firstName},</Text>
         <Text style={textStyle}>
-          Someone asked to reset the password for your StepLadder account. If it
-          was you, choose a new password:
+          We received a request to reset your StepLadder password. Use the
+          button below to set a new one:
         </Text>
         <ActionButton href={link}>Choose a new password</ActionButton>
         <Text style={mutedTextStyle}>
-          This link works for 1 hour and only once. If you didn&apos;t ask for
-          this, ignore this email and your password stays the same.
+          This link expires in 1 hour and can only be used once. If you
+          didn&apos;t request this, ignore this email — your password won&apos;t
+          change.
         </Text>
       </EmailLayout>
     ),
@@ -73,14 +73,14 @@ export function setPassword({
       >
         <Text style={textStyle}>Hi {firstName},</Text>
         <Text style={textStyle}>
-          {invitedBy ? `${invitedBy} made` : 'An administrator made'} a{' '}
+          {invitedBy ? `${invitedBy} created` : 'An administrator created'} a{' '}
           {roleLabel} account for you on StepLadder. Choose a password to sign
           in:
         </Text>
         <ActionButton href={link}>Choose a password</ActionButton>
         <Text style={mutedTextStyle}>
-          This link works for 7 days. If it expires, use &quot;Forgot
-          password&quot; on the sign-in page to get a new one.
+          This link expires in 7 days. If it expires, use &quot;Forgot
+          password&quot; on the sign-in page to request a new one.
         </Text>
       </EmailLayout>
     ),
@@ -101,13 +101,13 @@ export function confirmEmailChange({
       >
         <Text style={textStyle}>Hi {firstName},</Text>
         <Text style={textStyle}>
-          You asked to change the email on your StepLadder account to{' '}
-          <strong>{newEmail}</strong>. Confirm to make the change:
+          Confirm that you want to change your StepLadder email address to{' '}
+          <strong>{newEmail}</strong>:
         </Text>
         <ActionButton href={link}>Confirm new email</ActionButton>
         <Text style={mutedTextStyle}>
-          This link works for 24 hours. Until you confirm, your account keeps
-          its current email.
+          This link expires in 24 hours. Your current email remains active until
+          confirmed.
         </Text>
       </EmailLayout>
     ),
@@ -122,18 +122,18 @@ export function emailChangeRequested({
     subject: 'Your StepLadder email is being changed',
     element: (
       <EmailLayout
-        preview={`Someone asked to change your email to ${newEmail}`}
+        preview={`Email change requested to ${newEmail}`}
         heading="Email change requested"
       >
         <Text style={textStyle}>Hi {firstName},</Text>
         <Text style={textStyle}>
-          Someone signed in to your StepLadder account asked to change its email
-          to <strong>{newEmail}</strong>. The change only happens once that
-          address confirms it.
+          A request was made to change your StepLadder account email to{' '}
+          <strong>{newEmail}</strong>. No change will take effect until the new
+          address is confirmed.
         </Text>
         <Text style={textStyle}>
-          If this wasn&apos;t you, change your password now and tell your
-          teacher or administrator.
+          If this wasn&apos;t you, change your password immediately and contact
+          your instructor or administrator.
         </Text>
       </EmailLayout>
     ),
@@ -149,19 +149,15 @@ export function courseInvite({
     subject: `You're invited to ${courseTitle} on StepLadder`,
     element: (
       <EmailLayout
-        preview={`Make an account to join ${courseTitle}`}
+        preview={`Create an account to join ${courseTitle}`}
         heading={`Join ${courseTitle}`}
       >
         <Text style={textStyle}>
-          {invitedBy ?? 'Your teacher'} added you to{' '}
-          <strong>{courseTitle}</strong> on StepLadder, where you&apos;ll find
-          and turn in its assignments.
+          {invitedBy ?? 'Your instructor'} invited you to{' '}
+          <strong>{courseTitle}</strong> on StepLadder. Create an account with
+          this email address and verify it to access the course.
         </Text>
-        <Text style={textStyle}>
-          Make an account with this email address. Once you verify it, the
-          course shows up on your dashboard.
-        </Text>
-        <ActionButton href={link}>Make an account</ActionButton>
+        <ActionButton href={link}>Create account</ActionButton>
       </EmailLayout>
     ),
   };
@@ -174,13 +170,12 @@ export function testEmail({
     subject: 'StepLadder test email',
     element: (
       <EmailLayout
-        preview="Your mail server settings work"
+        preview="Your mail server settings are working"
         heading="Email is working"
       >
         <Text style={textStyle}>
-          This is a test email{sentBy ? ` sent by ${sentBy}` : ''} from the
-          StepLadder Email page. If you can read it, StepLadder can send email
-          with the settings you saved.
+          This is a test email{sentBy ? ` sent by ${sentBy}` : ''} from
+          StepLadder confirming your mail server settings are working.
         </Text>
       </EmailLayout>
     ),

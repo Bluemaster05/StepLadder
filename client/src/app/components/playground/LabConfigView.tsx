@@ -118,8 +118,7 @@ export function LabConfigView(props: LabConfigViewProps) {
                       spellCheck={false}
                     />
                     <span className={configStyles.hint}>
-                      Like a step&apos;s build command: runs after setup with your grader zip unpacked,
-                      and is saved into the grader&apos;s image.
+                      Runs after setup with the grader zip unpacked; saved into the grader image.
                     </span>
                   </label>
                 </div>
@@ -148,7 +147,7 @@ export function LabConfigView(props: LabConfigViewProps) {
 
           <section className={configStyles.panel} aria-labelledby="contract-title">
             <h2 id="contract-title" className={configStyles.sectionTitle}>
-              What your grader receives
+              Workspace layout
             </h2>
             <ContractPreview draft={draft.config} />
           </section>
@@ -169,7 +168,7 @@ export function LabConfigView(props: LabConfigViewProps) {
                   <span className={styles.graderName}>{lab.graderOriginalName ?? 'grader.zip'}</span>
                 )
               ) : (
-                <span className={configStyles.hint}>No grader yet. Upload the zip your steps would use.</span>
+                <span className={configStyles.hint}>No grader zip uploaded.</span>
               )}
               <input
                 ref={fileInput}
@@ -202,10 +201,10 @@ export function LabConfigView(props: LabConfigViewProps) {
 
           <section className={configStyles.panel} aria-labelledby="save-config-title">
             <h2 id="save-config-title" className={configStyles.sectionTitle}>
-              Use it on a step
+              Apply to a step
             </h2>
             <p className={configStyles.hint}>
-              Put the grader zip, build command and settings on a step, or a new draft step, in one go.
+              Copy this lab&apos;s grader zip, build command, and settings onto an existing or new draft step.
             </p>
             <button
               type="button"
@@ -217,12 +216,12 @@ export function LabConfigView(props: LabConfigViewProps) {
             </button>
             {(!lab.hasGrader || props.isDirty) && (
               <p className={configStyles.hint}>
-                {!lab.hasGrader ? 'Upload a grader zip first.' : 'Save or discard your changes first: the step gets the saved settings.'}
+                {!lab.hasGrader ? 'Upload a grader zip first.' : 'Save or discard pending changes before applying.'}
               </p>
             )}
             <p className={configStyles.hint}>
-              Or only save the settings as a grader config, then pick it on an autograded step.
-              {draft.buildCommand.trim() && ' The build command goes on the step itself.'}
+              Or save these settings as a reusable grader config.
+              {draft.buildCommand.trim() && ' Build commands stay per-step.'}
             </p>
             <form
               className={styles.graderRow}

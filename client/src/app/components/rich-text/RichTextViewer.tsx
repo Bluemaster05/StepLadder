@@ -47,7 +47,7 @@ function parseViewerContent(content?: JSONContent | string | null): JSONContent 
 export function RichTextViewer({
   content,
   className = '',
-  fallbackText = 'No content available.',
+  fallbackText = 'No content yet.',
   maxHeight,
 }: RichTextViewerProps) {
   const parsedContent = useMemo(

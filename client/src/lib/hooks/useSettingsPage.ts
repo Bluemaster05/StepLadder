@@ -73,7 +73,7 @@ export function useSettingsPage() {
       setPassword("");
     } else {
       setEmailError(
-        res.error?.code === "401" ? "That password isn't right." : (res.error?.message ?? "Could not change your email"),
+        res.error?.code === "401" ? "Incorrect password." : (res.error?.message ?? "Could not change your email"),
       );
     }
   }, [newEmail, password]);
@@ -89,7 +89,7 @@ export function useSettingsPage() {
       setPreferences(res.data.preferences);
     } else {
       setPreferences((prefs) => prefs.map((p) => (p.type === type ? { ...p, enabled: !enabled } : p)));
-      setNotifyError(res.error?.message ?? "Could not save that change");
+      setNotifyError(res.error?.message ?? "Could not save changes.");
     }
   }, []);
 

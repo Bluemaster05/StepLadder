@@ -54,7 +54,7 @@ function parseInitialContent(content?: JSONContent | string | null): JSONContent
 export function RichTextEditor({
   initialContent,
   onChange,
-  placeholder = 'Write your rich text content here...',
+  placeholder = 'Write your response...',
   minHeight = '180px',
   maxHeight = '360px',
   editable = true,

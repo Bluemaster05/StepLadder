@@ -70,10 +70,6 @@ export function AgentActivityView({
       <h2 id="agent-activity-title" className={configStyles.sectionTitle}>
         Agent activity
       </h2>
-      <p className={configStyles.notice}>
-        Every tool call your coding agents make in this lab, as they make it. The rest of this page updates when
-        they change something.
-      </p>
 
       {error && (
         <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
@@ -85,8 +81,7 @@ export function AgentActivityView({
         <div className={configStyles.emptyState}>Loading activity...</div>
       ) : calls.length === 0 ? (
         <div className={configStyles.emptyState}>
-          No agent activity in this lab yet. <Link href={agentsHref}>Connect a coding agent</Link> and ask it to work
-          on this lab.
+          No agent activity yet. <Link href={agentsHref}>Connect a coding agent</Link>
         </div>
       ) : (
         <ol className={styles.activityList}>

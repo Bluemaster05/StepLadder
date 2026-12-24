@@ -13,13 +13,13 @@ const TEST_CHECKS = [
   { name: "rejects_negative_bounds", duration: "6 ms" },
 ];
 
-/** Concrete lab-step visual showing Stepladder's stepped workflow and isolated Docker autograding. */
+/** Concrete lab-step visual showing StepLadder's stepped workflow and isolated Docker autograding. */
 export default function HeroSteps() {
   return (
     <div
       className={styles.heroVisual}
       role="img"
-      aria-label="Example lab step in Stepladder showing step progression and four passing Docker autograder checks"
+      aria-label="Example lab step in StepLadder showing step progression and four passing Docker autograder checks"
     >
       <div className={styles.labTop}>
         <span className={styles.labCourse}>CS 101 · Lab 9</span>

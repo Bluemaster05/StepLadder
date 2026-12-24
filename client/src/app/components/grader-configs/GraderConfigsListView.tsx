@@ -102,9 +102,7 @@ export function GraderConfigsListView({
           </Link>
         </div>
         <p className={styles.subtitle}>
-          A grader config is the environment your autograder runs in: where its files go, the
-          command that starts it, its time and memory limits, and whether it can reach the
-          internet. Steps without their own config use the app default.
+          Container environments, commands, and resource limits for autograded steps.
         </p>
       </div>
 
@@ -235,9 +233,8 @@ export function GraderConfigsListView({
               Platform limits (platform admins)
             </h2>
             <p className={styles.panelIntro}>
-              Control runner concurrency, per-container CPU caps, and the ceilings on grader configs,
-              uploads, image builds, and playground shells. Concurrency changes apply live without
-              restarting the worker or sandbox.
+              Runner concurrency, CPU caps, and upper bounds for configs, uploads, image builds, and
+              playground shells. Concurrency changes apply live without restarting.
             </p>
 
             {limits.hostResources && limits.recommendedCapacity && (

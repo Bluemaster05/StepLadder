@@ -153,7 +153,7 @@ export function UserDetailView({
             Delete user
           </h2>
           <p className={`${runStyles.notice} ${styles.dangerText}`}>
-            Permanently deletes this account. You&apos;ll be asked to type their email first.
+            Permanently delete this account. This cannot be undone.
           </p>
           <button
             type="button"

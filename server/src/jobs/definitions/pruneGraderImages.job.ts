@@ -23,7 +23,7 @@ export const UNUSED_IMAGE_DAYS = 14;
 export class PruneGraderImagesJob implements JobDefinition {
   readonly key = 'prune-grader-images';
   readonly name = 'Remove unused grader images';
-  readonly description = `Removes setup and grader images that no grader config or step uses any more and that no run has used for ${UNUSED_IMAGE_DAYS} days.`;
+  readonly description = `Removes setup and grader images unused by any config, step, or run for ${UNUSED_IMAGE_DAYS} days.`;
   readonly defaultEveryMinutes = 24 * 60;
 
   constructor(

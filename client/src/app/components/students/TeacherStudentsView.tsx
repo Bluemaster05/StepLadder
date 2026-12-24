@@ -195,21 +195,18 @@ export function TeacherStudentsView({
               <span>Students</span>
             </div>
             <p className={panelStyles.statValue}>{loading ? dash : studentCount}</p>
-            <p className={panelStyles.statSub}>Enrolled in this course</p>
           </div>
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>Teaching assistants</span>
             </div>
             <p className={panelStyles.statValue}>{loading ? dash : taCount}</p>
-            <p className={panelStyles.statSub}>Can grade and check off</p>
           </div>
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>Members</span>
             </div>
             <p className={panelStyles.statValue}>{loading ? dash : students.length}</p>
-            <p className={panelStyles.statSub}>Students and TAs</p>
           </div>
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
@@ -218,7 +215,7 @@ export function TeacherStudentsView({
             <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
               {loading || !isTeacher ? dash : invites.length}
             </p>
-            <p className={panelStyles.statSub}>{isTeacher ? "Waiting to sign up" : "Visible to the teacher"}</p>
+            {!isTeacher && <p className={panelStyles.statSub}>Visible to the teacher</p>}
           </div>
         </section>
 
@@ -325,7 +322,6 @@ export function TeacherStudentsView({
               </Link>
             )}
           </div>
-          <p className={assignmentStyles.panelNote}>Select anyone on the roster to see their details and grades.</p>
         </section>
       </aside>
 

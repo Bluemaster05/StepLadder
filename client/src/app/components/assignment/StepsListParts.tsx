@@ -23,7 +23,7 @@ function PlusIcon() {
 }
 
 export interface StepsSectionHeaderProps {
-  subtitle: string;
+  subtitle?: string;
   /** When provided, renders the "Create step" button (teacher only). */
   onAddStep?: () => void;
   /** Content rendered on the opposite end of the heading. */
@@ -44,7 +44,7 @@ export function StepsSectionHeader({ subtitle, onAddStep, rightContent }: StepsS
           rightContent
         )}
       </div>
-      <p className={styles.sectionSub}>{subtitle}</p>
+      {subtitle && <p className={styles.sectionSub}>{subtitle}</p>}
     </>
   );
 }

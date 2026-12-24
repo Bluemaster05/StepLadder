@@ -63,13 +63,13 @@ export class MailSettingsService {
     const timeZone = dto.timeZone.trim();
     if (timeZone && !isTimeZone(timeZone)) {
       throw new BadRequestException(
-        `"${timeZone}" is not a time zone. Use a name like America/New_York.`,
+        `"${timeZone}" is not a valid IANA time zone (e.g. America/New_York).`,
       );
     }
     const fromAddress = dto.fromAddress.trim();
     if (!/[^\s@<]+@[^\s@>]+/.test(fromAddress)) {
       throw new BadRequestException(
-        'From needs an email address, e.g. StepLadder <noreply@example.edu>.',
+        'Enter a valid From address (e.g. StepLadder <noreply@example.edu>).',
       );
     }
 
@@ -99,7 +99,7 @@ export class MailSettingsService {
     const transport = createMailTransport(settings);
     if (!transport) {
       throw new BadRequestException(
-        'Save a mail server first. Without one, emails are only written to the log.',
+        'Configure and save a mail server before sending a test email.',
       );
     }
     const sender = await this.em.fork().findOne(User, { id: admin.id });
@@ -121,11 +121,13 @@ export class MailSettingsService {
       });
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
-      throw new BadRequestException(`The mail server refused it: ${reason}`);
+      throw new BadRequestException(
+        `Mail server rejected the message: ${reason}`,
+      );
     } finally {
       transport.close();
     }
-    return `Sent to ${to}. Check that inbox (and its spam folder).`;
+    return `Test email sent to ${to}.`;
   }
 
   /** Every email the app sends, rendered with sample data, in the saved time zone. */

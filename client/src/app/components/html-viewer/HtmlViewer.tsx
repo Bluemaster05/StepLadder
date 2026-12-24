@@ -20,7 +20,7 @@ export function HtmlViewer({
   maxHeight = '600px',
   showHeader = false,
   className = '',
-  fallbackText = 'No HTML document provided.',
+  fallbackText = 'No HTML provided.',
 }: HtmlViewerProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   // Kept with the page it was measured from, so a new page doesn't use the old one's height

@@ -16,7 +16,7 @@ export function useEmailLink(
   const [state, setState] = useState<EmailLinkState>(
     token
       ? { status: "working", message: workingMessage }
-      : { status: "failed", message: "This page needs the link from your email. Open the link again." },
+      : { status: "failed", message: "Missing verification link. Reopen the link from your email." },
   );
   const started = useRef(false);
 
@@ -27,7 +27,7 @@ export function useEmailLink(
       setState(
         res.success && res.data
           ? { status: "done", message: res.data.message }
-          : { status: "failed", message: res.error?.message ?? "This link didn't work." },
+          : { status: "failed", message: res.error?.message ?? "This link is invalid or has expired." },
       ),
     );
   }, [token, use]);

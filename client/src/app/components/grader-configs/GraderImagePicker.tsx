@@ -95,15 +95,12 @@ export function GraderImagePicker({ images, value, onChange, disabled }: GraderI
         })}
         {shown.length === 0 && <p className={styles.imageEmpty}>No images match &ldquo;{query}&rdquo;.</p>}
       </div>
-      <span className={styles.hint}>
-        {selected && (
-          <>
-            <strong>{selected.name}</strong>
-            {selected.description ? `: ${selected.description} ` : '. '}
-          </>
-        )}
-        Anything else can be installed with a setup command.
-      </span>
+      {selected && (
+        <span className={styles.hint}>
+          <strong>{selected.name}</strong>
+          {selected.description ? `: ${selected.description}` : ''}
+        </span>
+      )}
     </fieldset>
   );
 }

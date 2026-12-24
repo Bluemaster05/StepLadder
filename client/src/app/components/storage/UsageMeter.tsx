@@ -40,7 +40,7 @@ export function UsageMeter({ title, location, segments, disk, unknownNote }: Usa
   // Without a disk size the bar shows each segment's share of StepLadder's own use
   const scale = known ? totalBytes : ours;
   const shown: MeterSegment[] = known
-    ? [...segments, { label: 'Everything else on the disk', bytes: Math.max(0, used - ours), tone: 'other' }]
+    ? [...segments, { label: 'Other disk usage', bytes: Math.max(0, used - ours), tone: 'other' }]
     : segments;
 
   return (
@@ -94,8 +94,7 @@ export function UsageMeter({ title, location, segments, disk, unknownNote }: Usa
       </ul>
       {disk?.limitedByHostPath && (
         <p className={storageStyles.meterNote}>
-          Docker&apos;s virtual disk could grow to {formatBytes(disk.totalBytes)}, but it&apos;s a file on a drive with{' '}
-          {formatBytes(disk.freeBytes)} free, so that&apos;s the real limit.
+          Virtual disk limit: {formatBytes(disk.totalBytes)}; host drive has {formatBytes(disk.freeBytes)} free.
         </p>
       )}
       {location && <span className={storageStyles.meterLocation}>{location}</span>}

@@ -70,16 +70,16 @@ function ownLimitsText({ slowRequestMs, flagOverMs }: EndpointLimitsDto): string
   return text === '' ? null : text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-const COLUMNS: { key: EndpointSortKey; label: string; title: string }[] = [
-  { key: 'count', label: 'Requests', title: 'How many requests there were' },
+const COLUMNS: { key: EndpointSortKey; label: string; title?: string }[] = [
+  { key: 'count', label: 'Requests' },
   { key: 'p50Ms', label: 'p50', title: 'Half of requests were at least this fast' },
   { key: 'p95Ms', label: 'p95', title: '95% of requests were at least this fast' },
   { key: 'p99Ms', label: 'p99', title: '99% of requests were at least this fast' },
-  { key: 'maxMs', label: 'Slowest', title: 'The slowest request' },
+  { key: 'maxMs', label: 'Slowest' },
   { key: 'dbShare', label: 'In database', title: 'Share of the time spent waiting on the database' },
   { key: 'avgQueries', label: 'Queries', title: 'Average database queries per request' },
   { key: 'errorCount', label: 'Failed', title: 'Requests that failed with a 5xx' },
-  { key: 'totalMs', label: 'Total time', title: 'All of its requests added up: speeding up the top ones helps the server most' },
+  { key: 'totalMs', label: 'Total time', title: 'Cumulative time across all requests.' },
 ];
 
 function NumberCells({ numbers }: { numbers: EndpointPerformanceDto | EndpointSection }) {
@@ -118,7 +118,7 @@ function EndpointRow({
     >
       <td data-label="Endpoint" className={styles.endpointCell}>
         {route === null ? (
-          <span className={runStyles.cellMain}>{method} to addresses that don&apos;t exist</span>
+          <span className={runStyles.cellMain}>{method} (unmatched routes)</span>
         ) : (
           <button
             type="button"
@@ -175,9 +175,8 @@ function EndpointsSection({
         </button>
       </div>
       <p className={styles.sectionNote}>
-        Open a section to see its endpoints, and pick an endpoint to see only its requests or set its limits. A
-        section&apos;s p50, p95 and p99 are those of its slowest endpoint. Worth a look means p95 reaches the slow
-        limit, or requests average {MANY_QUERIES} or more database queries.
+        Section percentiles reflect the slowest endpoint in each group. Flagged if p95 exceeds the slow threshold or
+        averages ≥{MANY_QUERIES} queries.
       </p>
       {/* Phones show cards, which have no column headers to sort by */}
       <label className={`${runStyles.field} ${styles.mobileSort}`}>
@@ -233,7 +232,7 @@ function EndpointsSection({
                     </button>
                     <span className={`${runStyles.cellSub} ${styles.sectionSub}`}>
                       {section.endpoints.length} endpoint{section.endpoints.length === 1 ? '' : 's'}
-                      {worthALook > 0 && `, ${worthALook} worth a look`}
+                      {worthALook > 0 && `, ${worthALook} high latency/queries`}
                       {section.flaggedCount > 0 && (
                         <span className={styles.flagged}>, {formatCount(section.flaggedCount)} flagged</span>
                       )}
@@ -332,7 +331,6 @@ function ServerCharts({ server }: { server: ServerPerformanceDto }) {
       <TimeChart
         size="small"
         title="Memory"
-        description="Near 100%, everything slows down"
         times={times}
         series={[{ key: 'memory', label: 'Memory', tone: 'strong', values: server.buckets.map((b) => b.memoryPercent) }]}
         format={wholePercent}
@@ -342,7 +340,7 @@ function ServerCharts({ server }: { server: ServerPerformanceDto }) {
       <TimeChart
         size="small"
         title="Grading runs"
-        description="The most at once"
+        description="Peak concurrent runs"
         times={times}
         series={[
           { key: 'running', label: 'Running', tone: 'strong', values: server.buckets.map((b) => b.gradingRunning) },
@@ -355,7 +353,7 @@ function ServerCharts({ server }: { server: ServerPerformanceDto }) {
       <TimeChart
         size="small"
         title="Database round trip"
-        description="A trivial query. High means a busy database or no free connections"
+        description="Health-check query latency"
         times={times}
         series={[{ key: 'db', label: 'Round trip', tone: 'strong', values: server.buckets.map((b) => b.dbPingMs) }]}
         format={formatRequestDuration}
@@ -365,7 +363,7 @@ function ServerCharts({ server }: { server: ServerPerformanceDto }) {
       <TimeChart
         size="small"
         title="API stalls"
-        description="How long code in the API held up every other request"
+        description="Event loop delay"
         times={times}
         series={[{ key: 'loop', label: 'Stall (p99)', tone: 'strong', values: server.buckets.map((b) => b.eventLoopDelayMs) }]}
         format={formatRequestDuration}
@@ -413,9 +411,6 @@ export function AdminPerformanceView({
         <div className={runStyles.titleRow}>
           <h1 className={runStyles.title}>Performance</h1>
         </div>
-        <p className={runStyles.subtitle}>
-          How long API requests take, which endpoints are slow, and how busy the server was.
-        </p>
       </div>
 
       {error && (
@@ -426,8 +421,7 @@ export function AdminPerformanceView({
 
       {server && !server.redisReachable && (
         <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
-          Redis isn&apos;t running, or the API can&apos;t reach it. Grading, playground runs and emails won&apos;t work
-          until it&apos;s back, and requests that need it may take a few seconds longer.
+          Redis is unreachable. Grading, playground runs, and emails are paused until it reconnects.
         </div>
       )}
 
@@ -520,7 +514,6 @@ export function AdminPerformanceView({
           <section className={runStyles.section}>
             <TimeChart
               title="Response time"
-              description="99% of requests were at least as fast as p99"
               times={performance.buckets.map((b) => b.at)}
               series={[
                 { key: 'p50', label: 'p50', tone: 'light', values: performance.buckets.map((b) => b.p50Ms) },
@@ -546,21 +539,18 @@ export function AdminPerformanceView({
               Slowest requests
             </h2>
             <p className={styles.sectionNote}>
-              Open one to see its database queries. Requests of {slowLabel} or more are always recorded.{' '}
-              {endpoint ? (
-                '“Set limits” above changes that for this endpoint.'
-              ) : (
+              Showing requests ≥ {slowLabel}.
+              {!endpoint && (
                 <>
-                  Change that in the{' '}
+                  {' '}
                   <Link href={logSettingsHref} className={runStyles.rowLink}>
-                    log settings
+                    Log settings
                   </Link>
-                  , or for one endpoint by picking it above.
                   {performance.summary.flaggedCount > 0 && (
                     <>
-                      {' '}
+                      {' · '}
                       <Link href={flaggedHref} className={runStyles.rowLink}>
-                        See flagged requests
+                        View flagged requests
                       </Link>
                     </>
                   )}
@@ -579,9 +569,6 @@ export function AdminPerformanceView({
               <h2 id="server-title" className={runStyles.sectionTitle}>
                 Server
               </h2>
-              <p className={styles.sectionNote}>
-                If one of these rises when response times do, the server was busy, not one endpoint slow.
-              </p>
               <ServerCharts server={server} />
             </section>
           )}

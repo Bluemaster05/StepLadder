@@ -49,7 +49,7 @@ export async function getGraderConfigUsage(
   const { data, error } = await client.GET('/api/grader-configs/{id}/usage', {
     params: { path: { id }, query },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load where the config is used');
+  if (error || !data) return apiFailure(error, 'Failed to load config usage');
   return { success: true, data, error: null };
 }
 

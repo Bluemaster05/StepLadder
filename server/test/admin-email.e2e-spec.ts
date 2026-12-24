@@ -103,7 +103,7 @@ describe('Admin email page (e2e)', () => {
       .send({ to: 'someone@example.edu' })
       .expect(400);
     expect((res.body as { message: string }).message).toMatch(
-      /Save a mail server first/,
+      /Configure and save a mail server before sending a test email/,
     );
   });
 
@@ -116,7 +116,7 @@ describe('Admin email page (e2e)', () => {
       .send({ to: 'someone@example.edu' })
       .expect(400);
     expect((res.body as { message: string }).message).toMatch(
-      /The mail server refused it/,
+      /Mail server rejected the message/,
     );
     await save({});
   });

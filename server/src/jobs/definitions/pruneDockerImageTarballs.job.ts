@@ -22,7 +22,7 @@ export const UNUSED_TARBALL_HOURS = 24;
 export class PruneDockerImageTarballsJob implements JobDefinition {
   readonly key = 'prune-docker-image-tarballs';
   readonly name = 'Remove unused Docker images for runs';
-  readonly description = `Deletes Docker images saved for grading runs that no grader config or lab lists any more and that no run has used for ${UNUSED_TARBALL_HOURS} hours.`;
+  readonly description = `Deletes cached run Docker images unreferenced by any config or lab for ${UNUSED_TARBALL_HOURS} hours.`;
   readonly defaultEveryMinutes = 6 * 60;
 
   async run(em: EntityManager, now = new Date()) {
