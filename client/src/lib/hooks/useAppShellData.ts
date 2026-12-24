@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getProfile, logout, resendVerificationEmail } from "@/lib/api/auth.api";
 import type { components } from "@/lib/api/client-settings/schema";
 import { announceProfileUpdated, PROFILE_UPDATED_EVENT } from "@/lib/hooks/useGreetingName";
-import { getArchivedCourseCount, getCourses } from "@/lib/api/courses.api";
+import { getArchivedCourseCount, getCourses, recordCourseVisit } from "@/lib/api/courses.api";
 import { getAssignmentById } from "@/lib/api/assignments.api";
+import { getUserFeedbackStatus } from "@/lib/api/user-feedback.api";
 import {
   DEFAULT_SHELL_USER,
   getActiveAssignmentId,
+  getActiveCourseId,
+  moveCourseToFront,
   toShellCourse,
   toShellUser,
   type CurrentAssignmentInfo,
@@ -18,13 +21,18 @@ import {
 import type { VerifyEmailBannerState } from "@/app/components/app-shell/VerifyEmailBanner";
 
 /**
- * Data for the signed-in app shell: the user's profile, their courses (sidebar), the assignment
- * in the current route (breadcrumb), and logout.
+ * Data for the signed-in app shell: the user's profile, their courses (sidebar), whether to link
+ * to feedback, the assignment in the current route (breadcrumb), and logout. Opening a course is
+ * recorded, and moves it to the top of the sidebar's courses.
  */
 export function useAppShellData(pathname: string) {
   const [userCourses, setUserCourses] = useState<ShellCourse[]>([]);
+  // A course list requested before this visit was saved can arrive after it, in the older order
+  const lastVisitedCourseId = useRef<number | null>(null);
   // The sidebar links to Archived courses only when there is one
   const [hasArchivedCourses, setHasArchivedCourses] = useState(false);
+  // Most servers don't collect feedback, so the links stay hidden until this one says it does
+  const [feedbackEnabled, setFeedbackEnabled] = useState(false);
   const [currentAssignmentInfo, setCurrentAssignmentInfo] = useState<CurrentAssignmentInfo | null>(null);
   const [user, setUser] = useState<ShellUser>(DEFAULT_SHELL_USER);
   const [editingProfile, setEditingProfile] = useState(false);
@@ -47,7 +55,9 @@ export function useAppShellData(pathname: string) {
       try {
         const coursesRes = await getCourses();
         if (coursesRes.success && coursesRes.data && coursesRes.data.length > 0) {
-          setUserCourses(coursesRes.data.map(toShellCourse));
+          const loaded = coursesRes.data.map(toShellCourse);
+          const visitedId = lastVisitedCourseId.current;
+          setUserCourses(visitedId === null ? loaded : moveCourseToFront(loaded, visitedId));
         } else {
           setUserCourses([]);
         }
@@ -65,9 +75,19 @@ export function useAppShellData(pathname: string) {
       }
     }
 
+    async function loadFeedbackEnabled() {
+      try {
+        const res = await getUserFeedbackStatus();
+        setFeedbackEnabled(Boolean(res.success && res.data?.enabled));
+      } catch {
+        setFeedbackEnabled(false);
+      }
+    }
+
     loadUser();
     loadUserCourses();
     loadHasArchivedCourses();
+    loadFeedbackEnabled();
 
     const handleCoursesUpdated = () => {
       loadUserCourses();
@@ -94,6 +114,24 @@ export function useAppShellData(pathname: string) {
     } catch { }
     window.location.href = "/";
   }
+
+  // Runs when the course changes, not on every page inside it
+  const activeCourseId = getActiveCourseId(pathname);
+  useEffect(() => {
+    if (activeCourseId === null) return;
+    const courseId = activeCourseId;
+    async function recordVisit() {
+      try {
+        const res = await recordCourseVisit(courseId);
+        if (!res.success) return;
+        lastVisitedCourseId.current = courseId;
+        setUserCourses((courses) => moveCourseToFront(courses, courseId));
+      } catch {
+        // Only orders the course lists
+      }
+    }
+    void recordVisit();
+  }, [activeCourseId]);
 
   const activeAssignmentId = getActiveAssignmentId(pathname);
 
@@ -156,6 +194,7 @@ export function useAppShellData(pathname: string) {
     verifyEmailBanner,
     userCourses,
     hasArchivedCourses,
+    feedbackEnabled,
     currentAssignmentInfo,
     onLogout: handleLogout,
     editingProfile,

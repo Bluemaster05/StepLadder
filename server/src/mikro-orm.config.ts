@@ -6,6 +6,7 @@ import { User } from './users/entities/user.entity';
 import { Course } from './courses/entities/course.entity';
 import { CourseMembership } from './courses/entities/course-membership.entity';
 import { CourseInvite } from './courses/entities/course-invite.entity';
+import { CourseVisit } from './courses/entities/course-visit.entity';
 import { Assignment } from './assignments/entities/assignment.entity';
 import { AssignmentAttachment } from './assignments/entities/assignment-attachment.entity';
 import { Step } from './steps/entities/step.entity';
@@ -37,6 +38,7 @@ import { EmailToken } from './auth/entities/email-token.entity';
 import { MailSettings } from './mail/entities/mail-settings.entity';
 import { NotificationPreference } from './notifications/entities/notification-preference.entity';
 import { NotificationSent } from './notifications/entities/notification-sent.entity';
+import { UserFeedback } from './user-feedback/entities/user-feedback.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -50,6 +52,7 @@ export default defineConfig({
     Course,
     CourseMembership,
     CourseInvite,
+    CourseVisit,
     Assignment,
     AssignmentAttachment,
     Step,
@@ -80,6 +83,7 @@ export default defineConfig({
     MailSettings,
     NotificationPreference,
     NotificationSent,
+    UserFeedback,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

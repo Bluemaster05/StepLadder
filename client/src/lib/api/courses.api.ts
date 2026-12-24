@@ -70,7 +70,10 @@ export async function searchStudentCandidates(
   return { success: true, data, error: null };
 }
 
-/** The user's courses; archived courses are left out unless `archived` is true, which lists only those. */
+/**
+ * The user's courses, most recently opened first. Archived courses are left out unless
+ * `archived` is true, which lists only those.
+ */
 export async function getCourses(options: { archived?: boolean } = {}): Promise<ApiResponse<CourseListResponse>> {
   const { data, error } = await client.GET('/api/courses', {
     params: { query: options.archived ? { archived: true } : {} },
@@ -283,6 +286,13 @@ export async function getCourseById(id: number): Promise<ApiResponse<CourseRespo
     data,
     error: null,
   };
+}
+
+/** Notes that the user opened the course, which puts it first in their course lists. */
+export async function recordCourseVisit(id: number): Promise<ApiResponse<void>> {
+  const { error } = await client.POST('/api/courses/{id}/visit', { params: { path: { id } } });
+  if (error) return apiFailure(error, 'Failed to record the visit');
+  return { success: true, data: undefined, error: null };
 }
 
 export async function updateCourse(id: number, data: UpdateCourseDto): Promise<ApiResponse<CourseResponseDto>> {

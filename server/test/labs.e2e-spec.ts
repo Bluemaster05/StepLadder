@@ -149,6 +149,30 @@ describe('LabsController (e2e)', () => {
       expect(listed).toMatchObject({ sampleCount: 2, hasGrader: false });
     });
 
+    it('lists the most recently opened lab first, without marking it changed', async () => {
+      const older = await createLab(teacher, { name: 'Older' });
+      const newer = await createLab(teacher, { name: 'Newer' });
+      type Listed = { id: number; updatedAt: string };
+      const list = async () =>
+        (await teacher.get('/api/labs').expect(200)).body as Listed[];
+      const before = await list();
+      expect(before.slice(0, 2).map((l) => l.id)).toEqual([newer.id, older.id]);
+
+      const url = `/api/labs/${older.id}/visit`;
+      await otherTeacher
+        .post(url)
+        .set('X-CSRF-Token', await csrf(otherTeacher))
+        .expect(404);
+      await teacher
+        .post(url)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .expect(204);
+
+      const after = await list();
+      expect(after.slice(0, 2).map((l) => l.id)).toEqual([older.id, newer.id]);
+      expect(after[0].updatedAt).toBe(before[1].updatedAt);
+    });
+
     it('changes settings and normalizes paths like a saved config', async () => {
       const lab = await createLab(teacher);
       const res = await teacher

@@ -98,6 +98,19 @@ export function latestTeachingTerm(courses: ShellCourse[]): string {
     )?.term ?? "";
 }
 
+/** The courses with one moved to the front; the same list if it is already there or isn't in it. */
+export function moveCourseToFront(courses: ShellCourse[], courseId: number): ShellCourse[] {
+  const course = courses.find((c) => c.id === courseId);
+  if (!course || courses[0] === course) return courses;
+  return [course, ...courses.filter((c) => c !== course)];
+}
+
+/** The course id in the current route (e.g. /teacher/courses/1/assignments/5), if any. */
+export function getActiveCourseId(pathname: string): number | null {
+  const courseMatch = pathname.match(/\/(?:teacher|student|ta)?\/?courses?\/(\d+)/);
+  return courseMatch ? Number(courseMatch[1]) : null;
+}
+
 /** The assignment id in the current route (e.g. /teacher/courses/1/assignments/5), if any. */
 export function getActiveAssignmentId(pathname: string): number | null {
   const assignmentMatch = pathname.match(/\/assignments\/(\d+)/);

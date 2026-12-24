@@ -32,6 +32,7 @@ import { AgentAccessModule } from './agent-access/agent-access.module';
 import { HealthController } from './health/health.controller';
 import { NotificationsModule } from './notifications/notifications.module';
 import { TransferModule } from './transfer/transfer.module';
+import { UserFeedbackModule } from './user-feedback/user-feedback.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { TransferModule } from './transfer/transfer.module';
     AgentAccessModule,
     NotificationsModule,
     TransferModule,
+    UserFeedbackModule,
   ],
   controllers: [AppController, HealthController],
   providers: [

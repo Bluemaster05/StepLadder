@@ -78,6 +78,14 @@ kept under `STORAGE_DIR/docker-images`; the "Remove unused Docker images for run
 ones no config or lab lists any more. Each Docker run may use `GRADER_DOCKER_DISK_MB`
 (default 10240) of host disk before the worker stops it.
 
+## Collect feedback about StepLadder
+
+Set `USER_FEEDBACK_ENABLED=true` in `.env` and restart the API. Everyone signed in gets a
+"Send feedback" page, and platform admins get a Feedback page (Manage > Feedback) to read
+what was sent and delete it. It's meant for people developing StepLadder, so it's off by
+default and the production setup in `deploy/` doesn't offer it. While it's off there are no links
+to the pages, and sending, reading or deleting feedback answers 404.
+
 ## Create staff accounts
 
 Students sign up themselves. Teachers and platform admins are created from the command line

@@ -254,7 +254,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get all courses */
+        /** Get all courses, most recently opened first */
         get: operations["CoursesController_findAll"];
         put?: never;
         /** Create a new course */
@@ -404,6 +404,26 @@ export interface paths {
         head?: never;
         /** Update a course by ID */
         patch: operations["CoursesController_update"];
+        trace?: never;
+    };
+    "/api/courses/{id}/visit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that you opened a course
+         * @description Puts the course first in your course lists.
+         */
+        post: operations["CoursesController_recordVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/courses/{id}/archive": {
@@ -1955,7 +1975,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My playground labs, most recently changed first */
+        /** My playground labs, most recently opened first */
         get: operations["LabsController_list"];
         put?: never;
         /** Start a lab from the app default or a saved config */
@@ -1981,6 +2001,26 @@ export interface paths {
         head?: never;
         /** Change the lab's name, settings, build command or points */
         patch: operations["LabsController_update"];
+        trace?: never;
+    };
+    "/api/labs/{id}/visit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that you opened a lab
+         * @description Puts the lab first in your lab list.
+         */
+        post: operations["LabsController_recordVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/labs/{id}/grader": {
@@ -2512,6 +2552,74 @@ export interface paths {
          */
         post: operations["TransferController_import"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/user-feedback/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether this server collects feedback, so the app can show the form */
+        get: operations["UserFeedbackController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/user-feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send feedback about StepLadder */
+        post: operations["UserFeedbackController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/user-feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The feedback users sent, newest first (platform admins only) */
+        get: operations["AdminUserFeedbackController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/user-feedback/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Permanently delete one piece of feedback (platform admins only) */
+        delete: operations["AdminUserFeedbackController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6319,6 +6427,53 @@ export interface components {
             /** @description What was changed to fit this server, for the teacher to check */
             warnings: string[];
         };
+        UserFeedbackStatusDto: {
+            /** @description Whether this server collects feedback (USER_FEEDBACK_ENABLED) */
+            enabled: boolean;
+        };
+        /** @enum {string} */
+        FeedbackType: "BUG_REPORT" | "FEATURE_REQUEST" | "SUGGESTION" | "OTHER";
+        CreateUserFeedbackDto: {
+            type: components["schemas"]["FeedbackType"];
+            /**
+             * @description Plain text
+             * @example The due date shows the wrong day on the course page.
+             */
+            message: string;
+        };
+        UserFeedbackAuthorDto: {
+            id: number;
+            email: string;
+            firstName: string;
+            lastName: string;
+        };
+        UserFeedbackDto: {
+            id: number;
+            type: components["schemas"]["FeedbackType"];
+            /** @description Plain text */
+            message: string;
+            /** @description Who sent it. Null once their account is deleted. */
+            user: components["schemas"]["UserFeedbackAuthorDto"] | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UserFeedbackCountsDto: {
+            all: number;
+            BUG_REPORT: number;
+            FEATURE_REQUEST: number;
+            SUGGESTION: number;
+            OTHER: number;
+        };
+        UserFeedbackListResponseDto: {
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description At least 1, even with no rows */
+            totalPages: number;
+            items: components["schemas"]["UserFeedbackDto"][];
+            counts: components["schemas"]["UserFeedbackCountsDto"];
+        };
     };
     responses: never;
     parameters: never;
@@ -7874,6 +8029,45 @@ export interface operations {
                 };
             };
             /** @description Not Found. The specified course does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_recordVisit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The visit has been recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. It is not one of your courses. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11900,6 +12094,26 @@ export interface operations {
             };
         };
     };
+    LabsController_recordVisit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The visit has been recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     LabsController_downloadGrader: {
         parameters: {
             query?: never;
@@ -12769,6 +12983,159 @@ export interface operations {
                 };
             };
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UserFeedbackController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserFeedbackStatusDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UserFeedbackController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserFeedbackDto"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Feedback is not turned on for this server. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminUserFeedbackController_list: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Rows per page (1-100, default 25) */
+                pageSize?: number;
+                /** @description Only feedback of this type */
+                type?: components["schemas"]["FeedbackType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserFeedbackListResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Feedback is not turned on for this server. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminUserFeedbackController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description It was already deleted, or feedback is not turned on for this server. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
