@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import {
   draftProblems,
   type GraderConfigDraft,
@@ -19,6 +20,8 @@ export interface GraderConfigFormViewProps {
   backLabel: string;
   loading: boolean;
   loadError: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   /** The saved config, when editing. */
   config: GraderConfigResponseDto | null;
   draft: GraderConfigDraft | null;
@@ -29,7 +32,6 @@ export interface GraderConfigFormViewProps {
   /** Leaves the form (asks first when there are unsaved changes). */
   onCancel: () => void;
   saving: boolean;
-  saveErrors: string[];
   isDirty: boolean;
   limits: GraderLimitsDto | null;
   /** Steps using this config, when editing. */
@@ -46,6 +48,7 @@ export function GraderConfigFormView({
   backLabel,
   loading,
   loadError,
+  onRetry,
   config,
   draft,
   onChange,
@@ -54,7 +57,6 @@ export function GraderConfigFormView({
   onSave,
   onCancel,
   saving,
-  saveErrors,
   isDirty,
   limits,
   usageCount,
@@ -82,9 +84,7 @@ export function GraderConfigFormView({
         {loading ? (
           <div className={styles.emptyState}>Loading grader config...</div>
         ) : (
-          <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-            {loadError ?? 'This grader config could not be found.'}
-          </div>
+          <LoadError message={loadError ?? 'This grader config could not be found.'} onRetry={onRetry} />
         )}
       </div>
     );
@@ -135,17 +135,6 @@ export function GraderConfigFormView({
       {!isDefault && mode === 'edit' && usageCount > 1 && (
         <div className={styles.callout} role="note">
           Used by {usageCount} steps. Changes apply to all of them the next time they are graded.
-        </div>
-      )}
-
-      {saveErrors.length > 0 && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          <span className={styles.calloutTitle}>The config wasn&apos;t saved:</span>
-          <ul className={styles.errorList}>
-            {saveErrors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
         </div>
       )}
 

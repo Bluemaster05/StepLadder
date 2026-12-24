@@ -31,7 +31,7 @@ export async function getUserById(id: number): Promise<ApiResponse<UserResponseD
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to load user'),
+        message: getApiErrorMessage(error, 'Could not load user'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -52,7 +52,7 @@ export async function getUserRoleOptions(id: number): Promise<ApiResponse<RoleOp
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to load role options'),
+        message: getApiErrorMessage(error, 'Could not load role options'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -69,7 +69,7 @@ export async function deleteUser(id: number): Promise<ApiResponse<void>> {
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to delete user'),
+        message: getApiErrorMessage(error, 'Could not delete user'),
         code: error.statusCode.toString(),
       },
     };
@@ -89,7 +89,7 @@ export async function searchUsers(query: UsersQuery): Promise<ApiResponse<UserLi
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to load users'),
+        message: getApiErrorMessage(error, 'Could not load users'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -105,7 +105,7 @@ export async function createUser(body: CreateUserDto): Promise<ApiResponse<UserR
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to create user'),
+        message: getApiErrorMessage(error, 'Could not create user'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -127,7 +127,7 @@ export async function updateUserRoles(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to change roles'),
+        message: getApiErrorMessage(error, 'Could not update user roles'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -149,7 +149,7 @@ export async function updateUserName(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to change name'),
+        message: getApiErrorMessage(error, 'Could not update user name'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -171,7 +171,7 @@ export async function updateUserEmail(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to change email'),
+        message: getApiErrorMessage(error, 'Could not update user email'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -193,7 +193,7 @@ export async function updateUserPassword(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to change password'),
+        message: getApiErrorMessage(error, 'Could not update user password'),
         code: error?.statusCode.toString() ?? '0',
       },
     };

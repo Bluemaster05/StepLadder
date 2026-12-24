@@ -38,7 +38,6 @@ export interface LabShellPanelProps {
   /** For the time left. */
   now: number;
   busy: 'start' | 'stage' | 'reset' | 'end' | 'restart' | null;
-  error: string | null;
   /** Whether the shell is on the lab's current settings (SettingsStatus). */
   settingsStatus: ReactNode;
 
@@ -125,11 +124,6 @@ export function LabShellPanel(props: LabShellPanelProps) {
             {sessionEndMessage(session)}
           </p>
         )}
-        {props.error && props.error !== session?.error && (
-          <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-            {props.error}
-          </div>
-        )}
         <div className={styles.shellStartForm}>
           <label className={styles.shellSampleField}>
             <span className={configStyles.label}>Sample</span>
@@ -207,11 +201,6 @@ export function LabShellPanel(props: LabShellPanelProps) {
 
       {props.settingsStatus}
 
-      {props.error && (
-        <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-          {props.error}
-        </div>
-      )}
       {session.error && ready && (
         <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
           {session.error}

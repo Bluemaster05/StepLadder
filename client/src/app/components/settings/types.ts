@@ -27,7 +27,6 @@ export interface NotificationSettingsState {
   preferences: NotificationPreferenceDto[];
   /** The notification being saved right now, so its switch can show it */
   savingType: NotificationType | null;
-  error: string | null;
   onToggle: (type: NotificationType, enabled: boolean) => void;
 }
 

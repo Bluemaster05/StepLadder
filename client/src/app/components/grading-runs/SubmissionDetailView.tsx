@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import type { SubmissionDetailDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
 import { RunStatusPill } from './RunStatusPill';
@@ -24,6 +25,8 @@ export interface SubmissionDetailViewProps {
   submission: SubmissionDetailDto | null;
   loading: boolean;
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   backLinks: { href: string; label: string }[];
   runHref: (runId: number) => string;
   submissionHref: (submissionId: number) => string;
@@ -31,7 +34,6 @@ export interface SubmissionDetailViewProps {
   canRerun: boolean;
   onRerun: () => void;
   isRerunning: boolean;
-  rerunError: string | null;
   submissionFileUrl: string | null;
 }
 
@@ -40,6 +42,7 @@ export function SubmissionDetailView({
   submission,
   loading,
   error,
+  onRetry,
   backLinks,
   runHref,
   submissionHref,
@@ -47,7 +50,6 @@ export function SubmissionDetailView({
   canRerun,
   onRerun,
   isRerunning,
-  rerunError,
   submissionFileUrl,
 }: SubmissionDetailViewProps) {
   const ticking =
@@ -76,9 +78,7 @@ export function SubmissionDetailView({
         {loading ? (
           <div className={styles.loadingState}>Loading submission...</div>
         ) : (
-          <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-            {error ?? 'This submission could not be found.'}
-          </div>
+          <LoadError message={error ?? 'This submission could not be found.'} onRetry={onRetry} />
         )}
       </div>
     );
@@ -146,17 +146,6 @@ export function SubmissionDetailView({
           )}
         </div>
       </div>
-
-      {rerunError && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {rerunError}
-        </div>
-      )}
-      {error && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
 
       <div className={styles.detailLayout}>
         <div className={styles.detailMain}>

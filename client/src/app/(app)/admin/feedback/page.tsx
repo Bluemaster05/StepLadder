@@ -13,6 +13,7 @@ export default function AdminFeedbackPage() {
       counts={page.counts}
       loading={page.loading}
       error={page.error}
+      onRetry={page.onRetry}
       typeFilter={page.typeFilter}
       onTypeFilterChange={page.onTypeFilterChange}
       page={page.page}
@@ -20,7 +21,6 @@ export default function AdminFeedbackPage() {
       pageSize={page.pageSize}
       onPageChange={page.onPageChange}
       deletingId={page.deletingId}
-      deleteError={page.deleteError}
       onDelete={page.onDelete}
     />
   );

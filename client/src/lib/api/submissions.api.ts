@@ -50,7 +50,7 @@ export async function createSubmission(data: CreateSubmissionDto, file?: File): 
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to create submission'),
+        message: getApiErrorMessage(error, 'Could not save submission'),
         code: error.statusCode.toString() ?? '0',
       },
     };
@@ -71,7 +71,7 @@ export async function getSubmissionById(id: number): Promise<ApiResponse<Submiss
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch submission'),
+        message: getApiErrorMessage(error, 'Could not load submission'),
         code: error.statusCode.toString() ?? '0',
       },
     };
@@ -93,7 +93,7 @@ export async function updateSubmission(id: number, data: UpdateSubmissionDto): P
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to update submission'),
+        message: getApiErrorMessage(error, 'Could not update submission'),
         code: error.statusCode.toString() ?? '0',
       },
     };
@@ -115,7 +115,7 @@ export async function checkoffSubmission(submissionId: number, data: CheckoffSte
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to check off submission'),
+        message: getApiErrorMessage(error, 'Could not check off submission'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -136,7 +136,7 @@ export async function deleteSubmission(id: number): Promise<ApiResponse<void>> {
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to delete submission'),
+        message: getApiErrorMessage(error, 'Could not delete submission'),
         code: error.statusCode.toString(),
       },
     };
@@ -157,7 +157,7 @@ export async function getSubmissionGradingStatus(id: number): Promise<ApiRespons
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch grading status'),
+        message: getApiErrorMessage(error, 'Could not load grading status'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -196,7 +196,7 @@ async function fetchGradingStatuses(ids: number[]): Promise<ApiResponse<GradingS
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch grading statuses'),
+        message: getApiErrorMessage(error, 'Could not load grading statuses'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -217,7 +217,7 @@ export async function regradeSubmission(id: number): Promise<ApiResponse<Submiss
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to re-run grading'),
+        message: getApiErrorMessage(error, 'Could not re-run grading'),
         code: error?.statusCode.toString() ?? '0',
       },
     };

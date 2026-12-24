@@ -71,7 +71,7 @@ export async function listGradingRuns(
   query: GradingRunsListQuery
 ): Promise<ApiResponse<GradingRunListResponseDto>> {
   const { data, error } = await client.GET('/api/grading-runs', { params: { query } });
-  if (error || !data) return failure(error, 'Failed to load grading runs');
+  if (error || !data) return failure(error, 'Could not load grading runs');
   return { success: true, data, error: null };
 }
 
@@ -79,7 +79,7 @@ export async function getGradingRunsSummary(
   query: GradingRunsFilterQuery
 ): Promise<ApiResponse<GradingRunsSummaryDto>> {
   const { data, error } = await client.GET('/api/grading-runs/summary', { params: { query } });
-  if (error || !data) return failure(error, 'Failed to load the grading summary');
+  if (error || !data) return failure(error, 'Could not load grading summary');
   return { success: true, data, error: null };
 }
 
@@ -88,7 +88,7 @@ export async function listGradingRunGroups(
   query: GradingRunGroupsQuery
 ): Promise<ApiResponse<GradingRunGroupDto[]>> {
   const { data, error } = await client.GET('/api/grading-runs/groups', { params: { query } });
-  if (error || !data) return failure(error, 'Failed to load grading runs');
+  if (error || !data) return failure(error, 'Could not load grading runs');
   return { success: true, data, error: null };
 }
 
@@ -96,7 +96,7 @@ export async function getGradingHealth(
   query: GradingRunsScopeQuery
 ): Promise<ApiResponse<GradingHealthDto>> {
   const { data, error } = await client.GET('/api/grading-runs/health', { params: { query } });
-  if (error || !data) return failure(error, 'Failed to load grading health');
+  if (error || !data) return failure(error, 'Could not load grading health');
   return { success: true, data, error: null };
 }
 
@@ -104,7 +104,7 @@ export async function getGradingRun(id: number): Promise<ApiResponse<GradingRunD
   const { data, error } = await client.GET('/api/grading-runs/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) return failure(error, 'Failed to load the grading run');
+  if (error || !data) return failure(error, 'Could not load grading run');
   return { success: true, data, error: null };
 }
 
@@ -115,7 +115,7 @@ export async function getSubmissionDetail(
   const { data, error } = await client.GET('/api/grading-runs/submissions/{submissionId}', {
     params: { path: { submissionId } },
   });
-  if (error || !data) return failure(error, 'Failed to load the submission');
+  if (error || !data) return failure(error, 'Could not load submission');
   return { success: true, data, error: null };
 }
 
@@ -124,7 +124,7 @@ export async function rerunLatest(stepId: number): Promise<ApiResponse<RerunLate
   const { data, error } = await client.POST('/api/grading-runs/rerun-latest', {
     body: { stepId },
   });
-  if (error || !data) return failure(error, 'Failed to re-run submissions');
+  if (error || !data) return failure(error, 'Could not re-run submissions');
   return { success: true, data, error: null };
 }
 
@@ -133,7 +133,7 @@ export async function rerunGradingRun(id: number): Promise<ApiResponse<number>> 
   const { data, error } = await client.POST('/api/grading-runs/{id}/rerun', {
     params: { path: { id } },
   });
-  if (error || !data) return failure(error, 'Failed to re-run grading');
+  if (error || !data) return failure(error, 'Could not re-run grading');
   return { success: true, data: data.runId, error: null };
 }
 

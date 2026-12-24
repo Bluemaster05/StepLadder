@@ -19,6 +19,7 @@ import {
   type StepDisplayItem,
 } from './types';
 import styles from './AssignmentPage.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
   onCompleteStep?: (step: StepDisplayItem) => void;
@@ -35,6 +36,8 @@ export function StudentAssignmentView({
   assignment,
   steps,
   loading,
+  loadError,
+  onRetry,
   expandedStepIds,
   onToggleStep,
   submission,
@@ -78,6 +81,8 @@ export function StudentAssignmentView({
         <div className={styles.stepsList}>
           {loading ? (
             <StepsLoadingState />
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
           ) : steps.length === 0 ? (
             <StepsEmptyState />
           ) : (

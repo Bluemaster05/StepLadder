@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import { JobStatusPill } from './JobStatusPill';
@@ -14,6 +15,8 @@ export interface JobsViewProps {
   loading: boolean;
   /** Why loading, or starting a job, failed */
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   /** The job a Run now is being sent for */
   startingKey: string | null;
   onRunNow: (key: string) => void;
@@ -21,7 +24,7 @@ export interface JobsViewProps {
 }
 
 /** Every platform job, for platform admins: when it runs, how its last run went, Run now. */
-export function JobsView({ jobs, loading, error, startingKey, onRunNow, jobHref }: JobsViewProps) {
+export function JobsView({ jobs, loading, error, onRetry, startingKey, onRunNow, jobHref }: JobsViewProps) {
   const now = useNow(true);
   // UI-only: Run now starts real work, so it asks first
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
@@ -35,14 +38,10 @@ export function JobsView({ jobs, loading, error, startingKey, onRunNow, jobHref 
         </div>
       </div>
 
-      {error && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
-
       {loading && jobs.length === 0 ? (
         <div className={styles.loadingState}>Loading jobs...</div>
+      ) : error ? (
+        <LoadError message={error} onRetry={onRetry} />
       ) : jobs.length === 0 ? (
         <div className={styles.emptyState}>No jobs.</div>
       ) : (

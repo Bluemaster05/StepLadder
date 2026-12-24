@@ -71,7 +71,7 @@ export async function createStep(data: CreateStepDto, file?: File): Promise<ApiR
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to create step'),
+        message: getApiErrorMessage(error, 'Could not create step'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -92,7 +92,7 @@ export async function getSteps(assignmentId: number): Promise<ApiResponse<StepLi
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch steps'),
+        message: getApiErrorMessage(error, 'Could not load steps'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -113,7 +113,7 @@ export async function getStepProgress(assignmentId: number): Promise<ApiResponse
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch step progress'),
+        message: getApiErrorMessage(error, 'Could not load step progress'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -134,7 +134,7 @@ export async function getStepById(id: number): Promise<ApiResponse<StepResponseD
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch step'),
+        message: getApiErrorMessage(error, 'Could not load step'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -164,7 +164,7 @@ export async function updateStep(id: number, data: UpdateStepDto, file?: File): 
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to update step'),
+        message: getApiErrorMessage(error, 'Could not update step'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -185,7 +185,7 @@ export async function deleteStep(id: number): Promise<ApiResponse<void>> {
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to delete step'),
+        message: getApiErrorMessage(error, 'Could not delete step'),
         code: error.statusCode.toString(),
       },
     };
@@ -206,7 +206,7 @@ export async function completeStep(id: number): Promise<ApiResponse<{ success: b
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to complete step'),
+        message: getApiErrorMessage(error, 'Could not complete step'),
         code: error?.statusCode?.toString() ?? '0',
       },
     };

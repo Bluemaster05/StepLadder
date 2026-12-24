@@ -26,6 +26,7 @@ import {
   type RunTimeRange,
 } from './types';
 import styles from './grading-runs.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
@@ -43,6 +44,8 @@ export interface GradingRunsViewProps {
   runs: GradingRunListItemDto[];
   loading: boolean;
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
@@ -50,7 +53,6 @@ export interface GradingRunsViewProps {
   runHref: (runId: number) => string;
   onRerunLatest: (stepId: number) => void;
   rerunningStepId: number | null;
-  rerunMessage: string | null;
 }
 
 function HealthStrip({
@@ -108,6 +110,7 @@ export function GradingRunsView({
   runs,
   loading,
   error,
+  onRetry,
   hasMore,
   loadingMore,
   onLoadMore,
@@ -115,7 +118,6 @@ export function GradingRunsView({
   runHref,
   onRerunLatest,
   rerunningStepId,
-  rerunMessage,
 }: GradingRunsViewProps) {
   // UI-only: the search box draft and which step's bulk re-run is awaiting confirmation
   const [studentDraft, setStudentDraft] = useState(filters.student);
@@ -194,12 +196,6 @@ export function GradingRunsView({
       </div>
 
       <HealthStrip health={health} lastUpdatedAt={lastUpdatedAt} nowMs={now} />
-
-      {error && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
 
       <div className={styles.counters}>
         {counters.map((c) => (
@@ -460,16 +456,13 @@ export function GradingRunsView({
                 )}
               </div>
             </div>
-            {rerunMessage && (
-              <p className={styles.notice} role="status">
-                {rerunMessage}
-              </p>
-            )}
           </div>
         )}
 
         {loading && runs.length === 0 ? (
           <div className={styles.loadingState}>Loading grading runs...</div>
+        ) : error ? (
+          <LoadError message={error} onRetry={onRetry} />
         ) : runs.length === 0 ? (
           <div className={styles.emptyState}>
             {isFiltered ? 'No runs match these filters.' : 'No grading runs in this time range yet.'}

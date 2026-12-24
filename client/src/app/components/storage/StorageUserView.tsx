@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
@@ -17,7 +18,8 @@ export interface StorageUserViewProps {
   storage: StorageUserDto | null;
   loading: boolean;
   error: string | null;
-  notice: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   /** "lab:<id>" while a Delete old runs is being sent */
   pendingAction: string | null;
   onPruneLabRuns: (labId: number) => void;
@@ -36,7 +38,7 @@ export function StorageUserView({
   storage,
   loading,
   error,
-  notice,
+  onRetry,
   pendingAction,
   onPruneLabRuns,
   labHref,
@@ -76,20 +78,11 @@ export function StorageUserView({
         </div>
       )}
 
-      {error && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
-      {notice && !error && (
-        <div className={styles.callout} role="status">
-          {notice}
-        </div>
-      )}
-
       {loading && !storage ? (
         <div className={styles.loadingState}>Loading storage...</div>
-      ) : !storage ? null : (
+      ) : !storage ? (
+        error && <LoadError message={error} onRetry={onRetry} />
+      ) : (
         <>
           <div className={styles.counters}>
             <div className={styles.counter}>

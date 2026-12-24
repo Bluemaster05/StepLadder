@@ -16,6 +16,7 @@ import {
 } from "@/app/components/dashboard";
 import { useGreetingName } from "@/lib/hooks/useGreetingName";
 import { useToday } from "@/lib/hooks/useToday";
+import { loadErrorMessage } from "@/lib/api/required";
 
 /** One page of logs; a full page with more after it is shown as "100+". */
 const LOG_COUNT_LIMIT = 100;
@@ -54,14 +55,19 @@ async function loadAdminDashboardData(): Promise<AdminDashboardData> {
       attempt(listGraderConfigs),
     ]);
 
+  // Any one of these can fail on its own and shows as a dash
+  if (!users && !health && !summary && !errors && !jobs) {
+    throw new Error("Nothing on the admin dashboard could be loaded");
+  }
+
   return {
     userCounts: users?.counts ?? null,
     health,
     summary,
     errors: toCappedCount(errors),
     failedRequests: toCappedCount(failedRequests),
-    recentLogs: recentLogs?.items ?? [],
-    jobs: jobs ?? [],
+    recentLogs: recentLogs?.items ?? null,
+    jobs,
     limits,
     settings,
     configCount: configs ? configs.length : null,
@@ -73,6 +79,9 @@ export default function AdminDashboardPage() {
   const today = useToday();
   const [data, setData] = useState<AdminDashboardData>(EMPTY_ADMIN_DASHBOARD);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Changing it loads the page again
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,14 +89,31 @@ export default function AdminDashboardPage() {
       .then((loaded) => {
         if (!cancelled) setData(loaded);
       })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
-  return <AdminDashboardView userName={userName} today={today} loading={loading} {...data} />;
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
+
+  return (
+    <AdminDashboardView
+      userName={userName}
+      today={today}
+      loading={loading}
+      loadError={loadError}
+      onRetry={handleRetry}
+      {...data}
+    />
+  );
 }

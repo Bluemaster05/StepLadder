@@ -35,7 +35,7 @@ export async function getAssignmentAttachments(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to load attachments'),
+        message: getApiErrorMessage(error, 'Could not load attachments'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -85,7 +85,7 @@ export async function addAssignmentLink(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Could not add the link'),
+        message: getApiErrorMessage(error, 'Could not add link'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -106,7 +106,7 @@ export async function deleteAssignmentAttachment(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Could not remove the attachment'),
+        message: getApiErrorMessage(error, 'Could not remove attachment'),
         code: error?.statusCode.toString() ?? String(response.status),
       },
     };

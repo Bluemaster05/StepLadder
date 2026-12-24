@@ -12,6 +12,7 @@ import {
   type AssignmentListRole,
 } from "@/app/components/assignments-list";
 import { useToday } from "@/lib/hooks/useToday";
+import { loadErrorMessage, required } from "@/lib/api/required";
 
 interface AssignmentsData {
   assignments: AssignmentListItem[];
@@ -42,13 +43,13 @@ function courseLabel(course: CourseResponseDto): string {
 }
 
 async function loadAssignments(): Promise<AssignmentsData> {
-  const [allCourses, allAssignments, counts] = await Promise.all([
-    attempt(getCourses),
-    attempt(() => getAssignments()),
+  const [coursesRes, assignmentsRes, counts] = await Promise.all([
+    getCourses(),
+    getAssignments(),
     attempt(() => getGraderQueueCounts()),
   ]);
 
-  const courses = (allCourses ?? []).flatMap((course) => {
+  const courses = required(coursesRes).flatMap((course) => {
     const role = staffRole(course);
     return role ? [{ course, role }] : [];
   });
@@ -61,7 +62,7 @@ async function loadAssignments(): Promise<AssignmentsData> {
     );
   }
 
-  const items: AssignmentListItem[] = (allAssignments ?? []).flatMap((assignment) => {
+  const items: AssignmentListItem[] = required(assignmentsRes).flatMap((assignment) => {
     const entry = courseById.get(assignment.course?.id);
     if (!entry) return [];
     return [
@@ -100,6 +101,9 @@ export default function TeacherAssignmentsPage() {
   const today = useToday();
   const [data, setData] = useState<AssignmentsData>({ assignments: [], courses: [] });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Changing it loads the page again
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,14 +111,22 @@ export default function TeacherAssignmentsPage() {
       .then((loaded) => {
         if (!cancelled) setData(loaded);
       })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
-  return <AssignmentsListView today={today} loading={loading} {...data} />;
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
+
+  return <AssignmentsListView today={today} loading={loading} loadError={loadError} onRetry={handleRetry} {...data} />;
 }

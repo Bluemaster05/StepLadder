@@ -25,16 +25,18 @@ export interface TaAssignmentItem extends BaseAssignmentItem {
   visableToStudents?: boolean;
 }
 
+/** Each is null when it couldn't be loaded. */
 export interface TeacherCourseStats {
-  enrolledStudentsCount: number;
-  taCount: number;
-  needsGradingCount: number;
+  enrolledStudentsCount: number | null;
+  taCount: number | null;
+  needsGradingCount: number | null;
 }
 
+/** Each is null when it couldn't be loaded. */
 export interface TaCourseStats {
-  enrolledStudentsCount: number;
-  taCount: number;
-  needsGradingCount: number;
+  enrolledStudentsCount: number | null;
+  taCount: number | null;
+  needsGradingCount: number | null;
 }
 
 export function formatDueDate(dueDate?: string | null): string {
@@ -155,6 +157,9 @@ export interface AssignmentFormState {
   isSequential: boolean;
   setIsSequential: Dispatch<SetStateAction<boolean>>;
   isLoadingDetails: boolean;
+  /** Why the saved assignment couldn't be loaded. There's no form then: saving it would clear the assignment */
+  loadError: string | null;
+  onRetryLoad: () => void;
   isSubmitting: boolean;
   errorMessage: string | null;
   handleSubmit: (e: SubmitEvent<HTMLFormElement>) => void;

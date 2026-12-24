@@ -30,6 +30,7 @@ import {
   type ServerPerformanceDto,
 } from './types';
 import styles from './admin-performance.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface AdminPerformanceViewProps {
   filters: PerformanceFilters;
@@ -413,12 +414,6 @@ export function AdminPerformanceView({
         </div>
       </div>
 
-      {error && (
-        <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
-
       {server && !server.redisReachable && (
         <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
           Redis is unreachable. Grading, playground runs, and emails are paused until it reconnects.
@@ -485,7 +480,11 @@ export function AdminPerformanceView({
       )}
 
       {!performance ? (
-        loading && <div className={runStyles.loadingState}>Loading...</div>
+        loading ? (
+          <div className={runStyles.loadingState}>Loading...</div>
+        ) : (
+          error && <LoadError message={error} onRetry={onRefresh} />
+        )
       ) : (
         <div className={loading ? styles.stale : undefined} aria-busy={loading}>
           <div className={runStyles.counters}>

@@ -55,7 +55,7 @@ function failure<T>(
 
 export async function getStorageOverview(): Promise<ApiResponse<StorageOverviewDto>> {
   const { data, error } = await client.GET('/api/admin/storage');
-  if (error || !data) return failure(error, 'Failed to load storage');
+  if (error || !data) return failure(error, 'Could not load storage usage');
   return { success: true, data, error: null };
 }
 
@@ -63,19 +63,19 @@ export async function getUserStorage(userId: number): Promise<ApiResponse<Storag
   const { data, error } = await client.GET('/api/admin/storage/users/{userId}', {
     params: { path: { userId } },
   });
-  if (error || !data) return failure(error, "Failed to load this person's storage");
+  if (error || !data) return failure(error, 'Could not load user storage');
   return { success: true, data, error: null };
 }
 
 export async function getMyStorage(): Promise<ApiResponse<StorageUserDto>> {
   const { data, error } = await client.GET('/api/storage/me');
-  if (error || !data) return failure(error, 'Failed to load your storage');
+  if (error || !data) return failure(error, 'Could not load your storage');
   return { success: true, data, error: null };
 }
 
 export async function refreshStorage(): Promise<ApiResponse<null>> {
   const { error, response } = await client.POST('/api/admin/storage/refresh');
-  if (error || !response.ok) return failure(error, 'Failed to start measuring');
+  if (error || !response.ok) return failure(error, 'Could not refresh storage usage');
   return { success: true, data: null, error: null };
 }
 
@@ -83,13 +83,13 @@ export async function removeStorageImage(imageId: string): Promise<ApiResponse<n
   const { error, response } = await client.POST('/api/admin/storage/images/remove', {
     body: { imageId },
   });
-  if (error || !response.ok) return failure(error, 'Failed to remove the image');
+  if (error || !response.ok) return failure(error, 'Could not remove image');
   return { success: true, data: null, error: null };
 }
 
 export async function pruneDanglingImages(): Promise<ApiResponse<null>> {
   const { error, response } = await client.POST('/api/admin/storage/images/prune-dangling');
-  if (error || !response.ok) return failure(error, 'Failed to start the cleanup');
+  if (error || !response.ok) return failure(error, 'Could not clean up unused images');
   return { success: true, data: null, error: null };
 }
 
@@ -97,6 +97,6 @@ export async function pruneLabRuns(labId: number): Promise<ApiResponse<{ deleted
   const { data, error } = await client.POST('/api/storage/labs/{labId}/prune-runs', {
     params: { path: { labId } },
   });
-  if (error || !data) return failure(error, "Failed to delete the lab's old runs");
+  if (error || !data) return failure(error, 'Could not delete old lab runs');
   return { success: true, data, error: null };
 }

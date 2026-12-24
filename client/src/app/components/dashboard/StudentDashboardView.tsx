@@ -19,6 +19,7 @@ import {
 import { ShowMore } from "@/app/components/pager";
 import { useShownCourses } from "./useShownCourses";
 import styles from "./DashboardPanels.module.css";
+import { LoadError } from "@/app/components/load-error";
 
 const UPCOMING_LIMIT = 4;
 const LADDER_LIMIT = 4;
@@ -28,6 +29,9 @@ export interface StudentDashboardViewProps {
   /** Null until the browser's date is known */
   today: Date | null;
   loading: boolean;
+  /** Why what the page is about couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   courses: StudentCourse[];
   assignments: StudentAssignment[];
   feedback: StudentFeedback | null;
@@ -45,6 +49,8 @@ export function StudentDashboardView({
   userName: _userName,
   today,
   loading,
+  loadError,
+  onRetry,
   courses,
   assignments,
   feedback,
@@ -96,6 +102,17 @@ export function StudentDashboardView({
             ];
           })
           .slice(0, LADDER_LIMIT);
+
+  if (loadError) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.mainColumn}>
+          <h1 className={styles.welcomeTitle}>Overview</h1>
+          <LoadError message={loadError} onRetry={onRetry} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.page}>

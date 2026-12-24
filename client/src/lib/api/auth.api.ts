@@ -14,7 +14,7 @@ export async function login(email: string, password: string): Promise<ApiRespons
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Login failed'),
+        message: getApiErrorMessage(error, 'Could not sign in'),
         code: error.statusCode.toString()
       },
     };
@@ -33,7 +33,7 @@ export async function logout(): Promise<ApiResponse<void>> {
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Logout failed'),
+        message: getApiErrorMessage(error, 'Could not sign out'),
         code: error.statusCode.toString()
       },
     };
@@ -52,7 +52,7 @@ export async function getProfile(): Promise<ApiResponse<UserResponse | null>> {
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch profile'),
+        message: getApiErrorMessage(error, 'Could not load your profile'),
         code: error?.statusCode.toString() ?? '0'
       },
     };
@@ -74,7 +74,7 @@ export async function updateProfile(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to change name'),
+        message: getApiErrorMessage(error, 'Could not update your name'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -91,7 +91,7 @@ export async function register(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Registration failed'),
+        message: getApiErrorMessage(error, 'Could not create your account'),
         code: error.statusCode.toString()
       },
     };
@@ -110,7 +110,7 @@ export async function refreshToken(): Promise<ApiResponse<void>> {
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Token refresh failed'),
+        message: getApiErrorMessage(error, 'Could not refresh your session'),
         code: error.statusCode.toString(),
       },
     };
@@ -129,7 +129,7 @@ type MessageResponse = components['schemas']['MessageResponseDto'];
 /** Asks for a new link to verify the signed-in user's email. */
 export async function resendVerificationEmail(): Promise<ApiResponse<MessageResponse>> {
   const { data, error } = await client.POST('/api/auth/verify-email/resend');
-  if (error || !data) return apiFailure(error, 'Could not send a new link');
+  if (error || !data) return apiFailure(error, 'Could not send verification link');
   return { success: true, data, error: null };
 }
 
@@ -143,7 +143,7 @@ export async function verifyEmail(token: string): Promise<ApiResponse<MessageRes
 /** Emails a password reset link, if an account has this email. */
 export async function requestPasswordReset(email: string): Promise<ApiResponse<MessageResponse>> {
   const { data, error } = await client.POST('/api/auth/forgot-password', { body: { email } });
-  if (error || !data) return apiFailure(error, 'Could not send a reset link');
+  if (error || !data) return apiFailure(error, 'Could not send password reset link');
   return { success: true, data, error: null };
 }
 
@@ -174,6 +174,6 @@ export async function requestEmailChange(
 /** Finishes an email change with the token from its link. */
 export async function confirmEmailChange(token: string): Promise<ApiResponse<MessageResponse>> {
   const { data, error } = await client.POST('/api/auth/email-change/confirm', { body: { token } });
-  if (error || !data) return apiFailure(error, 'Could not change your email');
+  if (error || !data) return apiFailure(error, 'Could not confirm your email change');
   return { success: true, data, error: null };
 }

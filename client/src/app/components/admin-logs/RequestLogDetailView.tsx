@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import { RunLogViewer } from '@/app/components/grading-runs/RunLogViewer';
 import { formatDateTime } from '@/app/components/grading-runs/types';
@@ -19,6 +20,8 @@ export interface RequestLogDetailViewProps {
   request: RequestLogDetailDto | null;
   loading: boolean;
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   backHref: string;
   gradingRunHref: (runId: number) => string;
   /** The logs page, showing every log of one request */
@@ -29,6 +32,7 @@ export function RequestLogDetailView({
   request,
   loading,
   error,
+  onRetry,
   backHref,
   gradingRunHref,
   allLogsHref,
@@ -40,9 +44,7 @@ export function RequestLogDetailView({
       </Link>
 
       {error && (
-        <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
-          {error}
-        </div>
+        <LoadError message={error} onRetry={onRetry} />
       )}
       {loading && !request && <div className={runStyles.loadingState}>Loading request...</div>}
 

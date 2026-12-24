@@ -22,6 +22,8 @@ import {
   type PerformanceFilters,
 } from '@/app/components/admin-performance/types';
 import { ADMIN_LOGS_PATH } from './useAdminLogsPage';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { useErrorSnackbar } from './useErrorSnackbar';
 
 const SLOWEST_SHOWN = 10;
 
@@ -103,7 +105,7 @@ export function useAdminPerformancePage() {
         setResult((prev) => ({
           key: loadKey,
           data: prev?.data ?? null,
-          error: 'Could not reach the server. Try again in a moment.',
+          error: SERVER_UNREACHABLE_MESSAGE,
           loadedAt: prev?.loadedAt ?? now,
         }));
       });
@@ -146,11 +148,16 @@ export function useAdminPerformancePage() {
         setLimitsMessage(res.error.message);
       }
     } catch {
-      setLimitsMessage('Could not reach the server. Try again in a moment.');
+      setLimitsMessage(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setSavingLimits(false);
     }
   };
+
+  // Part of the page can fail while the rest loads; without the numbers there's nothing to show
+  const hasData = Boolean(result?.data?.performance);
+  const loadError = result?.error ?? null;
+  useErrorSnackbar('performance-load', hasData ? loadError : null);
 
   const requestHref = useCallback((id: number) => `${ADMIN_LOGS_PATH}/requests/${id}`, []);
 
@@ -162,7 +169,7 @@ export function useAdminPerformancePage() {
     server: result?.data?.server ?? null,
     slowest: result?.data?.slowest ?? [],
     loading: result?.key !== loadKey,
-    error: result?.error ?? null,
+    error: hasData ? null : loadError,
     loadedAt: result?.loadedAt ?? null,
     onRefresh,
     requestHref,

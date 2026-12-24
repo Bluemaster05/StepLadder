@@ -10,7 +10,7 @@ import {
   type PlatformJobDto,
   type UpdatePlatformJobDto,
 } from '@/lib/api/admin-jobs.api';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   browserTimezone,
   CRON_PRESETS,
@@ -18,6 +18,10 @@ import {
   type JobRelatedLink,
 } from '@/app/components/jobs/types';
 import { ADMIN_JOBS_PATH, IDLE_POLL_MS, RUNNING_POLL_MS } from './useAdminJobsPage';
+import { actionErrors } from '@/lib/notifications';
+import { useErrorSnackbar } from './useErrorSnackbar';
+
+const actionError = actionErrors('job');
 
 const PAGE_SIZE = 20;
 
@@ -39,8 +43,7 @@ interface RunsPage {
 /** One platform job: its schedule, Run now, and its runs a page at a time. */
 export function useAdminJobDetail(key: string) {
   const [job, setJob] = useState<{ key: string; job: PlatformJobDto | null } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; canRetry: boolean } | null>(null);
   const [page, setPage] = useState(1);
   const [runsPage, setRunsPage] = useState<RunsPage | null>(null);
   const [starting, setStarting] = useState(false);
@@ -67,12 +70,12 @@ export function useAdminJobDetail(key: string) {
         // A failed refresh keeps showing the job; only a missing job or a failed first load clears it
         const notFound = res.error.code === '404';
         setJob((prev) => (notFound || prev?.key !== key ? { key, job: null } : prev));
-        setError(res.error.message);
+        setError({ message: res.error.message, canRetry: isTemporaryFailure(res.error.code) });
       })
       .catch(() => {
         if (cancelled) return;
         setJob((prev) => (prev?.key === key ? prev : { key, job: null }));
-        setError(SERVER_UNREACHABLE_MESSAGE);
+        setError({ message: SERVER_UNREACHABLE_MESSAGE, canRetry: true });
       });
     return () => {
       cancelled = true;
@@ -106,14 +109,15 @@ export function useAdminJobDetail(key: string) {
   }, [running, reloadToken]);
 
   const onRunNow = useCallback(async () => {
+    actionError.clear();
     setStarting(true);
     try {
       const res = await runJobNow(key);
-      setActionError(res.success ? null : res.error.message);
+      if (!res.success) actionError.show(res.error.message);
       // The new run is on the first page
       if (res.success) setPage(1);
     } catch {
-      setActionError(SERVER_UNREACHABLE_MESSAGE);
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setStarting(false);
       setReloadToken((t) => t + 1);
@@ -122,18 +126,18 @@ export function useAdminJobDetail(key: string) {
 
   const save = useCallback(
     async (body: UpdatePlatformJobDto): Promise<boolean> => {
+      actionError.clear();
       setSaving(true);
       try {
         const res = await updateJob(key, body);
         if (res.success) {
           setJob({ key, job: res.data });
-          setActionError(null);
           return true;
         }
-        setActionError(res.error.message);
+        actionError.show(res.error.message);
         return false;
       } catch {
-        setActionError(SERVER_UNREACHABLE_MESSAGE);
+        actionError.show(SERVER_UNREACHABLE_MESSAGE);
         return false;
       } finally {
         setSaving(false);
@@ -144,7 +148,6 @@ export function useAdminJobDetail(key: string) {
 
   // Starts from the job's cron schedule, or a common one in the admin's own timezone
   const onEditCron = useCallback(() => {
-    setActionError(null);
     setCronDraft({
       cron: currentJob?.cron ?? CRON_PRESETS[0].cron,
       timezone: currentJob?.timezone ?? browserTimezone(),
@@ -158,12 +161,20 @@ export function useAdminJobDetail(key: string) {
     }
   }, [cronDraft, save]);
 
+  const onRetry = useCallback(() => {
+    setJob(null);
+    setError(null);
+    setReloadToken((t) => t + 1);
+  }, []);
+
+  useErrorSnackbar('job-refresh', currentJob ? (error?.message ?? null) : null);
+
   const runsCurrent = runsPage?.key === runsKey;
   return {
     job: currentJob,
     loading: job?.key !== key,
-    error,
-    actionError,
+    error: currentJob ? null : (error?.message ?? null),
+    onRetry: error?.canRetry ? onRetry : undefined,
     runs: runsCurrent ? runsPage.runs : [],
     runsLoading: !runsCurrent,
     page,
@@ -183,10 +194,7 @@ export function useAdminJobDetail(key: string) {
     onEditCron,
     onCronDraftChange: setCronDraft,
     onSaveCron,
-    onCancelCron: () => {
-      setCronDraft(null);
-      setActionError(null);
-    },
+    onCancelCron: () => setCronDraft(null),
     relatedLink: RELATED_LINKS[key] ?? null,
     backHref: ADMIN_JOBS_PATH,
   };

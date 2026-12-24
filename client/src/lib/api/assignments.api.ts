@@ -46,7 +46,7 @@ export async function createAssignment(data: CreateAssignmentDto): Promise<ApiRe
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to create assignment'),
+        message: getApiErrorMessage(error, 'Could not create assignment'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -67,7 +67,7 @@ export async function getAssignments(courseId?: number): Promise<ApiResponse<Ass
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch assignments'),
+        message: getApiErrorMessage(error, 'Could not load assignments'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -88,7 +88,7 @@ export async function getAssignmentById(id: number): Promise<ApiResponse<Assignm
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch assignment'),
+        message: getApiErrorMessage(error, 'Could not load assignment'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -110,7 +110,7 @@ export async function updateAssignment(id: number, data: UpdateAssignmentDto): P
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to update assignment'),
+        message: getApiErrorMessage(error, 'Could not update assignment'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -131,7 +131,7 @@ export async function deleteAssignment(id: number): Promise<ApiResponse<void>> {
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to delete assignment'),
+        message: getApiErrorMessage(error, 'Could not delete assignment'),
         code: error.statusCode.toString(),
       },
     };
@@ -148,7 +148,7 @@ export async function getMyProgress(courseId?: number): Promise<ApiResponse<MyPr
   const { data, error } = await client.GET('/api/assignments/progress', {
     params: { query: courseId ? { courseId } : {} },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load your progress');
+  if (error || !data) return apiFailure(error, 'Could not load your progress');
   return { success: true, data, error: null };
 }
 
@@ -160,7 +160,7 @@ export async function getStudentCourseProgress(
   const { data, error } = await client.GET('/api/assignments/students/{studentId}/progress', {
     params: { path: { studentId }, query: { courseId } },
   });
-  if (error || !data) return apiFailure(error, "Failed to load the student's progress");
+  if (error || !data) return apiFailure(error, 'Could not load student progress');
   return { success: true, data, error: null };
 }
 
@@ -175,7 +175,7 @@ export async function getAssignmentStudentBreakdown(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch assignment student breakdown'),
+        message: getApiErrorMessage(error, 'Could not load student progress'),
         code: error?.statusCode?.toString() ?? '0',
       },
     };
@@ -202,7 +202,7 @@ export async function getStudentAssignmentSteps(
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch student assignment steps'),
+        message: getApiErrorMessage(error, 'Could not load student steps'),
         code: error?.statusCode?.toString() ?? '0',
       },
     };

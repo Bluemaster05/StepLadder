@@ -20,6 +20,7 @@ import {
 import assignmentStyles from "@/app/components/assignment/AssignmentPage.module.css";
 import panelStyles from "@/app/components/dashboard/DashboardPanels.module.css";
 import styles from "./AssignmentsList.module.css";
+import { LoadError } from "@/app/components/load-error";
 
 const STATUS_FILTERS: { value: AssignmentStatusFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -34,6 +35,9 @@ export interface AssignmentsListViewProps {
   /** Null until the browser's date is known */
   today: Date | null;
   loading: boolean;
+  /** Why what the page is about couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   assignments: AssignmentListItem[];
   courses: AssignmentListCourse[];
 }
@@ -43,7 +47,14 @@ function plural(count: number, noun: string): string {
 }
 
 /** Every assignment across the courses this teacher teaches or TAs, in one list. */
-export function AssignmentsListView({ today, loading, assignments, courses }: AssignmentsListViewProps) {
+export function AssignmentsListView({
+  today,
+  loading,
+  loadError,
+  onRetry,
+  assignments,
+  courses,
+}: AssignmentsListViewProps) {
   const [search, setSearch] = useState("");
   const [courseFilter, setCourseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<AssignmentStatusFilter>("all");
@@ -82,7 +93,7 @@ export function AssignmentsListView({ today, loading, assignments, courses }: As
           courseTitle=""
           title="Assignments"
           meta={
-            loading
+            loading || loadError
               ? undefined
               : `${plural(assignments.length, "assignment")} across ${plural(courses.length, "course")}`
           }
@@ -167,6 +178,8 @@ export function AssignmentsListView({ today, loading, assignments, courses }: As
         <div className={assignmentStyles.stepsList} ref={listRef}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading assignments…</div>
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
           ) : assignments.length === 0 ? (
             <div className={assignmentStyles.notice}>No assignments in your courses yet.</div>
           ) : visible.length === 0 ? (
@@ -210,7 +223,7 @@ export function AssignmentsListView({ today, loading, assignments, courses }: As
           <div className={assignmentStyles.panelHead}>
             <h2 className={assignmentStyles.panelTitle}>Courses</h2>
           </div>
-          {courses.length === 0 && (
+          {courses.length === 0 && !loadError && (
             <p className={assignmentStyles.panelNote}>{loading ? "Loading…" : "No courses yet."}</p>
           )}
           {courses.map((course) => (

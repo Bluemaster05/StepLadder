@@ -17,6 +17,7 @@ import {
   type BaseAssignmentViewProps,
 } from './types';
 import styles from './AssignmentPage.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface TaAssignmentViewProps extends BaseAssignmentViewProps {
   overview: AssignmentOverview;
@@ -34,6 +35,8 @@ export function TaAssignmentView({
   assignment,
   steps,
   loading,
+  loadError,
+  onRetry,
   expandedStepIds,
   onToggleStep,
   submission,
@@ -73,6 +76,8 @@ export function TaAssignmentView({
         <div className={styles.stepsList}>
           {loading ? (
             <StepsLoadingState />
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
           ) : steps.length === 0 ? (
             <StepsEmptyState />
           ) : (

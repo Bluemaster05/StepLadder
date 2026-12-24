@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import type { AssignmentFormState } from './types';
 import styles from './CreateAssignmentModal.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface CreateAssignmentModalProps {
   isOpen: boolean;
@@ -22,6 +23,8 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
     isSequential,
     setIsSequential,
     isLoadingDetails,
+    loadError,
+    onRetryLoad,
     isSubmitting,
     errorMessage,
     handleSubmit,
@@ -143,6 +146,8 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
           <div className={styles.loadingContainer}>
             Loading assignment details...
           </div>
+        ) : loadError ? (
+          <LoadError bare message={loadError} onRetry={onRetryLoad} />
         ) : (
           <form onSubmit={handleSubmit} className={styles.form}>
             {/* Header row: Assignment Name with underline */}

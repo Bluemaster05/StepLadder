@@ -152,11 +152,6 @@ export function MailServerPanel({ settings, form }: MailServerPanelProps) {
           >
             {form.saving ? 'Saving...' : 'Save'}
           </button>
-          {form.savedMessage && (
-            <span className={styles.success} role="status">
-              {form.savedMessage}
-            </span>
-          )}
           {form.saveError && (
             <span className={styles.failure} role="alert">
               {form.saveError}

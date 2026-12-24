@@ -10,6 +10,9 @@ import {
   type AssignmentAttachmentResponseDto,
 } from '@/lib/api/assignment-attachments.api';
 import type { AttachmentItem, AttachmentsState } from '@/app/components/assignment/types';
+import { actionErrors } from '@/lib/notifications';
+
+const actionError = actionErrors('attachments');
 
 /** Where an attachment lives: the whole assignment (null) or one step. */
 type Place = number | null;
@@ -32,30 +35,24 @@ function toItem(assignmentId: number, a: AssignmentAttachmentResponseDto): Attac
 export function useAssignmentAttachments(assignmentId: number) {
   const [items, setItems] = useState<AttachmentItem[]>([]);
   const [loading, setLoading] = useState(true);
-  // Errors, uploads and link adds show where they happened
-  const [errors, setErrors] = useState<Record<string, string | null>>({});
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Uploads and link adds show where they happened
   const [uploading, setUploading] = useState<{ name: string; place: string }[]>([]);
   const [addingLinkAt, setAddingLinkAt] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<number | null>(null);
-
-  const setError = useCallback(
-    (stepId: Place, message: string | null) =>
-      setErrors((prev) => ({ ...prev, [placeKey(stepId)]: message })),
-    []
-  );
 
   // `loading` is only true until the first load; reloads after a change keep the list showing
   const applyList = useCallback(
     (res: Awaited<ReturnType<typeof getAssignmentAttachments>>) => {
       if (res.success) {
         setItems(res.data.map((a) => toItem(assignmentId, a)));
-        setError(null, null);
+        setLoadError(null);
       } else {
-        setError(null, res.error.message);
+        setLoadError(res.error.message);
       }
       setLoading(false);
     },
-    [assignmentId, setError]
+    [assignmentId]
   );
 
   const load = useCallback(
@@ -78,7 +75,7 @@ export function useAssignmentAttachments(assignmentId: number) {
     async (files: File[], stepId: Place = null) => {
       if (files.length === 0) return;
       const place = placeKey(stepId);
-      setError(stepId, null);
+      actionError.clear();
       setUploading((prev) => [...prev, ...files.map((f) => ({ name: f.name, place }))]);
       const failures: string[] = [];
       for (const file of files) {
@@ -87,41 +84,45 @@ export function useAssignmentAttachments(assignmentId: number) {
         setUploading((prev) => prev.filter((u) => !(u.name === file.name && u.place === place)));
       }
       await load();
-      if (failures.length > 0) setError(stepId, failures.join(' '));
+      if (failures.length > 0) {
+        actionError.show(failures.length === 1 ? 'Could not upload file.' : `Could not upload ${failures.length} files.`, {
+          details: failures,
+        });
+      }
     },
-    [assignmentId, load, setError]
+    [assignmentId, load]
   );
 
   /** Adds a web link. Resolves to whether it was added, so a form can clear itself. */
   const addLink = useCallback(
     async (link: { url: string; title?: string }, stepId: Place = null): Promise<boolean> => {
-      setError(stepId, null);
+      actionError.clear();
       setAddingLinkAt(placeKey(stepId));
       const res = await addAssignmentLink(assignmentId, link, stepId);
       setAddingLinkAt(null);
       if (!res.success) {
-        setError(stepId, res.error.message);
+        actionError.show(res.error.message);
         return false;
       }
       setItems((prev) => [...prev, toItem(assignmentId, res.data)]);
       return true;
     },
-    [assignmentId, setError]
+    [assignmentId]
   );
 
   const remove = useCallback(
     async (attachment: AttachmentItem) => {
-      setError(attachment.stepId, null);
+      actionError.clear();
       setRemovingId(attachment.id);
       const res = await deleteAssignmentAttachment(assignmentId, attachment.id);
       if (res.success) {
         setItems((prev) => prev.filter((a) => a.id !== attachment.id));
       } else {
-        setError(attachment.stepId, res.error.message);
+        actionError.show(res.error.message);
       }
       setRemovingId(null);
     },
-    [assignmentId, setError]
+    [assignmentId]
   );
 
   /** The attachments of the assignment itself (null) or of one step. */
@@ -131,13 +132,14 @@ export function useAssignmentAttachments(assignmentId: number) {
       return {
         items: items.filter((item) => item.stepId === stepId),
         loading,
-        error: errors[place] ?? null,
+        // The list loads as one, so its failure shows once, with the assignment's own
+        error: stepId === null ? loadError : null,
         uploadingNames: uploading.filter((u) => u.place === place).map((u) => u.name),
         removingId,
         isAddingLink: addingLinkAt === place,
       };
     },
-    [items, loading, errors, uploading, removingId, addingLinkAt]
+    [items, loading, loadError, uploading, removingId, addingLinkAt]
   );
 
   return { state: forPlace(null), forPlace, upload, addLink, remove };

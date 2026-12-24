@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { getAssignmentById } from '@/lib/api/assignments.api';
 import { getCourseById } from '@/lib/api/courses.api';
+import { isRefused } from '@/lib/api/errorMessage';
 
 export type CourseSection = 'teacher' | 'ta' | 'student';
 
@@ -18,11 +19,6 @@ const SECTION_BY_ROLE: Record<string, CourseSection> = {
 /** The id in a route segment, or null when it isn't one (e.g. /courses/abc). */
 export function routeId(segment: string | string[] | undefined): number | null {
   return typeof segment === 'string' && /^[1-9]\d{0,8}$/.test(segment) ? Number(segment) : null;
-}
-
-/** The API answered that this isn't here for the user, rather than failing to answer. */
-function isRefused(code: string): boolean {
-  return ['400', '403', '404'].includes(code);
 }
 
 /**

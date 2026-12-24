@@ -13,7 +13,7 @@ export default function AdminJobPage() {
       job={detail.job}
       loading={detail.loading}
       error={detail.error}
-      actionError={detail.actionError}
+      onRetry={detail.onRetry}
       runs={detail.runs}
       runsLoading={detail.runsLoading}
       page={detail.page}

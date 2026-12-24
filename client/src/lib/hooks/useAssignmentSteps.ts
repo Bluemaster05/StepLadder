@@ -8,24 +8,33 @@ import {
   stepProgressFields,
   type StepDisplayItem,
 } from '@/app/components/assignment/types';
+import { isTemporaryFailure } from '@/lib/api/errorMessage';
+import { loadErrorMessage } from '@/lib/api/required';
+import { useErrorSnackbar } from './useErrorSnackbar';
 
 interface LoadedAssignmentSteps {
   /** Null when it couldn't be read, which leaves what is on screen as it was */
   assignment: AssignmentResponseDto | null;
   steps: StepDisplayItem[] | null;
+  /** Why the steps couldn't be read */
+  error: string | null;
 }
 
 async function loadAssignmentSteps(assignmentId: number): Promise<LoadedAssignmentSteps> {
   const [assignRes, stepsRes, progressRes] = await Promise.all([
     getAssignmentById(assignmentId),
     getSteps(assignmentId),
-    getStepProgress(assignmentId).catch(() => ({ success: false, data: null })),
+    getStepProgress(assignmentId).catch(() => null),
   ]);
 
   const assignment = assignRes.success && assignRes.data ? assignRes.data : null;
-  const progData: StepProgressInfoDto | null =
-    progressRes.success && progressRes.data ? progressRes.data : null;
-  if (!stepsRes.success || !stepsRes.data) return { assignment, steps: null };
+  const progData: StepProgressInfoDto | null = progressRes?.success ? progressRes.data : null;
+  if (!stepsRes.success) return { assignment, steps: null, error: stepsRes.error.message };
+  if (!assignRes.success) return { assignment, steps: null, error: assignRes.error.message };
+  // Refused progress just isn't shown, but after an outage finished steps would look undone
+  if (progressRes && !progressRes.success && isTemporaryFailure(progressRes.error.code)) {
+    return { assignment, steps: null, error: progressRes.error.message };
+  }
 
   const isSequential = assignRes.data?.stepProgressionMode === 'SEQUENTIAL';
   const sorted = [...stepsRes.data].sort((a, b) => a.order - b.order);
@@ -39,7 +48,7 @@ async function loadAssignmentSteps(assignmentId: number): Promise<LoadedAssignme
       ...stepProgressFields(progEntry),
     };
   });
-  return { assignment, steps };
+  return { assignment, steps, error: null };
 }
 
 /**
@@ -50,6 +59,7 @@ export function useAssignmentSteps(assignmentId: number) {
   const [assignment, setAssignment] = useState<AssignmentResponseDto | null>(null);
   const [steps, setSteps] = useState<StepDisplayItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   // Expanded steps tracking
   const [expandedStepIds, setExpandedStepIds] = useState<Set<number>>(new Set());
@@ -59,6 +69,7 @@ export function useAssignmentSteps(assignmentId: number) {
 
   const applyLoaded = useCallback((loaded: LoadedAssignmentSteps) => {
     if (loaded.assignment) setAssignment(loaded.assignment);
+    setError(loaded.error);
     if (!loaded.steps) return;
     setSteps(loaded.steps);
 
@@ -78,7 +89,7 @@ export function useAssignmentSteps(assignmentId: number) {
         if (isLatest()) applyLoaded(loaded);
       })
       .catch((err: unknown) => {
-        if (isLatest()) console.error('Failed to load assignment steps:', err);
+        if (isLatest()) setError(loadErrorMessage(err));
       })
       .finally(() => {
         if (isLatest()) setLoading(false);
@@ -136,12 +147,17 @@ export function useAssignmentSteps(assignmentId: number) {
     }
   }, [steps]);
 
+  // A failed reload keeps the steps from before on screen
+  const hasSteps = steps.length > 0;
+  useErrorSnackbar('assignment-steps', hasSteps ? error : null);
+
   return {
     assignment,
     setAssignment,
     steps,
     setSteps,
     loading,
+    loadError: hasSteps ? null : error,
     expandedStepIds,
     toggleStep,
     expandStep,

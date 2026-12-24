@@ -11,6 +11,7 @@ export default function AdminJobsPage() {
       jobs={page.jobs}
       loading={page.loading}
       error={page.error}
+      onRetry={page.onRetry}
       startingKey={page.startingKey}
       onRunNow={page.onRunNow}
       jobHref={page.jobHref}

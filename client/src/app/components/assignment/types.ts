@@ -137,6 +137,9 @@ export interface BaseAssignmentViewProps {
   assignment: AssignmentResponseDto | null;
   steps: StepDisplayItem[];
   loading: boolean;
+  /** Why the steps couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   expandedStepIds: Set<number>;
   onToggleStep: (step: StepDisplayItem) => void;
   submission: StepSubmissionState;

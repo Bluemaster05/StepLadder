@@ -15,6 +15,7 @@ import { LogLevelPill } from "@/app/components/admin-logs/LogPills";
 import { LOG_SOURCE_LABELS, REQUEST_LOG_MODE_LABELS } from "@/app/components/admin-logs/types";
 import styles from "./DashboardPanels.module.css";
 import adminStyles from "./AdminDashboard.module.css";
+import { LoadError } from "@/app/components/load-error";
 
 const RUNS_HREF = "/teacher/grading-runs";
 const LOGS_HREF = "/teacher/logs";
@@ -37,8 +38,9 @@ export interface AdminDashboardData {
   errors: CappedCount | null;
   /** Requests that failed with a 5xx in the last 24 hours */
   failedRequests: CappedCount | null;
-  recentLogs: AppLogListItemDto[];
-  jobs: PlatformJobDto[];
+  /** Null when they couldn't be loaded */
+  recentLogs: AppLogListItemDto[] | null;
+  jobs: PlatformJobDto[] | null;
   limits: GraderLimitsDto | null;
   settings: LoggingSettingsDto | null;
   configCount: number | null;
@@ -62,6 +64,9 @@ export interface AdminDashboardViewProps extends AdminDashboardData {
   /** Null until the browser's date is known */
   today: Date | null;
   loading: boolean;
+  /** Why what the page is about couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
 }
 
 function plural(count: number, noun: string): string {
@@ -102,6 +107,8 @@ export function AdminDashboardView({
   userName: _userName,
   today,
   loading,
+  loadError,
+  onRetry,
   userCounts,
   health,
   summary,
@@ -129,6 +136,17 @@ export function AdminDashboardView({
         { key: "queued", label: "Queued", value: counts.queued, className: adminStyles.segQueued },
       ]
     : [];
+
+  if (loadError) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.mainColumn}>
+          <h1 className={styles.welcomeTitle}>Platform overview</h1>
+          <LoadError message={loadError} onRetry={onRetry} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.page}>
@@ -324,8 +342,8 @@ export function AdminDashboardView({
               View logs →
             </Link>
           </div>
-          {recentLogs.length === 0 ? (
-            <p className={styles.emptyCard}>{loading ? "Loading logs…" : "Nothing logged recently"}</p>
+          {!recentLogs || recentLogs.length === 0 ? (
+            <p className={styles.emptyCard}>{loading ? "Loading logs…" : recentLogs ? "Nothing logged recently" : "Logs could not be loaded"}</p>
           ) : (
             <div className={styles.table}>
               {recentLogs.map((log) => (
@@ -355,8 +373,12 @@ export function AdminDashboardView({
           <div className={styles.cardHead}>
             <h2 className={styles.railTitle}>Jobs</h2>
           </div>
-          {jobs.length === 0 && <p className={styles.railMeta}>{loading ? "Loading jobs…" : "No jobs"}</p>}
-          {jobs.map((job) => (
+          {!jobs?.length && (
+            <p className={styles.railMeta}>
+              {loading ? "Loading jobs…" : jobs ? "No jobs" : "Jobs could not be loaded"}
+            </p>
+          )}
+          {jobs?.map((job) => (
             <Link key={job.key} href={`${JOBS_HREF}/${job.key}`} className={styles.configRow}>
               <span className={styles.rowMain}>
                 <span className={adminStyles.railRowTitle}>{job.name}</span>

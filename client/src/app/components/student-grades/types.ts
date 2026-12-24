@@ -36,7 +36,8 @@ export interface StudentGradesViewProps {
   assignments: StudentAssignmentGradeItem[];
   loading: boolean;
   /** The student isn't in the course, or their grades couldn't be read */
-  loadFailed: boolean;
+  loadError: string | null;
+  onRetry: () => void;
   expandedAssignmentIds: Set<number>;
   expandedStepIds: Set<string>;
   onToggleAssignment: (assignmentId: number) => void;

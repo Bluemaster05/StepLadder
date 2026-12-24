@@ -30,8 +30,15 @@ This is a full-stack web application that allows students to submit and view ass
   - **Seeders**: Use MikroORM seeders (`yarn db:seed` / `yarn db:seed:fresh` / `mikro-orm seeder:run`) located in `src/seeders/` for populating and seeding reference/initial data.
   - **Seed profiles**: `SEED_PROFILE=small|medium|large` (default `medium`) picks how much data is seeded. [docs/SeedData.md](docs/SeedData.md) lists the accounts and cases. After changing a grader or submission in `server/seed-data/`, run `yarn seed:record` (needs Docker) and commit `seed-data/recorded/`.
 
+# Error Handling Rules
+The full guide is section 7 of [docs/FrontendArchitecture.md](docs/FrontendArchitecture.md).
+- **A failed load** shows `LoadError` with a retry, never the empty state.
+- **A failed action** shows a snackbar that stays until dismissed (`actionErrors` in `client/src/lib/notifications.ts`), not a card in the page or `window.alert`.
+- **A failed refresh** of data already on screen keeps the data and uses `useErrorSnackbar`.
+- **Form problems** stay next to the field or submit button.
+
 # Lists, Pagination and Select Box Rules
-Before you add or change an endpoint that returns a list, a view that renders one, or a select box, decide **how many rows it could have in a few years** (a class of 200, a teacher with 5 years of courses, thousands of submissions) and handle it. Test data is small, so an unpaged list always looks fine at first. The full guide is section 5 of [docs/FrontendArchitecture.md](docs/FrontendArchitecture.md).
+Before you add or change an endpoint that returns a list, a view that renders one, or a select box, decide **how many rows it could have in a few years** (a class of 200, a teacher with 5 years of courses, thousands of submissions) and handle it. Test data is small, so an unpaged list always looks fine at first. The full guide is section 6 of [docs/FrontendArchitecture.md](docs/FrontendArchitecture.md).
 - **Grows without limit** (submissions, runs, logs, users, anything platform-wide): page, filter, sort and search it **on the server**. Never return every row and filter in the browser. Use `PageQueryDto` / `pageOf` (`server/src/common/dto/page.dto.ts`) for page numbers, or a cursor with "Load more" for a feed (see `server/src/grader-queue/`).
 - **Has a natural limit but can be long** (a course roster, a teacher's assignments): load it once and page it in the view with `usePagedList` and `Pager` from `client/src/app/components/pager/`. Add a search box when people look for one row.
 - **Usually short** (course cards, usages): show the first few with a "Show all" button (`ShowMore`).

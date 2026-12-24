@@ -17,6 +17,7 @@ import {
 import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
 import panelStyles from '@/app/components/dashboard/DashboardPanels.module.css';
 import styles from './ProgressOverview.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 const STUDENTS_PAGE_SIZE = 25;
 
@@ -34,6 +35,9 @@ export interface GradeOverviewViewProps {
   totalPossiblePoints: number;
   students: StudentOverviewItem[];
   loading: boolean;
+  /** Why what the page is about couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   expandedStudentIds: Set<number>;
   expandedStepIds: Set<string>;
   onToggleStudent: (studentId: number) => void;
@@ -56,6 +60,8 @@ export function GradeOverviewView({
   totalPossiblePoints,
   students,
   loading,
+  loadError,
+  onRetry,
   expandedStudentIds,
   expandedStepIds,
   onToggleStudent,
@@ -123,7 +129,7 @@ export function GradeOverviewView({
               <div className={panelStyles.statTop}>
                 <span>{stat.label}</span>
               </div>
-              <p className={panelStyles.statValue}>{loading ? '—' : stat.value}</p>
+              <p className={panelStyles.statValue}>{loading || loadError ? '—' : stat.value}</p>
               <p className={panelStyles.statSub}>{stat.sub}</p>
             </div>
           ))}
@@ -160,6 +166,8 @@ export function GradeOverviewView({
         <div className={assignmentStyles.stepsList} ref={listRef}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading student progress overview...</div>
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
           ) : students.length === 0 ? (
             <div className={assignmentStyles.notice}>No students enrolled in this course.</div>
           ) : visibleStudents.length === 0 ? (

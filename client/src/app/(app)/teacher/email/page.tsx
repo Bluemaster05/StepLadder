@@ -11,6 +11,7 @@ export default function AdminEmailPage() {
     <AdminEmailView
       loading={page.loading}
       loadError={page.loadError}
+      onRetry={page.onRetry}
       settings={page.settings}
       form={page.form}
       test={page.test}

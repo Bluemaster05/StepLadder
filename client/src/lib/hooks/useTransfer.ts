@@ -17,15 +17,25 @@ import {
   type ImportOutcome,
   type TransferGroupKey,
 } from '@/app/components/transfer/types';
+import { dismissNotification, notifyError } from '@/lib/notifications';
+import { UNCHECKED } from './useApiFileLinks';
 
 const NOTHING: TransferSelection = { courseIds: [], labIds: [], configIds: [] };
 const BYTES_PER_MB = 1024 * 1024;
+const EXPORT_FAILED_KEY = 'transfer-export';
+const IMPORT_FAILED_KEY = 'transfer-import';
+
+function notifyImportFailed(reasons: string[]): void {
+  notifyError('Import failed. Nothing was added.', { key: IMPORT_FAILED_KEY, details: reasons });
+}
 
 /** Has the browser download a file the API sends as an attachment, without leaving the page. */
 function startDownload(url: string) {
   const link = document.createElement('a');
   link.href = url;
   link.download = '';
+  // The summary was already checked, and a check would build the whole export twice
+  link.dataset[UNCHECKED] = 'true';
   document.body.append(link);
   link.click();
   link.remove();
@@ -35,12 +45,12 @@ function startDownload(url: string) {
 export function useTransfer() {
   const [options, setOptions] = useState<TransferOptionsDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Changing it loads the options again
+  const [reloadKey, setReloadKey] = useState(0);
   const [selection, setSelection] = useState<TransferSelection>(NOTHING);
   const [exporting, setExporting] = useState(false);
-  const [exportErrors, setExportErrors] = useState<string[]>([]);
   const [exportNotice, setExportNotice] = useState<ExportNotice | null>(null);
   const [importingName, setImportingName] = useState<string | null>(null);
-  const [importErrors, setImportErrors] = useState<string[]>([]);
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
 
   useEffect(() => {
@@ -53,6 +63,11 @@ export function useTransfer() {
     return () => {
       cancelled = true;
     };
+  }, [reloadKey]);
+
+  const onRetry = useCallback(() => {
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
   }, []);
 
   const groups = useMemo(() => (options ? toTransferGroups(options) : []), [options]);
@@ -73,13 +88,13 @@ export function useTransfer() {
 
   const onExport = async () => {
     setExporting(true);
-    setExportErrors([]);
+    dismissNotification(EXPORT_FAILED_KEY);
     setExportNotice(null);
     // Checked first: a problem shows here, where the download itself could only fail
     const res = await getExportSummary(selection);
     setExporting(false);
     if (!res.success) {
-      setExportErrors(res.error.message.split('\n'));
+      notifyError('Export failed.', { key: EXPORT_FAILED_KEY, details: res.error.message.split('\n') });
       return;
     }
     startDownload(exportUrl(selection));
@@ -87,10 +102,10 @@ export function useTransfer() {
   };
 
   const onImport = async (file: File) => {
-    setImportErrors([]);
+    dismissNotification(IMPORT_FAILED_KEY);
     setImportOutcome(null);
     if (options && file.size > options.maxImportMb * BYTES_PER_MB) {
-      setImportErrors([
+      notifyImportFailed([
         `${file.name} exceeds this server's ${options.maxImportMb} MB import limit. Export fewer items at a time and try again.`,
       ]);
       return;
@@ -99,7 +114,7 @@ export function useTransfer() {
     const res = await importTransferFile(file);
     setImportingName(null);
     if (!res.success) {
-      setImportErrors(res.error.message.split('\n'));
+      notifyImportFailed(res.error.message.split('\n'));
       return;
     }
     setImportOutcome(toImportOutcome(res.data));
@@ -112,6 +127,7 @@ export function useTransfer() {
   return {
     loading: options === null && loadError === null,
     loadError,
+    onRetry,
     groups,
     maxImportMb: options?.maxImportMb ?? null,
     isSelected: (key: TransferGroupKey, id: number) => selection[key].includes(id),
@@ -120,11 +136,9 @@ export function useTransfer() {
     onToggleAll,
     onExport,
     exporting,
-    exportErrors,
     exportNotice,
     onImport,
     importingName,
-    importErrors,
     importOutcome,
   };
 }

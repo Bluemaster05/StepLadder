@@ -14,7 +14,7 @@ function TaAssignmentPageContent() {
   const params = useParams();
   const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
 
-  const { assignment, steps, setSteps, loading, expandedStepIds, toggleStep } =
+  const { assignment, steps, setSteps, loading, loadError, reload, expandedStepIds, toggleStep } =
     useAssignmentSteps(assignmentId);
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
   const gradingCounts = useAssignmentGradingCounts(assignmentId);
@@ -27,6 +27,8 @@ function TaAssignmentPageContent() {
       assignment={assignment}
       steps={steps}
       loading={loading}
+      loadError={loadError}
+      onRetry={() => void reload()}
       expandedStepIds={expandedStepIds}
       onToggleStep={(step) => toggleStep(step, true)}
       submission={submission}

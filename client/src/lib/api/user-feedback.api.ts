@@ -15,7 +15,7 @@ type UserFeedbackQuery = NonNullable<
 /** Whether this server collects feedback about StepLadder. */
 export async function getUserFeedbackStatus(): Promise<ApiResponse<UserFeedbackStatusDto>> {
   const { data, error } = await client.GET('/api/user-feedback/status');
-  if (error || !data) return apiFailure(error, 'Could not check whether feedback is enabled');
+  if (error || !data) return apiFailure(error, 'Could not check feedback status');
   return { success: true, data, error: null };
 }
 

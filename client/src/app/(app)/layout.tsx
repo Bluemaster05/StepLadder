@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useAppShellData } from "@/lib/hooks/useAppShellData";
 import { AppShell, VerifyEmailBanner } from "@/app/components/app-shell";
 import { EditProfileModalContainer } from "./EditProfileModalContainer";
+import { useApiFileLinks } from "@/lib/hooks/useApiFileLinks";
 
 export default function AppLayout({
   children,
@@ -11,6 +12,7 @@ export default function AppLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  useApiFileLinks();
   const {
     user,
     isWrongSection,

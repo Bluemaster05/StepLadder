@@ -15,7 +15,8 @@ export default function TeacherStudentGradesPage() {
     studentEmail,
     assignments,
     loading,
-    loadFailed,
+    loadError,
+    onRetry,
     expandedAssignmentIds,
     expandedStepIds,
     onToggleAssignment,
@@ -33,7 +34,8 @@ export default function TeacherStudentGradesPage() {
       studentEmail={studentEmail}
       assignments={assignments}
       loading={loading}
-      loadFailed={loadFailed}
+      loadError={loadError}
+      onRetry={onRetry}
       expandedAssignmentIds={expandedAssignmentIds}
       expandedStepIds={expandedStepIds}
       onToggleAssignment={onToggleAssignment}

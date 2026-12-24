@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getUserFeedbackStatus } from '@/lib/api/user-feedback.api';
+import { isRefused } from '@/lib/api/errorMessage';
 
 /**
  * For the feedback pages, which only exist on servers that turned feedback on
@@ -18,14 +19,15 @@ export function useRequireUserFeedback(): boolean {
     getUserFeedbackStatus()
       .then((res) => {
         if (cancelled) return;
-        if (res.success && res.data.enabled) {
+        // An outage isn't a "no": the page opens and says what it couldn't load
+        if (res.success ? res.data.enabled : !isRefused(res.error.code)) {
           setAllowed(true);
         } else {
           router.replace('/not-found');
         }
       })
       .catch(() => {
-        if (!cancelled) router.replace('/not-found');
+        if (!cancelled) setAllowed(true);
       });
     return () => {
       cancelled = true;

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { LoadError } from '@/app/components/load-error';
 import {
   NETWORK_LABELS,
   draftFromConfig,
@@ -21,14 +22,18 @@ export interface GraderConfigDetailViewProps {
   editHref: string;
   loading: boolean;
   loadError: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   config: GraderConfigResponseDto | null;
   limits: GraderLimitsDto | null;
   /** Steps using this config, in the user's courses. */
   /** One page of the steps using it */
   usage: GraderConfigUsageDto | null;
+  /** Why the steps using it couldn't be loaded */
+  usageError: string | null;
+  onRetryUsage: () => void;
   onUsagePageChange: (page: number) => void;
   usageHref: (step: GraderConfigUsageStepDto) => string;
-  actionError: string | null;
   onDuplicate: () => void;
   isDuplicating: boolean;
   onExport: () => void;
@@ -39,7 +44,6 @@ export interface GraderConfigDetailViewProps {
   buildHref: (build: GraderImageBuildSummaryDto) => string;
   onRebuild: () => void;
   rebuilding: boolean;
-  rebuildMessage: string | null;
 }
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -65,12 +69,14 @@ export function GraderConfigDetailView({
   editHref,
   loading,
   loadError,
+  onRetry,
   config,
   limits,
   usage,
+  usageError,
+  onRetryUsage,
   onUsagePageChange,
   usageHref,
-  actionError,
   onDuplicate,
   isDuplicating,
   onExport,
@@ -80,7 +86,6 @@ export function GraderConfigDetailView({
   buildHref,
   onRebuild,
   rebuilding,
-  rebuildMessage,
 }: GraderConfigDetailViewProps) {
   const back = (
     <Link href={backHref} className={styles.backLink}>
@@ -95,9 +100,7 @@ export function GraderConfigDetailView({
         {loading ? (
           <div className={styles.emptyState}>Loading grader config...</div>
         ) : (
-          <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-            {loadError ?? 'This grader config could not be found.'}
-          </div>
+          <LoadError message={loadError ?? 'This grader config could not be found.'} onRetry={onRetry} />
         )}
       </div>
     );
@@ -141,12 +144,6 @@ export function GraderConfigDetailView({
               : 'Only the owner can edit this config.'}
           </span>
           Duplicate it to create an editable copy.
-        </div>
-      )}
-
-      {actionError && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {actionError}
         </div>
       )}
 
@@ -293,11 +290,6 @@ export function GraderConfigDetailView({
                   </button>
                 </div>
               )}
-              {rebuildMessage && (
-                <p className={styles.hint} role="status">
-                  {rebuildMessage}
-                </p>
-              )}
             </section>
           )}
 
@@ -305,7 +297,9 @@ export function GraderConfigDetailView({
             <h2 id="usage-title" className={styles.sectionTitle}>
               Used by {usageCount > 0 ? `${usageCount} step${usageCount === 1 ? '' : 's'}` : ''}
             </h2>
-            {!usage ? (
+            {!usage && usageError ? (
+              <LoadError message={usageError} onRetry={onRetryUsage} />
+            ) : !usage ? (
               <p className={styles.notice}>Loading...</p>
             ) : usage.total === 0 ? (
               <p className={styles.notice}>None of your autograded steps use this config.</p>

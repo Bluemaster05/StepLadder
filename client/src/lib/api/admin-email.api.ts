@@ -10,7 +10,7 @@ export type EmailTemplatePreviewDto = components['schemas']['EmailTemplatePrevie
 /** The mail server settings, without the password (platform admins). */
 export async function getMailSettings(): Promise<ApiResponse<MailSettingsDto>> {
   const { data, error } = await client.GET('/api/admin/email/settings');
-  if (error || !data) return apiFailure(error, 'Could not load the mail settings');
+  if (error || !data) return apiFailure(error, 'Could not load mail settings');
   return { success: true, data, error: null };
 }
 
@@ -19,20 +19,20 @@ export async function updateMailSettings(
   body: UpdateMailSettingsDto,
 ): Promise<ApiResponse<MailSettingsDto>> {
   const { data, error } = await client.PUT('/api/admin/email/settings', { body });
-  if (error || !data) return apiFailure(error, 'Could not save the mail settings');
+  if (error || !data) return apiFailure(error, 'Could not save mail settings');
   return { success: true, data, error: null };
 }
 
 /** Sends a test email with the saved settings, right away. */
 export async function sendTestEmail(to: string): Promise<ApiResponse<{ message: string }>> {
   const { data, error } = await client.POST('/api/admin/email/test', { body: { to } });
-  if (error || !data) return apiFailure(error, 'Could not send the test email');
+  if (error || !data) return apiFailure(error, 'Could not send test email');
   return { success: true, data, error: null };
 }
 
 /** Every email the app sends, with a preview made from sample data. */
 export async function getEmailTemplates(): Promise<ApiResponse<EmailTemplatePreviewDto[]>> {
   const { data, error } = await client.GET('/api/admin/email/templates');
-  if (error || !data) return apiFailure(error, 'Could not load the emails');
+  if (error || !data) return apiFailure(error, 'Could not load email templates');
   return { success: true, data, error: null };
 }

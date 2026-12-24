@@ -2,6 +2,7 @@
 
 import { Fragment, useState } from 'react';
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import { formatDuration, useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import { JobStatusPill } from './JobStatusPill';
@@ -31,8 +32,8 @@ export interface JobDetailViewProps {
   loading: boolean;
   /** Why loading the job, or the last refresh of it, failed */
   error: string | null;
-  /** Why the last Run now or schedule change failed */
-  actionError: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   /** The current page of runs, newest first */
   runs: JobRunDto[];
   runsLoading: boolean;
@@ -68,7 +69,7 @@ export function JobDetailView({
   job,
   loading,
   error,
-  actionError,
+  onRetry,
   runs,
   runsLoading,
   page,
@@ -107,9 +108,7 @@ export function JobDetailView({
         {loading ? (
           <div className={styles.loadingState}>Loading job...</div>
         ) : (
-          <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-            {error ?? 'This job could not be found.'}
-          </div>
+          <LoadError message={error ?? 'This job could not be found.'} onRetry={onRetry} />
         )}
       </div>
     );
@@ -178,16 +177,6 @@ export function JobDetailView({
         </div>
       </div>
 
-      {error && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          Couldn&apos;t refresh this job: {error}
-        </div>
-      )}
-      {actionError && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {actionError}
-        </div>
-      )}
       {relatedLink && (
         <div className={styles.callout}>
           <Link href={relatedLink.href}>{relatedLink.label}</Link>

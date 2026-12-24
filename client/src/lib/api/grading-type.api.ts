@@ -14,7 +14,7 @@ export async function getGradingTypes(): Promise<ApiResponse<GradingTypeListResp
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch grading types'),
+        message: getApiErrorMessage(error, 'Could not load grading types'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -35,7 +35,7 @@ export async function getGradingTypeById(id: number): Promise<ApiResponse<Gradin
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch grading type'),
+        message: getApiErrorMessage(error, 'Could not load grading type'),
         code: error?.statusCode.toString() ?? '0',
       },
     };

@@ -189,7 +189,7 @@ See the Course Views implementation for the standard implementation:
 
 ---
 
-## 5. Long Lists and Select Boxes
+## 6. Long Lists and Select Boxes
 
 Decide how a list grows before rendering it with `.map()`:
 
@@ -203,3 +203,27 @@ Decide how a list grows before rendering it with `.map()`:
 
 - `usePagedList` is UI-only state, so presenters may use it. Pass the search and filters as `resetKey` so changing them goes back to page 1.
 - Don't make one request per row. Add an endpoint that returns the summary for all of them (see `GET /assignments/progress`).
+
+---
+
+## 7. Errors
+
+Every API wrapper answers with an `ApiResponse`; it doesn't throw. `customFetch` gives each failure a `{ statusCode, message }` body, whoever sent it (the API, the reverse proxy, or nobody), and `getApiErrorMessage` replaces messages that only name the status ("Internal server error", "Unauthorized") with the wrapper's fallback and what the user can do. So write fallbacks that say what failed: `'Could not load jobs'`.
+
+Where an error shows depends on what failed:
+
+| What failed | Do this |
+|---|---|
+| Loading what the page is about | `LoadError` (`components/load-error/`) where the content would be, with `onRetry`. Never fall through to the empty state: "No courses yet" is wrong when the request failed. |
+| Refreshing data that is already on screen (polling) | Keep the data and call `useErrorSnackbar(key, message)`. It goes away when a refresh works. |
+| Something the user did (delete, re-run, upload, save) | `actionErrors(key).show(message)` from `lib/notifications.ts`: a snackbar that stays until it's dismissed (past three, older ones fold away). Call `.clear()` when the action starts, so a retry that works takes it away. |
+| A field, or a form in a dialog | Next to the field or the submit button, as before. |
+| One number or panel out of many | A dash or "could not be loaded" in its place. Never 0. |
+
+- It worked, and nothing else on the page shows that: `notifySuccess(message)`, which goes away by itself.
+- Don't add red cards at the top of a page or `window.alert`. The `callout` styles are for the state of a thing (this build failed, this config is shared), not for a request that failed.
+- `required(res)` unwraps a reply a loader can't do without, and `loadErrorMessage(err)` is what to show when it throws. See `student/dashboard/page.tsx`.
+- Only offer "Try again" when it can help: `isTemporaryFailure(code)`. `isRefused(code)` (400, 403, 404) means the API answered "not for you"; anything else must not send the user to not-found.
+- An ended session shows one snackbar with a link to sign in (`SnackbarHost`), so pages don't handle 401.
+- Links to the API's files are checked before the browser follows them (`useApiFileLinks`), so plain `<a href>` is fine.
+- `error.tsx` catches a page that throws while rendering. In tests, `renderWithSnackbars` (`src/test/snackbars.tsx`) renders the snackbars too.

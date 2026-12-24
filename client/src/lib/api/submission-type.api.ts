@@ -14,7 +14,7 @@ export async function getSubmissionTypes(): Promise<ApiResponse<SubmissionTypeLi
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch submission types'),
+        message: getApiErrorMessage(error, 'Could not load submission types'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -35,7 +35,7 @@ export async function getSubmissionTypeById(id: number): Promise<ApiResponse<Sub
       success: false,
       data: null,
       error: {
-        message: getApiErrorMessage(error, 'Failed to fetch submission type'),
+        message: getApiErrorMessage(error, 'Could not load submission type'),
         code: error?.statusCode.toString() ?? '0',
       },
     };

@@ -14,6 +14,10 @@ import {
   type SandboxSessionDto,
 } from '@/lib/api/sandbox-sessions.api';
 import { MAX_SHELL_TERMINALS, type SandboxStage, type ShellTerminalTab } from '@/app/components/playground/types';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors } from '@/lib/notifications';
+
+const actionError = actionErrors('lab-shell');
 
 // While the container starts or changes step, its session is checked this often
 const BUSY_POLL_MS = 1500;
@@ -33,7 +37,6 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
   const [selectedSampleId, setSelectedSampleId] = useState<number | null>(null);
   const [startStage, setStartStage] = useState<SandboxStage>('WORKSPACE');
   const [busy, setBusy] = useState<ShellAction | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [terminals, setTerminals] = useState<ShellTerminalTab[]>([]);
   const [activeTerminal, setActiveTerminal] = useState<number | null>(null);
   const [imageLogs, setImageLogs] = useState<SandboxImageLogsDto | null>(null);
@@ -135,12 +138,12 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
   }, [status]);
 
   const act = useCallback(async (action: ShellAction, run: () => Promise<void>) => {
+    actionError.clear();
     setBusy(action);
-    setError(null);
     try {
       await run();
     } catch {
-      setError('Could not reach the server.');
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setBusy(null);
       setNow(Date.now());
@@ -155,7 +158,7 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
       const res = await startSession(labId, onSample, stage);
       if (res.success) applySession(res.data);
       else {
-        setError(res.error.message);
+        actionError.show(res.error.message);
         // A failed start is recorded on a session; show it
         const active = await getActiveSession(labId);
         if (active.success) applySession(active.data.session);
@@ -182,7 +185,7 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
       void act('stage', async () => {
         const res = await changeSessionStage(sessionId, stage);
         if (!res.success) {
-          setError(res.error.message);
+          actionError.show(res.error.message);
           return;
         }
         applySession(res.data);
@@ -197,7 +200,7 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     void act('reset', async () => {
       const res = await resetSession(sessionId);
       if (res.success) applySession(res.data);
-      else setError(res.error.message);
+      else actionError.show(res.error.message);
     });
   }, [act, applySession, sessionId]);
 
@@ -206,7 +209,7 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     void act('end', async () => {
       const res = await endSession(sessionId);
       if (res.success) applySession(res.data);
-      else setError(res.error.message);
+      else actionError.show(res.error.message);
     });
   }, [act, applySession, sessionId]);
 
@@ -214,7 +217,7 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     if (sessionId === null) return;
     void getSessionImageLogs(sessionId).then((res) => {
       if (res.success) setImageLogs(res.data);
-      else setError(res.error.message);
+      else actionError.show(res.error.message);
     });
   }, [sessionId]);
 
@@ -223,7 +226,7 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     // Refreshes the sign-in first if it expired; the socket can't
     void getSession(sessionId).then((res) => {
       if (!res.success) {
-        setError(res.error.message);
+        actionError.show(res.error.message);
         return;
       }
       setSession(res.data);
@@ -264,7 +267,6 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
     startStage,
     onSelectStartStage: setStartStage,
     busy,
-    error,
     terminals,
     activeTerminal,
     onSelectTerminal: setActiveTerminal,

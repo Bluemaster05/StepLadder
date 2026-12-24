@@ -20,6 +20,10 @@ import {
   type GraderImageBuildSummaryDto,
 } from '@/lib/api/grader-images.api';
 import { GRADER_CONFIGS_PATH } from './useGraderConfigs';
+import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors, notifySuccess } from '@/lib/notifications';
+
+const actionError = actionErrors('grader-config');
 
 // How often the page checks on image builds that are still queued or building
 const BUILD_POLL_MS = 5000;
@@ -37,11 +41,14 @@ export function useGraderConfigDetail(configId: number) {
   const [builds, setBuilds] = useState<GraderConfigBuildsDto | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
-  const [rebuildMessage, setRebuildMessage] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(false);
+  const [usageError, setUsageError] = useState<string | null>(null);
+  // Changing it loads the config again
+  const [reloadKey, setReloadKey] = useState(0);
+  const [usageReloadKey, setUsageReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,10 +57,15 @@ export function useGraderConfigDetail(configId: number) {
         const [res, lim] = await Promise.all([getGraderConfig(configId), getGraderLimits()]);
         if (cancelled) return;
         if (res.success) setConfig(res.data);
-        else setLoadError(res.error.message);
+        else {
+          setLoadError(res.error.message);
+          setCanRetry(isTemporaryFailure(res.error.code));
+        }
         if (lim.success) setLimits(lim.data);
       } catch {
-        if (!cancelled) setLoadError('Could not reach the server.');
+        if (cancelled) return;
+        setLoadError(SERVER_UNREACHABLE_MESSAGE);
+        setCanRetry(true);
       } finally {
         if (!cancelled) setLoaded(true);
       }
@@ -62,19 +74,23 @@ export function useGraderConfigDetail(configId: number) {
     return () => {
       cancelled = true;
     };
-  }, [configId]);
+  }, [configId, reloadKey]);
 
   useEffect(() => {
     let cancelled = false;
     getGraderConfigUsage(configId, { page: usagePage, pageSize: STEPS_PAGE_SIZE })
       .then((res) => {
-        if (!cancelled && res.success) setUsage(res.data);
+        if (cancelled) return;
+        if (res.success) setUsage(res.data);
+        setUsageError(res.success ? null : res.error.message);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setUsageError(SERVER_UNREACHABLE_MESSAGE);
+      });
     return () => {
       cancelled = true;
     };
-  }, [configId, usagePage]);
+  }, [configId, usagePage, usageReloadKey]);
 
   // Build status is extra; the page still works without it
   const loadBuilds = useCallback(async () => {
@@ -101,14 +117,14 @@ export function useGraderConfigDetail(configId: number) {
   }, [buildsPending, loadBuilds]);
 
   const onDuplicate = useCallback(async () => {
+    actionError.clear();
     setIsDuplicating(true);
-    setActionError(null);
     try {
       const res = await duplicateGraderConfig(configId);
       if (res.success) router.push(`${GRADER_CONFIGS_PATH}/${res.data.id}/edit`);
-      else setActionError(res.error.message);
+      else actionError.show(res.error.message);
     } catch {
-      setActionError('Could not reach the server.');
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setIsDuplicating(false);
     }
@@ -116,12 +132,12 @@ export function useGraderConfigDetail(configId: number) {
 
   /** Downloads the saved config as <name>.grader-config.json. */
   const onExport = useCallback(async () => {
+    actionError.clear();
     setExporting(true);
-    setActionError(null);
     try {
       const res = await exportGraderConfig(configId);
       if (!res.success) {
-        setActionError(res.error.message);
+        actionError.show(res.error.message);
         return;
       }
       const slug = res.data.config.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'grader';
@@ -133,42 +149,53 @@ export function useGraderConfigDetail(configId: number) {
       link.click();
       URL.revokeObjectURL(url);
     } catch {
-      setActionError('Could not reach the server.');
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setExporting(false);
     }
   }, [configId]);
 
   const onRebuild = useCallback(async () => {
+    actionError.clear();
     setRebuilding(true);
-    setRebuildMessage(null);
     try {
       const res = await rebuildGraderConfig(configId);
       if (res.success) {
         void loadBuilds();
-        setRebuildMessage('Rebuild queued. This can take a few minutes.');
+        notifySuccess('Rebuild queued. This can take a few minutes.');
       } else {
-        setRebuildMessage(res.error.message);
+        actionError.show(res.error.message);
       }
     } catch {
-      setRebuildMessage('Could not reach the server.');
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setRebuilding(false);
     }
   }, [configId, loadBuilds]);
+
+  const retry = useCallback(() => {
+    setLoaded(false);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  }, []);
 
   return {
     backHref: GRADER_CONFIGS_PATH,
     editHref: `${GRADER_CONFIGS_PATH}/${configId}/edit`,
     loading: !loaded,
     loadError,
+    onRetry: canRetry ? retry : undefined,
     config,
     limits,
     usage,
+    usageError,
+    onRetryUsage: () => {
+      setUsageError(null);
+      setUsageReloadKey((key) => key + 1);
+    },
     onUsagePageChange: setUsagePage,
     usageHref: (step: GraderConfigUsageStepDto) =>
       `/teacher/courses/${step.courseId}/assignments/${step.assignmentId}`,
-    actionError,
     onDuplicate,
     isDuplicating,
     onExport,
@@ -178,6 +205,5 @@ export function useGraderConfigDetail(configId: number) {
     buildHref: (build: GraderImageBuildSummaryDto) => `${GRADER_CONFIGS_PATH}/${configId}/builds/${build.id}`,
     onRebuild,
     rebuilding,
-    rebuildMessage,
   };
 }

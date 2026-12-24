@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { Pager, usePagedList } from '@/app/components/pager';
 import pageWidth from '@/app/components/page-width/page-width.module.css';
@@ -12,6 +13,8 @@ const ITEMS_PAGE_SIZE = 10;
 export interface TransferViewProps {
   loading: boolean;
   loadError: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   groups: TransferGroup[];
   /** Largest file this server imports. Null until it's loaded. */
   maxImportMb: number | null;
@@ -22,12 +25,10 @@ export interface TransferViewProps {
   onToggleAll: (key: TransferGroupKey) => void;
   onExport: () => void;
   exporting: boolean;
-  exportErrors: string[];
   exportNotice: ExportNotice | null;
   onImport: (file: File) => void;
   /** The file being imported, if any. */
   importingName: string | null;
-  importErrors: string[];
   importOutcome: ImportOutcome | null;
 }
 
@@ -107,6 +108,7 @@ function ExportGroup({
 export function TransferView({
   loading,
   loadError,
+  onRetry,
   groups,
   maxImportMb,
   isSelected,
@@ -115,11 +117,9 @@ export function TransferView({
   onToggleAll,
   onExport,
   exporting,
-  exportErrors,
   exportNotice,
   onImport,
   importingName,
-  importErrors,
   importOutcome,
 }: TransferViewProps) {
   const importing = importingName !== null;
@@ -168,7 +168,6 @@ export function TransferView({
           </span>
         </div>
 
-        <MessageList title="Import failed. Nothing was added." items={importErrors} warning />
         {importOutcome && (
           <>
             <div className={`${configStyles.callout} ${styles.message}`} role="status">
@@ -203,9 +202,7 @@ export function TransferView({
         </p>
 
         {loadError ? (
-          <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-            {loadError}
-          </div>
+          <LoadError message={loadError} onRetry={onRetry} />
         ) : loading ? (
           <div className={configStyles.emptyState}>Loading...</div>
         ) : (
@@ -232,7 +229,6 @@ export function TransferView({
                 {selectedCount === 0 ? 'Select items to export' : `${selectedCount} selected`}
               </span>
             </div>
-            <MessageList title="Export failed" items={exportErrors} warning />
             {exportNotice && (
               <>
                 <p className={configStyles.notice} role="status">

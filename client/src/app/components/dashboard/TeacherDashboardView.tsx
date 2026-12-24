@@ -20,6 +20,7 @@ import {
 import { ShowMore } from "@/app/components/pager";
 import { useShownCourses } from "./useShownCourses";
 import styles from "./DashboardPanels.module.css";
+import { LoadError } from "@/app/components/load-error";
 
 const LADDER_LIMIT = 4;
 const ASSIGNMENTS_HREF = "/teacher/assignments";
@@ -44,6 +45,9 @@ export interface TeacherDashboardViewProps {
   /** Null until the browser's date is known */
   today: Date | null;
   loading: boolean;
+  /** Why what the page is about couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   courses: TeacherCourse[];
   upcoming: TeacherAssignment[];
   deadlines: string[];
@@ -95,6 +99,8 @@ export function TeacherDashboardView({
   userName: _userName,
   today,
   loading,
+  loadError,
+  onRetry,
   courses,
   upcoming,
   deadlines,
@@ -141,6 +147,17 @@ export function TeacherDashboardView({
           { key: "failed", label: "Needs retry", value: stats.failed, className: styles.runsSegFailed, dotClass: styles.statusDotError },
         ]
       : [];
+
+  if (loadError) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.mainColumn}>
+          <h1 className={styles.welcomeTitle}>Teaching overview</h1>
+          <LoadError message={loadError} onRetry={onRetry} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.page}>
@@ -345,7 +362,11 @@ export function TeacherDashboardView({
             </Link>
           </div>
           {gradingRuns.length === 0 && totalRuns === 0 ? (
-            <p className={styles.emptyCard}>{loading ? "Loading grading runs…" : "No grading runs yet"}</p>
+            <p className={styles.emptyCard}>{loading
+                ? "Loading grading runs…"
+                : stats.runs === null
+                  ? "Grading runs could not be loaded"
+                  : "No grading runs yet"}</p>
           ) : (
             <div className={styles.table}>
               {totalRuns > 0 && (

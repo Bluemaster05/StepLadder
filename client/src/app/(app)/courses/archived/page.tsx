@@ -7,6 +7,9 @@ import {
   toArchivedCourseItem,
   type ArchivedCourseItem,
 } from '@/app/components/archived-courses';
+import { actionErrors } from '@/lib/notifications';
+
+const actionError = actionErrors('archived-courses');
 
 async function loadArchivedCoursesData(): Promise<ArchivedCourseItem[]> {
   const res = await getCourses({ archived: true });
@@ -20,6 +23,8 @@ export default function ArchivedCoursesPage() {
   const [courses, setCourses] = useState<ArchivedCourseItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Changing it loads the courses again
+  const [reloadKey, setReloadKey] = useState(0);
   const [busyCourseId, setBusyCourseId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -37,9 +42,16 @@ export default function ArchivedCoursesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   const handleUnarchive = async (courseId: number) => {
+    actionError.clear();
     setBusyCourseId(courseId);
     try {
       const res = await setCourseArchived(courseId, false);
@@ -48,7 +60,7 @@ export default function ArchivedCoursesPage() {
         // Puts the course back in the sidebar
         window.dispatchEvent(new Event('courses-updated'));
       } else {
-        window.alert(res.error?.message ?? 'Could not unarchive the course');
+        actionError.show(res.error.message);
       }
     } finally {
       setBusyCourseId(null);
@@ -60,6 +72,7 @@ export default function ArchivedCoursesPage() {
       courses={courses}
       loading={loading}
       error={error}
+      onRetry={handleRetry}
       busyCourseId={busyCourseId}
       onUnarchive={handleUnarchive}
     />

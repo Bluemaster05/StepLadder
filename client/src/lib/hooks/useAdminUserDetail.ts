@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { getProfile } from '@/lib/api/auth.api';
 import { deleteUser, getUserById, getUserRoleOptions } from '@/lib/api/users.api';
 import type { RoleOptionDto, UserResponseDto } from '@/lib/api/users.api';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   accountTypeLabel,
   toAccountTypeOptions,
@@ -13,6 +13,7 @@ import {
   type UserField,
   type UserItem,
 } from '@/app/components/users/types';
+import { notifySuccess } from '@/lib/notifications';
 
 export const ADMIN_USERS_PATH = '/teacher/users';
 
@@ -30,7 +31,9 @@ export function useAdminUserDetail(userId: number) {
   const [roleOptions, setRoleOptions] = useState<RoleOptionDto[] | null>(null);
   // Bumped to load the role options again, after the roles change
   const [roleOptionsToken, setRoleOptionsToken] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(false);
+  // Changing it loads the user again
+  const [reloadKey, setReloadKey] = useState(0);
   const [editing, setEditing] = useState<UserField | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -60,16 +63,18 @@ export function useAdminUserDetail(userId: number) {
         setLoaded({ userId, user: res.success ? toUserItem(res.data, null) : null });
         // A missing user shows the not-found message, not the server's wording
         setError(res.success || res.error.code === '404' ? null : res.error.message);
+        setCanRetry(!res.success && isTemporaryFailure(res.error.code));
       })
       .catch(() => {
         if (cancelled) return;
         setLoaded({ userId, user: null });
         setError(SERVER_UNREACHABLE_MESSAGE);
+        setCanRetry(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [userId, validId]);
+  }, [userId, validId, reloadKey]);
 
   // Without them the role editor still works; the server then has the last word on a change
   useEffect(() => {
@@ -100,10 +105,7 @@ export function useAdminUserDetail(userId: number) {
     [user, roleOptions]
   );
 
-  const onEdit = useCallback((field: UserField) => {
-    setNotice(null);
-    setEditing(field);
-  }, []);
+  const onEdit = useCallback((field: UserField) => setEditing(field), []);
 
   const onCancelEdit = useCallback(() => setEditing(null), []);
 
@@ -116,7 +118,7 @@ export function useAdminUserDetail(userId: number) {
       setRoleOptions(null);
       setRoleOptionsToken((n) => n + 1);
     }
-    setNotice(
+    notifySuccess(
       field === 'role'
         ? `Changed the role to ${accountTypeLabel(updated.accountType).toLowerCase()}.`
         : field === 'name'
@@ -148,11 +150,17 @@ export function useAdminUserDetail(userId: number) {
     setDeleteError(`Couldn't delete ${user.name}: ${res.error.message}`);
   }, [user, router]);
 
+  const retry = useCallback(() => {
+    setLoaded(null);
+    setError(null);
+    setReloadKey((n) => n + 1);
+  }, []);
+
   return {
     user,
     loading: current === null,
     error: validId ? error : null,
-    notice,
+    onRetry: canRetry ? retry : undefined,
     accountTypeOptions,
     editing,
     onEdit,

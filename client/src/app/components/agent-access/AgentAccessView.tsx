@@ -13,11 +13,14 @@ import {
   type KitLabOption,
 } from './types';
 import styles from './agent-access.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface AgentAccessViewProps {
   info: AgentAccessInfoDto | null;
   loading: boolean;
   loadError: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   playgroundHref: string;
 
   tokenName: string;
@@ -33,7 +36,6 @@ export interface AgentAccessViewProps {
 
   onRevoke: (tokenId: number) => void;
   revokingId: number | null;
-  revokeError: string | null;
 
   labs: KitLabOption[];
   kitLabId: number | null;
@@ -89,11 +91,6 @@ export function AgentAccessView(props: AgentAccessViewProps) {
         </p>
       </div>
 
-      {props.loadError && (
-        <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-          {props.loadError}
-        </div>
-      )}
       {info && !info.enabled && (
         <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="status">
           Agent access is disabled by an administrator. You can still manage tokens, but agents
@@ -170,13 +167,10 @@ export function AgentAccessView(props: AgentAccessViewProps) {
           </div>
         )}
 
-        {props.revokeError && (
-          <p className={configStyles.hint} role="alert">
-            {props.revokeError}
-          </p>
-        )}
         {props.loading ? (
           <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>Loading tokens...</div>
+        ) : props.loadError ? (
+          <LoadError message={props.loadError} onRetry={props.onRetry} />
         ) : shownTokens.length === 0 ? (
           <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>
             {inactiveTokens.length > 0 ? 'No active tokens.' : 'No tokens yet.'}

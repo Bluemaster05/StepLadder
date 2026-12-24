@@ -20,6 +20,9 @@ import {
 import { stepLabel } from '@/app/components/assignment-grader/graderDisplay';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { useSubmissionGrading } from './useSubmissionGrading';
+import { actionErrors } from '@/lib/notifications';
+
+const actionError = actionErrors('grader-queue-more');
 
 const PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -141,11 +144,15 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
 
   const loadMore = useCallback(async () => {
     if (nextCursor === null) return;
+    actionError.clear();
     setLoadingMore(true);
     const res = await listGraderQueue({ ...query, cursor: nextCursor }).catch(() => null);
     setLoadingMore(false);
-    // On failure the button stays in place to try again
-    if (!res?.success) return;
+    // The button stays in place to try again
+    if (!res?.success) {
+      actionError.show(res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE);
+      return;
+    }
     setList((prev) => {
       if (!prev || prev.key !== key) return prev;
       const known = new Set(prev.items.map((item) => item.solutionId));

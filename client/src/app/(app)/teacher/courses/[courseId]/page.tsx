@@ -8,10 +8,7 @@ import {
   getCourseMembers,
   type CourseResponseDto,
 } from '@/lib/api/courses.api';
-import {
-  getAssignments,
-  type AssignmentResponseDto,
-} from '@/lib/api/assignments.api';
+import { getAssignments } from '@/lib/api/assignments.api';
 import { getGraderQueueCounts } from '@/lib/api/grader-queue.api';
 import { sortByDueDate } from '@/app/components/dashboard';
 import { useToday } from '@/lib/hooks/useToday';
@@ -26,6 +23,7 @@ import {
   type TeacherAssignmentItem,
   type TeacherCourseStats,
 } from '@/app/components/course';
+import { loadErrorMessage, required } from '@/lib/api/required';
 
 interface TeacherCourse {
   labels: CourseHeaderLabels;
@@ -49,47 +47,28 @@ async function loadTeacherCourse(courseId: number): Promise<TeacherCourse | null
 }
 
 async function loadTeacherCourseData(courseId: number): Promise<TeacherCourseData> {
-  // Fetch Course Members (students & TAs)
-  let enrolledCount = 0;
-  let taCount = 0;
-  try {
-    const membersRes = await getCourseMembers(courseId);
-    if (membersRes.success && membersRes.data) {
-      enrolledCount = membersRes.data.filter((m) => m.role === 'STUDENT').length;
-      taCount = membersRes.data.filter((m) => m.role === 'TEACHING_ASSISTANT').length;
-    }
-  } catch {
-    // Leave counts at 0 on error
-  }
-
-  // Fetch Assignments for course
-  let mappedAssignments: TeacherAssignmentItem[] = [];
-  try {
-    const assignRes = await getAssignments(courseId);
-    if (assignRes.success && assignRes.data) {
-      mappedAssignments = assignRes.data.map(
-        (assignment: AssignmentResponseDto) => ({
-          id: assignment.id,
-          title: assignment.title,
-          dueDateText: formatDueDate(assignment.due_date),
-          dueDate: assignment.due_date ?? null,
-          visableToStudents: assignment.visableToStudents ?? false,
-        })
-      );
-    }
-  } catch {
-    mappedAssignments = [];
-  }
-
-  // How much of the course's work needs grading
-  const countsRes = await getGraderQueueCounts({ courseId }).catch(() => null);
+  const [assignmentsRes, membersRes, countsRes] = await Promise.all([
+    getAssignments(courseId),
+    getCourseMembers(courseId),
+    getGraderQueueCounts({ courseId }),
+  ]);
+  const assignments = required(assignmentsRes).map((assignment): TeacherAssignmentItem => ({
+    id: assignment.id,
+    title: assignment.title,
+    dueDateText: formatDueDate(assignment.due_date),
+    dueDate: assignment.due_date ?? null,
+    visableToStudents: assignment.visableToStudents ?? false,
+  }));
+  // Without these the page still works; their numbers show as a dash
+  const countRole = (role: string) =>
+    membersRes.success ? membersRes.data.filter((member) => member.role === role).length : null;
 
   return {
-    assignments: sortByDueDate(mappedAssignments),
+    assignments: sortByDueDate(assignments),
     stats: {
-      enrolledStudentsCount: enrolledCount,
-      taCount,
-      needsGradingCount: countsRes?.success ? countsRes.data.needsGrading : 0,
+      enrolledStudentsCount: countRole('STUDENT'),
+      taCount: countRole('TEACHING_ASSISTANT'),
+      needsGradingCount: countsRes.success ? countsRes.data.needsGrading : null,
     },
   };
 }
@@ -101,12 +80,13 @@ export default function TeacherCoursePage() {
 
   const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
   const [stats, setStats] = useState<TeacherCourseStats>({
-    enrolledStudentsCount: 0,
-    taCount: 0,
-    needsGradingCount: 0,
+    enrolledStudentsCount: null,
+    taCount: null,
+    needsGradingCount: null,
   });
   const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   // Changing it loads the course again
   const [reloadKey, setReloadKey] = useState(0);
   // The course as loaded, for the edit window; null until it loads
@@ -129,9 +109,12 @@ export default function TeacherCoursePage() {
       if (cancelled) return;
       setAssignments(loaded.assignments);
       setStats(loaded.stats);
+      setLoadError(null);
     }
     load()
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -139,6 +122,12 @@ export default function TeacherCoursePage() {
       cancelled = true;
     };
   }, [courseId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   const handleAssignmentCreated = () => {
     setLoading(true);
@@ -159,6 +148,8 @@ export default function TeacherCoursePage() {
         today={today}
         assignments={assignments}
         loading={loading}
+        loadError={loadError}
+        onRetry={handleRetry}
         archived={Boolean(courseDetails?.archivedAt)}
         onOpenCreate={() => setIsCreateModalOpen(true)}
         onOpenEdit={() => setIsEditModalOpen(true)}

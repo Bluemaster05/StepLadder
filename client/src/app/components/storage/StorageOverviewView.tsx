@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
@@ -26,7 +27,8 @@ export interface StorageOverviewViewProps {
   overview: StorageOverviewDto | null;
   loading: boolean;
   error: string | null;
-  notice: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   /** The action being sent: "refresh", "dangling", "image:<id>" or "lab:<id>" */
   pendingAction: string | null;
   onRefresh: () => void;
@@ -44,7 +46,7 @@ export function StorageOverviewView({
   overview,
   loading,
   error,
-  notice,
+  onRetry,
   pendingAction,
   onRefresh,
   onPruneDangling,
@@ -123,16 +125,6 @@ export function StorageOverviewView({
         </div>
       </div>
 
-      {error && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
-      {notice && !error && (
-        <div className={styles.callout} role="status">
-          {notice}
-        </div>
-      )}
       {docker?.error && (
         <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
           {docker.error}
@@ -141,7 +133,9 @@ export function StorageOverviewView({
 
       {loading && !overview ? (
         <div className={styles.loadingState}>Loading storage...</div>
-      ) : !overview || !files || !docker ? null : (
+      ) : !overview || !files || !docker ? (
+        error && <LoadError message={error} onRetry={onRetry} />
+      ) : (
         <>
           <div className={storageStyles.meters}>
             <UsageMeter

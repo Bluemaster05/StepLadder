@@ -14,8 +14,13 @@ import {
 import { isRichTextEmpty } from '@/app/components/content-editor';
 import { isAutogradeActive } from '@/app/components/grading-status/types';
 import { useGradingStatusPolling } from './useGradingStatusPolling';
+import { loadErrorMessage } from '@/lib/api/required';
+import { dismissNotification, notifyError } from '@/lib/notifications';
 
 const BYTES_PER_MB = 1024 * 1024;
+
+/** One failed submit per step is shown, until it's dismissed or the step is submitted again. */
+const submitKey = (stepId: number) => `submit-step-${stepId}`;
 
 /**
  * Per-step submission drafts and submit actions (rich text, plain text, file upload),
@@ -75,7 +80,7 @@ export function useStepSubmissions(
   const { timelines: gradingTimelines, clockOffsetMs: gradingClockOffsetMs } =
     useGradingStatusPolling(autogradingIds, () => {
       // The pill already shows the final status; the next reload or poll picks up the rest
-      refreshProgress().catch((err) => console.error('Failed to refresh step progress:', err));
+      refreshProgress().catch(() => undefined);
     });
 
   const handleRichTextChange = (stepId: number, json: JSONContent) => {
@@ -131,6 +136,7 @@ export function useStepSubmissions(
 
     try {
       setSubmittingStepId(step.id);
+      dismissNotification(submitKey(step.id));
       setFeedbacks((prev) => {
         const next = { ...prev };
         delete next[step.id];
@@ -155,24 +161,10 @@ export function useStepSubmissions(
         await refreshProgress();
         return true;
       } else {
-        setFeedbacks((prev) => ({
-          ...prev,
-          [step.id]: {
-            success: false,
-            message: res.error?.message ?? 'Failed to submit.',
-          },
-        }));
+        notifyError(res.error.message, { key: submitKey(step.id) });
       }
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'An unexpected error occurred while submitting.';
-      setFeedbacks((prev) => ({
-        ...prev,
-        [step.id]: {
-          success: false,
-          message,
-        },
-      }));
+      notifyError(loadErrorMessage(err), { key: submitKey(step.id) });
     } finally {
       setSubmittingStepId(null);
     }
@@ -196,6 +188,7 @@ export function useStepSubmissions(
 
     try {
       setSubmittingStepId(step.id);
+      dismissNotification(submitKey(step.id));
       setFeedbacks((prev) => {
         const next = { ...prev };
         delete next[step.id];
@@ -220,24 +213,10 @@ export function useStepSubmissions(
         await refreshProgress();
         return true;
       } else {
-        setFeedbacks((prev) => ({
-          ...prev,
-          [step.id]: {
-            success: false,
-            message: res.error?.message ?? 'Failed to submit.',
-          },
-        }));
+        notifyError(res.error.message, { key: submitKey(step.id) });
       }
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'An unexpected error occurred while submitting.';
-      setFeedbacks((prev) => ({
-        ...prev,
-        [step.id]: {
-          success: false,
-          message,
-        },
-      }));
+      notifyError(loadErrorMessage(err), { key: submitKey(step.id) });
     } finally {
       setSubmittingStepId(null);
     }
@@ -261,6 +240,7 @@ export function useStepSubmissions(
 
     try {
       setSubmittingStepId(step.id);
+      dismissNotification(submitKey(step.id));
       setFeedbacks((prev) => {
         const next = { ...prev };
         delete next[step.id];
@@ -292,23 +272,10 @@ export function useStepSubmissions(
         await refreshProgress();
         return true;
       } else {
-        setFeedbacks((prev) => ({
-          ...prev,
-          [step.id]: {
-            success: false,
-            message: res.error?.message ?? 'Failed to submit.',
-          },
-        }));
+        notifyError(res.error.message, { key: submitKey(step.id) });
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'An unexpected error occurred.';
-      setFeedbacks((prev) => ({
-        ...prev,
-        [step.id]: {
-          success: false,
-          message,
-        },
-      }));
+      notifyError(loadErrorMessage(err), { key: submitKey(step.id) });
     } finally {
       setSubmittingStepId(null);
     }

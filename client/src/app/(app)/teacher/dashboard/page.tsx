@@ -26,6 +26,7 @@ import {
 import { useGreetingName } from "@/lib/hooks/useGreetingName";
 import { useToday } from "@/lib/hooks/useToday";
 import { CreateCourseModalContainer } from "./CreateCourseModalContainer";
+import { loadErrorMessage, required } from "@/lib/api/required";
 
 const GRADING_RUN_ROWS = 3;
 const GRADE_CONFIG_ROWS = 3;
@@ -78,11 +79,13 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
   const now = new Date();
   const todayStart = startOfDay(now);
 
-  const [courses, allAssignments, profile] = await Promise.all([
-    attempt(getCourses).then((data) => data ?? []),
-    attempt(() => getAssignments()).then((data) => data ?? []),
+  const [coursesRes, assignmentsRes, profile] = await Promise.all([
+    getCourses(),
+    getAssignments(),
     attempt(getProfile),
   ]);
+  const courses = required(coursesRes);
+  const allAssignments = required(assignmentsRes);
   const published = allAssignments.filter((assignment) => assignment.visableToStudents);
 
   const upcoming = sortByDueDate(
@@ -167,6 +170,7 @@ export default function TeacherDashboardPage() {
   const today = useToday();
   const [data, setData] = useState<TeacherDashboardData>(EMPTY_DATA);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -174,9 +178,13 @@ export default function TeacherDashboardPage() {
     let cancelled = false;
     loadTeacherDashboardData()
       .then((loaded) => {
-        if (!cancelled) setData(loaded);
+        if (cancelled) return;
+        setData(loaded);
+        setLoadError(null);
       })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -185,11 +193,19 @@ export default function TeacherDashboardPage() {
     };
   }, [reloadKey]);
 
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
+
   return (
     <TeacherDashboardView
       userName={userName}
       today={today}
       loading={loading}
+      loadError={loadError}
+      onRetry={handleRetry}
       {...data}
       onAddCourse={() => setIsCreateModalOpen(true)}
       createCourseModal={

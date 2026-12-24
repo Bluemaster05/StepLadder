@@ -115,6 +115,7 @@ export function useStepEditorForm({
   // The choices to pick from, and a new step's defaults
   const loadStepId = step?.id ?? null;
   const loadIsAutograde = step?.gradingType?.type === 'AUTOGRADE';
+  const [isBuildCommandKnown, setIsBuildCommandKnown] = useState(loadStepId === null || !loadIsAutograde);
   useEffect(() => {
     let cancelled = false;
     Promise.all([
@@ -135,6 +136,10 @@ export function useStepEditorForm({
         if (buildRes?.success) {
           setGraderBuild(buildRes.data);
           setBuildCommand(buildRes.data.buildCommand ?? '');
+          setIsBuildCommandKnown(true);
+        }
+        if (!subRes.success || !gradRes.success) {
+          setErrorMessage('Could not load the step options. Close and try again.');
         }
 
         if (subRes.success) {
@@ -246,7 +251,12 @@ export function useStepEditorForm({
             : await updateStep(
                 stepId,
                 // An empty build command clears a saved one
-                { ...fields, build_command: isAutograde ? buildCommand.trim() : undefined },
+                // When it couldn't be loaded, an empty box doesn't mean there's none
+                {
+                  ...fields,
+                  build_command:
+                    isAutograde && (isBuildCommandKnown || buildCommand.trim()) ? buildCommand.trim() : undefined,
+                },
                 testSuite
               );
         if (!res.success) {
@@ -294,6 +304,7 @@ export function useStepEditorForm({
       graderConfigId,
       instructions,
       isAutograde,
+      isBuildCommandKnown,
       isFileUpload,
       isUngraded,
       limitAttempts,

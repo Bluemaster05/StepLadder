@@ -1,27 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { RedirectError } from "@/app/components/load-error";
 import { getProfile } from "@/lib/api/auth.api";
+import { required } from "@/lib/api/required";
+import { useRedirect } from "@/lib/hooks/useRedirect";
 import { dashboardPathFor } from "@/lib/routeAccess";
 
+/** /dashboard: opens the dashboard for the account's role. */
 export default function DashboardRedirectPage() {
-  const router = useRouter();
+  const redirect = useRedirect("dashboard", async () => {
+    const profile = required(await getProfile());
+    return dashboardPathFor(profile?.roles ?? []);
+  });
 
-  useEffect(() => {
-    async function determineRoleAndRedirect() {
-      try {
-        const res = await getProfile();
-        if (res.success && res.data) {
-          router.replace(dashboardPathFor(res.data.roles));
-          return;
-        }
-      } catch { }
-      router.replace("/student/dashboard");
-    }
-
-    determineRoleAndRedirect();
-  }, [router]);
-
-  return null;
+  return <RedirectError {...redirect} />;
 }

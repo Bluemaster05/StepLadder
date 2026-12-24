@@ -8,7 +8,7 @@ import { EditProfileModalContainer } from "../EditProfileModalContainer";
 
 /** The signed-in user's settings: account and email notifications. */
 export default function SettingsPage() {
-  const { profile, loading, loadError, account, resend, changeEmail, notifications, onProfileSaved } =
+  const { profile, loading, loadError, onRetry, account, resend, changeEmail, notifications, onProfileSaved } =
     useSettingsPage();
   const [editingName, setEditingName] = useState(false);
 
@@ -17,6 +17,7 @@ export default function SettingsPage() {
       <SettingsView
         loading={loading}
         loadError={loadError}
+        onRetry={onRetry}
         account={account}
         resend={resend}
         changeEmail={changeEmail}

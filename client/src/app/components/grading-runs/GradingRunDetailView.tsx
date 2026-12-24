@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import type { GradingRunDetailDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
 import { RunStatusPill } from './RunStatusPill';
@@ -25,6 +26,8 @@ export interface GradingRunDetailViewProps {
   run: GradingRunDetailDto | null;
   loading: boolean;
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   backLinks: { href: string; label: string }[];
   runHref: (runId: number) => string;
   /** The page of the submission this run graded. */
@@ -32,7 +35,6 @@ export interface GradingRunDetailViewProps {
   gradingPageHref: string | null;
   onRerun: () => void;
   isRerunning: boolean;
-  rerunError: string | null;
   submissionFileUrl: string | null;
   graderFileUrl: string | null;
   activityFileUrl: string | null;
@@ -44,13 +46,13 @@ export function GradingRunDetailView({
   run,
   loading,
   error,
+  onRetry,
   backLinks,
   runHref,
   submissionHref,
   gradingPageHref,
   onRerun,
   isRerunning,
-  rerunError,
   submissionFileUrl,
   graderFileUrl,
   activityFileUrl,
@@ -82,9 +84,7 @@ export function GradingRunDetailView({
         {loading ? (
           <div className={styles.loadingState}>Loading grading run...</div>
         ) : (
-          <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-            {error ?? 'This grading run could not be found.'}
-          </div>
+          <LoadError message={error ?? 'This grading run could not be found.'} onRetry={onRetry} />
         )}
       </div>
     );
@@ -168,16 +168,6 @@ export function GradingRunDetailView({
         </div>
       </div>
 
-      {rerunError && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {rerunError}
-        </div>
-      )}
-      {error && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
       {run.graderChanged && (
         <div className={styles.callout}>
           Graded with an older grader file.

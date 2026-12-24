@@ -12,7 +12,6 @@ import {
   LabView,
   SaveToStepModal,
   SettingsStatus,
-  Snackbar,
   compareSettings,
   isLabRunActive,
   isLabViewTab,
@@ -33,6 +32,7 @@ import { labSampleFileUrl } from '@/lib/api/labs.api';
 import { AddLabSampleModalContainer } from './AddLabSampleModalContainer';
 import { ReplaceLabSampleModalContainer } from './ReplaceLabSampleModalContainer';
 import { RunDetailContainer } from './RunDetailContainer';
+import { PageSnackbar, Snackbar } from '@/app/components/snackbar';
 
 /** Agent tools whose success changes the lab: its settings, grader, samples or runs. */
 const LAB_CHANGING_TOOLS = new Set([
@@ -155,6 +155,7 @@ export default function TeacherLabPage() {
             : 'Lab not found.'
           : lab.loadError
       }
+      onRetry={agent.gone ? undefined : lab.onRetryLoad}
       tab={tab}
       onTabChange={(next) => go(next, next === 'runner' ? urlRunId : null)}
       configDirty={lab.isDirty}
@@ -176,18 +177,14 @@ export default function TeacherLabPage() {
             onTabChange={lab.onTabChange}
             isDirty={lab.isDirty}
             saving={lab.saving}
-            saveErrors={lab.saveErrors}
             onSave={lab.onSave}
             onDiscard={lab.onDiscard}
             onUploadGrader={lab.onUploadGrader}
             uploadingGrader={lab.uploadingGrader}
-            graderError={lab.graderError}
             graderUrl={lab.graderUrl}
             onSaveAsConfig={lab.onSaveAsConfig}
             onUpdateSourceConfig={lab.onUpdateSourceConfig}
             savingConfig={lab.savingConfig}
-            configMessage={lab.configMessage}
-            savedConfigHref={lab.savedConfigHref}
             onSaveToStep={() => void saveToStep.open()}
           />
         )
@@ -206,7 +203,6 @@ export default function TeacherLabPage() {
             session={shell.session}
             now={shell.now}
             busy={shell.busy}
-            error={shell.error}
             settingsStatus={
               shell.isOpen && (
                 <SettingsStatus comparison={shellComparison} subject="This shell" action={restartButton} />
@@ -254,7 +250,6 @@ export default function TeacherLabPage() {
       runner={
         lab.lab && (
           <LabRunnerView
-            runError={lab.runError}
             sandboxRunning={lab.lab?.sandboxRunning ?? true}
             samplesPanel={
               <LabSamplesPanel
@@ -279,6 +274,7 @@ export default function TeacherLabPage() {
             onSelectRun={runner.onSelectRun}
             detailLoading={runner.detail.loading}
             detailError={runner.detail.error}
+            onRetryDetail={runner.detail.onRetry}
             detail={
               runner.detail.run && (
                 <RunDetailContainer
@@ -314,32 +310,33 @@ export default function TeacherLabPage() {
         />
       }
       snackbar={
-        agentChangedSettings && lab.isDirty ? (
-          <Snackbar
-            message="Your coding agent changed this lab's settings. Your unsaved edits are kept."
-            action={{
-              label: "Load the agent's settings",
-              onClick: () => {
-                lab.onDiscard();
-                setAgentChangedSettings(false);
-              },
-              disabled: false,
-            }}
-            onDismiss={() => setAgentChangedSettings(false)}
-          />
-        ) : (
-          showSnackbar && (
+        <PageSnackbar>
+          {agentChangedSettings && lab.isDirty ? (
             <Snackbar
-              message="Settings saved. Restart the open shell to apply them."
+              message="Your coding agent changed this lab's settings. Your unsaved edits are kept."
               action={{
-                label: shell.busy === 'restart' ? 'Restarting...' : 'Restart shell',
-                onClick: shell.onRestartOnLatest,
-                disabled: shell.busy !== null,
+                label: "Load the agent's settings",
+                onClick: () => {
+                  lab.onDiscard();
+                  setAgentChangedSettings(false);
+                },
               }}
-              onDismiss={() => setDismissedSave(savedLab?.updatedAt ?? null)}
+              onDismiss={() => setAgentChangedSettings(false)}
             />
-          )
-        )
+          ) : (
+            showSnackbar && (
+              <Snackbar
+                message="Settings saved. Restart the open shell to apply them."
+                action={{
+                  label: shell.busy === 'restart' ? 'Restarting...' : 'Restart shell',
+                  onClick: shell.onRestartOnLatest,
+                  disabled: shell.busy !== null,
+                }}
+                onDismiss={() => setDismissedSave(savedLab?.updatedAt ?? null)}
+              />
+            )
+          )}
+        </PageSnackbar>
       }
       addSampleModal={
         <>

@@ -18,6 +18,7 @@ import { PendingInviteModal, RosterPersonDialogs } from "./StudentDetailsModal";
 import assignmentStyles from "@/app/components/assignment/AssignmentPage.module.css";
 import panelStyles from "@/app/components/dashboard/DashboardPanels.module.css";
 import styles from "./Roster.module.css";
+import { LoadError } from "@/app/components/load-error";
 
 const ROSTER_PAGE_SIZE = 25;
 
@@ -28,6 +29,9 @@ export interface TeacherStudentsViewProps {
   sequenceSubtitle: string;
   students: StudentMemberItem[];
   loading: boolean;
+  /** Why what the page is about couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   onOpenAddStudents?: () => void;
   onToggleTaRole?: (student: StudentMemberItem) => void;
   onRemoveStudent?: (student: StudentMemberItem) => Promise<boolean | void> | void;
@@ -36,8 +40,6 @@ export interface TeacherStudentsViewProps {
   /** Emails invited before they had an account; shown under the members as pending */
   invites?: PendingInviteItem[];
   onCancelInvite?: (invite: PendingInviteItem) => void;
-  /** Shown above the list, e.g. when cancelling an invite fails */
-  errorMessage?: string | null;
   addStudentsModal?: ReactNode;
 }
 
@@ -49,6 +51,8 @@ export function TeacherStudentsView({
   sequenceSubtitle,
   students,
   loading,
+  loadError,
+  onRetry,
   onOpenAddStudents,
   onToggleTaRole,
   onRemoveStudent,
@@ -56,7 +60,6 @@ export function TeacherStudentsView({
   removeError = null,
   invites = [],
   onCancelInvite,
-  errorMessage,
   addStudentsModal,
 }: TeacherStudentsViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -245,15 +248,11 @@ export function TeacherStudentsView({
           </div>
         </div>
 
-        {errorMessage && (
-          <div className={styles.error} role="alert">
-            {errorMessage}
-          </div>
-        )}
-
         <div className={assignmentStyles.stepsList} ref={listRef}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading roster…</div>
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
           ) : entries.length === 0 ? (
             <div className={assignmentStyles.notice}>{emptyMessage}</div>
           ) : (

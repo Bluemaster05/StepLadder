@@ -18,6 +18,10 @@ import {
   type RosterPerson,
   type RosterViewerRole,
 } from "@/app/components/students";
+import { loadErrorMessage, required } from "@/lib/api/required";
+import { actionErrors, notifyError } from "@/lib/notifications";
+
+const actionError = actionErrors("roster");
 
 interface AllStudentsData {
   people: RosterPerson[];
@@ -48,7 +52,7 @@ function courseLabel(course: CourseResponseDto): string {
 }
 
 async function loadTeacherStudentsOverviewData(): Promise<AllStudentsData> {
-  const courses = ((await attempt(getCourses)) ?? []).flatMap((course) => {
+  const courses = required(await getCourses()).flatMap((course) => {
     const role = staffRole(course);
     return role ? [{ course, role }] : [];
   });
@@ -132,8 +136,10 @@ function recount(courses: RosterCourse[], people: RosterPerson[]): RosterCourse[
 export default function TeacherStudentsOverviewPage() {
   const [data, setData] = useState<AllStudentsData>({ people: [], courses: [] });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Changing it loads the page again
+  const [reloadKey, setReloadKey] = useState(0);
   const [busyMembershipId, setBusyMembershipId] = useState<number | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
@@ -147,7 +153,7 @@ export default function TeacherStudentsOverviewPage() {
   // Student <-> TA in one course; shown at once, put back if the request fails
   async function handleToggleTaRole(person: RosterPerson, enrollment: RosterEnrollment) {
     const nextRole = enrollment.role === "ta" ? "student" : "ta";
-    setActionError(null);
+    actionError.clear();
     setBusyMembershipId(enrollment.membershipId);
     applyPeople((people) => withRole(people, enrollment.membershipId, nextRole));
     let failed = false;
@@ -161,7 +167,7 @@ export default function TeacherStudentsOverviewPage() {
     }
     if (failed) {
       applyPeople((people) => withRole(people, enrollment.membershipId, enrollment.role));
-      setActionError(`Could not change ${person.name}'s role in ${enrollment.courseTitle}. Please try again.`);
+      actionError.show(`Could not change ${person.name}'s role in ${enrollment.courseTitle}. Please try again.`);
     }
     setBusyMembershipId(null);
   }
@@ -194,27 +200,42 @@ export default function TeacherStudentsOverviewPage() {
     let cancelled = false;
     loadTeacherStudentsOverviewData()
       .then((loaded) => {
-        if (!cancelled) setData(loaded);
+        if (cancelled) return;
+        setData(loaded);
+        // Everyone in such a course is missing from the list, which nothing else would say
+        const missing = loaded.courses.filter((course) => course.studentCount === null);
+        if (missing.length > 0) {
+          notifyError("Could not load rosters for some courses.", { details: missing.map((course) => course.title) });
+        }
       })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   return (
     <AllStudentsView
       loading={loading}
+      loadError={loadError}
+      onRetry={handleRetry}
       {...data}
       onToggleTaRole={handleToggleTaRole}
       onRemoveMember={handleRemoveMember}
       isRemoving={isRemoving}
       removeError={removeError}
       busyMembershipId={busyMembershipId}
-      actionError={actionError}
     />
   );
 }

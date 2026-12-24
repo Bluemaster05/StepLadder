@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { followLabRunOutput, getLabRun, type LabRunDetailDto } from '@/lib/api/labs.api';
 import { isLabRunActive, type LiveRunOutput } from '@/app/components/playground/types';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { useErrorSnackbar } from './useErrorSnackbar';
 
 const POLL_MS = 2000;
 
@@ -16,6 +18,8 @@ export function useRunDetail(labId: number, runId: number | null) {
   const [run, setRun] = useState<LabRunDetailDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Changing it loads the run again
+  const [reloadKey, setReloadKey] = useState(0);
   const [liveOutput, setLiveOutput] = useState<LiveRunOutput>(NO_LIVE_OUTPUT);
 
   const loadRun = useCallback(async () => {
@@ -43,7 +47,7 @@ export function useRunDetail(labId: number, runId: number | null) {
           setError(res.error.message);
         }
       } catch {
-        if (!cancelled) setError('Could not reach the server.');
+        if (!cancelled) setError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -51,11 +55,18 @@ export function useRunDetail(labId: number, runId: number | null) {
     return () => {
       cancelled = true;
     };
-  }, [labId, runId]);
+  }, [labId, runId, reloadKey]);
+
+  const onRetry = useCallback(() => {
+    setError(null);
+    setReloadKey((key) => key + 1);
+  }, []);
 
   // The run shown is the one asked for; a stale one from before a switch isn't
   const shown = run !== null && run.id === runId ? run : null;
   const active = isLabRunActive(shown);
+  // A failed refresh keeps showing the run
+  useErrorSnackbar('lab-run-refresh', shown ? error : null);
 
   useEffect(() => {
     if (!active) return;
@@ -89,7 +100,8 @@ export function useRunDetail(labId: number, runId: number | null) {
   return {
     run: shown,
     loading: runId !== null && shown === null && loading,
-    error: runId === null ? null : error,
+    error: runId === null || shown ? null : error,
+    onRetry,
     liveOutput: active ? liveOutput : NO_LIVE_OUTPUT,
     reload: loadRun,
   };
