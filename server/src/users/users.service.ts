@@ -311,10 +311,6 @@ export class UsersService {
     return allowed;
   }
 
-  async findAll() {
-    return await this.em.findAll(User, { orderBy: byName() });
-  }
-
   /**
    * One page of users in name order, for the admin Users page. Counts cover every user
    * matching the search, so the role tabs can show them without loading everyone.

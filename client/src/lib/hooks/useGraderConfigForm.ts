@@ -11,6 +11,7 @@ import {
   type GraderConfigResponseDto,
   type GraderLimitsDto,
 } from '@/lib/api/grader-configs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   draftFromConfig,
   draftToBody,
@@ -67,7 +68,7 @@ export function useGraderConfigForm(configId: number | null) {
           }
         }
       } catch {
-        if (!cancelled) setLoadError('Could not reach the server.');
+        if (!cancelled) setLoadError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         if (!cancelled) setLoaded(true);
       }
@@ -99,7 +100,7 @@ export function useGraderConfigForm(configId: number | null) {
       setIsDirty(false);
       router.push(`${GRADER_CONFIGS_PATH}/${res.data.id}`);
     } catch {
-      setSaveErrors(['Could not reach the server. Try again in a moment.']);
+      setSaveErrors([SERVER_UNREACHABLE_MESSAGE]);
     } finally {
       setSaving(false);
     }

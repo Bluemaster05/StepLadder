@@ -112,8 +112,8 @@ describe('UsersController (e2e)', () => {
     await teacherAgent.get(`/api/users/${userId}`).expect(403);
   });
 
-  it('should not allow teachers to get all users (GET /api/users)', async () => {
-    await teacherAgent.get('/api/users').expect(403);
+  it('should not allow teachers to get all users (GET /api/users/search)', async () => {
+    await teacherAgent.get('/api/users/search').expect(403);
   });
 
   it('should not allow teachers to delete users (DELETE /api/users/:id)', async () => {

@@ -14,6 +14,7 @@ import {
   type CheckpointName,
   type LabCheckpointDto,
 } from '@/lib/api/labs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import type { CheckpointBrowserProps } from '@/app/components/playground/CheckpointBrowser';
 import type { CheckpointView } from '@/app/components/playground/types';
 
@@ -70,7 +71,7 @@ export function useCheckpointBrowser(
           } else setListError(res.error.message);
         }
       } catch {
-        if (request === listRequest.current) setListError('Could not reach the server.');
+        if (request === listRequest.current) setListError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         if (request === listRequest.current) setListLoading(false);
       }
@@ -99,7 +100,7 @@ export function useCheckpointBrowser(
           else setFileError(res.error.code === '404' ? 'Not in this checkpoint.' : res.error.message);
         }
       } catch {
-        if (request === fileRequest.current) setFileError('Could not reach the server.');
+        if (request === fileRequest.current) setFileError(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         if (request === fileRequest.current) setFileLoading(false);
       }

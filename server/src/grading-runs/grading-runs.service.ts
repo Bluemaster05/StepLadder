@@ -66,6 +66,12 @@ const SUBMISSION_PARENT_JOINS = `
   join "assignment" a on a."id" = st."assignment_id"
   join "course" c on c."id" = a."course_id"`;
 
+// Every step with its assignment and course
+const STEP_JOINS = `
+  from "step" st
+  join "assignment" a on a."id" = st."assignment_id"
+  join "course" c on c."id" = a."course_id"`;
+
 const RUN_JOINS = `
   from "grading_run" r
   join "submission" s on s."id" = r."submission_id"${SUBMISSION_PARENT_JOINS}`;
@@ -77,6 +83,20 @@ const SUBMISSION_JOINS = `
 const IS_STAFF_SUBMISSION = `(sol."user_id" = c."teacher_id" or exists (
   select 1 from "course_membership" m2
   where m2."course_id" = c."id" and m2."user_id" = sol."user_id" and m2."role" = '${CourseMembershipRole.TEACHING_ASSISTANT}'))`;
+
+// Submissions by a course's own teacher or TAs, e.g. trying out a grader
+const STAFF_SUBMISSION_IDS = `
+  select s2."id"
+  from (
+    select "id" as "course_id", "teacher_id" as "user_id" from "course"
+    union all
+    select "course_id", "user_id" from "course_membership"
+    where "role" = '${CourseMembershipRole.TEACHING_ASSISTANT}'
+  ) staff
+  join "solution" sol2 on sol2."user_id" = staff."user_id"
+  join "step" st2 on st2."id" = sol2."step_id"
+  join "assignment" a2 on a2."id" = st2."assignment_id" and a2."course_id" = staff."course_id"
+  join "submission" s2 on s2."solution_id" = sol2."id"`;
 
 const STUDENT_NAME = fullNameSql('u');
 
@@ -228,24 +248,60 @@ export class GradingRunsService {
     };
   }
 
-  private buildWhere(
+  /** Steps in the scope whose runs the user may see. Uses table aliases st, a and c. */
+  private stepsWhere(
     user: JwtPayload,
     scope: GradingRunsScopeQueryDto,
-    filters: GradingRunsFilterQueryDto = {},
   ): SqlWhere {
     const access = this.accessWhere(user);
     const clauses = [access.sql];
     const params = [...access.params];
+    const add = (sql: string, value: number) => {
+      clauses.push(sql);
+      params.push(value);
+    };
+    if (scope.mine) add('c."teacher_id" = ?', user.id);
+    if (scope.courseId) add('c."id" = ?', scope.courseId);
+    if (scope.assignmentId) add('a."id" = ?', scope.assignmentId);
+    if (scope.stepId) add('st."id" = ?', scope.stepId);
+    return { sql: clauses.join(' and '), params };
+  }
+
+  /**
+   * Runs the user may see that match the scope and filters, by the run's own columns (table
+   * alias r). Joining every run to its course would read the whole platform's history,
+   * however few runs match.
+   *
+   * `isPaged` is for reading the newest few: Postgres would walk every run, newest first,
+   * until it finds enough of them, which a teacher with few or old runs waits for. Given an
+   * array, it looks their steps up in the index instead.
+   */
+  private runsWhere(
+    user: JwtPayload,
+    scope: GradingRunsScopeQueryDto,
+    filters: GradingRunsFilterQueryDto = {},
+    isPaged = false,
+  ): SqlWhere {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
     const add = (sql: string, ...values: unknown[]) => {
       clauses.push(sql);
       params.push(...values);
     };
 
-    if (scope.mine) add('c."teacher_id" = ?', user.id);
-    if (scope.courseId) add('c."id" = ?', scope.courseId);
-    if (scope.assignmentId) add('a."id" = ?', scope.assignmentId);
-    if (scope.stepId) add('st."id" = ?', scope.stepId);
-    if (scope.includeStaff === false) add(`not ${IS_STAFF_SUBMISSION}`);
+    const isScoped =
+      scope.mine || scope.courseId || scope.assignmentId || scope.stepId;
+    if (isScoped || !hasRole(user, Role.PLATFORM_ADMIN)) {
+      const steps = this.stepsWhere(user, scope);
+      const ids = `(select st."id" ${STEP_JOINS} where ${steps.sql})`;
+      add(
+        isPaged ? `r."step_id" = any(array${ids})` : `r."step_id" in ${ids}`,
+        ...steps.params,
+      );
+    }
+    if (scope.includeStaff === false) {
+      add(`r."submission_id" not in (${STAFF_SUBMISSION_IDS})`);
+    }
     if (filters.status) add('r."status" = ?', filters.status);
     if (filters.trigger) add('r."trigger" = ?', filters.trigger);
     if (filters.from) add('r."queued_at" >= ?', filters.from);
@@ -253,13 +309,17 @@ export class GradingRunsService {
     if (filters.student) {
       const escaped = filters.student.replace(/[\\%_]/g, (ch) => `\\${ch}`);
       add(
-        `(u."email" ilike ? or ${STUDENT_NAME} ilike ?)`,
+        `r."submission_id" in (
+          select s."id" from "user" u
+          join "solution" sol on sol."user_id" = u."id"
+          join "submission" s on s."solution_id" = sol."id"
+          where u."email" ilike ? or ${STUDENT_NAME} ilike ?)`,
         `%${escaped}%`,
         `%${escaped}%`,
       );
     }
 
-    return { sql: clauses.join(' and '), params };
+    return { sql: clauses.join(' and ') || 'true', params };
   }
 
   private async toListItems(
@@ -325,7 +385,7 @@ export class GradingRunsService {
     query: GradingRunsListQueryDto,
   ): Promise<GradingRunListResponseDto> {
     await this.requireStaff(user);
-    const where = this.buildWhere(user, query, query);
+    const where = this.runsWhere(user, query, query, true);
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const cursorSql = query.cursor ? ' and r."id" < ?' : '';
     const params = [
@@ -334,8 +394,12 @@ export class GradingRunsService {
       limit + 1,
     ];
 
+    // The page is picked first, so only its rows are joined to what the table shows
     const rows = await this.em.execute<ListRow[]>(
-      `select ${LIST_COLUMNS} ${RUN_JOINS} where ${where.sql}${cursorSql} order by r."id" desc limit ?`,
+      `select ${LIST_COLUMNS} ${RUN_JOINS}
+      where r."id" in (
+        select r."id" from "grading_run" r where ${where.sql}${cursorSql} order by r."id" desc limit ?
+      ) order by r."id" desc`,
       params,
     );
     const now = new Date();
@@ -353,7 +417,7 @@ export class GradingRunsService {
     await this.requireStaff(user);
     // Ignore the status filter: counts are per status already, and a failure rate
     // needs every run, not just the failed ones
-    const where = this.buildWhere(user, query, { ...query, status: undefined });
+    const where = this.runsWhere(user, query, { ...query, status: undefined });
 
     const [totals] = await this.em.execute<Record<string, unknown>[]>(
       `select
@@ -366,22 +430,30 @@ export class GradingRunsService {
           filter (where r."started_at" is not null) as "median_wait",
         percentile_cont(0.5) within group (order by (extract(epoch from (r."finished_at" - r."started_at")) * 1000)::float8)
           filter (where r."started_at" is not null and r."finished_at" is not null) as "median_duration"
-      ${RUN_JOINS} where ${where.sql}`,
+      from "grading_run" r where ${where.sql}`,
       where.params,
     );
 
     const failing = await this.em.execute<Record<string, unknown>[]>(
       `select st."id" as "step_id", st."order" as "step_order", a."id" as "assignment_id", a."title" as "assignment_title",
         c."id" as "course_id", c."title" as "course_title",
-        count(*)::int as "total_runs",
-        count(*) filter (where r."status" = 'ERROR')::int as "failed_runs",
-        mode() within group (order by r."error_reason") filter (where r."status" = 'ERROR') as "top_error"
-      ${RUN_JOINS} where ${where.sql}
-      group by st."id", st."order", a."id", a."title", c."id", c."title"
-      having count(*) filter (where r."status" = 'ERROR') > 0
-      order by (count(*) filter (where r."status" = 'ERROR'))::float8 / count(*) desc, "failed_runs" desc
-      limit 5`,
-      where.params,
+        worst."total_runs", worst."failed_runs",
+        (select mode() within group (order by r."error_reason") from "grading_run" r
+          where r."step_id" = worst."step_id" and r."status" = 'ERROR' and ${where.sql}) as "top_error"
+      from (
+        select r."step_id", count(*)::int as "total_runs",
+          count(*) filter (where r."status" = 'ERROR')::int as "failed_runs"
+        from "grading_run" r where ${where.sql}
+        group by r."step_id"
+        having count(*) filter (where r."status" = 'ERROR') > 0
+        order by (count(*) filter (where r."status" = 'ERROR'))::float8 / count(*) desc, "failed_runs" desc, r."step_id"
+        limit 5
+      ) worst
+      join "step" st on st."id" = worst."step_id"
+      join "assignment" a on a."id" = st."assignment_id"
+      join "course" c on c."id" = a."course_id"
+      order by worst."failed_runs"::float8 / worst."total_runs" desc, worst."failed_runs" desc, worst."step_id"`,
+      [...where.params, ...where.params],
     );
 
     return {
@@ -408,19 +480,39 @@ export class GradingRunsService {
     };
   }
 
-  /** The latest run of each student's latest attempt, counted per assignment or step. */
+  /**
+   * The latest run of each student's latest attempt, counted per assignment or step. Returns
+   * the assignments or steps with the newest runs.
+   */
   async groups(
     user: JwtPayload,
     query: GradingRunGroupsQueryDto,
   ): Promise<GradingRunGroupDto[]> {
     await this.requireStaff(user);
-    const where = this.buildWhere(user, query);
+    const steps = this.stepsWhere(user, query);
+    const staffSql =
+      query.includeStaff === false
+        ? ` and r."submission_id" not in (${STAFF_SUBMISSION_IDS})`
+        : '';
     const byStep = query.by === GradingRunGroupByEnum.STEP;
+    const groupId = byStep ? 'st."id"' : 'a."id"';
     const stepColumns = byStep
       ? '"step_id", "step_order"'
       : 'null::int as "step_id", null::int as "step_order"';
+    // Each step's newest run comes straight from an index, so the groups to show are picked
+    // first and only their runs are read, not every run the user can see
     const rows = await this.em.execute<Record<string, unknown>[]>(
-      `select "course_id", "course_title", "assignment_id", "assignment_title", ${stepColumns},
+      `with "shown" as materialized (
+        select ${groupId} as "id", max(newest."id") as "newest_run_id"
+        ${STEP_JOINS}
+        cross join lateral (
+          select r."id" from "grading_run" r where r."step_id" = st."id"${staffSql}
+          order by r."id" desc limit 1
+        ) newest
+        where ${steps.sql}
+        group by ${groupId} order by "newest_run_id" desc limit ?
+      )
+      select "course_id", "course_title", "assignment_id", "assignment_title", ${stepColumns},
         count(*)::int as "total",
         count(*) filter (where "status" in ('QUEUED', 'RUNNING'))::int as "active",
         count(*) filter (where "status" = 'ERROR')::int as "failed",
@@ -430,12 +522,19 @@ export class GradingRunsService {
         select distinct on (sol."id") r."id", r."status", r."started_at", r."finished_at",
           c."id" as "course_id", c."title" as "course_title", a."id" as "assignment_id",
           a."title" as "assignment_title", st."id" as "step_id", st."order" as "step_order"
-        ${RUN_JOINS} where ${where.sql}
+        from "shown"
+        join "step" st on ${byStep ? 'st."id"' : 'st."assignment_id"'} = "shown"."id"
+        join "assignment" a on a."id" = st."assignment_id"
+        join "course" c on c."id" = a."course_id"
+        join "grading_run" r on r."step_id" = st."id"
+        join "submission" s on s."id" = r."submission_id"
+        join "solution" sol on sol."id" = s."solution_id"
+        where ${steps.sql}${staffSql}
         order by sol."id", s."id" desc, r."id" desc
       ) latest
       group by "course_id", "course_title", "assignment_id", "assignment_title"${byStep ? ', "step_id", "step_order"' : ''}
-      order by max("id") desc limit ?`,
-      [...where.params, query.limit ?? DEFAULT_GROUPS],
+      order by max("id") desc`,
+      [...steps.params, query.limit ?? DEFAULT_GROUPS, ...steps.params],
     );
     return rows.map((row) => {
       const total = Number(row.total);
@@ -463,13 +562,13 @@ export class GradingRunsService {
     scope: GradingRunsScopeQueryDto,
   ): Promise<GradingHealthDto> {
     await this.requireStaff(user);
-    const where = this.buildWhere(user, scope);
+    const where = this.runsWhere(user, scope);
     const [row] = await this.em.execute<Record<string, unknown>[]>(
       `select
         count(*) filter (where r."status" = 'QUEUED')::int as "queued",
         count(*) filter (where r."status" = 'RUNNING')::int as "running",
         min(r."queued_at") filter (where r."status" = 'QUEUED') as "oldest_queued_at"
-      ${RUN_JOINS} where ${where.sql}`,
+      from "grading_run" r where r."status" in ('QUEUED', 'RUNNING') and ${where.sql}`,
       where.params,
     );
 
@@ -500,7 +599,7 @@ export class GradingRunsService {
     runId: number,
   ): Promise<ListRow> {
     await this.requireStaff(user);
-    const where = this.buildWhere(user, {});
+    const where = this.accessWhere(user);
     const rows = await this.em.execute<ListRow[]>(
       `select ${LIST_COLUMNS} ${RUN_JOINS} where ${where.sql} and r."id" = ?`,
       [...where.params, runId],
@@ -605,7 +704,7 @@ export class GradingRunsService {
     submissionId: number,
   ): Promise<SubmissionRow> {
     await this.requireStaff(user);
-    const where = this.buildWhere(user, {});
+    const where = this.accessWhere(user);
     const rows = await this.em.execute<SubmissionRow[]>(
       `select ${SUBMISSION_COLUMNS} ${SUBMISSION_JOINS} where ${where.sql} and s."id" = ?`,
       [...where.params, submissionId],
@@ -845,18 +944,6 @@ export class GradingRunsService {
             { id: { $in: latest.map((row) => row.id) } },
             { orderBy: { id: 'asc' } },
           );
-    const result: RerunLatestResponseDto = { requeued: 0, skipped: [] };
-    for (const submission of submissions) {
-      try {
-        await this.submissionsService.requeueSubmission(submission, user);
-        result.requeued += 1;
-      } catch (err) {
-        result.skipped.push({
-          submissionId: submission.id,
-          reason: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
-    return result;
+    return this.submissionsService.requeueSubmissions(submissions, user);
   }
 }

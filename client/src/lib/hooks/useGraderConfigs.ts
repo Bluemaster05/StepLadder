@@ -14,6 +14,7 @@ import {
   type GraderConfigResponseDto,
   type GraderLimitsDto,
 } from '@/lib/api/grader-configs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import type { PlatformLimitsDraft } from '@/app/components/grader-configs/types';
 
 export const GRADER_CONFIGS_PATH = '/teacher/grader-configs';
@@ -110,7 +111,7 @@ export function useGraderConfigs() {
       })
       .catch(() => {
         if (!cancelled) {
-          setError('Could not reach the server.');
+          setError(SERVER_UNREACHABLE_MESSAGE);
           setLoaded(true);
         }
       });
@@ -148,7 +149,7 @@ export function useGraderConfigs() {
           setImportErrors(res.error.message.split('\n'));
         }
       } catch {
-        setImportErrors(['Could not reach the server.']);
+        setImportErrors([SERVER_UNREACHABLE_MESSAGE]);
       } finally {
         setImporting(false);
       }
@@ -168,7 +169,7 @@ export function useGraderConfigs() {
           setActionMessage(res.error.message);
         }
       } catch {
-        setActionMessage('Could not reach the server.');
+        setActionMessage(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setBusyConfigId(null);
       }
@@ -188,7 +189,7 @@ export function useGraderConfigs() {
         setActionMessage(res.error.message);
       }
     } catch {
-      setActionMessage('Could not reach the server.');
+      setActionMessage(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setBusyConfigId(null);
     }
@@ -220,7 +221,7 @@ export function useGraderConfigs() {
         setLimitsMessage(res.error.message.split('\n').join(' '));
       }
     } catch {
-      setLimitsMessage('Could not reach the server.');
+      setLimitsMessage(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setSavingLimits(false);
     }

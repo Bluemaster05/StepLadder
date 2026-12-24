@@ -27,26 +27,105 @@ interface BucketRow {
   bucket: number;
 }
 
-// Counts and averages are cast because Postgres sends them as text otherwise.
-// Reads from TIMINGS, and takes one parameter: the platform's slow limit
-const LATENCY_COLUMNS = `
-  count(*)::float8 as "count",
-  percentile_cont(0.5) within group (order by duration_ms) as "p50Ms",
-  percentile_cont(0.95) within group (order by duration_ms) as "p95Ms",
-  percentile_cont(0.99) within group (order by duration_ms) as "p99Ms",
-  max(duration_ms)::float8 as "maxMs",
-  (count(*) filter (where duration_ms >= coalesce(l.slow_request_ms, ?)))::float8 as "slowCount",
-  (count(*) filter (where flagged))::float8 as "flaggedCount",
-  (count(*) filter (where status_code >= 500))::float8 as "errorCount",
-  avg(duration_ms)::float8 as "avgMs",
-  avg(db_ms)::float8 as "avgDbMs",
-  avg(query_count)::float8 as "avgQueries"`;
+/** A percentile of "ranked" below, exactly as percentile_cont works it out. */
+function percentileSql(fraction: number): string {
+  // The percentile is usually between two requests, counting from 0
+  const position = `${fraction} * ("total" - 1)`;
+  const at = (index: string) =>
+    `min(duration_ms) filter (where "up_to" > ${index})`;
+  const lower = at(`floor(${position})`);
+  const upper = at(`ceil(${position})`);
+  const between = `max(${position} - floor(${position}))`;
+  return `(${lower} + ${between} * (${upper} - ${lower}))::float8`;
+}
 
-// Each request with its endpoint's own limits, if it has any
-const TIMINGS = `request_timing t
-  left join endpoint_limit l on l.method = t.method and l.route = t.route`;
+/**
+ * Whether a request reached its endpoint's slow limit, or the platform's when it has none.
+ * Limits are written into the condition because joining their table makes Postgres expect far
+ * more groups than there are, and sort every request on disk.
+ */
+function slowCondition(
+  limits: EndpointLimit[],
+  platformMs: number,
+): { sql: string; params: unknown[] } {
+  const own = limits.flatMap(({ method, route, slowRequestMs }) =>
+    typeof slowRequestMs === 'number' ? [{ method, route, slowRequestMs }] : [],
+  );
+  if (own.length === 0)
+    return { sql: 'duration_ms >= ?', params: [platformMs] };
+  // Most requests are faster than every limit, so they skip looking for their own
+  const lowest = Math.min(platformMs, ...own.map((l) => l.slowRequestMs));
+  return {
+    sql: `duration_ms >= ? and duration_ms >= case ${own
+      .map(() => 'when method = ? and route = ? then ?::int')
+      .join(' ')} else ?::int end`,
+    params: [
+      lowest,
+      ...own.flatMap((l) => [l.method, l.route, l.slowRequestMs]),
+      platformMs,
+    ],
+  };
+}
 
-// Takes the bucket size twice
+/**
+ * How long requests took, per group (all together without any). Takes the parameters of
+ * `groupBy`, then `slow` (see slowCondition), then `where`.
+ *
+ * Requests are first counted per duration. Durations are whole milliseconds, so that leaves
+ * few rows to sort for the percentiles however many requests there were; sorting a month of
+ * requests is slow. "materialized" keeps Postgres from sorting them all anyway, to have the
+ * counted rows in order. Counts and averages are cast because Postgres sends them as text otherwise.
+ */
+function latencySql(
+  slow: string,
+  where: string,
+  groupBy: Record<string, string> = {},
+  extraColumns: string[] = [],
+): string {
+  const names = Object.keys(groupBy).map((name) => `"${name}"`);
+  const list = (items: string[]) => items.map((item) => `${item}, `).join('');
+  const partition = names.length > 0 ? `partition by ${names.join(', ')}` : '';
+  return `
+    with "counted" as materialized (
+      select ${list(Object.entries(groupBy).map(([name, sql]) => `${sql} as "${name}"`))}duration_ms,
+        count(*) as "requests",
+        count(*) filter (where ${slow}) as "slow",
+        count(*) filter (where flagged) as "flagged",
+        count(*) filter (where status_code >= 500) as "errors",
+        sum(db_ms) as "db_ms",
+        sum(query_count) as "queries"
+      from request_timing
+      where ${where}
+      group by ${list(names.map((_, i) => String(i + 1)))}duration_ms
+    ), "ranked" as (
+      select *,
+        (sum("requests") over (${partition} order by duration_ms))::float8 as "up_to",
+        (sum("requests") over (${partition}))::float8 as "total"
+      from "counted"
+    )
+    select ${list([...names, ...extraColumns])}
+      coalesce(sum("requests"), 0)::float8 as "count",
+      ${percentileSql(0.5)} as "p50Ms",
+      ${percentileSql(0.95)} as "p95Ms",
+      ${percentileSql(0.99)} as "p99Ms",
+      max(duration_ms)::float8 as "maxMs",
+      coalesce(sum("slow"), 0)::float8 as "slowCount",
+      coalesce(sum("flagged"), 0)::float8 as "flaggedCount",
+      coalesce(sum("errors"), 0)::float8 as "errorCount",
+      (sum(duration_ms * "requests") / sum("requests"))::float8 as "avgMs",
+      (sum("db_ms") / sum("requests"))::float8 as "avgDbMs",
+      (sum("queries") / sum("requests"))::float8 as "avgQueries"
+    from "ranked"
+    ${names.length > 0 ? `group by ${names.join(', ')}` : ''}`;
+}
+
+// When the chart interval a request is in started. Takes the interval's length in seconds
+const BUCKET_START = `date_bin(? * interval '1 second', created_at, 'epoch')`;
+
+const LATENCY_NAMES =
+  '"count", "p50Ms", "p95Ms", "p99Ms", "maxMs", "slowCount", "flaggedCount", "errorCount", "avgMs", "avgDbMs", "avgQueries"';
+
+// For server samples, which there are few of. Takes the bucket size twice
 const BUCKET_COLUMN = `(floor(extract(epoch from created_at) / ?) * ?)::float8 as "bucket"`;
 
 const NO_REQUESTS: LatencyDto = {
@@ -130,22 +209,23 @@ export class AdminPerformanceService {
     const where = ['created_at >= ?', 'created_at < ?'];
     const params: unknown[] = [range.from, range.to];
     if (query.method) {
-      where.push('t.method = ?');
+      where.push('method = ?');
       params.push(query.method);
     }
     if (query.route) {
-      where.push('t.route = ?');
+      where.push('route = ?');
       params.push(query.route);
     }
-    const from = `from ${TIMINGS} where ${where.join(' and ')}`;
+    const slow = await this.slow(slowRequestMs);
     const [[summary], rows, limits] = await Promise.all([
-      this.select<LatencyDto>(`select ${LATENCY_COLUMNS} ${from}`, [
-        slowRequestMs,
+      this.select<LatencyDto>(latencySql(slow.sql, where.join(' and ')), [
+        ...slow.params,
         ...params,
       ]),
       this.select<LatencyDto & BucketRow>(
-        `select ${BUCKET_COLUMN}, ${LATENCY_COLUMNS} ${from} group by 1`,
-        [seconds, seconds, slowRequestMs, ...params],
+        `select extract(epoch from "start")::float8 as "bucket", ${LATENCY_NAMES}
+        from (${latencySql(slow.sql, where.join(' and '), { start: BUCKET_START })}) b`,
+        [seconds, ...slow.params, ...params],
       ),
       query.method && query.route
         ? this.limitsOf(query.method, query.route)
@@ -158,6 +238,11 @@ export class AdminPerformanceService {
       slowRequestMs,
       limits,
     };
+  }
+
+  private async slow(platformMs: number) {
+    const limits = await this.em.fork().find(EndpointLimit, {});
+    return slowCondition(limits, platformMs);
   }
 
   private async limitsOf(
@@ -201,15 +286,25 @@ export class AdminPerformanceService {
     query: PerformanceRangeQueryDto,
   ): Promise<EndpointPerformanceDto[]> {
     const { from, to } = rangeOf(query);
-    const platform = await this.loggingSettings.get();
-    const rows = await this.select<
-      Omit<EndpointPerformanceDto, 'controller' | 'limits'> & EndpointLimitsDto
-    >(
-      `select t.method, t.route, l.slow_request_ms as "slowRequestMs", l.flag_over_ms as "flagOverMs", sum(duration_ms)::float8 as "totalMs", ${LATENCY_COLUMNS}
-       from ${TIMINGS} where created_at >= ? and created_at < ?
-       group by t.method, t.route, l.slow_request_ms, l.flag_over_ms order by "totalMs" desc`,
-      [platform.slowRequestMs, from, to],
-    );
+    const { slowRequestMs } = await this.loggingSettings.get();
+    const slow = await this.slow(slowRequestMs);
+    type Row = Omit<EndpointPerformanceDto, 'controller' | 'limits'> &
+      EndpointLimitsDto;
+    const sql = `select e.*, l.slow_request_ms as "slowRequestMs", l.flag_over_ms as "flagOverMs"
+      from (${latencySql(
+        slow.sql,
+        'created_at >= ? and created_at < ?',
+        { method: 'method', route: 'route' },
+        ['sum(duration_ms * "requests")::float8 as "totalMs"'],
+      )}) e
+      left join endpoint_limit l on l.method = e.method and l.route = e.route
+      order by "totalMs" desc`;
+    const rows = await this.em.fork().transactional(async (em) => {
+      // Postgres expects far more kinds of request than there are, and with its usual few MB
+      // it would sort them all on disk instead of counting them in memory
+      await em.execute(`set local work_mem = '32MB'`);
+      return em.execute<Row[]>(sql, [...slow.params, from, to]);
+    });
     return rows.map(({ slowRequestMs, flagOverMs, ...row }) => ({
       ...row,
       limits: { slowRequestMs, flagOverMs },

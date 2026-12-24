@@ -44,8 +44,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get all users */
-        get: operations["UsersController_findAll"];
+        get?: never;
         put?: never;
         /** Create a user with the given account roles */
         post: operations["UsersController_create"];
@@ -6528,44 +6527,6 @@ export interface operations {
             };
             /** @description The API is running but cannot reach the database. */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-        };
-    };
-    UsersController_findAll: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List of users */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponseDto"][];
-                };
-            };
-            /** @description Unauthorized. Authentication is required to view users. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description Forbidden. Only teachers and platform admins can view users. */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };

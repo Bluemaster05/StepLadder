@@ -12,6 +12,7 @@ import {
   type LoggingSettingsDto,
   type RequestLogListItemDto,
 } from '@/lib/api/admin-logs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   logFiltersFromSearchParams,
   logFiltersToSearchParams,
@@ -129,7 +130,7 @@ export function useAdminLogsPage() {
             requests: [],
             logs: [],
             nextCursor: null,
-            error: 'Could not reach the server. Try again in a moment.',
+            error: SERVER_UNREACHABLE_MESSAGE,
             loadedAt: Date.now(),
           });
         }
@@ -303,7 +304,7 @@ export function useAdminLogsPage() {
         )
         .catch(() =>
           setExpandedLog((prev) =>
-            prev?.id === id ? { id, detail: null, error: 'Could not reach the server.' } : prev
+            prev?.id === id ? { id, detail: null, error: SERVER_UNREACHABLE_MESSAGE } : prev
           )
         );
     },
@@ -374,7 +375,7 @@ export function useAdminLogsPage() {
         setSettingsMessage(res.error.message);
       }
     } catch {
-      setSettingsMessage('Could not reach the server. Try again in a moment.');
+      setSettingsMessage(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setSavingSettings(false);
     }

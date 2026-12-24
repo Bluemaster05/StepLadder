@@ -131,9 +131,13 @@ interface Context {
   filesRow: StorageSnapshot;
   docker: DockerSnapshot | null;
   dockerRow: StorageSnapshot;
-  users: Map<number, User>;
+  /** The people asked for */
+  users: Map<number, StorageUser>;
   images: ImageInfo[];
 }
+
+const USER_FIELDS = ['firstName', 'lastName', 'email', 'roles'] as const;
+type StorageUser = Pick<User, 'id' | (typeof USER_FIELDS)[number]>;
 
 /**
  * The storage page: what StepLadder keeps on disk, in Docker and in the database, who it
@@ -191,7 +195,7 @@ export class StorageService {
 
   /** Remove one image now, ignoring the prune cutoff. A run that needs it rebuilds it. */
   async removeImage(imageId: string): Promise<void> {
-    const ctx = await this.context();
+    const ctx = await this.context([]);
     const image = ctx.images.find((i) => i.record.id === imageId);
     if (!image) {
       throw new NotFoundException(
@@ -265,7 +269,7 @@ export class StorageService {
 
   /** The whole platform, for platform admins. */
   async overview(): Promise<StorageOverviewDto> {
-    const ctx = await this.context();
+    const ctx = await this.context('everyone');
     const files = ctx.files;
 
     const ownerIds = new Set<number>();
@@ -310,10 +314,8 @@ export class StorageService {
 
   /** One person's storage. Platform admins for anyone; everyone else for themselves. */
   async forUser(userId: number): Promise<StorageUserDto> {
-    const ctx = await this.context();
-    const user =
-      ctx.users.get(userId) ??
-      (await this.em.fork().findOne(User, { id: userId }));
+    const ctx = await this.context([userId]);
+    const user = ctx.users.get(userId);
     if (!user) throw new NotFoundException(`User with id ${userId} not found`);
     const owned = ctx.files?.owned[userId] ?? emptyOwned();
     const own = ctx.files?.own[userId] ?? emptyOwn();
@@ -346,7 +348,7 @@ export class StorageService {
 
   // ---------------- Building the page ----------------
 
-  private userRef(user: User): StorageUserRefDto {
+  private userRef(user: StorageUser): StorageUserRefDto {
     return {
       id: user.id,
       name: `${user.firstName} ${user.lastName}`.trim(),
@@ -355,17 +357,27 @@ export class StorageService {
     };
   }
 
-  private async context(): Promise<Context> {
+  private async usersById(
+    em: EntityManager,
+    ids: number[] | 'everyone',
+  ): Promise<Map<number, StorageUser>> {
+    const users = await em.find(
+      User,
+      ids === 'everyone' ? {} : { id: { $in: ids } },
+      { fields: USER_FIELDS },
+    );
+    return new Map(users.map((user) => [user.id, user]));
+  }
+
+  private async context(userIds: number[] | 'everyone'): Promise<Context> {
     const em = this.em.fork();
     const filesRow = await snapshotRow(em, StorageSnapshotKind.FILES);
     const dockerRow = await snapshotRow(em, StorageSnapshotKind.DOCKER);
     const files = asFilesSnapshot(filesRow.data);
     const docker = asDockerSnapshot(dockerRow.data);
-    const users = new Map(
-      (await em.find(User, {})).map((user) => [user.id, user]),
-    );
+    const users = await this.usersById(em, userIds);
     const images = docker
-      ? await this.images(em, docker, new Set(dockerRow.pendingRemoval), users)
+      ? await this.images(em, docker, new Set(dockerRow.pendingRemoval))
       : [];
     return { files, filesRow, docker, dockerRow, users, images };
   }
@@ -374,13 +386,19 @@ export class StorageService {
     em: EntityManager,
     docker: DockerSnapshot,
     pending: Set<string>,
-    users: Map<number, User>,
   ): Promise<ImageInfo[]> {
     const usages = await this.builds.tagUsages();
     const rows = new Map(
       (await em.find(GraderImageBuild, {})).map((row) => [row.tag, row]),
     );
     const configs = await em.find(GraderConfig, {});
+    // Whoever's configs, steps and labs the images are for
+    const ownerIds = new Set<number>();
+    for (const usage of [...usages.values()].flat()) {
+      if (usage.ownerId !== null) ownerIds.add(usage.ownerId);
+    }
+    for (const { owner } of configs) if (owner) ownerIds.add(owner.id);
+    const users = await this.usersById(em, [...ownerIds]);
     const ownerName = (id: number | null) => {
       const user = id === null ? undefined : users.get(id);
       return user ? `${user.firstName} ${user.lastName}`.trim() : null;
