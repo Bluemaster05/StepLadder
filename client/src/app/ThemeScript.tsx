@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { useServerInsertedHTML } from "next/navigation";
+import { ACCENT_STORAGE_KEY } from "@/lib/accentColors";
 
 export function ThemeScript() {
   const isInserted = useRef(false);
@@ -20,6 +21,8 @@ export function ThemeScript() {
               } else {
                 document.documentElement.setAttribute('data-theme', 'dark');
               }
+              const storedAccent = localStorage.getItem('${ACCENT_STORAGE_KEY}');
+              if (storedAccent) document.documentElement.setAttribute('data-accent', storedAccent);
             } catch (e) {}
           `,
         }}

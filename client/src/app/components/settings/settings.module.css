@@ -49,6 +49,68 @@
   flex: 1 1 200px;
 }
 
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: none;
+}
+
+.colorsLegend {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.colorsNote {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.color:hover {
+  border-color: var(--text-muted);
+}
+
+.color:has(:checked) {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+
+.color:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The whole pill is the control; the radio stays for the keyboard and screen readers */
+.colorInput {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* data-accent on the swatch gives it that color's --primary (globals.css) */
+.swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
 .toggleList {
   list-style: none;
   margin: 0;
