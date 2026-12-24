@@ -17,6 +17,7 @@ type MockedMethods =
   | 'nativeDelete'
   | 'populate'
   | 'insert'
+  | 'upsert'
   | 'upsertMany'
   | 'createQueryBuilder'
   | 'fork'
@@ -57,6 +58,7 @@ export function createMockEntityManager(): MockEntityManager {
   em.nativeDelete = vi.fn().mockResolvedValue(0);
   em.populate = vi.fn((entity: unknown) => Promise.resolve(entity));
   em.insert = vi.fn().mockResolvedValue(1);
+  em.upsert = vi.fn((_entity: unknown, data: unknown) => Promise.resolve(data));
   em.upsertMany = vi.fn().mockResolvedValue([]);
   em.createQueryBuilder = vi.fn();
   em.fork = vi.fn(() => em);

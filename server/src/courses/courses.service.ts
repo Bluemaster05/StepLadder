@@ -24,11 +24,13 @@ import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasRole, Role } from '../users/enums/role.enum';
 import { byName, fullNameSql, User } from '../users/entities/user.entity';
 import { CourseInvite } from './entities/course-invite.entity';
+import { CourseVisit } from './entities/course-visit.entity';
 import { CourseInviteStatus } from './enums/course-invite-status.enum';
 import { CourseInviteResultDto } from './dto/course-invite-result.dto';
 import { AccountEmailsService } from '../auth/account-emails.service';
 import { containing } from '../common/functions/containing';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
+import { orderByLastVisit } from './orderByLastVisit';
 import { StudentCandidatesDto } from './dto/student-candidates.dto';
 
 const MAX_STUDENT_CANDIDATES = 20;
@@ -124,8 +126,8 @@ export class CoursesService {
   }
 
   /**
-   * The user's courses. Archived courses are left out, unless `archived` is true:
-   * then only archived courses are returned.
+   * The user's courses, most recently opened first. Archived courses are left out, unless
+   * `archived` is true: then only archived courses are returned, in no set order.
    */
   async findAll(
     user: JwtPayload,
@@ -139,7 +141,13 @@ export class CoursesService {
         { teacher: { id: user.id }, archivedAt },
         { populate: ['teacher'] },
       );
-      return courses.map((course) => this.toDto(course, CourseRole.TEACHER));
+      const ordered = archived
+        ? courses
+        : await orderByLastVisit(this.em, user.id, courses, (course) => ({
+            id: course.id,
+            addedAt: course.createdAt!,
+          }));
+      return ordered.map((course) => this.toDto(course, CourseRole.TEACHER));
     }
 
     if (hasRole(user, Role.PLATFORM_ADMIN)) {
@@ -152,7 +160,13 @@ export class CoursesService {
       { populate: ['course', 'course.teacher'] },
     );
 
-    return memberships.map((m) => {
+    const ordered = archived
+      ? memberships
+      : await orderByLastVisit(this.em, user.id, memberships, (m) => ({
+          id: m.course.id,
+          addedAt: m.createdAt,
+        }));
+    return ordered.map((m) => {
       const role =
         m.role === CourseMembershipRole.TEACHING_ASSISTANT
           ? CourseRole.TEACHING_ASSISTANT
@@ -215,6 +229,17 @@ export class CoursesService {
   async findOne(id: number, user: JwtPayload): Promise<CourseResponseDto> {
     const { course, role } = await this.findCourseEntity(id, user);
     return this.toDto(course, role);
+  }
+
+  /** Notes that the user opened the course just now, for the order of their course lists. */
+  async recordVisit(id: number, user: JwtPayload): Promise<void> {
+    // 404s unless it is one of their courses
+    await this.findCourseEntity(id, user);
+    await this.em.upsert(
+      CourseVisit,
+      { user: user.id, course: id, visitedAt: new Date() },
+      { onConflictFields: ['user', 'course'] },
+    );
   }
 
   async findAllMembers(id: number, user: JwtPayload) {

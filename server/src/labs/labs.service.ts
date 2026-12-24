@@ -116,12 +116,11 @@ export class LabsService {
     return sample;
   }
 
+  /** The teacher's labs, most recently opened first. One never opened counts from its last change. */
   async list(user: JwtPayload): Promise<LabSummaryDto[]> {
-    const labs = await this.em.find(
-      Lab,
-      { owner: user.id },
-      { orderBy: { updatedAt: 'desc' } },
-    );
+    const labs = await this.em.find(Lab, { owner: user.id });
+    const recency = (lab: Lab) => (lab.lastOpenedAt ?? lab.updatedAt).getTime();
+    labs.sort((a, b) => recency(b) - recency(a) || b.id - a.id);
     // At most MAX_SAMPLES_PER_LAB each, so counting the rows here is cheap
     const counts = new Map<number, number>();
     if (labs.length > 0) {
@@ -146,6 +145,17 @@ export class LabsService {
 
   async findOne(id: number, user: JwtPayload): Promise<LabDto> {
     return this.toDto(await this.findOwned(id, user), user);
+  }
+
+  /** Notes that the teacher opened the lab just now, for the order of their lab list. */
+  async recordVisit(id: number, user: JwtPayload): Promise<void> {
+    const lab = await this.findOwned(id, user);
+    // Not a flush, which would also move updatedAt: opening a lab doesn't change it
+    await this.em.nativeUpdate(
+      Lab,
+      { id: lab.id },
+      { lastOpenedAt: new Date() },
+    );
   }
 
   async create(user: JwtPayload, dto: CreateLabDto): Promise<LabDto> {

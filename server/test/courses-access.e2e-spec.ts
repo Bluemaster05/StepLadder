@@ -174,6 +174,47 @@ describe('Courses access rules (e2e)', () => {
     });
   });
 
+  describe('POST /api/courses/:id/visit', () => {
+    const listIds = async (agent: Agent) =>
+      (
+        (await agent.get('/api/courses').expect(200)).body as { id: number }[]
+      ).map((c) => c.id);
+
+    it('puts the course first, for that user only', async () => {
+      const em = ctx.orm.em.fork();
+      const owner = await seedUser(em, Role.TEACHER, 'visits-teacher');
+      const member = await seedUser(em, Role.STUDENT, 'visits-student');
+      const older = await seedCourse(em, owner, 'Older');
+      const newer = await seedCourse(em, owner, 'Newer');
+      await enroll(em, older, member);
+      await enroll(em, newer, member);
+      const ownerAgent = await loginAs(app, owner.email);
+      const memberAgent = await loginAs(app, member.email);
+      expect(await listIds(ownerAgent)).toEqual([newer.id, older.id]);
+
+      const visit = (agent: Agent, id: number) =>
+        send(agent, 'post', `/api/courses/${id}/visit`, {}, 204);
+      await visit(ownerAgent, older.id);
+      expect(await listIds(ownerAgent)).toEqual([older.id, newer.id]);
+      expect(await listIds(memberAgent)).toEqual([newer.id, older.id]);
+
+      await visit(memberAgent, older.id);
+      expect(await listIds(memberAgent)).toEqual([older.id, newer.id]);
+
+      // Opening one again updates its visit
+      await visit(ownerAgent, newer.id);
+      await visit(ownerAgent, older.id);
+      await visit(ownerAgent, newer.id);
+      expect(await listIds(ownerAgent)).toEqual([newer.id, older.id]);
+    });
+
+    it("is closed for a course that isn't theirs", async () => {
+      const url = `/api/courses/${courseId}/visit`;
+      await send(outsider, 'post', url, {}, 404);
+      await send(otherTeacher, 'post', url, {}, 404);
+    });
+  });
+
   describe('GET /api/courses/:id/member', () => {
     it('lists members for the teacher and TAs', async () => {
       const res = await ta.get(`/api/courses/${courseId}/member`).expect(200);
@@ -316,6 +357,19 @@ describe('Courses access rules (e2e)', () => {
       await seedAssignment(em, course);
 
       await send(teacher, 'delete', `/api/courses/${created.body.id}`, {}, 409);
+    });
+
+    it('deletes a course that has been opened', async () => {
+      const { body } = await send(
+        teacher,
+        'post',
+        '/api/courses',
+        validCourse,
+        201,
+      );
+      const url = `/api/courses/${(body as { id: number }).id}`;
+      await send(teacher, 'post', `${url}/visit`, {}, 204);
+      await send(teacher, 'delete', url, {}, 200);
     });
 
     it('is for the owning teacher only', async () => {

@@ -66,6 +66,7 @@ export type {
   CheckpointName,
 };
 
+/** The teacher's labs, most recently opened first. */
 export async function listLabs(): Promise<ApiResponse<LabSummaryDto[]>> {
   const { data, error } = await client.GET('/api/labs');
   if (error || !data) return apiFailure(error, 'Failed to load your labs');
@@ -76,6 +77,13 @@ export async function getLab(id: number): Promise<ApiResponse<LabDto>> {
   const { data, error } = await client.GET('/api/labs/{id}', { params: { path: { id } } });
   if (error || !data) return apiFailure(error, 'Failed to load the lab');
   return { success: true, data, error: null };
+}
+
+/** Notes that the teacher opened the lab, which puts it first in their lab list. */
+export async function recordLabVisit(id: number): Promise<ApiResponse<void>> {
+  const { error } = await client.POST('/api/labs/{id}/visit', { params: { path: { id } } });
+  if (error) return apiFailure(error, 'Failed to record the visit');
+  return { success: true, data: undefined, error: null };
 }
 
 export async function createLab(name: string, fromConfigId?: number): Promise<ApiResponse<LabDto>> {

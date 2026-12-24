@@ -23,7 +23,8 @@ export class Lab {
     | 'buildCommand'
     | 'graderFileName'
     | 'graderOriginalName'
-    | 'sourceConfig';
+    | 'sourceConfig'
+    | 'lastOpenedAt';
 
   @PrimaryKey()
   id!: number;
@@ -56,6 +57,10 @@ export class Lab {
   /** The saved config this lab was started from, for "Update config". */
   @ManyToOne(() => GraderConfig, { nullable: true, deleteRule: 'set null' })
   sourceConfig?: Rel<GraderConfig> | null;
+
+  /** When its owner last opened it in the app; a coding agent using it doesn't count. */
+  @Property({ type: 'datetime', nullable: true })
+  lastOpenedAt?: Date | null;
 
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();

@@ -254,7 +254,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get all courses */
+        /** Get all courses, most recently opened first */
         get: operations["CoursesController_findAll"];
         put?: never;
         /** Create a new course */
@@ -404,6 +404,26 @@ export interface paths {
         head?: never;
         /** Update a course by ID */
         patch: operations["CoursesController_update"];
+        trace?: never;
+    };
+    "/api/courses/{id}/visit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that you opened a course
+         * @description Puts the course first in your course lists.
+         */
+        post: operations["CoursesController_recordVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/courses/{id}/archive": {
@@ -1955,7 +1975,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My playground labs, most recently changed first */
+        /** My playground labs, most recently opened first */
         get: operations["LabsController_list"];
         put?: never;
         /** Start a lab from the app default or a saved config */
@@ -1981,6 +2001,26 @@ export interface paths {
         head?: never;
         /** Change the lab's name, settings, build command or points */
         patch: operations["LabsController_update"];
+        trace?: never;
+    };
+    "/api/labs/{id}/visit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that you opened a lab
+         * @description Puts the lab first in your lab list.
+         */
+        post: operations["LabsController_recordVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/labs/{id}/grader": {
@@ -7752,6 +7792,45 @@ export interface operations {
             };
         };
     };
+    CoursesController_recordVisit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The visit has been recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized. Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. It is not one of your courses. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     CoursesController_archive: {
         parameters: {
             query?: never;
@@ -11765,6 +11844,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LabDto"];
                 };
+            };
+        };
+    };
+    LabsController_recordVisit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The visit has been recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

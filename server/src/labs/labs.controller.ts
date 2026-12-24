@@ -72,7 +72,7 @@ export class LabsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'My playground labs, most recently changed first' })
+  @ApiOperation({ summary: 'My playground labs, most recently opened first' })
   @ApiResponse({ status: 200, type: [LabSummaryDto] })
   list(@CurrentUser() user: JwtPayload) {
     return this.labs.list(user);
@@ -94,6 +94,20 @@ export class LabsController {
     @Param('id', ParseIntPipe) id: number,
   ) {
     return this.labs.findOne(id, user);
+  }
+
+  @Post(':id/visit')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Record that you opened a lab',
+    description: 'Puts the lab first in your lab list.',
+  })
+  @ApiResponse({ status: 204, description: 'The visit has been recorded.' })
+  recordVisit(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.labs.recordVisit(id, user);
   }
 
   @Patch(':id')
