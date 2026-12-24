@@ -8,6 +8,7 @@ import { announceProfileUpdated, PROFILE_UPDATED_EVENT } from "@/lib/hooks/useGr
 import { getArchivedCourseCount, getCourses, recordCourseVisit } from "@/lib/api/courses.api";
 import { getAssignmentById } from "@/lib/api/assignments.api";
 import { rolesForRoute } from "@/lib/routeAccess";
+import { getUserFeedbackStatus } from "@/lib/api/user-feedback.api";
 import {
   DEFAULT_SHELL_USER,
   getActiveAssignmentId,
@@ -22,9 +23,9 @@ import {
 import type { VerifyEmailBannerState } from "@/app/components/app-shell/VerifyEmailBanner";
 
 /**
- * Data for the signed-in app shell: the user's profile, their courses (sidebar), the assignment
- * in the current route (breadcrumb), and logout. Opening a course is recorded, and moves it to the
- * top of the sidebar's courses.
+ * Data for the signed-in app shell: the user's profile, their courses (sidebar), whether to link
+ * to feedback, the assignment in the current route (breadcrumb), and logout. Opening a course is
+ * recorded, and moves it to the top of the sidebar's courses.
  */
 export function useAppShellData(pathname: string) {
   const router = useRouter();
@@ -33,6 +34,8 @@ export function useAppShellData(pathname: string) {
   const lastVisitedCourseId = useRef<number | null>(null);
   // The sidebar links to Archived courses only when there is one
   const [hasArchivedCourses, setHasArchivedCourses] = useState(false);
+  // Most servers don't collect feedback, so the links stay hidden until this one says it does
+  const [feedbackEnabled, setFeedbackEnabled] = useState(false);
   const [currentAssignmentInfo, setCurrentAssignmentInfo] = useState<CurrentAssignmentInfo | null>(null);
   const [user, setUser] = useState<ShellUser>(DEFAULT_SHELL_USER);
   // Null until the profile loads
@@ -78,9 +81,19 @@ export function useAppShellData(pathname: string) {
       }
     }
 
+    async function loadFeedbackEnabled() {
+      try {
+        const res = await getUserFeedbackStatus();
+        setFeedbackEnabled(Boolean(res.success && res.data?.enabled));
+      } catch {
+        setFeedbackEnabled(false);
+      }
+    }
+
     loadUser();
     loadUserCourses();
     loadHasArchivedCourses();
+    loadFeedbackEnabled();
 
     const handleCoursesUpdated = () => {
       loadUserCourses();
@@ -199,6 +212,7 @@ export function useAppShellData(pathname: string) {
     verifyEmailBanner,
     userCourses,
     hasArchivedCourses,
+    feedbackEnabled,
     currentAssignmentInfo,
     onLogout: handleLogout,
     editingProfile,

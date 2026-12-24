@@ -38,6 +38,7 @@ import { EmailToken } from './auth/entities/email-token.entity';
 import { MailSettings } from './mail/entities/mail-settings.entity';
 import { NotificationPreference } from './notifications/entities/notification-preference.entity';
 import { NotificationSent } from './notifications/entities/notification-sent.entity';
+import { UserFeedback } from './user-feedback/entities/user-feedback.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -82,6 +83,7 @@ export default defineConfig({
     MailSettings,
     NotificationPreference,
     NotificationSent,
+    UserFeedback,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

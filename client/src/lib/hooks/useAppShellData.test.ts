@@ -18,6 +18,7 @@ vi.mock('next/navigation', () => {
 vi.mock('@/lib/api/auth.api');
 vi.mock('@/lib/api/courses.api');
 vi.mock('@/lib/api/assignments.api');
+vi.mock('@/lib/api/user-feedback.api');
 
 const course = (id: number): CourseResponseDto => ({
   id,

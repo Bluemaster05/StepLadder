@@ -17,6 +17,7 @@ export default function AppLayout({
     verifyEmailBanner,
     userCourses,
     hasArchivedCourses,
+    feedbackEnabled,
     currentAssignmentInfo,
     onLogout,
     editingProfile,
@@ -31,6 +32,7 @@ export default function AppLayout({
       user={user}
       userCourses={userCourses}
       hasArchivedCourses={hasArchivedCourses}
+      feedbackEnabled={feedbackEnabled}
       currentAssignmentInfo={currentAssignmentInfo}
       onLogout={onLogout}
       onEditProfile={onEditProfile}
