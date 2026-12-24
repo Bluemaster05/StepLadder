@@ -39,6 +39,8 @@ export interface ResolvedGraderConfig {
   unwrapSingleFolder: boolean;
   recordActivity: boolean;
   recordFileOpens: boolean;
+  // Optional: snapshots saved before CPU caps existed don't have it
+  cpuLimit?: number;
   // Optional: snapshots saved before setup images existed don't have them
   setupCommand?: string | null;
   // Optional: snapshots saved before Docker in runs existed don't have them
@@ -109,6 +111,7 @@ export function resolveGraderConfig(
       limits.maxGraderTimeoutSeconds,
     ),
     memoryMb: Math.min(config.memoryMb, limits.maxGraderMemoryMb),
+    cpuLimit: limits.graderCpuLimit ?? DEFAULT_PLATFORM_LIMITS.graderCpuLimit,
     requestedTimeoutSeconds: config.timeoutSeconds,
     requestedMemoryMb: config.memoryMb,
     inputFilePath: config.inputFilePath,

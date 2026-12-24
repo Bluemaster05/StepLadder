@@ -56,16 +56,18 @@ const h = vi.hoisted(() => {
     static failNextConstruction: Error | null = null;
     readonly handlers = new Map<string, (...args: unknown[]) => void>();
     readonly close = vi.fn(async () => {});
+    concurrency: number;
     constructor(
       readonly name: string,
       readonly processor: unknown,
-      readonly opts: unknown,
+      readonly opts: { concurrency?: number },
     ) {
       if (FakeWorker.failNextConstruction) {
         const err = FakeWorker.failNextConstruction;
         FakeWorker.failNextConstruction = null;
         throw err;
       }
+      this.concurrency = opts.concurrency ?? 1;
       FakeWorker.instances.push(this);
     }
     on(event: string, handler: (...args: unknown[]) => void) {
@@ -127,7 +129,17 @@ vi.mock('./prepareWorkspace', async (importOriginal) => ({
 vi.mock('./cleanupWorkspace', () => ({ cleanupWorkspace: vi.fn() }));
 vi.mock('../grader-configs/graderConfigStore', () => ({
   resolveConfigForStep: vi.fn(),
-  getPlatformSettings: vi.fn(() => Promise.resolve({ maxBuildSeconds: 900 })),
+  getPlatformSettings: vi.fn(() =>
+    Promise.resolve({ maxBuildSeconds: 900, gradingConcurrency: 1 }),
+  ),
+}));
+vi.mock('../grader-configs/concurrencySync', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../grader-configs/concurrencySync')
+  >()),
+  subscribeConcurrencyUpdates: vi.fn(() => ({
+    close: vi.fn().mockResolvedValue(undefined),
+  })),
 }));
 vi.mock('../grading-runs/createQueuedRun', () => ({
   createQueuedRun: vi.fn(),
@@ -755,6 +767,7 @@ describe('GradingWorker', () => {
         expect(resolveConfigForStep).toHaveBeenCalledWith(em, STEP_ID);
         expect(prepareWorkspace).toHaveBeenCalledWith({
           submissionId: SUBMISSION_ID,
+          runId: run.id,
           type: SubmissionTypeEnum.FileUpload,
           content: 'upload-abc.zip',
           graderFileName: 'grader-xyz.zip',

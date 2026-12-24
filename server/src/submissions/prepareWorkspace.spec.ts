@@ -19,8 +19,11 @@ import {
 import { exists, listTree, makeConfig } from '../test-utils/zipFixtures';
 
 describe('workspace paths', () => {
-  it('puts each job in its own folder under storage', () => {
+  it('puts each job in its own folder under storage, isolated by runId when provided', () => {
     expect(getJobDir(42)).toBe(path.join(getJobTempDir(), 'submission-42'));
+    expect(getJobDir(42, 9)).toBe(
+      path.join(getJobTempDir(), 'submission-42-run-9'),
+    );
   });
 
   it.each([

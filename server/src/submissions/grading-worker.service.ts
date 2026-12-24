@@ -37,6 +37,12 @@ import {
   getPlatformSettings,
   resolveConfigForStep,
 } from '../grader-configs/graderConfigStore';
+import { DEFAULT_PLATFORM_LIMITS } from '../grader-configs/graderConfigDefaults';
+import {
+  clampConcurrency,
+  subscribeConcurrencyUpdates,
+  type ConcurrencySubscription,
+} from '../grader-configs/concurrencySync';
 import {
   currentLogContext,
   type LogContext,
@@ -54,6 +60,8 @@ const WORKER_ID = `${os.hostname()}:${process.pid}`;
 const IMAGE_WAIT_POLL_MS = 15_000;
 // Extra wait on top of the platform build limit before the run builds the image itself
 const IMAGE_WAIT_MARGIN_SECONDS = 600;
+// Periodic DB check so concurrency stays in sync even if a Redis pub/sub message is missed
+const CONCURRENCY_POLL_MS = 60_000;
 
 /** Logs while a job runs are tagged with its run, submission and the request that queued it. */
 function jobLogContext(job: Job<GradingJobData>): LogContext {
@@ -72,6 +80,8 @@ export class GradingWorker
   implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy
 {
   private worker?: Worker<GradingJobData>;
+  private concurrencySub?: ConcurrencySubscription;
+  private concurrencyTimer?: NodeJS.Timeout;
   private readonly logger = new Logger(GradingWorker.name);
 
   constructor(
@@ -99,6 +109,38 @@ export class GradingWorker
       this.logger.error(
         'Failed to recover orphaned grading submissions',
         stackOf(err),
+      );
+    }
+    await this.syncConcurrency();
+    this.concurrencySub = subscribeConcurrencyUpdates(
+      ({ gradingConcurrency }) => this.applyConcurrency(gradingConcurrency),
+    );
+    this.concurrencyTimer = setInterval(
+      () => void this.syncConcurrency(),
+      CONCURRENCY_POLL_MS,
+    );
+    this.concurrencyTimer.unref();
+  }
+
+  private applyConcurrency(next: number) {
+    if (!this.worker) return;
+    const clamped = clampConcurrency(
+      next,
+      DEFAULT_PLATFORM_LIMITS.gradingConcurrency,
+    );
+    if (this.worker.concurrency !== clamped) {
+      this.worker.concurrency = clamped;
+      this.logger.log(`Grading worker concurrency set to ${clamped}`);
+    }
+  }
+
+  private async syncConcurrency() {
+    try {
+      const settings = await getPlatformSettings(this.entityManager.fork());
+      this.applyConcurrency(settings.gradingConcurrency);
+    } catch (err) {
+      this.logger.warn(
+        `Could not read grading concurrency from settings: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }
@@ -200,7 +242,7 @@ export class GradingWorker
             await em.flush();
 
             const totalPoints = submission.solution.step.points;
-            const jobDir = getJobDir(submissionId);
+            const jobDir = getJobDir(submissionId, run.id);
             const outcome: RunOutcome = { phase: GradingRunPhaseEnum.PREPARE };
 
             try {
@@ -230,6 +272,7 @@ export class GradingWorker
               try {
                 files = await prepareWorkspace({
                   submissionId,
+                  runId: run.id,
                   type,
                   content,
                   graderFileName: instructorCodeName,
@@ -283,7 +326,7 @@ export class GradingWorker
         {
           connection: getRedisConnection(),
           prefix: getQueuePrefix(),
-          concurrency: 1,
+          concurrency: DEFAULT_PLATFORM_LIMITS.gradingConcurrency,
         },
       );
 
@@ -331,6 +374,14 @@ export class GradingWorker
   }
 
   async onModuleDestroy() {
+    if (this.concurrencyTimer) {
+      clearInterval(this.concurrencyTimer);
+      this.concurrencyTimer = undefined;
+    }
+    if (this.concurrencySub) {
+      await this.concurrencySub.close();
+      this.concurrencySub = undefined;
+    }
     if (this.worker) {
       await this.worker.close();
     }

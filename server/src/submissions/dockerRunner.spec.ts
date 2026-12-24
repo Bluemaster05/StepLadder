@@ -369,6 +369,8 @@ describe('GradingContainer.start', () => {
         ReadonlyRootfs: true,
         NetworkMode: 'none',
         Memory: 512 * MB,
+        MemorySwap: 512 * MB,
+        NanoCpus: 1_000_000_000,
         CpuShares: 512,
         PidsLimit: 128,
         AutoRemove: false,
@@ -405,10 +407,10 @@ describe('GradingContainer.start', () => {
     ]);
   });
 
-  it('sizes memory, scratch space and lifetime from the config', async () => {
+  it('sizes memory, swap, CPU cap, scratch space and lifetime from the config', async () => {
     await GradingContainer.start(
       makeFiles(),
-      makeConfig({ memoryMb: 1024, timeoutSeconds: 200 }),
+      makeConfig({ memoryMb: 1024, cpuLimit: 1.5, timeoutSeconds: 200 }),
     );
 
     const options = createOptions();
@@ -418,6 +420,8 @@ describe('GradingContainer.start', () => {
       '/tmp': scratch,
     });
     expect(options.HostConfig?.Memory).toBe(1024 * MB);
+    expect(options.HostConfig?.MemorySwap).toBe(1024 * MB);
+    expect(options.HostConfig?.NanoCpus).toBe(1_500_000_000);
     expect(options.Cmd).toEqual([
       String(PREPARE_TIMEOUT_SECONDS + 200 + TIMEOUT_GRACE_SECONDS + 60),
     ]);

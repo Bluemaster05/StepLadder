@@ -6,7 +6,10 @@ import { createWriteStream, type WriteStream } from 'fs';
 import { Writable } from 'stream';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
-import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderConfigDefaults';
+import {
+  APPROVED_GRADER_IMAGES,
+  DEFAULT_PLATFORM_LIMITS,
+} from '../grader-configs/graderConfigDefaults';
 import {
   ensurePlatformImage,
   isApprovedGraderImage,
@@ -77,6 +80,9 @@ export const MAX_ZIP_ENTRIES = 20_000;
 // Extra time before the host gives up on a grader that ignored its own timeout
 const TIMEOUT_GRACE_SECONDS = 15;
 const BYTES_PER_MB = 1024 * 1024;
+// Docker NanoCpus units (1e9 = 1 vCPU; Docker requires >= 0.01 CPU when set)
+const NANO_CPUS_PER_CORE = 1_000_000_000;
+const MIN_NANO_CPUS = 10_000_000;
 // Exit codes from coreutils timeout: timed out, or killed after ignoring the signal
 const TIMEOUT_EXIT_CODE = 124;
 const KILLED_EXIT_CODE = 137;
@@ -420,6 +426,13 @@ export class GradingContainer {
           TIMEOUT_GRACE_SECONDS +
           60) + (allowDocker ? dockerStartupSeconds(dockerImages.length) : 0);
 
+    const memoryBytes = config.memoryMb * BYTES_PER_MB;
+    const cpuLimit = config.cpuLimit ?? DEFAULT_PLATFORM_LIMITS.graderCpuLimit;
+    const nanoCpus = Math.max(
+      MIN_NANO_CPUS,
+      Math.round(cpuLimit * NANO_CPUS_PER_CORE),
+    );
+
     const container = await docker.createContainer({
       Image: imageTag,
       Entrypoint: ['sleep'],
@@ -433,7 +446,10 @@ export class GradingContainer {
 
         NetworkMode: NETWORK_MODES[config.networkAccess],
 
-        Memory: config.memoryMb * BYTES_PER_MB,
+        Memory: memoryBytes,
+        // Disable swap so a memory-leaking submission hits OOM cleanly instead of thrashing host disk
+        MemorySwap: memoryBytes,
+        NanoCpus: nanoCpus,
         CpuShares: 512,
 
         // Removed in remove(); AutoRemove could delete it before results are read
