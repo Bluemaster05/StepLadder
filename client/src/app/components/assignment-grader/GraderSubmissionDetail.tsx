@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
+import type { SaveGradeOverride } from '@/app/components/grade-override';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
 import { formatStepNumber } from '@/app/components/assignment/types';
 import { FeedbackCommentsDisplay } from '@/app/components/grade-overview/StepSubmissionsOverview';
@@ -12,6 +13,7 @@ import {
   isAutogradeActive,
   type GradingTimeline,
 } from '@/app/components/grading-status';
+import { keptAttempt } from '@/lib/gradePolicy';
 import { StudentHoverCard, type StudentCards } from '@/app/components/student-card';
 import { TIPS, TipText } from '@/app/components/tooltip';
 import { GradingPanel } from './GradingPanel';
@@ -60,6 +62,7 @@ export interface GraderSubmissionDetailProps {
   onDraftChange: (subId: number, field: 'grade' | 'feedback', value: string) => void;
   onSaveGrade: (subId: number) => void;
   onRegrade: (subId: number) => void;
+  onOverrideGrade: SaveGradeOverride;
   onPrevious: () => void;
   onNext: () => void;
   onBackToQueue: () => void;
@@ -86,6 +89,7 @@ export function GraderSubmissionDetail({
   onDraftChange,
   onSaveGrade,
   onRegrade,
+  onOverrideGrade,
   onPrevious,
   onNext,
   onBackToQueue,
@@ -168,6 +172,7 @@ export function GraderSubmissionDetail({
           onDraftChange={onDraftChange}
           onSaveGrade={onSaveGrade}
           onRegrade={onRegrade}
+          onOverrideGrade={onOverrideGrade}
           onOpenStep={onOpenStep}
         />
       ) : (
@@ -197,12 +202,13 @@ function AttemptsAndGrade({
   onDraftChange,
   onSaveGrade,
   onRegrade,
+  onOverrideGrade,
   onOpenStep,
 }: AttemptsAndGradeProps) {
   const [viewedAttemptId, setViewedAttemptId] = useState<number | null>(null);
   const [showOlder, setShowOlder] = useState(false);
 
-  const { step, attempts, studentSteps } = detail;
+  const { step, attempts, studentSteps, canOverrideGrade } = detail;
   const { stepPoints } = item;
   const latest = attempts[0];
   const foundIndex = attempts.findIndex((attempt) => attempt.id === viewedAttemptId);
@@ -304,7 +310,12 @@ function AttemptsAndGrade({
           <div className={styles.attemptHead}>
             <h3 className={styles.panelHeading}>Attempt {numberOf(viewedIndex)}</h3>
             <span className={styles.attemptDate}>{formatSubmittedDate(viewed.createdAt)}</span>
-            {isLatest && <StepStatusPill status={graderItemStatus(item, gradingTimelines[latest.id])} />}
+            {/* This heads the attempt, so it shows the attempt's own grade, not the step's override */}
+            {isLatest && (
+              <StepStatusPill
+                status={graderItemStatus({ ...item, gradeOverride: null }, gradingTimelines[latest.id])}
+              />
+            )}
           </div>
 
           {showTimeline && (
@@ -353,6 +364,9 @@ function AttemptsAndGrade({
           onDraftChange={onDraftChange}
           onSaveGrade={onSaveGrade}
           onBackToLatest={() => setViewedAttemptId(null)}
+          earnedGrade={keptAttempt([...attempts].reverse(), step.gradePolicy)?.grade ?? null}
+          gradeOverride={item.gradeOverride}
+          onOverrideGrade={canOverrideGrade ? onOverrideGrade : undefined}
         />
       </div>
     </>

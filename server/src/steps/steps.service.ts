@@ -58,6 +58,13 @@ import {
   normalizeContent,
   updateContent,
 } from '../common/content/contentFormat';
+import { StepGradePolicyEnum } from './enums/stepGradePolicy.enum';
+import { stepGrade } from './step-grade.rule';
+import { AssignmentGradeOverride } from '../grade-overrides/entities/assignment-grade-override.entity';
+import {
+  assignmentOverrideDto,
+  stepOverrideDto,
+} from '../grade-overrides/dto/grade-override.dto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import {
@@ -242,6 +249,7 @@ export class StepsService {
       completionCriterion:
         createStepDto.completion_criterion ??
         StepCompletionCriterionEnum.MANUAL_CHECKOFF,
+      gradePolicy: createStepDto.grade_policy ?? StepGradePolicyEnum.HIGHEST,
       unlockedAttempts: createStepDto.unlocked_attempts ?? null,
       buildCommand: createStepDto.build_command?.trim() || null,
       ...(createStepDto.max_upload_mb !== undefined && {
@@ -432,6 +440,7 @@ export class StepsService {
       submission_type_id: _submission_type_id,
       assignment_id: _assignment_id,
       completion_criterion,
+      grade_policy,
       unlocked_attempts,
       content_type,
       title: _title,
@@ -482,6 +491,7 @@ export class StepsService {
       ...(completion_criterion !== undefined && {
         completionCriterion: completion_criterion,
       }),
+      ...(grade_policy !== undefined && { gradePolicy: grade_policy }),
       ...(unlocked_attempts !== undefined && {
         unlockedAttempts: unlocked_attempts,
       }),
@@ -538,7 +548,19 @@ export class StepsService {
         step: { $in: stepIds },
         user: { id: user.id },
       },
-      { populate: ['step', 'submissions', 'submissions.gradedBy'] },
+      {
+        populate: [
+          'step',
+          'submissions',
+          'submissions.gradedBy',
+          'gradeOverriddenBy',
+        ],
+      },
+    );
+    const assignmentOverride = await this.em.findOne(
+      AssignmentGradeOverride,
+      { assignment: assignmentId, user: user.id },
+      { populate: ['overriddenBy'] },
     );
     const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
 
@@ -591,13 +613,13 @@ export class StepsService {
         await this.em.flush();
       }
 
-      const gradedAttempts = attempts.filter(
-        (a) => a.grade !== null && a.grade !== undefined,
+      const { grade, original } = stepGrade(
+        step,
+        solution,
+        rawSubmissions,
+        // Attempts that were never graded earn nothing, even once they are all used
+        isComplete && attempts.length === 0,
       );
-      const highestGrade =
-        gradedAttempts.length > 0
-          ? Math.max(...gradedAttempts.map((a) => a.grade!))
-          : null;
 
       // A step is unlocked if:
       // - Assignment is FREE mode, or
@@ -621,7 +643,6 @@ export class StepsService {
 
       let submissionStatus: 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'GRADED' =
         'IN_PROGRESS';
-      let resolvedGrade: number | null = null;
 
       if (attempts.length > 0) {
         const latestAttempt = attempts[attempts.length - 1];
@@ -633,10 +654,8 @@ export class StepsService {
         } else {
           submissionStatus = 'GRADED';
         }
-        resolvedGrade = highestGrade;
       } else if (isComplete) {
         submissionStatus = 'GRADED';
-        resolvedGrade = step.points ?? 0;
       }
 
       progressEntries.push({
@@ -647,7 +666,8 @@ export class StepsService {
         attemptsMade,
         submissionStatus,
         gradingStatus: attempts.at(-1)?.gradingStatus ?? null,
-        grade: resolvedGrade,
+        grade,
+        gradeOverride: stepOverrideDto(solution, original),
         attempts,
       });
     }
@@ -672,6 +692,10 @@ export class StepsService {
       isComplete: allComplete,
       progressPercent,
       nextStepId,
+      gradeOverride: assignmentOverrideDto(
+        assignmentOverride,
+        progressEntries.reduce((sum, entry) => sum + (entry.grade ?? 0), 0),
+      ),
       steps: progressEntries,
     };
   }

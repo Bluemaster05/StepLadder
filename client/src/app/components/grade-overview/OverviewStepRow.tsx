@@ -2,6 +2,7 @@
 
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
 import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assignment/types';
+import { OverriddenTag, type SaveGradeOverride } from '@/app/components/grade-override';
 import { StepSubmissionsOverview } from './StepSubmissionsOverview';
 import type {
   GradeOverviewRolePrefix,
@@ -23,6 +24,8 @@ export interface OverviewStepRowProps {
   student: StudentOverviewItem;
   isExpanded: boolean;
   onToggle: () => void;
+  /** Left out for people who can't override grades */
+  onOverrideGrade?: SaveGradeOverride;
   rolePrefix: GradeOverviewRolePrefix;
   courseId: number;
   assignmentId: number;
@@ -33,6 +36,7 @@ export function OverviewStepRow({
   student,
   isExpanded,
   onToggle,
+  onOverrideGrade,
   rolePrefix,
   courseId,
   assignmentId,
@@ -51,6 +55,7 @@ export function OverviewStepRow({
         </span>
         <span className={assignmentStyles.stepRight}>
           <StepStatusPill status={toStatusDisplay(step.status)} />
+          {step.gradeOverride && <OverriddenTag />}
           <span className={styles.stepPoints}>
             {step.score}/{step.points}
           </span>
@@ -79,6 +84,7 @@ export function OverviewStepRow({
           courseId={courseId}
           assignmentId={assignmentId}
           showNotGraded
+          onOverrideGrade={onOverrideGrade}
         />
       )}
     </div>

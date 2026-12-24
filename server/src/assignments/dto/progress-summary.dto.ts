@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { GradeOverrideDto } from '../../grade-overrides/dto/grade-override.dto';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional } from 'class-validator';
 import { GradedByUserSummaryDto } from '../../submissions/dto/submission-response.dto';
@@ -35,6 +36,14 @@ export class AssignmentProgressDto {
   @ApiProperty({ description: 'A step is done or has an attempt' })
   isStarted!: boolean;
   @ApiProperty() pointsEarned!: number;
+
+  @ApiPropertyOptional({
+    description: "Set when the teacher replaced the assignment's grade",
+    type: GradeOverrideDto,
+    nullable: true,
+  })
+  gradeOverride?: GradeOverrideDto | null;
+
   @ApiProperty() totalPoints!: number;
 }
 

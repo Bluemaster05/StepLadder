@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Solution } from './entities/solution.entity';
-import { meetsStepRequirement } from '../steps/step-completion.rule';
+import { isSolutionComplete } from '../steps/step-completion.rule';
 
 /**
  * Decides whether a student's step is complete. Only needs the database, so both the API
@@ -23,20 +23,10 @@ export class StepCompletionService {
       'step',
       'submissions',
     ]);
-    const stepEntity = populatedSolution.step;
-
-    if (!stepEntity.completionCriterion) {
-      return solution.isComplete;
-    }
-
-    const grades = [...populatedSolution.submissions]
-      .map((s) => s.grade)
-      .filter((g): g is number => g !== null && g !== undefined);
     // Passing score or every attempt used; see meetsStepRequirement
-    const isComplete = meetsStepRequirement(
-      stepEntity,
-      solution.attempts ?? 0,
-      grades,
+    const isComplete = isSolutionComplete(
+      populatedSolution.step,
+      populatedSolution,
     );
 
     if (isComplete !== solution.isComplete) {

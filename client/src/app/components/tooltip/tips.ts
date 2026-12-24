@@ -13,9 +13,11 @@ export const TIPS = {
   graderReported: "Raw score returned by the grader. The final score is capped at the step's maximum points.",
 
   // Progress and grades
-  highestGrade: 'Scores use the highest graded attempt for each step.',
+  keptGrade:
+    'Each step keeps its highest or latest graded attempt, based on step settings. Teacher overrides on a step or assignment replace the earned score.',
   inProgress: 'Started but not complete. Includes submissions awaiting a grade.',
-  averageScore: "Across all enrolled students, using highest graded attempts. Students who haven't started count as 0.",
+  averageScore:
+    "Across all enrolled students, using each step's kept attempt and any teacher overrides. Students who haven't started count as 0.",
   needsGrading: 'Latest attempts without a grade, including runs currently being autograded and failed runs.',
   activeAssignments: 'All published assignments, including those past their due date.',
 

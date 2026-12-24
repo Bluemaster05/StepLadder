@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { GradeOverrideDto } from '../../grade-overrides/dto/grade-override.dto';
 import { CourseMembershipRole } from '../../courses/enums/course-membership-role.enum';
 
 export class StudentSummaryDto {
@@ -99,6 +100,13 @@ export class AssignmentStudentBreakdownDto {
     example: 40,
   })
   pointsEarned?: number;
+
+  @ApiPropertyOptional({
+    description: "Set when the teacher replaced the assignment's grade",
+    type: GradeOverrideDto,
+    nullable: true,
+  })
+  gradeOverride?: GradeOverrideDto | null;
 
   @ApiPropertyOptional({
     description: 'Total points possible for this assignment',

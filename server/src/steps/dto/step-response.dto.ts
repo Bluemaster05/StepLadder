@@ -3,6 +3,7 @@ import { SubmissionTypeResponseDto } from '../../submission-type/dto/submission-
 import { GradingTypeResponseDto } from '../../grading-type/dto/grading-type-response.dto';
 
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
+import { StepGradePolicyEnum } from '../enums/stepGradePolicy.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
 
@@ -102,6 +103,12 @@ export class StepResponseDto {
     enum: StepCompletionCriterionEnum,
   })
   completionCriterion?: StepCompletionCriterionEnum;
+  @ApiProperty({
+    description: 'Which grade counts when a student submits more than once',
+    enum: StepGradePolicyEnum,
+    enumName: 'StepGradePolicyEnum',
+  })
+  gradePolicy!: StepGradePolicyEnum;
   @ApiPropertyOptional({
     description: 'Number of attempts required before unlocking next step',
     example: 3,

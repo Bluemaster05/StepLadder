@@ -39,6 +39,9 @@ export interface GradeOverviewViewProps {
   expandedStepIds: Set<string>;
   onToggleStudent: (studentId: number) => void;
   onToggleStep: (studentId: number, stepId: number) => void;
+  /** Both left out for TAs, who can't override grades. Null brings the earned grade back. */
+  onOverrideStepGrade?: (studentId: number, stepId: number, grade: number | null) => Promise<string | null>;
+  onOverrideAssignmentGrade?: (studentId: number, grade: number | null) => Promise<string | null>;
 }
 
 export type ProgressOverviewViewProps = GradeOverviewViewProps;
@@ -61,6 +64,8 @@ export function GradeOverviewView({
   expandedStepIds,
   onToggleStudent,
   onToggleStep,
+  onOverrideStepGrade,
+  onOverrideAssignmentGrade,
 }: GradeOverviewViewProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
@@ -141,7 +146,7 @@ export function GradeOverviewView({
         <div className={assignmentStyles.sectionHead}>
           <span className={panelStyles.statLabel}>
             <h2 className={assignmentStyles.sectionTitle}>Students</h2>
-            <InfoTip label="Scores">{TIPS.highestGrade}</InfoTip>
+            <InfoTip label="Scores">{TIPS.keptGrade}</InfoTip>
           </span>
         </div>
 
@@ -185,6 +190,12 @@ export function GradeOverviewView({
                 onToggle={() => onToggleStudent(student.id)}
                 expandedStepIds={expandedStepIds}
                 onToggleStep={(stepId) => onToggleStep(student.id, stepId)}
+                onOverrideStepGrade={
+                  onOverrideStepGrade && ((stepId, grade) => onOverrideStepGrade(student.id, stepId, grade))
+                }
+                onOverrideAssignmentGrade={
+                  onOverrideAssignmentGrade && ((grade) => onOverrideAssignmentGrade(student.id, grade))
+                }
                 rolePrefix={rolePrefix}
                 courseId={courseId}
                 assignmentId={assignmentId}

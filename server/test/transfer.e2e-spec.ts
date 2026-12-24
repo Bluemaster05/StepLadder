@@ -221,6 +221,7 @@ describe('Moving courses and labs between servers (e2e)', () => {
       .field('points', 25)
       .field('max_attempts', 3)
       .field('min_score', 20)
+      .field('grade_policy', 'LATEST')
       .field('completion_criterion', 'FULL_POINTS')
       .field('grading_type_id', types.grading[GradingTypeEnum.AUTOGRADE].id)
       .field(
@@ -370,6 +371,7 @@ describe('Moving courses and labs between servers (e2e)', () => {
     );
     expect(step.assignment.course.teacher.id).toBe(user.id);
     expect(step.graderConfig?.owner?.id).toBe(user.id);
+    expect(step.gradePolicy).toBe('LATEST');
     expect(step.gradingFileName).toMatch(new RegExp(`^${step.id}_\\d+\\.zip$`));
     expect(
       await em.count(GraderImageBuild, { zipSha256: step.gradingFileSha256 }),

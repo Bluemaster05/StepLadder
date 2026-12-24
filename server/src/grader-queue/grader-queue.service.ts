@@ -56,6 +56,7 @@ const ITEM_COLUMNS = `
   c."id" as "course_id", c."title" as "course_title",
   u."id" as "student_id", ${STUDENT_NAME} as "student_name", u."email" as "student_email",
   (select count(*)::int from "submission" s where s."solution_id" = sol."id") as "attempt_count",
+  sol."grade_override",
   l."id" as "latest_id", l."grade", l."status", l."grading_error", l."created_at",
   l."grading_queued_at", l."grading_started_at", l."grading_finished_at",
   ${IS_STAFF_AUTHOR} as "is_staff_submission"`;
@@ -114,6 +115,7 @@ interface ItemRow {
   student_name: string;
   student_email: string;
   attempt_count: number;
+  grade_override: number | null;
   latest_id: number;
   grade: number | null;
   status: GradingStatusEnum;
@@ -158,6 +160,7 @@ function toItem(row: ItemRow): GraderQueueItemDto {
     studentEmail: row.student_email,
     isStaffSubmission: row.is_staff_submission,
     attemptCount: row.attempt_count,
+    gradeOverride: row.grade_override,
     latest: {
       id: row.latest_id,
       grade: row.grade,
@@ -360,6 +363,7 @@ export class GraderQueueService {
 
     return {
       item: toItem(row),
+      canOverrideGrade: hasRole(user, Role.TEACHER),
       step,
       attempts,
       studentSteps: steps.map((s) => ({
