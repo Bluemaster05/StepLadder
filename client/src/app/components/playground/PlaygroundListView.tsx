@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { GraderConfigFacts } from '@/app/components/grader-configs/GraderConfigFacts';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { Pager, usePagedList } from '@/app/components/pager';
 import { SearchableSelect } from '@/app/components/searchable-select';
+import { InfoTip } from '@/app/components/tooltip';
 import type { LabSummaryDto } from './types';
 import styles from './playground.module.css';
 
@@ -55,6 +57,9 @@ export function PlaygroundListView({
   // UI-only: which lab is waiting for delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
+  const startingConfig = configOptions.find((option) =>
+    newFromConfigId === null ? option.isSystemDefault : option.id === newFromConfigId
+  );
   const query = search.trim().toLowerCase();
   const matching = labs.filter(
     (lab) => !query || lab.name.toLowerCase().includes(query) || lab.image.toLowerCase().includes(query)
@@ -103,9 +108,16 @@ export function PlaygroundListView({
             />
           </label>
           <div className={configStyles.field}>
-            <label htmlFor="new-lab-config" className={configStyles.label}>
-              Start from
-            </label>
+            <span className={configStyles.labelRow}>
+              <label htmlFor="new-lab-config" className={configStyles.label}>
+                Start from
+              </label>
+              {startingConfig && (
+                <InfoTip label={startingConfig.label}>
+                  <GraderConfigFacts config={startingConfig} />
+                </InfoTip>
+              )}
+            </span>
             <SearchableSelect
               id="new-lab-config"
               inputClassName={configStyles.input}

@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { HoverCard } from "@/app/components/tooltip";
+import { formatTime, sortByDueDate, type CalendarDeadline } from "./types";
 import styles from "./DashboardPanels.module.css";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
 interface DashboardCalendarProps {
   today: Date;
-  /** ISO dates to mark */
-  deadlines: string[];
+  deadlines: CalendarDeadline[];
   legend: string;
 }
 
@@ -24,7 +26,11 @@ function monthCells(month: Date): Date[] {
 export function DashboardCalendar({ today, deadlines, legend }: DashboardCalendarProps) {
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
 
-  const dueDays = new Set(deadlines.map((deadline) => new Date(deadline).toDateString()));
+  const dueByDay = new Map<string, CalendarDeadline[]>();
+  for (const deadline of sortByDueDate(deadlines)) {
+    const key = new Date(deadline.dueDate).toDateString();
+    dueByDay.set(key, [...(dueByDay.get(key) ?? []), deadline]);
+  }
 
   function moveMonth(offset: number) {
     setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1));
@@ -89,18 +95,49 @@ export function DashboardCalendar({ today, deadlines, legend }: DashboardCalenda
         {monthCells(month).map((day) => {
           const key = day.toDateString();
           const isToday = key === today.toDateString();
-          const isDue = dueDays.has(key);
+          const due = dueByDay.get(key);
           const classes = [
             styles.day,
             day.getMonth() !== month.getMonth() ? styles.dayOutside : "",
-            isDue ? styles.dayDue : "",
+            due ? styles.dayDue : "",
             isToday ? styles.dayToday : "",
           ].join(" ");
+          if (!due) {
+            return (
+              <span key={key} className={classes}>
+                {day.getDate()}
+              </span>
+            );
+          }
+          const dateLabel = day.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
           return (
-            <span key={key} className={classes}>
-              {day.getDate()}
-              {isDue && <i className={styles.dayDot} aria-label={legend} />}
-            </span>
+            <HoverCard
+              key={key}
+              label={`Due ${dateLabel}`}
+              triggerLabel={`${dateLabel}, ${due.length} due`}
+              triggerClassName={classes}
+              trigger={
+                <>
+                  {day.getDate()}
+                  <i className={styles.dayDot} aria-hidden="true" />
+                </>
+              }
+            >
+              <p className={styles.dueCardDate}>{dateLabel}</p>
+              {/* Scrolls when a day has many; a day's deadlines are few enough to load together */}
+              <ul className={styles.dueCardList}>
+                {due.map((deadline) => (
+                  <li key={deadline.id}>
+                    <Link href={deadline.href} className={styles.dueCardLink}>
+                      {deadline.title}
+                    </Link>
+                    <span className={styles.rowSub}>
+                      {[deadline.courseTitle, formatTime(new Date(deadline.dueDate))].filter(Boolean).join(" · ")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </HoverCard>
           );
         })}
       </div>

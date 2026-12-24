@@ -1,0 +1,126 @@
+/* Doubled class: MUI's own tooltip styles have the same weight and may load later */
+.tooltip.tooltip {
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 8px 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(20, 25, 30, 0.16);
+  font-family: var(--font-body), sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Info button ---------- */
+
+/* 24px to tap, but takes the room of its 14px icon so labels keep their height */
+.info {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -5px -1px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-muted);
+  vertical-align: middle;
+  cursor: help;
+}
+
+.info:hover {
+  color: var(--accent);
+}
+
+.info:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ---------- Text with a tip ---------- */
+
+.tipText {
+  cursor: help;
+  text-decoration: underline dotted var(--text-muted) 1px;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Disabled controls ---------- */
+
+.reason {
+  display: inline-flex;
+}
+
+.reasonBlock {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.reasonActive {
+  border-radius: 8px;
+  cursor: not-allowed;
+}
+
+/* So hovering or tapping the disabled control reaches the wrapper */
+.reasonActive * {
+  pointer-events: none;
+}
+
+/* ---------- Hover card ---------- */
+
+.cardLayer {
+  z-index: 1200;
+}
+
+.card {
+  width: max-content;
+  min-width: 200px;
+  max-width: min(320px, calc(100vw - 24px));
+  max-height: min(320px, calc(100vh - 24px));
+  padding: 12px 14px;
+  overflow-y: auto;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(20, 25, 30, 0.16);
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.card:focus {
+  outline: none;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* A hover card's trigger when it is a name in running text */
+.textTrigger {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline dotted var(--text-muted) 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.textTrigger:hover {
+  color: var(--accent);
+}

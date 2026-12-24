@@ -111,7 +111,6 @@ export function TeacherAssignmentView({
                   type="button"
                   className={styles.secondaryButton}
                   onClick={onEditSettings}
-                  title="Edit assignment settings"
                 >
                   <svg
                     width="16"

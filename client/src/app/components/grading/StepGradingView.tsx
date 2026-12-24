@@ -7,6 +7,7 @@ import { assignmentCourseLabels } from "@/app/components/assignment/types";
 import { GraderWorkspace } from "@/app/components/assignment-grader/GraderWorkspace";
 import { stepLabel } from "@/app/components/assignment-grader/graderDisplay";
 import type { GraderQueue } from "@/app/components/assignment-grader/types";
+import type { StudentCards } from "@/app/components/student-card";
 
 export type GradingRolePrefix = "teacher" | "ta";
 
@@ -20,6 +21,7 @@ export interface StepGradingViewProps {
   queue: GraderQueue;
   /** Link to this step's grading runs (autograded steps). */
   gradingRunsHref?: string;
+  studentCards?: StudentCards;
 }
 
 export function StepGradingView({

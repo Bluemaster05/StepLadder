@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { RunStatusPill } from '@/app/components/grading-runs/RunStatusPill';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
+import { DisabledReason, TIPS } from '@/app/components/tooltip';
 import {
   SAMPLE_KIND_LABELS,
   formatScore,
@@ -53,6 +54,7 @@ export function LabSamplesPanel({
   // UI-only: which sample is waiting for delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const canRun = hasGrader && !starting;
+  const needsGrader = hasGrader ? null : TIPS.needsGraderZip;
 
   return (
     <section className={configStyles.panel} aria-labelledby="samples-title">
@@ -64,15 +66,16 @@ export function LabSamplesPanel({
           <button type="button" className={configStyles.button} onClick={onAddSample}>
             Add sample
           </button>
-          <button
-            type="button"
-            className={`${configStyles.button} ${configStyles.buttonPrimary}`}
-            onClick={() => onRun()}
-            disabled={!canRun || samples.length === 0}
-            title={hasGrader ? 'Run every sample with the current settings' : 'Upload a grader zip first'}
-          >
-            {starting ? 'Starting...' : 'Run all'}
-          </button>
+          <DisabledReason reason={needsGrader}>
+            <button
+              type="button"
+              className={`${configStyles.button} ${configStyles.buttonPrimary}`}
+              onClick={() => onRun()}
+              disabled={!canRun || samples.length === 0}
+            >
+              {starting ? 'Starting...' : 'Run all'}
+            </button>
+          </DisabledReason>
         </div>
       </div>
 
@@ -101,14 +104,16 @@ export function LabSamplesPanel({
                   <span className={styles.sampleName}>{sample.name}</span>
                 )}
                 <div className={styles.sampleActions}>
-                  <button
-                    type="button"
-                    className={`${configStyles.button} ${styles.smallButton}`}
-                    onClick={() => onRun([sample.id])}
-                    disabled={!canRun || isLabRunActive(run)}
-                  >
-                    Run
-                  </button>
+                  <DisabledReason reason={needsGrader}>
+                    <button
+                      type="button"
+                      className={`${configStyles.button} ${styles.smallButton}`}
+                      onClick={() => onRun([sample.id])}
+                      disabled={!canRun || isLabRunActive(run)}
+                    >
+                      Run
+                    </button>
+                  </DisabledReason>
                   <a
                     href={sampleDownloadHref(sample.id)}
                     download

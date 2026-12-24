@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import type { SubmissionDetailDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
+import { TIPS, TipText } from '@/app/components/tooltip';
 import { RunStatusPill } from './RunStatusPill';
 import { RunDownloads } from './RunDownloads';
 import { useFrameThemeStyle } from './useFrameThemeStyle';
@@ -104,7 +105,11 @@ export function SubmissionDetailView({
           {submission.studentName
             ? `${submission.studentName} (${submission.studentEmail})`
             : submission.studentEmail}
-          {submission.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
+          {submission.isStaffSubmission && (
+            <TipText tip={TIPS.staffSubmission} className={styles.staffTag}>
+              staff
+            </TipText>
+          )}
         </span>
         <span className={`${styles.notice} ${styles.noMargin}`}>
           Attempt {submission.attemptNumber} of {submission.attempts.length} · submitted{' '}

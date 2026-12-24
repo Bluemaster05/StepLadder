@@ -17,6 +17,7 @@ import {
   type StudentFeedback,
 } from "./types";
 import { ShowMore } from "@/app/components/pager";
+import { TruncatedText } from "@/app/components/tooltip";
 import { useShownCourses } from "./useShownCourses";
 import styles from "./DashboardPanels.module.css";
 
@@ -283,9 +284,9 @@ export function StudentDashboardView({
             </svg>
             <div className={styles.feedbackCopy}>
               <p className={styles.rowTitle}>Feedback on {feedback.assignmentTitle}</p>
-              <p className={styles.feedbackLine}>
-                {feedback.graderName} · “{feedback.excerpt}” · {relativeDay(new Date(feedback.date), today)}
-              </p>
+              <TruncatedText className={styles.feedbackLine}>
+                {`${feedback.graderName} · “${feedback.excerpt}” · ${relativeDay(new Date(feedback.date), today)}`}
+              </TruncatedText>
             </div>
             <Link href={assignmentHref(feedback, feedback.assignmentId)} className={styles.textLink}>
               Read →
@@ -298,7 +299,11 @@ export function StudentDashboardView({
         {today ? (
           <DashboardCalendar
             today={today}
-            deadlines={assignments.flatMap((assignment) => (assignment.dueDate ? [assignment.dueDate] : []))}
+            deadlines={assignments.flatMap(({ id, title, courseId, courseTitle, courseRole, dueDate }) =>
+              dueDate
+                ? [{ id, title, courseTitle, dueDate, href: assignmentHref({ courseRole, courseId }, id) }]
+                : []
+            )}
             legend="Assignment due"
           />
         ) : (
