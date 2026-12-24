@@ -59,6 +59,12 @@ export class AssignmentStudentBreakdownDto {
   })
   isComplete!: boolean;
 
+  @ApiProperty({
+    description: 'Whether the student has completed or attempted any step',
+    example: true,
+  })
+  isStarted!: boolean;
+
   @ApiPropertyOptional({
     description: 'The order number of the step the student is currently on',
     type: Number,

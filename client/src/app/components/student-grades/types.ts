@@ -15,6 +15,8 @@ export interface StudentAssignmentGradeItem {
   totalSteps: number;
   progressPercent: number;
   isComplete: boolean;
+  /** Whether the student has completed or attempted any step */
+  isStarted: boolean;
   steps: StudentStepProgressItem[];
   /** Steps load when the assignment is opened */
   isLoadingSteps?: boolean;
@@ -33,6 +35,8 @@ export interface StudentGradesViewProps {
   studentEmail: string;
   assignments: StudentAssignmentGradeItem[];
   loading: boolean;
+  /** The student isn't in the course, or their grades couldn't be read */
+  loadFailed: boolean;
   expandedAssignmentIds: Set<number>;
   expandedStepIds: Set<string>;
   onToggleAssignment: (assignmentId: number) => void;
@@ -43,7 +47,7 @@ export type AssignmentGradeStatus = 'Completed' | 'In progress' | 'Not started';
 
 export function assignmentGradeStatus(assignment: StudentAssignmentGradeItem): AssignmentGradeStatus {
   if (assignment.isComplete) return 'Completed';
-  return assignment.completedSteps > 0 || assignment.pointsEarned > 0 ? 'In progress' : 'Not started';
+  return assignment.isStarted ? 'In progress' : 'Not started';
 }
 
 /** Whole percent of a/b, or null when there is nothing to score. */

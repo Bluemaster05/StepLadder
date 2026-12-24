@@ -12,7 +12,7 @@ export const client = createClient<paths>({
   fetch: customFetch,
 });
 
-async function getCsrfToken(): Promise<string> {
+async function fetchCsrfToken(): Promise<string> {
   try {
     const response = await fetch(`${baseUrl}/api/auth/csrf-token`, {
       credentials: 'include',
@@ -26,6 +26,17 @@ async function getCsrfToken(): Promise<string> {
   } catch {
     return '';
   }
+}
+
+// The first token request after signing in sets the CSRF cookie. Requests sent together share
+// it, or each would get its own cookie and only the last token would match
+let csrfPromise: Promise<string> | null = null;
+
+function getCsrfToken(): Promise<string> {
+  csrfPromise ??= fetchCsrfToken().finally(() => {
+    csrfPromise = null;
+  });
+  return csrfPromise;
 }
 
 async function prepareRequest(req: Request): Promise<Request> {

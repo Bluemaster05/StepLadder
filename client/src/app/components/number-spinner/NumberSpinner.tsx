@@ -107,6 +107,12 @@ export function NumberSpinner({
     [disabled, value, textValue, min, clampValue, onChange]
   );
 
+  // Holding a button keeps calling this, so it has to see the value as it is by then
+  const applyDeltaRef = useRef(applyDelta);
+  useEffect(() => {
+    applyDeltaRef.current = applyDelta;
+  }, [applyDelta]);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
     setTextValue(raw);
@@ -170,7 +176,7 @@ export function NumberSpinner({
     clearHoldTimers();
     holdTimeoutRef.current = setTimeout(() => {
       holdIntervalRef.current = setInterval(() => {
-        applyDelta(delta);
+        applyDeltaRef.current(delta);
       }, 60);
     }, 350);
   };

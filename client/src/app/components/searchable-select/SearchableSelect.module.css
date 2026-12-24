@@ -11,6 +11,16 @@
   text-overflow: ellipsis;
 }
 
+.input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.wrapper:has(.input:disabled)::before,
+.wrapper:has(.input:disabled)::after {
+  opacity: 0.55;
+}
+
 /* Magnifying glass drawn with borders, so no image or icon font is needed */
 .wrapper::after {
   content: "";

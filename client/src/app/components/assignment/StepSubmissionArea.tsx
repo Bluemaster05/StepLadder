@@ -8,11 +8,14 @@ import {
   getHighestGradedAttempt,
   getLatestAttempt,
   getStepSubmissionTypeName,
+  isReadOnlyStep,
+  scoreToFinish,
   timelineFromAttempt,
   type StepAttemptItem,
   type StepDisplayItem,
   type StepSubmissionState,
 } from './types';
+import { isRichTextEmpty } from '@/app/components/content-editor';
 import { AttemptDetails, formatSubmissionDate } from './AttemptDetails';
 import {
   GRADING_STATUS_LABELS,
@@ -37,6 +40,8 @@ export interface StepSubmissionAreaProps {
   onCompleteStep?: (step: StepDisplayItem) => void;
   isCompleting?: boolean;
   hasNextStep?: boolean;
+  /** Whether the student may work on the next step already. */
+  isNextStepOpen?: boolean;
 }
 
 function plural(count: number, noun: string): string {
@@ -117,6 +122,7 @@ export function StepSubmissionArea({
   onCompleteStep,
   isCompleting = false,
   hasNextStep = true,
+  isNextStepOpen = true,
 }: StepSubmissionAreaProps) {
   const {
     feedbacks,
@@ -165,8 +171,6 @@ export function StepSubmissionArea({
   const attemptsLeft =
     maxAttempts != null ? Math.max(0, maxAttempts - attemptsCount) : null;
 
-  const resolvedMinScore =
-    step.min_score ?? (step as unknown as { minScore?: number | null }).minScore ?? null;
   // Polled status is fresher than step progress while a job is running
   const timelineFor = (attempt: StepAttemptItem) =>
     gradingTimelines[attempt.id] ?? timelineFromAttempt(attempt);
@@ -225,27 +229,14 @@ export function StepSubmissionArea({
       ' · updates automatically';
   }
 
-  const hasReachedMaxAttempts =
-    maxAttempts != null && attemptsCount >= maxAttempts;
-  const meetsMinScore =
-    step.grade !== null &&
-    step.grade !== undefined &&
-    (resolvedMinScore != null && resolvedMinScore > 0
-      ? step.grade >= resolvedMinScore
-      : true);
+  const hasGrade = step.grade !== null && step.grade !== undefined;
+  // Whether a step is finished is the server's call; in any order, a graded one can be left
+  const canContinue = step.isComplete || (hasGrade && isNextStepOpen);
 
-  const hasPassingCondition =
-    resolvedMinScore != null && resolvedMinScore > 0
-      ? meetsMinScore || hasReachedMaxAttempts
-      : true;
-
-  const canContinue =
-    hasPassingCondition &&
-    (step.isComplete ||
-      ((activeStatus === 'GRADED' || (step.grade !== null && step.grade !== undefined)) &&
-        hasPassingCondition));
-
-  const feedback = feedbacks[step.id];
+  const savedFeedback = feedbacks[step.id];
+  // "Submitted" is old news once the attempt it was about has been graded
+  const isSettled = latestTimeline?.status === 'GRADED' || latestTimeline?.status === 'ERROR';
+  const feedback = savedFeedback?.success && isSettled ? undefined : savedFeedback;
   const feedbackAlert = feedback ? (
     <div
       className={`${styles.alert} ${feedback.success ? styles.alertSuccess : styles.alertError}`}
@@ -255,15 +246,17 @@ export function StepSubmissionArea({
     </div>
   ) : null;
 
-  if (subType === 'None') {
-    if (!feedback && !onCompleteStep) {
+  if (isReadOnlyStep(step)) {
+    // Once it's complete, the button only leads on to the next step
+    const canAct = Boolean(onCompleteStep) && (!step.isComplete || isNextStepOpen);
+    if (!feedback && !canAct) {
       return null;
     }
 
     return (
       <div className={styles.area}>
         {feedbackAlert}
-        {onCompleteStep && (
+        {canAct && onCompleteStep && (
           <div className={styles.panel}>
             <div className={styles.panelFooter}>
               <span className={styles.footerNote}>Nothing to submit for this step</span>
@@ -274,7 +267,13 @@ export function StepSubmissionArea({
                   onClick={() => onCompleteStep(step)}
                   disabled={isCompleting}
                 >
-                  <span>{isCompleting ? 'Marking complete…' : 'Mark complete and continue'}</span>
+                  <span>
+                    {step.isComplete
+                      ? 'Continue to next step'
+                      : isCompleting
+                        ? 'Marking complete…'
+                        : 'Mark complete and continue'}
+                  </span>
                   <ArrowIcon />
                 </button>
               </div>
@@ -287,11 +286,9 @@ export function StepSubmissionArea({
 
   const isGraded = activeStatus === 'GRADED';
   const isCheckoff = step.gradingType?.type === 'CHECKOFF';
-  const isUngraded = step.gradingType?.type === 'NONE';
   const isSubmitting = submittingStepId === step.id;
   const attemptsText =
     attemptsLeft != null ? `${attemptsLeft} of ${maxAttempts} attempts left` : 'Unlimited attempts';
-  const hasScore = step.grade !== null && step.grade !== undefined;
   const highestGradedAttempt = getHighestGradedAttempt(step);
 
   let panelSub: ReactNode = null;
@@ -304,8 +301,6 @@ export function StepSubmissionArea({
         {' · '}
         Highest grade
       </>
-    ) : isUngraded ? (
-      'This step is not graded'
     ) : (
       'Highest grade'
     );
@@ -319,8 +314,8 @@ export function StepSubmissionArea({
     panelSub = attemptsCount > 0 ? 'Ready for another attempt' : 'Not submitted yet';
   }
 
-  const showMinScoreNote =
-    isGraded && !canContinue && resolvedMinScore != null && resolvedMinScore > 0;
+  const neededScore = scoreToFinish(step);
+  const showMinScoreNote = isGraded && hasNextStep && !canContinue && neededScore !== null;
   const showReattempt = isGraded && canReattempt;
   const showContinue = Boolean(onCompleteStep) && canContinue;
   const showPanel =
@@ -330,18 +325,20 @@ export function StepSubmissionArea({
   const submitDisabled =
     isSubmitting ||
     (subType === 'RichText'
-      ? !richTextSubmissions[step.id] ||
-      !richTextSubmissions[step.id].content ||
-      richTextSubmissions[step.id].content!.length === 0
+      ? isRichTextEmpty(richTextSubmissions[step.id] ?? null)
       : subType === 'PlainText'
         ? !plainTextSubmissions[step.id]?.trim()
         : !codeFiles[step.id]);
 
-  const handleSubmit = () => {
-    setIsReattempting(false);
-    if (subType === 'RichText') onSubmitRichText(step);
-    else if (subType === 'PlainText') onSubmitPlainText(step);
-    else onSubmitFile(step);
+  const handleSubmit = async () => {
+    const submit =
+      subType === 'RichText'
+        ? onSubmitRichText
+        : subType === 'PlainText'
+          ? onSubmitPlainText
+          : onSubmitFile;
+    // The answer box stays open until the answer is in, so a failed one can be sent again
+    if (await submit(step)) setIsReattempting(false);
   };
 
   const sortedAttempts = [...(step.attempts ?? [])].sort((a, b) => b.attemptNumber - a.attemptNumber);
@@ -374,7 +371,7 @@ export function StepSubmissionArea({
                 </span>
                 {panelSub && <span className={styles.panelSub}>{panelSub}</span>}
               </div>
-              {hasScore && (
+              {hasGrade && (
                 <span className={styles.score} aria-label={`Score ${step.grade} of ${step.points ?? 0}`}>
                   {step.grade}
                   <span className={styles.scoreTotal}>/{step.points ?? 0}</span>
@@ -389,8 +386,8 @@ export function StepSubmissionArea({
             {showMinScoreNote && (
               <p className={styles.notice}>
                 {maxAttempts != null
-                  ? `Score at least ${resolvedMinScore}/${step.points ?? 0} to unlock the next step, or exhaust remaining attempts.`
-                  : `Score at least ${resolvedMinScore}/${step.points ?? 0} to unlock the next step.`}
+                  ? `Score at least ${neededScore}/${step.points ?? 0} to unlock the next step, or use all ${maxAttempts} attempts.`
+                  : `Score at least ${neededScore}/${step.points ?? 0} to unlock the next step.`}
               </p>
             )}
           </div>
@@ -463,9 +460,12 @@ export function StepSubmissionArea({
                   type="file"
                   accept={isCodeUpload ? CODE_UPLOAD_ACCEPT : FILE_SUBMISSION_ACCEPT}
                   className={styles.fileInputHidden}
-                  onChange={(e) =>
-                    onFileSelect(step.id, e.target.files && e.target.files[0] ? e.target.files[0] : null)
-                  }
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null;
+                    // Or choosing the same file again wouldn't count as a change
+                    e.target.value = '';
+                    if (file) onFileSelect(step.id, file);
+                  }}
                   disabled={isSubmitting}
                 />
                 <span className={styles.fileDropzoneMain}>
@@ -513,29 +513,26 @@ export function StepSubmissionArea({
             <div className={styles.composerMeta}>
               <span>{attemptsText}</span>
               {step.points !== undefined && <span>Worth {plural(step.points, 'point')}</span>}
-              {isUngraded && <span>This step is not graded</span>}
             </div>
-            {!isUngraded && (
-              <div className={styles.actions}>
-                {activeReattempt && (
-                  <button
-                    type="button"
-                    className={`${styles.button} ${styles.buttonGhost}`}
-                    onClick={() => setIsReattempting(false)}
-                  >
-                    Cancel
-                  </button>
-                )}
+            <div className={styles.actions}>
+              {activeReattempt && (
                 <button
                   type="button"
-                  className={`${styles.button} ${styles.buttonPrimary}`}
-                  onClick={handleSubmit}
-                  disabled={submitDisabled}
+                  className={`${styles.button} ${styles.buttonGhost}`}
+                  onClick={() => setIsReattempting(false)}
                 >
-                  {isSubmitting ? 'Submitting…' : isCheckoff ? 'Request checkoff' : 'Submit step'}
+                  Cancel
                 </button>
-              </div>
-            )}
+              )}
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonPrimary}`}
+                onClick={handleSubmit}
+                disabled={submitDisabled}
+              >
+                {isSubmitting ? 'Submitting…' : isCheckoff ? 'Request checkoff' : 'Submit step'}
+              </button>
+            </div>
           </div>
         </section>
       )}

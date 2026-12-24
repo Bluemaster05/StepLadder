@@ -208,15 +208,16 @@ export function TeacherStudentsView({
             </div>
             <p className={panelStyles.statValue}>{loading ? dash : students.length}</p>
           </div>
-          <div className={panelStyles.statCard}>
-            <div className={panelStyles.statTop}>
-              <span>Pending invites</span>
+          {isTeacher && (
+            <div className={panelStyles.statCard}>
+              <div className={panelStyles.statTop}>
+                <span>Pending invites</span>
+              </div>
+              <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
+                {loading ? dash : invites.length}
+              </p>
             </div>
-            <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
-              {loading || !isTeacher ? dash : invites.length}
-            </p>
-            {!isTeacher && <p className={panelStyles.statSub}>Visible to the teacher</p>}
-          </div>
+          )}
         </section>
 
         <div className={styles.toolbar}>

@@ -8,6 +8,7 @@ import {
   type SubmissionDetailDto,
 } from '@/lib/api/grading-runs.api';
 import { isRunActive, type GradingRunsRole } from '@/app/components/grading-runs/types';
+import { useCanOpenCourse } from './useCanOpenCourse';
 
 const ACTIVE_POLL_MS = 2000;
 
@@ -48,7 +49,8 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
           setState((prev) => ({
             submissionId,
             submission: prev?.submissionId === submissionId ? prev.submission : null,
-            error: res.error.message,
+            // The API's own message for a bad id is about its format
+            error: res.error.code === '400' ? 'Submission not found.' : res.error.message,
           }));
         }
       } catch {
@@ -72,8 +74,10 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
     };
   }, [submissionId, reloadKey]);
 
-  const current = state?.submissionId === submissionId ? state : null;
+  // Object.is, since a bad id in the URL is NaN
+  const current = state && Object.is(state.submissionId, submissionId) ? state : null;
   const submission = current?.submission ?? null;
+  const canOpenCourse = useCanOpenCourse(submission?.courseId ?? null);
   const latestRunId = submission?.runs[0]?.id ?? null;
 
   const onRerun = useCallback(async () => {
@@ -106,15 +110,19 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
     submissionFileUrl: submission?.submissionFileAvailable
       ? submissionUploadFileUrl(submission.id)
       : null,
-    gradingPageHref: submission
+    gradingPageHref: submission && canOpenCourse
       ? `/${role}/courses/${submission.courseId}/assignments/${submission.assignmentId}/grading/${submission.stepId}`
       : null,
     backLinks: submission
       ? [
-          {
-            href: `/${role}/courses/${submission.courseId}/assignments/${submission.assignmentId}/grading-runs`,
-            label: `${submission.assignmentTitle} runs`,
-          },
+          ...(canOpenCourse
+            ? [
+                {
+                  href: `/${role}/courses/${submission.courseId}/assignments/${submission.assignmentId}/grading-runs`,
+                  label: `${submission.assignmentTitle} runs`,
+                },
+              ]
+            : []),
           { href: `/${role}/grading-runs`, label: 'All grading runs' },
         ]
       : [{ href: `/${role}/grading-runs`, label: 'All grading runs' }],

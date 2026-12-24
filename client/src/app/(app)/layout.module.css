@@ -1,6 +1,8 @@
 .shellWrapper {
   --sidebar-width: 248px;
   --topbar-height: 56px;
+  /* Keeps the main area's top margin inside, or every page would scroll by that much */
+  display: flow-root;
   min-height: 100vh;
   background-color: var(--bg);
   color: var(--text);
@@ -493,7 +495,8 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden makes this a scroll container, and then nothing inside can stick */
+  overflow-x: clip;
 }
 
 /* Mobile scrim */

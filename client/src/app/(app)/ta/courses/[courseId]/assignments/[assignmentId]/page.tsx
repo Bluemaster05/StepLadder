@@ -14,9 +14,9 @@ function TaAssignmentPageContent() {
   const params = useParams();
   const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
 
-  const { assignment, steps, setSteps, loading, expandedStepIds, toggleStep, reload } =
+  const { assignment, steps, setSteps, loading, expandedStepIds, toggleStep } =
     useAssignmentSteps(assignmentId);
-  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
+  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
   const gradingCounts = useAssignmentGradingCounts(assignmentId);
   const overview = useAssignmentOverview(assignmentId, gradingCounts);
   const today = useToday();

@@ -164,6 +164,8 @@ export function StepCard({
         role="button"
         tabIndex={canToggle ? 0 : -1}
         onKeyDown={(e) => {
+          // Keys pressed on a button inside the header are that button's
+          if (e.target !== e.currentTarget) return;
           if (canToggle && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
             onToggle();

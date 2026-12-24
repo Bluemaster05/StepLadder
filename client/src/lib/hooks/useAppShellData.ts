@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { getProfile, logout, resendVerificationEmail } from "@/lib/api/auth.api";
 import type { components } from "@/lib/api/client-settings/schema";
 import { announceProfileUpdated, PROFILE_UPDATED_EVENT } from "@/lib/hooks/useGreetingName";
 import { getArchivedCourseCount, getCourses, recordCourseVisit } from "@/lib/api/courses.api";
 import { getAssignmentById } from "@/lib/api/assignments.api";
+import { rolesForRoute } from "@/lib/routeAccess";
 import { getUserFeedbackStatus } from "@/lib/api/user-feedback.api";
 import {
   DEFAULT_SHELL_USER,
@@ -26,6 +28,7 @@ import type { VerifyEmailBannerState } from "@/app/components/app-shell/VerifyEm
  * recorded, and moves it to the top of the sidebar's courses.
  */
 export function useAppShellData(pathname: string) {
+  const router = useRouter();
   const [userCourses, setUserCourses] = useState<ShellCourse[]>([]);
   // A course list requested before this visit was saved can arrive after it, in the older order
   const lastVisitedCourseId = useRef<number | null>(null);
@@ -35,6 +38,8 @@ export function useAppShellData(pathname: string) {
   const [feedbackEnabled, setFeedbackEnabled] = useState(false);
   const [currentAssignmentInfo, setCurrentAssignmentInfo] = useState<CurrentAssignmentInfo | null>(null);
   const [user, setUser] = useState<ShellUser>(DEFAULT_SHELL_USER);
+  // Null until the profile loads
+  const [accountRoles, setAccountRoles] = useState<readonly string[] | null>(null);
   const [editingProfile, setEditingProfile] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
@@ -45,6 +50,7 @@ export function useAppShellData(pathname: string) {
         const res = await getProfile();
         if (res.success && res.data) {
           setUser(toShellUser(res.data));
+          setAccountRoles(res.data.roles);
         }
       } catch {
         // Fallback to initial display
@@ -107,6 +113,17 @@ export function useAppShellData(pathname: string) {
     };
   }, []);
 
+
+  // With only a refresh token the proxy can't see the roles and lets the page through, so
+  // apply the same rule here once they're known
+  const allowedRoles = rolesForRoute(pathname);
+  const isWrongSection =
+    accountRoles !== null &&
+    allowedRoles !== null &&
+    !allowedRoles.some((role) => accountRoles.includes(role));
+  useEffect(() => {
+    if (isWrongSection) router.replace("/not-found");
+  }, [isWrongSection, router]);
 
   async function handleLogout() {
     try {
@@ -191,6 +208,7 @@ export function useAppShellData(pathname: string) {
 
   return {
     user,
+    isWrongSection,
     verifyEmailBanner,
     userCourses,
     hasArchivedCourses,

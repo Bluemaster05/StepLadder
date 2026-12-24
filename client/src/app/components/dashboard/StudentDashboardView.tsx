@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRightIcon } from "../header/icons";
 import { courseIconFor } from "./courseIcons";
@@ -9,6 +10,7 @@ import {
   DAY_MS,
   formatTime,
   relativeDay,
+  shortDate,
   startOfDay,
   type StudentAssignment,
   type StudentCourse,
@@ -48,6 +50,18 @@ export function StudentDashboardView({
   feedback,
 }: StudentDashboardViewProps) {
   const { shownCourses, toggle } = useShownCourses(courses);
+  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
+  const takesCourses = courses.some((course) => course.role === "student");
+  const toGrade = courses.reduce((sum, course) => sum + course.needsGrading, 0);
+  const shownAssignments = showAllUpcoming ? assignments : assignments.slice(0, UPCOMING_LIMIT);
+  const summary = [
+    plural(courses.length, "course"),
+    assignments.length > 0 ? plural(assignments.length, "open assignment") : "",
+    toGrade > 0 ? `${plural(toGrade, "submission")} to grade` : "",
+    assignments.length === 0 && toGrade === 0 ? "All caught up" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   void _userName;
   const todayStart = today ? startOfDay(today) : null;
 
@@ -100,11 +114,9 @@ export function StudentDashboardView({
             <p className={styles.welcomeNote}>
               {loading
                 ? "Loading your courses and assignments…"
-                : assignments.length > 0
-                  ? `${plural(courses.length, "course")} · ${plural(assignments.length, "open assignment")}`
-                  : courses.length > 0
-                    ? `${plural(courses.length, "course")} · All caught up`
-                    : "No courses enrolled yet"}
+                : courses.length > 0
+                  ? summary
+                  : "No courses enrolled yet"}
             </p>
           </div>
         </header>
@@ -124,7 +136,7 @@ export function StudentDashboardView({
                   ? `Due ${
                       nextDueToday
                         ? "today"
-                        : nextDue.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                        : shortDate(nextDue)
                     } at ${formatTime(nextDue)}`
                   : "No due date"}
               </p>
@@ -142,7 +154,7 @@ export function StudentDashboardView({
         <section aria-label="My courses">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>My courses</h2>
-            {courses.length > 0 && <span className={styles.sectionCount}>{courses.length} enrolled</span>}
+            {courses.length > 0 && <span className={styles.sectionCount}>{courses.length} total</span>}
           </div>
           {courses.length === 0 ? (
             <p className={styles.emptyCard}>{loading ? "Loading courses…" : "No courses yet"}</p>
@@ -172,7 +184,13 @@ export function StudentDashboardView({
                       </span>
                     </span>
                     <span className={styles.courseTitle}>{course.title}</span>
-                    {course.term && <span className={styles.courseTerm}>{course.term}</span>}
+                    {(course.term || course.needsGrading > 0) && (
+                      <span className={styles.courseTerm}>
+                        {[course.term, course.needsGrading > 0 ? `${course.needsGrading} to grade` : ""]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
                   </Link>
                 ))}
               </div>
@@ -181,73 +199,80 @@ export function StudentDashboardView({
           )}
         </section>
 
-        <section aria-label="Upcoming assignments">
-          <div className={styles.sectionHead}>
-            <h2 className={styles.sectionTitle}>Upcoming assignments</h2>
-            <Link href="/student/courses" className={styles.textLink}>
-              View all →
-            </Link>
-          </div>
-          {assignments.length === 0 ? (
-            <p className={styles.emptyCard}>
-              {loading ? "Loading assignments…" : "All caught up"}
-            </p>
-          ) : (
-            <div className={styles.table}>
-              <div className={`${styles.row} ${styles.rowHead}`}>
-                <span>Assignment</span>
-                <span className={styles.statusColumn}>Status</span>
-                <span className={styles.dueCell}>Due</span>
-              </div>
-              {assignments.slice(0, UPCOMING_LIMIT).map((assignment) => {
-                const due = assignment.dueDate ? new Date(assignment.dueDate) : null;
-                const dueToday = due !== null && startOfDay(due) === todayStart;
-                const overdue = isOverdue(assignment);
-                return (
-                  <Link
-                    key={assignment.id}
-                    href={assignmentHref(assignment, assignment.id)}
-                    className={styles.row}
-                  >
-                    <span className={styles.rowMain}>
-                      <span className={styles.rowTitle}>{assignment.title}</span>
-                      <span className={styles.rowSub}>{assignment.courseTitle}</span>
-                    </span>
-                    <span className={styles.statusColumn}>
-                      {overdue ? (
-                        <span className={styles.overdueBadge}>Overdue</span>
-                      ) : assignment.status === "in-progress" ? (
-                        <span className={styles.statusInline}>
-                          <i className={`${styles.statusDot} ${styles.statusDotActive}`} aria-hidden="true" />
-                          In progress
-                        </span>
-                      ) : assignment.status ? (
-                        <span className={`${styles.statusInline} ${styles.statusInlineMuted}`}>
-                          <i className={styles.statusDot} aria-hidden="true" />
-                          Not started
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className={styles.dueCell}>
-                      {due ? (
-                        <>
-                          <span className={dueToday ? styles.dueToday : styles.dueDate}>
-                            {dueToday
-                              ? "Today"
-                              : due.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                          </span>
-                          <span className={styles.rowSub}>{formatTime(due)}</span>
-                        </>
-                      ) : (
-                        <span className={styles.rowSub}>No due date</span>
-                      )}
-                    </span>
-                  </Link>
-                );
-              })}
+        {(takesCourses || courses.length === 0) && (
+          <section aria-label="Upcoming assignments">
+            <div className={styles.sectionHead}>
+              <h2 className={styles.sectionTitle}>Upcoming assignments</h2>
+              {assignments.length > 0 && (
+                <span className={styles.sectionCount}>{assignments.length} total</span>
+              )}
             </div>
-          )}
-        </section>
+            {assignments.length === 0 ? (
+              <p className={styles.emptyCard}>
+                {loading ? "Loading assignments…" : "All caught up"}
+              </p>
+            ) : (
+              <div className={styles.table}>
+                <div className={`${styles.row} ${styles.rowHead}`}>
+                  <span>Assignment</span>
+                  <span className={styles.statusColumn}>Status</span>
+                  <span className={styles.dueCell}>Due</span>
+                </div>
+                {shownAssignments.map((assignment) => {
+                  const due = assignment.dueDate ? new Date(assignment.dueDate) : null;
+                  const dueToday = due !== null && startOfDay(due) === todayStart;
+                  const overdue = isOverdue(assignment);
+                  return (
+                    <Link
+                      key={assignment.id}
+                      href={assignmentHref(assignment, assignment.id)}
+                      className={styles.row}
+                    >
+                      <span className={styles.rowMain}>
+                        <span className={styles.rowTitle}>{assignment.title}</span>
+                        <span className={styles.rowSub}>{assignment.courseTitle}</span>
+                      </span>
+                      <span className={styles.statusColumn}>
+                        {overdue ? (
+                          <span className={styles.overdueBadge}>Overdue</span>
+                        ) : assignment.status === "in-progress" ? (
+                          <span className={styles.statusInline}>
+                            <i className={`${styles.statusDot} ${styles.statusDotActive}`} aria-hidden="true" />
+                            In progress
+                          </span>
+                        ) : assignment.status ? (
+                          <span className={`${styles.statusInline} ${styles.statusInlineMuted}`}>
+                            <i className={styles.statusDot} aria-hidden="true" />
+                            Not started
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className={styles.dueCell}>
+                        {due ? (
+                          <>
+                            <span className={dueToday ? styles.dueToday : styles.dueDate}>
+                              {dueToday
+                                ? "Today"
+                                : shortDate(due)}
+                            </span>
+                            <span className={styles.rowSub}>{formatTime(due)}</span>
+                          </>
+                        ) : (
+                          <span className={styles.rowSub}>No due date</span>
+                        )}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+            {assignments.length > UPCOMING_LIMIT && (
+              <ShowMore onClick={() => setShowAllUpcoming((shown) => !shown)}>
+                {showAllUpcoming ? "Show fewer" : `Show all ${assignments.length} assignments`}
+              </ShowMore>
+            )}
+          </section>
+        )}
 
         {feedback && today && (
           <section className={styles.feedback} aria-label="Latest feedback">

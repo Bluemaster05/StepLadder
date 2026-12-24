@@ -8,7 +8,7 @@ import { useToday } from '@/lib/hooks/useToday';
 import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
 import { StudentAssignmentView } from '@/app/components/assignment';
 import { completeStep } from '@/lib/api/steps.api';
-import type { StepDisplayItem } from '@/app/components/assignment/types';
+import { isReadOnlyStep, type StepDisplayItem } from '@/app/components/assignment/types';
 
 function StudentAssignmentPageContent() {
   const params = useParams();
@@ -24,7 +24,7 @@ function StudentAssignmentPageContent() {
     expandOnlyStep,
     reload,
   } = useAssignmentSteps(assignmentId);
-  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, reload);
+  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
   const [completingStepId, setCompletingStepId] = useState<number | null>(null);
   const today = useToday();
   const attachments = useAssignmentAttachments(assignmentId);
@@ -38,7 +38,8 @@ function StudentAssignmentPageContent() {
           ? steps[currentIndex + 1]
           : null;
 
-      if (!step.isComplete) {
+      // Only a step with nothing to hand in is completed here; grading completes the rest
+      if (!step.isComplete && isReadOnlyStep(step)) {
         setSteps((prev) =>
           prev.map((s) =>
             s.id === step.id

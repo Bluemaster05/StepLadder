@@ -9,20 +9,29 @@ export default function CourseGraderPage() {
   const params = useParams();
   const router = useRouter();
   const courseId = params?.id ? Number(params.id) : 1;
-  const { course, assignments, queue } = useCourseGrader(courseId);
+  const { course, isMissing, assignments, queue } = useCourseGrader(courseId);
   const role = course?.role?.toUpperCase();
 
   // Only teachers and TAs can use the course grader
   useEffect(() => {
-    if (role === 'STUDENT') router.replace(`/student/courses/${courseId}`);
-  }, [role, courseId, router]);
+    if (isMissing) router.replace('/not-found');
+    else if (role === 'STUDENT') router.replace(`/student/courses/${courseId}`);
+  }, [isMissing, role, courseId, router]);
+
+  if (isMissing || role === 'STUDENT') return null;
 
   return (
     <CourseGraderView
       course={course}
       assignments={assignments}
       queue={queue}
-      gradingRunsHref={role === 'TEACHING_ASSISTANT' ? '/ta/grading-runs' : '/teacher/grading-runs'}
+      gradingRunsHref={
+        role === undefined
+          ? undefined
+          : role === 'TEACHING_ASSISTANT'
+            ? '/ta/grading-runs'
+            : '/teacher/grading-runs'
+      }
     />
   );
 }

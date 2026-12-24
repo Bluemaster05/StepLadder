@@ -10,7 +10,7 @@ import {
 } from '@/lib/api/assignments.api';
 import { getSteps, type StepResponseDto } from '@/lib/api/steps.api';
 import {
-  type StepProgressStatus,
+  stepProgressStatus,
   type StudentOverviewItem,
   type StudentStepProgressItem,
 } from '@/app/components/grade-overview/types';
@@ -48,6 +48,7 @@ async function loadGradeOverview(courseId: number, assignmentId: number): Promis
       totalSteps: b.totalSteps,
       progressPercent: b.progressPercent,
       isComplete: b.isComplete,
+      isStarted: b.isStarted,
       pointsEarned: b.pointsEarned ?? 0,
       totalPoints: b.totalPoints ?? totalPoints,
     })),
@@ -107,19 +108,7 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
         const res = await getStudentAssignmentSteps(assignmentId, studentId);
         if (res.success && res.data) {
           const loadedSteps: StudentStepProgressItem[] = res.data.steps.map(
-            (st, index) => {
-              let status: StepProgressStatus = 'Not started';
-              if (st.isComplete) {
-                status = 'Completed';
-              } else if (
-                st.isCurrent ||
-                (st.isUnlocked && (st.attempts > 0 || index === 0))
-              ) {
-                status = 'In progress';
-              } else {
-                status = 'Not started';
-              }
-
+            (st) => {
               return {
                 id: st.id,
                 order: st.order,
@@ -132,7 +121,7 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
                     st.gradingType?.type === 'NONE')
                     ? st.points
                     : 0),
-                status,
+                status: stepProgressStatus(st),
                 isComplete: st.isComplete,
                 isUnlocked: st.isUnlocked,
                 isCurrent: st.isCurrent,

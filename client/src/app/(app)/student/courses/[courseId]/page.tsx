@@ -36,10 +36,12 @@ async function loadStudentCourseData(courseId: number): Promise<StudentAssignmen
     res.data.map((assignment: AssignmentResponseDto): StudentAssignmentItem => {
       const progress = progressById.get(assignment.id);
       const isUpcoming = assignment.visableToStudents === false;
-      const progressPercent = isUpcoming ? 0 : (progress?.progressPercent ?? 0);
+      const isStarted = !isUpcoming && Boolean(progress?.isStarted);
+      // Nothing to do in an assignment with no steps, so it counts as complete here too
+      const progressPercent = isUpcoming ? 0 : progress?.isComplete ? 100 : (progress?.progressPercent ?? 0);
       let statusLabel = 'Not started';
       if (isUpcoming) statusLabel = 'Upcoming';
-      else if (progress && progress.completedSteps > 0) statusLabel = `${progressPercent}% complete`;
+      else if (isStarted) statusLabel = 'In progress';
 
       return {
         id: assignment.id,
@@ -47,6 +49,7 @@ async function loadStudentCourseData(courseId: number): Promise<StudentAssignmen
         dueDateText: formatDueDate(assignment.due_date),
         dueDate: assignment.due_date ?? null,
         progressPercent,
+        isStarted,
         statusLabel,
         isUpcoming,
         visableToStudents: assignment.visableToStudents ?? false,

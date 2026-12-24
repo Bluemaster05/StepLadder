@@ -3129,10 +3129,10 @@ export interface components {
             title: string;
             /**
              * Format: date-time
-             * @description The date the assignment is due. Must be in ISO 8601 format.
+             * @description The date the assignment is due. Must be in ISO 8601 format. Null means no due date.
              * @example 2023-01-01T00:00:00.000Z
              */
-            due_date?: string;
+            due_date?: string | null;
             /**
              * @description The ID of the course the assignment belongs to
              * @example 1
@@ -3311,6 +3311,11 @@ export interface components {
              * @example false
              */
             isComplete: boolean;
+            /**
+             * @description Whether the student has completed or attempted any step
+             * @example true
+             */
+            isStarted: boolean;
             /**
              * @description The order number of the step the student is currently on
              * @example 3
@@ -3557,10 +3562,10 @@ export interface components {
             title?: string;
             /**
              * Format: date-time
-             * @description The date the assignment is due. Must be in ISO 8601 format.
+             * @description The date the assignment is due. Must be in ISO 8601 format. Null means no due date.
              * @example 2023-01-01T00:00:00.000Z
              */
-            due_date?: string;
+            due_date?: string | null;
             /**
              * @description The ID of the course the assignment belongs to
              * @example 1
@@ -6772,7 +6777,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Forbidden. Only teachers and platform admins can view a user. */
+            /** @description Forbidden. Only platform admins can view a user. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10226,6 +10231,8 @@ export interface operations {
                 stepId?: number;
                 /** @description Include runs of submissions made by the course's teacher or TAs (e.g. trying out a grader). Defaults to true. */
                 includeStaff?: boolean;
+                /** @description Only runs in courses you teach. Platform admins otherwise get every course. */
+                mine?: boolean;
                 status?: components["schemas"]["GradingStatusEnum"];
                 trigger?: components["schemas"]["GradingRunTriggerEnum"];
                 /** @description Only runs queued at or after this time */
@@ -10274,6 +10281,8 @@ export interface operations {
                 stepId?: number;
                 /** @description Include runs of submissions made by the course's teacher or TAs (e.g. trying out a grader). Defaults to true. */
                 includeStaff?: boolean;
+                /** @description Only runs in courses you teach. Platform admins otherwise get every course. */
+                mine?: boolean;
                 status?: components["schemas"]["GradingStatusEnum"];
                 trigger?: components["schemas"]["GradingRunTriggerEnum"];
                 /** @description Only runs queued at or after this time */
@@ -10318,6 +10327,8 @@ export interface operations {
                 stepId?: number;
                 /** @description Include runs of submissions made by the course's teacher or TAs (e.g. trying out a grader). Defaults to true. */
                 includeStaff?: boolean;
+                /** @description Only runs in courses you teach. Platform admins otherwise get every course. */
+                mine?: boolean;
                 by: components["schemas"]["GradingRunGroupByEnum"];
                 /** @description Groups returned (1-100, default 20) */
                 limit?: number;
@@ -10357,6 +10368,8 @@ export interface operations {
                 stepId?: number;
                 /** @description Include runs of submissions made by the course's teacher or TAs (e.g. trying out a grader). Defaults to true. */
                 includeStaff?: boolean;
+                /** @description Only runs in courses you teach. Platform admins otherwise get every course. */
+                mine?: boolean;
             };
             header?: never;
             path?: never;

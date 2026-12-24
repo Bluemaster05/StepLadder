@@ -154,6 +154,11 @@ a:hover .rowChevron {
 }
 
 @media (max-width: 780px) {
+  /* Its columns no longer match the rows' */
+  .studentHead {
+    display: none;
+  }
+
   .studentRow {
     grid-template-columns: minmax(0, 1fr) 112px;
     grid-template-areas:

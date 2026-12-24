@@ -1,4 +1,5 @@
 import { client } from './client-settings/client';
+import { getApiErrorMessage } from './errorMessage';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 
@@ -13,7 +14,7 @@ export async function getSubmissionTypes(): Promise<ApiResponse<SubmissionTypeLi
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to fetch submission types',
+        message: getApiErrorMessage(error, 'Failed to fetch submission types'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -34,7 +35,7 @@ export async function getSubmissionTypeById(id: number): Promise<ApiResponse<Sub
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to fetch submission type',
+        message: getApiErrorMessage(error, 'Failed to fetch submission type'),
         code: error?.statusCode.toString() ?? '0',
       },
     };

@@ -5,6 +5,7 @@ import {
   attachmentExtension,
 } from '../assignments/attachments/attachment-file.pipe';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import { isRichTextDoc } from '../common/functions/sanitizeHtml';
 import { isZipUpload } from '../common/uploads/zip-file.pipe';
 
 /** Submission types whose answer is an uploaded file rather than text. */
@@ -19,6 +20,44 @@ export function isFileSubmissionType(type: SubmissionTypeEnum): boolean {
  * (images, PDFs, documents, text, zip). Types a browser would run are left out on purpose.
  */
 export const SUBMISSION_FILE_TYPES = ATTACHMENT_TYPES;
+
+/** Whether a rich text answer has something to read: text, an image or a rule. */
+function hasRichTextContent(node: unknown): boolean {
+  if (typeof node !== 'object' || node === null) return false;
+  if (
+    'type' in node &&
+    (node.type === 'image' || node.type === 'horizontalRule')
+  )
+    return true;
+  if ('text' in node && typeof node.text === 'string' && node.text.trim())
+    return true;
+  return (
+    'content' in node &&
+    Array.isArray(node.content) &&
+    node.content.some(hasRichTextContent)
+  );
+}
+
+/** Refuses a written answer with nothing in it, which would only use up an attempt. */
+export function assertAnswerNotEmpty(
+  type: SubmissionTypeEnum,
+  content: string | undefined,
+): void {
+  if (
+    type !== SubmissionTypeEnum.RichText &&
+    type !== SubmissionTypeEnum.PlainText
+  ) {
+    return;
+  }
+  const answer = content?.trim() ?? '';
+  const isEmpty =
+    type === SubmissionTypeEnum.RichText && isRichTextDoc(answer)
+      ? !hasRichTextContent(JSON.parse(answer))
+      : answer === '';
+  if (isEmpty) {
+    throw new BadRequestException('Write an answer before submitting.');
+  }
+}
 
 /** Checks the upload against what the step accepts. Throws a message the student can read. */
 export function assertFileFitsStep(

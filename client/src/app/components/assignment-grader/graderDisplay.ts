@@ -1,3 +1,4 @@
+import { shortDate } from '@/app/components/dashboard/types';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assignment/types';
 import {
@@ -34,7 +35,7 @@ export function formatSubmittedDate(dateStr?: string | null): string {
 
 export function formatShortDate(dateStr?: string | null): string {
   if (!dateStr) return '';
-  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return shortDate(new Date(dateStr));
 }
 
 export function initialsFor(name: string): string {

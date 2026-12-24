@@ -40,6 +40,7 @@ export function TaCourseView({
   const href = (assignmentId: number) => `/ta/courses/${courseId}/assignments/${assignmentId}`;
   const rosterHref = `/ta/courses/${courseId}/students`;
   const graderHref = `/courses/${courseId}/grader`;
+  const drafts = assignments.filter((assignment) => assignment.visableToStudents === false).length;
   const eyebrow = [course.sequence, course.term].filter(Boolean).join(' · ');
 
   const ladder = toLadderEntries(
@@ -57,7 +58,9 @@ export function TaCourseView({
             {eyebrow && <p className={panelStyles.welcomeDate}>{eyebrow}</p>}
             <h1 className={panelStyles.welcomeTitle}>{course.title}</h1>
             <p className={panelStyles.welcomeNote}>
-              {plural(enrolledStudentsCount, 'student')} · {plural(assignments.length, 'assignment')}
+              {loading
+                ? 'Loading course…'
+                : `${plural(enrolledStudentsCount, 'student')} · ${plural(assignments.length, 'assignment')}`}
             </p>
           </div>
           <div className={panelStyles.headerActions}>
@@ -79,7 +82,7 @@ export function TaCourseView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={panelStyles.statValue}>{enrolledStudentsCount}</p>
+            <p className={panelStyles.statValue}>{loading ? '…' : enrolledStudentsCount}</p>
             <p className={panelStyles.statSub}>Roster &amp; grades</p>
           </Link>
 
@@ -87,7 +90,7 @@ export function TaCourseView({
             <div className={panelStyles.statTop}>
               <span>TAs assigned</span>
             </div>
-            <p className={panelStyles.statValue}>{taCount}</p>
+            <p className={panelStyles.statValue}>{loading ? '…' : taCount}</p>
           </div>
 
           <Link href={graderHref} className={panelStyles.statCard}>
@@ -98,17 +101,19 @@ export function TaCourseView({
               </span>
             </div>
             <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
-              {displayNeedsGrading}
+              {loading ? '…' : displayNeedsGrading}
             </p>
-            {displayNeedsGrading === 0 && <p className={panelStyles.statSub}>All caught up</p>}
+            {!loading && displayNeedsGrading === 0 && <p className={panelStyles.statSub}>All caught up</p>}
           </Link>
 
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
-              <span>Assignments</span>
+              <span>Published</span>
             </div>
-            <p className={panelStyles.statValue}>{assignments.length}</p>
-            <p className={panelStyles.statSub}>Published in course</p>
+            <p className={panelStyles.statValue}>{loading ? '…' : assignments.length - drafts}</p>
+            <p className={panelStyles.statSub}>
+              {drafts > 0 ? plural(drafts, 'draft') : 'All published'}
+            </p>
           </div>
         </section>
 
@@ -140,6 +145,9 @@ export function TaCourseView({
                     <span className={styles.assignmentMain}>
                       <span className={styles.assignmentIndex}>{index + 1}</span>
                       <span className={styles.assignmentTitle}>{assignment.title}</span>
+                      {assignment.visableToStudents === false && (
+                        <span className={panelStyles.badge}>Draft</span>
+                      )}
                     </span>
 
                     <span className={panelStyles.dueCell}>

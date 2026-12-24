@@ -39,10 +39,16 @@ export function StudentCourseView({
   const remaining = assignments.filter((assignment) => assignment.progressPercent < 100);
   const completedCount = assignments.length - remaining.length;
 
+  const isOverdue = (assignment: StudentAssignmentItem) =>
+    todayStart !== null &&
+    assignment.dueDate !== null &&
+    assignment.progressPercent < 100 &&
+    startOfDay(new Date(assignment.dueDate)) < todayStart;
+
+  // The same pick as the dashboard: work that is still on time comes before overdue work
+  const open = remaining.filter((assignment) => !assignment.isUpcoming);
   const nextAssignment =
-    assignments.find((assignment) => assignment.progressPercent < 100 && !assignment.isUpcoming) ??
-    remaining[0] ??
-    null;
+    open.find((assignment) => !isOverdue(assignment)) ?? open[0] ?? remaining[0] ?? null;
   const nextDue = nextAssignment ? formatDueCell(nextAssignment.dueDate, todayStart) : null;
 
   const eyebrow = [course.sequence, course.term].filter(Boolean).join(' · ');
@@ -79,6 +85,9 @@ export function StudentCourseView({
                 <span>Up next</span>
                 <span>·</span>
                 <span>{nextAssignment.progressPercent}% complete</span>
+                {isOverdue(nextAssignment) && (
+                  <span className={panelStyles.overdueBadge}>Overdue</span>
+                )}
               </div>
               <h2 className={panelStyles.nextStepTitle}>{nextAssignment.title}</h2>
               <p className={panelStyles.nextStepDue}>
@@ -88,7 +97,7 @@ export function StudentCourseView({
               </p>
             </div>
             <Link href={href(nextAssignment.id)} className={panelStyles.primaryButton}>
-              {nextAssignment.progressPercent > 0 ? 'Continue assignment' : 'Open assignment'}
+              {nextAssignment.isStarted ? 'Continue assignment' : 'Open assignment'}
               <ArrowUpRightIcon size={14} />
             </Link>
           </section>
@@ -106,7 +115,9 @@ export function StudentCourseView({
             <p className={panelStyles.emptyCard}>{emptyMessage}</p>
           ) : (
             <div className={panelStyles.table}>
-              <div className={`${panelStyles.row} ${styles.studentRow} ${panelStyles.rowHead}`}>
+              <div
+                className={`${panelStyles.row} ${styles.studentRow} ${panelStyles.rowHead} ${styles.studentHead}`}
+              >
                 <span>Assignment</span>
                 <span>Progress</span>
                 <span>Status</span>
@@ -115,7 +126,7 @@ export function StudentCourseView({
               {assignments.map((assignment, index) => {
                 const due = formatDueCell(assignment.dueDate, todayStart);
                 const isComplete = assignment.progressPercent === 100;
-                const isActive = assignment.progressPercent > 0 && !isComplete;
+                const isActive = assignment.isStarted && !isComplete;
                 return (
                   <Link
                     key={assignment.id}
@@ -149,6 +160,8 @@ export function StudentCourseView({
                           <i className={`${panelStyles.statusDot} ${panelStyles.statusDotOk}`} aria-hidden="true" />
                           Complete
                         </span>
+                      ) : isOverdue(assignment) ? (
+                        <span className={panelStyles.overdueBadge}>Overdue</span>
                       ) : isActive ? (
                         <span className={panelStyles.statusInline}>
                           <i className={`${panelStyles.statusDot} ${panelStyles.statusDotActive}`} aria-hidden="true" />
@@ -183,7 +196,11 @@ export function StudentCourseView({
       </div>
 
       <aside className={panelStyles.rail}>
-        <StudentCourseProgressPanel assignments={assignments} assignmentHref={href} />
+        <StudentCourseProgressPanel
+          assignments={assignments}
+          next={nextAssignment}
+          assignmentHref={href}
+        />
         <CourseSchedule today={today} loading={loading} assignments={remaining} ladder={ladder} />
       </aside>
     </div>

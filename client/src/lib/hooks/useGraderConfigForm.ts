@@ -18,6 +18,7 @@ import {
   type GraderConfigTab,
 } from '@/app/components/grader-configs/types';
 import { GRADER_CONFIGS_PATH } from './useGraderConfigs';
+import { useUnsavedChangesWarning } from './useUnsavedChangesWarning';
 
 /**
  * Container logic for the tabbed form that creates (configId null) or edits a grader config.
@@ -50,7 +51,8 @@ export function useGraderConfigForm(configId: number | null) {
           if (cancelled) return;
           const base = list.success ? list.data.find((c) => c.isSystemDefault) : undefined;
           if (base) {
-            setDraft(draftFromConfig(base, ''));
+            // The default's settings are the starting point; what it says about itself isn't
+            setDraft({ ...draftFromConfig(base, ''), description: '', notes: '' });
           } else {
             setLoadError(list.success ? 'The app default config is missing.' : list.error.message);
           }
@@ -76,15 +78,7 @@ export function useGraderConfigForm(configId: number | null) {
     };
   }, [configId]);
 
-  // Ask before closing the tab or reloading with unsaved changes
-  useEffect(() => {
-    if (!isDirty) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [isDirty]);
+  useUnsavedChangesWarning(isDirty);
 
   const onChange = useCallback((patch: Partial<GraderConfigDraft>) => {
     setDraft((d) => (d ? { ...d, ...patch } : d));

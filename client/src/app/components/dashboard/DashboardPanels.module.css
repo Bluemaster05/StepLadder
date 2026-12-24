@@ -53,6 +53,7 @@
 }
 
 .welcomeTitle {
+  overflow-wrap: anywhere;
   margin: 4px 0 4px;
   font-size: clamp(24px, 2.2vw, 30px);
   line-height: 1.15;
@@ -946,7 +947,13 @@ a.statCard:hover .statCardArrow {
   .rail {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
     align-items: start;
+  }
+
+  /* With three cards, the second takes a column so the third fits under the first */
+  .rail > :nth-child(2):nth-last-child(2) {
+    grid-row: span 2;
   }
 }
 
@@ -957,6 +964,11 @@ a.statCard:hover .statCardArrow {
 
   .rail {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .rail > :nth-child(2):nth-last-child(2) {
+    grid-row: auto;
   }
 
   .stats {

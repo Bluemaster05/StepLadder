@@ -20,6 +20,11 @@ const LIMIT_TEXT = 'Truncated at 256 KB.';
  * Tabbed, plain-text view of a run's output. Output comes from the grader and the student's
  * code, so it is only ever rendered as text, never as HTML.
  */
+function lineCount(content: string): string {
+  const count = content.split('\n').filter(Boolean).length;
+  return `${count} ${count === 1 ? 'line' : 'lines'}`;
+}
+
 export function RunLogViewer({ tabs, initialKey }: { tabs: RunLogTab[]; initialKey?: string }) {
   const [activeKey, setActiveKey] = useState(initialKey ?? tabs[0]?.key);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -61,7 +66,7 @@ export function RunLogViewer({ tabs, initialKey }: { tabs: RunLogTab[]; initialK
           >
             {tab.label}
             {tab.content ? (
-              <span className={styles.logTabCount}>{tab.content.split('\n').filter(Boolean).length} lines</span>
+              <span className={styles.logTabCount}>{lineCount(tab.content)}</span>
             ) : null}
           </button>
         ))}

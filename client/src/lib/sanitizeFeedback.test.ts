@@ -20,5 +20,6 @@ describe('sanitizeInlineFeedback', () => {
 
   it('gives a one-line preview', () => {
     expect(feedbackToPlainText('<p>One</p>\n<p>two</p>')).toBe('One two');
+    expect(feedbackToPlainText('<ul><li>One</li><li>two</li></ul>three<br>four')).toBe('One two three four');
   });
 });

@@ -195,6 +195,22 @@ describe('AssignmentsService', () => {
       expect(assignment.title).toBe('Renamed');
     });
 
+    it('does not let a TA move an assignment to another course', async () => {
+      const assignment = assignmentIn(teacher.id);
+      qb.getSingleResult.mockResolvedValue(assignment);
+      const ta: JwtPayload = {
+        id: 50,
+        email: 'ta@test.local',
+        roles: [Role.STUDENT],
+      };
+
+      await expect(service.update(4, { course_id: 12 }, ta)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(coursesFindOne).not.toHaveBeenCalled();
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
     it('maps step_progression_mode onto the entity field', async () => {
       const assignment = assignmentIn(teacher.id);
       qb.getSingleResult.mockResolvedValue(assignment);

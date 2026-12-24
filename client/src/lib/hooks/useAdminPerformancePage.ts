@@ -57,7 +57,10 @@ async function loadPerformance(
       performance: performance.data,
       endpoints: endpoints?.data ?? null,
       server: server.data,
-      slowest: slowest.data?.items ?? [],
+      // Failed requests are logged however fast they were, so leave out the ones that weren't slow
+      slowest: (slowest.data?.items ?? []).filter(
+        (request) => request.durationMs >= (performance.data?.slowRequestMs ?? 0)
+      ),
     },
     error: failed?.error?.message ?? null,
   };

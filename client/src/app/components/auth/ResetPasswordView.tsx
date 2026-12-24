@@ -69,7 +69,8 @@ export function ResetPasswordView({ form }: ResetPasswordViewProps) {
         )}
         {error && (
           <div className={styles.errorBox} role="alert">
-            {error}
+            {/* The link below says where to get a new one */}
+            {error.replace(" Ask for a new one.", "")}
             {error.includes("expired") && (
               <>
                 {" "}

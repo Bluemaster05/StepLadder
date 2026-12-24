@@ -640,6 +640,7 @@
 
   .modalContainer {
     height: 100vh;
+    height: 100dvh;
   }
 
   .header,
@@ -657,8 +658,13 @@
     padding: 12px 20px;
   }
 
+  /* The status gets its own line, so the buttons fit on one */
+  .footerStatus,
   .actionsRight {
-    flex: 1;
+    flex: 1 1 100%;
+  }
+
+  .actionsRight {
     flex-wrap: wrap;
     justify-content: flex-end;
   }

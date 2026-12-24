@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import { StepStatusPill } from './StepCard';
 import {
+  countCompletedSteps,
   formatStepNumber,
   type AssignmentOverview,
   type StepDisplayItem,
@@ -210,15 +211,15 @@ export function StaffDetailsPanel({
 
 export interface StudentProgressPanelProps {
   steps: StepDisplayItem[];
+  /** The step to work on next, or null when there is nothing to do right now. */
+  next: StepDisplayItem | null;
   onSelectStep?: (step: StepDisplayItem) => void;
 }
 
-export function StudentProgressPanel({ steps, onSelectStep }: StudentProgressPanelProps) {
-  const isSubmitted = (step: StepDisplayItem) => step.isComplete || step.attemptsMade > 0;
-  const submitted = steps.filter(isSubmitted).length;
-  const remaining = steps.length - submitted;
-  const progress = Math.round(percent(submitted, steps.length));
-  const next = steps.find((step) => !isSubmitted(step));
+export function StudentProgressPanel({ steps, next, onSelectStep }: StudentProgressPanelProps) {
+  const completed = countCompletedSteps(steps);
+  const remaining = steps.length - completed;
+  const progress = Math.round(percent(completed, steps.length));
 
   return (
     <section className={styles.panel} aria-label="Your progress">
@@ -227,9 +228,9 @@ export function StudentProgressPanel({ steps, onSelectStep }: StudentProgressPan
       </div>
       <p className={styles.bigStat}>
         <span className={styles.bigNumber}>
-          {submitted} of {steps.length}
+          {completed} of {steps.length}
         </span>
-        <span className={styles.bigLabel}>steps submitted</span>
+        <span className={styles.bigLabel}>steps complete</span>
       </p>
       <div
         className={styles.progressBar}
