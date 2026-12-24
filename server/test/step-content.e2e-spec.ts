@@ -305,6 +305,22 @@ describe('Assignment instructions, grading notes and step attachments (e2e)', ()
       await teacher.get(`${attachmentsUrl()}/${res.body.id}/file`).expect(404);
     });
 
+    it.each(['Résumé – notes.pdf', '課題 1 ✓.txt'])(
+      'keeps the name a file was uploaded with (%s)',
+      async (name) => {
+        const added = await send(teacher, 'post', attachmentsUrl())
+          .attach('file', Buffer.from('hello'), name)
+          .expect(201);
+        expect(added.body.fileName).toBe(name);
+        const file = await teacher
+          .get(`${attachmentsUrl()}/${added.body.id}/file`)
+          .expect(200);
+        expect(file.headers['content-disposition']).toContain(
+          `filename*=UTF-8''${encodeURIComponent(name)}`,
+        );
+      },
+    );
+
     it("hides a draft step's attachments from students only", async () => {
       const onPublished = await send(
         teacher,

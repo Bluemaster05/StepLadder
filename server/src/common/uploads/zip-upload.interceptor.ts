@@ -57,6 +57,8 @@ export class ZipUploadInterceptor implements NestInterceptor {
     await fs.mkdir(tempDir, { recursive: true });
 
     const upload = multer({
+      // Browsers send file names as UTF-8; multer reads them as Latin-1 unless told
+      defParamCharset: 'utf8',
       storage: multer.diskStorage({
         destination: tempDir,
         filename: (_req, _file, cb) => cb(null, `${randomUUID()}.upload`),
