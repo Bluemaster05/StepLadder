@@ -1,3 +1,4 @@
+import { formatQueuePosition } from '@/app/components/grading-status/types';
 import { RUN_STATUS_LABELS, type GradingStatus } from './types';
 import styles from './grading-runs.module.css';
 
@@ -9,11 +10,18 @@ const VARIANT: Record<GradingStatus, string> = {
   ERROR: styles.pillError,
 };
 
-export function RunStatusPill({ status }: { status: GradingStatus }) {
+/** A run's status. A queued one shows its place in the queue instead, when that's known. */
+export function RunStatusPill({
+  status,
+  queuePosition = null,
+}: {
+  status: GradingStatus;
+  queuePosition?: number | null;
+}) {
   return (
     <span className={`${styles.pill} ${VARIANT[status]}`}>
       <span className={styles.pillDot} aria-hidden="true" />
-      {RUN_STATUS_LABELS[status]}
+      {formatQueuePosition(queuePosition) ?? RUN_STATUS_LABELS[status]}
     </span>
   );
 }

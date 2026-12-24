@@ -2,6 +2,7 @@ import type { SubmissionResponseDto } from '@/lib/api/submissions.api';
 import type { StepResponseDto } from '@/lib/api/steps.api';
 import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assignment/types';
 import {
+  formatQueuePosition,
   GRADING_STATUS_LABELS,
   isAutogradeActive,
   type GradingTimeline,
@@ -74,7 +75,7 @@ export function graderItemStatus(
   }
   if (isAutogradeActive(timeline.status)) {
     return {
-      label: GRADING_STATUS_LABELS[timeline.status as keyof typeof GRADING_STATUS_LABELS] || 'Grading',
+      label: formatQueuePosition(timeline.queuePosition) ?? GRADING_STATUS_LABELS[timeline.status],
       variant: 'active',
     };
   }

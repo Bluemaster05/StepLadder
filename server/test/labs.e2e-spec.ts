@@ -323,7 +323,9 @@ describe('LabsController (e2e)', () => {
       expect(res.body.items[0]).toMatchObject({
         status: GradingStatusEnum.QUEUED,
         sampleId: a.id,
+        queuePosition: 1,
       });
+      expect(res.body.items[1].queuePosition).toBe(2);
 
       const queue = t.app.get(LabRunQueueService).queue;
       const jobs = await queue.getJobs(['waiting']);
@@ -333,6 +335,11 @@ describe('LabsController (e2e)', () => {
       // The lab shows each sample's latest run
       const detail = await teacher.get(`/api/labs/${lab.id}`).expect(200);
       expect(detail.body.samples[0].latestRun.id).toBe(res.body.items[0].id);
+      expect(detail.body.samples[1].latestRun.queuePosition).toBe(2);
+      const second = await teacher
+        .get(`/api/labs/${lab.id}/runs/${res.body.items[1].id}`)
+        .expect(200);
+      expect(second.body.queuePosition).toBe(2);
 
       // Only the samples asked for
       const one = await teacher
@@ -381,6 +388,7 @@ describe('LabsController (e2e)', () => {
         labId: lab.id,
         sampleName: 'Text answer',
         status: 'GRADED',
+        queuePosition: null,
         score: 9,
         durationMs: 1500,
         feedbackHtml: '<p>ok</p>',

@@ -113,7 +113,7 @@ export function GradingRunDetailView({
       </div>
 
       <div className={styles.detailHeader}>
-        <RunStatusPill status={run.status} />
+        <RunStatusPill status={run.status} queuePosition={run.queuePosition} />
         <span>
           {run.studentName ? `${run.studentName} (${run.studentEmail})` : run.studentEmail}
           {run.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
