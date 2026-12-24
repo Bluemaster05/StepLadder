@@ -88,11 +88,18 @@ function StepGradeRow({
     <div className={styles.step}>
       <button type="button" className={styles.stepButton} onClick={onToggle} aria-expanded={isExpanded}>
         <span className={styles.stepOrder}>{formatStepNumber(step.order)}</span>
-        <span className={styles.stepName}>{step.title || `Step ${step.order}`}</span>
+        <span className={styles.stepName}>
+          {step.title || `Step ${step.order}`}
+          {step.gradeOverride && (
+            <>
+              {' '}
+              <OverriddenTag />
+            </>
+          )}
+        </span>
         <span className={styles.stepRight}>
           <span className={styles.stepAttempts}>{attemptsLabel(step)}</span>
           <StepStatusPill status={gradeStatusPill(step.status)} />
-          {step.gradeOverride && <OverriddenTag />}
           <span className={styles.stepScore}>
             {step.score}/{step.points}
           </span>

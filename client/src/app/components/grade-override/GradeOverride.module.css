@@ -82,6 +82,7 @@
 }
 
 .tag {
+  display: inline-block;
   padding: 2px 8px;
   background: var(--tint);
   border-radius: 999px;

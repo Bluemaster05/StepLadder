@@ -106,8 +106,7 @@
 
 .stepRight {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  flex-shrink: 0;
   align-items: center;
   gap: 12px;
   margin-left: auto;
