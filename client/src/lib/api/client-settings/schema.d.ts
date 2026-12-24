@@ -4949,6 +4949,8 @@ export interface components {
             gradingQueued: number | null;
         };
         ServerPerformanceDto: {
+            /** @description Whether Redis answers right now. Grading, playground runs and email need it */
+            redisReachable: boolean;
             /** @description Seconds each bucket covers */
             bucketSeconds: number;
             buckets: components["schemas"]["ServerBucketDto"][];
