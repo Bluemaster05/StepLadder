@@ -1,0 +1,81 @@
+# A fresh install on a clean Ubuntu machine, following docs/Deployment.md
+name: Docker
+
+on:
+  pull_request:
+    paths:
+      - deploy/**
+      - '**/Dockerfile'
+      - .dockerignore
+      - '**/package.json'
+      - '**/yarn.lock'
+      - client/next.config.ts
+      - server/src/*.ts
+      - .github/workflows/docker.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Docker install
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the scripts
+        run: shellcheck -x ./*.sh
+
+      - name: Install
+        run: sudo ./install.sh https://localhost
+
+      # The worker would start by downloading several GB of grader images
+      - name: Start everything but the worker
+        run: |
+          sudo docker compose build
+          sudo docker compose up -d caddy api client sandbox
+
+      - name: The site answers over HTTPS
+        run: |
+          curl -fsSk --retry 30 --retry-all-errors --retry-delay 2 https://localhost/api/health
+          curl -fsSk -o /dev/null https://localhost/login
+
+      - name: An admin can be created
+        run: sudo docker compose exec -T api node dist/src/scripts/create-admin.js admin@example.com ci-only-password Ci Admin
+
+      - name: Only the worker and sandbox can use Docker
+        run: |
+          for service in caddy client api postgres redis; do
+            if sudo docker inspect "stepladder-$service-1" --format '{{json .Mounts}}' | grep docker.sock; then
+              echo "::error::$service has the Docker socket mounted"
+              exit 1
+            fi
+          done
+
+      - name: Containers on Docker's default bridge can't reach this machine
+        run: |
+          gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+          try() { docker run --rm alpine:3 nc -z -w 5 "$1" "$2"; }
+          try 1.1.1.1 443
+          if try "$gateway" 22 || try "$gateway" 443; then
+            echo "::error::A grading container could reach the host"
+            exit 1
+          fi
+
+      - name: Back up
+        run: |
+          sudo ./backup.sh
+          sudo sh -c 'ls -l /srv/stepladder/backups/*/database.dump /srv/stepladder/backups/*/storage.tar.gz'
+
+      - name: Logs
+        if: ${{ failure() }}
+        run: sudo docker compose logs --tail 100

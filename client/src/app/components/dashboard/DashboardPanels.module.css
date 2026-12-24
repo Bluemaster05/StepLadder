@@ -5,7 +5,8 @@
   gap: 28px;
   align-items: start;
   width: 100%;
-  max-width: 1520px;
+  max-width: var(--page-width, var(--page-standard));
+  margin-inline: auto;
   padding: 28px;
 }
 

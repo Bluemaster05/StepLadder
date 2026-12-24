@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import helmet from 'helmet';
 import { ValidationPipe } from '@nestjs/common';
@@ -6,12 +7,22 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { DbLogger } from './logging/dbLogger';
 import { LogSourceEnum } from './logging/enums/logSource.enum';
+import { trustProxySetting } from './common/functions/trustProxy';
 import { applyAgentBodyLimits } from './agent-access/bodyLimits';
 
 async function bootstrap() {
   // Logs from startup are held until the database logger takes over
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    // Live log streams and playground terminals stay open for as long as a page does, so
+    // shutting down closes them instead of waiting
+    forceCloseConnections: true,
+  });
   app.useLogger(new DbLogger(LogSourceEnum.API));
+  // On SIGTERM/SIGINT, let platform jobs in progress finish and close DB/Redis connections
+  app.enableShutdownHooks();
+  const trustProxy = trustProxySetting();
+  if (trustProxy !== null) app.set('trust proxy', trustProxy);
 
   app.use(cookieParser());
   applyAgentBodyLimits(app);

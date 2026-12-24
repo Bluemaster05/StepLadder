@@ -12,6 +12,7 @@ GitHub Actions checks every pull request and every push to `main`. The workflow 
 | **Migrations and API types** | An entity changed without a migration, the migrations don't run on an empty database or build a different schema, the small seed fails, or `schema.d.ts` is out of date | In `server/`: `yarn mikro-orm migration:check`. In `client/`, with the server running: `yarn openapi:generate`, then commit any change |
 | **Client checks** | A new lint error, a type error, a failing test, or the production build fails | In `client/`: `yarn lint`, `yarn typecheck`, `yarn test:run`, `yarn build` |
 | **Grader images** | A test grader can't run in one of the approved Docker images. Only runs when the grader image or container code changes, since it builds every image; start it by hand from the Actions tab | In `server/`, with Docker running: `GRADER_IMAGE_SMOKE=1 yarn test:run src/submissions/graderImages.docker.spec.ts` |
+| **Docker install** (only when the images, `deploy/` or dependencies change) | The images don't build, or a fresh install doesn't start, serve pages, create an admin or back up | On a Linux machine or VM: the steps in [Deployment.md](Deployment.md) |
 | **Secret scan** | A password, token or key is anywhere in the branch's git history | |
 
 Every check also fails if `yarn.lock` doesn't match `package.json`; run `yarn install` and

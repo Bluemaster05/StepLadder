@@ -1,0 +1,184 @@
+# Production: the whole app on one Linux host. See docs/Deployment.md.
+# Development uses server/docker-compose.yml instead.
+name: stepladder
+
+x-server: &server
+  image: stepladder-server:${STEPLADDER_VERSION:?Run ./install.sh first}
+  # Only ever built here, never pulled from a registry
+  pull_policy: never
+  restart: unless-stopped
+  init: true
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+x-server-env: &server-env
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_NAME: stepladder
+  DB_USER: stepladder
+  DB_PASSWORD: ${DB_PASSWORD:?}
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+  JWT_SECRET: ${JWT_SECRET:?}
+  CSRF_SECRET: ${CSRF_SECRET:?}
+  CORS_ORIGIN: ${SITE_URL:?}
+  PUBLIC_APP_URL: ${SITE_URL}
+  PUBLIC_API_URL: ${SITE_URL}
+  STORAGE_DIR: ${STORAGE_DIR:?}
+  SANDBOX_HOST: sandbox
+  GRADER_DOCKER_ENABLED: ${GRADER_DOCKER_ENABLED:-false}
+  GRADER_DOCKER_DISK_MB: ${GRADER_DOCKER_DISK_MB:-10240}
+
+# The worker and sandbox start grading containers through the host's Docker, which makes
+# them root on the host in all but name. Nothing else may mount the socket, and neither may
+# publish a port or join the edge network.
+x-grading-process: &grading-process
+  <<: *server
+  group_add: ['${DOCKER_GID:?}']
+  networks: [backend]
+  volumes:
+    # The same path inside and out: the worker hands these paths to the host's Docker
+    - ${STORAGE_DIR}:${STORAGE_DIR}
+    - /var/run/docker.sock:/var/run/docker.sock
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_URL: ${SITE_URL}
+      SITE_HOST: ${SITE_HOST:?}
+      TLS_MODE: ${TLS_MODE:?}
+    ports: ['80:80', '443:443']
+    networks: [edge]
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - ./certs:/certs:ro
+      - caddy-data:/data
+    depends_on: [client, api]
+    logging: *logging
+
+  client:
+    image: stepladder-client:${STEPLADDER_VERSION}
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: client/Dockerfile
+      args:
+        SITE_URL: ${SITE_URL}
+    restart: unless-stopped
+    init: true
+    networks: [edge]
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: *logging
+
+  api:
+    <<: *server
+    environment:
+      <<: *server-env
+      # Caddy
+      TRUST_PROXY: 1
+    # edge is also its way out to the mail server
+    networks: [edge, backend]
+    volumes:
+      - ${STORAGE_DIR}:${STORAGE_DIR}
+    mem_reservation: 512m
+    stop_grace_period: 1m
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *grading-process
+    command: ['node', 'dist/src/worker']
+    environment: *server-env
+    # Lets the run in progress finish; one that's cut off is graded again from the start
+    stop_grace_period: 10m
+
+  sandbox:
+    <<: *grading-process
+    command: ['node', 'dist/src/sandbox']
+    environment:
+      <<: *server-env
+      SANDBOX_BIND_HOST: 0.0.0.0
+    stop_grace_period: 2m
+
+  # Runs before every start: applies new migrations, then adds any missing reference rows
+  migrate:
+    <<: *server
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: 'no'
+    command: ['sh', '-c', 'node_modules/.bin/mikro-orm migration:up && node_modules/.bin/mikro-orm seeder:run']
+    environment:
+      <<: *server-env
+      SEED_PROFILE: base
+    networks: [backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stepladder
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: stepladder
+    networks: [backend]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    shm_size: 128m
+    mem_reservation: 512m
+    stop_grace_period: 1m
+    healthcheck:
+      # Over TCP: during first-time setup it answers on the socket before it's really up
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'stepladder']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    # Written to disk, so queued grading jobs survive a restart
+    command: ['sh', '-c', 'exec redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"']
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    networks: [backend]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+networks:
+  edge:
+  # No route out, and grading containers are never on it
+  backend:
+    internal: true
+
+volumes:
+  pgdata:
+  redis-data:
+  caddy-data:

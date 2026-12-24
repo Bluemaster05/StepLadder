@@ -1,0 +1,163 @@
+# Deployment
+
+StepLadder runs on one Linux server with Docker. The server needs Docker and Git; Node, the
+database and the web server all come in containers. Everything is in [`deploy/`](../deploy).
+
+- [First install](#first-install)
+- [Updating](#updating)
+- [Changing the address](#changing-the-address)
+- [Backups](#backups)
+- [Going back to an older version](#going-back-to-an-older-version)
+- [Moving from an install without Docker](#moving-from-an-install-without-docker)
+- [Day to day](#day-to-day)
+- [How it's kept separate from grading](#how-its-kept-separate-from-grading)
+
+## First install
+
+Plan for 4 GB of memory or more and 40 GB of free disk. The grader images alone take about 10 GB.
+
+1. **Install Docker Engine** from [Docker's own packages](https://docs.docker.com/engine/install/).
+   The Snap version doesn't work.
+
+2. **Install Sysbox**, if grader configs will use "Allow Docker". Follow
+   [its package instructions](https://github.com/nestybox/sysbox/blob/master/docs/user-guide/install-package.md).
+   Do it now: its installer needs every container removed first. Check that this prints
+   `sysbox-runc`:
+
+   ```bash
+   sudo docker info | grep -o sysbox-runc | head -1
+   ```
+
+3. **Get the code.** The repo is private, so root needs a read-only
+   [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys)
+   in `/root/.ssh`.
+
+   ```bash
+   sudo git clone git@github.com:Bluemaster05/StepLadder.git /srv/stepladder/app
+   cd /srv/stepladder/app/deploy
+   ```
+
+4. **Run the setup** with the address people will open. It makes the folders, passwords and
+   firewall rules, and writes the settings to `deploy/.env`.
+
+   ```bash
+   sudo ./install.sh https://10.0.0.5
+   ```
+
+5. **Check HTTPS.** Sign-in only works over HTTPS. `TLS_MODE` in `deploy/.env` picks where the
+   certificate comes from:
+
+   | `TLS_MODE` | Use it when |
+   | --- | --- |
+   | `internal` | The address is an IP. Browsers show a warning, and coding agents refuse to connect to the MCP server. Set automatically for an IP |
+   | `auto` | It's a domain name and the internet can reach ports 80 and 443. The certificate is free and renews itself. Set automatically for a name |
+   | `files` | It's a name only your network can reach. Ask IT for a certificate and save it as `deploy/certs/cert.pem` and `deploy/certs/key.pem` |
+
+6. **Start it**, then create your account:
+
+   ```bash
+   sudo docker compose up -d --build
+   sudo docker compose exec api node dist/src/scripts/create-admin.js you@example.edu 'a password' First Last
+   ```
+
+   The worker then downloads and builds the grader images, which can take a while. Submissions
+   wait until theirs is ready.
+
+7. Set the mail server on **Manage > Email**.
+
+## Updating
+
+```bash
+cd /srv/stepladder/app/deploy
+sudo ./update.sh 0.1.5
+```
+
+It takes a backup, builds the new version, updates the database and restarts everything. A branch
+name or commit works in place of a release. If the build or the database update fails, the old
+version keeps running.
+
+The site is down for a few seconds while it restarts. The worker first finishes the submission
+it's grading, for up to 10 minutes. One that's cut off is graded again from the start.
+
+## Changing the address
+
+```bash
+sudo ./install.sh https://stepladder.example.edu
+sudo docker compose up -d --build
+```
+
+This picks `TLS_MODE=auto`. If the internet can't reach the server, change it to `files` in
+`deploy/.env` before the second command.
+
+## Backups
+
+`sudo ./backup.sh` saves the database, uploads and settings to `/srv/stepladder/backups`, and keeps
+the newest 7. Every update makes one. For a nightly backup, run `sudo crontab -e` and add:
+
+```
+0 3 * * * /srv/stepladder/app/deploy/backup.sh
+```
+
+A backup holds student work and passwords. Copy them to another machine, and keep them private.
+
+To restore one:
+
+```bash
+sudo ./restore.sh /srv/stepladder/backups/2027-01-15-030000
+```
+
+## Going back to an older version
+
+`sudo ./update.sh 0.1.4` works, but it doesn't undo database changes. That's fine if the newer
+version only added to the database. If the old version doesn't work with it, restore the backup the
+update made, which loses anything submitted since, then run the `update.sh` command that
+`restore.sh` prints. Versions from before `deploy/` existed can't be run this way.
+
+## Moving from an install without Docker
+
+Try this on a spare machine first.
+
+1. Do the first install on the new server (or the same one: only ports 80 and 443 have to be
+   free), but skip creating an account.
+2. On the old install, stop the API, worker, sandbox and client. Then, in its `server/` folder:
+
+   ```bash
+   mkdir ~/move
+   docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > ~/move/database.dump
+   tar -C storage --exclude=./docker-images -czf ~/move/storage.tar.gz .
+   grep '^JWT_SECRET=' .env > ~/move/env
+   ```
+
+   Use the folder in `STORAGE_DIR` instead of `storage` if the old `.env` sets it. Leave out the
+   last line if the old secret is the one from `.env.example`: everyone with the repo has it. You'll
+   then need to enter the mail password again on the Email page.
+3. Copy `~/move` to the new server and run `sudo ./restore.sh ~/move` there.
+4. Keep the old install, stopped, until you're sure.
+
+## Day to day
+
+Run these in `/srv/stepladder/app/deploy`:
+
+| To | Run |
+| --- | --- |
+| See what's running | `sudo docker compose ps` |
+| Follow the logs | `sudo docker compose logs -f api worker` |
+| Restart one part | `sudo docker compose restart worker` |
+| Apply a change to `.env` | `sudo docker compose up -d` |
+| Stop everything | `sudo docker compose down` (never add `-v`: it deletes the database) |
+
+Everything starts again by itself after a reboot.
+
+## How it's kept separate from grading
+
+- Graders run in their own containers, next to the app rather than inside it. They share no network
+  with the app.
+- Only the worker and sandbox can use Docker, and neither can be reached from outside. **Access to
+  Docker is as good as root on the server**, so never mount `docker.sock` into another service or
+  publish a port for these two.
+- Only Caddy is reachable from outside, on ports 80 and 443.
+- `firewall.sh` limits graders with network access, and image builds, to the public internet and
+  DNS. They can't reach the server itself or your private network. If they need a package mirror on
+  your network, add a rule where the script says.
+- Graders still share the server's kernel and disk with the app. For stronger separation, move the
+  worker and sandbox to their own machine.

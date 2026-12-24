@@ -1,8 +1,8 @@
 import { EntityManager } from '@mikro-orm/core';
-import * as os from 'os';
 import * as path from 'path';
 import {
   getGradingFilesDir,
+  getJobTempDir,
   getLabRunDir,
   getLabSamplesDir,
 } from '../common/functions/storagePaths';
@@ -100,7 +100,7 @@ export async function removeLabGraderIfUnused(
 
 /** A temp folder of the run's own for the grader's input files. */
 export function labJobDir(runId: number): string {
-  return path.join(os.tmpdir(), `lab-run-${runId}`);
+  return path.join(getJobTempDir(), `lab-run-${runId}`);
 }
 
 export const LAB_ACTIVITY_LOG = 'activity.log.gz';

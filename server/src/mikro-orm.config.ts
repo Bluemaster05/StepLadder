@@ -86,6 +86,10 @@ export default defineConfig({
     path: 'dist/src/migrations',
     pathTs: 'src/migrations',
   },
+  seeder: {
+    path: 'dist/src/seeders',
+    pathTs: 'src/seeders',
+  },
   // Logs every query, so only in development
   debug: process.env.NODE_ENV === 'develop',
   // Adds up each request's database time, whether or not queries are logged

@@ -1,0 +1,32 @@
+{
+	# Browsers don't name the site when it's a bare IP address, so say which certificate to use
+	default_sni {$SITE_HOST}
+	servers {
+		protocols h1 h2
+	}
+}
+
+# TLS_MODE in .env picks one of these
+(tls_auto) {
+	# A free public certificate. The internet must be able to reach ports 80 and 443
+}
+
+(tls_files) {
+	tls /certs/cert.pem /certs/key.pem
+}
+
+(tls_internal) {
+	# A certificate from Caddy's own authority: encrypted, but browsers warn about it
+	tls internal
+}
+
+{$SITE_URL} {
+	import tls_{$TLS_MODE}
+
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy client:3000
+	}
+}
