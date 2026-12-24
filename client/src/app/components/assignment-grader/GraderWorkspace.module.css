@@ -227,6 +227,20 @@
   font-weight: 500;
 }
 
+.staffTag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-family: var(--font-body), sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 18px;
+  vertical-align: middle;
+  color: var(--text-muted);
+}
+
 .rowStep {
   overflow: hidden;
   font-size: 12px;

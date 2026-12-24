@@ -12,6 +12,12 @@ import {
   getLabSamplesDir,
 } from '../src/common/functions/storagePaths';
 import { gzipSync } from 'zlib';
+import { Worker } from 'bullmq';
+import { LAB_RUNS_QUEUE } from '../src/labs/types/LabRunJobData';
+import {
+  getQueuePrefix,
+  getRedisConnection,
+} from '../src/submissions/redisConnection';
 import { pack } from 'tar-stream';
 import { checkpointPath } from '../src/labs/checkpoints';
 import { closeLiveOutput, LiveOutputPublisher } from '../src/labs/liveOutput';
@@ -97,6 +103,27 @@ describe('LabsController (e2e)', () => {
         samples: [],
         settings: { image: def.image, command: def.command },
       });
+    });
+
+    it('says whether the sandbox is up to work queued runs', async () => {
+      const lab = await createLab(teacher, { name: 'Sandbox check' });
+      const isRunning = async () => {
+        const res = await teacher.get(`/api/labs/${lab.id}`).expect(200);
+        return res.body.sandboxRunning;
+      };
+      expect(await isRunning()).toBe(false);
+
+      // Stand in for the sandbox process, without taking any jobs
+      const worker = new Worker(LAB_RUNS_QUEUE, null, {
+        connection: getRedisConnection(),
+        prefix: getQueuePrefix(),
+      });
+      try {
+        await worker.waitUntilReady();
+        expect(await isRunning()).toBe(true);
+      } finally {
+        await worker.close();
+      }
     });
 
     it('starts from a saved config the teacher owns', async () => {

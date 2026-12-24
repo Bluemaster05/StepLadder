@@ -748,6 +748,7 @@ export class LabsService {
       updatedAt: lab.updatedAt.toISOString(),
       activeConfig: await resolveLabConfig(this.em, lab).catch(() => null),
       graderFileName: lab.graderFileName ?? null,
+      sandboxRunning: await this.queue.hasWorker(),
     };
   }
 }

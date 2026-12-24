@@ -98,7 +98,10 @@ export function GraderSubmissionDetail({
           {initialsFor(item.studentName)}
         </span>
         <div className={styles.studentText}>
-          <h2 className={styles.studentName}>{item.studentName}</h2>
+          <h2 className={styles.studentName}>
+            {item.studentName}
+            {item.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
+          </h2>
           <p className={styles.studentEmail}>{item.studentEmail}</p>
           <p className={styles.studentStep}>
             {assignmentTitle ? `${assignmentTitle} · ` : ''}

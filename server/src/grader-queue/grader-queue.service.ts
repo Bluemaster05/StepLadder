@@ -40,6 +40,18 @@ const QUEUE_FROM = `
 
 const STUDENT_NAME = fullNameSql('u');
 
+// Students removed from a course keep their work, but it leaves the queue
+const IS_CURRENT_AUTHOR = `(sol."user_id" = c."teacher_id" or exists (
+  select 1 from "course_membership" m
+  where m."course_id" = c."id" and m."user_id" = sol."user_id"))`;
+
+const IS_STUDENT_AUTHOR = `exists (
+  select 1 from "course_membership" m
+  where m."course_id" = c."id" and m."user_id" = sol."user_id" and m."role" = '${CourseMembershipRole.STUDENT}')`;
+
+// The course's teacher or a TA, trying a step out
+const IS_STAFF_AUTHOR = `(${IS_CURRENT_AUTHOR} and not ${IS_STUDENT_AUTHOR})`;
+
 const ITEM_COLUMNS = `
   sol."id" as "solution_id", st."id" as "step_id", st."order" as "step_order",
   st."title" as "step_title", st."points" as "step_points",
@@ -49,16 +61,8 @@ const ITEM_COLUMNS = `
   u."id" as "student_id", ${STUDENT_NAME} as "student_name", u."email" as "student_email",
   (select count(*)::int from "submission" s where s."solution_id" = sol."id") as "attempt_count",
   l."id" as "latest_id", l."grade", l."status", l."grading_error", l."created_at",
-  l."grading_queued_at", l."grading_started_at", l."grading_finished_at"`;
-
-// Students removed from a course keep their work, but it leaves the queue
-const IS_CURRENT_AUTHOR = `(sol."user_id" = c."teacher_id" or exists (
-  select 1 from "course_membership" m
-  where m."course_id" = c."id" and m."user_id" = sol."user_id"))`;
-
-const IS_STUDENT_AUTHOR = `exists (
-  select 1 from "course_membership" m
-  where m."course_id" = c."id" and m."user_id" = sol."user_id" and m."role" = '${CourseMembershipRole.STUDENT}')`;
+  l."grading_queued_at", l."grading_started_at", l."grading_finished_at",
+  ${IS_STAFF_AUTHOR} as "is_staff_submission"`;
 
 type Timestamp = Date | string;
 
@@ -85,6 +89,7 @@ interface ItemRow {
   grading_queued_at: Timestamp | null;
   grading_started_at: Timestamp | null;
   grading_finished_at: Timestamp | null;
+  is_staff_submission: boolean;
 }
 
 interface SqlWhere {
@@ -112,6 +117,7 @@ function toItem(row: ItemRow): GraderQueueItemDto {
     studentId: row.student_id,
     studentName: row.student_name,
     studentEmail: row.student_email,
+    isStaffSubmission: row.is_staff_submission,
     attemptCount: row.attempt_count,
     latest: {
       id: row.latest_id,

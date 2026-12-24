@@ -5082,6 +5082,8 @@ export interface components {
             studentId: number;
             studentName: string;
             studentEmail: string;
+            /** @description Made by the course's teacher or a TA, trying the step out */
+            isStaffSubmission: boolean;
             attemptCount: number;
             latest: components["schemas"]["GraderQueueLatestDto"];
         };
@@ -5925,6 +5927,8 @@ export interface components {
             activeConfig: components["schemas"]["GraderConfigSnapshotDto"] | null;
             /** @description Which upload of the grader zip runs use now */
             graderFileName: string | null;
+            /** @description Whether the sandbox process is up. Queued runs wait until it is. */
+            sandboxRunning: boolean;
         };
         UpdateLabSettingsDto: {
             /**

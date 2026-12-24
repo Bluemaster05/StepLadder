@@ -254,7 +254,10 @@ export function GraderWorkspace({
                               {initialsFor(item.studentName)}
                             </span>
                             <span className={styles.rowText}>
-                              <span className={styles.rowName}>{item.studentName}</span>
+                              <span className={styles.rowName}>
+                                {item.studentName}
+                                {item.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
+                              </span>
                               <span
                                 className={styles.rowStep}
                                 title={`${assignmentOf ? `${assignmentOf(item)} · ` : ''}${stepLabel(rowStep(item))}`}

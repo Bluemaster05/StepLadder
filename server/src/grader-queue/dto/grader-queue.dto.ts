@@ -50,6 +50,12 @@ export class GraderQueueItemDto {
   @ApiProperty() studentId!: number;
   @ApiProperty() studentName!: string;
   @ApiProperty() studentEmail!: string;
+
+  @ApiProperty({
+    description: "Made by the course's teacher or a TA, trying the step out",
+  })
+  isStaffSubmission!: boolean;
+
   @ApiProperty() attemptCount!: number;
 
   @ApiProperty({ type: GraderQueueLatestDto })
