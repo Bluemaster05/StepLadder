@@ -185,7 +185,8 @@ describe('ActivityLogParser', () => {
 
   it('summarizes a real strace log', async () => {
     const parser = new ActivityLogParser();
-    for (const line of (await fs.readFile(SAMPLE, 'utf8')).split('\n')) {
+    // Git may check the sample out with Windows line endings
+    for (const line of (await fs.readFile(SAMPLE, 'utf8')).split(/\r?\n/)) {
       parser.addLine(line);
     }
     const summary = parser.summary([], 'teachers', false);
