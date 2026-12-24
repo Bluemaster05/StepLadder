@@ -1,7 +1,7 @@
 import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
-import { getApiErrorMessage } from './errorMessage';
+import { apiFailure as failure } from './apiFailure';
 
 type RequestLogListItemDto = components['schemas']['RequestLogListItemDto'];
 type RequestLogListResponseDto = components['schemas']['RequestLogListResponseDto'];
@@ -35,20 +35,6 @@ export type {
   RequestLogsQuery,
   AppLogsQuery,
 };
-
-function failure<T>(
-  body: { message?: unknown; statusCode?: number } | undefined,
-  fallback: string
-): ApiResponse<T> {
-  return {
-    success: false,
-    data: null,
-    error: {
-      message: getApiErrorMessage(body, fallback),
-      code: body?.statusCode?.toString() ?? '0',
-    },
-  };
-}
 
 export async function listRequestLogs(
   query: RequestLogsQuery

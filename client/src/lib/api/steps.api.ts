@@ -1,7 +1,7 @@
 import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
-import { getApiErrorMessage } from './errorMessage';
+import { apiFailure } from './apiFailure';
 
 // Multipart can't carry null, so these send an empty value for "none" (the server reads it as null)
 const NULLABLE_FORM_FIELDS = new Set(['grader_config_id', 'max_attempts']);
@@ -66,16 +66,7 @@ export async function createStep(data: CreateStepDto, file?: File): Promise<ApiR
     body: formData as unknown as components['schemas']['CreateStepDto'],
     query: {},
   });
-  if (error || !res) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to create step'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !res) return apiFailure(error, 'Failed to create step');
   return {
     success: true,
     data: res,
@@ -87,16 +78,7 @@ export async function getSteps(assignmentId: number): Promise<ApiResponse<StepLi
   const { data, error } = await client.GET('/api/steps', {
     params: { query: { assignmentId } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to fetch steps'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Failed to fetch steps');
   return {
     success: true,
     data,
@@ -108,16 +90,7 @@ export async function getStepProgress(assignmentId: number): Promise<ApiResponse
   const { data, error } = await client.GET('/api/steps/progress/{assignmentId}', {
     params: { path: { assignmentId } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to fetch step progress'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Failed to fetch step progress');
   return {
     success: true,
     data,
@@ -129,16 +102,7 @@ export async function getStepById(id: number): Promise<ApiResponse<StepResponseD
   const { data, error } = await client.GET('/api/steps/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to fetch step'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Failed to fetch step');
   return {
     success: true,
     data,
@@ -159,16 +123,7 @@ export async function updateStep(id: number, data: UpdateStepDto, file?: File): 
     body: formData as unknown as components['schemas']['UpdateStepDto'],
     query: {},
   });
-  if (error || !res) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to update step'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !res) return apiFailure(error, 'Failed to update step');
   return {
     success: true,
     data: res,
@@ -180,16 +135,7 @@ export async function deleteStep(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.DELETE('/api/steps/{id}', {
     params: { path: { id } },
   });
-  if (error) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to delete step'),
-        code: error.statusCode.toString(),
-      },
-    };
-  }
+  if (error) return apiFailure(error, 'Failed to delete step');
   return {
     success: true,
     data: void 0,
@@ -201,16 +147,7 @@ export async function completeStep(id: number): Promise<ApiResponse<{ success: b
   const { data, error } = await client.POST('/api/steps/{id}/complete', {
     params: { path: { id } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to complete step'),
-        code: error?.statusCode?.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Failed to complete step');
   return {
     success: true,
     data,

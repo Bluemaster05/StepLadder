@@ -15,6 +15,7 @@ export class LoginDto {
     description: 'The password of the user',
     example: 'password123',
   })
+  @MaxLength(128)
   @IsString()
   password!: string;
 }

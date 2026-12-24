@@ -37,7 +37,11 @@ export function RegisterView({ form }: RegisterViewProps) {
           <h1 className={styles.title}>Create Account</h1>
 
           <form onSubmit={handleSubmit} className={styles.card}>
-            {error && <div className={styles.errorBox}>{error}</div>}
+            {error && (
+              <div className={styles.errorBox} role="alert">
+                {error}
+              </div>
+            )}
 
             <div className={styles.field}>
               <label htmlFor="firstName" className={styles.label}>
@@ -84,6 +88,7 @@ export function RegisterView({ form }: RegisterViewProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
+                maxLength={255}
                 disabled={loading}
                 className={styles.input}
               />
@@ -97,6 +102,8 @@ export function RegisterView({ form }: RegisterViewProps) {
                 id="password"
                 type="password"
                 required
+                minLength={6}
+                maxLength={128}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
@@ -113,6 +120,8 @@ export function RegisterView({ form }: RegisterViewProps) {
                 id="confirmPassword"
                 type="password"
                 required
+                minLength={6}
+                maxLength={128}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 autoComplete="new-password"

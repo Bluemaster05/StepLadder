@@ -128,7 +128,7 @@ export function PlaygroundListView({
           </button>
         </form>
         {createError && (
-          <p className={configStyles.hint} role="alert">
+          <p className={`${configStyles.hint} ${styles.resultError}`} role="alert">
             {createError}
           </p>
         )}

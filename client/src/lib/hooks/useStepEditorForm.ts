@@ -130,6 +130,12 @@ export function useStepEditorForm({
     ])
       .then(([subRes, gradRes, configsRes, limitsRes, buildRes]) => {
         if (cancelled) return;
+        const firstFailure = [subRes, gradRes, configsRes].find((r) => !r.success);
+        if (firstFailure && !firstFailure.success) {
+          setErrorMessage(
+            firstFailure.error?.message ?? 'Could not load the step options. Close and try again.'
+          );
+        }
         if (configsRes.success) setGraderConfigOptions(toConfigOptions(configsRes.data));
         setPlatformMaxUploadMb(limitsRes?.success ? limitsRes.data.maxUploadMb : null);
         if (buildRes?.success) {

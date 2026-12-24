@@ -40,6 +40,7 @@ export default function ArchivedCoursesPage() {
   }, []);
 
   const handleUnarchive = async (courseId: number) => {
+    setError(null);
     setBusyCourseId(courseId);
     try {
       const res = await setCourseArchived(courseId, false);
@@ -48,7 +49,7 @@ export default function ArchivedCoursesPage() {
         // Puts the course back in the sidebar
         window.dispatchEvent(new Event('courses-updated'));
       } else {
-        window.alert(res.error?.message ?? 'Could not unarchive the course');
+        setError(res.error?.message ?? 'Could not unarchive the course.');
       }
     } finally {
       setBusyCourseId(null);

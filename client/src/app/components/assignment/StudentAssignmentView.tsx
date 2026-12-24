@@ -23,6 +23,7 @@ import styles from './AssignmentPage.module.css';
 export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
   onCompleteStep?: (step: StepDisplayItem) => void;
   completingStepId?: number | null;
+  completeError?: string | null;
 }
 
 function stepMeta(step: StepDisplayItem): string {
@@ -43,6 +44,7 @@ export function StudentAssignmentView({
   stepAttachments,
   onCompleteStep,
   completingStepId,
+  completeError,
 }: StudentAssignmentViewProps) {
   const { earned, total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
@@ -74,6 +76,12 @@ export function StudentAssignmentView({
             </span>
           }
         />
+
+        {completeError && (
+          <div className={styles.actionError} role="alert">
+            {completeError}
+          </div>
+        )}
 
         <div className={styles.stepsList}>
           {loading ? (

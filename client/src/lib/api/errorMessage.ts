@@ -14,7 +14,7 @@ interface ApiErrorBody {
 export function getApiErrorMessage(error: ApiErrorBody | undefined, fallback: string): string {
   const message = error?.message;
   if (Array.isArray(message)) {
-    const parts = message.filter((m): m is string => typeof m === 'string');
+    const parts = message.filter((m): m is string => typeof m === 'string' && m.trim() !== '');
     if (parts.length > 0) return parts.join(' ');
   }
   if (typeof message === 'string' && message.trim() !== '') return message;

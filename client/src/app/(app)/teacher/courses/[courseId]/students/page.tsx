@@ -94,6 +94,7 @@ export default function TeacherCourseStudentsPage() {
   async function handleToggleTaRole(student: StudentMemberItem) {
     const nextRole: "STUDENT" | "TEACHING_ASSISTANT" =
       student.role === "ta" ? "STUDENT" : "TEACHING_ASSISTANT";
+    setErrorMessage(null);
 
     // Optimistic update
     setStudents((prev) =>
@@ -111,12 +112,16 @@ export default function TeacherCourseStudentsPage() {
         setStudents((prev) =>
           prev.map((s) => (s.id === student.id ? student : s))
         );
+        setErrorMessage(
+          res.error?.message ?? `Could not change ${student.name}'s role.`
+        );
       }
     } catch {
       // Rollback on failure
       setStudents((prev) =>
         prev.map((s) => (s.id === student.id ? student : s))
       );
+      setErrorMessage(`Could not change ${student.name}'s role. Try again.`);
     }
   }
 

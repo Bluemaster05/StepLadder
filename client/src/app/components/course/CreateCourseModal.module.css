@@ -53,11 +53,15 @@
 }
 
 /* Title */
+.titleBlock {
+  margin-bottom: 24px;
+}
+
 .titleRow {
   display: flex;
   align-items: center;
   width: 100%;
-  margin-bottom: 28px;
+  margin-bottom: 6px;
   padding-right: 44px;
 }
 
@@ -70,6 +74,7 @@
 
 .titleInput {
   min-width: 220px;
+  max-width: 100%;
   margin: 0;
   padding: 0;
   background: transparent;
@@ -97,6 +102,26 @@
 
 .titleRow:focus-within .titleLine {
   background-color: var(--accent);
+}
+
+.titleLineError,
+.titleRow:focus-within .titleLineError {
+  background-color: var(--color-grading-error);
+}
+
+.charCount {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.charCountNear {
+  color: var(--accent);
+}
+
+.charCountOver {
+  color: var(--color-grading-error);
+  font-weight: 500;
 }
 
 /* Fields */
@@ -206,6 +231,8 @@
   border-left: 3px solid var(--color-grading-error);
   border-radius: 4px;
   font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-line;
   color: var(--text);
 }
 

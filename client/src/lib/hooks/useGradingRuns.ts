@@ -155,11 +155,21 @@ export function useGradingRuns(filters: GradingRunsFilters) {
           const seen = new Set(prev.runs.map((r) => r.id));
           const runs = [...prev.runs, ...res.data.items.filter((r) => !seen.has(r.id))];
           shownRowsRef.current = runs.length;
-          return { ...prev, runs, nextCursor: res.data.nextCursor };
+          return { ...prev, runs, nextCursor: res.data.nextCursor, error: null };
         });
+      } else {
+        setData((prev) =>
+          prev && prev.key === filtersKey
+            ? { ...prev, error: res.error?.message ?? 'Failed to load more grading runs.' }
+            : prev
+        );
       }
     } catch {
-      // Leave the button in place so it can be tried again
+      setData((prev) =>
+        prev && prev.key === filtersKey
+          ? { ...prev, error: 'Could not reach the server. Try again in a moment.' }
+          : prev
+      );
     } finally {
       setLoadingMore(false);
     }

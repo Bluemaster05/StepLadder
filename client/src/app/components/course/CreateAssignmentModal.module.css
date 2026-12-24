@@ -65,11 +65,15 @@
 }
 
 /* Title row with horizontal underline */
+.titleBlock {
+  margin-bottom: 24px;
+}
+
 .titleRow {
   display: flex;
   align-items: center;
   width: 100%;
-  margin-bottom: 32px;
+  margin-bottom: 6px;
   padding-right: 32px;
 }
 
@@ -77,6 +81,7 @@
   display: inline-flex;
   align-items: baseline;
   flex-shrink: 0;
+  max-width: 100%;
 }
 
 .titleInput {
@@ -90,6 +95,7 @@
   padding: 0;
   margin: 0;
   min-width: 240px;
+  max-width: 100%;
   letter-spacing: -0.5px;
 }
 
@@ -108,6 +114,26 @@
 
 .titleRow:focus-within .titleLine {
   background-color: var(--color-accent);
+}
+
+.titleLineError,
+.titleRow:focus-within .titleLineError {
+  background-color: var(--color-grading-error);
+}
+
+.charCount {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--color-subtext);
+}
+
+.charCountNear {
+  color: var(--color-accent);
+}
+
+.charCountOver {
+  color: var(--color-grading-error);
+  font-weight: 500;
 }
 
 /* Due Date section */
@@ -255,9 +281,12 @@
 .errorMessage {
   background-color: rgba(225, 119, 154, 0.15);
   border-left: 3px solid var(--color-grading-error);
+  border-radius: 4px;
   color: var(--color-text);
   font-family: var(--font-body), Roboto, sans-serif;
   font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-line;
   padding: 10px 14px;
   margin-bottom: 24px;
 }

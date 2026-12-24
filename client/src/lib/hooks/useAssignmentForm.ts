@@ -7,6 +7,7 @@ import {
   getAssignmentById,
 } from '@/lib/api/assignments.api';
 import {
+  MAX_ASSIGNMENT_TITLE_LENGTH,
   toDatetimeLocalString,
   type AssignmentFormState,
 } from '@/app/components/course/types';
@@ -46,7 +47,13 @@ export function useAssignmentForm({
     let cancelled = false;
     getAssignmentById(assignmentId)
       .then((res) => {
-        if (cancelled || !res.success || !res.data) return;
+        if (cancelled) return;
+        if (!res.success || !res.data) {
+          setErrorMessage(
+            res.error?.message ?? 'Failed to load assignment details for editing.'
+          );
+          return;
+        }
         setTitle(res.data.title || '');
         setDueDate(toDatetimeLocalString(res.data.due_date));
         setVisableToStudents(res.data.visableToStudents ?? false);
@@ -69,7 +76,13 @@ export function useAssignmentForm({
 
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setErrorMessage('Assignment Name is required.');
+      setErrorMessage('Assignment title is required.');
+      return;
+    }
+    if (trimmedTitle.length > MAX_ASSIGNMENT_TITLE_LENGTH) {
+      setErrorMessage(
+        `Assignment title must be ${MAX_ASSIGNMENT_TITLE_LENGTH} characters or fewer.`
+      );
       return;
     }
 
