@@ -291,7 +291,12 @@ function AttemptsAndGrade({
           <div className={styles.attemptHead}>
             <h3 className={styles.panelHeading}>Attempt {numberOf(viewedIndex)}</h3>
             <span className={styles.attemptDate}>{formatSubmittedDate(viewed.createdAt)}</span>
-            {isLatest && <StepStatusPill status={graderItemStatus(item, gradingTimelines[latest.id])} />}
+            {/* This heads the attempt, so it shows the attempt's own grade, not the step's override */}
+            {isLatest && (
+              <StepStatusPill
+                status={graderItemStatus({ ...item, gradeOverride: null }, gradingTimelines[latest.id])}
+              />
+            )}
           </div>
 
           {showTimeline && (
