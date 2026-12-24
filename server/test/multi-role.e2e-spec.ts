@@ -103,7 +103,11 @@ describe('Teacher who is also a platform admin (e2e)', () => {
     });
 
     it('can use teacher-only routes', async () => {
-      await teacherAdmin.get('/api/users').expect(200);
+      await teacherAdmin
+        .get(
+          `/api/courses/${ownAssignment.course.id}/student-candidates?search=te`,
+        )
+        .expect(200);
     });
   });
 

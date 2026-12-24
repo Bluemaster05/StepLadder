@@ -21,10 +21,13 @@ export type {
   GraderImageKind,
 };
 
-/** A config's setup image and each using step's image. */
-export async function getGraderConfigBuilds(id: number): Promise<ApiResponse<GraderConfigBuildsDto>> {
+/** A config's setup image and one page of the using steps' images. */
+export async function getGraderConfigBuilds(
+  id: number,
+  query: { page?: number; pageSize?: number } = {}
+): Promise<ApiResponse<GraderConfigBuildsDto>> {
   const { data, error } = await client.GET('/api/grader-configs/{id}/builds', {
-    params: { path: { id } },
+    params: { path: { id }, query },
   });
   if (error || !data) return apiFailure(error, 'Failed to load the grader images');
   return { success: true, data, error: null };

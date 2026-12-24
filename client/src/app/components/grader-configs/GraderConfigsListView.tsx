@@ -8,9 +8,14 @@ import {
   type GraderLimitsDto,
   type PlatformLimitsDraft,
 } from './types';
+import { Pager, usePagedList } from '@/app/components/pager';
 import { CapacityCalculatorModal } from './CapacityCalculatorModal';
 import { formatGb } from './capacity';
 import styles from './grader-configs.module.css';
+
+const CONFIGS_PAGE_SIZE = 20;
+/** Fewer than this are quicker to read than to search */
+const SEARCH_FROM = 5;
 
 export interface GraderConfigsListViewProps {
   configs: GraderConfigResponseDto[];
@@ -59,6 +64,16 @@ export function GraderConfigsListView({
 }: GraderConfigsListViewProps) {
   // UI-only: which config is waiting for delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const matching = configs.filter(
+    (config) =>
+      !query ||
+      config.name.toLowerCase().includes(query) ||
+      config.image.toLowerCase().includes(query) ||
+      config.description?.toLowerCase().includes(query)
+  );
+  const { pageItems, pager, listRef } = usePagedList(matching, { pageSize: CONFIGS_PAGE_SIZE, resetKey: query });
   const [calculatorOpen, setCalculatorOpen] = useState(false);
 
   return (
@@ -119,84 +134,98 @@ export function GraderConfigsListView({
           {loading && configs.length === 0 ? (
             <div className={styles.emptyState}>Loading grader configs...</div>
           ) : (
-            <div className={styles.configList}>
-              {configs.map((config) => {
-                const busy = busyConfigId === config.id;
-                const canDelete = config.canEdit && !config.isSystemDefault;
-                return (
-                  <div key={config.id} className={styles.configCard}>
-                    <div className={styles.configText}>
-                      <span>
-                        <Link href={configHref(config.id)} className={styles.configName}>
-                          {config.name}
+            <>
+              {configs.length > SEARCH_FROM && (
+                <input
+                  type="search"
+                  className={`${styles.input} ${styles.listSearch}`}
+                  placeholder="Search configs by name or image"
+                  aria-label="Search grader configs"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              )}
+              {matching.length === 0 && <div className={styles.emptyState}>No configs match your search.</div>}
+              <div className={styles.configList} ref={listRef}>
+                {pageItems.map((config) => {
+                  const busy = busyConfigId === config.id;
+                  const canDelete = config.canEdit && !config.isSystemDefault;
+                  return (
+                    <div key={config.id} className={styles.configCard}>
+                      <div className={styles.configText}>
+                        <span>
+                          <Link href={configHref(config.id)} className={styles.configName}>
+                            {config.name}
+                          </Link>
+                          {config.isSystemDefault && <span className={styles.tag}>App default</span>}
+                          {config.networkAccess === 'FULL' && (
+                            <span className={`${styles.tag} ${styles.tagWarning}`}>Internet access</span>
+                          )}
+                          {config.recordActivity && <span className={styles.tag}>Activity log</span>}
+                        </span>
+                        <span className={styles.configMeta}>{summarizeConfig(config)}</span>
+                        <span className={styles.configMeta}>
+                          Used by {config.usageCount} {isAdmin ? '' : 'of your '}autograded step
+                          {config.usageCount === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                      <div className={styles.configActions}>
+                        <Link href={configHref(config.id)} className={styles.button}>
+                          View
                         </Link>
-                        {config.isSystemDefault && <span className={styles.tag}>App default</span>}
-                        {config.networkAccess === 'FULL' && (
-                          <span className={`${styles.tag} ${styles.tagWarning}`}>Internet access</span>
+                        {config.canEdit && (
+                          <Link href={`${configHref(config.id)}/edit`} className={styles.button}>
+                            Edit
+                          </Link>
                         )}
-                        {config.recordActivity && <span className={styles.tag}>Activity log</span>}
-                      </span>
-                      <span className={styles.configMeta}>{summarizeConfig(config)}</span>
-                      <span className={styles.configMeta}>
-                        Used by {config.usageCount} {isAdmin ? '' : 'of your '}autograded step
-                        {config.usageCount === 1 ? '' : 's'}
-                      </span>
-                    </div>
-                    <div className={styles.configActions}>
-                      <Link href={configHref(config.id)} className={styles.button}>
-                        View
-                      </Link>
-                      {config.canEdit && (
-                        <Link href={`${configHref(config.id)}/edit`} className={styles.button}>
-                          Edit
-                        </Link>
-                      )}
-                      <button
-                        type="button"
-                        className={styles.button}
-                        onClick={() => onDuplicate(config.id)}
-                        disabled={busy}
-                      >
-                        Duplicate
-                      </button>
-                      {canDelete &&
-                        (confirmDeleteId === config.id ? (
-                          <>
+                        <button
+                          type="button"
+                          className={styles.button}
+                          onClick={() => onDuplicate(config.id)}
+                          disabled={busy}
+                        >
+                          Duplicate
+                        </button>
+                        {canDelete &&
+                          (confirmDeleteId === config.id ? (
+                            <>
+                              <button
+                                type="button"
+                                className={`${styles.button} ${styles.buttonDanger}`}
+                                onClick={() => {
+                                  setConfirmDeleteId(null);
+                                  onDelete(config.id);
+                                }}
+                                disabled={busy}
+                              >
+                                Delete for good
+                              </button>
+                              <button type="button" className={styles.button} onClick={() => setConfirmDeleteId(null)}>
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
                             <button
                               type="button"
-                              className={`${styles.button} ${styles.buttonDanger}`}
-                              onClick={() => {
-                                setConfirmDeleteId(null);
-                                onDelete(config.id);
-                              }}
-                              disabled={busy}
+                              className={styles.button}
+                              onClick={() => setConfirmDeleteId(config.id)}
+                              disabled={busy || config.usageCount > 0}
+                              title={
+                                config.usageCount > 0
+                                  ? 'Switch the steps using this config to another one first'
+                                  : undefined
+                              }
                             >
-                              Delete for good
+                              Delete
                             </button>
-                            <button type="button" className={styles.button} onClick={() => setConfirmDeleteId(null)}>
-                              Cancel
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            className={styles.button}
-                            onClick={() => setConfirmDeleteId(config.id)}
-                            disabled={busy || config.usageCount > 0}
-                            title={
-                              config.usageCount > 0
-                                ? 'Switch the steps using this config to another one first'
-                                : undefined
-                            }
-                          >
-                            Delete
-                          </button>
-                        ))}
+                          ))}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+              <Pager {...pager} label="Config pages" />
+            </>
           )}
         </div>
 

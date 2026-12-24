@@ -16,6 +16,7 @@ export default function RequestLogPage() {
       error={detail.error}
       backHref={detail.backHref}
       gradingRunHref={detail.gradingRunHref}
+      allLogsHref={detail.allLogsHref}
     />
   );
 }

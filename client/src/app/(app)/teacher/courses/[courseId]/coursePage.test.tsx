@@ -2,10 +2,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAssignment, getAssignmentById, getAssignments } from '@/lib/api/assignments.api';
-import { getCourseById, getCourseMembers, getCourses } from '@/lib/api/courses.api';
-import { getSteps } from '@/lib/api/steps.api';
-import { getSubmissions } from '@/lib/api/submissions.api';
-import { getUsers } from '@/lib/api/users.api';
+import { getCourseById, getCourseMembers, getCourses, searchStudentCandidates } from '@/lib/api/courses.api';
+import { getGraderQueueCounts } from '@/lib/api/grader-queue.api';
 import { failed, ok } from '@/test/api';
 import { CreateAssignmentModalContainer } from './CreateAssignmentModalContainer';
 import TeacherCoursePage from './page';
@@ -13,9 +11,7 @@ import { AddStudentsModalContainer } from './students/AddStudentsModalContainer'
 
 vi.mock('@/lib/api/assignments.api');
 vi.mock('@/lib/api/courses.api');
-vi.mock('@/lib/api/steps.api');
-vi.mock('@/lib/api/submissions.api');
-vi.mock('@/lib/api/users.api');
+vi.mock('@/lib/api/grader-queue.api');
 vi.mock('next/navigation', () => ({
   useParams: () => ({ courseId: '1' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -32,8 +28,7 @@ describe('TeacherCoursePage', () => {
     );
     vi.mocked(getCourseMembers).mockResolvedValue(ok([]));
     vi.mocked(getAssignments).mockResolvedValue(ok([{ id: 3, title: 'Sorting', visableToStudents: true }]));
-    vi.mocked(getSteps).mockResolvedValue(ok([]));
-    vi.mocked(getSubmissions).mockResolvedValue(ok([]));
+    vi.mocked(getGraderQueueCounts).mockResolvedValue(ok({ steps: [], needsGrading: 137 }));
   });
 
   it('shows the course and its assignments', async () => {
@@ -41,6 +36,8 @@ describe('TeacherCoursePage', () => {
     expect((await screen.findAllByText(/Sorting/)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Algorithms/).length).toBeGreaterThan(0);
     expect(getCourses).not.toHaveBeenCalled();
+    expect(getGraderQueueCounts).toHaveBeenCalledWith({ courseId: 1 });
+    expect(screen.getByText('137')).toBeTruthy();
   });
 
   it('falls back to the course list when the course itself cannot be read', async () => {
@@ -83,36 +80,40 @@ describe('AddStudentsModalContainer', () => {
   const modal = (isOpen: boolean) => (
     <AddStudentsModalContainer isOpen={isOpen} onClose={noop} courseId={1} enrolledUserIds={[2]} />
   );
-  const user = (id: number, firstName: string, roles = ['STUDENT']) => ({
+  const user = (id: number, firstName: string) => ({
     id,
     firstName,
     lastName: 'Test',
     email: `${firstName.toLowerCase()}@test.local`,
-    roles,
   });
+  const searchBox = () => screen.getByPlaceholderText<HTMLInputElement>(/Search students/);
 
   beforeEach(() => {
-    vi.mocked(getUsers).mockResolvedValue(
-      ok([user(1, 'Ana'), user(2, 'Enrolled'), user(3, 'Prof', ['TEACHER'])])
+    vi.mocked(searchStudentCandidates).mockResolvedValue(
+      ok({ items: [user(1, 'Ana'), user(2, 'Enrolled')], hasMore: false })
     );
   });
 
-  it('loads students when opened, not before, and again on each opening', async () => {
-    const { rerender } = render(modal(false));
-    expect(getUsers).not.toHaveBeenCalled();
-    rerender(modal(true));
+  it('searches once there is enough to search on, and starts empty on each opening', async () => {
+    const { rerender } = render(modal(true));
+    await userEvent.type(searchBox(), 'T');
+    expect(screen.queryByText(/Ana Test/)).toBeNull();
+    await userEvent.type(searchBox(), 'est');
     expect(await screen.findByText(/Ana Test/)).toBeTruthy();
     expect(screen.queryByText(/Enrolled Test/)).toBeNull();
-    expect(screen.queryByText(/Prof Test/)).toBeNull();
+    // One request for the finished word, not one per letter
+    expect(searchStudentCandidates).toHaveBeenCalledTimes(1);
+    expect(searchStudentCandidates).toHaveBeenCalledWith(1, 'Test');
     rerender(modal(false));
     rerender(modal(true));
-    await screen.findByText(/Ana Test/);
-    expect(getUsers).toHaveBeenCalledTimes(2);
+    expect(searchBox().value).toBe('');
+    expect(screen.queryByText(/Ana Test/)).toBeNull();
   });
 
-  it("shows the server's reason when students can't be loaded", async () => {
-    vi.mocked(getUsers).mockResolvedValue(failed('No access'));
+  it("shows the server's reason when the search fails", async () => {
+    vi.mocked(searchStudentCandidates).mockResolvedValue(failed('No access'));
     render(modal(true));
+    await userEvent.type(searchBox(), 'Ana');
     expect(await screen.findByText('No access')).toBeTruthy();
   });
 });

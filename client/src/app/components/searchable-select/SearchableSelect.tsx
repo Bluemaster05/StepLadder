@@ -8,12 +8,16 @@ export interface SearchableSelectOption {
   label: string;
 }
 
+/** Rows drawn at once; a longer list is narrowed by typing */
+const MAX_SHOWN = 50;
+
 export interface SearchableSelectProps {
+  id?: string;
   value: string;
   options: SearchableSelectOption[];
   onChange: (value: string) => void;
-  /** The "show everything" choice; listed first, and shown until something is typed */
-  allOption: SearchableSelectOption;
+  /** The "show everything" or default choice; listed first, until something is typed */
+  allOption?: SearchableSelectOption;
   ariaLabel?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -27,6 +31,7 @@ export interface SearchableSelectProps {
  * Arrow keys move through the matches, Enter picks one, Escape closes without changing anything.
  */
 export function SearchableSelect({
+  id,
   value,
   options,
   onChange,
@@ -43,12 +48,14 @@ export function SearchableSelect({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const allChoices = [allOption, ...options];
+  const allChoices = allOption ? [allOption, ...options] : options;
   const selected = allChoices.find((option) => option.value === value) ?? allOption;
   const search = (query ?? '').trim().toLowerCase();
-  const matches = search
+  const allMatches = search
     ? options.filter((option) => option.label.toLowerCase().includes(search))
     : allChoices;
+  const matches = allMatches.slice(0, MAX_SHOWN);
+  const hiddenCount = allMatches.length - matches.length;
   const active = Math.min(activeIndex, Math.max(matches.length - 1, 0));
 
   const close = () => {
@@ -61,14 +68,19 @@ export function SearchableSelect({
     close();
   };
 
+  const moveTo = (index: number) => {
+    setActiveIndex(index);
+    document.getElementById(`${listId}-${index}`)?.scrollIntoView({ block: 'nearest' });
+  };
+
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!open) setOpen(true);
-      else setActiveIndex(Math.min(active + 1, matches.length - 1));
+      else moveTo(Math.min(active + 1, matches.length - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setActiveIndex(Math.max(active - 1, 0));
+      moveTo(Math.max(active - 1, 0));
     } else if (e.key === 'Enter') {
       if (open && matches[active]) {
         e.preventDefault();
@@ -76,6 +88,8 @@ export function SearchableSelect({
       }
     } else if (e.key === 'Escape' && open) {
       e.preventDefault();
+      // In a dialog, only the list closes
+      e.stopPropagation();
       close();
     }
   };
@@ -83,6 +97,7 @@ export function SearchableSelect({
   return (
     <div className={styles.wrapper}>
       <input
+        id={id}
         type="text"
         role="combobox"
         className={`${styles.input} ${inputClassName}`}
@@ -94,11 +109,13 @@ export function SearchableSelect({
         placeholder={placeholder}
         disabled={disabled}
         autoComplete="off"
-        value={query ?? selected.label}
+        value={query ?? selected?.label ?? ''}
         onFocus={(e) => {
           e.target.select();
+          setActiveIndex(0);
           setOpen(true);
         }}
+        onMouseDown={() => setOpen(true)}
         onBlur={close}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -129,6 +146,11 @@ export function SearchableSelect({
                 {option.label}
               </li>
             ))
+          )}
+          {hiddenCount > 0 && (
+            <li className={styles.empty} role="presentation">
+              {hiddenCount} more. Keep typing to narrow the list.
+            </li>
           )}
         </ul>
       )}

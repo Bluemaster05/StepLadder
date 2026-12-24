@@ -594,6 +594,15 @@ describe('Agent access (e2e)', () => {
       expect(later.items).toEqual([]);
       expect(later.updated.map((c) => c.id)).toEqual([calls[1].id]);
 
+      // Paging back: only calls older than the last one shown
+      const older = await teacher
+        .get(`/api/agent-access/labs/${lab.id}/activity?before=${calls[1].id}`)
+        .expect(200);
+      expect(older.body).toMatchObject({
+        items: [{ id: calls[2].id }],
+        hasMore: false,
+      });
+
       await otherTeacher
         .get(`/api/agent-access/labs/${lab.id}/activity`)
         .expect(404);

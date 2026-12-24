@@ -14,10 +14,11 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
   const {
     searchQuery,
     setSearchQuery,
+    canSearch,
     isLoading,
     errorMessage,
-    filteredStudents,
-    enrolledIds,
+    students,
+    hasMore,
     addingUserId,
     onAddStudent,
     inviteText,
@@ -119,17 +120,19 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
         </div>
 
         {/* Students List */}
-        {isLoading ? (
-          <div className={styles.loadingState}>Loading students...</div>
-        ) : filteredStudents.length === 0 ? (
+        {!canSearch ? (
           <div className={styles.emptyState}>
-            {searchQuery
-              ? "No students match your search."
-              : "Search for students to enroll."}
+            Type at least 2 letters of a name or email to find students.
+          </div>
+        ) : students.length === 0 ? (
+          <div className={isLoading ? styles.loadingState : styles.emptyState}>
+            {isLoading
+              ? "Searching..."
+              : "No one matches who isn't already in this course."}
           </div>
         ) : (
-          <div className={styles.studentsList}>
-            {filteredStudents.map((student) => {
+          <div className={styles.studentsList} aria-busy={isLoading}>
+            {students.map((student) => {
               const isAdding = addingUserId === student.id;
 
               return (
@@ -152,6 +155,12 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
                 </div>
               );
             })}
+            {hasMore && (
+              <p className={styles.moreHint}>
+                Only the first matches are listed. Keep typing to narrow them
+                down.
+              </p>
+            )}
           </div>
         )}
 

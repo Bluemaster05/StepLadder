@@ -55,6 +55,12 @@ export class ApiTokensController {
     description: 'Only calls newer than this id',
   })
   @ApiQuery({
+    name: 'before',
+    required: false,
+    type: Number,
+    description: 'Only calls older than this id, for paging back',
+  })
+  @ApiQuery({
     name: 'refresh',
     required: false,
     type: String,
@@ -66,12 +72,13 @@ export class ApiTokensController {
     @Param('labId', ParseIntPipe) labId: number,
     @Query('after', new ParseIntPipe({ optional: true })) after?: number,
     @Query('refresh') refresh?: string,
+    @Query('before', new ParseIntPipe({ optional: true })) before?: number,
   ) {
     const ids = (refresh ?? '')
       .split(',')
       .map((id) => Number(id))
       .filter((id) => Number.isInteger(id) && id > 0);
-    return this.activity.forLab(labId, user, after, ids);
+    return this.activity.forLab(labId, user, after, ids, before);
   }
 
   @Get()

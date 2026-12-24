@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getProfile, logout, resendVerificationEmail } from "@/lib/api/auth.api";
 import type { components } from "@/lib/api/client-settings/schema";
 import { announceProfileUpdated, PROFILE_UPDATED_EVENT } from "@/lib/hooks/useGreetingName";
-import { getCourses } from "@/lib/api/courses.api";
+import { getArchivedCourseCount, getCourses } from "@/lib/api/courses.api";
 import { getAssignmentById } from "@/lib/api/assignments.api";
 import {
   DEFAULT_SHELL_USER,
@@ -58,8 +58,8 @@ export function useAppShellData(pathname: string) {
 
     async function loadHasArchivedCourses() {
       try {
-        const archivedRes = await getCourses({ archived: true });
-        setHasArchivedCourses(Boolean(archivedRes.success && archivedRes.data && archivedRes.data.length > 0));
+        const countRes = await getArchivedCourseCount();
+        setHasArchivedCourses(countRes.success && countRes.data > 0);
       } catch {
         setHasArchivedCourses(false);
       }

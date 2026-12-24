@@ -35,4 +35,9 @@ export class AgentActivityDto {
     description: 'The current state of the calls asked for in refresh',
   })
   updated!: AgentToolCallDto[];
+  @ApiProperty({
+    description:
+      'There are older calls than these; ask for them with before (the last id)',
+  })
+  hasMore!: boolean;
 }

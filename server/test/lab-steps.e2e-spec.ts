@@ -135,14 +135,25 @@ describe('Saving a lab to a step (e2e)', () => {
       .expect(200);
     const body = res.body as {
       configs: { isSystemDefault: boolean; differences: string[] }[];
-      courses: {
-        title: string;
-        assignments: { title: string; steps: object[] }[];
-      }[];
+      courses: { id: number; title: string }[];
+      suggested: { courseId: number; assignmentId: number } | null;
     };
     expect(body.courses.map((c) => c.title)).toEqual(['Intro to Python']);
-    const loops = body.courses[0].assignments.find((a) => a.title === 'Loops');
-    expect(loops?.steps).toContainEqual(
+    const courseId = body.courses[0].id;
+    expect(body.suggested?.courseId).toBe(courseId);
+
+    // Then a level at a time
+    const assignments = await teacher
+      .get(`/api/labs/step-targets/courses/${courseId}`)
+      .expect(200);
+    expect(assignments.body).toContainEqual({
+      id: assignment.id,
+      title: 'Loops',
+    });
+    const steps = await teacher
+      .get(`/api/labs/step-targets/assignments/${assignment.id}`)
+      .expect(200);
+    expect(steps.body).toContainEqual(
       expect.objectContaining({
         id: step.id,
         title: 'Write a loop',
@@ -156,6 +167,12 @@ describe('Saving a lab to a step (e2e)', () => {
     expect(def?.differences).toEqual(['Grader command']);
 
     await otherTeacher.get(`/api/labs/${lab.id}/step-targets`).expect(404);
+    await otherTeacher
+      .get(`/api/labs/step-targets/courses/${courseId}`)
+      .expect(404);
+    await otherTeacher
+      .get(`/api/labs/step-targets/assignments/${assignment.id}`)
+      .expect(404);
   });
 
   it('creates a draft step with a new config, a copy of the grader and the build command', async () => {

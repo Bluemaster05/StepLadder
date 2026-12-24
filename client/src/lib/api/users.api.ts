@@ -4,7 +4,6 @@ import type { ApiResponse } from './types/ApiResponse.type';
 import { getApiErrorMessage } from './errorMessage';
 
 type UserResponseDto = components['schemas']['UserResponseDto'];
-type UserListResponse = components['schemas']['UserResponseDto'][];
 type CreateUserDto = components['schemas']['CreateUserDto'];
 type Role = components['schemas']['Role'];
 type UserListResponseDto = components['schemas']['UserListResponseDto'];
@@ -22,25 +21,6 @@ export type {
   UsersQuery,
   RoleOptionDto,
 };
-
-export async function getUsers(): Promise<ApiResponse<UserListResponse>> {
-  const { data, error } = await client.GET('/api/users');
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: error?.error ?? 'Failed to fetch users',
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
-  return {
-    success: true,
-    data,
-    error: null,
-  };
-}
 
 export async function getUserById(id: number): Promise<ApiResponse<UserResponseDto>> {
   const { data, error } = await client.GET('/api/users/{id}', {

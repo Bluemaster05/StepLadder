@@ -150,11 +150,18 @@
   background: var(--color-subtext);
 }
 
+.moreHint {
+  padding: 4px 2px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 /* Student Item Row */
 .studentItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   background-color: var(--color-surface);
   border: 1px solid transparent;
   border-radius: 8px;
@@ -403,5 +410,20 @@
 @media (max-width: 768px) {
   .titleLine {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .modalContainer {
+    padding: 28px 20px;
+  }
+
+  .closeButton {
+    top: 32px;
+  }
+
+  .studentItem .addButton {
+    padding: 0 12px;
+    font-size: 13px;
   }
 }

@@ -2,6 +2,7 @@ import type {
   CapacityRecommendationDto,
   CreateGraderConfigDto,
   GraderConfigResponseDto,
+  GraderConfigUsageDto,
   GraderConfigUsageStepDto,
   GraderImageDto,
   GraderLimitsDto,
@@ -12,6 +13,7 @@ import type {
 export type {
   CapacityRecommendationDto,
   GraderConfigResponseDto,
+  GraderConfigUsageDto,
   GraderConfigUsageStepDto,
   GraderImageDto,
   GraderLimitsDto,

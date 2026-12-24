@@ -11,6 +11,8 @@ import type {
   CheckpointView,
   LabCheckpointDto,
 } from './types';
+import { ChangedFiles } from './ChangedFiles';
+import { FileTree } from './FileTree';
 import styles from './playground.module.css';
 
 export interface CheckpointBrowserProps {
@@ -32,20 +34,6 @@ export interface CheckpointBrowserProps {
   fileLoading: boolean;
   fileError: string | null;
   downloadUrl: (name: LabCheckpointDto['name']) => string;
-}
-
-const CHANGE_LABELS: Record<CheckpointChangeDto['change'], string> = {
-  added: 'added',
-  removed: 'removed',
-  changed: 'changed',
-};
-
-function depthOf(path: string): number {
-  return path.split('/').length - 1;
-}
-
-function baseName(path: string): string {
-  return path.split('/').pop() ?? path;
 }
 
 /** Colors a unified diff by line. */
@@ -140,57 +128,14 @@ export function CheckpointBrowser(props: CheckpointBrowserProps) {
           ) : props.listError ? (
             <p className={`${configStyles.hint} ${styles.resultError}`}>{props.listError}</p>
           ) : view === 'changes' ? (
-            (props.changes ?? []).length === 0 ? (
-              <p className={configStyles.hint}>The grader didn&apos;t change any files.</p>
-            ) : (
-              <ul className={styles.fileItems}>
-                {(props.changes ?? []).map((c) => (
-                  <li key={c.path}>
-                    <button
-                      type="button"
-                      className={`${styles.fileItem} ${props.selectedPath === c.path ? styles.fileItemActive : ''}`}
-                      onClick={() => props.onSelect(c.path)}
-                      disabled={c.type === 'dir'}
-                    >
-                      <span className={`${styles.changeBadge} ${styles[`change_${c.change}`]}`}>
-                        {CHANGE_LABELS[c.change]}
-                      </span>
-                      <span className={styles.fileName}>{c.path}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )
+            <ChangedFiles changes={props.changes ?? []} selectedPath={props.selectedPath} onSelect={props.onSelect} />
           ) : (
-            <ul className={styles.fileItems}>
-              {(props.entries ?? []).map((e) => (
-                <li key={e.path}>
-                  {e.type === 'file' ? (
-                    <button
-                      type="button"
-                      className={`${styles.fileItem} ${props.selectedPath === e.path ? styles.fileItemActive : ''}`}
-                      style={{ paddingLeft: 8 + depthOf(e.path) * 14 }}
-                      onClick={() => props.onSelect(e.path)}
-                      title={e.path}
-                    >
-                      <span className={styles.fileName}>{baseName(e.path)}</span>
-                      <span className={styles.fileSize}>{formatBytes(e.size)}</span>
-                    </button>
-                  ) : (
-                    <span
-                      className={`${styles.fileItem} ${styles.dirItem}`}
-                      style={{ paddingLeft: 8 + depthOf(e.path) * 14 }}
-                      title={e.linkTarget ? `${e.path} → ${e.linkTarget}` : e.path}
-                    >
-                      <span className={styles.fileName}>
-                        {baseName(e.path)}
-                        {e.type === 'dir' ? '/' : e.linkTarget ? ` → ${e.linkTarget}` : ''}
-                      </span>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <FileTree
+              key={view}
+              entries={props.entries ?? []}
+              selectedPath={props.selectedPath}
+              onSelect={props.onSelect}
+            />
           )}
         </div>
 

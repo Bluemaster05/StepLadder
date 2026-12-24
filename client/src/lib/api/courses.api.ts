@@ -1,6 +1,7 @@
 import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
+import { apiFailure } from './apiFailure';
 
 type CourseResponseDto = components['schemas']['CourseResponseDto'];
 type CreateCourseDto = components['schemas']['CreateCourseDto'];
@@ -10,6 +11,7 @@ type CreateCourseMemberDto = components['schemas']['CreateCourseMemberDto'];
 type UpdateCourseMemberDto = components['schemas']['UpdateCourseMemberDto'];
 type CourseInviteResponseDto = components['schemas']['CourseInviteResponseDto'];
 type CourseInviteResultDto = components['schemas']['CourseInviteResultDto'];
+type StudentCandidatesDto = components['schemas']['StudentCandidatesDto'];
 
 type CourseListResponse = CourseResponseDto[];
 type MembershipListResponse = MembershipResponseDto[];
@@ -23,6 +25,7 @@ export type {
   UpdateCourseMemberDto,
   CourseInviteResponseDto,
   CourseInviteResultDto,
+  StudentCandidatesDto,
   CourseListResponse,
   MembershipListResponse,
 };
@@ -46,6 +49,25 @@ export async function createCourse(data: CreateCourseDto): Promise<ApiResponse<C
     data: res,
     error: null,
   };
+}
+
+/** How many archived courses the user has, for showing a link to them. */
+export async function getArchivedCourseCount(): Promise<ApiResponse<number>> {
+  const { data, error } = await client.GET('/api/courses/archived/count');
+  if (error || !data) return apiFailure(error, 'Failed to count archived courses');
+  return { success: true, data: data.count, error: null };
+}
+
+/** The first students matching `search` (2+ characters) who aren't in the course yet. */
+export async function searchStudentCandidates(
+  courseId: number,
+  search: string
+): Promise<ApiResponse<StudentCandidatesDto>> {
+  const { data, error } = await client.GET('/api/courses/{id}/student-candidates', {
+    params: { path: { id: courseId }, query: { search } },
+  });
+  if (error || !data) return apiFailure(error, 'Failed to search students');
+  return { success: true, data, error: null };
 }
 
 /** The user's courses; archived courses are left out unless `archived` is true, which lists only those. */
@@ -198,8 +220,8 @@ export async function updateMember(membershipId: number, data: UpdateCourseMembe
     data: res,
     error: null,
   };
-}
-
+}
+
 export async function removeMemberFromCourse(membershipId: number): Promise<ApiResponse<void>> {
   const { error } = await client.DELETE('/api/courses/member/{memberId}', {
     params: { path: { memberId: membershipId } },

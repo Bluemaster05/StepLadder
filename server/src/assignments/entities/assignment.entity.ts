@@ -2,6 +2,7 @@ import { Collection, type Opt, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
+  Index,
   ManyToOne,
   OneToMany,
   PrimaryKey,
@@ -45,6 +46,7 @@ export class Assignment {
   @Enum(() => StepProgressionModeEnum)
   stepProgressionMode: StepProgressionModeEnum = StepProgressionModeEnum.FREE;
 
+  @Index()
   @ManyToOne(() => Course)
   course!: Rel<Course>;
 

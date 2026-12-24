@@ -7,6 +7,7 @@ type GraderConfigResponseDto = components['schemas']['GraderConfigResponseDto'];
 type CreateGraderConfigDto = components['schemas']['CreateGraderConfigDto'];
 type UpdateGraderConfigDto = components['schemas']['UpdateGraderConfigDto'];
 type GraderConfigUsageStepDto = components['schemas']['GraderConfigUsageStepDto'];
+type GraderConfigUsageDto = components['schemas']['GraderConfigUsageDto'];
 type GraderLimitsDto = components['schemas']['GraderLimitsDto'];
 type HostResourcesDto = components['schemas']['HostResourcesDto'];
 type CapacityRecommendationDto = components['schemas']['CapacityRecommendationDto'];
@@ -19,6 +20,7 @@ export type {
   CreateGraderConfigDto,
   UpdateGraderConfigDto,
   GraderConfigUsageStepDto,
+  GraderConfigUsageDto,
   GraderLimitsDto,
   HostResourcesDto,
   CapacityRecommendationDto,
@@ -39,9 +41,13 @@ export async function getGraderConfig(id: number): Promise<ApiResponse<GraderCon
   return { success: true, data, error: null };
 }
 
-export async function getGraderConfigUsage(id: number): Promise<ApiResponse<GraderConfigUsageStepDto[]>> {
+/** One page of the steps that grade with a config. */
+export async function getGraderConfigUsage(
+  id: number,
+  query: { page?: number; pageSize?: number } = {}
+): Promise<ApiResponse<GraderConfigUsageDto>> {
   const { data, error } = await client.GET('/api/grader-configs/{id}/usage', {
-    params: { path: { id } },
+    params: { path: { id }, query },
   });
   if (error || !data) return apiFailure(error, 'Failed to load where the config is used');
   return { success: true, data, error: null };

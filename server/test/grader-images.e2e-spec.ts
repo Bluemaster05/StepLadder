@@ -164,6 +164,7 @@ describe('Grader setup images (e2e)', () => {
     const builds = await teacher
       .get(`/api/grader-configs/${configId}/builds`)
       .expect(200);
+    expect(builds.body).toMatchObject({ total: 1, unfinished: true });
     expect(builds.body.steps).toHaveLength(1);
     expect(builds.body.steps[0]).toMatchObject({
       stepId,
