@@ -84,9 +84,7 @@ export function GraderConfigsListView({
           </Link>
         </div>
         <p className={styles.subtitle}>
-          A grader config is the environment your autograder runs in: where its files go, the
-          command that starts it, its time and memory limits, and whether it can reach the
-          internet. Steps without their own config use the app default.
+          Container environments, commands, and resource limits for autograded steps.
         </p>
       </div>
 
@@ -203,11 +201,8 @@ export function GraderConfigsListView({
               Platform limits (platform admins)
             </h2>
             <p className={styles.panelIntro}>
-              No grader config can ask for more than this, and no step can accept bigger uploads.
-              Lowering a limit also holds existing configs and steps to it. The build limits apply
-              when a config&apos;s setup or build command is built into an image. Playground shells
-              are live terminals teachers open in a grading container; each one holds a container
-              for up to an hour.
+              Upper bounds enforced across all configs, steps, image builds, and playground shells.
+              Lowering a limit applies to existing configs as well.
             </p>
             <div className={styles.limitsForm}>
               <label className={styles.field}>

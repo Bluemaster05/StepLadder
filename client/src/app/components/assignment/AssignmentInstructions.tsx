@@ -59,10 +59,7 @@ export function AssignmentInstructions({ format, content, editing }: AssignmentI
 
       {editing?.isEditing ? (
         <div className={styles.overviewEditor}>
-          <p className={styles.resourcesSub}>
-            Shown to students above the steps. Use it for the goal of the assignment, rules, or anything
-            that applies to every step.
-          </p>
+          <p className={styles.resourcesSub}>Shown to students above the steps.</p>
           {editing.error && (
             <p className={styles.resourcesError} role="alert">
               {editing.error}
@@ -97,10 +94,7 @@ export function AssignmentInstructions({ format, content, editing }: AssignmentI
           </div>
         </div>
       ) : isEmpty ? (
-        <p className={styles.resourcesSub}>
-          No overview yet. Add one to tell students what this assignment is about before they start the
-          steps.
-        </p>
+        <p className={styles.resourcesSub}>No overview yet.</p>
       ) : (
         <div className={styles.overviewBody}>
           <ContentViewer format={format} content={content} />

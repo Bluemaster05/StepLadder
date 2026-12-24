@@ -87,8 +87,8 @@ export function CheckpointBrowser(props: CheckpointBrowserProps) {
     return (
       <p className={configStyles.hint}>
         {props.runActive
-          ? 'The workspace is saved before and after the grader runs. It shows up here as the run goes.'
-          : 'No workspace was saved for this run (it stopped before the workspace was laid out).'}
+          ? 'Workspace snapshots appear here as the run progresses.'
+          : 'No workspace snapshot was captured for this run.'}
       </p>
     );
   }
@@ -126,7 +126,7 @@ export function CheckpointBrowser(props: CheckpointBrowserProps) {
       </div>
       {current?.truncated && (
         <p className={configStyles.hint}>
-          The workspace was too big to save whole; files past the cut-off are missing.
+          Workspace exceeded snapshot limit; some files were omitted.
         </p>
       )}
       {props.incomplete && !current?.truncated && (

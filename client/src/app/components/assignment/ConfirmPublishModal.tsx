@@ -89,8 +89,8 @@ export function ConfirmPublishModal({
           </p>
           <p className={styles.modalSubtext}>
             {isUnpublish
-              ? 'Once unpublished, this assignment and its steps will be hidden from enrolled students.'
-              : 'Once published, this assignment and its unlocked steps will become visible to all enrolled students.'}
+              ? 'This assignment and its steps will be hidden from students.'
+              : 'This assignment and its unlocked steps will be visible to enrolled students.'}
           </p>
         </div>
 

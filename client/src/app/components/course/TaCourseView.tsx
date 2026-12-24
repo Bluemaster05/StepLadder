@@ -88,7 +88,6 @@ export function TaCourseView({
               <span>TAs assigned</span>
             </div>
             <p className={panelStyles.statValue}>{taCount}</p>
-            <p className={panelStyles.statSub}>Teaching support</p>
           </div>
 
           <Link href={graderHref} className={panelStyles.statCard}>
@@ -101,9 +100,7 @@ export function TaCourseView({
             <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
               {displayNeedsGrading}
             </p>
-            <p className={panelStyles.statSub}>
-              {displayNeedsGrading === 0 ? 'All caught up' : 'Waiting for review'}
-            </p>
+            {displayNeedsGrading === 0 && <p className={panelStyles.statSub}>All caught up</p>}
           </Link>
 
           <div className={panelStyles.statCard}>

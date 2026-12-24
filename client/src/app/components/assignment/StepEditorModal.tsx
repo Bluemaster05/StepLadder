@@ -30,32 +30,6 @@ export interface StepEditorModalProps {
   isCovered?: boolean;
 }
 
-function pointsLabel(n: number): string {
-  return `${n} ${n === 1 ? 'point' : 'points'}`;
-}
-
-/** Plain-language summary of how this step is scored, shown under the points inputs. */
-function describeScoring(
-  points: number,
-  minScore: number | null,
-  isUngraded: boolean,
-  maxAttempts: number | null
-): string {
-  if (isUngraded) {
-    return `Ungraded. Students get all ${pointsLabel(points)} once they complete the step.`;
-  }
-  const attemptsNote =
-    maxAttempts != null ? ` Using all ${maxAttempts} attempts also moves them on, whatever their score.` : '';
-  if (points <= 0) {
-    return `This step is worth 0 points, so it will not count toward the assignment grade.${attemptsNote}`;
-  }
-  if (minScore == null || minScore <= 0) {
-    return `Students can earn up to ${pointsLabel(points)}. Any graded attempt passes the step.${attemptsNote}`;
-  }
-  const percent = Math.round((Math.min(minScore, points) / points) * 100);
-  return `Students can earn up to ${pointsLabel(points)}. They need at least ${minScore} (${percent}%) to pass and unlock the next step.${attemptsNote}`;
-}
-
 function submissionTypeLabel(type: string): string {
   switch (type) {
     case 'RichText':
@@ -439,8 +413,7 @@ export function StepEditorModal({
                           spellCheck={false}
                         />
                         <span className={styles.hint}>
-                          Optional. Runs once per grader zip, with internet, inside your unpacked grader.
-                          Install dependencies or compile here; every run reuses the result.
+                          Optional. Runs once with internet inside the unpacked grader to install dependencies or compile.
                         </span>
                       </div>
                     </div>
@@ -471,7 +444,6 @@ export function StepEditorModal({
                           />
                           <span className={styles.unit}>points</span>
                         </div>
-                        <span className={styles.hint}>Most a student can earn on this step.</span>
                       </div>
 
                       <div className={styles.fieldGroup}>
@@ -513,10 +485,6 @@ export function StepEditorModal({
                       )}
                       <span>{points}</span>
                     </div>
-
-                    <p className={styles.pointsSummary} aria-live="polite">
-                      {describeScoring(points, minScore, isUngraded, limitAttempts ? maxAttempts : null)}
-                    </p>
                   </div>
                 </section>
 
@@ -579,7 +547,6 @@ export function StepEditorModal({
                   <h3 id="section-instructions" className={styles.sectionTitle}>
                     Instructions<span className={styles.requiredStar} aria-hidden="true">*</span>
                   </h3>
-                  <p className={styles.sectionHint}>What students read for this step.</p>
                 </div>
                 <ContentEditor
                   draft={instructions}
@@ -587,7 +554,7 @@ export function StepEditorModal({
                   formats={['RICH_TEXT', 'HTML']}
                   idPrefix="step-instructions"
                   label="Instructions"
-                  placeholder="Write clear instructions, format text, add code blocks or paste images..."
+                  placeholder="Write step instructions..."
                 />
               </section>
             )}
@@ -598,10 +565,7 @@ export function StepEditorModal({
                   <h3 id="section-grading-notes" className={styles.sectionTitle}>
                     Grading notes
                   </h3>
-                  <p className={styles.sectionHint}>
-                    Optional. A reminder for you and your TAs of what to look for when grading, such as
-                    what to check during a checkoff. Students never see these.
-                  </p>
+                  <p className={styles.sectionHint}>Optional. Visible to instructors and TAs only.</p>
                 </div>
                 <ContentEditor
                   draft={gradingNotes}
@@ -609,7 +573,7 @@ export function StepEditorModal({
                   formats={['RICH_TEXT', 'PLAIN_TEXT', 'HTML']}
                   idPrefix="step-grading-notes"
                   label="Grading notes"
-                  placeholder="e.g. Ask them to explain their loop. Check that every test passes on their machine."
+                  placeholder="Notes or rubric reminders for graders..."
                   previewLabel="what graders see"
                   minHeight="140px"
                 />
@@ -623,11 +587,7 @@ export function StepEditorModal({
                   title="Files and links"
                   headingId="step-editor-attachments"
                   compact
-                  subtitle={
-                    isNew
-                      ? 'Images, handouts, starter files and links for this step. Adding one saves the step as a draft first.'
-                      : 'Images, handouts, starter files and links for this step. Students see them with the step once it is published.'
-                  }
+                  subtitle={isNew ? 'Adding a file or link saves this step as a draft.' : undefined}
                   manage={manageAttachments}
                 />
               </section>

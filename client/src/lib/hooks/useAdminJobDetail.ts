@@ -25,7 +25,7 @@ const PAGE_SIZE = 20;
 const RELATED_LINKS: Record<string, JobRelatedLink> = {
   'prune-old-logs': {
     href: '/teacher/logs',
-    label: 'How long logs are kept is set in the Logs page settings',
+    label: 'Manage log retention in Logs settings',
   },
 };
 

@@ -43,7 +43,7 @@ export const IMAGE_KIND_LABELS: Record<StorageImageKind, string> = {
   PLATFORM: 'Platform',
   BASE: 'Base',
   DANGLING: 'Dangling',
-  OTHER: 'Not StepLadder',
+  OTHER: 'Other',
 };
 
 export const OWNED_LABELS: Record<keyof OwnedUsageDto, string> = {
@@ -51,15 +51,15 @@ export const OWNED_LABELS: Record<keyof OwnedUsageDto, string> = {
   labSamples: 'Playground samples',
   labRuns: 'Playground runs and checkpoints',
   attachments: 'Assignment attachments',
-  studentSubmissions: 'Student submissions in their courses',
-  activityLogs: 'Activity logs in their courses',
+  studentSubmissions: 'Course student submissions',
+  activityLogs: 'Course activity logs',
 };
 
 export const OWN_LABELS: Record<keyof OwnUsageDto, string> = {
   submissions: 'Submissions',
   labSamples: 'Playground samples',
   attachments: 'Attachments uploaded',
-  activityLogs: 'Activity logs from their runs',
+  activityLogs: 'Run activity logs',
   labRuns: 'Playground runs',
 };
 

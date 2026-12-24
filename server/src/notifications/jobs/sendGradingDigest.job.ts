@@ -32,7 +32,7 @@ export class SendGradingDigestJob implements JobDefinition {
   readonly key = 'send-grading-digest';
   readonly name = 'Send grading summary';
   readonly description =
-    'Emails teachers and TAs how many submissions are waiting to be graded in each of their courses, if they have the grading summary on.';
+    'Emails opted-in instructors and TAs a daily count of submissions awaiting review.';
   readonly defaultEveryMinutes = 24 * 60;
   readonly defaultCron = '0 7 * * *';
   // The server's zone to start with; admins can change it on the Jobs page

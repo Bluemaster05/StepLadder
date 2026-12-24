@@ -18,7 +18,7 @@ export class PruneOldLogsJob implements JobDefinition {
   readonly key = 'prune-old-logs';
   readonly name = 'Delete old logs';
   readonly description =
-    'Deletes app logs, request log rows, performance data, job runs and coding agent calls older than the log retention set on the Logs page.';
+    'Deletes app logs, request logs, performance metrics, job runs, and agent calls past the log retention period.';
   readonly defaultEveryMinutes = 6 * 60;
 
   async run(em: EntityManager, now = new Date()) {

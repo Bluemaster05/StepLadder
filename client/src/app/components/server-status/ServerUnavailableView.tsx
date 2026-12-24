@@ -26,13 +26,12 @@ export function ServerUnavailableView({ retrying, pollSeconds, onRetry }: Server
         <span className={styles.mark} aria-hidden="true">
           <StairMark size={32} />
         </span>
-        <p className={styles.eyebrow}>Connection lost</p>
         <h1 id="server-unavailable-title" className={styles.title} ref={headingRef} tabIndex={-1}>
           Can&apos;t reach StepLadder
         </h1>
         <p id="server-unavailable-body" className={styles.body}>
-          The server isn&apos;t answering right now. Your page is still here, and anything you
-          typed is kept. This screen goes away as soon as the server is back.
+          Unsaved input on this page is safe. This overlay will close automatically once the
+          connection returns.
         </p>
         <div className={styles.actions}>
           <button type="button" className={styles.button} onClick={onRetry} disabled={retrying}>
@@ -40,7 +39,7 @@ export function ServerUnavailableView({ retrying, pollSeconds, onRetry }: Server
           </button>
           <p className={styles.status} aria-live="polite">
             <span className={styles.pulse} aria-hidden="true" />
-            {retrying ? 'Checking the server…' : `Checking again every ${pollSeconds} seconds`}
+            {retrying ? 'Reconnecting…' : `Retrying every ${pollSeconds}s`}
           </p>
         </div>
       </div>

@@ -91,10 +91,10 @@ export function calculateCourseNeedsGradingCount(
 }
 
 export function formatDueDate(dueDate?: string | null): string {
-  if (!dueDate) return 'Due: {due date}';
+  if (!dueDate) return 'No due date';
   try {
     const trimmed = dueDate.trim();
-    if (!trimmed) return 'Due: {due date}';
+    if (!trimmed) return 'No due date';
 
     // Check if it's purely a date (no time component specified, or UTC midnight default)
     const isDateOnly =
@@ -147,7 +147,7 @@ export function formatDueDate(dueDate?: string | null): string {
   } catch {
     // Fall back to default
   }
-  return 'Due: {due date}';
+  return 'No due date';
 }
 
 export interface CourseHeaderLabels {

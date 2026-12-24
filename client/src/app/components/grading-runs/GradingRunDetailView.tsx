@@ -155,7 +155,7 @@ export function GradingRunDetailView({
                 className={`${styles.button} ${styles.buttonPrimary}`}
                 onClick={submissionGraded ? () => setConfirmingRerun(true) : onRerun}
                 disabled={isRerunning}
-                title="Grade this submission again with the step's current grader. The student's attempts are not used up."
+                title="Re-run with the current grader (does not count toward attempt limit)."
               >
                 {isRerunning ? 'Re-queuing...' : 'Re-run grading'}
               </button>
@@ -180,19 +180,17 @@ export function GradingRunDetailView({
       )}
       {run.graderChanged && (
         <div className={styles.callout}>
-          This run used an older grading file than the step has now. Re-running grades it with the
-          current grader.
+          Graded with an older grader file.
         </div>
       )}
       {run.timedOut && (
         <div className={`${styles.callout} ${styles.calloutWarning}`}>
-          The grader ran out of time and was stopped. Output up to that point is below.
+          Grader timed out. Partial output is shown below.
         </div>
       )}
       {hasNoRecordedOutput && (
         <div className={styles.callout}>
-          This run was recorded before grader output was saved, so there is no output or grader
-          version for it.
+          Output and grader version were not recorded for this run.
         </div>
       )}
 
@@ -226,8 +224,7 @@ export function GradingRunDetailView({
                     {score ?? '–'}
                     {wasCapped && (
                       <span className={styles.cellSub}>
-                        Capped: the grader reported {run.reportedScore}, but the step is worth{' '}
-                        {run.stepPoints} points.
+                        Capped at {run.stepPoints} (grader reported {run.reportedScore}).
                       </span>
                     )}
                   </dd>
@@ -259,7 +256,7 @@ export function GradingRunDetailView({
                   key: 'out',
                   label: run.configSnapshot?.outputFilePath.split('/').pop() ?? 'out.json',
                   content: run.rawOutput,
-                  emptyText: 'The grader did not write its output file, or the run did not get that far.',
+                  emptyText: 'No output file written.',
                 },
                 ...(run.report !== null || run.configSnapshot?.reportFilePath
                   ? [
@@ -284,7 +281,7 @@ export function GradingRunDetailView({
           {run.feedbackHtml && (
             <section className={styles.panel} aria-labelledby="feedback-title">
               <h2 id="feedback-title" className={styles.sectionTitle}>
-                Feedback the student sees
+                Student feedback
               </h2>
               {/* Grader output is untrusted: an empty sandbox blocks scripts and isolates the origin */}
               <iframe
@@ -367,7 +364,7 @@ export function GradingRunDetailView({
             </h2>
             {run.submissionText !== null ? (
               <>
-                <p className={styles.notice}>What the student submitted:</p>
+                <p className={styles.notice}>Submitted text</p>
                 <pre className={styles.logPre}>{run.submissionText || '(empty)'}</pre>
                 <RunDownloads
                   submissionUrl={null}
@@ -386,7 +383,7 @@ export function GradingRunDetailView({
           {run.configSnapshot && (
             <section className={styles.panel} aria-labelledby="config-title">
               <h2 id="config-title" className={styles.sectionTitle}>
-                Grader config (as it was for this run)
+                Grader config snapshot
               </h2>
               <dl className={styles.facts}>
                 <dt>Config</dt>
@@ -406,13 +403,13 @@ export function GradingRunDetailView({
                 <dd>
                   {run.configSnapshot.timeoutSeconds}s
                   {run.configSnapshot.requestedTimeoutSeconds > run.configSnapshot.timeoutSeconds &&
-                    ` (config asked for ${run.configSnapshot.requestedTimeoutSeconds}s; capped by the platform limit)`}
+                    ` (capped from ${run.configSnapshot.requestedTimeoutSeconds}s by platform limit)`}
                 </dd>
                 <dt>Memory limit</dt>
                 <dd>
                   {run.configSnapshot.memoryMb} MB
                   {run.configSnapshot.requestedMemoryMb > run.configSnapshot.memoryMb &&
-                    ` (config asked for ${run.configSnapshot.requestedMemoryMb} MB; capped by the platform limit)`}
+                    ` (capped from ${run.configSnapshot.requestedMemoryMb} MB by platform limit)`}
                 </dd>
                 <dt>Activity log</dt>
                 <dd>
@@ -451,7 +448,7 @@ export function GradingRunDetailView({
           )}
           <section className={styles.panel} aria-labelledby="runs-title">
             <h2 id="runs-title" className={styles.sectionTitle}>
-              Runs of this submission
+              Submission runs
             </h2>
             <ul className={styles.siblingList}>
               {run.submissionRuns.map((sibling) => (
@@ -461,7 +458,7 @@ export function GradingRunDetailView({
                 >
                   <RunStatusPill status={sibling.status} />
                   {sibling.id === run.id ? (
-                    <span>Run {sibling.runNumber} (this run)</span>
+                    <span>Run {sibling.runNumber} (current)</span>
                   ) : (
                     <Link href={runHref(sibling.id)} className={`${styles.backLink} ${styles.noMargin}`}>
                       Run {sibling.runNumber}
@@ -482,6 +479,6 @@ export function GradingRunDetailView({
 
 function graderUnavailableReason(run: GradingRunDetailDto): string | null {
   if (run.graderFileAvailable) return null;
-  if (!run.graderFileName) return 'This run did not record which grader it used.';
-  return 'This grading file has since been replaced, so it can no longer be downloaded.';
+  if (!run.graderFileName) return 'Grader file not recorded.';
+  return 'Original grader file was replaced and is unavailable.';
 }

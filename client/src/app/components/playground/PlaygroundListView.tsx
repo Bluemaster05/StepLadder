@@ -57,8 +57,7 @@ export function PlaygroundListView({
           <div className={configStyles.titleLine} aria-hidden="true" />
         </div>
         <p className={configStyles.subtitle}>
-          Build and try graders without an assignment. Change any setting and run again on your own
-          sample submissions. Nothing here reaches students or grading history.
+          Isolated sandbox for testing graders against sample submissions.
         </p>
         <div className={configStyles.titleActions}>
           <Link href={agentsHref} className={configStyles.button}>
@@ -132,9 +131,7 @@ export function PlaygroundListView({
         {loading ? (
           <div className={configStyles.emptyState}>Loading labs...</div>
         ) : labs.length === 0 ? (
-          <div className={configStyles.emptyState}>
-            No labs yet. Create one above, upload your grader zip, and add a sample or two.
-          </div>
+          <div className={configStyles.emptyState}>No labs yet.</div>
         ) : (
           <ul className={styles.labList}>
             {labs.map((lab) => (

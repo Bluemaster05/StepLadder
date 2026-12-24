@@ -37,7 +37,6 @@ export function SettingsView({
           <h1 className={configStyles.title}>Settings</h1>
           <div className={configStyles.titleLine} aria-hidden="true" />
         </div>
-        <p className={configStyles.subtitle}>Your account, and which emails StepLadder sends you.</p>
       </div>
 
       {loadError && (
@@ -132,7 +131,7 @@ export function SettingsView({
                     className={`${configStyles.button} ${configStyles.buttonPrimary}`}
                     disabled={changeEmail.submitting}
                   >
-                    {changeEmail.submitting ? "Sending..." : "Send confirm link"}
+                    {changeEmail.submitting ? "Sending..." : "Send confirmation link"}
                   </button>
                 </form>
               )}
@@ -152,11 +151,11 @@ export function SettingsView({
               </h2>
               {!account.emailVerified && (
                 <p className={configStyles.notice}>
-                  Notification emails start once you verify your email.
+                  Verify your email address to enable notifications.
                 </p>
               )}
               {notifications.preferences.length === 0 ? (
-                <p className={configStyles.notice}>There are no notification emails for your account.</p>
+                <p className={configStyles.notice}>No notification settings available for this account.</p>
               ) : (
                 <ul className={styles.toggleList}>
                   {notifications.preferences.map((pref) => {

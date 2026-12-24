@@ -66,15 +66,9 @@ export function StudentAssignmentView({
           content={assignment?.instructions}
         />
 
-        {attachments.items.length > 0 && (
-          <AssignmentResources
-            attachments={attachments}
-            subtitle="Files and links from your teacher for this assignment. Images and PDFs open in a new tab."
-          />
-        )}
+        {attachments.items.length > 0 && <AssignmentResources attachments={attachments} />}
 
         <StepsSectionHeader
-          subtitle="Open a step to view its instructions and submit your work"
           rightContent={
             <span className={styles.sectionCount}>
               {submittedCount} of {steps.length} submitted

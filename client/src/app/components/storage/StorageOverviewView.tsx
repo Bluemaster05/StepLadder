@@ -87,9 +87,6 @@ export function StorageOverviewView({
           <h1 className={styles.title}>Storage</h1>
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
-        <p className={styles.subtitle}>
-          What StepLadder keeps on disk, in Docker and in the database, and who it belongs to.
-        </p>
         <div className={storageStyles.headerActions}>
           <button
             type="button"
@@ -169,11 +166,11 @@ export function StorageOverviewView({
           <div className={styles.counters}>
             <div className={styles.counter}>
               <span className={styles.counterValue}>{formatBytes(docker.danglingBytes + docker.buildCacheReclaimableBytes)}</span>
-              <span className={styles.counterLabel}>Dangling images and unused build cache</span>
+              <span className={styles.counterLabel}>Reclaimable Docker cache</span>
             </div>
             <div className={styles.counter}>
               <span className={styles.counterValue}>{formatBytes(files.unattributedBytes)}</span>
-              <span className={styles.counterLabel}>Files no one owns</span>
+              <span className={styles.counterLabel}>Unattributed files</span>
             </div>
             <div className={styles.counter}>
               <span className={styles.counterValue}>{formatBytes(overview.database.totalBytes)}</span>
@@ -186,9 +183,8 @@ export function StorageOverviewView({
               Docker image cache
             </h2>
             <p className={storageStyles.sectionNote}>
-              Setup and grader images are built from configs, steps and labs. Removing one is safe: the next run that
-              needs it builds it again. &quot;Frees&quot; is what only that image uses; layers shared with other images
-              stay.
+              Removing an image is safe; the next run rebuilds it if needed. &apos;Frees&apos; excludes layers shared
+              with other images.
             </p>
             <div className={`${styles.panel} ${storageStyles.cleanupPanel}`}>
               <div className={storageStyles.cleanupFacts}>
@@ -225,7 +221,7 @@ export function StorageOverviewView({
                       onPruneDangling();
                     }}
                   >
-                    Remove them
+                    Confirm
                   </button>
                   <button type="button" className={styles.button} onClick={() => setConfirmCleanup(false)}>
                     Cancel
@@ -255,7 +251,7 @@ export function StorageOverviewView({
               <div className={styles.emptyState}>
                 {docker.refreshing
                   ? 'The worker is measuring Docker...'
-                  : "Docker hasn't been measured yet. Measure again, with the grading worker running."}
+                  : "Docker hasn't been measured yet. Measure again with a grading worker running."}
               </div>
             )}
           </section>
@@ -266,9 +262,9 @@ export function StorageOverviewView({
             </h2>
             {files.storageRoot && (
               <p className={storageStyles.sectionNote}>
-                In <span className={styles.mono}>{files.storageRoot}</span>.{' '}
+                <span className={styles.mono}>{files.storageRoot}</span>
                 {files.unattributedBytes > 0 &&
-                  `${formatBytes(files.unattributedBytes)} belongs to no one (left behind, or uploads that never finished).`}
+                  ` · ${formatBytes(files.unattributedBytes)} unattributed (orphaned or incomplete uploads).`}
               </p>
             )}
             <div className={styles.tableWrapper}>
@@ -314,8 +310,8 @@ export function StorageOverviewView({
               By person
             </h2>
             <p className={storageStyles.sectionNote}>
-              Owned: their grader zips, labs and attachments, and what students left in their courses. Uploads: what
-              they submitted or uploaded themselves. Images used by more than one person count for each of them.
+              Owned includes course materials, labs, and student submissions; Uploads counts direct uploads. Shared
+              images are counted per user.
             </p>
             {overview.owners.length === 0 ? (
               <div className={styles.emptyState}>Nothing measured yet.</div>
@@ -391,7 +387,7 @@ export function StorageOverviewView({
               Database
             </h2>
             <p className={storageStyles.sectionNote}>
-              Largest tables. Run output, build logs and the log tables live here.
+              Largest tables by size.
             </p>
             <div className={styles.tableWrapper}>
               <table className={styles.table}>

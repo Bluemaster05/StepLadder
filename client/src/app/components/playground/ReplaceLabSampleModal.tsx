@@ -84,10 +84,9 @@ export function ReplaceLabSampleModal({ sample, onClose, form }: ReplaceLabSampl
         </div>
 
         <div className={`${modalStyles.modalBody} ${configStyles.fieldGrid}`}>
-          <p className={`${configStyles.hint} ${configStyles.fieldWide}`}>
-            {!isText && sample.originalName && <>Currently {sample.originalName}. </>}
-            The name, expected score and past runs stay; run it again to grade the new version.
-          </p>
+          {!isText && sample.originalName && (
+            <p className={`${configStyles.hint} ${configStyles.fieldWide}`}>Currently {sample.originalName}.</p>
+          )}
 
           {isText ? (
             <label className={`${configStyles.field} ${configStyles.fieldWide}`}>

@@ -160,7 +160,7 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
         if (res.success) {
           const { requeued, skipped } = res.data;
           setRerunMessage(
-            `Queued ${requeued} submission${requeued === 1 ? '' : 's'} for grading again` +
+            `Queued ${requeued} submission${requeued === 1 ? '' : 's'} for re-grading` +
               (skipped.length ? `; skipped ${skipped.length} (${skipped[0].reason})` : '') +
               '.'
           );

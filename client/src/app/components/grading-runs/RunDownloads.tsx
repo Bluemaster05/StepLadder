@@ -44,10 +44,8 @@ export function RunDownloads({ submissionUrl, graderUrl, graderUnavailableReason
       {confirming && submissionUrl && (
         <div className={styles.downloadWarning} role="alert">
           <p>
-            <strong>This is a student&apos;s code.</strong> It hasn&apos;t been checked and could be
-            harmful, and it may contain private files (for example <code>.env</code> files or keys).
-            Don&apos;t run it on your own computer outside a container or virtual machine, and
-            don&apos;t share it.
+            <strong>Untrusted student submission.</strong> Run only inside an isolated container or
+            VM, and do not share it.
           </p>
           <div className={styles.downloadButtons}>
             <a

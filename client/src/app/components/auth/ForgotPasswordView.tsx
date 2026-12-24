@@ -18,14 +18,13 @@ export function ForgotPasswordView({ form }: ForgotPasswordViewProps) {
       <form onSubmit={handleSubmit} className={styles.card}>
         {sentMessage ? (
           <div className={styles.successBox} role="status">
-            {sentMessage} The link works for 1 hour. Check your spam folder if it doesn&apos;t
-            arrive in a few minutes.
+            {sentMessage} The link expires in 1 hour. Check your spam folder if you don&apos;t see
+            it.
           </div>
         ) : (
           <>
             <p className={styles.intro}>
-              Enter the email you sign in with, and we&apos;ll send you a link to choose a new
-              password.
+              Enter your account email to receive a password reset link.
             </p>
             {error && <div className={styles.errorBox}>{error}</div>}
             <div className={styles.field}>

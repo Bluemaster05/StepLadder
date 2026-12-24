@@ -30,7 +30,7 @@ export async function createApiToken(
   const { data, error } = await client.POST('/api/agent-access/tokens', {
     body: { name, expiresInDays },
   });
-  if (error || !data) return apiFailure(error, 'Failed to make the token');
+  if (error || !data) return apiFailure(error, 'Failed to create token');
   return { success: true, data, error: null };
 }
 

@@ -134,7 +134,7 @@ export function SubmissionDetailView({
                 className={`${styles.button} ${styles.buttonPrimary}`}
                 onClick={submission.status === 'GRADED' ? () => setConfirmingRerun(true) : onRerun}
                 disabled={isRerunning}
-                title="Grade this submission again with the step's current grader. The student's attempts are not used up."
+                title="Re-run with the current grader (does not count toward attempt limit)."
               >
                 {isRerunning ? 'Re-queuing...' : 'Re-run grading'}
               </button>
@@ -168,7 +168,7 @@ export function SubmissionDetailView({
               <p className={`${styles.notice} ${styles.noMargin}`}>
                 {submission.isAutograded
                   ? 'This submission has not been run through the grader.'
-                  : 'This step is graded by hand, so the submission has no grading runs.'}
+                  : 'Manually graded step — no autograder runs.'}
               </p>
             ) : (
               <div className={styles.tableWrapper}>
@@ -229,7 +229,7 @@ export function SubmissionDetailView({
           {submission.feedbackHtml && (
             <section className={styles.panel} aria-labelledby="feedback-title">
               <h2 id="feedback-title" className={styles.sectionTitle}>
-                Feedback the student sees
+                Student feedback
               </h2>
               {/* Feedback can come from a grader, so it's untrusted: an empty sandbox blocks scripts */}
               <iframe
@@ -286,7 +286,7 @@ export function SubmissionDetailView({
               />
             ) : (
               <p className={`${styles.notice} ${styles.noMargin}`}>
-                This step doesn&apos;t take any files or text.
+                This step does not require file or text submission.
               </p>
             )}
           </section>
@@ -302,7 +302,7 @@ export function SubmissionDetailView({
                 >
                   <RunStatusPill status={attempt.status} />
                   {attempt.id === submission.id ? (
-                    <span>Attempt {attempt.attemptNumber} (this one)</span>
+                    <span>Attempt {attempt.attemptNumber} (current)</span>
                   ) : (
                     <Link href={submissionHref(attempt.id)} className={`${styles.backLink} ${styles.noMargin}`}>
                       Attempt {attempt.attemptNumber}

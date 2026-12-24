@@ -296,7 +296,7 @@ export function AppShell({
   }
   if (graderConfigsHref) {
     gradingItems.push(
-      navLink("grader-configs", graderConfigsHref, "Grade configs", isGraderConfigs, (
+      navLink("grader-configs", graderConfigsHref, "Grader configs", isGraderConfigs, (
         <>
           <line x1="4" y1="7" x2="20" y2="7" />
           <line x1="4" y1="12" x2="20" y2="12" />
@@ -638,11 +638,11 @@ export function AppShell({
                   )
                 ) : isGraderConfigs && graderConfigsHref ? (
                   pathname === graderConfigsHref ? (
-                    <span className={styles.breadcrumbCurrent}>Grade configs</span>
+                    <span className={styles.breadcrumbCurrent}>Grader configs</span>
                   ) : (
                     <>
                       <Link href={graderConfigsHref} className={styles.breadcrumbLink}>
-                        Grade configs
+                        Grader configs
                       </Link>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>

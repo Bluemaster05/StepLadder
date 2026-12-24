@@ -153,20 +153,19 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
           </p>
         ) : !hasAssignments ? (
           <p className={modalStyles.modalSubtext}>
-            You don&apos;t teach a course with an assignment yet. Make an assignment first, then save to one of its
-            steps.
+            No assignments found. Create an assignment in a course first.
           </p>
         ) : (
           <>
             <div className={modalStyles.modalBody}>
               <p className={configStyles.hint}>
-                The step gets a copy of <strong>{form.graderName}</strong>
-                {form.hasBuildCommand ? ', the build command' : ''} and the config you pick below. Changing the lab later
-                doesn&apos;t change the step.
+                Copies <strong>{form.graderName}</strong>
+                {form.hasBuildCommand ? ', the build command,' : ''} and the selected config to the step. Future lab
+                edits won&apos;t affect the step.
               </p>
 
               <fieldset className={`${configStyles.fieldset} ${styles.saveToStepSection}`}>
-                <legend className={styles.saveToStepLegend}>1. Which step?</legend>
+                <legend className={styles.saveToStepLegend}>1. Target step</legend>
                 <div className={styles.kindChoice}>
                   <label className={configStyles.radioOption}>
                     <input
@@ -235,15 +234,14 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
                       maxLength={255}
                     />
                     <span className={configStyles.hint}>
-                      Added at the end of the assignment as a draft worth {plural(form.labPoints, 'point')}. Students
-                      don&apos;t see it until you publish it.
+                      Added as a draft step worth {plural(form.labPoints, 'point')}.
                     </span>
                   </label>
                 )}
               </fieldset>
 
               <fieldset className={`${configStyles.fieldset} ${styles.saveToStepSection}`}>
-                <legend className={styles.saveToStepLegend}>2. Which config does it grade with?</legend>
+                <legend className={styles.saveToStepLegend}>2. Grader config</legend>
                 <div className={styles.saveToStepRadios}>
                   <label className={configStyles.radioOption}>
                     <input
@@ -328,8 +326,8 @@ function ExistingStepFields({ form }: { form: SaveToStepForm }) {
             {step.hasGrader && <li>Its current grader zip is replaced.</li>}
             {step.submissionCount > 0 && (
               <li>
-                {plural(step.submissionCount, 'student has', 'students have')} submitted to it. Their grades stay as
-                they are; new submissions use the new grader. You can re-grade them from Grading runs.
+                {plural(step.submissionCount, 'student has', 'students have')} already submitted. Existing grades are
+                unchanged; re-grade from Grading runs if needed.
               </li>
             )}
           </ul>
@@ -371,45 +369,41 @@ function ExistingConfigFields({ form }: { form: SaveToStepForm }) {
           ))}
         </select>
       </label>
-      {config &&
-        (config.differences.length === 0 ? (
-          <p className={configStyles.hint}>It has the same settings as the lab, so the step grades the way you tested.</p>
-        ) : (
-          <div className={`${configStyles.callout} ${configStyles.calloutWarning} ${styles.saveToStepCallout}`}>
-            <span className={configStyles.calloutTitle}>It grades differently from the lab</span>
-            Different: {config.differences.join(', ')}.
-            {config.canEdit ? (
-              <>
-                <label className={`${configStyles.checkboxOption} ${styles.saveToStepUpdate}`}>
-                  <input
-                    type="checkbox"
-                    checked={form.updateConfig}
-                    onChange={(e) => form.onUpdateConfigChange(e.target.checked)}
-                  />
-                  Update {config.name} with the lab&apos;s settings
-                </label>
-                <span className={`${configStyles.hint} ${configStyles.checkboxHint}`}>
-                  {others > 0
-                    ? `${plural(others, 'other step uses', 'other steps use')} it and will grade with these settings too.`
-                    : 'No other step uses it.'}
-                </span>
-                {!form.updateConfig && (
-                  <span className={configStyles.hint}>
-                    Left as it is, the step grades with {config.name}&apos;s settings, not the ones you tested.
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className={configStyles.hint}>
-                {config.isSystemDefault
-                  ? ' Only admins can change the app default.'
-                  : " You can't change this config."}{' '}
-                The step grades with its settings, not the ones you tested. To keep the lab&apos;s settings, use a new
-                config.
+      {config && config.differences.length > 0 && (
+        <div className={`${configStyles.callout} ${configStyles.calloutWarning} ${styles.saveToStepCallout}`}>
+          <span className={configStyles.calloutTitle}>Differs from lab settings</span>
+          Different: {config.differences.join(', ')}.
+          {config.canEdit ? (
+            <>
+              <label className={`${configStyles.checkboxOption} ${styles.saveToStepUpdate}`}>
+                <input
+                  type="checkbox"
+                  checked={form.updateConfig}
+                  onChange={(e) => form.onUpdateConfigChange(e.target.checked)}
+                />
+                Update {config.name} with the lab&apos;s settings
+              </label>
+              <span className={`${configStyles.hint} ${configStyles.checkboxHint}`}>
+                {others > 0
+                  ? `${plural(others, 'other step uses', 'other steps use')} it and will grade with these settings too.`
+                  : 'No other step uses it.'}
               </span>
-            )}
-          </div>
-        ))}
+              {!form.updateConfig && (
+                <span className={configStyles.hint}>
+                  If not updated, the step will grade with {config.name}&apos;s existing settings.
+                </span>
+              )}
+            </>
+          ) : (
+            <span className={configStyles.hint}>
+              {config.isSystemDefault
+                ? 'Only admins can edit the app default.'
+                : 'This config is read-only.'}{' '}
+              Create a new config to preserve your lab&apos;s settings.
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

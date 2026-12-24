@@ -15,8 +15,8 @@ export function VerifyEmailBanner({ email, sending, message, onResend }: VerifyE
   return (
     <div className={styles.banner} role="status">
       <p className={styles.text}>
-        Verify your email: we sent a link to <strong>{email}</strong>. Until you use it, you
-        won&apos;t get email notifications, and courses you were invited to won&apos;t show up.
+        Check <strong>{email}</strong> for a verification link to enable notifications and pending
+        course invites.
       </p>
       <div className={styles.actions}>
         {message && <span className={styles.message}>{message}</span>}

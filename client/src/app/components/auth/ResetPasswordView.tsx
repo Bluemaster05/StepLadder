@@ -29,11 +29,12 @@ export function ResetPasswordView({ form }: ResetPasswordViewProps) {
       <AuthFrame title="Choose a password">
         <div className={styles.card}>
           <div className={styles.errorBox}>
-            This page needs the link from your email. Open the link again, or ask for a new one.
+            This reset link is missing or incomplete. Reopen the link from your email or request a
+            new one.
           </div>
           <div className={styles.actions}>
             <Link href="/forgot-password" className={styles.switchLink}>
-              Send me a new link
+              Request a new link
             </Link>
           </div>
         </div>
@@ -63,7 +64,7 @@ export function ResetPasswordView({ form }: ResetPasswordViewProps) {
       <form onSubmit={handleSubmit} className={styles.card}>
         {welcome && (
           <p className={styles.intro}>
-            Welcome to StepLadder. Choose the password you&apos;ll sign in with.
+            Welcome to StepLadder. Set a password to finish activating your account.
           </p>
         )}
         {error && (
@@ -72,7 +73,7 @@ export function ResetPasswordView({ form }: ResetPasswordViewProps) {
             {error.includes("expired") && (
               <>
                 {" "}
-                <Link href="/forgot-password">Send me a new link</Link>.
+                <Link href="/forgot-password">Request a new link</Link>.
               </>
             )}
           </div>

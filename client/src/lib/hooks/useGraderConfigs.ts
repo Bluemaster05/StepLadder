@@ -131,7 +131,7 @@ export function useGraderConfigs() {
         }
         if (!isExportFile(parsed)) {
           setImportErrors([
-            'This isn\'t an exported grader config. It needs "format": "stepladder-grader-config", a "version" and a "config" object.',
+            'Invalid grader config file. Expected format "stepladder-grader-config" with version and config fields.',
           ]);
           return;
         }

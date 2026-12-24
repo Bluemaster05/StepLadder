@@ -103,18 +103,16 @@ export function GradingPanel({
                 placeholder="Score"
                 value={draft.grade}
                 aria-invalid={scoreError !== null}
-                aria-describedby={scoreHintId}
+                aria-describedby={scoreError ? scoreHintId : undefined}
                 onChange={(e) => onDraftChange(latest.id, 'grade', e.target.value)}
               />
               <span className={styles.scoreMax}>/ {stepPoints} points</span>
             </div>
-            <p
-              id={scoreHintId}
-              className={scoreError ? styles.fieldError : styles.fieldHint}
-              role={scoreError ? 'alert' : undefined}
-            >
-              {scoreError ?? (isScoreMissing ? 'Enter a score to submit.' : '')}
-            </p>
+            {scoreError && (
+              <p id={scoreHintId} className={styles.fieldError} role="alert">
+                {scoreError}
+              </p>
+            )}
           </div>
 
           <div>
