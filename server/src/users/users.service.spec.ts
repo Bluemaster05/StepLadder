@@ -282,24 +282,6 @@ describe('UsersService', () => {
     });
   });
 
-  describe('findAll', () => {
-    it('returns every user', async () => {
-      const users = [makeUser(), makeUser({ id: 2 })];
-      em.findAll.mockResolvedValue(users);
-
-      await expect(service.findAll()).resolves.toBe(users);
-      // Last name (or first, when there is none) is a raw key; first name and email break ties
-      expect(em.findAll).toHaveBeenCalledWith(User, {
-        orderBy: [expect.anything(), { firstName: 'asc' }, { email: 'asc' }],
-      });
-    });
-
-    it('returns an empty list when there are no users', async () => {
-      em.findAll.mockResolvedValue([]);
-      await expect(service.findAll()).resolves.toEqual([]);
-    });
-  });
-
   describe('findOne', () => {
     it('returns the user', async () => {
       const user = makeUser();

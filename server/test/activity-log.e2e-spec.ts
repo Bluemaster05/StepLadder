@@ -134,6 +134,7 @@ describe('Grading activity log (e2e)', () => {
 
     const tracedRun = em.create(GradingRun, {
       submission: traced,
+      step,
       runNumber: 1,
       trigger: GradingRunTriggerEnum.SUBMISSION,
       status: GradingStatusEnum.GRADED,
@@ -142,6 +143,7 @@ describe('Grading activity log (e2e)', () => {
     });
     const plainRun = em.create(GradingRun, {
       submission: plain,
+      step,
       runNumber: 1,
       trigger: GradingRunTriggerEnum.SUBMISSION,
       status: GradingStatusEnum.GRADED,

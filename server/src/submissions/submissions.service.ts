@@ -26,7 +26,11 @@ import { AssignmentsService } from '../assignments/assignments.service';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { StepCompletionService } from './step-completion.service';
-import { createQueuedRun } from '../grading-runs/createQueuedRun';
+import {
+  createQueuedRun,
+  createQueuedRuns,
+} from '../grading-runs/createQueuedRun';
+import type { GradingJobData } from './types/GradingJobData';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
 import { Step } from '../steps/entities/step.entity';
@@ -58,6 +62,11 @@ import { queuePositions } from '../common/functions/queuePositions';
 import { NotificationsService } from '../notifications/notifications.service';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
+
+const ALREADY_CLAIMED =
+  'This submission was just queued for grading again by someone else';
+const GRADING_UNAVAILABLE =
+  'Grading is currently unavailable. Please try again later.';
 
 @Injectable()
 export class SubmissionsService {
@@ -216,9 +225,7 @@ export class SubmissionsService {
         this.em.remove(run);
         this.em.remove(submission);
         await this.em.flush();
-        throw new ServiceUnavailableException(
-          'Grading is currently unavailable. Please try again later.',
-        );
+        throw new ServiceUnavailableException(GRADING_UNAVAILABLE);
       }
     }
 
@@ -238,16 +245,41 @@ export class SubmissionsService {
         `No grading file configured for step id ${step.id}`,
       );
     }
-    const job = await this.gradingQueueService.queue.add('grading', {
+    const job = await this.gradingQueueService.queue.add(
+      'grading',
+      this.gradingJob(submission, step, step.gradingFileName, run),
+    );
+    run.jobId = job.id ?? null;
+    await this.em.flush();
+  }
+
+  /** Needs step.submissionType. */
+  private gradingJob(
+    submission: Submission,
+    step: Step,
+    gradingFileName: string,
+    run: GradingRun,
+  ): GradingJobData {
+    return {
       type: step.submissionType.type,
       content: submission.content ?? '',
-      instructorCodeName: step.gradingFileName,
+      instructorCodeName: gradingFileName,
       submissionId: submission.id,
       runId: run.id,
       requestId: run.requestId ?? undefined,
-    });
-    run.jobId = job.id ?? null;
-    await this.em.flush();
+    };
+  }
+
+  /** Why a submission can't be re-run, or null when it can. Needs solution.step.gradingType. */
+  private rerunRefusal(submission: Submission): string | null {
+    const { gradingType } = submission.solution.step;
+    if (gradingType.type !== GradingTypeEnum.AUTOGRADE) {
+      return `Only submissions for autograded steps can be re-run`;
+    }
+    if (!FINAL_GRADING_STATUSES.includes(submission.status)) {
+      return `Only graded or failed submissions can be re-run (current status: ${submission.status})`;
+    }
+    return null;
   }
 
   /**
@@ -276,16 +308,8 @@ export class SubmissionsService {
     ]);
     const step = submission.solution.step;
 
-    if (step.gradingType.type !== GradingTypeEnum.AUTOGRADE) {
-      throw new ConflictException(
-        `Only submissions for autograded steps can be re-run`,
-      );
-    }
-    if (!FINAL_GRADING_STATUSES.includes(submission.status)) {
-      throw new ConflictException(
-        `Only graded or failed submissions can be re-run (current status: ${submission.status})`,
-      );
-    }
+    const refusal = this.rerunRefusal(submission);
+    if (refusal) throw new ConflictException(refusal);
 
     const previous = {
       status: submission.status,
@@ -309,9 +333,7 @@ export class SubmissionsService {
       queued,
     );
     if (claimed === 0) {
-      throw new ConflictException(
-        'This submission was just queued for grading again by someone else',
-      );
+      throw new ConflictException(ALREADY_CLAIMED);
     }
     wrap(submission).assign(queued);
 
@@ -335,11 +357,159 @@ export class SubmissionsService {
       if (err instanceof ConflictException) {
         throw err;
       }
-      throw new ServiceUnavailableException(
-        'Grading is currently unavailable. Please try again later.',
-      );
+      throw new ServiceUnavailableException(GRADING_UNAVAILABLE);
     }
     return run;
+  }
+
+  /**
+   * The same as requeueSubmission for many submissions, in a handful of queries however many
+   * there are. Ones that can't be re-run are skipped, with the reason. The caller must already
+   * have checked that `user` is staff for their courses.
+   */
+  async requeueSubmissions(
+    submissions: Submission[],
+    user: JwtPayload,
+  ): Promise<{
+    requeued: number;
+    skipped: { submissionId: number; reason: string }[];
+  }> {
+    await this.em.populate(submissions, [
+      'solution.step.gradingType',
+      'solution.step.submissionType',
+    ]);
+    const reasons = new Map<number, string>();
+    const eligible: { submission: Submission; gradingFileName: string }[] = [];
+    for (const submission of submissions) {
+      const { step } = submission.solution;
+      const refusal = this.rerunRefusal(submission);
+      if (refusal) {
+        reasons.set(submission.id, refusal);
+      } else if (!step.gradingFileName) {
+        reasons.set(
+          submission.id,
+          `No grading file configured for step id ${step.id}`,
+        );
+      } else {
+        const { gradingFileName } = step;
+        eligible.push({ submission, gradingFileName });
+      }
+    }
+
+    let queued: { submission: Submission; run: GradingRun }[] = [];
+    try {
+      queued = await this.queueReruns(eligible, user);
+    } catch (err) {
+      this.logger.error('Failed to queue re-grade jobs', stackOf(err));
+      for (const { submission } of eligible) {
+        reasons.set(submission.id, GRADING_UNAVAILABLE);
+      }
+    }
+    const done = new Set(queued.map(({ submission }) => submission.id));
+    return {
+      requeued: done.size,
+      skipped: submissions
+        .filter(({ id }) => !done.has(id))
+        .map(({ id }) => ({
+          submissionId: id,
+          reason: reasons.get(id) ?? ALREADY_CLAIMED,
+        })),
+    };
+  }
+
+  /** All of them or, when it throws, none. Ones someone else just re-ran are left out. */
+  private async queueReruns(
+    eligible: { submission: Submission; gradingFileName: string }[],
+    user: JwtPayload,
+  ): Promise<{ submission: Submission; run: GradingRun }[]> {
+    if (eligible.length === 0) return [];
+    // Committed before the jobs are added, so a worker never gets a job whose run isn't there
+    const claimed = await this.em.transactional(async (em) => {
+      const ids = await this.claimForRerun(
+        em,
+        eligible.map(({ submission }) => submission.id),
+      );
+      const rows = eligible.filter(({ submission }) => ids.has(submission.id));
+      const files = new Map(
+        rows.map((row) => [row.submission.id, row.gradingFileName]),
+      );
+      const runs = await createQueuedRuns(
+        em,
+        rows.map(({ submission }) => submission),
+        GradingRunTriggerEnum.REGRADE,
+        ({ id }) => ({
+          graderFileName: files.get(id),
+          requestedByUserId: user.id,
+        }),
+      );
+      return rows.map((row, i) => ({ ...row, run: runs[i] }));
+    });
+    if (claimed.length === 0) return [];
+
+    try {
+      const jobs = await this.gradingQueueService.queue.addBulk(
+        claimed.map(({ submission, gradingFileName, run }) => ({
+          name: 'grading',
+          data: this.gradingJob(
+            submission,
+            submission.solution.step,
+            gradingFileName,
+            run,
+          ),
+        })),
+      );
+      claimed.forEach(({ run }, i) => (run.jobId = jobs[i].id ?? null));
+    } catch (err) {
+      await this.undoReruns(claimed);
+      throw err;
+    }
+    await this.em.flush();
+    return claimed;
+  }
+
+  /**
+   * Mark graded or failed submissions as queued in one statement, and return the ids that
+   * were. The loaded entities keep their old state, for undoReruns.
+   */
+  private async claimForRerun(
+    em: EntityManager,
+    ids: number[],
+  ): Promise<Set<number>> {
+    const now = new Date();
+    const marks = (values: unknown[]) => values.map(() => '?').join(', ');
+    const rows = await em.execute<{ id: number }[]>(
+      `update "submission" set "status" = ?, "grading_error" = null, "grading_queued_at" = ?,
+        "grading_started_at" = null, "grading_finished_at" = null, "updated_at" = ?
+      where "id" in (${marks(ids)}) and "status" in (${marks(FINAL_GRADING_STATUSES)})
+      returning "id"`,
+      [GradingStatusEnum.QUEUED, now, now, ...ids, ...FINAL_GRADING_STATUSES],
+    );
+    return new Set(rows.map((row) => row.id));
+  }
+
+  /** Put claimed submissions back as they were loaded, and drop their unused runs. */
+  private async undoReruns(
+    claimed: { submission: Submission; run: GradingRun }[],
+  ) {
+    const em = this.em.fork();
+    await em.transactional(async (em) => {
+      await em.nativeDelete(GradingRun, {
+        id: { $in: claimed.map(({ run }) => run.id) },
+      });
+      for (const { submission } of claimed) {
+        await em.nativeUpdate(
+          Submission,
+          { id: submission.id },
+          {
+            status: submission.status,
+            gradingError: submission.gradingError,
+            gradingQueuedAt: submission.gradingQueuedAt,
+            gradingStartedAt: submission.gradingStartedAt,
+            gradingFinishedAt: submission.gradingFinishedAt,
+          },
+        );
+      }
+    });
   }
 
   /**

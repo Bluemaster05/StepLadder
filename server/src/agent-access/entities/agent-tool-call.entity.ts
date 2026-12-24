@@ -24,6 +24,7 @@ export class AgentToolCall {
   @PrimaryKey()
   id!: number;
 
+  @Index()
   @ManyToOne(() => User, { deleteRule: 'cascade' })
   owner!: Rel<User>;
 

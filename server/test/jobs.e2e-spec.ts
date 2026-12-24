@@ -17,6 +17,8 @@ import { JobRunStatusEnum } from '../src/jobs/enums/jobRunStatus.enum';
 import { JobRunTriggerEnum } from '../src/jobs/enums/jobRunTrigger.enum';
 import { JobRunner, STALE_CLAIM_MS } from '../src/jobs/jobRunner.service';
 import { PruneOldLogsJob } from '../src/jobs/definitions/pruneOldLogs.job';
+import { PruneExpiredSessionsJob } from '../src/jobs/definitions/pruneExpiredSessions.job';
+import { RefreshToken } from '../src/auth/entities/refresh-token.entity';
 import {
   JobRunDto,
   JobRunListResponseDto,
@@ -526,5 +528,40 @@ describe('Platform jobs (e2e)', () => {
     });
     expect(await em.count(AppLog, { message: 'ancient' })).toBe(0);
     expect(await em.count(AppLog, { message: 'recent' })).toBe(1);
+  });
+
+  it('deletes only the sessions that have expired', async () => {
+    const em = ctx.orm.em.fork();
+    const token = (
+      tokenHash: string,
+      expiresIn: number,
+      isRevoked = false,
+    ) => ({
+      user: adminUser.id,
+      tokenHash,
+      expiresAt: new Date(Date.now() + expiresIn),
+      isRevoked,
+      createdAt: new Date(),
+    });
+    await em.insertMany(RefreshToken, [
+      token('expired', -DAY_MS),
+      token('expired-revoked', -DAY_MS, true),
+      token('current', DAY_MS),
+      // Kept until it expires: seeing it again means it was copied
+      token('current-revoked', DAY_MS, true),
+    ]);
+
+    const job = ctx.app.get(PruneExpiredSessionsJob);
+    expect(await job.run(ctx.orm.em.fork())).toEqual({ sessions: 2 });
+    const left = await ctx.orm.em.fork().find(RefreshToken, {
+      user: adminUser.id,
+    });
+    const hashes = left.map((row) => row.tokenHash);
+    expect(hashes).toEqual(
+      expect.arrayContaining(['current', 'current-revoked']),
+    );
+    expect(hashes).not.toContain('expired');
+    // The admin is still signed in
+    await admin.get('/api/admin/jobs').expect(200);
   });
 });

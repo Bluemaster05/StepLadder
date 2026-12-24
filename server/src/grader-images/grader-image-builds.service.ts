@@ -4,7 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { EntityManager } from '@mikro-orm/postgresql';
+import { EntityManager, type FilterQuery } from '@mikro-orm/postgresql';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
 import { stackOf } from '../logging/stackOf';
@@ -123,11 +123,31 @@ export class GraderImageBuildsService {
     }
   }
 
-  /** Autograded steps matching the filter, with their configs, in one query. */
-  private findSteps(em: EntityManager, filter: StepFilter): Promise<Step[]> {
-    const autograde = { gradingType: { type: GradingTypeEnum.AUTOGRADE } };
+  /**
+   * Autograded steps matching the filter whose runs may need an image of their own, with
+   * their configs, in one query. Most steps use the plain platform image, so loading those
+   * (with their instructions) only to leave them out is slow. The step's text isn't loaded.
+   */
+  private findSteps(
+    em: EntityManager,
+    filter: StepFilter,
+    defaultConfig: GraderConfig,
+  ): Promise<Step[]> {
+    const needsImage: FilterQuery<Step>[] = [
+      { buildCommand: { $ne: null } },
+      { graderConfig: { setupCommand: { $ne: null } } },
+      { graderConfig: { allowDocker: true } },
+    ];
+    if (defaultConfig.setupCommand?.trim() || defaultConfig.allowDocker) {
+      needsImage.push({ graderConfig: null });
+    }
+    const autograde = {
+      gradingType: { type: GradingTypeEnum.AUTOGRADE },
+      $and: [{ $or: needsImage }],
+    };
     const options = {
       populate: ['graderConfig'] as const,
+      exclude: ['step_html', 'step_rich_text', 'gradingNotes'] as const,
       orderBy: { id: 'asc' as const },
     };
     if ('ids' in filter) {
@@ -165,14 +185,11 @@ export class GraderImageBuildsService {
     em: EntityManager,
     filter: StepFilter,
   ): Promise<StepPlan[]> {
-    const steps = await this.findSteps(em, filter);
-    const defaultConfig = steps.some((step) => !step.graderConfig)
-      ? await getSystemDefaultConfig(em)
-      : null;
+    const defaultConfig = await getSystemDefaultConfig(em);
+    const steps = await this.findSteps(em, filter, defaultConfig);
     const plans: StepPlan[] = [];
     for (const step of steps) {
       const config = step.graderConfig ?? defaultConfig;
-      if (!config) continue;
       const buildCommand = step.buildCommand?.trim() || null;
       if (!config.setupCommand?.trim() && !buildCommand && !config.allowDocker)
         continue;
@@ -411,40 +428,40 @@ export class GraderImageBuildsService {
   }
 
   /**
-   * Tags the user may see: setup images of their configs and the app default, and the
-   * images of steps in courses they teach. Builds are shared by tag, so this is checked
+   * Whether the user may see a build: a setup image of their configs or the app default, or
+   * an image of a step in a course they teach. Builds are shared by tag, so this is checked
    * against what the user's own configs and steps would use.
    */
-  private async visibleTags(
+  private async isVisible(
     em: EntityManager,
     user: JwtPayload,
-  ): Promise<Set<string>> {
-    const tags = new Set<string>();
+    build: GraderImageBuild,
+  ): Promise<boolean> {
     const configs = await em.find(GraderConfig, {
       $or: [{ owner: user.id }, { isSystemDefault: true }],
     });
-    for (const config of configs) {
-      const tag = safePlan(config, null)?.setup?.tag;
-      if (tag) tags.add(tag);
+    if (configs.some((c) => safePlan(c, null)?.setup?.tag === build.tag)) {
+      return true;
     }
-    for (const target of await this.planSteps(em, { teacherId: user.id })) {
-      if (target.plan.setup) tags.add(target.plan.setup.tag);
-      if (target.plan.grader) tags.add(target.plan.grader.tag);
+    const steps = await this.planSteps(em, { teacherId: user.id });
+    if (
+      steps.some(
+        ({ plan }) =>
+          plan.setup?.tag === build.tag || plan.grader?.tag === build.tag,
+      )
+    ) {
+      return true;
     }
     // Images earlier runs in their courses used, after the config or grader changed
-    const used = await em.execute<{ tag: string }[]>(
-      `select distinct b."tag" from "grading_run" r
-      join "grader_image_build" b on b."id" = r."image_build_id"
-      join "submission" s on s."id" = r."submission_id"
-      join "solution" sol on sol."id" = s."solution_id"
-      join "step" st on st."id" = sol."step_id"
+    const used = await em.execute<{ id: number }[]>(
+      `select r."id" from "grading_run" r
+      join "step" st on st."id" = r."step_id"
       join "assignment" a on a."id" = st."assignment_id"
       join "course" c on c."id" = a."course_id"
-      where c."teacher_id" = ?`,
-      [user.id],
+      where r."image_build_id" = ? and c."teacher_id" = ? limit 1`,
+      [build.id, user.id],
     );
-    for (const { tag } of used) tags.add(tag);
-    return tags;
+    return used.length > 0;
   }
 
   /** One build with its Dockerfile and log. */
@@ -455,7 +472,7 @@ export class GraderImageBuildsService {
     const allowed =
       row &&
       (hasRole(user, Role.PLATFORM_ADMIN) ||
-        (await this.visibleTags(em, user)).has(row.tag));
+        (await this.isVisible(em, user, row)));
     if (!row || !allowed) {
       throw new NotFoundException(`Image build with id ${id} not found`);
     }

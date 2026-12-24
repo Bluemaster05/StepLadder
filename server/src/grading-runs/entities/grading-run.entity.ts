@@ -8,6 +8,7 @@ import {
   Property,
 } from '@mikro-orm/decorators/legacy';
 import { Submission } from '../../submissions/entities/submission.entity';
+import { Step } from '../../steps/entities/step.entity';
 import { User } from '../../users/entities/user.entity';
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
@@ -29,6 +30,13 @@ import {
 @Index({ properties: ['submission', 'runNumber'] })
 @Index({ properties: ['status'] })
 @Index({ properties: ['queuedAt'] })
+// Finds and counts the runs of a set of steps from the index alone: the runs table, its
+// summary and the dashboards would otherwise read every run on the platform
+@Index({
+  name: 'grading_run_step_history_index',
+  expression:
+    'create index "grading_run_step_history_index" on "grading_run" ("step_id", "id" desc) include ("submission_id", "status", "trigger", "queued_at", "started_at", "finished_at")',
+})
 export class GradingRun {
   [OptionalProps]?:
     | 'status'
@@ -45,6 +53,11 @@ export class GradingRun {
   @ManyToOne(() => Submission, { deleteRule: 'cascade' })
   submission!: Rel<Submission>;
 
+  // The submission's step, which never changes. Copied here so a course's runs can be found
+  // without going through every submission (the step's course can change, so it isn't copied)
+  @ManyToOne(() => Step, { deleteRule: 'cascade' })
+  step!: Rel<Step>;
+
   // 1, 2, 3... per submission
   @Property({ type: 'integer' })
   runNumber!: number;
@@ -53,6 +66,7 @@ export class GradingRun {
   trigger!: GradingRunTriggerEnum;
 
   // Who asked for a re-run
+  @Index()
   @ManyToOne(() => User, { nullable: true, deleteRule: 'set null' })
   requestedBy?: Rel<User> | null;
 
@@ -87,6 +101,7 @@ export class GradingRun {
   imageTag?: string | null;
 
   // The build that made imageTag, when it came from a config's setup or build command
+  @Index()
   @ManyToOne(() => GraderImageBuild, { nullable: true, deleteRule: 'set null' })
   imageBuild?: Rel<GraderImageBuild> | null;
 

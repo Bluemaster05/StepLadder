@@ -103,29 +103,7 @@ export class UsersController {
     return await this.usersService.createTeacher(createTeacherDto, user);
   }
 
-  @Get()
-  // Teachers search students to enroll with GET /courses/:id/student-candidates
-  @Roles(Role.PLATFORM_ADMIN)
-  @ApiOperation({ summary: 'Get all users' })
-  @ApiResponse({
-    status: 200,
-    description: 'List of users',
-    type: [UserResponseDto],
-  })
-  @ApiResponse({
-    status: 401,
-    description: 'Unauthorized. Authentication is required to view users.',
-    type: ErrorResponseDto,
-  })
-  @ApiResponse({
-    status: 403,
-    description: 'Forbidden. Only teachers and platform admins can view users.',
-    type: ErrorResponseDto,
-  })
-  async findAll() {
-    return await this.usersService.findAll();
-  }
-
+  // Teachers search students to enroll with GET /courses/:id/student-candidates.
   // Declared before :id so "search" isn't read as an id
   @Get('search')
   @Roles(Role.PLATFORM_ADMIN)

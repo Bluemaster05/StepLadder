@@ -51,14 +51,42 @@ const ITEM_COLUMNS = `
   l."id" as "latest_id", l."grade", l."status", l."grading_error", l."created_at",
   l."grading_queued_at", l."grading_started_at", l."grading_finished_at"`;
 
-// Students removed from a course keep their work, but it leaves the queue
-const IS_CURRENT_AUTHOR = `(sol."user_id" = c."teacher_id" or exists (
-  select 1 from "course_membership" m
-  where m."course_id" = c."id" and m."user_id" = sol."user_id"))`;
+// The same rows for the steps in "visible" (see scope), with only what finding and counting
+// them needs. The latest attempt's columns all come from submission_solution_latest_index:
+// reading the attempts themselves (answers and feedback) is what makes this slow
+const WORK_FROM = `
+  from "visible" v
+  join "solution" sol on sol."step_id" = v."step_id"
+  join lateral (
+    select s."id", s."grade", s."status", s."created_at" from "submission" s
+    where s."solution_id" = sol."id"
+    order by s."created_at" desc, s."id" desc limit 1
+  ) l on true`;
 
-const IS_STUDENT_AUTHOR = `exists (
-  select 1 from "course_membership" m
-  where m."course_id" = c."id" and m."user_id" = sol."user_id" and m."role" = '${CourseMembershipRole.STUDENT}')`;
+// Members of the visible courses, looked up once instead of once per row
+const isAuthorIn = (members: string) =>
+  `(v."course_id", sol."user_id") in (
+    select m."course_id", m."user_id" from "course_membership" m
+    where m."course_id" in (select "course_id" from "visible")${members})`;
+
+// Students removed from a course keep their work, but it leaves the queue
+const IS_CURRENT_AUTHOR = `(sol."user_id" = v."teacher_id" or ${isAuthorIn('')})`;
+
+const IS_STUDENT_AUTHOR = isAuthorIn(
+  ` and m."role" = '${CourseMembershipRole.STUDENT}'`,
+);
+
+// The tables each sort's keys come from, besides the ones in WORK_FROM
+const TITLE_JOINS = `
+  join "step" st on st."id" = v."step_id"
+  join "assignment" a on a."id" = st."assignment_id"
+  join "course" c on c."id" = a."course_id"`;
+const SORT_JOINS: Record<GraderQueueSortEnum, string> = {
+  [GraderQueueSortEnum.RECENT]: '',
+  [GraderQueueSortEnum.ASSIGNMENT]: TITLE_JOINS,
+  [GraderQueueSortEnum.STEP]: `${TITLE_JOINS}
+  join "user" u on u."id" = sol."user_id"`,
+};
 
 type Timestamp = Date | string;
 
@@ -90,6 +118,12 @@ interface ItemRow {
 interface SqlWhere {
   sql: string;
   params: unknown[];
+}
+
+/** The steps to look at, as a "with" clause for WORK_FROM, and which of their rows. */
+interface Scope {
+  visible: SqlWhere;
+  where: SqlWhere;
 }
 
 // Raw SQL may return timestamps as Date objects or as strings, depending on the driver
@@ -150,13 +184,13 @@ export class GraderQueueService {
     };
   }
 
-  private scopeWhere(
+  private scope(
     user: JwtPayload,
     query: GraderQueueScopeQueryDto &
       Pick<GraderQueueQueryDto, 'stepId' | 'search'>,
-  ): SqlWhere {
+  ): Scope {
     const access = this.accessWhere(user);
-    const clauses = [access.sql, IS_CURRENT_AUTHOR];
+    const clauses = [access.sql];
     const params = [...access.params];
     const add = (sql: string, ...values: unknown[]) => {
       clauses.push(sql);
@@ -169,19 +203,36 @@ export class GraderQueueService {
     if (!query.courseId && !query.assignmentId && !query.stepId) {
       add('c."archived_at" is null');
     }
+    const visible = {
+      sql: `with "visible" as materialized (
+        select st."id" as "step_id", a."id" as "assignment_id", c."id" as "course_id", c."teacher_id"
+        from "step" st
+        join "assignment" a on a."id" = st."assignment_id"
+        join "course" c on c."id" = a."course_id"
+        where ${clauses.join(' and ')}
+      )`,
+      params,
+    };
+
     const search = query.search?.trim();
-    if (search) {
-      const pattern = containing(search);
-      add(`(u."email" ilike ? or ${STUDENT_NAME} ilike ?)`, pattern, pattern);
-    }
-    return { sql: clauses.join(' and '), params };
+    if (!search)
+      return { visible, where: { sql: IS_CURRENT_AUTHOR, params: [] } };
+    const pattern = containing(search);
+    return {
+      visible,
+      where: {
+        sql: `${IS_CURRENT_AUTHOR} and sol."user_id" in (
+          select u."id" from "user" u where u."email" ilike ? or ${STUDENT_NAME} ilike ?)`,
+        params: [pattern, pattern],
+      },
+    };
   }
 
   async list(
     user: JwtPayload,
     query: GraderQueueQueryDto,
   ): Promise<GraderQueueResponseDto> {
-    const where = this.scopeWhere(user, query);
+    const { visible, where } = this.scope(user, query);
     const state = query.state ?? GraderQueueStateEnum.NEEDS_GRADING;
     const sort = query.sort ?? GraderQueueSortEnum.RECENT;
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
@@ -193,7 +244,7 @@ export class GraderQueueService {
         ? 'l."grade" is not null'
         : 'l."grade" is null',
     ];
-    const params = [...where.params];
+    const params = [...visible.params, ...where.params];
     if (query.cursor) {
       clauses.push(
         `(${keys.map((key) => key.sql).join(', ')}) > (${keys.map((key) => `?::${key.cast}`).join(', ')})`,
@@ -204,18 +255,24 @@ export class GraderQueueService {
     const keyColumns = keys
       .map((key, i) => `(${key.sql})::text as "key_${i}"`)
       .join(', ');
+    const orderBy = keys.map((key) => key.sql).join(', ');
     const [rows, totals] = await Promise.all([
+      // The page is picked first, so only its rows are joined to what the list shows
       this.em.execute<(ItemRow & Record<`key_${number}`, string>)[]>(
-        `select ${ITEM_COLUMNS}, ${keyColumns} ${QUEUE_FROM}
-        where ${clauses.join(' and ')}
-        order by ${keys.map((key) => key.sql).join(', ')} limit ?`,
+        `${visible.sql}, "page" as materialized (
+          select sol."id" ${WORK_FROM} ${SORT_JOINS[sort]}
+          where ${clauses.join(' and ')}
+          order by ${orderBy} limit ?
+        )
+        select ${ITEM_COLUMNS}, ${keyColumns} ${QUEUE_FROM}
+        where sol."id" in (select "id" from "page") order by ${orderBy}`,
         [...params, limit + 1],
       ),
       this.em.execute<GraderQueueTotalsDto[]>(
-        `select count(*) filter (where l."grade" is null)::int as "needsGrading",
+        `${visible.sql} select count(*) filter (where l."grade" is null)::int as "needsGrading",
           count(*) filter (where l."grade" is not null)::int as "graded"
-        ${QUEUE_FROM} where ${where.sql}`,
-        where.params,
+        ${WORK_FROM} where ${where.sql}`,
+        [...visible.params, ...where.params],
       ),
     ]);
 
@@ -239,15 +296,15 @@ export class GraderQueueService {
     user: JwtPayload,
     query: GraderQueueScopeQueryDto,
   ): Promise<GraderQueueCountsDto> {
-    const where = this.scopeWhere(user, query);
+    const { visible, where } = this.scope(user, query);
     const steps = await this.em.execute<GraderQueueCountsDto['steps']>(
-      `select c."id" as "courseId", a."id" as "assignmentId", st."id" as "stepId",
+      `${visible.sql} select v."course_id" as "courseId", v."assignment_id" as "assignmentId", v."step_id" as "stepId",
         count(*) filter (where l."grade" is null)::int as "needsGrading",
         count(*) filter (where ${IS_STUDENT_AUTHOR})::int as "studentsSubmitted",
         count(*) filter (where l."status" in ('${GradingStatusEnum.QUEUED}', '${GradingStatusEnum.RUNNING}'))::int as "autograding"
-      ${QUEUE_FROM} where ${where.sql}
-      group by c."id", a."id", st."id" order by st."id"`,
-      where.params,
+      ${WORK_FROM} where ${where.sql}
+      group by v."course_id", v."assignment_id", v."step_id" order by v."step_id"`,
+      [...visible.params, ...where.params],
     );
     return {
       steps,

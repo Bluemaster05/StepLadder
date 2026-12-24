@@ -339,6 +339,7 @@ describe('Paged staff lists (e2e)', () => {
       em.persist(
         em.create(GradingRun, {
           submission,
+          step: latest.items[0].stepId,
           runNumber: i + 1,
           trigger: GradingRunTriggerEnum.SUBMISSION,
           status,
@@ -364,6 +365,11 @@ describe('Paged staff lists (e2e)', () => {
       .get('/api/grading-runs/groups?by=assignment')
       .expect(200);
     expect(byAssignment.body).toMatchObject([{ assignmentId, stepId: null }]);
+    // Scoped to a step without runs, the assignment's other steps don't count
+    const otherStep = await teacher
+      .get(`/api/grading-runs/groups?by=assignment&stepId=${steps[1].id}`)
+      .expect(200);
+    expect(otherStep.body).toEqual([]);
     await student.get('/api/grading-runs/groups?by=step').expect(403);
     await teacher.get('/api/grading-runs/groups').expect(400);
   });

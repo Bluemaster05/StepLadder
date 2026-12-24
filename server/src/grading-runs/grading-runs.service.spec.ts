@@ -89,6 +89,7 @@ describe('GradingRunsService', () => {
   };
   let getWorkers: ReturnType<typeof vi.fn>;
   let requeueSubmission: ReturnType<typeof vi.fn>;
+  let requeueSubmissions: ReturnType<typeof vi.fn>;
   let access: MockInstance<typeof fs.access>;
   let service: GradingRunsService;
 
@@ -110,9 +111,12 @@ describe('GradingRunsService', () => {
     });
     getWorkers = vi.fn().mockResolvedValue([{}, {}]);
     requeueSubmission = vi.fn().mockResolvedValue({ id: 77 });
+    requeueSubmissions = vi
+      .fn()
+      .mockResolvedValue({ requeued: 0, skipped: [] });
     service = new GradingRunsService(
       asEntityManager(em),
-      stub<SubmissionsService>({ requeueSubmission }),
+      stub<SubmissionsService>({ requeueSubmission, requeueSubmissions }),
       stub<GradingQueueService>({
         queue: stub<GradingQueueService['queue']>({ getWorkers }),
       }),
@@ -180,10 +184,13 @@ describe('GradingRunsService', () => {
 
       const { sql, params } = executed(0);
       expect(sql).toContain(
-        'where true and c."id" = ? and a."id" = ? and st."id" = ? and not (sol."user_id" = c."teacher_id" or exists',
+        'where true and c."id" = ? and a."id" = ? and st."id" = ?)) and r."submission_id" not in (',
       );
       expect(sql).toContain(
-        `and r."status" = ? and r."trigger" = ? and r."queued_at" >= ? and r."queued_at" < ? and (u."email" ilike ? or trim(u."first_name" || ' ' || u."last_name") ilike ?)`,
+        'and r."status" = ? and r."trigger" = ? and r."queued_at" >= ? and r."queued_at" < ? and r."submission_id" in (',
+      );
+      expect(sql).toContain(
+        `where u."email" ilike ? or trim(u."first_name" || ' ' || u."last_name") ilike ?)`,
       );
       expect(params).toEqual([
         1,
@@ -206,7 +213,7 @@ describe('GradingRunsService', () => {
 
     it('only excludes staff submissions when includeStaff is explicitly false', async () => {
       await service.list(admin, { includeStaff: true });
-      expect(executed(0).sql).not.toContain('not (sol."user_id"');
+      expect(executed(0).sql).not.toContain('"submission_id" not in');
     });
   });
 
@@ -404,7 +411,8 @@ describe('GradingRunsService', () => {
 
       expect(executed(0).sql).not.toContain('r."status" = ?');
       expect(executed(0).params).toEqual([1]);
-      expect(executed(1).params).toEqual([1]);
+      // The filters pick the worst steps, then those steps' most common error
+      expect(executed(1).params).toEqual([1, 1]);
       expect(result).toEqual({
         counts: { queued: 1, running: 2, graded: 3, error: 4, total: 10 },
         medianQueueWaitMs: 1500.5,
@@ -992,8 +1000,7 @@ describe('GradingRunsService', () => {
   });
 
   describe('rerunLatest', () => {
-    const sub = (id: number, status = GradingStatusEnum.GRADED) =>
-      Object.assign(new Submission(), { id, status });
+    const sub = (id: number) => Object.assign(new Submission(), { id });
 
     it('404s a step outside the user’s courses', async () => {
       await expect(service.rerunLatest(teacher, 3)).rejects.toThrow(
@@ -1008,29 +1015,19 @@ describe('GradingRunsService', () => {
       expect(em.find).not.toHaveBeenCalled();
     });
 
-    it("requeues each student's latest submission and reports the ones it skipped", async () => {
+    it("requeues each student's latest submission together", async () => {
       em.execute
         .mockResolvedValueOnce([{ id: 3 }])
-        .mockResolvedValueOnce([{ id: 34 }, { id: 31 }, { id: 36 }]);
-      const subs = [sub(31), sub(34, GradingStatusEnum.QUEUED), sub(36)];
+        .mockResolvedValueOnce([{ id: 34 }, { id: 31 }]);
+      const subs = [sub(31), sub(34)];
       em.find.mockResolvedValue(subs);
-      requeueSubmission
-        .mockResolvedValueOnce({ id: 1 })
-        .mockRejectedValueOnce(
-          new Error('Only graded or failed submissions can be re-run'),
-        )
-        .mockRejectedValueOnce('queue down');
-
-      await expect(service.rerunLatest(admin, 3)).resolves.toEqual({
+      const outcome = {
         requeued: 1,
-        skipped: [
-          {
-            submissionId: 34,
-            reason: 'Only graded or failed submissions can be re-run',
-          },
-          { submissionId: 36, reason: 'queue down' },
-        ],
-      });
+        skipped: [{ submissionId: 34, reason: 'Still being graded' }],
+      };
+      requeueSubmissions.mockResolvedValueOnce(outcome);
+
+      await expect(service.rerunLatest(admin, 3)).resolves.toEqual(outcome);
       expect(executed(0).params).toEqual([3]);
       const { sql, params } = executed(1);
       expect(sql).toContain('distinct on (s."solution_id")');
@@ -1038,10 +1035,10 @@ describe('GradingRunsService', () => {
       expect(params).toEqual([3]);
       expect(em.find).toHaveBeenCalledWith(
         Submission,
-        { id: { $in: [34, 31, 36] } },
+        { id: { $in: [34, 31] } },
         { orderBy: { id: 'asc' } },
       );
-      expect(requeueSubmission).toHaveBeenCalledWith(subs[0], admin);
+      expect(requeueSubmissions).toHaveBeenCalledWith(subs, admin);
     });
 
     it('queues nothing when the step has no submissions', async () => {
