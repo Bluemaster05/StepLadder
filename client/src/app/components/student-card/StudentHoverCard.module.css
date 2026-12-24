@@ -1,0 +1,42 @@
+.name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.facts {
+  margin: 10px 0;
+  padding: 8px 0;
+  border: solid var(--border);
+  border-width: 1px 0;
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.fact dd {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.link:hover {
+  text-decoration: underline;
+}

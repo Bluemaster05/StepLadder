@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { rosterInitials } from '@/app/components/students/types';
+import { InfoTip, TIPS } from '@/app/components/tooltip';
 import { AssignmentGradeRow } from './AssignmentGradeRow';
 import {
   summarizeGrades,
@@ -11,6 +12,7 @@ import {
   type StudentOverviewItem,
 } from './types';
 import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
+import panelStyles from '@/app/components/dashboard/DashboardPanels.module.css';
 import styles from './StudentGradesView.module.css';
 
 /** One student's grades in one course: every assignment, opening to its steps and attempts. */
@@ -67,7 +69,10 @@ export function StudentGradesView({
         />
 
         <div className={`${assignmentStyles.sectionHead} ${styles.sectionHead}`}>
-          <h2 className={assignmentStyles.sectionTitle}>Assignments</h2>
+          <span className={panelStyles.statLabel}>
+            <h2 className={assignmentStyles.sectionTitle}>Assignments</h2>
+            <InfoTip label="Scores">{TIPS.highestGrade}</InfoTip>
+          </span>
           {!loading && assignments.length > 0 && (
             <span className={assignmentStyles.sectionCount}>
               {summary.completed} of {assignments.length} complete
@@ -144,6 +149,7 @@ export function StudentGradesView({
             <p className={assignmentStyles.legendRow}>
               <span className={`${assignmentStyles.legendDot} ${assignmentStyles.dotActive}`} aria-hidden="true" />
               In progress
+              <InfoTip label="In progress">{TIPS.inProgress}</InfoTip>
               <span className={assignmentStyles.legendValue}>{summary.inProgress}</span>
             </p>
             <p className={assignmentStyles.legendRow}>

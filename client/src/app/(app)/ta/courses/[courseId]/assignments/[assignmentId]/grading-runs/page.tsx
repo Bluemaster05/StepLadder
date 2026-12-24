@@ -4,12 +4,14 @@ import { Suspense } from 'react';
 import { useParams } from 'next/navigation';
 import { GradingRunsView } from '@/app/components/grading-runs';
 import { useGradingRunsPage } from '@/lib/hooks/useGradingRunsPage';
+import { useStudentCards } from '@/lib/hooks/useStudentCards';
 
 function TaAssignmentGradingRunsPageContent() {
   const params = useParams();
   const courseId = Number(params?.courseId);
   const assignmentId = Number(params?.assignmentId);
   const page = useGradingRunsPage('ta', { courseId, assignmentId });
+  const studentCards = useStudentCards('ta');
   const titles = page.scopeTitles;
 
   return (
@@ -34,6 +36,7 @@ function TaAssignmentGradingRunsPageContent() {
       onLoadMore={page.loadMore}
       lastUpdatedAt={page.lastUpdatedAt}
       runHref={page.runHref}
+      studentCards={studentCards}
       onRerunLatest={page.onRerunLatest}
       rerunningStepId={page.rerunningStepId}
       rerunMessage={page.rerunMessage}

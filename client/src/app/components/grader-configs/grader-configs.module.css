@@ -1289,3 +1289,21 @@ label.button:focus-within {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- A config's settings, in a tooltip ---------- */
+
+.configFacts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+}
+
+.configFacts dt {
+  color: var(--text-muted);
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

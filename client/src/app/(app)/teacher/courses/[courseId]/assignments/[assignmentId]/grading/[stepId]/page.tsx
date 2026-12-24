@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useStepGrading } from "@/lib/hooks/useStepGrading";
+import { useStudentCards } from "@/lib/hooks/useStudentCards";
 import { StepGradingView } from "@/app/components/grading";
 
 export default function TeacherStepGradingPage() {
@@ -10,6 +11,7 @@ export default function TeacherStepGradingPage() {
   const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
   const stepId = params?.stepId ? Number(params.stepId) : 1;
   const { course, assignment, step, queue } = useStepGrading(courseId, assignmentId, stepId);
+  const studentCards = useStudentCards("teacher");
 
   return (
     <StepGradingView
@@ -20,6 +22,7 @@ export default function TeacherStepGradingPage() {
       assignment={assignment}
       step={step}
       queue={queue}
+      studentCards={studentCards}
       gradingRunsHref={
         step?.gradingType?.type === "AUTOGRADE"
           ? `/teacher/courses/${courseId}/assignments/${assignmentId}/grading-runs?stepId=${stepId}`

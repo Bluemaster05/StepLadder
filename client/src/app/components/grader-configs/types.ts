@@ -191,8 +191,20 @@ export interface GraderConfigOption {
   id: number;
   label: string;
   isSystemDefault: boolean;
+  image: string;
+  timeoutSeconds: number;
+  memoryMb: number;
+  networkAccess: NetworkAccess;
 }
 
 export function toConfigOptions(configs: GraderConfigResponseDto[]): GraderConfigOption[] {
-  return configs.map((c) => ({ id: c.id, label: c.name, isSystemDefault: c.isSystemDefault }));
+  return configs.map(({ id, name, isSystemDefault, image, timeoutSeconds, memoryMb, networkAccess }) => ({
+    id,
+    label: name,
+    isSystemDefault,
+    image,
+    timeoutSeconds,
+    memoryMb,
+    networkAccess,
+  }));
 }

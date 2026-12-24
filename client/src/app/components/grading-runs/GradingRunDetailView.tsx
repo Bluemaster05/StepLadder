@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import type { GradingRunDetailDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
+import { InfoTip, TIPS, TipText } from '@/app/components/tooltip';
 import { RunStatusPill } from './RunStatusPill';
 import { useFrameThemeStyle } from './useFrameThemeStyle';
 import { RunLogViewer } from './RunLogViewer';
@@ -116,10 +117,18 @@ export function GradingRunDetailView({
         <RunStatusPill status={run.status} queuePosition={run.queuePosition} />
         <span>
           {run.studentName ? `${run.studentName} (${run.studentEmail})` : run.studentEmail}
-          {run.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
+          {run.isStaffSubmission && (
+            <TipText tip={TIPS.staffSubmission} className={styles.staffTag}>
+              staff
+            </TipText>
+          )}
         </span>
         <span className={`${styles.notice} ${styles.noMargin}`}>
-          {RUN_TRIGGER_LABELS[run.trigger]}
+          {run.trigger === 'RETRY_AFTER_CRASH' ? (
+            <TipText tip={TIPS.retryAfterCrash}>{RUN_TRIGGER_LABELS[run.trigger]}</TipText>
+          ) : (
+            RUN_TRIGGER_LABELS[run.trigger]
+          )}
           {run.requestedByName || run.requestedByEmail
             ? ` by ${run.requestedByName || run.requestedByEmail}`
             : ''} · run {run.runNumber} of{' '}
@@ -215,9 +224,13 @@ export function GradingRunDetailView({
                       <dd>{RUN_PHASE_LABELS[run.phase]}</dd>
                     </>
                   )}
-                  <dt>Exit code</dt>
+                  <dt>
+                    Exit code <InfoTip label="Exit code">{TIPS.exitCode}</InfoTip>
+                  </dt>
                   <dd>{run.timedOut ? 'None (timed out)' : (run.exitCode ?? '–')}</dd>
-                  <dt>Grader reported</dt>
+                  <dt>
+                    Grader reported <InfoTip label="Grader reported">{TIPS.graderReported}</InfoTip>
+                  </dt>
                   <dd>{run.reportedScore ?? '–'}</dd>
                   <dt>Final score</dt>
                   <dd>

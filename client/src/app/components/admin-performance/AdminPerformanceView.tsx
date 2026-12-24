@@ -5,6 +5,7 @@ import Link from 'next/link';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import { RUN_RANGE_LABELS, formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import { FlaggedPill, StatusCodePill, formatRequestDuration } from '@/app/components/admin-logs';
+import { InfoTip, Tooltip } from '@/app/components/tooltip';
 import { EndpointLimitsModal } from './EndpointLimitsModal';
 import { TimeChart } from './TimeChart';
 import {
@@ -81,6 +82,37 @@ const COLUMNS: { key: EndpointSortKey; label: string; title?: string }[] = [
   { key: 'errorCount', label: 'Failed', title: 'Requests that failed with a 5xx' },
   { key: 'totalMs', label: 'Total time', title: 'Cumulative time across all requests.' },
 ];
+
+const explain = (key: EndpointSortKey) => COLUMNS.find((column) => column.key === key)?.title;
+
+interface SummaryTile {
+  label: string;
+  value: string;
+  /** Behind an info button; the endpoints table explains its columns the same way */
+  info?: string;
+}
+
+function summaryTiles(
+  { summary, limits }: RequestPerformanceDto,
+  slowLabel: string,
+  someHaveOwnLimit: boolean
+): SummaryTile[] {
+  return [
+    { label: 'Requests', value: formatCount(summary.count) },
+    { label: 'p50 (typical)', value: duration(summary.p50Ms), info: explain('p50Ms') },
+    { label: 'p95', value: duration(summary.p95Ms), info: explain('p95Ms') },
+    { label: 'p99', value: duration(summary.p99Ms), info: explain('p99Ms') },
+    {
+      label: `Slow (${slowLabel} or ${someHaveOwnLimit ? "the endpoint's limit" : 'more'})`,
+      value: formatCount(summary.slowCount),
+    },
+    ...(summary.flaggedCount > 0 || limits?.flagOverMs
+      ? [{ label: 'Flagged', value: formatCount(summary.flaggedCount) }]
+      : []),
+    { label: 'Failed (5xx)', value: formatCount(summary.errorCount) },
+    { label: 'Time in database', value: formatPercent(dbShare(summary)) },
+  ];
+}
 
 function NumberCells({ numbers }: { numbers: EndpointPerformanceDto | EndpointSection }) {
   return (
@@ -202,17 +234,18 @@ function EndpointsSection({
                 <th
                   key={column.key}
                   scope="col"
-                  title={column.title}
                   aria-sort={sortKey === column.key ? 'descending' : undefined}
                 >
-                  <button
-                    type="button"
-                    className={`${styles.sortButton} ${sortKey === column.key ? styles.sorted : ''}`}
-                    onClick={() => setSortKey(column.key)}
-                  >
-                    {column.label}
-                    {sortKey === column.key && <span aria-hidden="true"> ↓</span>}
-                  </button>
+                  <Tooltip content={column.title} openOnTap>
+                    <button
+                      type="button"
+                      className={`${styles.sortButton} ${sortKey === column.key ? styles.sorted : ''}`}
+                      onClick={() => setSortKey(column.key)}
+                    >
+                      {column.label}
+                      {sortKey === column.key && <span aria-hidden="true"> ↓</span>}
+                    </button>
+                  </Tooltip>
                 </th>
               ))}
             </tr>
@@ -489,24 +522,18 @@ export function AdminPerformanceView({
       ) : (
         <div className={loading ? styles.stale : undefined} aria-busy={loading}>
           <div className={runStyles.counters}>
-            {[
-              { label: 'Requests', value: formatCount(performance.summary.count) },
-              { label: 'p50 (typical)', value: duration(performance.summary.p50Ms) },
-              { label: 'p95', value: duration(performance.summary.p95Ms) },
-              { label: 'p99', value: duration(performance.summary.p99Ms) },
-              {
-                label: `Slow (${slowLabel} or ${someHaveOwnLimit ? "the endpoint's limit" : 'more'})`,
-                value: formatCount(performance.summary.slowCount),
-              },
-              ...(performance.summary.flaggedCount > 0 || performance.limits?.flagOverMs
-                ? [{ label: 'Flagged', value: formatCount(performance.summary.flaggedCount) }]
-                : []),
-              { label: 'Failed (5xx)', value: formatCount(performance.summary.errorCount) },
-              { label: 'Time in database', value: formatPercent(dbShare(performance.summary)) },
-            ].map((tile) => (
+            {summaryTiles(performance, slowLabel, someHaveOwnLimit).map((tile) => (
               <div key={tile.label} className={runStyles.counter}>
                 <span className={runStyles.counterValue}>{tile.value}</span>
-                <span className={runStyles.counterLabel}>{tile.label}</span>
+                <span className={runStyles.counterLabel}>
+                  {tile.label}
+                  {tile.info && (
+                    <>
+                      {' '}
+                      <InfoTip label={tile.label}>{tile.info}</InfoTip>
+                    </>
+                  )}
+                </span>
               </div>
             ))}
           </div>
