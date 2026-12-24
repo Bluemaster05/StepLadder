@@ -2483,6 +2483,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transfer/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your courses, labs and grader configs to export */
+        get: operations["TransferController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transfer/export/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An export's name, size and anything it would leave out */
+        get: operations["TransferController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transfer/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download courses, labs and grader configs as one file
+         * @description Holds no student data: members, submissions and grades are left out.
+         */
+        get: operations["TransferController_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transfer/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create everything in an export file, owned by you
+         * @description Nothing you already have is changed. If any of it fails, none of it is created.
+         */
+        post: operations["TransferController_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/user-feedback/status": {
         parameters: {
             query?: never;
@@ -6299,6 +6373,64 @@ export interface components {
             active: boolean;
             /** @description The token itself. Shown only this once. */
             token: string;
+        };
+        TransferCourseOptionDto: {
+            id: number;
+            title: string;
+            /** @enum {string|null} */
+            semester: "Summer" | "Fall" | "Winter" | null;
+            year: number | null;
+            archived: boolean;
+            assignmentCount: number;
+        };
+        TransferLabOptionDto: {
+            id: number;
+            name: string;
+            sampleCount: number;
+        };
+        TransferConfigOptionDto: {
+            id: number;
+            name: string;
+        };
+        TransferOptionsDto: {
+            /** @description Courses you teach, newest first, archived ones last */
+            courses: components["schemas"]["TransferCourseOptionDto"][];
+            labs: components["schemas"]["TransferLabOptionDto"][];
+            /** @description Your own grader configs (the app default is not exported) */
+            configs: components["schemas"]["TransferConfigOptionDto"][];
+            /** @description Largest export file this server imports, in MB */
+            maxImportMb: number;
+        };
+        TransferExportSummaryDto: {
+            /** @example Web Services 2026-12-24.stepladder */
+            fileName: string;
+            /** @description Size before compression. The download is usually a bit smaller. */
+            bytes: number;
+            /** @description Anything that can't be exported, e.g. a file missing on disk */
+            warnings: string[];
+        };
+        ImportedCourseDto: {
+            id: number;
+            title: string;
+            assignmentCount: number;
+            stepCount: number;
+        };
+        ImportedLabDto: {
+            id: number;
+            name: string;
+        };
+        ImportedConfigDto: {
+            id: number;
+            name: string;
+            /** @description You already had an identical config, so that one is used */
+            reused: boolean;
+        };
+        TransferImportResultDto: {
+            courses: components["schemas"]["ImportedCourseDto"][];
+            labs: components["schemas"]["ImportedLabDto"][];
+            configs: components["schemas"]["ImportedConfigDto"][];
+            /** @description What was changed to fit this server, for the teacher to check */
+            warnings: string[];
         };
         UserFeedbackStatusDto: {
             /** @description Whether this server collects feedback (USER_FEEDBACK_ENABLED) */
@@ -12742,6 +12874,134 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TransferController_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferOptionsDto"];
+                };
+            };
+        };
+    };
+    TransferController_summary: {
+        parameters: {
+            query?: {
+                /** @description Ids of your courses to export, separated by commas */
+                courseIds?: string;
+                /** @description Ids of your playground labs to export, separated by commas */
+                labIds?: string;
+                /** @description Ids of your grader configs to export, separated by commas */
+                configIds?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferExportSummaryDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TransferController_export: {
+        parameters: {
+            query?: {
+                /** @description Ids of your courses to export, separated by commas */
+                courseIds?: string;
+                /** @description Ids of your playground labs to export, separated by commas */
+                labIds?: string;
+                /** @description Ids of your grader configs to export, separated by commas */
+                configIds?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A .stepladder file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TransferController_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferImportResultDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
             };
         };
     };

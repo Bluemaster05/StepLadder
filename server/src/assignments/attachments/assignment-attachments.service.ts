@@ -20,7 +20,7 @@ import { AssignmentAttachmentResponseDto } from './assignment-attachment-respons
 import { CreateAttachmentLinkDto } from './create-attachment-link.dto';
 
 /** Keeps a name safe for a Content-Disposition header and a download dialog. */
-function cleanFileName(name: string): string {
+export function cleanFileName(name: string): string {
   const base = path
     .basename(name)
     .replace(/[\r\n"\\/]/g, '_')

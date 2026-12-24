@@ -172,6 +172,9 @@ export function AppShell({
       ? "/teacher/storage/mine"
       : null;
   const isStorage = pathname.startsWith("/teacher/storage");
+  // Moving courses and labs between servers is for teachers: admins have none of their own
+  const transferHref = isTeacherUser && !isAdminOnly ? "/teacher/transfer" : null;
+  const isTransfer = pathname.startsWith("/teacher/transfer");
   // Feedback about StepLadder: anyone can send it, platform admins read it
   const isSendFeedback = pathname === SEND_FEEDBACK_HREF;
   const isAdminFeedback = pathname === ADMIN_FEEDBACK_HREF;
@@ -440,6 +443,19 @@ export function AppShell({
     );
   }
 
+  if (transferHref) {
+    manageItems.push(
+      navLink("transfer", transferHref, "Import and export", isTransfer, (
+        <>
+          <polyline points="7 4 3 8 7 12" />
+          <line x1="3" y1="8" x2="17" y2="8" />
+          <polyline points="17 12 21 16 17 20" />
+          <line x1="21" y1="16" x2="7" y2="16" />
+        </>
+      )),
+    );
+  }
+
   if (feedbackEnabled && user.roles.includes("platform_admin")) {
     manageItems.push(
       navLink("feedback", ADMIN_FEEDBACK_HREF, "Feedback", isAdminFeedback, (
@@ -641,6 +657,8 @@ export function AppShell({
                   <span className={styles.breadcrumbCurrent}>Archived courses</span>
                 ) : isEmail && emailHref ? (
                   <span className={styles.breadcrumbCurrent}>Email</span>
+                ) : isTransfer && transferHref ? (
+                  <span className={styles.breadcrumbCurrent}>Import and export</span>
                 ) : pathname === "/settings" ? (
                   <span className={styles.breadcrumbCurrent}>Settings</span>
                 ) : isSendFeedback ? (

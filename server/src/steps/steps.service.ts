@@ -86,7 +86,7 @@ export function withGradingNotes(step: Step): StaffStep {
  * matching field, clearing the other one. HTML is sanitized and rich text
  * must be a TipTap doc.
  */
-function stepContent(
+export function stepContent(
   dto: {
     content_type?: StepContentTypeEnum;
     step_html?: string;
