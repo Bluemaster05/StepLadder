@@ -1,4 +1,5 @@
 import { client } from './client-settings/client';
+import { getApiErrorMessage } from './errorMessage';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
@@ -45,7 +46,7 @@ export async function createAssignment(data: CreateAssignmentDto): Promise<ApiRe
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to create assignment',
+        message: getApiErrorMessage(error, 'Failed to create assignment'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -66,7 +67,7 @@ export async function getAssignments(courseId?: number): Promise<ApiResponse<Ass
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to fetch assignments',
+        message: getApiErrorMessage(error, 'Failed to fetch assignments'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -87,7 +88,7 @@ export async function getAssignmentById(id: number): Promise<ApiResponse<Assignm
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to fetch assignment',
+        message: getApiErrorMessage(error, 'Failed to fetch assignment'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -109,7 +110,7 @@ export async function updateAssignment(id: number, data: UpdateAssignmentDto): P
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to update assignment',
+        message: getApiErrorMessage(error, 'Failed to update assignment'),
         code: error?.statusCode.toString() ?? '0',
       },
     };
@@ -130,7 +131,7 @@ export async function deleteAssignment(id: number): Promise<ApiResponse<void>> {
       success: false,
       data: null,
       error: {
-        message: error.error ?? 'Failed to delete assignment',
+        message: getApiErrorMessage(error, 'Failed to delete assignment'),
         code: error.statusCode.toString(),
       },
     };
@@ -174,7 +175,7 @@ export async function getAssignmentStudentBreakdown(
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to fetch assignment student breakdown',
+        message: getApiErrorMessage(error, 'Failed to fetch assignment student breakdown'),
         code: error?.statusCode?.toString() ?? '0',
       },
     };
@@ -201,7 +202,7 @@ export async function getStudentAssignmentSteps(
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to fetch student assignment steps',
+        message: getApiErrorMessage(error, 'Failed to fetch student assignment steps'),
         code: error?.statusCode?.toString() ?? '0',
       },
     };

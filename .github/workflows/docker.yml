@@ -38,6 +38,22 @@ jobs:
       - name: Install
         run: sudo ./install.sh https://localhost
 
+      # Some of GitHub's machines run a service of their own on 127.0.0.2:443, so Caddy can't
+      # have the port on every address there. The gateway is where containers reach this machine,
+      # which a later step checks they can't
+      - name: Publish on this machine's own addresses only
+        run: |
+          gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+          cat > compose.override.yaml <<EOF
+          services:
+            caddy:
+              ports: !override
+                - 127.0.0.1:80:80
+                - 127.0.0.1:443:443
+                - $gateway:80:80
+                - $gateway:443:443
+          EOF
+
       # The worker would start by downloading several GB of grader images
       - name: Start everything but the worker
         run: |

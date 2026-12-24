@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { getAssignments } from '@/lib/api/assignments.api';
 import { getCourses, type CourseResponseDto } from '@/lib/api/courses.api';
+import { courseOptionLabel, toShellCourse } from '@/app/components/app-shell/types';
 import type { GraderFilterOption } from '@/app/components/assignment-grader/types';
 import { useGraderQueue } from './useGraderQueue';
 
@@ -23,7 +24,8 @@ export function useAllCoursesGrader() {
     Promise.all([getCourses(), getAssignments()])
       .then(([coursesRes, assignmentsRes]) => {
         if (cancelled || !coursesRes.success) return;
-        const titles = new Map(coursesRes.data.filter(isStaffCourse).map((course) => [course.id, course.title]));
+        const courses = coursesRes.data.filter(isStaffCourse).map(toShellCourse);
+        const titles = new Map(courses.map((course) => [course.id, courseOptionLabel(course, courses)]));
         setCourseCount(titles.size);
         setAssignments(
           (assignmentsRes.success ? assignmentsRes.data : [])

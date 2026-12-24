@@ -73,11 +73,6 @@ export function useAssignmentForm({
       return;
     }
 
-    if (!dueDate) {
-      setErrorMessage('Due Date is required.');
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
@@ -85,7 +80,7 @@ export function useAssignmentForm({
       if (/^\d{4}-\d{2}-\d{2}$/.test(dateToSubmit)) {
         dateToSubmit = `${dateToSubmit}T23:59`;
       }
-      const formattedDueDate = new Date(dateToSubmit).toISOString();
+      const formattedDueDate = dateToSubmit ? new Date(dateToSubmit).toISOString() : null;
 
       if (isEditMode && assignmentId) {
         const updateRes = await updateAssignment(assignmentId, {

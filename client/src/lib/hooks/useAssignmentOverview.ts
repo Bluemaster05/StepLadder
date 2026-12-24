@@ -36,9 +36,7 @@ export function useAssignmentOverview(
           : null;
       const completed = students?.filter((row) => row.isComplete).length ?? 0;
       const notStarted =
-        students?.filter(
-          (row) => !row.isComplete && row.completedSteps === 0 && !row.pointsEarned
-        ).length ?? 0;
+        students?.filter((row) => !row.isComplete && !row.isStarted).length ?? 0;
 
       setBase({
         studentCount: students ? students.length : null,

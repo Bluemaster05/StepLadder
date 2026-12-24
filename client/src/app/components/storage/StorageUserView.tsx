@@ -57,22 +57,24 @@ export function StorageUserView({
           ← Storage
         </Link>
       )}
-      <div className={styles.titleWrapper}>
-        <div className={styles.titleRow}>
-          <h1 className={styles.title}>{title}</h1>
-          <div className={styles.titleLine} aria-hidden="true" />
+      {(storage || !error) && (
+        <div className={styles.titleWrapper}>
+          <div className={styles.titleRow}>
+            <h1 className={styles.title}>{title}</h1>
+            <div className={styles.titleLine} aria-hidden="true" />
+          </div>
+          <p className={styles.subtitle}>
+            {storage ? `${storage.user.email} · ` : ''}
+            Files measured{' '}
+            {storage?.measuredAt ? (
+              <span title={formatDateTime(storage.measuredAt)}>{formatRelativeTime(storage.measuredAt, now)}</span>
+            ) : (
+              'never'
+            )}
+            {storage?.refreshing ? ' (measuring now)' : ''}
+          </p>
         </div>
-        <p className={styles.subtitle}>
-          {storage ? `${storage.user.email} · ` : ''}
-          Files measured{' '}
-          {storage?.measuredAt ? (
-            <span title={formatDateTime(storage.measuredAt)}>{formatRelativeTime(storage.measuredAt, now)}</span>
-          ) : (
-            'never'
-          )}
-          {storage?.refreshing ? ' (measuring now)' : ''}
-        </p>
-      </div>
+      )}
 
       {error && (
         <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">

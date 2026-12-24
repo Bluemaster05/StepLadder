@@ -53,10 +53,11 @@
 /* Queue */
 .queue {
   position: sticky;
-  top: 16px;
+  /* Below the fixed top bar */
+  top: calc(var(--topbar-height, 0px) + 16px);
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - var(--topbar-height, 0px) - 32px);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -224,6 +225,20 @@
 .rowName {
   font-size: 14px;
   font-weight: 500;
+}
+
+.staffTag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-family: var(--font-body), sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 18px;
+  vertical-align: middle;
+  color: var(--text-muted);
 }
 
 .rowStep {

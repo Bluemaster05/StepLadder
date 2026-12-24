@@ -136,7 +136,7 @@ export function SettingsView({
                 </form>
               )}
               {changeEmail.error && (
-                <p className={configStyles.hint} role="alert">
+                <p className={styles.error} role="alert">
                   {changeEmail.error}
                 </p>
               )}
@@ -184,7 +184,7 @@ export function SettingsView({
                 </ul>
               )}
               {notifications.error && (
-                <p className={configStyles.hint} role="alert">
+                <p className={styles.error} role="alert">
                   {notifications.error}
                 </p>
               )}

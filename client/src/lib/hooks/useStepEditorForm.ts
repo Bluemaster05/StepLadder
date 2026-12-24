@@ -177,9 +177,8 @@ export function useStepEditorForm({
   const gradingType = gradingTypes.find((g) => g.id === gradingTypeId)?.type;
   const isAutograde = gradingType === 'AUTOGRADE';
   const isUngraded = gradingType === 'NONE';
-  const isFileUpload = isFileSubmissionType(
-    submissionTypes.find((s) => s.id === submissionTypeId)?.type
-  );
+  const submissionType = submissionTypes.find((s) => s.id === submissionTypeId)?.type;
+  const isFileUpload = isFileSubmissionType(submissionType);
 
   const missing = missingStepParts({
     title,
@@ -187,6 +186,7 @@ export function useStepEditorForm({
     gradingTypeId,
     isAutograde,
     hasTestSuite: Boolean(autogradeFile || savedGradingFileName),
+    isNoSubmission: submissionType === 'None',
     isFileUpload,
     maxUploadMb,
     platformMaxUploadMb,
@@ -326,10 +326,13 @@ export function useStepEditorForm({
     else onClose();
   }, [isDirty, savingAs, onClose]);
 
-  const saveDraftAndClose = useCallback(async () => {
+  // A published step stays published, or saving a small fix would take it from students. When
+  // it's no longer complete, publish() says what is missing instead
+  const saveAndClose = useCallback(async () => {
     setIsConfirmingClose(false);
-    if ((await save(true)) !== null) onClose();
-  }, [save, onClose]);
+    if (!isDraft) await publish();
+    else if ((await save(true)) !== null) onClose();
+  }, [isDraft, publish, save, onClose]);
 
   return {
     stepId,
@@ -387,6 +390,6 @@ export function useStepEditorForm({
       setIsConfirmingClose(false);
       onClose();
     },
-    saveDraftAndClose,
+    saveAndClose,
   };
 }

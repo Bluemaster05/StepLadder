@@ -121,6 +121,14 @@ export function GradingRunsView({
   const [studentDraft, setStudentDraft] = useState(filters.student);
   const [confirmStepId, setConfirmStepId] = useState<number | null>(null);
 
+  // A search changed elsewhere (a sidebar link, Clear filters) replaces the draft, or the
+  // draft would put the old search back
+  const [appliedStudent, setAppliedStudent] = useState(filters.student);
+  if (appliedStudent !== filters.student) {
+    setAppliedStudent(filters.student);
+    setStudentDraft(filters.student);
+  }
+
   useEffect(() => {
     if (studentDraft === filters.student) return;
     const id = setTimeout(
@@ -152,7 +160,14 @@ export function GradingRunsView({
   const selectedStepLabel =
     selectedStepId === null
       ? null
-      : (filterOptions.steps.find((o) => o.id === selectedStepId)?.label ?? 'This step');
+      : [
+          fixedScope
+            ? undefined
+            : filterOptions.assignments.find((o) => o.id === filters.assignmentId)?.label,
+          filterOptions.steps.find((o) => o.id === selectedStepId)?.label ?? 'This step',
+        ]
+          .filter(Boolean)
+          .join(' › ');
 
   const counts = summary?.counts;
   const counters: { status: GradingStatus; label: string; value: number | undefined }[] = [
@@ -243,7 +258,14 @@ export function GradingRunsView({
                     <button
                       type="button"
                       className={styles.button}
-                      onClick={() => set({ stepId: step.stepId, status: 'ERROR' })}
+                      onClick={() =>
+                        set({
+                          courseId: step.courseId,
+                          assignmentId: step.assignmentId,
+                          stepId: step.stepId,
+                          status: 'ERROR',
+                        })
+                      }
                     >
                       Show failed runs
                     </button>

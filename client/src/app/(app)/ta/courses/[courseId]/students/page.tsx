@@ -19,8 +19,8 @@ export default function TaCourseStudentsPage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
 
-  const [courseTitle, setCourseTitle] = useState<string>('Course Title');
-  const [sequenceSubtitle, setSequenceSubtitle] = useState<string>('Sequence 465');
+  const [courseTitle, setCourseTitle] = useState<string>('');
+  const [sequenceSubtitle, setSequenceSubtitle] = useState<string>('');
   const [students, setStudents] = useState<StudentMemberItem[]>([]);
   const [loading, setLoading] = useState(true);
 

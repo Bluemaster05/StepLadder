@@ -24,7 +24,10 @@ export class StepsGradingStorageService {
     }
   }
 
-  async saveFile(file: Express.Multer.File, stepId: number): Promise<string> {
+  async saveFile(
+    file: Pick<Express.Multer.File, 'path'>,
+    stepId: number,
+  ): Promise<string> {
     await this.createBasePathIfNotExists();
     const filePath = path.join(this.basePath, `${stepId}_${Date.now()}.zip`);
     if (await this.fileExists(stepId)) {

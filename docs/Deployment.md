@@ -115,6 +115,10 @@ update made, which loses anything submitted since, then run the `update.sh` comm
 
 ## Moving from an install without Docker
 
+This moves everything: accounts, courses, submissions and files. It replaces what's on the new
+server. If teachers only need their own courses and labs there, they can
+[export and import them](CourseTransfer.md) instead.
+
 Try this on a spare machine first.
 
 1. Do the first install on the new server (or the same one: only ports 80 and 443 have to be

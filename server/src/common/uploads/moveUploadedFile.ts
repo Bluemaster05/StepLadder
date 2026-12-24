@@ -11,7 +11,7 @@ function errorCode(err: unknown): string | undefined {
  * same disk (the usual case, as both live under the storage root), otherwise a copy.
  */
 export async function moveUploadedFile(
-  file: Express.Multer.File,
+  file: Pick<Express.Multer.File, 'path'>,
   destination: string,
 ): Promise<void> {
   try {

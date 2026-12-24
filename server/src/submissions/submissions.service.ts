@@ -48,6 +48,7 @@ import {
 } from './activityLogFiles';
 import { BYTES_PER_MB } from '../common/uploads/zip-upload.interceptor';
 import {
+  assertAnswerNotEmpty,
   assertFileFitsStep,
   isFileSubmissionType,
   originalSubmissionFileName,
@@ -108,7 +109,9 @@ export class SubmissionsService {
     if (
       assignment &&
       assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL &&
-      !isAdminOnly(userPayload)
+      !isAdminOnly(userPayload) &&
+      // Teachers and TAs test any step, whatever its order
+      !(await this.assignmentsService.isCourseStaff(assignment, userPayload))
     ) {
       const isUnlocked = await this.stepsService.isStepUnlocked(
         userPayload,
@@ -155,6 +158,7 @@ export class SubmissionsService {
     }
 
     assertFileFitsStep(step.submissionType.type, file);
+    assertAnswerNotEmpty(step.submissionType.type, createSubmissionDto.content);
 
     if (file) {
       // The upload was already cut off at the platform maximum; this is the step's own cap
@@ -172,7 +176,7 @@ export class SubmissionsService {
       !step.gradingFileName
     ) {
       throw new ConflictException(
-        `No grading file configured for step id ${step.id}`,
+        'This step has no grader yet. Contact your instructor.',
       );
     }
 
@@ -513,31 +517,13 @@ export class SubmissionsService {
   }
 
   /**
-   * Submissions the user may see the grading status of: their own, any in a
-   * course they teach, or any in a course they TA.
+   * Submissions the user may see the grading status of: the ones they may open, plus any
+   * for platform admins.
    */
   private statusVisibleSubmissionsQuery(user: JwtPayload) {
-    const qb = this.em
-      .createQueryBuilder(Submission, 's')
-      .join('s.solution', 'sol')
-      .join('sol.step', 'st')
-      .join('st.assignment', 'a')
-      .join('a.course', 'c');
-
-    if (hasRole(user, Role.PLATFORM_ADMIN)) {
-      return qb;
-    }
-    if (hasRole(user, Role.TEACHER)) {
-      return qb.where({ 'c.teacher': user.id });
-    }
-    return qb
-      .leftJoin('c.memberships', 'cm', {
-        user: user.id,
-        role: CourseMembershipRole.TEACHING_ASSISTANT,
-      })
-      .where({
-        $or: [{ 'sol.user': user.id }, { 'cm.id': { $ne: null } }],
-      });
+    return hasRole(user, Role.PLATFORM_ADMIN)
+      ? this.submissionsQuery()
+      : this.visibleSubmissionsQuery(user);
   }
 
   async getGradingStatus(
@@ -628,12 +614,7 @@ export class SubmissionsService {
    * their own, on assignments that are published.
    */
   private visibleSubmissionsQuery(user: JwtPayload) {
-    const qb = this.em
-      .createQueryBuilder(Submission, 's')
-      .join('s.solution', 'sol')
-      .join('sol.step', 'st')
-      .join('st.assignment', 'a')
-      .join('a.course', 'c');
+    const qb = this.submissionsQuery();
 
     if (hasRole(user, Role.TEACHER)) {
       return qb.where({ 'c.teacher': user.id });
@@ -644,6 +625,15 @@ export class SubmissionsService {
         { 'a.visableToStudents': true, 'sol.user': user.id },
       ],
     });
+  }
+
+  private submissionsQuery() {
+    return this.em
+      .createQueryBuilder(Submission, 's')
+      .join('s.solution', 'sol')
+      .join('sol.step', 'st')
+      .join('st.assignment', 'a')
+      .join('a.course', 'c');
   }
 
   async findOne(id: number, user: JwtPayload): Promise<Submission> {

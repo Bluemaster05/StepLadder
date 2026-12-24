@@ -19,8 +19,6 @@ export default function StudentCoursesRedirectPage() {
             router.replace(`/student/courses/${studentCourse.id}`);
             return;
           }
-          router.replace(`/student/courses/${res.data[0].id}`);
-          return;
         }
       } catch {}
       router.replace("/student/dashboard");

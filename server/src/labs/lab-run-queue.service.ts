@@ -36,6 +36,17 @@ export class LabRunQueueService implements OnModuleDestroy {
     return job.id;
   }
 
+  /**
+   * Whether the sandbox process is up to work the queue. When Redis can't say, this is true:
+   * queueing a run then fails with its own message.
+   */
+  hasWorker(): Promise<boolean> {
+    return this.queue.getWorkers().then(
+      (workers) => workers.length > 0,
+      () => true,
+    );
+  }
+
   async onModuleDestroy() {
     await this.queue.close();
   }

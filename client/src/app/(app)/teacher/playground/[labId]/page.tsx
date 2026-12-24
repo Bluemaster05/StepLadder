@@ -150,7 +150,9 @@ export default function TeacherLabPage() {
       loading={lab.loading && !agent.gone}
       loadError={
         agent.gone
-          ? 'This lab was deleted. Unsaved changes cannot be saved.'
+          ? lab.lab
+            ? 'This lab was deleted. Unsaved changes cannot be saved.'
+            : 'Lab not found.'
           : lab.loadError
       }
       tab={tab}
@@ -253,6 +255,7 @@ export default function TeacherLabPage() {
         lab.lab && (
           <LabRunnerView
             runError={lab.runError}
+            sandboxRunning={lab.lab?.sandboxRunning ?? true}
             samplesPanel={
               <LabSamplesPanel
                 samples={samples}

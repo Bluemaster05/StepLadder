@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { DashboardCalendar } from '../dashboard/DashboardCalendar';
 import { DashboardLadder, type LadderEntry } from '../dashboard/DashboardLadder';
-import { DAY_MS, formatTime, startOfDay } from '../dashboard/types';
+import { DAY_MS, formatTime, shortDate, startOfDay } from '../dashboard/types';
 import type { BaseAssignmentItem, StudentAssignmentItem } from './types';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
@@ -49,7 +49,7 @@ export function formatDueCell(
   return {
     dateLabel: isToday
       ? 'Today'
-      : due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      : shortDate(due),
     timeLabel: formatTime(due),
     isToday,
   };
@@ -104,17 +104,19 @@ function plural(count: number, noun: string): string {
 
 export interface StudentCourseProgressPanelProps {
   assignments: StudentAssignmentItem[];
+  /** The assignment the page suggests working on, if any */
+  next: StudentAssignmentItem | null;
   assignmentHref: (assignmentId: number) => string;
 }
 
 export function StudentCourseProgressPanel({
   assignments,
+  next,
   assignmentHref,
 }: StudentCourseProgressPanelProps) {
   const completed = assignments.filter((assignment) => assignment.progressPercent === 100).length;
   const remaining = assignments.length - completed;
   const percent = assignments.length > 0 ? Math.round((completed / assignments.length) * 100) : 0;
-  const next = assignments.find((assignment) => assignment.progressPercent < 100 && !assignment.isUpcoming);
 
   return (
     <section className={panelStyles.railCard} aria-label="Course progress">

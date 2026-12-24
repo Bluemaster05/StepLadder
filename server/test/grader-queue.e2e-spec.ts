@@ -18,6 +18,7 @@ import { CourseMembershipRole } from '../src/courses/enums/course-membership-rol
 import { GradingTypeEnum } from '../src/grading-type/enums/gradingType.enum';
 import { GradingRun } from '../src/grading-runs/entities/grading-run.entity';
 import { GradingRunTriggerEnum } from '../src/grading-runs/enums/gradingRunTrigger.enum';
+import { CourseMembership } from '../src/courses/entities/course-membership.entity';
 import { Step } from '../src/steps/entities/step.entity';
 import { SubmissionTypeEnum } from '../src/submission-type/enums/SubmissionType.enum';
 import { Solution } from '../src/submissions/entities/solution.entity';
@@ -30,6 +31,7 @@ interface Row {
   stepId: number;
   studentId: number;
   studentName: string;
+  isStaffSubmission: boolean;
   attemptCount: number;
   latest: { id: number; grade: number | null; status: string };
 }
@@ -169,6 +171,28 @@ describe('Paged staff lists (e2e)', () => {
       expect(ada?.attemptCount).toBe(2);
       expect(ada?.latest.grade).toBeNull();
       expect(JSON.stringify(items)).not.toContain('by Ada');
+    });
+
+    it('marks work a teacher or TA handed in to try a step', async () => {
+      const em = ctx.orm.em.fork();
+      const { user } = await em.findOneOrFail(CourseMembership, {
+        course: course.id,
+        role: CourseMembershipRole.TEACHING_ASSISTANT,
+      });
+      const tryout = await seedSolution(
+        em,
+        em.getReference(User, user.id),
+        em.getReference(Step, steps[1].id),
+      );
+      const submission = await seedSubmission(em, tryout);
+      try {
+        const { items } = await page(teacher);
+        expect(
+          items.filter((row) => row.isStaffSubmission).map((r) => r.studentId),
+        ).toEqual([user.id]);
+      } finally {
+        await em.remove([submission, tryout]).flush();
+      }
     });
 
     it.each(['recent', 'assignment', 'step'])(

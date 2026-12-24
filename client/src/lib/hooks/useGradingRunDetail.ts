@@ -9,6 +9,7 @@ import {
   type GradingRunDetailDto,
 } from '@/lib/api/grading-runs.api';
 import { isRunActive, type GradingRunsRole } from '@/app/components/grading-runs/types';
+import { useCanOpenCourse } from './useCanOpenCourse';
 
 const ACTIVE_POLL_MS = 2000;
 
@@ -44,7 +45,8 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
           setState((prev) => ({
             runId,
             run: prev?.runId === runId ? prev.run : null,
-            error: res.error.message,
+            // The API's own message for a bad id is about its format
+            error: res.error.code === '400' ? 'Grading run not found.' : res.error.message,
           }));
         }
       } catch {
@@ -68,8 +70,10 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
     };
   }, [runId]);
 
-  const current = state?.runId === runId ? state : null;
+  // Object.is, since a bad id in the URL is NaN
+  const current = state && Object.is(state.runId, runId) ? state : null;
   const run = current?.run ?? null;
+  const canOpenCourse = useCanOpenCourse(run?.courseId ?? null);
 
   const onRerun = useCallback(async () => {
     if (!run) return;
@@ -99,17 +103,21 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
     submissionFileUrl: run?.submissionFileAvailable ? gradingRunFileUrl(run.id, 'submission') : null,
     graderFileUrl: run?.graderFileAvailable ? gradingRunFileUrl(run.id, 'grader') : null,
     activityFileUrl: run?.activityFileAvailable ? gradingRunFileUrl(run.id, 'activity') : null,
-    gradingPageHref: run
+    gradingPageHref: run && canOpenCourse
       ? `/${role}/courses/${run.courseId}/assignments/${run.assignmentId}/grading/${run.stepId}`
       : null,
     submissionHref: run ? `/${role}/submissions/${run.submissionId}` : null,
     backLinks: run
       ? [
           { href: `/${role}/submissions/${run.submissionId}`, label: `Submission #${run.submissionId}` },
-          {
-            href: `/${role}/courses/${run.courseId}/assignments/${run.assignmentId}/grading-runs`,
-            label: `${run.assignmentTitle} runs`,
-          },
+          ...(canOpenCourse
+            ? [
+                {
+                  href: `/${role}/courses/${run.courseId}/assignments/${run.assignmentId}/grading-runs`,
+                  label: `${run.assignmentTitle} runs`,
+                },
+              ]
+            : []),
           { href: `/${role}/grading-runs`, label: 'All grading runs' },
         ]
       : [{ href: `/${role}/grading-runs`, label: 'All grading runs' }],

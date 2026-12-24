@@ -6,7 +6,7 @@ import { getCourses, getCourseById } from '@/lib/api/courses.api';
 import { getAssignments, getAssignmentById } from '@/lib/api/assignments.api';
 import { getSteps } from '@/lib/api/steps.api';
 import { rerunLatest } from '@/lib/api/grading-runs.api';
-import { toShellCourse } from '@/app/components/app-shell/types';
+import { courseOptionLabel, toShellCourse } from '@/app/components/app-shell/types';
 import {
   filtersFromSearchParams,
   filtersToSearchParams,
@@ -36,6 +36,8 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
   const searchParams = useSearchParams();
   const fixedCourseId = fixed.courseId;
   const fixedAssignmentId = fixed.assignmentId;
+  // What the last bulk re-run did; about one step, so changing the filters clears it
+  const [rerunMessage, setRerunMessage] = useState<string | null>(null);
 
   const filters = useMemo(
     () =>
@@ -48,6 +50,7 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
 
   const onFiltersChange = useCallback(
     (next: GradingRunsFilters) => {
+      setRerunMessage(null);
       const query = filtersToSearchParams(next, {
         courseId: fixedCourseId,
         assignmentId: fixedAssignmentId,
@@ -70,12 +73,8 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
     getCourses()
       .then((res) => {
         if (cancelled || !res.success) return;
-        setCourses(
-          res.data
-            .map(toShellCourse)
-            .filter((c) => c.role === courseRole)
-            .map((c) => ({ id: c.id, label: c.title }))
-        );
+        const own = res.data.map(toShellCourse).filter((c) => c.role === courseRole);
+        setCourses(own.map((c) => ({ id: c.id, label: courseOptionLabel(c, own) })));
       })
       .catch(() => undefined);
     return () => {
@@ -148,7 +147,6 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
 
   // --- Bulk re-run ---
   const [rerunningStepId, setRerunningStepId] = useState<number | null>(null);
-  const [rerunMessage, setRerunMessage] = useState<string | null>(null);
   const { refresh } = data;
 
   const onRerunLatest = useCallback(

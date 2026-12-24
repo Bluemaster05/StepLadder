@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SolutionResponseDto } from './solution-response.dto';
 import { GradingStatusEnum } from '../enums/gradingStatus.enum';
 import { User } from '../../users/entities/user.entity';
+import { wrap, type EntityDTO } from '@mikro-orm/postgresql';
+import type { Submission } from '../entities/submission.entity';
 
 export class GradedByUserSummaryDto {
   @ApiProperty({
@@ -36,6 +38,19 @@ export function gradedBySummary({
   lastName,
 }: User): GradedByUserSummaryDto {
   return { id, email, firstName, lastName };
+}
+
+/** A submission as sent to the student and staff: its grader's name, not their whole account. */
+export function withGraderSummary(submission: Submission): Omit<
+  EntityDTO<Submission>,
+  'gradedBy'
+> & {
+  gradedBy: GradedByUserSummaryDto | null;
+} {
+  return {
+    ...wrap(submission).toObject(),
+    gradedBy: submission.gradedBy ? gradedBySummary(submission.gradedBy) : null,
+  };
 }
 
 export class SubmissionResponseDto {

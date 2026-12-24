@@ -125,7 +125,7 @@ export function LabShellPanel(props: LabShellPanelProps) {
             {sessionEndMessage(session)}
           </p>
         )}
-        {props.error && (
+        {props.error && props.error !== session?.error && (
           <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
             {props.error}
           </div>

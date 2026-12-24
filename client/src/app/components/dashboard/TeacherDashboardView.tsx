@@ -22,7 +22,7 @@ import { useShownCourses } from "./useShownCourses";
 import styles from "./DashboardPanels.module.css";
 
 const LADDER_LIMIT = 4;
-const COURSES_HREF = "/teacher/courses";
+const ASSIGNMENTS_HREF = "/teacher/assignments";
 const GRADE_CONFIGS_HREF = "/teacher/grader-configs";
 const GRADING_RUNS_HREF = "/teacher/grading-runs";
 const STUDENTS_HREF = "/teacher/students";
@@ -190,7 +190,7 @@ export function TeacherDashboardView({
             </p>
           </Link>
 
-          <Link href={graderHref ?? COURSES_HREF} className={styles.statCard}>
+          <Link href={graderHref ?? ASSIGNMENTS_HREF} className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Requires grading</span>
               <span className={styles.statCardArrow}>
@@ -268,9 +268,11 @@ export function TeacherDashboardView({
         <section aria-label="Upcoming assignments">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>Upcoming assignments</h2>
-            <Link href={COURSES_HREF} className={styles.textLink}>
-              View all {upcoming.length} →
-            </Link>
+            {upcoming.length > 0 && (
+              <Link href={ASSIGNMENTS_HREF} className={styles.textLink}>
+                View all {upcoming.length} →
+              </Link>
+            )}
           </div>
           {upcoming.length === 0 ? (
             <p className={styles.emptyCard}>

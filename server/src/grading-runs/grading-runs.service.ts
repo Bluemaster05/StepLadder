@@ -260,6 +260,7 @@ export class GradingRunsService {
       clauses.push(sql);
       params.push(value);
     };
+    if (scope.mine) add('c."teacher_id" = ?', user.id);
     if (scope.courseId) add('c."id" = ?', scope.courseId);
     if (scope.assignmentId) add('a."id" = ?', scope.assignmentId);
     if (scope.stepId) add('st."id" = ?', scope.stepId);
@@ -288,7 +289,8 @@ export class GradingRunsService {
       params.push(...values);
     };
 
-    const isScoped = scope.courseId || scope.assignmentId || scope.stepId;
+    const isScoped =
+      scope.mine || scope.courseId || scope.assignmentId || scope.stepId;
     if (isScoped || !hasRole(user, Role.PLATFORM_ADMIN)) {
       const steps = this.stepsWhere(user, scope);
       const ids = `(select st."id" ${STEP_JOINS} where ${steps.sql})`;

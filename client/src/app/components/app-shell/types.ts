@@ -88,6 +88,12 @@ export function toShellCourse(c: CourseResponseDto): ShellCourse {
   };
 }
 
+/** A course's title for a list of options, with its term when another course has the same title. */
+export function courseOptionLabel(course: ShellCourse, courses: ShellCourse[]): string {
+  const isRepeated = courses.some((c) => c.id !== course.id && c.title === course.title);
+  return isRepeated && course.term ? `${course.title} (${course.term})` : course.title;
+}
+
 /** The most recent term among the courses a user teaches, or an empty string. */
 export function latestTeachingTerm(courses: ShellCourse[]): string {
   return courses

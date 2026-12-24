@@ -13,6 +13,7 @@ export default function AppLayout({
   const pathname = usePathname();
   const {
     user,
+    isWrongSection,
     verifyEmailBanner,
     userCourses,
     hasArchivedCourses,
@@ -38,7 +39,7 @@ export default function AppLayout({
       banner={verifyEmailBanner && <VerifyEmailBanner {...verifyEmailBanner} />}
       appVersion={process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"}
     >
-      {children}
+      {isWrongSection ? null : children}
       {editingProfile && (
         <EditProfileModalContainer
           user={user}

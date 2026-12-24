@@ -193,7 +193,7 @@ export function TeacherCourseView({
                     href={href(assignment.id)}
                     className={`${panelStyles.row} ${styles.teacherRow}`}
                   >
-                    <span className={`${styles.assignmentMain} ${styles.studentMain}`}>
+                    <span className={styles.assignmentMain}>
                       <span className={styles.assignmentIndex}>{index + 1}</span>
                       <span className={styles.assignmentTitle}>{assignment.title}</span>
                     </span>

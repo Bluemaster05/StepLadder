@@ -27,6 +27,7 @@ import { User } from '../users/entities/user.entity';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GradingType } from '../grading-type/entities/grading-type.entity';
 import { Role } from '../users/enums/role.enum';
+import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
@@ -81,6 +82,7 @@ describe('SubmissionsService', () => {
   let queueAddBulk: ReturnType<typeof vi.fn>;
   let stepsFindOne: ReturnType<typeof vi.fn>;
   let isStepUnlocked: ReturnType<typeof vi.fn>;
+  let isCourseStaff: ReturnType<typeof vi.fn>;
   let assignmentsFindOne: ReturnType<typeof vi.fn>;
   let findSolution: ReturnType<typeof vi.fn>;
   let createSolution: ReturnType<typeof vi.fn>;
@@ -141,6 +143,7 @@ describe('SubmissionsService', () => {
     );
     stepsFindOne = vi.fn().mockResolvedValue(makeStep());
     isStepUnlocked = vi.fn().mockResolvedValue(true);
+    isCourseStaff = vi.fn().mockResolvedValue(false);
     assignmentsFindOne = vi.fn().mockResolvedValue(makeAssignment());
     findSolution = vi.fn().mockResolvedValue(null);
     createSolution = vi.fn(() => Promise.resolve(makeSolution()));
@@ -168,7 +171,10 @@ describe('SubmissionsService', () => {
           addBulk: queueAddBulk,
         }),
       }),
-      stub<AssignmentsService>({ findOne: assignmentsFindOne }),
+      stub<AssignmentsService>({
+        findOne: assignmentsFindOne,
+        isCourseStaff,
+      }),
       stub<StepCompletionService>({ evaluateStepCompletion }),
       stub<NotificationsService>({ notifyGradePosted }),
     );
@@ -285,6 +291,26 @@ describe('SubmissionsService', () => {
         expect.objectContaining({ id: 3 }),
         expect.objectContaining({ id: 2 }),
       );
+    });
+
+    it("lets the course's staff test a step before the earlier ones are done", async () => {
+      assignmentsFindOne.mockResolvedValue(
+        makeAssignment(StepProgressionModeEnum.SEQUENTIAL),
+      );
+      isCourseStaff.mockResolvedValue(true);
+      stepsFindOne.mockResolvedValue(makeStep({ submissionType: textType }));
+
+      await service.create({ step_id: 3, content: 'x' }, student);
+
+      expect(isStepUnlocked).not.toHaveBeenCalled();
+    });
+
+    it('refuses an empty written answer', async () => {
+      stepsFindOne.mockResolvedValue(makeStep({ submissionType: textType }));
+      await expect(
+        service.create({ step_id: 3, content: '  ' }, student),
+      ).rejects.toThrow('Write an answer before submitting.');
+      expect(createSolution).not.toHaveBeenCalled();
     });
 
     it('lets platform admins skip the sequential lock and the attempt limit', async () => {
@@ -414,7 +440,9 @@ describe('SubmissionsService', () => {
       );
       await expect(
         service.create({ step_id: 3, content: 'x' }, student),
-      ).rejects.toThrow('No grading file configured for step id 3');
+      ).rejects.toThrow(
+        'This step has no grader yet. Contact your instructor.',
+      );
       expect(createSolution).not.toHaveBeenCalled();
     });
   });
@@ -805,12 +833,14 @@ describe('SubmissionsService', () => {
       );
     });
 
-    it('scopes students to their own work or courses they TA', async () => {
+    it('scopes students to their own published work or courses they TA', async () => {
       qb.getSingleResult.mockResolvedValue(new Submission());
       await service.getGradingStatus(5, student);
-      expect(qb.leftJoin).toHaveBeenCalled();
       expect(qb.where).toHaveBeenCalledWith({
-        $or: [{ 'sol.user': student.id }, { 'cm.id': { $ne: null } }],
+        $or: [
+          { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
+          { 'a.visableToStudents': true, 'sol.user': student.id },
+        ],
       });
     });
 

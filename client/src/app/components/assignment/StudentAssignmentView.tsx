@@ -13,6 +13,7 @@ import {
   calculateTotalPoints,
   getStudentStepStatus,
   isStepLocked,
+  nextStepToDo,
   stepTypeLabel,
   type BaseAssignmentViewProps,
   type StepDisplayItem,
@@ -47,9 +48,7 @@ export function StudentAssignmentView({
   const { label, title } = assignmentCourseLabels(assignment);
   const submittedCount = steps.filter((step) => step.isComplete || step.attemptsMade > 0).length;
   const handleSelectNextStep = (step: StepDisplayItem) => {
-    if (!isStepLocked(assignment, step, false, steps) && !expandedStepIds.has(step.id)) {
-      onToggleStep(step);
-    }
+    if (!expandedStepIds.has(step.id)) onToggleStep(step);
   };
 
   return (
@@ -112,6 +111,9 @@ export function StudentAssignmentView({
                     onCompleteStep={onCompleteStep}
                     isCompleting={completingStepId === step.id}
                     hasNextStep={idx < steps.length - 1}
+                    isNextStepOpen={
+                      idx < steps.length - 1 && !isStepLocked(assignment, steps[idx + 1], false, steps)
+                    }
                   />
                 </StepCard>
               );
@@ -121,7 +123,11 @@ export function StudentAssignmentView({
       </div>
 
       <aside className={styles.rail}>
-        <StudentProgressPanel steps={steps} onSelectStep={handleSelectNextStep} />
+        <StudentProgressPanel
+          steps={steps}
+          next={nextStepToDo(assignment, steps)}
+          onSelectStep={handleSelectNextStep}
+        />
         <StudentDetailsPanel
           assignment={assignment}
           today={today}

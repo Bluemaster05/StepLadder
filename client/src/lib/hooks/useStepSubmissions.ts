@@ -11,6 +11,7 @@ import {
   type StepFeedback,
   type StepSubmissionState,
 } from '@/app/components/assignment/types';
+import { isRichTextEmpty } from '@/app/components/content-editor';
 import { isAutogradeActive } from '@/app/components/grading-status/types';
 import { useGradingStatusPolling } from './useGradingStatusPolling';
 
@@ -25,8 +26,7 @@ export function useStepSubmissions(
   assignmentId: number,
   assignment: AssignmentResponseDto | null,
   steps: StepDisplayItem[],
-  setSteps: Dispatch<SetStateAction<StepDisplayItem[]>>,
-  reload: () => Promise<void>
+  setSteps: Dispatch<SetStateAction<StepDisplayItem[]>>
 ): StepSubmissionState {
   // Per-step file selection for testing/submitting
   const [codeFiles, setCodeFiles] = useState<Record<number, File | null>>({});
@@ -114,9 +114,9 @@ export function useStepSubmissions(
     });
   };
 
-  const handleSubmitRichText = async (step: StepDisplayItem) => {
+  const handleSubmitRichText = async (step: StepDisplayItem): Promise<boolean> => {
     const jsonContent = richTextSubmissions[step.id];
-    if (!jsonContent || !jsonContent.content || jsonContent.content.length === 0) {
+    if (!jsonContent || isRichTextEmpty(jsonContent)) {
       setFeedbacks((prev) => ({
         ...prev,
         [step.id]: {
@@ -124,7 +124,7 @@ export function useStepSubmissions(
           message: 'Enter a response before submitting.',
         },
       }));
-      return;
+      return false;
     }
 
     const isCheckoff = step.gradingType?.type === 'CHECKOFF';
@@ -152,7 +152,8 @@ export function useStepSubmissions(
               : 'Submission received.',
           },
         }));
-        await reload();
+        await refreshProgress();
+        return true;
       } else {
         setFeedbacks((prev) => ({
           ...prev,
@@ -175,9 +176,10 @@ export function useStepSubmissions(
     } finally {
       setSubmittingStepId(null);
     }
+    return false;
   };
 
-  const handleSubmitPlainText = async (step: StepDisplayItem) => {
+  const handleSubmitPlainText = async (step: StepDisplayItem): Promise<boolean> => {
     const text = plainTextSubmissions[step.id]?.trim();
     if (!text) {
       setFeedbacks((prev) => ({
@@ -187,7 +189,7 @@ export function useStepSubmissions(
           message: 'Enter a response before submitting.',
         },
       }));
-      return;
+      return false;
     }
 
     const isCheckoff = step.gradingType?.type === 'CHECKOFF';
@@ -215,7 +217,8 @@ export function useStepSubmissions(
               : 'Submission received.',
           },
         }));
-        await reload();
+        await refreshProgress();
+        return true;
       } else {
         setFeedbacks((prev) => ({
           ...prev,
@@ -238,9 +241,10 @@ export function useStepSubmissions(
     } finally {
       setSubmittingStepId(null);
     }
+    return false;
   };
 
-  const handleSubmitStep = async (step: StepDisplayItem) => {
+  const handleSubmitStep = async (step: StepDisplayItem): Promise<boolean> => {
     const file = codeFiles[step.id];
     if (!file) {
       setFeedbacks((prev) => ({
@@ -250,7 +254,7 @@ export function useStepSubmissions(
           message: 'Please select a file first.',
         },
       }));
-      return;
+      return false;
     }
 
     const isCheckoff = step.gradingType?.type === 'CHECKOFF';
@@ -282,8 +286,11 @@ export function useStepSubmissions(
           },
         }));
 
+        // The next attempt starts without this one's file
+        setCodeFiles((prev) => ({ ...prev, [step.id]: null }));
         // Refresh progress so the new attempt (and its grading status) shows up
         await refreshProgress();
+        return true;
       } else {
         setFeedbacks((prev) => ({
           ...prev,
@@ -305,6 +312,7 @@ export function useStepSubmissions(
     } finally {
       setSubmittingStepId(null);
     }
+    return false;
   };
 
   return {

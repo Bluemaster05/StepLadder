@@ -19,8 +19,6 @@ export default function TaCoursesRedirectPage() {
             router.replace(`/ta/courses/${taCourse.id}`);
             return;
           }
-          router.replace(`/ta/courses/${res.data[0].id}`);
-          return;
         }
       } catch {}
       router.replace("/student/dashboard");

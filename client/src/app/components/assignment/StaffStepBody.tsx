@@ -1,6 +1,7 @@
 'use client';
 
 import { GradingNotes } from '@/app/components/grading-notes';
+import { isFileSubmissionType } from '@/lib/submissionFiles';
 import { AssignmentResources } from './AssignmentResources';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
@@ -23,7 +24,9 @@ export interface StaffStepBodyProps {
 
 /** The read-only view of a step for teachers and TAs, with their test submission tucked away. */
 export function StaffStepBody({ step, submission, attachments }: StaffStepBodyProps) {
-  const showTestArea = getStepSubmissionTypeName(step) !== 'None';
+  // An ungraded step takes no submissions, so there is nothing to test
+  const showTestArea =
+    getStepSubmissionTypeName(step) !== 'None' && step.gradingType?.type !== 'NONE';
 
   return (
     <>
@@ -41,7 +44,7 @@ export function StaffStepBody({ step, submission, attachments }: StaffStepBodyPr
         <div className={styles.detailBox}>
           <p className={styles.detailLabel}>Submission</p>
           <p className={styles.detailValue}>{stepTypeLabel(step)}</p>
-          {step.maxUploadMb != null && (
+          {isFileSubmissionType(getStepSubmissionTypeName(step)) && step.maxUploadMb != null && (
             <p className={styles.detailSub}>Maximum file size: {step.maxUploadMb} MB</p>
           )}
         </div>

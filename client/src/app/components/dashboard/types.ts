@@ -26,11 +26,21 @@ export function formatTime(date: Date): string {
   return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
+/** "Dec 3", with the year when it isn't this one. */
+export function shortDate(date: Date): string {
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+  });
+}
+
 export function relativeDay(date: Date, today: Date): string {
   const days = Math.round((startOfDay(today) - startOfDay(date)) / DAY_MS);
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return shortDate(date);
 }
 
 /** "Sequence 465" when the course has one, otherwise its term. */
@@ -59,6 +69,8 @@ export interface StudentCourse {
   /** The term, when the label is the sequence number */
   term: string;
   role: DashboardRole;
+  /** Submissions waiting for a grade, in courses the user is a TA in */
+  needsGrading: number;
 }
 
 export interface StudentAssignment {
@@ -89,12 +101,13 @@ function toDashboardRole(course: CourseResponseDto): DashboardRole {
   return "student";
 }
 
-export function toStudentCourse(course: CourseResponseDto): StudentCourse {
+export function toStudentCourse(course: CourseResponseDto, needsGrading = 0): StudentCourse {
   return {
     id: course.id,
     title: course.title,
     ...courseLabels(course),
     role: toDashboardRole(course),
+    needsGrading,
   };
 }
 

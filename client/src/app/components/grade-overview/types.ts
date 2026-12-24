@@ -46,6 +46,8 @@ export interface StudentOverviewItem {
   totalSteps: number;
   progressPercent: number;
   isComplete: boolean;
+  /** Whether they have completed or attempted any step */
+  isStarted: boolean;
   pointsEarned: number;
   totalPoints: number;
   steps?: StudentStepProgressItem[];
@@ -54,6 +56,11 @@ export interface StudentOverviewItem {
 
 export function studentProgressStatus(student: StudentOverviewItem): StepProgressStatus {
   if (student.isComplete) return 'Completed';
-  return student.completedSteps > 0 || student.pointsEarned > 0 ? 'In progress' : 'Not started';
+  return student.isStarted ? 'In progress' : 'Not started';
+}
+
+export function stepProgressStatus(step: { isComplete: boolean; attempts: number }): StepProgressStatus {
+  if (step.isComplete) return 'Completed';
+  return step.attempts > 0 ? 'In progress' : 'Not started';
 }
 

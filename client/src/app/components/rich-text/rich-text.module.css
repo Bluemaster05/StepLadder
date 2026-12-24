@@ -9,6 +9,7 @@
   border: 1px solid var(--color-header-line);
   background-color: var(--color-surface);
   border-radius: 8px;
+  overflow: hidden; /* keeps the toolbar's square corners inside the rounded border */
   width: 100%;
   transition: border-color 0.15s ease;
 }
@@ -119,11 +120,21 @@
   line-height: 1.6;
 }
 
+/* TipTap's wrapper passes the editor's minimum height on to the text area */
+.editorProse > div {
+  min-height: inherit;
+}
+
 /* TipTap ProseMirror specific typography rules */
 .editorProse :global(.ProseMirror) {
   padding: 14px 16px;
-  outline: none;
   min-height: inherit;
+}
+
+/* The container's border shows focus. The extra class outranks the pages' and modals'
+   ":focus-visible" outline, which would draw a line across the editor */
+.editorContainer .editorProse :global(.ProseMirror) {
+  outline: none;
 }
 
 .editorProse :global(.ProseMirror p.is-editor-empty:first-child::before) {
@@ -260,14 +271,14 @@
   margin-bottom: 0.75rem;
 }
 
-.editorProse :global(li[data-type="taskItem"]) {
+.editorProse :global(ul[data-type="taskList"] > li) {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   margin-bottom: 0.4rem;
 }
 
-.editorProse :global(li[data-type="taskItem"] > label) {
+.editorProse :global(ul[data-type="taskList"] > li > label) {
   flex: 0 0 auto;
   user-select: none;
   cursor: pointer;
@@ -276,14 +287,14 @@
   margin-top: 3px;
 }
 
-.editorProse :global(li[data-type="taskItem"] > label input[type="checkbox"]) {
+.editorProse :global(ul[data-type="taskList"] > li > label input[type="checkbox"]) {
   cursor: pointer;
   accent-color: var(--color-accent);
   width: 15px;
   height: 15px;
 }
 
-.editorProse :global(li[data-type="taskItem"] > div) {
+.editorProse :global(ul[data-type="taskList"] > li > div) {
   flex: 1 1 auto;
 }
 

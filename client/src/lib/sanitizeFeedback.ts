@@ -30,8 +30,12 @@ export function sanitizeInlineFeedback(feedback: string): string | null {
 /** Feedback as a single line of plain text, for previews. Browser only. */
 export function feedbackToPlainText(feedback: string): string {
   const clean = sanitizeInlineFeedback(feedback);
+  // Blocks and line breaks end a line, so keep the words on either side apart
+  const spaced = clean?.replace(/<\/(?:p|div|li|h[1-6]|tr|t[dh]|pre|blockquote)>|<br\s*\/?>/gi, '$& ');
   const text =
-    clean === null ? feedback : new DOMParser().parseFromString(clean, 'text/html').body.textContent ?? '';
+    spaced === undefined
+      ? feedback
+      : new DOMParser().parseFromString(spaced, 'text/html').body.textContent ?? '';
   return text.replace(/\s+/g, ' ').trim();
 }
 

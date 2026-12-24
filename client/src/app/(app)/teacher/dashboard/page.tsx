@@ -101,8 +101,10 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
         .slice(0, TEACHER_UPCOMING_LIMIT)
         .map(({ assignment }) => attempt(() => getAssignmentStudentBreakdown(assignment.id)))
     ),
-    attempt(() => listGradingRunGroups({ by: "assignment", limit: GRADING_RUN_ROWS })),
-    attempt(() => getGradingRunsSummary({ from: new Date(now.getTime() - 7 * DAY_MS).toISOString() })),
+    attempt(() => listGradingRunGroups({ by: "assignment", limit: GRADING_RUN_ROWS, mine: true })),
+    attempt(() =>
+      getGradingRunsSummary({ from: new Date(now.getTime() - 7 * DAY_MS).toISOString(), mine: true })
+    ),
     attempt(listGraderConfigs),
   ]);
 

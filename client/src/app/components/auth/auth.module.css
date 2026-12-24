@@ -46,6 +46,10 @@
   letter-spacing: -0.01em;
   color: var(--text);
   margin: 0;
+  /* The page's lines pass behind the title instead of through it (they cross it on phones) */
+  width: fit-content;
+  background: var(--bg);
+  box-shadow: 0 0 0 8px var(--bg);
 }
 
 .card {

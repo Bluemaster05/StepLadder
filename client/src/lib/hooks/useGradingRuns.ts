@@ -76,20 +76,30 @@ export function useGradingRuns(filters: GradingRunsFilters) {
         ]);
         if (cancelled) return;
 
+        // More rows than one request can bring back: refresh the newest and keep the rest
         const keepExtraPages = !isFirstLoad && shownRowsRef.current > MAX_REFRESH_ROWS;
-        if (list.success && !keepExtraPages) {
-          shownRowsRef.current = list.data.items.length;
-        }
-        setData((prev) => ({
-          key: filtersKey,
-          health: health.success ? health.data : (prev?.health ?? null),
-          summary: summary.success ? summary.data : (prev?.summary ?? null),
-          runs: list.success && !keepExtraPages ? list.data.items : (prev?.runs ?? []),
-          nextCursor:
-            list.success && !keepExtraPages ? list.data.nextCursor : (prev?.nextCursor ?? null),
-          error: [health, summary, list].find((r) => !r.success)?.error?.message ?? null,
-          lastUpdatedAt: Date.now(),
-        }));
+        setData((prev) => {
+          let runs = prev?.runs ?? [];
+          let nextCursor = prev?.nextCursor ?? null;
+          if (list.success && keepExtraPages) {
+            const fresh = new Set(list.data.items.map((run) => run.id));
+            const oldest = Math.min(...fresh);
+            runs = [...list.data.items, ...runs.filter((run) => run.id < oldest)];
+          } else if (list.success) {
+            runs = list.data.items;
+            nextCursor = list.data.nextCursor;
+          }
+          shownRowsRef.current = runs.length;
+          return {
+            key: filtersKey,
+            health: health.success ? health.data : (prev?.health ?? null),
+            summary: summary.success ? summary.data : (prev?.summary ?? null),
+            runs,
+            nextCursor,
+            error: [health, summary, list].find((r) => !r.success)?.error?.message ?? null,
+            lastUpdatedAt: Date.now(),
+          };
+        });
       } catch {
         // "Failed to fetch": the API is restarting or unreachable
         if (!cancelled) {

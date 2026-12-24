@@ -189,7 +189,14 @@ export class AssignmentsService {
       instructions_format,
       ...rest
     } = updateAssignmentDto;
-    if (course_id !== undefined) {
+    if (course_id !== undefined && course_id !== assignment.course.id) {
+      // Moving an assignment takes its students' work along, so only a teacher who owns
+      // both courses may do it. findOne would accept any course a TA is a member of
+      if (!hasRole(currentUser, Role.TEACHER)) {
+        throw new ForbiddenException(
+          'Only the course teacher can move an assignment',
+        );
+      }
       const courseDto = await this.coursesService.findOne(
         course_id,
         currentUser,
@@ -344,6 +351,7 @@ export class AssignmentsService {
       );
 
       let completedSteps = 0;
+      let isStarted = false;
       let firstIncompleteStep: Step | null = null;
       let hasStepAwaitingCheckoff = false;
       let awaitingCheckoffStepId: number | null = null;
@@ -362,6 +370,7 @@ export class AssignmentsService {
         } else if (!firstIncompleteStep) {
           firstIncompleteStep = step;
         }
+        if (isComplete || (solution && solution.attempts > 0)) isStarted = true;
 
         const subs = solution ? solution.submissions.getItems() : [];
         const gradedSubs = subs.filter(
@@ -407,6 +416,7 @@ export class AssignmentsService {
         totalSteps,
         progressPercent,
         isComplete,
+        isStarted,
         currentStepOrder: isComplete
           ? null
           : (firstIncompleteStep?.order ?? null),

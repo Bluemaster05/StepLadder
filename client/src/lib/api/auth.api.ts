@@ -14,7 +14,7 @@ export async function login(email: string, password: string): Promise<ApiRespons
       success: false,
       data: null,
       error: {
-        message: error.error ?? 'Login failed',
+        message: getApiErrorMessage(error, 'Login failed'),
         code: error.statusCode.toString()
       },
     };
@@ -33,7 +33,7 @@ export async function logout(): Promise<ApiResponse<void>> {
       success: false,
       data: null,
       error: {
-        message: error.error ?? 'Logout failed',
+        message: getApiErrorMessage(error, 'Logout failed'),
         code: error.statusCode.toString()
       },
     };
@@ -52,7 +52,7 @@ export async function getProfile(): Promise<ApiResponse<UserResponse | null>> {
       success: false,
       data: null,
       error: {
-        message: error?.error ?? 'Failed to fetch profile',
+        message: getApiErrorMessage(error, 'Failed to fetch profile'),
         code: error?.statusCode.toString() ?? '0'
       },
     };
@@ -91,7 +91,7 @@ export async function register(
       success: false,
       data: null,
       error: {
-        message: error.error ?? 'Registration failed',
+        message: getApiErrorMessage(error, 'Registration failed'),
         code: error.statusCode.toString()
       },
     };
@@ -110,7 +110,7 @@ export async function refreshToken(): Promise<ApiResponse<void>> {
       success: false,
       data: null,
       error: {
-        message: error.error ?? 'Token refresh failed',
+        message: getApiErrorMessage(error, 'Token refresh failed'),
         code: error.statusCode.toString(),
       },
     };

@@ -57,7 +57,7 @@ export function AttemptDetails({ attempt, step }: AttemptDetailsProps) {
           <div className={styles.fact}>
             <p className={styles.factLabel}>Grade</p>
             <p className={styles.factValue}>
-              {hasGrade ? `${attempt.grade}/${step.points ?? 0} points` : 'Pending grading'}
+              {hasGrade ? `${attempt.grade}/${step.points ?? 0} points` : attempt.gradingStatus === 'ERROR' ? 'Not graded' : 'Pending grading'}
             </p>
           </div>
           {showGrader && (
@@ -123,9 +123,7 @@ export function AttemptDetails({ attempt, step }: AttemptDetailsProps) {
       {attempt.feedbackHtml && (
         <section aria-label="Feedback">
           <p className={styles.heading}>{isNoManualGrading ? 'Grading feedback' : 'Instructor feedback'}</p>
-          <div className={styles.contentBox}>
-            <HtmlViewer html={attempt.feedbackHtml} />
-          </div>
+          <HtmlViewer html={attempt.feedbackHtml} maxHeight="320px" />
         </section>
       )}
     </>

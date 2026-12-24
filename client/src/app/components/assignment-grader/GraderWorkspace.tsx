@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
@@ -57,6 +57,7 @@ export function GraderWorkspace({
 }: GraderWorkspaceProps) {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
 
   const { filterTab, rows, totals, loading, selected, selectedIndex } = queue;
   // The options' titles name the course too when the grader covers several courses
@@ -77,6 +78,16 @@ export function GraderWorkspace({
     // On narrow screens the submission replaces the list, so start at its top
     if (window.matchMedia('(max-width: 900px)').matches) scrollToStart(workspaceRef.current);
   };
+
+  // Once a grade is in, the next student's work takes its place. On narrow screens, go back up
+  // so the change of student shows, and keep keyboard focus with the work
+  const justGradedName = queue.justGradedName;
+  const selectedId = selected?.solutionId ?? null;
+  useEffect(() => {
+    if (!justGradedName) return;
+    if (window.matchMedia('(max-width: 900px)').matches) scrollToStart(workspaceRef.current);
+    if (document.activeElement === document.body) detailRef.current?.focus({ preventScroll: true });
+  }, [justGradedName, selectedId]);
 
   const selectRow = (index: number) => {
     queue.onSelect(index);
@@ -121,193 +132,201 @@ export function GraderWorkspace({
           }
         />
 
-        {queue.justGradedName && (
-          <p className={styles.savedNotice} role="status">
-            Grade submitted for {queue.justGradedName}.
-          </p>
-        )}
+        <div ref={workspaceRef}>
+          {queue.justGradedName && (
+            <p className={styles.savedNotice} role="status">
+              Grade submitted for {queue.justGradedName}.
+            </p>
+          )}
 
-        <div ref={workspaceRef} className={`${styles.workspace} ${isDetailOpen ? styles.detailOpen : ''}`}>
-          <section className={styles.queue} aria-label="Submissions">
-            <div className={styles.queueControls}>
-              <div className={styles.tabs}>
-                <button
-                  type="button"
-                  className={`${styles.tab} ${filterTab === 'needs-grading' ? styles.tabActive : ''}`}
-                  aria-pressed={filterTab === 'needs-grading'}
-                  onClick={() => queue.onFilterTabChange('needs-grading')}
-                >
-                  Needs grading ({totals.needsGrading})
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.tab} ${filterTab === 'graded' ? styles.tabActive : ''}`}
-                  aria-pressed={filterTab === 'graded'}
-                  onClick={() => queue.onFilterTabChange('graded')}
-                >
-                  Graded ({totals.graded})
-                </button>
-              </div>
-
-              <input
-                type="search"
-                className={styles.control}
-                placeholder="Search by name or email"
-                aria-label="Search submissions"
-                value={queue.search}
-                onChange={(e) => queue.onSearchChange(e.target.value)}
-              />
-
-              {assignments && (
-                <SearchableSelect
-                  inputClassName={styles.control}
-                  ariaLabel="Filter by assignment"
-                  placeholder="Search assignments"
-                  value={String(queue.assignmentFilter ?? 'all')}
-                  allOption={{ value: 'all', label: 'All assignments' }}
-                  options={assignments.map((assignment) => ({
-                    value: String(assignment.id),
-                    label: assignment.title,
-                  }))}
-                  emptyText="No assignments match"
-                  onChange={(next) => queue.onAssignmentFilterChange(next === 'all' ? null : Number(next))}
-                />
-              )}
-
-              {!isSingleStep && (
-                <div className={styles.controlRow}>
-                  <select
-                    className={styles.control}
-                    aria-label="Filter by step"
-                    value={queue.stepFilter ?? 'all'}
-                    disabled={needsAssignmentFirst}
-                    title={needsAssignmentFirst ? 'Choose an assignment to filter by step' : undefined}
-                    onChange={(e) =>
-                      queue.onStepFilterChange(e.target.value === 'all' ? null : Number(e.target.value))
-                    }
+          <div className={`${styles.workspace} ${isDetailOpen ? styles.detailOpen : ''}`}>
+            <section className={styles.queue} aria-label="Submissions">
+              <div className={styles.queueControls}>
+                <div className={styles.tabs}>
+                  <button
+                    type="button"
+                    className={`${styles.tab} ${filterTab === 'needs-grading' ? styles.tabActive : ''}`}
+                    aria-pressed={filterTab === 'needs-grading'}
+                    onClick={() => queue.onFilterTabChange('needs-grading')}
                   >
-                    <option value="all">All steps</option>
-                    {queue.stepOptions.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.title}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className={styles.control}
-                    aria-label="Sort submissions"
-                    value={queue.sortBy}
-                    onChange={(e) => {
-                      const next = sortOptions.find((option) => option === e.target.value);
-                      if (next) queue.onSortByChange(next);
-                    }}
+                    Needs grading ({totals.needsGrading})
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.tab} ${filterTab === 'graded' ? styles.tabActive : ''}`}
+                    aria-pressed={filterTab === 'graded'}
+                    onClick={() => queue.onFilterTabChange('graded')}
                   >
-                    {sortOptions.map((option) => (
-                      <option key={option} value={option}>
-                        {SORT_LABELS[option]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-
-            <div className={styles.queueList}>
-              {loading ? (
-                <p className={styles.queueEmpty}>Loading submissions...</p>
-              ) : queue.error ? (
-                <div className={styles.queueEmpty} role="alert">
-                  <p>{queue.error}</p>
-                  <button type="button" className={styles.linkButton} onClick={queue.onRetry}>
-                    Try again
+                    Graded ({totals.graded})
                   </button>
                 </div>
-              ) : rows.length === 0 && !queue.hasMore ? (
-                <p className={styles.queueEmpty}>{emptyMessage}</p>
-              ) : (
-                groups.map((group) => (
-                  <div key={group.key}>
-                    {group.label && <p className={styles.groupLabel}>{group.label}</p>}
-                    {group.items.map((item, position) => {
-                      const index = group.start + position;
-                      return (
-                        <button
-                          key={item.solutionId}
-                          type="button"
-                          className={`${styles.row} ${index === selectedIndex ? styles.rowActive : ''}`}
-                          aria-current={index === selectedIndex ? 'true' : undefined}
-                          onClick={() => selectRow(index)}
-                        >
-                          <span className={styles.avatar} aria-hidden="true">
-                            {initialsFor(item.studentName)}
-                          </span>
-                          <span className={styles.rowText}>
-                            <span className={styles.rowName}>{item.studentName}</span>
-                            <span className={styles.rowStep}>
-                              {assignmentOf ? `${assignmentOf(item)} · ` : ''}
-                              {stepLabel(rowStep(item))}
+
+                <input
+                  type="search"
+                  className={styles.control}
+                  placeholder="Search by name or email"
+                  aria-label="Search submissions"
+                  value={queue.search}
+                  onChange={(e) => queue.onSearchChange(e.target.value)}
+                />
+
+                {assignments && (
+                  <SearchableSelect
+                    inputClassName={styles.control}
+                    ariaLabel="Filter by assignment"
+                    placeholder="Search assignments"
+                    value={String(queue.assignmentFilter ?? 'all')}
+                    allOption={{ value: 'all', label: 'All assignments' }}
+                    options={assignments.map((assignment) => ({
+                      value: String(assignment.id),
+                      label: assignment.title,
+                    }))}
+                    emptyText="No assignments match"
+                    onChange={(next) => queue.onAssignmentFilterChange(next === 'all' ? null : Number(next))}
+                  />
+                )}
+
+                {!isSingleStep && (
+                  <div className={styles.controlRow}>
+                    <select
+                      className={styles.control}
+                      aria-label="Filter by step"
+                      value={queue.stepFilter ?? 'all'}
+                      disabled={needsAssignmentFirst}
+                      title={needsAssignmentFirst ? 'Choose an assignment to filter by step' : undefined}
+                      onChange={(e) =>
+                        queue.onStepFilterChange(e.target.value === 'all' ? null : Number(e.target.value))
+                      }
+                    >
+                      <option value="all">All steps</option>
+                      {queue.stepOptions.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.title}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className={styles.control}
+                      aria-label="Sort submissions"
+                      value={queue.sortBy}
+                      onChange={(e) => {
+                        const next = sortOptions.find((option) => option === e.target.value);
+                        if (next) queue.onSortByChange(next);
+                      }}
+                    >
+                      {sortOptions.map((option) => (
+                        <option key={option} value={option}>
+                          {SORT_LABELS[option]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div className={styles.queueList}>
+                {loading ? (
+                  <p className={styles.queueEmpty}>Loading submissions...</p>
+                ) : queue.error ? (
+                  <div className={styles.queueEmpty} role="alert">
+                    <p>{queue.error}</p>
+                    <button type="button" className={styles.linkButton} onClick={queue.onRetry}>
+                      Try again
+                    </button>
+                  </div>
+                ) : rows.length === 0 && !queue.hasMore ? (
+                  <p className={styles.queueEmpty}>{emptyMessage}</p>
+                ) : (
+                  groups.map((group) => (
+                    <div key={group.key}>
+                      {group.label && <p className={styles.groupLabel}>{group.label}</p>}
+                      {group.items.map((item, position) => {
+                        const index = group.start + position;
+                        return (
+                          <button
+                            key={item.solutionId}
+                            type="button"
+                            className={`${styles.row} ${index === selectedIndex ? styles.rowActive : ''}`}
+                            aria-current={index === selectedIndex ? 'true' : undefined}
+                            onClick={() => selectRow(index)}
+                          >
+                            <span className={styles.avatar} aria-hidden="true">
+                              {initialsFor(item.studentName)}
                             </span>
-                            <span className={styles.rowMeta}>
-                              <StepStatusPill
-                                status={graderItemStatus(item, queue.gradingTimelines[item.latest.id])}
-                              />
-                              <span>
-                                {item.attemptCount} {item.attemptCount === 1 ? 'attempt' : 'attempts'} ·{' '}
-                                {formatShortDate(item.latest.createdAt)}
+                            <span className={styles.rowText}>
+                              <span className={styles.rowName}>
+                                {item.studentName}
+                                {item.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
+                              </span>
+                              <span
+                                className={styles.rowStep}
+                                title={`${assignmentOf ? `${assignmentOf(item)} · ` : ''}${stepLabel(rowStep(item))}`}
+                              >
+                                {assignmentOf ? `${assignmentOf(item)} · ` : ''}
+                                {stepLabel(rowStep(item))}
+                              </span>
+                              <span className={styles.rowMeta}>
+                                <StepStatusPill
+                                  status={graderItemStatus(item, queue.gradingTimelines[item.latest.id])}
+                                />
+                                <span>
+                                  {item.attemptCount} {item.attemptCount === 1 ? 'attempt' : 'attempts'} ·{' '}
+                                  {formatShortDate(item.latest.createdAt)}
+                                </span>
                               </span>
                             </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))
-              )}
-              {!loading && queue.hasMore && (
-                <button
-                  type="button"
-                  className={styles.loadMore}
-                  onClick={queue.onLoadMore}
-                  disabled={queue.loadingMore}
-                >
-                  {queue.loadingMore ? 'Loading...' : `Load more (${rows.length} of ${total})`}
-                </button>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))
+                )}
+                {!loading && queue.hasMore && (
+                  <button
+                    type="button"
+                    className={styles.loadMore}
+                    onClick={queue.onLoadMore}
+                    disabled={queue.loadingMore}
+                  >
+                    {queue.loadingMore ? 'Loading...' : `Load more (${rows.length} of ${total})`}
+                  </button>
+                )}
+              </div>
+            </section>
+
+            <div ref={detailRef} className={styles.detailPane} tabIndex={-1}>
+              {selected ? (
+                <GraderSubmissionDetail
+                  key={selected.solutionId}
+                  item={selected}
+                  detail={queue.detail}
+                  error={queue.detailError}
+                  assignmentTitle={assignmentOf?.(selected) ?? null}
+                  position={selectedIndex + 1}
+                  total={total}
+                  hasNext={selectedIndex + 1 < rows.length}
+                  draft={queue.gradeDrafts[selected.latest.id] ?? EMPTY_DRAFT}
+                  isSaving={queue.savingSubIds.has(selected.latest.id)}
+                  saveError={queue.saveErrors[selected.latest.id]}
+                  gradingTimelines={queue.gradingTimelines}
+                  clockOffsetMs={queue.gradingClockOffsetMs}
+                  isRegrading={queue.regradingSubIds.has(selected.latest.id)}
+                  regradeError={queue.regradeErrors[selected.latest.id]}
+                  onDraftChange={queue.onDraftChange}
+                  onSaveGrade={queue.onSaveGrade}
+                  onRegrade={queue.onRegrade}
+                  onPrevious={() => selectRow(selectedIndex - 1)}
+                  onNext={() => selectRow(selectedIndex + 1)}
+                  onBackToQueue={() => setIsDetailOpen(false)}
+                  onOpenStep={(item) => {
+                    queue.onOpenStep(item);
+                    showDetail();
+                  }}
+                />
+              ) : (
+                <p className={styles.detailEmpty}>{loading ? 'Loading...' : emptyMessage}</p>
               )}
             </div>
-          </section>
-
-          <div className={styles.detailPane}>
-            {selected ? (
-              <GraderSubmissionDetail
-                key={selected.solutionId}
-                item={selected}
-                detail={queue.detail}
-                error={queue.detailError}
-                assignmentTitle={assignmentOf?.(selected) ?? null}
-                position={selectedIndex + 1}
-                total={total}
-                hasNext={selectedIndex + 1 < rows.length}
-                draft={queue.gradeDrafts[selected.latest.id] ?? EMPTY_DRAFT}
-                isSaving={queue.savingSubIds.has(selected.latest.id)}
-                saveError={queue.saveErrors[selected.latest.id]}
-                gradingTimelines={queue.gradingTimelines}
-                clockOffsetMs={queue.gradingClockOffsetMs}
-                isRegrading={queue.regradingSubIds.has(selected.latest.id)}
-                regradeError={queue.regradeErrors[selected.latest.id]}
-                onDraftChange={queue.onDraftChange}
-                onSaveGrade={queue.onSaveGrade}
-                onRegrade={queue.onRegrade}
-                onPrevious={() => selectRow(selectedIndex - 1)}
-                onNext={() => selectRow(selectedIndex + 1)}
-                onBackToQueue={() => setIsDetailOpen(false)}
-                onOpenStep={(item) => {
-                  queue.onOpenStep(item);
-                  showDetail();
-                }}
-              />
-            ) : (
-              <p className={styles.detailEmpty}>{loading ? 'Loading...' : emptyMessage}</p>
-            )}
           </div>
         </div>
       </div>

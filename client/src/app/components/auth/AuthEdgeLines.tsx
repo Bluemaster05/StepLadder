@@ -88,10 +88,10 @@ export default function AuthEdgeLines() {
       const shiftY = pointer.y * 10;
 
       // 1. VERTICAL LINE NEAR RIGHT EDGE
-      // Placed around width * 0.93 on desktop, width - 40px on mobile
+      // Just outside the header's content on desktop, width - 40px on mobile
       const verticalX = width < 640 
         ? width - 36 + shiftX * 0.5 
-        : width * 0.935 + shiftX;
+        : width * 0.96 + shiftX;
 
       ctx.save();
       ctx.lineWidth = 1.5;

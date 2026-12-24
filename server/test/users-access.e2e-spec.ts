@@ -120,14 +120,14 @@ describe('Users access rules (e2e)', () => {
       const res = await remove(admin, doomed.id, 200);
       expect(res.body).toMatchObject({ id: doomed.id, email: doomed.email });
       expect(res.body).not.toHaveProperty('hashedPassword');
-      await teacher.get(`/api/users/${doomed.id}`).expect(404);
+      await admin.get(`/api/users/${doomed.id}`).expect(404);
     });
 
     it('is for platform admins only', async () => {
       await remove(teacher, studentUser.id, 403);
       await remove(student, studentUser.id, 403);
       await remove(await guest(app), studentUser.id, 401);
-      await teacher.get(`/api/users/${studentUser.id}`).expect(200);
+      await admin.get(`/api/users/${studentUser.id}`).expect(200);
     });
 
     it('will not let an admin delete their own account', async () => {
@@ -149,7 +149,12 @@ describe('Users access rules (e2e)', () => {
 
   describe('GET /api/users/:id', () => {
     it('returns 404 for a user that does not exist', async () => {
-      await teacher.get('/api/users/99999').expect(404);
+      await admin.get('/api/users/99999').expect(404);
+    });
+
+    it('is for platform admins only', async () => {
+      await teacher.get(`/api/users/${studentUser.id}`).expect(403);
+      await student.get(`/api/users/${studentUser.id}`).expect(403);
     });
 
     it('no longer serves the old users-in-course placeholder', async () => {
@@ -158,7 +163,7 @@ describe('Users access rules (e2e)', () => {
     });
 
     it('rejects a non-numeric id', async () => {
-      await teacher.get('/api/users/abc').expect(400);
+      await admin.get('/api/users/abc').expect(400);
     });
 
     it('never returns password hashes in the user list', async () => {

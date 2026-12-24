@@ -1,8 +1,9 @@
 import {
   IsEnum,
-  IsNumber,
+  IsInt,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -24,7 +25,8 @@ export class CreateCourseDto {
     example: 465,
   })
   @Min(0)
-  @IsNumber()
+  @Max(999_999)
+  @IsInt()
   @IsOptional()
   sequence_number?: number;
 
@@ -41,7 +43,8 @@ export class CreateCourseDto {
     example: 2023,
   })
   @Min(0)
-  @IsNumber()
+  @Max(9999)
+  @IsInt()
   @IsOptional()
   year?: number;
 }

@@ -343,3 +343,15 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Tables turn into cards here, where everything else is on the left */
+@media (max-width: 768px) {
+  .numeric,
+  .actionCell {
+    text-align: left;
+  }
+
+  .confirmActions {
+    justify-content: flex-start;
+  }
+}

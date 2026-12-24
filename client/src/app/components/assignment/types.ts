@@ -126,9 +126,10 @@ export interface StepSubmissionState {
   onRichTextChange: (stepId: number, json: JSONContent) => void;
   onPlainTextChange: (stepId: number, text: string) => void;
   onFileSelect: (stepId: number, file: File | null) => void;
-  onSubmitRichText: (step: StepDisplayItem) => void;
-  onSubmitPlainText: (step: StepDisplayItem) => void;
-  onSubmitFile: (step: StepDisplayItem) => void;
+  /** The submit actions resolve to whether the answer was sent. */
+  onSubmitRichText: (step: StepDisplayItem) => Promise<boolean>;
+  onSubmitPlainText: (step: StepDisplayItem) => Promise<boolean>;
+  onSubmitFile: (step: StepDisplayItem) => Promise<boolean>;
 }
 
 /** Props shared by the teacher, TA and student assignment views. */
@@ -203,7 +204,7 @@ export function stepTypeLabel(step: StepDisplayItem): string {
 
 export function gradingTypeLabel(step: StepDisplayItem): string {
   if (step.gradingType?.type === 'AUTOGRADE') return 'Automated';
-  if (step.gradingType?.type === 'CHECKOFF') return 'Teacher check-off';
+  if (step.gradingType?.type === 'CHECKOFF') return 'Checkoff';
   return 'Not graded';
 }
 
@@ -279,7 +280,7 @@ export function getStudentStepStatus(
 
   const richText = submission.richTextSubmissions[step.id];
   const hasDraft =
-    Boolean(richText?.content?.length) ||
+    !isRichTextEmpty(richText ?? null) ||
     Boolean(submission.plainTextSubmissions[step.id]?.trim()) ||
     Boolean(submission.codeFiles[step.id]);
   if (step.attemptsMade > 0 || hasDraft) return { label: 'In progress', variant: 'active' };
@@ -325,6 +326,35 @@ export function isStepLocked(
     }
   }
   return false;
+}
+
+/** Whether a step takes nothing the student hands in, so they mark it complete themselves. */
+export function isReadOnlyStep(step: StepDisplayItem): boolean {
+  return getStepSubmissionTypeName(step) === 'None' || step.gradingType?.type === 'NONE';
+}
+
+/** The step a student should work on next: open, not finished, and not waiting on a grader. */
+export function nextStepToDo(
+  assignment: AssignmentResponseDto | null,
+  steps: StepDisplayItem[]
+): StepDisplayItem | null {
+  return (
+    steps.find(
+      (step) =>
+        !step.isComplete &&
+        step.submissionStatus !== 'SUBMITTED_FOR_REVIEW' &&
+        !isStepLocked(assignment, step, false, steps)
+    ) ?? null
+  );
+}
+
+/**
+ * The score that finishes a step, when a score is what it takes: full marks, or its passing
+ * score. Null when it is finished some other way (see the server's step-completion rule).
+ */
+export function scoreToFinish(step: StepDisplayItem): number | null {
+  if (step.completionCriterion === 'FULL_POINTS') return step.points ?? 0;
+  return step.min_score != null && step.min_score > 0 ? step.min_score : null;
 }
 
 export function countCompletedSteps(steps: StepDisplayItem[]): number {
@@ -409,6 +439,8 @@ export interface StepCompletenessInput {
   gradingTypeId?: number | null;
   isAutograde: boolean;
   hasTestSuite: boolean;
+  /** Students hand in nothing, so there is nothing to grade automatically */
+  isNoSubmission?: boolean;
   isFileUpload?: boolean;
   maxUploadMb?: number;
   platformMaxUploadMb?: number | null;
@@ -417,6 +449,14 @@ export interface StepCompletenessInput {
   limitAttempts?: boolean;
   maxAttempts?: number;
   hasInstructions: boolean;
+}
+
+/** Longest step title, and largest points, score or attempt count (matches the server). */
+export const MAX_STEP_TITLE_LENGTH = 255;
+export const MAX_STEP_NUMBER = 100_000;
+
+function isStepNumber(value: number): boolean {
+  return Number.isInteger(value) && value >= 0 && value <= MAX_STEP_NUMBER;
 }
 
 /**
@@ -428,7 +468,7 @@ export function missingStepParts(input: StepCompletenessInput): StepMissingPart[
   const add = (tab: StepEditorTab, label: string) => missing.push({ tab, label });
 
   if (!input.title.trim()) add('basics', 'Title');
-  if (input.submissionTypeId === null) add('basics', 'What students submit');
+  if (input.submissionTypeId === null || (input.isAutograde && input.isNoSubmission)) add('basics', 'What students submit');
   if (input.gradingTypeId === null) add('basics', 'How it is graded');
   if (input.isAutograde && !input.hasTestSuite) add('basics', 'Test suite (.zip)');
   if (
@@ -440,15 +480,16 @@ export function missingStepParts(input: StepCompletenessInput): StepMissingPart[
     add('basics', 'Max upload size');
   }
 
-  if (input.points !== undefined && !(input.points >= 0)) add('scoring', 'Points');
+  if (input.points !== undefined && !isStepNumber(input.points)) add('scoring', 'Points');
   if (
     input.points !== undefined &&
     input.minScore != null &&
-    (input.minScore < 0 || input.minScore > input.points)
+    (!isStepNumber(input.minScore) || input.minScore > input.points)
   ) {
     add('scoring', 'Passing score');
   }
-  if (input.limitAttempts && !((input.maxAttempts ?? 0) >= 1)) add('scoring', 'Attempt limit');
+  const attempts = input.maxAttempts ?? 0;
+  if (input.limitAttempts && !(isStepNumber(attempts) && attempts >= 1)) add('scoring', 'Attempt limit');
 
   if (!input.hasInstructions) add('instructions', 'Instructions');
   return missing;
@@ -542,7 +583,8 @@ export interface StepEditorFormState {
   isConfirmingClose: boolean;
   cancelClose: () => void;
   discardAndClose: () => void;
-  saveDraftAndClose: () => Promise<void>;
+  /** Keeps a published step published; see useStepEditorForm. */
+  saveAndClose: () => Promise<void>;
 }
 
 /** A file or link attached to an assignment or one of its steps, with the URLs the page opens it by. */

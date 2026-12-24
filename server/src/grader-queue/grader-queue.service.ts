@@ -40,6 +40,14 @@ const QUEUE_FROM = `
 
 const STUDENT_NAME = fullNameSql('u');
 
+// The course's teacher or a TA, trying a step out (students removed since don't count)
+const IS_STAFF_AUTHOR = `((sol."user_id" = c."teacher_id" or exists (
+  select 1 from "course_membership" m
+  where m."course_id" = c."id" and m."user_id" = sol."user_id"))
+  and not exists (
+  select 1 from "course_membership" m
+  where m."course_id" = c."id" and m."user_id" = sol."user_id" and m."role" = '${CourseMembershipRole.STUDENT}'))`;
+
 const ITEM_COLUMNS = `
   sol."id" as "solution_id", st."id" as "step_id", st."order" as "step_order",
   st."title" as "step_title", st."points" as "step_points",
@@ -49,7 +57,8 @@ const ITEM_COLUMNS = `
   u."id" as "student_id", ${STUDENT_NAME} as "student_name", u."email" as "student_email",
   (select count(*)::int from "submission" s where s."solution_id" = sol."id") as "attempt_count",
   l."id" as "latest_id", l."grade", l."status", l."grading_error", l."created_at",
-  l."grading_queued_at", l."grading_started_at", l."grading_finished_at"`;
+  l."grading_queued_at", l."grading_started_at", l."grading_finished_at",
+  ${IS_STAFF_AUTHOR} as "is_staff_submission"`;
 
 // The same rows for the steps in "visible" (see scope), with only what finding and counting
 // them needs. The latest attempt's columns all come from submission_solution_latest_index:
@@ -113,6 +122,7 @@ interface ItemRow {
   grading_queued_at: Timestamp | null;
   grading_started_at: Timestamp | null;
   grading_finished_at: Timestamp | null;
+  is_staff_submission: boolean;
 }
 
 interface SqlWhere {
@@ -146,6 +156,7 @@ function toItem(row: ItemRow): GraderQueueItemDto {
     studentId: row.student_id,
     studentName: row.student_name,
     studentEmail: row.student_email,
+    isStaffSubmission: row.is_staff_submission,
     attemptCount: row.attempt_count,
     latest: {
       id: row.latest_id,

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getCourses } from "@/lib/api/courses.api";
 import { getAssignments, getMyProgress } from "@/lib/api/assignments.api";
+import { getGraderQueueCounts } from "@/lib/api/grader-queue.api";
 import {
   StudentDashboardView,
   sortByDueDate,
@@ -22,7 +23,18 @@ async function loadStudentDashboardData() {
     getAssignments(),
     getMyProgress().catch(() => null),
   ]);
-  const courses = coursesRes.success && coursesRes.data ? coursesRes.data.map(toStudentCourse) : [];
+  const courseDtos = coursesRes.success && coursesRes.data ? coursesRes.data : [];
+  const isTa = courseDtos.some((course) => course.role === "TEACHING_ASSISTANT");
+  const countsRes = isTa ? await getGraderQueueCounts().catch(() => null) : null;
+  const queueSteps = countsRes?.success ? countsRes.data.steps : [];
+  const courses = courseDtos.map((course) =>
+    toStudentCourse(
+      course,
+      queueSteps
+        .filter((step) => step.courseId === course.id)
+        .reduce((sum, step) => sum + step.needsGrading, 0)
+    )
+  );
   const progress = progressRes?.success ? progressRes.data : null;
   const progressById = new Map(progress?.items.map((item) => [item.assignmentId, item]));
 

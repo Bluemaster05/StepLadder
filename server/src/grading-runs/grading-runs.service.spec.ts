@@ -13,6 +13,7 @@ import {
 import { GradingRunsService } from './grading-runs.service';
 import { GradingRun } from './entities/grading-run.entity';
 import { GradingRunTriggerEnum } from './enums/gradingRunTrigger.enum';
+import { GradingRunGroupByEnum } from './dto/grading-runs-query.dto';
 import { GradingRunPhaseEnum } from './enums/gradingRunPhase.enum';
 import { Submission } from '../submissions/entities/submission.entity';
 import { SubmissionsService } from '../submissions/submissions.service';
@@ -204,6 +205,20 @@ describe('GradingRunsService', () => {
         '%jane%',
         51,
       ]);
+    });
+
+    it('keeps an admin who also teaches to their own courses when asked', async () => {
+      const mine = {
+        sql: expect.stringContaining('where true and c."teacher_id" = ?'),
+        params: expect.arrayContaining([admin.id]),
+      };
+      await service.list(admin, { mine: true });
+      await service.health(admin, { mine: true });
+      await service.groups(admin, {
+        mine: true,
+        by: GradingRunGroupByEnum.ASSIGNMENT,
+      });
+      expect([0, 1, 2].map(executed)).toEqual([mine, mine, mine]);
     });
 
     it('escapes LIKE wildcards and backslashes in the student search', async () => {

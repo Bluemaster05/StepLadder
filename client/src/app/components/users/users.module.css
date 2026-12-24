@@ -270,7 +270,7 @@
   border-color: var(--color-grading-error);
 }
 
-.dangerText {
+.dangerZone .dangerText {
   margin: 0 0 10px;
 }
 

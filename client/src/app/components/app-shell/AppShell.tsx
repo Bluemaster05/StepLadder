@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import Wordmark from "@/app/components/header/Wordmark";
@@ -144,8 +144,8 @@ export function AppShell({
   // Grader configs are for teachers (and platform admins) only
   const graderConfigsHref = isTeacherUser ? "/teacher/grader-configs" : null;
   const isGraderConfigs = pathname.startsWith("/teacher/grader-configs");
-  // So is the grading playground
-  const playgroundHref = isTeacherUser ? "/teacher/playground" : null;
+  // The grading playground is for teachers, so admins only get it if they teach
+  const playgroundHref = isTeacherUser && !isAdminOnly ? "/teacher/playground" : null;
   const isPlayground = pathname.startsWith("/teacher/playground");
   const labRunMatch = pathname.match(/^\/teacher\/playground\/\d+\/runs\/(\d+)/);
   const runIdMatch = pathname.match(/\/grading-runs\/(\d+)/);
@@ -172,6 +172,9 @@ export function AppShell({
       ? "/teacher/storage/mine"
       : null;
   const isStorage = pathname.startsWith("/teacher/storage");
+  // Moving courses and labs between servers is for teachers: admins have none of their own
+  const transferHref = isTeacherUser && !isAdminOnly ? "/teacher/transfer" : null;
+  const isTransfer = pathname.startsWith("/teacher/transfer");
   // Feedback about StepLadder: anyone can send it, platform admins read it
   const isSendFeedback = pathname === SEND_FEEDBACK_HREF;
   const isAdminFeedback = pathname === ADMIN_FEEDBACK_HREF;
@@ -194,6 +197,19 @@ export function AppShell({
   const teachingTerm = latestTeachingTerm(userCourses);
 
   const closeMobile = () => setMobileOpen(false);
+
+  // Escape closes the account menu first, then the phone menu
+  useEffect(() => {
+    if (!userMenuOpen && !mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (userMenuOpen) setUserMenuOpen(false);
+      else setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [userMenuOpen, mobileOpen]);
+
   const navLink = (
     key: string,
     href: string,
@@ -427,6 +443,19 @@ export function AppShell({
     );
   }
 
+  if (transferHref) {
+    manageItems.push(
+      navLink("transfer", transferHref, "Import and export", isTransfer, (
+        <>
+          <polyline points="7 4 3 8 7 12" />
+          <line x1="3" y1="8" x2="17" y2="8" />
+          <polyline points="17 12 21 16 17 20" />
+          <line x1="21" y1="16" x2="7" y2="16" />
+        </>
+      )),
+    );
+  }
+
   if (feedbackEnabled && user.roles.includes("platform_admin")) {
     manageItems.push(
       navLink("feedback", ADMIN_FEEDBACK_HREF, "Feedback", isAdminFeedback, (
@@ -628,6 +657,8 @@ export function AppShell({
                   <span className={styles.breadcrumbCurrent}>Archived courses</span>
                 ) : isEmail && emailHref ? (
                   <span className={styles.breadcrumbCurrent}>Email</span>
+                ) : isTransfer && transferHref ? (
+                  <span className={styles.breadcrumbCurrent}>Import and export</span>
                 ) : pathname === "/settings" ? (
                   <span className={styles.breadcrumbCurrent}>Settings</span>
                 ) : isSendFeedback ? (
@@ -844,6 +875,7 @@ export function AppShell({
                   className={styles.userMenuItem}
                   onClick={() => {
                     setUserMenuOpen(false);
+                    closeMobile();
                     onEditProfile();
                   }}
                 >
@@ -853,7 +885,10 @@ export function AppShell({
                 <Link
                   href="/settings"
                   className={styles.userMenuItem}
-                  onClick={() => setUserMenuOpen(false)}
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    closeMobile();
+                  }}
                 >
                   <SettingsIcon size={16} />
                   Settings

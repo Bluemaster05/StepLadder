@@ -135,7 +135,11 @@ export function GraderConfigDetailView({
 
       {!config.canEdit && (
         <div className={styles.callout} role="note">
-          <span className={styles.calloutTitle}>Only platform admins can change the app default.</span>
+          <span className={styles.calloutTitle}>
+            {config.isSystemDefault
+              ? 'Only platform admins can change the app default.'
+              : 'Only the owner can edit this config.'}
+          </span>
           Duplicate it to create an editable copy.
         </div>
       )}
