@@ -1,19 +1,23 @@
 import type {
+  CapacityRecommendationDto,
   CreateGraderConfigDto,
   GraderConfigResponseDto,
   GraderConfigUsageDto,
   GraderConfigUsageStepDto,
   GraderImageDto,
   GraderLimitsDto,
+  HostResourcesDto,
   NetworkAccess,
 } from '@/lib/api/grader-configs.api';
 
 export type {
+  CapacityRecommendationDto,
   GraderConfigResponseDto,
   GraderConfigUsageDto,
   GraderConfigUsageStepDto,
   GraderImageDto,
   GraderLimitsDto,
+  HostResourcesDto,
   NetworkAccess,
 };
 export type {
@@ -174,6 +178,12 @@ export interface PlatformLimitsDraft {
   agentAccessEnabled: boolean;
   /** Playground shells open at once, platform-wide. */
   maxSandboxSessions: string;
+  /** Student submissions graded at once by the worker process. */
+  gradingConcurrency: string;
+  /** Playground test runs graded at once by the sandbox process. */
+  sandboxConcurrency: string;
+  /** Per-container CPU cap, in vCPUs. */
+  graderCpuLimit: string;
 }
 
 /** One choice in a step's grader config dropdown. */

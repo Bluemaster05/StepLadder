@@ -1,9 +1,11 @@
+import * as os from 'os';
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { pageOf, PageQueryDto } from '../common/dto/page.dto';
@@ -39,6 +41,23 @@ import {
 import { GraderImageBuildsService } from '../grader-images/grader-image-builds.service';
 import { GraderConfigBuildsDto } from '../grader-images/dto/grader-image-build.dto';
 import { graderDockerEnabled } from './graderDocker';
+import {
+  recommendCapacity,
+  type HostResources,
+} from './capacityRecommendation';
+import {
+  closeConcurrencyPublisher,
+  publishConcurrencyUpdate,
+} from './concurrencySync';
+import { StorageSnapshot } from '../storage/entities/storage-snapshot.entity';
+import {
+  asDockerSnapshot,
+  diskSpace,
+  StorageSnapshotKind,
+} from '../storage/storageSnapshot';
+import { getStorageRoot } from '../common/functions/storagePaths';
+
+const BYTES_PER_MB = 1024 * 1024;
 
 /**
  * Grader configs for teachers: each teacher manages their own and can view (and copy) the
@@ -46,11 +65,15 @@ import { graderDockerEnabled } from './graderDocker';
  * students have no access.
  */
 @Injectable()
-export class GraderConfigsService {
+export class GraderConfigsService implements OnModuleDestroy {
   constructor(
     private readonly em: EntityManager,
     private readonly imageBuilds: GraderImageBuildsService,
   ) {}
+
+  async onModuleDestroy() {
+    await closeConcurrencyPublisher();
+  }
 
   private requireAuthor(user: JwtPayload) {
     if (!hasAnyRole(user, Role.TEACHER, Role.PLATFORM_ADMIN)) {
@@ -416,9 +439,46 @@ export class GraderConfigsService {
     await this.em.remove(config).flush();
   }
 
+  private async detectHostResources(): Promise<HostResources> {
+    const dockerRow = await this.em
+      .findOne(StorageSnapshot, { kind: StorageSnapshotKind.DOCKER })
+      .catch(() => null);
+    const dockerSnapshot = dockerRow ? asDockerSnapshot(dockerRow.data) : null;
+    const dockerHost = dockerSnapshot?.hostResources ?? null;
+
+    const cpuCores =
+      dockerHost && dockerHost.cpuCores > 0
+        ? dockerHost.cpuCores
+        : Math.max(1, os.cpus().length);
+    const memoryMb =
+      dockerHost && dockerHost.memoryMb > 0
+        ? dockerHost.memoryMb
+        : Math.max(256, Math.round(os.totalmem() / BYTES_PER_MB));
+    const source: 'docker' | 'api' =
+      dockerHost && dockerHost.cpuCores > 0 && dockerHost.memoryMb > 0
+        ? 'docker'
+        : 'api';
+
+    const disk = dockerSnapshot?.disk ?? (await diskSpace(getStorageRoot()));
+    return {
+      cpuCores,
+      memoryMb,
+      freeDiskMb: disk ? Math.round(disk.freeBytes / BYTES_PER_MB) : null,
+      totalDiskMb: disk ? Math.round(disk.totalBytes / BYTES_PER_MB) : null,
+      source,
+    };
+  }
+
   async limits(user: JwtPayload): Promise<GraderLimitsDto> {
     this.requireAuthor(user);
     const settings = await getPlatformSettings(this.em);
+    const isAdmin = hasRole(user, Role.PLATFORM_ADMIN);
+    const hostResources = isAdmin
+      ? await this.detectHostResources()
+      : undefined;
+    const recommendedCapacity = hostResources
+      ? recommendCapacity(hostResources.cpuCores, hostResources.memoryMb)
+      : undefined;
     return {
       maxGraderTimeoutSeconds: settings.maxGraderTimeoutSeconds,
       maxGraderMemoryMb: settings.maxGraderMemoryMb,
@@ -429,7 +489,12 @@ export class GraderConfigsService {
       sandboxShellEnabled: settings.sandboxShellEnabled,
       agentAccessEnabled: settings.agentAccessEnabled,
       maxSandboxSessions: settings.maxSandboxSessions,
+      gradingConcurrency: settings.gradingConcurrency,
+      sandboxConcurrency: settings.sandboxConcurrency,
+      graderCpuLimit: settings.graderCpuLimit,
       dockerEnabled: graderDockerEnabled(),
+      ...(hostResources && { hostResources }),
+      ...(recommendedCapacity && { recommendedCapacity }),
       approvedImages: [...APPROVED_GRADER_IMAGES],
       images: GRADER_IMAGE_CATALOG.map((entry) => ({
         ...entry,
@@ -444,6 +509,11 @@ export class GraderConfigsService {
     dto: UpdateGraderLimitsDto,
   ): Promise<GraderLimitsDto> {
     const settings = await getPlatformSettings(this.em);
+    const concurrencyChanged =
+      (dto.gradingConcurrency !== undefined &&
+        dto.gradingConcurrency !== settings.gradingConcurrency) ||
+      (dto.sandboxConcurrency !== undefined &&
+        dto.sandboxConcurrency !== settings.sandboxConcurrency);
     wrap(settings).assign({
       ...(dto.maxGraderTimeoutSeconds !== undefined && {
         maxGraderTimeoutSeconds: dto.maxGraderTimeoutSeconds,
@@ -472,8 +542,23 @@ export class GraderConfigsService {
       ...(dto.maxSandboxSessions !== undefined && {
         maxSandboxSessions: dto.maxSandboxSessions,
       }),
+      ...(dto.gradingConcurrency !== undefined && {
+        gradingConcurrency: dto.gradingConcurrency,
+      }),
+      ...(dto.sandboxConcurrency !== undefined && {
+        sandboxConcurrency: dto.sandboxConcurrency,
+      }),
+      ...(dto.graderCpuLimit !== undefined && {
+        graderCpuLimit: dto.graderCpuLimit,
+      }),
     });
     await this.em.flush();
+    if (concurrencyChanged) {
+      await publishConcurrencyUpdate({
+        gradingConcurrency: settings.gradingConcurrency,
+        sandboxConcurrency: settings.sandboxConcurrency,
+      });
+    }
     return this.limits(user);
   }
 

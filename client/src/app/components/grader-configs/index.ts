@@ -1,4 +1,6 @@
 export * from './types';
+export * from './capacity';
+export * from './CapacityCalculatorModal';
 export * from './GraderConfigSelect';
 export * from './GraderConfigsListView';
 export * from './GraderConfigFormView';

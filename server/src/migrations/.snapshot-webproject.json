@@ -5925,6 +5925,40 @@
           "enumItems": [],
           "mappedType": "boolean"
         },
+        "grader_cpu_limit": {
+          "name": "grader_cpu_limit",
+          "type": "double precision",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "1",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "double"
+        },
+        "grading_concurrency": {
+          "name": "grading_concurrency",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "1",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "id": {
           "name": "id",
           "type": "int",
@@ -6055,7 +6089,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "5",
+          "default": "2",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -6097,6 +6131,23 @@
             "ALL"
           ],
           "mappedType": "enum"
+        },
+        "sandbox_concurrency": {
+          "name": "sandbox_concurrency",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "1",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
         },
         "sandbox_shell_enabled": {
           "name": "sandbox_shell_enabled",

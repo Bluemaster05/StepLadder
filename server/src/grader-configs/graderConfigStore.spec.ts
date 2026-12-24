@@ -141,6 +141,7 @@ describe('graderConfigStore', () => {
         networkAccess: NetworkAccessEnum.FULL,
         timeoutSeconds: 200,
         memoryMb: 512,
+        cpuLimit: 1,
         requestedTimeoutSeconds: 200,
         requestedMemoryMb: 512,
         inputFilePath: 'teachers/assignment.json',

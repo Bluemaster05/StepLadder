@@ -80,10 +80,18 @@ export interface DockerHostFootprint {
   bytes: number;
 }
 
+/** CPU and RAM on the grading Docker host, from `docker info`. */
+export interface DockerHostResources {
+  cpuCores: number;
+  memoryMb: number;
+}
+
 /** What `docker system df -v` reports, as the worker last saw it. */
 export interface DockerSnapshot {
   /** Null when it can't be found (e.g. the worker runs in a container) */
   host?: DockerHostFootprint | null;
+  /** CPU cores and RAM reported by `docker info` on the grading host */
+  hostResources?: DockerHostResources | null;
   rootDir: string | null;
   disk: DiskSpace | null;
   /** Every image layer on disk once, however many images share it */
