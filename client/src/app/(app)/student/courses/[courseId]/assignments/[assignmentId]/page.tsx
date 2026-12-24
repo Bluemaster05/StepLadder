@@ -21,6 +21,7 @@ function StudentAssignmentPageContent() {
   const {
     assignment,
     steps,
+    gradeOverride,
     setSteps,
     loading,
     loadError,
@@ -84,6 +85,7 @@ function StudentAssignmentPageContent() {
     <StudentAssignmentView
       assignment={assignment}
       steps={steps}
+      gradeOverride={gradeOverride}
       loading={loading}
       loadError={loadError}
       onRetry={() => void reload()}

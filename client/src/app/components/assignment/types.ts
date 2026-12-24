@@ -15,6 +15,8 @@ import {
   type ContentDraft,
 } from '@/app/components/content-editor';
 import type { GradingStatus, GradingTimeline } from '@/app/components/grading-status/types';
+import type { GradeOverride } from '@/app/components/grade-override';
+import { keptAttempt, type StepGradePolicy } from '@/lib/gradePolicy';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import type { GradingRunGroupDto } from '@/lib/api/grading-runs.api';
 import type { StepGraderBuildDto } from '@/lib/api/grader-images.api';
@@ -49,27 +51,21 @@ export interface StepDisplayItem extends StepResponseDto {
   submissionStatus?: StepSubmissionStatus;
   /** Grading status of the latest attempt, or null before the first submission. */
   gradingStatus?: GradingStatus | null;
+  /** The grade that counts: the teacher's override, or the one the step keeps. */
   grade?: number | null;
+  gradeOverride?: GradeOverride | null;
   attempts?: StepAttemptItem[];
 }
 
 /** The per-student progress fields of a step, from a step progress entry. */
 export function stepProgressFields(entry: StepProgressEntryDto | undefined) {
-  const attempts = entry?.attempts ?? [];
-  const gradedAttempts = attempts.filter(
-    (a) => a.grade !== null && a.grade !== undefined
-  );
-  const highestAttemptGrade =
-    gradedAttempts.length > 0
-      ? Math.max(...gradedAttempts.map((a) => a.grade!))
-      : null;
-
   return {
     attemptsMade: entry?.attemptsMade ?? 0,
     submissionStatus: entry?.submissionStatus ?? 'IN_PROGRESS',
     gradingStatus: entry?.gradingStatus ?? null,
-    grade: entry?.grade ?? highestAttemptGrade,
-    attempts,
+    grade: entry?.grade ?? null,
+    gradeOverride: entry?.gradeOverride ?? null,
+    attempts: entry?.attempts ?? [],
   } satisfies Partial<StepDisplayItem>;
 }
 
@@ -92,17 +88,10 @@ export function getLatestAttempt(step: StepDisplayItem): StepAttemptItem | null 
   );
 }
 
-/** The graded attempt that produced the step's highest final grade (earliest on a tie). */
-export function getHighestGradedAttempt(step: StepDisplayItem): StepAttemptItem | null {
-  const gradedAttempts = (step.attempts ?? []).filter(
-    (a) => a.grade !== null && a.grade !== undefined
-  );
-  if (gradedAttempts.length === 0) return null;
-  return gradedAttempts.reduce((best, a) => {
-    if (a.grade! > best.grade!) return a;
-    if (a.grade! === best.grade! && a.attemptNumber < best.attemptNumber) return a;
-    return best;
-  });
+/** The attempt whose grade the step keeps, under its grade policy. */
+export function getKeptAttempt(step: StepDisplayItem): StepAttemptItem | null {
+  const inOrder = [...(step.attempts ?? [])].sort((a, b) => a.attemptNumber - b.attemptNumber);
+  return keptAttempt(inOrder, step.gradePolicy);
 }
 
 /** Upload limit a new file upload step starts with (matches the server default). */
@@ -579,6 +568,9 @@ export interface StepEditorFormState {
   setLimitAttempts: (limit: boolean) => void;
   maxAttempts: number;
   setMaxAttempts: (attempts: number) => void;
+  /** Which grade counts when a student submits more than once. */
+  gradePolicy: StepGradePolicy;
+  setGradePolicy: (policy: StepGradePolicy) => void;
 
   instructions: ContentDraft;
   setInstructions: (draft: ContentDraft) => void;

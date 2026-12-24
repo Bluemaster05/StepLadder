@@ -23,7 +23,13 @@ import { CourseMembershipRole } from '../courses/enums/course-membership-role.en
 import { CourseRole } from '../courses/enums/course-role.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
-import { gradesOf, isSolutionComplete } from '../steps/step-completion.rule';
+import { isSolutionComplete } from '../steps/step-completion.rule';
+import { stepGrade } from '../steps/step-grade.rule';
+import { AssignmentGradeOverride } from '../grade-overrides/entities/assignment-grade-override.entity';
+import {
+  assignmentOverrideDto,
+  stepOverrideDto,
+} from '../grade-overrides/dto/grade-override.dto';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Step } from '../steps/entities/step.entity';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
@@ -49,7 +55,9 @@ const PROGRESS_FIELDS = [
   'step',
   'attempts',
   'isComplete',
+  'gradeOverride',
   'submissions.grade',
+  'submissions.createdAt',
 ] as const;
 type ProgressSolution = Loaded<
   Solution,
@@ -345,6 +353,13 @@ export class AssignmentsService {
       byStudent.set(solution.user.id, own);
     }
 
+    const overrides = await this.em.find(
+      AssignmentGradeOverride,
+      { assignment: id },
+      { populate: ['overriddenBy'] },
+    );
+    const overrideByStudent = new Map(overrides.map((o) => [o.user.id, o]));
+
     return studentMemberships.map((m) => {
       const solutionMap = new Map(
         (byStudent.get(m.user.id) ?? []).map((sol) => [sol.step.id, sol]),
@@ -373,15 +388,7 @@ export class AssignmentsService {
         if (isComplete || (solution && solution.attempts > 0)) isStarted = true;
 
         const subs = solution ? solution.submissions.getItems() : [];
-        const gradedSubs = subs.filter(
-          (sub) => sub.grade !== null && sub.grade !== undefined,
-        );
-        if (gradedSubs.length > 0) {
-          const highestGrade = Math.max(...gradedSubs.map((s) => s.grade ?? 0));
-          pointsEarned += highestGrade;
-        } else if (isComplete) {
-          pointsEarned += stepMaxPoints;
-        }
+        pointsEarned += stepGrade(step, solution, subs, isComplete).grade ?? 0;
 
         const isCheckoffStep =
           step.completionCriterion ===
@@ -403,6 +410,7 @@ export class AssignmentsService {
       const isComplete = totalSteps > 0 && completedSteps === totalSteps;
       const progressPercent =
         totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
+      const override = overrideByStudent.get(m.user.id);
 
       return {
         student: {
@@ -423,7 +431,8 @@ export class AssignmentsService {
         currentStepId: isComplete ? null : (firstIncompleteStep?.id ?? null),
         hasStepAwaitingCheckoff,
         awaitingCheckoffStepId,
-        pointsEarned,
+        pointsEarned: override?.grade ?? pointsEarned,
+        gradeOverride: assignmentOverrideDto(override, pointsEarned),
         totalPoints,
       };
     });
@@ -501,7 +510,7 @@ export class AssignmentsService {
     };
   }
 
-  /** Steps done and points earned per assignment, in two queries however many there are. */
+  /** Steps done and points earned per assignment, in a few queries however many there are. */
   private async progressOf(
     studentId: number,
     assignments: { id: number; title: string }[],
@@ -520,6 +529,7 @@ export class AssignmentsService {
           'max_attempts',
           'completionCriterion',
           'unlockedAttempts',
+          'gradePolicy',
         ],
       },
     );
@@ -529,6 +539,14 @@ export class AssignmentsService {
       { populate: ['submissions'], fields: PROGRESS_FIELDS },
     );
     const solutionByStep = new Map(solutions.map((s) => [s.step.id, s]));
+    const overrides = await this.em.find(
+      AssignmentGradeOverride,
+      { user: studentId, assignment: { $in: assignments.map((a) => a.id) } },
+      { populate: ['overriddenBy'] },
+    );
+    const overrideByAssignment = new Map(
+      overrides.map((o) => [o.assignment.id, o]),
+    );
 
     return assignments.map((assignment) => {
       const own = steps.filter((s) => s.assignment.id === assignment.id);
@@ -540,10 +558,10 @@ export class AssignmentsService {
         const isComplete = isSolutionComplete(step, solution);
         if (isComplete) completedSteps++;
         if (isComplete || (solution && solution.attempts > 0)) isStarted = true;
-        const grades = solution ? gradesOf(solution) : [];
-        if (grades.length > 0) pointsEarned += Math.max(...grades);
-        else if (isComplete) pointsEarned += step.points ?? 0;
+        const subs = solution ? solution.submissions.getItems() : [];
+        pointsEarned += stepGrade(step, solution, subs, isComplete).grade ?? 0;
       }
+      const override = overrideByAssignment.get(assignment.id);
       return {
         assignmentId: assignment.id,
         assignmentTitle: assignment.title,
@@ -553,7 +571,8 @@ export class AssignmentsService {
           own.length > 0 ? Math.round((completedSteps / own.length) * 100) : 0,
         isComplete: completedSteps === own.length,
         isStarted,
-        pointsEarned,
+        pointsEarned: override?.grade ?? pointsEarned,
+        gradeOverride: assignmentOverrideDto(override, pointsEarned),
         totalPoints: own.reduce((sum, s) => sum + (s.points ?? 0), 0),
       };
     });
@@ -633,10 +652,22 @@ export class AssignmentsService {
               step: { $in: stepIds },
               user: { id: studentId },
             },
-            { populate: ['step', 'submissions', 'submissions.gradedBy'] },
+            {
+              populate: [
+                'step',
+                'submissions',
+                'submissions.gradedBy',
+                'gradeOverriddenBy',
+              ],
+            },
           )
         : [];
     const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
+    const override = await this.em.findOne(
+      AssignmentGradeOverride,
+      { assignment: id, user: studentId },
+      { populate: ['overriddenBy'] },
+    );
 
     let completedSteps = 0;
     let currentStepIndex = -1;
@@ -688,19 +719,12 @@ export class AssignmentsService {
           (sub) => sub.grade === null || sub.grade === undefined,
         );
 
-      const gradedSubs = submissions.filter(
-        (sub) => sub.grade !== null && sub.grade !== undefined,
+      const { grade, original } = stepGrade(
+        step,
+        solution,
+        submissions,
+        isComplete,
       );
-      const highestGrade =
-        gradedSubs.length > 0
-          ? Math.max(...gradedSubs.map((s) => s.grade ?? 0))
-          : null;
-      const score =
-        highestGrade !== null
-          ? highestGrade
-          : isComplete
-            ? (step.points ?? 0)
-            : 0;
 
       return {
         id: step.id,
@@ -726,7 +750,8 @@ export class AssignmentsService {
         isUnlocked,
         attempts: solution?.attempts ?? submissions.length,
         hasAwaitingCheckoff,
-        score,
+        score: grade ?? 0,
+        gradeOverride: stepOverrideDto(solution, original),
         submissions: submissions.map((sub) => ({
           id: sub.id,
           content: sub.content,
@@ -764,7 +789,8 @@ export class AssignmentsService {
       totalSteps,
       completedSteps,
       progressPercent,
-      pointsEarned,
+      pointsEarned: override?.grade ?? pointsEarned,
+      gradeOverride: assignmentOverrideDto(override, pointsEarned),
       totalPoints,
       isComplete: allComplete,
       currentStepId: activeStep?.id ?? null,

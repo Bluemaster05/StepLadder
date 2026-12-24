@@ -13,6 +13,7 @@ import { GradingTypeModule } from './grading-type/grading-type.module';
 import { SubmissionsModule } from './submissions/submissions.module';
 import { AuthModule } from './auth/auth.module';
 import { GradingRunsModule } from './grading-runs/grading-runs.module';
+import { GradeOverridesModule } from './grade-overrides/grade-overrides.module';
 import { GraderQueueModule } from './grader-queue/grader-queue.module';
 import { GraderConfigsModule } from './grader-configs/grader-configs.module';
 import { GraderImagesModule } from './grader-images/grader-images.module';
@@ -47,6 +48,7 @@ import { UserFeedbackModule } from './user-feedback/user-feedback.module';
     GradingTypeModule,
     SubmissionsModule,
     GradingRunsModule,
+    GradeOverridesModule,
     GraderQueueModule,
     GraderConfigsModule,
     GraderImagesModule,

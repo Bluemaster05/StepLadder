@@ -66,7 +66,7 @@ export function graderItemStatus(
 ): StepStatusDisplay {
   const { latest } = row;
   if (isSubmissionGraded(latest)) {
-    return { label: `${latest.grade}/${row.stepPoints}`, variant: 'done' };
+    return { label: `${row.gradeOverride ?? latest.grade}/${row.stepPoints}`, variant: 'done' };
   }
   const timeline = liveTimeline ?? timelineFromLatest(latest);
   if (timeline.status === 'ERROR') {

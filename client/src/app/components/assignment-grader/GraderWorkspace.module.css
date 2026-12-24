@@ -568,6 +568,16 @@
   cursor: not-allowed;
 }
 
+/* The panel is inset already, so the grade is set apart by a line instead of a fill */
+.stepGrade:not(:empty) {
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.stepGrade > * {
+  padding: 8px 0 0;
+}
+
 .readOnlyScore {
   font-family: var(--font-heading), sans-serif;
   font-size: 24px;
