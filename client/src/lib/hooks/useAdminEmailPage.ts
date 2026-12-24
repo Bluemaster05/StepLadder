@@ -14,6 +14,7 @@ import type {
   MailServerFormState,
   TestEmailState,
 } from '@/app/components/admin-email/types';
+import { notifySuccess } from '@/lib/notifications';
 
 /**
  * The platform admin Email page: the mail server form, the test send, and the gallery of
@@ -36,7 +37,8 @@ export function useAdminEmailPage() {
   const [timeZone, setTimeZone] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  // Changing it loads the page again
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [testTo, setTestTo] = useState('');
   const [testSending, setTestSending] = useState(false);
@@ -71,12 +73,17 @@ export function useAdminEmailPage() {
     return () => {
       cancelled = true;
     };
-  }, [fillForm]);
+  }, [fillForm, reloadKey]);
+
+  const onRetry = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  }, []);
 
   const onSave = useCallback(async () => {
     setSaving(true);
     setSaveError(null);
-    setSavedMessage(null);
     const res = await updateMailSettings({
       host: host.trim(),
       port: Number(port),
@@ -90,7 +97,7 @@ export function useAdminEmailPage() {
     setSaving(false);
     if (res.success && res.data) {
       fillForm(res.data);
-      setSavedMessage(
+      notifySuccess(
         res.data.host
           ? 'Settings saved.'
           : 'Settings saved. Without a mail server, emails are logged only.',
@@ -137,7 +144,6 @@ export function useAdminEmailPage() {
     serverTimeZone: settings?.serverTimeZone ?? '',
     saving,
     saveError,
-    savedMessage,
     onSave,
   };
   const test: TestEmailState = {
@@ -148,5 +154,5 @@ export function useAdminEmailPage() {
     onSend: onSendTest,
   };
 
-  return { loading, loadError, settings, form, test, templates };
+  return { loading, loadError, onRetry, settings, form, test, templates };
 }

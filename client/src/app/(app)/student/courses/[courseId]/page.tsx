@@ -18,6 +18,7 @@ import {
   type CourseHeaderLabels,
   type StudentAssignmentItem,
 } from '@/app/components/course';
+import { loadErrorMessage, required } from '@/lib/api/required';
 
 async function loadStudentCourseHeader(courseId: number): Promise<CourseHeaderLabels | null> {
   const res = await getCourses().catch(() => null);
@@ -26,14 +27,11 @@ async function loadStudentCourseHeader(courseId: number): Promise<CourseHeaderLa
 }
 
 async function loadStudentCourseData(courseId: number): Promise<StudentAssignmentItem[]> {
-  const [res, progressRes] = await Promise.all([getAssignments(courseId), getMyProgress(courseId).catch(() => null)]);
-  if (!res.success || !res.data) return [];
+  const [res, progressRes] = await Promise.all([getAssignments(courseId), getMyProgress(courseId)]);
 
-  const progressById = new Map(
-    (progressRes?.success ? progressRes.data.items : []).map((item) => [item.assignmentId, item])
-  );
+  const progressById = new Map(required(progressRes).items.map((item) => [item.assignmentId, item]));
   return sortByDueDate(
-    res.data.map((assignment: AssignmentResponseDto): StudentAssignmentItem => {
+    required(res).map((assignment: AssignmentResponseDto): StudentAssignmentItem => {
       const progress = progressById.get(assignment.id);
       const isUpcoming = assignment.visableToStudents === false;
       const isStarted = !isUpcoming && Boolean(progress?.isStarted);
@@ -65,7 +63,10 @@ export default function StudentCoursePage() {
 
   const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
   const [assignments, setAssignments] = useState<StudentAssignmentItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Changing it loads the page again
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,8 +78,8 @@ export default function StudentCoursePage() {
       .then((loaded) => {
         if (!cancelled) setAssignments(loaded);
       })
-      .catch(() => {
-        if (!cancelled) setAssignments([]);
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -86,7 +87,13 @@ export default function StudentCoursePage() {
     return () => {
       cancelled = true;
     };
-  }, [courseId]);
+  }, [courseId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   return (
     <StudentCourseView
@@ -94,6 +101,8 @@ export default function StudentCoursePage() {
       course={course}
       assignments={assignments}
       loading={loading}
+      loadError={loadError}
+      onRetry={handleRetry}
       today={today}
     />
   );

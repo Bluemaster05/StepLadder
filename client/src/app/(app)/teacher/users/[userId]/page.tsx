@@ -15,7 +15,7 @@ export default function AdminUserPage() {
       user={user}
       loading={detail.loading}
       error={detail.error}
-      notice={detail.notice}
+      onRetry={detail.onRetry}
       editing={editing}
       onEdit={detail.onEdit}
       fieldEditor={

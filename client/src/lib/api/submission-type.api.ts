@@ -9,7 +9,7 @@ export type SubmissionTypeListResponse = SubmissionTypeResponseDto[];
 
 export async function getSubmissionTypes(): Promise<ApiResponse<SubmissionTypeListResponse>> {
   const { data, error } = await client.GET('/api/submission-type');
-  if (error || !data) return apiFailure(error, 'Failed to fetch submission types');
+  if (error || !data) return apiFailure(error, 'Could not load submission types');
   return {
     success: true,
     data,
@@ -21,7 +21,7 @@ export async function getSubmissionTypeById(id: number): Promise<ApiResponse<Sub
   const { data, error } = await client.GET('/api/submission-type/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch submission type');
+  if (error || !data) return apiFailure(error, 'Could not load submission type');
   return {
     success: true,
     data,

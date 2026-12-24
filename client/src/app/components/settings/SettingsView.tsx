@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from '@/app/components/load-error';
 import pageWidth from "@/app/components/page-width/page-width.module.css";
 import configStyles from "@/app/components/grader-configs/grader-configs.module.css";
 import { ACCENT_COLORS, type AccentColor } from "@/lib/accentColors";
@@ -14,6 +15,8 @@ import styles from "./settings.module.css";
 export interface SettingsViewProps {
   loading: boolean;
   loadError: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   account: SettingsAccount | null;
   resend: ResendVerificationState;
   changeEmail: ChangeEmailFormState;
@@ -27,6 +30,7 @@ export interface SettingsViewProps {
 export function SettingsView({
   loading,
   loadError,
+  onRetry,
   account,
   resend,
   changeEmail,
@@ -45,9 +49,7 @@ export function SettingsView({
       </div>
 
       {loadError && (
-        <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-          {loadError}
-        </div>
+        <LoadError message={loadError} onRetry={onRetry} />
       )}
 
       {loading ? (
@@ -214,11 +216,6 @@ export function SettingsView({
                     );
                   })}
                 </ul>
-              )}
-              {notifications.error && (
-                <p className={styles.error} role="alert">
-                  {notifications.error}
-                </p>
               )}
             </section>
           </>

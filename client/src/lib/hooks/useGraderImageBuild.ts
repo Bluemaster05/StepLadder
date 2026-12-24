@@ -6,8 +6,9 @@ import {
   isBuildUnfinished,
   type GraderImageBuildDto,
 } from '@/lib/api/grader-images.api';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { GRADER_CONFIGS_PATH } from './useGraderConfigs';
+import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { useErrorSnackbar } from './useErrorSnackbar';
 
 const BUILD_POLL_MS = 5000;
 
@@ -17,32 +18,27 @@ export function useGraderImageBuild(configId: number, buildId: number) {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await getGraderImageBuild(buildId);
-      if (res.success) {
-        setBuild(res.data);
-        setLoadError(null);
-      } else {
-        setLoadError(res.error.message);
-      }
-    } catch {
-      setLoadError(SERVER_UNREACHABLE_MESSAGE);
-    } finally {
-      setLoaded(true);
-    }
-  }, [buildId]);
+  const [canRetry, setCanRetry] = useState(false);
+  // Changing it loads the build again
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     getGraderImageBuild(buildId)
       .then((res) => {
         if (cancelled) return;
-        if (res.success) setBuild(res.data);
-        else setLoadError(res.error.message);
+        if (res.success) {
+          setBuild(res.data);
+          setLoadError(null);
+        } else {
+          setLoadError(res.error.message);
+          setCanRetry(isTemporaryFailure(res.error.code));
+        }
       })
       .catch(() => {
-        if (!cancelled) setLoadError(SERVER_UNREACHABLE_MESSAGE);
+        if (cancelled) return;
+        setLoadError(SERVER_UNREACHABLE_MESSAGE);
+        setCanRetry(true);
       })
       .finally(() => {
         if (!cancelled) setLoaded(true);
@@ -50,18 +46,28 @@ export function useGraderImageBuild(configId: number, buildId: number) {
     return () => {
       cancelled = true;
     };
-  }, [buildId]);
+  }, [buildId, reloadKey]);
+
+  const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  const retry = useCallback(() => {
+    setLoaded(false);
+    setLoadError(null);
+    reload();
+  }, [reload]);
 
   const running = isBuildUnfinished(build);
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => void load(), BUILD_POLL_MS);
+    const timer = setInterval(reload, BUILD_POLL_MS);
     return () => clearInterval(timer);
-  }, [running, load]);
+  }, [running, reload]);
+
+  useErrorSnackbar('image-build-refresh', build ? loadError : null);
 
   return {
     loading: !loaded,
     loadError,
+    onRetry: canRetry ? retry : undefined,
     build,
     backHref: `${GRADER_CONFIGS_PATH}/${configId}`,
   };

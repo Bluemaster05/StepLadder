@@ -11,6 +11,7 @@ import type { CourseHeaderLabels, TeacherAssignmentItem, TeacherCourseStats } fr
 import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface TeacherCourseViewProps {
   courseId: number;
@@ -18,6 +19,9 @@ export interface TeacherCourseViewProps {
   stats: TeacherCourseStats;
   assignments: TeacherAssignmentItem[];
   loading?: boolean;
+  /** Why the assignments couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   today: Date | null;
   /** The course is archived: hidden from course lists for everyone in it */
   archived: boolean;
@@ -36,6 +40,8 @@ export function TeacherCourseView({
   stats,
   assignments,
   loading = false,
+  loadError,
+  onRetry,
   today,
   archived,
   onOpenCreate,
@@ -56,7 +62,7 @@ export function TeacherCourseView({
     (assignment) => href(assignment.id)
   );
 
-  const hasGradingQueue = stats.needsGradingCount > 0;
+  const hasGradingQueue = stats.needsGradingCount !== null && stats.needsGradingCount > 0;
 
   return (
     <div className={panelStyles.page}>
@@ -66,7 +72,12 @@ export function TeacherCourseView({
             {eyebrow && <p className={panelStyles.welcomeDate}>{eyebrow}</p>}
             <h1 className={panelStyles.welcomeTitle}>{course.title}</h1>
             <p className={panelStyles.welcomeNote}>
-              {plural(stats.enrolledStudentsCount, 'student')} · {plural(assignments.length, 'assignment')}
+              {[
+                stats.enrolledStudentsCount !== null && plural(stats.enrolledStudentsCount, 'student'),
+                !loadError && plural(assignments.length, 'assignment'),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
           </div>
           <div className={panelStyles.headerActions}>
@@ -119,7 +130,7 @@ export function TeacherCourseView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={panelStyles.statValue}>{stats.enrolledStudentsCount}</p>
+            <p className={panelStyles.statValue}>{stats.enrolledStudentsCount ?? '—'}</p>
             <p className={panelStyles.statSub}>Manage roster</p>
           </Link>
 
@@ -130,7 +141,7 @@ export function TeacherCourseView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={panelStyles.statValue}>{stats.taCount}</p>
+            <p className={panelStyles.statValue}>{stats.taCount ?? '—'}</p>
             {stats.taCount === 0 && <p className={panelStyles.statSub}>None assigned</p>}
           </Link>
 
@@ -138,7 +149,7 @@ export function TeacherCourseView({
             href={graderHref}
             label="Requires grading"
             info={TIPS.needsGrading}
-            value={stats.needsGradingCount}
+            value={stats.needsGradingCount ?? '—'}
             sub={stats.needsGradingCount === 0 && 'All caught up'}
           />
 
@@ -146,9 +157,9 @@ export function TeacherCourseView({
             <div className={panelStyles.statTop}>
               <span>Published</span>
             </div>
-            <p className={panelStyles.statValue}>{published.length}</p>
+            <p className={panelStyles.statValue}>{loadError ? '—' : published.length}</p>
             <p className={panelStyles.statSub}>
-              {draftCount === 0 ? 'All published' : `${plural(draftCount, 'draft')}`}
+              {!loadError && (draftCount === 0 ? 'All published' : plural(draftCount, 'draft'))}
             </p>
           </div>
         </section>
@@ -161,7 +172,9 @@ export function TeacherCourseView({
             )}
           </div>
 
-          {!loading && assignments.length === 0 ? (
+          {loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
+          ) : !loading && assignments.length === 0 ? (
             <div className={panelStyles.emptyCard}>
               <p>No assignments yet</p>
               <button

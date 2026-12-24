@@ -9,12 +9,16 @@ import {
   type GradingRunListItemDto,
   type GradingRunsSummaryDto,
 } from '@/lib/api/grading-runs.api';
-import { SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
 import {
   toFilterQuery,
   toScopeQuery,
   type GradingRunsFilters,
 } from '@/app/components/grading-runs/types';
+import { SERVER_UNREACHABLE_MESSAGE, SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors } from '@/lib/notifications';
+import { useErrorSnackbar } from './useErrorSnackbar';
+
+const actionError = actionErrors('grading-runs-more');
 
 const PAGE_SIZE = 50;
 // The list endpoint returns at most this many rows per request
@@ -142,6 +146,7 @@ export function useGradingRuns(filters: GradingRunsFilters) {
 
   const loadMore = useCallback(async () => {
     if (nextCursor === null) return;
+    actionError.clear();
     setLoadingMore(true);
     try {
       const current: GradingRunsFilters = JSON.parse(filtersKey);
@@ -156,21 +161,14 @@ export function useGradingRuns(filters: GradingRunsFilters) {
           const seen = new Set(prev.runs.map((r) => r.id));
           const runs = [...prev.runs, ...res.data.items.filter((r) => !seen.has(r.id))];
           shownRowsRef.current = runs.length;
-          return { ...prev, runs, nextCursor: res.data.nextCursor, error: null };
+          return { ...prev, runs, nextCursor: res.data.nextCursor };
         });
       } else {
-        setData((prev) =>
-          prev && prev.key === filtersKey
-            ? { ...prev, error: res.error?.message ?? 'Failed to load more grading runs.' }
-            : prev
-        );
+        actionError.show(res.error.message);
       }
     } catch {
-      setData((prev) =>
-        prev && prev.key === filtersKey
-          ? { ...prev, error: 'Could not reach the server. Try again in a moment.' }
-          : prev
-      );
+      // The button stays in place, so it can be tried again
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setLoadingMore(false);
     }
@@ -178,7 +176,17 @@ export function useGradingRuns(filters: GradingRunsFilters) {
 
   const refresh = useCallback(() => setRefreshToken((t) => t + 1), []);
 
+  const onRetry = useCallback(() => {
+    setData(null);
+    refresh();
+  }, [refresh]);
+
   const isCurrent = data?.key === filtersKey;
+  const loadError = data?.error ?? null;
+  // It keeps trying every few seconds; rows from before the failure stay on screen
+  const hasRuns = isCurrent && data.runs.length > 0;
+  useErrorSnackbar('grading-runs-refresh', hasRuns ? loadError : null);
+
   return {
     health: data?.health ?? null,
     summary: isCurrent ? data.summary : null,
@@ -186,7 +194,8 @@ export function useGradingRuns(filters: GradingRunsFilters) {
     hasMore: nextCursor !== null,
     loading: !isCurrent,
     loadingMore,
-    error: data?.error ?? null,
+    error: hasRuns ? null : loadError,
+    onRetry,
     lastUpdatedAt: data?.lastUpdatedAt ?? null,
     loadMore,
     refresh,

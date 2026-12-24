@@ -8,16 +8,24 @@ import {
   rerunGradingRun,
   type GradingRunDetailDto,
 } from '@/lib/api/grading-runs.api';
-import { SERVER_UNREACHABLE_MESSAGE, SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
 import { isRunActive, type GradingRunsRole } from '@/app/components/grading-runs/types';
 import { useCanOpenCourse } from './useCanOpenCourse';
+import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE, SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors } from '@/lib/notifications';
+import { useErrorSnackbar } from './useErrorSnackbar';
+
+const actionError = actionErrors('grading-rerun');
 
 const ACTIVE_POLL_MS = 2000;
+// After a failed load that may work the next time
+const RETRY_MS = 5000;
 
 interface DetailState {
   runId: number;
   run: GradingRunDetailDto | null;
   error: string | null;
+  /** The load failed in a way that can pass, so it's tried again */
+  willRetry: boolean;
 }
 
 /**
@@ -27,8 +35,9 @@ interface DetailState {
 export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
   const router = useRouter();
   const [state, setState] = useState<DetailState | null>(null);
+  // Changing it loads the run again
+  const [reloadKey, setReloadKey] = useState(0);
   const [isRerunning, setIsRerunning] = useState(false);
-  const [rerunError, setRerunError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,11 +45,12 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
 
     const load = async () => {
       let active = false;
+      let failed = false;
       try {
         const res = await getGradingRun(runId);
         if (cancelled) return;
         if (res.success) {
-          setState({ runId, run: res.data, error: null });
+          setState({ runId, run: res.data, error: null, willRetry: false });
           active = isRunActive(res.data.status);
         } else {
           setState((prev) => ({
@@ -48,7 +58,10 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
             run: prev?.runId === runId ? prev.run : null,
             // The API's own message for a bad id is about its format
             error: res.error.code === '400' ? 'Grading run not found.' : res.error.message,
+            willRetry: isTemporaryFailure(res.error.code),
           }));
+          active = isTemporaryFailure(res.error.code);
+          failed = true;
         }
       } catch {
         if (cancelled) return;
@@ -56,11 +69,13 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
           runId,
           run: prev?.runId === runId ? prev.run : null,
           error: SERVER_UNREACHABLE_RETRYING_MESSAGE,
+          willRetry: true,
         }));
         active = true;
+        failed = true;
       }
       if (active && !cancelled) {
-        timer = setTimeout(() => void load(), ACTIVE_POLL_MS);
+        timer = setTimeout(() => void load(), failed ? RETRY_MS : ACTIVE_POLL_MS);
       }
     };
 
@@ -69,26 +84,33 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [runId]);
+  }, [runId, reloadKey]);
 
   // Object.is, since a bad id in the URL is NaN
   const current = state && Object.is(state.runId, runId) ? state : null;
   const run = current?.run ?? null;
   const canOpenCourse = useCanOpenCourse(run?.courseId ?? null);
 
+  const onRetry = useCallback(() => {
+    setState(null);
+    setReloadKey((key) => key + 1);
+  }, []);
+
+  useErrorSnackbar('run-refresh', run ? (current?.error ?? null) : null);
+
   const onRerun = useCallback(async () => {
     if (!run) return;
+    actionError.clear();
     setIsRerunning(true);
-    setRerunError(null);
     try {
       const res = await rerunGradingRun(run.id);
       if (!res.success) {
-        setRerunError(res.error.message);
+        actionError.show(res.error.message);
         return;
       }
       router.push(`/${role}/grading-runs/${res.data}`);
     } catch {
-      setRerunError(SERVER_UNREACHABLE_MESSAGE);
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setIsRerunning(false);
     }
@@ -97,9 +119,9 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
   return {
     run,
     loading: current === null,
-    error: current?.error ?? null,
+    error: run ? null : (current?.error ?? null),
+    onRetry: current?.willRetry ? onRetry : undefined,
     isRerunning,
-    rerunError,
     onRerun,
     submissionFileUrl: run?.submissionFileAvailable ? gradingRunFileUrl(run.id, 'submission') : null,
     graderFileUrl: run?.graderFileAvailable ? gradingRunFileUrl(run.id, 'grader') : null,

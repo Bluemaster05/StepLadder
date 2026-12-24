@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getProfile } from '@/lib/api/auth.api';
 import { searchUsers } from '@/lib/api/users.api';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   toUserItem,
   type UserCounts,
@@ -11,6 +10,7 @@ import {
   type UserRoleFilter,
 } from '@/app/components/users/types';
 import { userHref } from './useAdminUserDetail';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -21,6 +21,7 @@ interface UsersData {
   users: UserItem[];
   totalPages: number;
   counts: UserCounts | null;
+  error: string | null;
 }
 
 /**
@@ -34,7 +35,6 @@ export function useAdminUsersPage() {
   const [roleFilter, setRoleFilter] = useState<UserRoleFilter>('all');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<UsersData | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   // Bumped to load the current page again (after creating a user)
   const [reloadToken, setReloadToken] = useState(0);
@@ -73,8 +73,7 @@ export function useAdminUsersPage() {
       .then((res) => {
         if (cancelled) return;
         if (!res.success) {
-          setData({ key, users: [], totalPages: 1, counts: null });
-          setMessage(res.error?.message ?? 'Failed to load users');
+          setData({ key, users: [], totalPages: 1, counts: null, error: res.error.message });
         } else if (res.data.items.length === 0 && page > res.data.totalPages) {
           // The last page emptied (e.g. its only user was deleted): show the new last page
           setPage(res.data.totalPages);
@@ -84,13 +83,13 @@ export function useAdminUsersPage() {
             users: res.data.items.map((u) => toUserItem(u, null)),
             totalPages: res.data.totalPages,
             counts: res.data.counts,
+            error: null,
           });
         }
       })
       .catch(() => {
         if (cancelled) return;
-        setData({ key, users: [], totalPages: 1, counts: null });
-        setMessage(SERVER_UNREACHABLE_MESSAGE);
+        setData({ key, users: [], totalPages: 1, counts: null, error: SERVER_UNREACHABLE_MESSAGE });
       });
     return () => {
       cancelled = true;
@@ -105,13 +104,11 @@ export function useAdminUsersPage() {
 
   const onSearchChange = useCallback((value: string) => {
     setSearchQuery(value);
-    setMessage(null);
   }, []);
 
   const onRoleFilterChange = useCallback((filter: UserRoleFilter) => {
     setRoleFilter(filter);
     setPage(1);
-    setMessage(null);
   }, []);
 
   const totalPages = data?.totalPages ?? 1;
@@ -120,6 +117,7 @@ export function useAdminUsersPage() {
     () => setPage((p) => Math.min(totalPages, p + 1)),
     [totalPages]
   );
+  const onRetry = useCallback(() => setReloadToken((n) => n + 1), []);
   const onOpenCreate = useCallback(() => setIsCreateOpen(true), []);
   const onCloseCreate = useCallback(() => setIsCreateOpen(false), []);
 
@@ -139,7 +137,8 @@ export function useAdminUsersPage() {
     onSearchChange,
     roleFilter,
     onRoleFilterChange,
-    message,
+    error: current?.error ?? null,
+    onRetry,
     userHref,
     isCreateOpen,
     onOpenCreate,

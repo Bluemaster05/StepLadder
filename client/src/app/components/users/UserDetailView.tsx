@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { LoadError } from "@/app/components/load-error";
 import type { UserField, UserItem } from "./types";
 import { RoleList, initialsFor } from "./RoleList";
 import runStyles from "@/app/components/grading-runs/grading-runs.module.css";
@@ -13,8 +14,8 @@ export interface UserDetailViewProps {
   loading: boolean;
   /** Why loading the user failed */
   error: string | null;
-  /** What the last change did */
-  notice: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   /** The field being changed in place; its row shows `fieldEditor` instead of the value */
   editing: UserField | null;
   onEdit: (field: UserField) => void;
@@ -57,7 +58,7 @@ export function UserDetailView({
   user,
   loading,
   error,
-  notice,
+  onRetry,
   editing,
   onEdit,
   fieldEditor,
@@ -78,9 +79,7 @@ export function UserDetailView({
         {loading ? (
           <div className={runStyles.loadingState}>Loading user...</div>
         ) : (
-          <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
-            {error ?? "This user could not be found."}
-          </div>
+          <LoadError message={error ?? "This user could not be found."} onRetry={onRetry} />
         )}
       </div>
     );
@@ -109,12 +108,6 @@ export function UserDetailView({
           <div className={runStyles.titleLine} aria-hidden="true" />
         </div>
       </div>
-
-      {notice && (
-        <p className={styles.notice} role="status">
-          {notice}
-        </p>
-      )}
 
       <div className={user.isCurrentUser ? undefined : runStyles.detailLayout}>
       <section className={runStyles.panel} aria-labelledby="account-title">

@@ -21,13 +21,13 @@ import {
   type StepDisplayItem,
 } from './types';
 import styles from './AssignmentPage.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
   /** Set when the teacher replaced the assignment's grade. */
   gradeOverride: GradeOverride | null;
   onCompleteStep?: (step: StepDisplayItem) => void;
   completingStepId?: number | null;
-  completeError?: string | null;
 }
 
 function stepMeta(step: StepDisplayItem): string {
@@ -40,6 +40,8 @@ export function StudentAssignmentView({
   assignment,
   steps,
   loading,
+  loadError,
+  onRetry,
   expandedStepIds,
   onToggleStep,
   submission,
@@ -49,7 +51,6 @@ export function StudentAssignmentView({
   gradeOverride,
   onCompleteStep,
   completingStepId,
-  completeError,
 }: StudentAssignmentViewProps) {
   const { earned, total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
@@ -82,15 +83,12 @@ export function StudentAssignmentView({
           }
         />
 
-        {completeError && (
-          <div className={styles.actionError} role="alert">
-            {completeError}
-          </div>
-        )}
 
         <div className={styles.stepsList}>
           {loading ? (
             <StepsLoadingState />
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
           ) : steps.length === 0 ? (
             <StepsEmptyState />
           ) : (

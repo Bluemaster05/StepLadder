@@ -29,7 +29,7 @@ export async function getGraderConfigBuilds(
   const { data, error } = await client.GET('/api/grader-configs/{id}/builds', {
     params: { path: { id }, query },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load the grader images');
+  if (error || !data) return apiFailure(error, 'Could not load grader images');
   return { success: true, data, error: null };
 }
 
@@ -38,7 +38,7 @@ export async function rebuildGraderConfig(id: number): Promise<ApiResponse<Grade
   const { data, error } = await client.POST('/api/grader-configs/{id}/rebuild', {
     params: { path: { id } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to start the rebuild');
+  if (error || !data) return apiFailure(error, 'Could not start image rebuild');
   return { success: true, data, error: null };
 }
 
@@ -46,7 +46,7 @@ export async function getGraderImageBuild(id: number): Promise<ApiResponse<Grade
   const { data, error } = await client.GET('/api/grader-image-builds/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load the image build');
+  if (error || !data) return apiFailure(error, 'Could not load image build');
   return { success: true, data, error: null };
 }
 
@@ -55,7 +55,7 @@ export async function getStepGraderBuild(stepId: number): Promise<ApiResponse<St
   const { data, error } = await client.GET('/api/grader-image-builds/steps/{stepId}', {
     params: { path: { stepId } },
   });
-  if (error || !data) return apiFailure(error, "Failed to load the step's grader image");
+  if (error || !data) return apiFailure(error, 'Could not load step grader image');
   return { success: true, data, error: null };
 }
 

@@ -29,7 +29,6 @@ export interface MailServerFormState {
   serverTimeZone: string;
   saving: boolean;
   saveError: string | null;
-  savedMessage: string | null;
   onSave: () => void;
 }
 

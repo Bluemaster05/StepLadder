@@ -66,7 +66,7 @@ export async function createStep(data: CreateStepDto, file?: File): Promise<ApiR
     body: formData as unknown as components['schemas']['CreateStepDto'],
     query: {},
   });
-  if (error || !res) return apiFailure(error, 'Failed to create step');
+  if (error || !res) return apiFailure(error, 'Could not create step');
   return {
     success: true,
     data: res,
@@ -78,7 +78,7 @@ export async function getSteps(assignmentId: number): Promise<ApiResponse<StepLi
   const { data, error } = await client.GET('/api/steps', {
     params: { query: { assignmentId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch steps');
+  if (error || !data) return apiFailure(error, 'Could not load steps');
   return {
     success: true,
     data,
@@ -90,7 +90,7 @@ export async function getStepProgress(assignmentId: number): Promise<ApiResponse
   const { data, error } = await client.GET('/api/steps/progress/{assignmentId}', {
     params: { path: { assignmentId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch step progress');
+  if (error || !data) return apiFailure(error, 'Could not load step progress');
   return {
     success: true,
     data,
@@ -102,7 +102,7 @@ export async function getStepById(id: number): Promise<ApiResponse<StepResponseD
   const { data, error } = await client.GET('/api/steps/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch step');
+  if (error || !data) return apiFailure(error, 'Could not load step');
   return {
     success: true,
     data,
@@ -123,7 +123,7 @@ export async function updateStep(id: number, data: UpdateStepDto, file?: File): 
     body: formData as unknown as components['schemas']['UpdateStepDto'],
     query: {},
   });
-  if (error || !res) return apiFailure(error, 'Failed to update step');
+  if (error || !res) return apiFailure(error, 'Could not update step');
   return {
     success: true,
     data: res,
@@ -135,7 +135,7 @@ export async function deleteStep(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.DELETE('/api/steps/{id}', {
     params: { path: { id } },
   });
-  if (error) return apiFailure(error, 'Failed to delete step');
+  if (error) return apiFailure(error, 'Could not delete step');
   return {
     success: true,
     data: void 0,
@@ -147,7 +147,7 @@ export async function completeStep(id: number): Promise<ApiResponse<{ success: b
   const { data, error } = await client.POST('/api/steps/{id}/complete', {
     params: { path: { id } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to complete step');
+  if (error || !data) return apiFailure(error, 'Could not complete step');
   return {
     success: true,
     data,

@@ -13,7 +13,6 @@ import {
   type LabDto,
 } from '@/lib/api/labs.api';
 import { getGraderLimits, type GraderLimitsDto } from '@/lib/api/grader-configs.api';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import type { GraderConfigDraft, GraderConfigTab } from '@/app/components/grader-configs/types';
 import {
   draftToLabUpdate,
@@ -26,9 +25,19 @@ import {
 } from '@/app/components/playground/types';
 import { GRADER_CONFIGS_PATH } from './useGraderConfigs';
 import { useUnsavedChangesWarning } from './useUnsavedChangesWarning';
+import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors, dismissNotification, notifyError, notifySuccess } from '@/lib/notifications';
+
+const actionError = actionErrors('lab');
 
 // While a run is waiting or running, the lab is reloaded this often
 const POLL_MS = 2000;
+
+const SAVE_FAILED_KEY = 'lab-save';
+
+function notifySaveFailed(reasons: string[]): void {
+  notifyError("The settings weren't saved.", { key: SAVE_FAILED_KEY, details: reasons });
+}
 
 /**
  * Container logic for one playground lab: its settings draft (saved on Save, and before every
@@ -45,18 +54,16 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
   const [limits, setLimits] = useState<GraderLimitsDto | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(false);
+  // Changing it loads the lab again
+  const [reloadKey, setReloadKey] = useState(0);
   const [activeTab, setActiveTab] = useState<GraderConfigTab>('run');
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveErrors, setSaveErrors] = useState<string[]>([]);
   const [uploadingGrader, setUploadingGrader] = useState(false);
-  const [graderError, setGraderError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const [runError, setRunError] = useState<string | null>(null);
   const [busySampleId, setBusySampleId] = useState<number | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
-  const [configMessage, setConfigMessage] = useState<string | null>(null);
-  const [savedConfigHref, setSavedConfigHref] = useState<string | null>(null);
   const [isAddSampleOpen, setIsAddSampleOpen] = useState(false);
 
   // Read by reloads, so a background refresh never overwrites what the teacher is typing
@@ -88,9 +95,14 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
           applyLab(labRes.data);
           // Only orders the lab list, so a failure is not worth showing
           void recordLabVisit(labId).catch(() => undefined);
-        } else setLoadError(labRes.error.message);
+        } else {
+          setLoadError(labRes.error.message);
+          setCanRetry(isTemporaryFailure(labRes.error.code));
+        }
       } catch {
-        if (!cancelled) setLoadError(SERVER_UNREACHABLE_MESSAGE);
+        if (cancelled) return;
+        setLoadError(SERVER_UNREACHABLE_MESSAGE);
+        setCanRetry(true);
       } finally {
         if (!cancelled) setLoaded(true);
       }
@@ -99,7 +111,16 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
     return () => {
       cancelled = true;
     };
-  }, [labId, applyLab]);
+  }, [labId, applyLab, reloadKey]);
+
+  const onRetryLoad = useCallback(() => {
+    setLoaded(false);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  }, []);
+
+  // What was wrong with this lab's settings is no use on the next page
+  useEffect(() => () => dismissNotification(SAVE_FAILED_KEY), []);
 
   // Follow runs that are waiting or running until they finish
   const hasActiveRun = lab?.samples.some((s) => isLabRunActive(s.latestRun)) ?? false;
@@ -133,15 +154,15 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
   const saveDraft = useCallback(async (): Promise<LabDto | 'unchanged' | null> => {
     if (!draft || !dirtyRef.current) return 'unchanged';
     if (labNameProblem(draft) || labDraftProblems(draft, limits).length > 0) {
-      setSaveErrors(['Fix the highlighted errors before saving.']);
+      notifySaveFailed(['Fix the highlighted errors before saving.']);
       return null;
     }
     setSaving(true);
-    setSaveErrors([]);
+    dismissNotification(SAVE_FAILED_KEY);
     try {
       const res = await updateLab(labId, draftToLabUpdate(draft));
       if (!res.success) {
-        setSaveErrors(res.error.message.split('\n'));
+        notifySaveFailed(res.error.message.split('\n'));
         return null;
       }
       markDirty(false);
@@ -150,7 +171,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
       onSavedRef.current?.(res.data);
       return res.data;
     } catch {
-      setSaveErrors([SERVER_UNREACHABLE_MESSAGE]);
+      notifySaveFailed([SERVER_UNREACHABLE_MESSAGE]);
       return null;
     } finally {
       setSaving(false);
@@ -165,22 +186,22 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
   const onDiscard = useCallback(() => {
     if (!lab) return;
     markDirty(false);
-    setSaveErrors([]);
+    dismissNotification(SAVE_FAILED_KEY);
     setDraft(labToDraft(lab));
   }, [lab]);
 
   const onUploadGrader = useCallback(
     async (file: File) => {
+      actionError.clear();
       setUploadingGrader(true);
-      setGraderError(null);
       try {
         const res = await uploadLabGrader(labId, file);
         if (res.success) {
           setLab(res.data);
           onSavedRef.current?.(res.data);
-        } else setGraderError(res.error.message);
+        } else actionError.show(res.error.message);
       } catch {
-        setGraderError(SERVER_UNREACHABLE_MESSAGE);
+        actionError.show(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setUploadingGrader(false);
       }
@@ -190,18 +211,18 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
 
   const onRun = useCallback(
     async (sampleIds?: number[]) => {
-      setRunError(null);
+      actionError.clear();
       if (!(await saveIfDirty())) return;
       setStarting(true);
       try {
         const res = await runLab(labId, sampleIds);
         if (!res.success) {
-          setRunError(res.error.message);
+          actionError.show(res.error.message);
           return;
         }
         await reload();
       } catch {
-        setRunError(SERVER_UNREACHABLE_MESSAGE);
+        actionError.show(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setStarting(false);
       }
@@ -211,14 +232,14 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
 
   const onDeleteSample = useCallback(
     async (sampleId: number) => {
+      actionError.clear();
       setBusySampleId(sampleId);
-      setRunError(null);
       try {
         const res = await deleteLabSample(labId, sampleId);
-        if (!res.success) setRunError(res.error.message);
+        if (!res.success) actionError.show(res.error.message);
         await reload();
       } catch {
-        setRunError(SERVER_UNREACHABLE_MESSAGE);
+        actionError.show(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setBusySampleId(null);
       }
@@ -228,21 +249,21 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
 
   const saveConfig = useCallback(
     async (body: { mode: 'new'; name: string } | { mode: 'update' }) => {
-      setConfigMessage(null);
-      setSavedConfigHref(null);
+      actionError.clear();
       if (!(await saveIfDirty())) return;
       setSavingConfig(true);
       try {
         const res = await saveLabAsConfig(labId, body);
         if (!res.success) {
-          setConfigMessage(res.error.message);
+          actionError.show(res.error.message);
           return;
         }
-        setConfigMessage(body.mode === 'new' ? `Saved as ${res.data.name}.` : `Updated ${res.data.name}.`);
-        setSavedConfigHref(`${GRADER_CONFIGS_PATH}/${res.data.configId}`);
+        notifySuccess(body.mode === 'new' ? `Saved as ${res.data.name}.` : `Updated ${res.data.name}.`, {
+          action: { label: 'Open it', href: `${GRADER_CONFIGS_PATH}/${res.data.configId}` },
+        });
         await reload();
       } catch {
-        setConfigMessage(SERVER_UNREACHABLE_MESSAGE);
+        actionError.show(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setSavingConfig(false);
       }
@@ -254,6 +275,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
     lab,
     loading: !loaded,
     loadError,
+    onRetryLoad: canRetry ? onRetryLoad : undefined,
     limits,
     draft,
     onConfigChange,
@@ -263,24 +285,19 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
     onTabChange: setActiveTab,
     isDirty,
     saving,
-    saveErrors,
     onSave,
     onDiscard,
     onUploadGrader: (file: File) => void onUploadGrader(file),
     uploadingGrader,
-    graderError,
     graderUrl: lab?.hasGrader ? labGraderUrl(labId) : null,
     runHref: (runId: number) => labRunHref(labId, runId),
     onRun: (sampleIds?: number[]) => void onRun(sampleIds),
     starting,
-    runError,
     onDeleteSample: (sampleId: number) => void onDeleteSample(sampleId),
     busySampleId,
     onSaveAsConfig: (name: string) => void saveConfig({ mode: 'new', name: name.trim() }),
     onUpdateSourceConfig: () => void saveConfig({ mode: 'update' }),
     savingConfig,
-    configMessage,
-    savedConfigHref,
     isAddSampleOpen,
     onOpenAddSample: () => setIsAddSampleOpen(true),
     onCloseAddSample: () => setIsAddSampleOpen(false),

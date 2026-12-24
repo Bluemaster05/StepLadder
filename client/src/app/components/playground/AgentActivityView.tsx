@@ -6,6 +6,7 @@ import configStyles from '@/app/components/grader-configs/grader-configs.module.
 import { ShowMore } from '@/app/components/pager';
 import type { AgentToolCallDto } from '@/lib/api/agent-access.api';
 import styles from './playground.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface AgentActivityViewProps {
   calls: AgentToolCallDto[];
@@ -71,14 +72,10 @@ export function AgentActivityView({
         Agent activity
       </h2>
 
-      {error && (
-        <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
-
       {loading ? (
         <div className={configStyles.emptyState}>Loading activity...</div>
+      ) : error ? (
+        <LoadError message={error} />
       ) : calls.length === 0 ? (
         <div className={configStyles.emptyState}>
           No agent activity yet. <Link href={agentsHref}>Connect a coding agent</Link>

@@ -15,6 +15,7 @@ function AdminLogsPageContent() {
       logs={page.logs}
       loading={page.loading}
       error={page.error}
+      onRetry={page.onRetry}
       hasMore={page.hasMore}
       loadingMore={page.loadingMore}
       onLoadMore={page.loadMore}

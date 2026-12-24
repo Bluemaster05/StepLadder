@@ -9,6 +9,10 @@ import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
 import { StudentAssignmentView } from '@/app/components/assignment';
 import { completeStep } from '@/lib/api/steps.api';
 import { isReadOnlyStep, type StepDisplayItem } from '@/app/components/assignment/types';
+import { actionErrors } from '@/lib/notifications';
+import { loadErrorMessage } from '@/lib/api/required';
+
+const actionError = actionErrors('complete-step');
 
 function StudentAssignmentPageContent() {
   const params = useParams();
@@ -20,6 +24,7 @@ function StudentAssignmentPageContent() {
     gradeOverride,
     setSteps,
     loading,
+    loadError,
     expandedStepIds,
     toggleStep,
     expandOnlyStep,
@@ -27,13 +32,12 @@ function StudentAssignmentPageContent() {
   } = useAssignmentSteps(assignmentId);
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
   const [completingStepId, setCompletingStepId] = useState<number | null>(null);
-  const [completeError, setCompleteError] = useState<string | null>(null);
   const today = useToday();
   const attachments = useAssignmentAttachments(assignmentId);
 
   const handleCompleteStep = async (step: StepDisplayItem) => {
     try {
-      setCompleteError(null);
+      actionError.clear();
       setCompletingStepId(step.id);
       const currentIndex = steps.findIndex((s) => s.id === step.id);
       const nextStep =
@@ -57,7 +61,7 @@ function StudentAssignmentPageContent() {
         );
         const res = await completeStep(step.id);
         if (!res.success) {
-          setCompleteError(res.error?.message ?? 'Could not mark this step complete.');
+          actionError.show(res.error.message);
           await reload();
           return;
         }
@@ -69,8 +73,8 @@ function StudentAssignmentPageContent() {
       } else {
         expandOnlyStep(step.id);
       }
-    } catch {
-      setCompleteError('Could not mark this step complete. Try again.');
+    } catch (err) {
+      actionError.show(loadErrorMessage(err));
       await reload();
     } finally {
       setCompletingStepId(null);
@@ -83,6 +87,8 @@ function StudentAssignmentPageContent() {
       steps={steps}
       gradeOverride={gradeOverride}
       loading={loading}
+      loadError={loadError}
+      onRetry={() => void reload()}
       expandedStepIds={expandedStepIds}
       onToggleStep={(step) => toggleStep(step)}
       submission={submission}
@@ -91,7 +97,6 @@ function StudentAssignmentPageContent() {
       stepAttachments={attachments.forPlace}
       onCompleteStep={handleCompleteStep}
       completingStepId={completingStepId}
-      completeError={completeError}
     />
   );
 }

@@ -17,6 +17,7 @@ import { StudentDetailsPanel, useRosterConfirmations } from "./StudentDetailsMod
 import assignmentStyles from "@/app/components/assignment/AssignmentPage.module.css";
 import panelStyles from "@/app/components/dashboard/DashboardPanels.module.css";
 import styles from "./Roster.module.css";
+import { LoadError } from "@/app/components/load-error";
 
 const ROLE_FILTERS: { value: AllStudentsRoleFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -33,6 +34,9 @@ function courseOptionLabel(course: RosterCourse): string {
 
 export interface AllStudentsViewProps {
   loading: boolean;
+  /** Why what the page is about couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   people: RosterPerson[];
   courses: RosterCourse[];
   /** Student <-> TA in one course you teach */
@@ -43,8 +47,6 @@ export interface AllStudentsViewProps {
   removeError?: string | null;
   /** Membership with a role change in flight */
   busyMembershipId?: number | null;
-  /** Shown in the expanded details when a role change fails */
-  actionError?: string | null;
 }
 
 /** Sums a count over courses; null when any course's count is missing. */
@@ -58,6 +60,8 @@ function sumCounts(courses: RosterCourse[], pick: (course: RosterCourse) => numb
 /** Everyone in the courses you teach or TA, one row per person. */
 export function AllStudentsView({
   loading,
+  loadError,
+  onRetry,
   people,
   courses,
   onToggleTaRole,
@@ -65,7 +69,6 @@ export function AllStudentsView({
   isRemoving,
   removeError,
   busyMembershipId,
-  actionError,
 }: AllStudentsViewProps) {
   const [search, setSearch] = useState("");
   // Rows expanded to show details; read from the latest list, so they show role changes as they happen
@@ -119,7 +122,7 @@ export function AllStudentsView({
           courseTitle=""
           title="Students"
           meta={
-            loading
+            loading || loadError
               ? undefined
               : `${people.length} ${people.length === 1 ? "person" : "people"} across ${plural(courses.length, "course")}`
           }
@@ -201,6 +204,8 @@ export function AllStudentsView({
         <div className={assignmentStyles.stepsList} ref={listRef}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading students…</div>
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
           ) : people.length === 0 ? (
             <div className={assignmentStyles.notice}>
               {courses.length === 0 ? "You aren't teaching any courses yet." : "No one is enrolled in your courses yet."}
@@ -228,7 +233,6 @@ export function AllStudentsView({
                       onToggleTaRole={confirmations.requestRoleChange}
                       onRemove={confirmations.requestRemove}
                       busyMembershipId={busyMembershipId}
-                      error={actionError}
                     />
                   }
                 />
@@ -244,7 +248,7 @@ export function AllStudentsView({
           <div className={assignmentStyles.panelHead}>
             <h2 className={assignmentStyles.panelTitle}>Course rosters</h2>
           </div>
-          {courses.length === 0 && (
+          {courses.length === 0 && !loadError && (
             <p className={assignmentStyles.panelNote}>{loading ? "Loading…" : "No courses yet."}</p>
           )}
           {courses.map((course) => (

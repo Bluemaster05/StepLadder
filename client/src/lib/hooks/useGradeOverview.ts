@@ -17,12 +17,13 @@ import {
 } from '@/app/components/grade-overview/types';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { formatUserName } from '@/lib/userName';
+import { loadErrorMessage, required } from '@/lib/api/required';
 
 interface LoadedGradeOverview {
   /** Null when it couldn't be read, which leaves what is on screen as it was */
   course: CourseResponseDto | null;
   assignment: AssignmentResponseDto | null;
-  steps: StepResponseDto[] | null;
+  steps: StepResponseDto[];
   students: StudentOverviewItem[];
 }
 
@@ -34,9 +35,9 @@ async function loadGradeOverview(courseId: number, assignmentId: number): Promis
     getAssignmentStudentBreakdown(assignmentId),
   ]);
 
-  const steps = stepsRes.success && stepsRes.data ? stepsRes.data : null;
-  const totalPoints = (steps ?? []).reduce((sum, s) => sum + (s.points ?? 0), 0);
-  const breakdown = breakdownRes.success && breakdownRes.data ? breakdownRes.data : [];
+  const steps = required(stepsRes);
+  const totalPoints = steps.reduce((sum, s) => sum + (s.points ?? 0), 0);
+  const breakdown = required(breakdownRes);
 
   return {
     course: courseRes.success && courseRes.data ? courseRes.data : null,
@@ -64,6 +65,9 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
   const [steps, setSteps] = useState<StepResponseDto[]>([]);
   const [students, setStudents] = useState<StudentOverviewItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Changing it loads everything again
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Expanded student and step tracking
   const [expandedStudentIds, setExpandedStudentIds] = useState<Set<number>>(new Set());
@@ -78,7 +82,7 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
   const applyLoaded = useCallback((loaded: LoadedGradeOverview) => {
     if (loaded.course) setCourse(loaded.course);
     if (loaded.assignment) setAssignment(loaded.assignment);
-    if (loaded.steps) setSteps(loaded.steps);
+    setSteps(loaded.steps);
     setStudents(loaded.students);
   }, []);
 
@@ -88,8 +92,8 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
       .then((loaded) => {
         if (!cancelled) applyLoaded(loaded);
       })
-      .catch(() => {
-        if (!cancelled) setStudents([]);
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -97,7 +101,13 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
     return () => {
       cancelled = true;
     };
-  }, [courseId, assignmentId, applyLoaded]);
+  }, [courseId, assignmentId, applyLoaded, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   // Lazy-load steps for a student when their row is expanded
   const loadStudentSteps = useCallback(
@@ -105,7 +115,7 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
       // A refresh keeps the steps on screen until the new ones are in
       if (!isRefresh) {
         setStudents((prev) =>
-          prev.map((s) => (s.id === studentId ? { ...s, isLoadingSteps: true } : s))
+          prev.map((s) => (s.id === studentId ? { ...s, isLoadingSteps: true, stepsFailed: false } : s))
         );
       }
 
@@ -171,14 +181,15 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
         } else if (!isRefresh) {
           setStudents((prev) =>
             prev.map((s) =>
-              s.id === studentId ? { ...s, steps: [], isLoadingSteps: false } : s
+              s.id === studentId ? { ...s, isLoadingSteps: false, stepsFailed: true } : s
             )
           );
         }
       } catch {
+        if (isRefresh) return;
         setStudents((prev) =>
           prev.map((s) =>
-            s.id === studentId ? { ...s, isLoadingSteps: false } : s
+            s.id === studentId ? { ...s, isLoadingSteps: false, stepsFailed: true } : s
           )
         );
       }
@@ -251,6 +262,8 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
     steps,
     students,
     loading,
+    loadError,
+    onRetry: handleRetry,
     totalPossiblePoints,
     expandedStudentIds,
     expandedStepIds,

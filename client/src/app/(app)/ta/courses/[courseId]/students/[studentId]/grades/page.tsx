@@ -15,7 +15,8 @@ export default function TaStudentGradesPage() {
     studentEmail,
     assignments,
     loading,
-    loadFailed,
+    loadError,
+    onRetry,
     expandedAssignmentIds,
     expandedStepIds,
     onToggleAssignment,
@@ -33,7 +34,8 @@ export default function TaStudentGradesPage() {
       studentEmail={studentEmail}
       assignments={assignments}
       loading={loading}
-      loadFailed={loadFailed}
+      loadError={loadError}
+      onRetry={onRetry}
       expandedAssignmentIds={expandedAssignmentIds}
       expandedStepIds={expandedStepIds}
       onToggleAssignment={onToggleAssignment}

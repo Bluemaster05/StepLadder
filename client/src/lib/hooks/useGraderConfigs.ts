@@ -14,10 +14,19 @@ import {
   type GraderConfigResponseDto,
   type GraderLimitsDto,
 } from '@/lib/api/grader-configs.api';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import type { PlatformLimitsDraft } from '@/app/components/grader-configs/types';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors, dismissNotification, notifyError, notifySuccess } from '@/lib/notifications';
+import { useErrorSnackbar } from './useErrorSnackbar';
+
+const actionError = actionErrors('grader-configs');
 
 export const GRADER_CONFIGS_PATH = '/teacher/grader-configs';
+const IMPORT_FAILED_KEY = 'config-import';
+
+function notifyImportFailed(reasons: string[]): void {
+  notifyError('Could not import grader config.', { key: IMPORT_FAILED_KEY, details: reasons });
+}
 
 /**
  * Just enough shape to send to the server, which checks every field. Anything else is
@@ -91,9 +100,7 @@ export function useGraderConfigs() {
     graderCpuLimit: '',
   });
   const [busyConfigId, setBusyConfigId] = useState<number | null>(null);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [savingLimits, setSavingLimits] = useState(false);
-  const [limitsMessage, setLimitsMessage] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
@@ -121,23 +128,21 @@ export function useGraderConfigs() {
   }, [refreshToken]);
 
   const [importing, setImporting] = useState(false);
-  const [importErrors, setImportErrors] = useState<string[]>([]);
 
   const onImport = useCallback(
     async (file: File) => {
       setImporting(true);
-      setImportErrors([]);
-      setActionMessage(null);
+      dismissNotification(IMPORT_FAILED_KEY);
       try {
         let parsed: unknown;
         try {
           parsed = JSON.parse(await file.text());
         } catch {
-          setImportErrors([`${file.name} isn't valid JSON.`]);
+          notifyImportFailed([`${file.name} isn't valid JSON.`]);
           return;
         }
         if (!isExportFile(parsed)) {
-          setImportErrors([
+          notifyImportFailed([
             'Invalid grader config file. Expected format "stepladder-grader-config" with version and config fields.',
           ]);
           return;
@@ -146,10 +151,10 @@ export function useGraderConfigs() {
         if (res.success) {
           router.push(`${GRADER_CONFIGS_PATH}/${res.data.id}`);
         } else {
-          setImportErrors(res.error.message.split('\n'));
+          notifyImportFailed(res.error.message.split('\n'));
         }
       } catch {
-        setImportErrors([SERVER_UNREACHABLE_MESSAGE]);
+        notifyImportFailed([SERVER_UNREACHABLE_MESSAGE]);
       } finally {
         setImporting(false);
       }
@@ -159,17 +164,17 @@ export function useGraderConfigs() {
 
   const onDuplicate = useCallback(
     async (id: number) => {
+      actionError.clear();
       setBusyConfigId(id);
-      setActionMessage(null);
       try {
         const res = await duplicateGraderConfig(id);
         if (res.success) {
           router.push(`${GRADER_CONFIGS_PATH}/${res.data.id}`);
         } else {
-          setActionMessage(res.error.message);
+          actionError.show(res.error.message);
         }
       } catch {
-        setActionMessage(SERVER_UNREACHABLE_MESSAGE);
+        actionError.show(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setBusyConfigId(null);
       }
@@ -178,26 +183,26 @@ export function useGraderConfigs() {
   );
 
   const onDelete = useCallback(async (id: number) => {
+    actionError.clear();
     setBusyConfigId(id);
-    setActionMessage(null);
     try {
       const res = await deleteGraderConfig(id);
       if (res.success) {
-        setActionMessage('Config deleted.');
+        notifySuccess('Config deleted.');
         setRefreshToken((t) => t + 1);
       } else {
-        setActionMessage(res.error.message);
+        actionError.show(res.error.message);
       }
     } catch {
-      setActionMessage(SERVER_UNREACHABLE_MESSAGE);
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setBusyConfigId(null);
     }
   }, []);
 
   const onSaveLimits = useCallback(async () => {
+    actionError.clear();
     setSavingLimits(true);
-    setLimitsMessage(null);
     try {
       const res = await updateGraderLimits({
         maxGraderTimeoutSeconds: Number(limitsDraft.maxGraderTimeoutSeconds),
@@ -216,24 +221,33 @@ export function useGraderConfigs() {
       if (res.success) {
         setLimits(res.data);
         setLimitsDraft(limitsToDraft(res.data));
-        setLimitsMessage('Limits saved.');
+        notifySuccess('Limits saved.');
       } else {
-        setLimitsMessage(res.error.message.split('\n').join(' '));
+        actionError.show("The limits weren't saved.", { details: res.error.message.split('\n') });
       }
     } catch {
-      setLimitsMessage(SERVER_UNREACHABLE_MESSAGE);
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setSavingLimits(false);
     }
   }, [limitsDraft]);
 
+  const onRetry = useCallback(() => {
+    setLoaded(false);
+    setError(null);
+    setRefreshToken((t) => t + 1);
+  }, []);
+
+  const hasConfigs = configs.length > 0;
+  useErrorSnackbar('configs-refresh', hasConfigs ? error : null);
+
   return {
     onImport,
     importing,
-    importErrors,
     configs,
     loading: !loaded,
-    error,
+    error: hasConfigs ? null : error,
+    onRetry,
     isAdmin,
     limits,
     limitsDraft,
@@ -241,9 +255,7 @@ export function useGraderConfigs() {
       setLimitsDraft((d) => ({ ...d, ...patch })),
     onSaveLimits,
     savingLimits,
-    limitsMessage,
     busyConfigId,
-    actionMessage,
     onDuplicate,
     onDelete,
     newHref: `${GRADER_CONFIGS_PATH}/new`,

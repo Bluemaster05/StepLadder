@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { getAssignments, type AssignmentResponseDto } from '@/lib/api/assignments.api';
 import { getCourseById, type CourseResponseDto } from '@/lib/api/courses.api';
 import { useGraderQueue } from './useGraderQueue';
+import { isRefused } from '@/lib/api/errorMessage';
 
 /** One course's grader, across its assignments. */
 export function useCourseGrader(courseId: number) {
@@ -19,7 +20,7 @@ export function useCourseGrader(courseId: number) {
       .then(([courseRes, assignmentsRes]) => {
         if (cancelled) return;
         if (courseRes.success) setCourse(courseRes.data);
-        else setIsMissing(['400', '403', '404'].includes(courseRes.error.code));
+        else setIsMissing(isRefused(courseRes.error.code));
         if (assignmentsRes.success) {
           setAssignments([...assignmentsRes.data].sort((a, b) => a.title.localeCompare(b.title)));
         }

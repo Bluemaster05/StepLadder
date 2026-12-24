@@ -10,6 +10,7 @@ import { SearchableSelect } from '@/app/components/searchable-select';
 import { InfoTip } from '@/app/components/tooltip';
 import type { LabSummaryDto } from './types';
 import styles from './playground.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 const LABS_PAGE_SIZE = 20;
 /** Fewer than this are quicker to read than to search */
@@ -19,6 +20,8 @@ export interface PlaygroundListViewProps {
   labs: LabSummaryDto[];
   loading: boolean;
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   labHref: (id: number) => string;
   /** The Coding agents page. */
   agentsHref: string;
@@ -41,6 +44,7 @@ export function PlaygroundListView({
   labs,
   loading,
   error,
+  onRetry,
   labHref,
   agentsHref,
   configOptions,
@@ -150,13 +154,10 @@ export function PlaygroundListView({
         <h2 id="labs-title" className={configStyles.sectionTitle}>
           Your labs
         </h2>
-        {error && (
-          <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-            {error}
-          </div>
-        )}
         {loading ? (
           <div className={configStyles.emptyState}>Loading labs...</div>
+        ) : error ? (
+          <LoadError message={error} onRetry={onRetry} />
         ) : labs.length === 0 ? (
           <div className={configStyles.emptyState}>No labs yet.</div>
         ) : (

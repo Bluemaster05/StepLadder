@@ -30,7 +30,7 @@ export async function getAssignmentAttachments(
   const { data, error } = await client.GET('/api/assignments/{id}/attachments', {
     params: { path: { id: assignmentId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load attachments');
+  if (error || !data) return apiFailure(error, 'Could not load attachments');
   return { success: true, data, error: null };
 }
 
@@ -62,7 +62,7 @@ export async function addAssignmentLink(
     params: { path: { id: assignmentId }, query: stepId === null ? {} : { stepId } },
     body: link,
   });
-  if (error || !data) return apiFailure(error, 'Could not add the link');
+  if (error || !data) return apiFailure(error, 'Could not add link');
   return { success: true, data, error: null };
 }
 
@@ -74,6 +74,6 @@ export async function deleteAssignmentAttachment(
     '/api/assignments/{id}/attachments/{attachmentId}',
     { params: { path: { id: assignmentId, attachmentId } } }
   );
-  if (error || !response.ok) return apiFailure(error, 'Could not remove the attachment', response.status);
+  if (error || !response.ok) return apiFailure(error, 'Could not remove attachment', response.status);
   return { success: true, data: null, error: null };
 }

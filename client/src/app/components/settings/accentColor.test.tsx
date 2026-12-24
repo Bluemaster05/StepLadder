@@ -12,6 +12,7 @@ function Harness() {
     <SettingsView
       loading={false}
       loadError={null}
+      onRetry={noop}
       account={{ name: "Ada", email: "ada@example.com", emailVerified: true }}
       resend={{ sending: false, message: null, onResend: noop }}
       changeEmail={{
@@ -24,7 +25,7 @@ function Harness() {
         sentMessage: null,
         onSubmit: noop,
       }}
-      notifications={{ preferences: [], savingType: null, error: null, onToggle: noop }}
+      notifications={{ preferences: [], savingType: null, onToggle: noop }}
       accent={accent}
       onAccentChange={setAccent}
       onEditName={noop}

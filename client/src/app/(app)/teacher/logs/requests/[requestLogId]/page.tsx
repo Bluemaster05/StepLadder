@@ -14,6 +14,7 @@ export default function RequestLogPage() {
       request={detail.request}
       loading={detail.loading}
       error={detail.error}
+      onRetry={detail.onRetry}
       backHref={detail.backHref}
       gradingRunHref={detail.gradingRunHref}
       allLogsHref={detail.allLogsHref}

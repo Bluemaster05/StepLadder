@@ -5,11 +5,11 @@ import configStyles from '@/app/components/grader-configs/grader-configs.module.
 import { RUN_STATUS_LABELS } from '@/app/components/grading-runs/types';
 import { formatScore, type LabRunSummaryDto } from './types';
 import styles from './playground.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface LabRunnerViewProps {
   /** The samples, with run buttons and their latest results (LabSamplesPanel). */
   samplesPanel: ReactNode;
-  runError: string | null;
   /** Whether the sandbox process, which does the runs, is up. */
   sandboxRunning: boolean;
   /** The selected sample, or null when there are none. */
@@ -22,6 +22,7 @@ export interface LabRunnerViewProps {
   detail: ReactNode;
   detailLoading: boolean;
   detailError: string | null;
+  onRetryDetail: () => void;
 }
 
 function runLabel(run: LabRunSummaryDto): string {
@@ -43,11 +44,6 @@ export function LabRunnerView(props: LabRunnerViewProps) {
         {!props.sandboxRunning && (
           <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="status">
             The playground sandbox isn&apos;t running. Ask an admin to start it.
-          </div>
-        )}
-        {props.runError && (
-          <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-            {props.runError}
           </div>
         )}
         {props.samplesPanel}
@@ -78,9 +74,7 @@ export function LabRunnerView(props: LabRunnerViewProps) {
               )}
             </div>
             {props.detailError ? (
-              <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-                {props.detailError}
-              </div>
+              <LoadError message={props.detailError} onRetry={props.onRetryDetail} />
             ) : props.detail ? (
               props.detail
             ) : props.detailLoading ? (

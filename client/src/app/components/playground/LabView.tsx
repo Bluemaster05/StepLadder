@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { LAB_VIEW_TABS, PLAYGROUND_PATH, type LabDto, type LabViewTab } from './types';
 import { ScrollableTabList } from '@/app/components/scrollable-tabs';
@@ -11,6 +12,8 @@ export interface LabViewProps {
   lab: LabDto | null;
   loading: boolean;
   loadError: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   tab: LabViewTab;
   onTabChange: (tab: LabViewTab) => void;
   /** A dot on the Config tab: unsaved changes. */
@@ -49,9 +52,7 @@ export function LabView(props: LabViewProps) {
         {props.loading ? (
           <div className={configStyles.emptyState}>Loading lab...</div>
         ) : (
-          <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-            {props.loadError ?? 'This lab could not be found.'}
-          </div>
+          <LoadError message={props.loadError ?? 'This lab could not be found.'} onRetry={props.onRetry} />
         )}
       </div>
     );

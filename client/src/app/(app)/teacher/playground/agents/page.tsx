@@ -49,6 +49,7 @@ function TeacherAgentAccessContent() {
       info={access.info}
       loading={access.loading}
       loadError={access.loadError}
+      onRetry={access.onRetry}
       playgroundHref={PLAYGROUND_PATH}
       tokenName={access.tokenName}
       onTokenNameChange={access.onTokenNameChange}
@@ -61,7 +62,6 @@ function TeacherAgentAccessContent() {
       onDismissCreated={access.onDismissCreated}
       onRevoke={access.onRevoke}
       revokingId={access.revokingId}
-      revokeError={access.revokeError}
       labs={labs}
       kitLabId={kitLabId}
       onKitLabChange={setChosenLabId}

@@ -19,7 +19,7 @@ export type { AgentAccessInfoDto, ApiTokenDto, CreatedApiTokenDto, TokenLifetime
 
 export async function getAgentAccess(): Promise<ApiResponse<AgentAccessInfoDto>> {
   const { data, error } = await client.GET('/api/agent-access');
-  if (error || !data) return apiFailure(error, 'Failed to load your access tokens');
+  if (error || !data) return apiFailure(error, 'Could not load access tokens');
   return { success: true, data, error: null };
 }
 
@@ -30,7 +30,7 @@ export async function createApiToken(
   const { data, error } = await client.POST('/api/agent-access/tokens', {
     body: { name, expiresInDays },
   });
-  if (error || !data) return apiFailure(error, 'Failed to create token');
+  if (error || !data) return apiFailure(error, 'Could not create access token');
   return { success: true, data, error: null };
 }
 
@@ -38,7 +38,7 @@ export async function revokeApiToken(tokenId: number): Promise<ApiResponse<ApiTo
   const { data, error } = await client.POST('/api/agent-access/tokens/{tokenId}/revoke', {
     params: { path: { tokenId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to revoke the token');
+  if (error || !data) return apiFailure(error, 'Could not revoke access token');
   return { success: true, data, error: null };
 }
 
@@ -70,6 +70,6 @@ export async function getLabAgentActivity(
       },
     },
   });
-  if (error || !data) return apiFailure(error, "Failed to load the agent's activity");
+  if (error || !data) return apiFailure(error, 'Could not load agent activity');
   return { success: true, data, error: null };
 }

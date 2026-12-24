@@ -62,7 +62,9 @@ describe('CreateAssignmentModal and useAssignmentForm', () => {
     render(<TestHarness assignmentId={42} />);
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Could not reach the server. Try again in a moment.');
+    expect(alert.textContent).toContain('Could not reach the server. Try again in a moment.');
+    // No blank form to save over the assignment
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getProfile } from '@/lib/api/auth.api';
+import { isRefused } from '@/lib/api/errorMessage';
 
 /**
  * For pages only platform admins may open. Resolves to true once the signed-in user is
@@ -19,14 +20,15 @@ export function useRequirePlatformAdmin(): boolean {
     getProfile()
       .then((res) => {
         if (cancelled) return;
-        if (res.success && res.data?.roles.includes('PLATFORM_ADMIN')) {
+        // An outage isn't a "no": the page opens and says what it couldn't load
+        if (res.success ? res.data?.roles.includes('PLATFORM_ADMIN') : !isRefused(res.error.code)) {
           setAllowed(true);
         } else {
           router.replace('/not-found');
         }
       })
       .catch(() => {
-        if (!cancelled) router.replace('/not-found');
+        if (!cancelled) setAllowed(true);
       });
     return () => {
       cancelled = true;

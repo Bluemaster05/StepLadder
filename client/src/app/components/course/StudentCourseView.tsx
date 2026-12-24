@@ -12,12 +12,16 @@ import {
 import type { CourseHeaderLabels, StudentAssignmentItem } from './types';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface StudentCourseViewProps {
   courseId: number;
   course: CourseHeaderLabels;
   assignments: StudentAssignmentItem[];
   loading?: boolean;
+  /** Why the assignments couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   today: Date | null;
   emptyMessage?: string;
 }
@@ -31,6 +35,8 @@ export function StudentCourseView({
   course,
   assignments,
   loading = false,
+  loadError,
+  onRetry,
   today,
   emptyMessage = 'No assignments yet',
 }: StudentCourseViewProps) {
@@ -71,7 +77,9 @@ export function StudentCourseView({
             <p className={panelStyles.welcomeNote}>
               {loading
                 ? 'Loading assignments…'
-                : assignments.length === 0
+                : loadError
+                  ? null
+                  : assignments.length === 0
                   ? 'No assignments posted yet'
                   : `${completedCount} of ${plural(assignments.length, 'assignment')} complete`}
             </p>
@@ -111,7 +119,9 @@ export function StudentCourseView({
             )}
           </div>
 
-          {!loading && assignments.length === 0 ? (
+          {loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
+          ) : !loading && assignments.length === 0 ? (
             <p className={panelStyles.emptyCard}>{emptyMessage}</p>
           ) : (
             <div className={panelStyles.table}>

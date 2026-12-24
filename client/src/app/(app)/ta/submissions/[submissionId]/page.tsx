@@ -14,6 +14,7 @@ export default function TaSubmissionPage() {
       submission={detail.submission}
       loading={detail.loading}
       error={detail.error}
+      onRetry={detail.onRetry}
       backLinks={detail.backLinks}
       runHref={detail.runHref}
       submissionHref={detail.submissionHref}
@@ -21,7 +22,6 @@ export default function TaSubmissionPage() {
       canRerun={detail.canRerun}
       onRerun={detail.onRerun}
       isRerunning={detail.isRerunning}
-      rerunError={detail.rerunError}
       submissionFileUrl={detail.submissionFileUrl}
     />
   );

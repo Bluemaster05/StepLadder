@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import {
   summarizeConfig,
   type GraderConfigResponseDto,
@@ -21,6 +22,8 @@ export interface GraderConfigsListViewProps {
   configs: GraderConfigResponseDto[];
   loading: boolean;
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   newHref: string;
   configHref: (id: number) => string;
   onDuplicate: (id: number) => void;
@@ -28,9 +31,7 @@ export interface GraderConfigsListViewProps {
   /** Create a config from an exported JSON file. */
   onImport: (file: File) => void;
   importing: boolean;
-  importErrors: string[];
   busyConfigId: number | null;
-  actionMessage: string | null;
   // Platform admins only
   isAdmin: boolean;
   limits: GraderLimitsDto | null;
@@ -38,29 +39,26 @@ export interface GraderConfigsListViewProps {
   onLimitsDraftChange: (patch: Partial<PlatformLimitsDraft>) => void;
   onSaveLimits: () => void;
   savingLimits: boolean;
-  limitsMessage: string | null;
 }
 
 export function GraderConfigsListView({
   configs,
   loading,
   error,
+  onRetry,
   newHref,
   configHref,
   onDuplicate,
   onDelete,
   onImport,
   importing,
-  importErrors,
   busyConfigId,
-  actionMessage,
   isAdmin,
   limits,
   limitsDraft,
   onLimitsDraftChange,
   onSaveLimits,
   savingLimits,
-  limitsMessage,
 }: GraderConfigsListViewProps) {
   // UI-only: which config is waiting for delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -106,31 +104,12 @@ export function GraderConfigsListView({
         </p>
       </div>
 
-      {error && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
-      {importErrors.length > 0 && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          <span className={styles.calloutTitle}>That file couldn&apos;t be imported.</span>
-          <ul className={styles.errorList}>
-            {importErrors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {actionMessage && (
-        <div className={styles.callout} role="status">
-          {actionMessage}
-        </div>
-      )}
-
       <div className={isAdmin ? styles.formLayout : undefined}>
         <div>
           {loading && configs.length === 0 ? (
             <div className={styles.emptyState}>Loading grader configs...</div>
+          ) : error ? (
+            <LoadError message={error} onRetry={onRetry} />
           ) : (
             <>
               {configs.length > SEARCH_FROM && (
@@ -456,11 +435,6 @@ export function GraderConfigsListView({
                 {savingLimits ? 'Saving...' : 'Save limits'}
               </button>
             </div>
-            {limitsMessage && (
-              <p className={styles.notice} role="status">
-                {limitsMessage}
-              </p>
-            )}
           </section>
         )}
       </div>

@@ -69,20 +69,20 @@ export type {
 /** The teacher's labs, most recently opened first. */
 export async function listLabs(): Promise<ApiResponse<LabSummaryDto[]>> {
   const { data, error } = await client.GET('/api/labs');
-  if (error || !data) return apiFailure(error, 'Failed to load your labs');
+  if (error || !data) return apiFailure(error, 'Could not load labs');
   return { success: true, data, error: null };
 }
 
 export async function getLab(id: number): Promise<ApiResponse<LabDto>> {
   const { data, error } = await client.GET('/api/labs/{id}', { params: { path: { id } } });
-  if (error || !data) return apiFailure(error, 'Failed to load the lab');
+  if (error || !data) return apiFailure(error, 'Could not load lab');
   return { success: true, data, error: null };
 }
 
 /** Notes that the teacher opened the lab, which puts it first in their lab list. */
 export async function recordLabVisit(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.POST('/api/labs/{id}/visit', { params: { path: { id } } });
-  if (error) return apiFailure(error, 'Failed to record the visit');
+  if (error) return apiFailure(error, 'Could not record lab visit');
   return { success: true, data: undefined, error: null };
 }
 
@@ -90,19 +90,19 @@ export async function createLab(name: string, fromConfigId?: number): Promise<Ap
   const { data, error } = await client.POST('/api/labs', {
     body: fromConfigId === undefined ? { name } : { name, fromConfigId },
   });
-  if (error || !data) return apiFailure(error, 'Failed to create the lab');
+  if (error || !data) return apiFailure(error, 'Could not create lab');
   return { success: true, data, error: null };
 }
 
 export async function updateLab(id: number, body: UpdateLabDto): Promise<ApiResponse<LabDto>> {
   const { data, error } = await client.PATCH('/api/labs/{id}', { params: { path: { id } }, body });
-  if (error || !data) return apiFailure(error, 'Failed to save the lab');
+  if (error || !data) return apiFailure(error, 'Could not save lab');
   return { success: true, data, error: null };
 }
 
 export async function deleteLab(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.DELETE('/api/labs/{id}', { params: { path: { id } } });
-  if (error) return apiFailure(error, 'Failed to delete the lab');
+  if (error) return apiFailure(error, 'Could not delete lab');
   return { success: true, data: undefined, error: null };
 }
 
@@ -141,7 +141,7 @@ export async function addLabSample(id: number, sample: NewLabSample): Promise<Ap
     params: { path: { id } },
     body: formData as unknown as SampleUploadBody,
   });
-  if (error || !data) return apiFailure(error, 'Could not add the sample');
+  if (error || !data) return apiFailure(error, 'Could not add sample');
   return { success: true, data, error: null };
 }
 
@@ -154,7 +154,7 @@ export async function updateLabSample(
     params: { path: { id, sampleId } },
     body,
   });
-  if (error || !data) return apiFailure(error, 'Could not save the sample');
+  if (error || !data) return apiFailure(error, 'Could not save sample');
   return { success: true, data, error: null };
 }
 
@@ -183,7 +183,7 @@ export async function deleteLabSample(id: number, sampleId: number): Promise<Api
   const { error } = await client.DELETE('/api/labs/{id}/samples/{sampleId}', {
     params: { path: { id, sampleId } },
   });
-  if (error) return apiFailure(error, 'Could not delete the sample');
+  if (error) return apiFailure(error, 'Could not delete sample');
   return { success: true, data: undefined, error: null };
 }
 
@@ -193,7 +193,7 @@ export async function runLab(id: number, sampleIds?: number[]): Promise<ApiRespo
     params: { path: { id } },
     body: sampleIds ? { sampleIds } : {},
   });
-  if (error || !data) return apiFailure(error, 'Could not start the run');
+  if (error || !data) return apiFailure(error, 'Could not start lab run');
   return { success: true, data: data.items, error: null };
 }
 
@@ -201,7 +201,7 @@ export async function listLabRuns(id: number, sampleId?: number): Promise<ApiRes
   const { data, error } = await client.GET('/api/labs/{id}/runs', {
     params: { path: { id }, query: sampleId === undefined ? {} : { sampleId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load runs');
+  if (error || !data) return apiFailure(error, 'Could not load lab runs');
   return { success: true, data: data.items, error: null };
 }
 
@@ -209,7 +209,7 @@ export async function getLabRun(id: number, runId: number): Promise<ApiResponse<
   const { data, error } = await client.GET('/api/labs/{id}/runs/{runId}', {
     params: { path: { id, runId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load the run');
+  if (error || !data) return apiFailure(error, 'Could not load lab run');
   return { success: true, data, error: null };
 }
 
@@ -221,7 +221,7 @@ export async function saveLabAsConfig(
     params: { path: { id } },
     body,
   });
-  if (error || !data) return apiFailure(error, 'Could not save the config');
+  if (error || !data) return apiFailure(error, 'Could not save grader config');
   return { success: true, data, error: null };
 }
 
@@ -230,7 +230,7 @@ export async function getLabTargetAssignments(courseId: number): Promise<ApiResp
   const { data, error } = await client.GET('/api/labs/step-targets/courses/{courseId}', {
     params: { path: { courseId } },
   });
-  if (error || !data) return apiFailure(error, "Could not load the course's assignments");
+  if (error || !data) return apiFailure(error, 'Could not load course assignments');
   return { success: true, data, error: null };
 }
 
@@ -239,14 +239,14 @@ export async function getLabTargetSteps(assignmentId: number): Promise<ApiRespon
   const { data, error } = await client.GET('/api/labs/step-targets/assignments/{assignmentId}', {
     params: { path: { assignmentId } },
   });
-  if (error || !data) return apiFailure(error, "Could not load the assignment's steps");
+  if (error || !data) return apiFailure(error, 'Could not load assignment steps');
   return { success: true, data, error: null };
 }
 
 /** The configs and the courses you teach that a lab can be saved to. */
 export async function getLabStepTargets(id: number): Promise<ApiResponse<LabStepTargetsDto>> {
   const { data, error } = await client.GET('/api/labs/{id}/step-targets', { params: { path: { id } } });
-  if (error || !data) return apiFailure(error, 'Could not load your steps and configs');
+  if (error || !data) return apiFailure(error, 'Could not load steps and configs');
   return { success: true, data, error: null };
 }
 
@@ -256,7 +256,7 @@ export async function saveLabToStep(id: number, body: SaveLabToStepDto): Promise
     params: { path: { id } },
     body,
   });
-  if (error || !data) return apiFailure(error, 'Could not save to the step');
+  if (error || !data) return apiFailure(error, 'Could not save lab to step');
   return { success: true, data, error: null };
 }
 
@@ -268,7 +268,7 @@ export async function getCheckpointTree(
   const { data, error } = await client.GET('/api/labs/{id}/runs/{runId}/checkpoints/{name}/tree', {
     params: { path: { id, runId, name } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load the files');
+  if (error || !data) return apiFailure(error, 'Could not load checkpoint files');
   return { success: true, data, error: null };
 }
 
@@ -281,7 +281,7 @@ export async function getCheckpointFile(
   const { data, error } = await client.GET('/api/labs/{id}/runs/{runId}/checkpoints/{name}/file', {
     params: { path: { id, runId, name }, query: { path } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load the file');
+  if (error || !data) return apiFailure(error, 'Could not load checkpoint file');
   return { success: true, data, error: null };
 }
 
@@ -289,7 +289,7 @@ export async function getCheckpointDiff(id: number, runId: number): Promise<ApiR
   const { data, error } = await client.GET('/api/labs/{id}/runs/{runId}/checkpoint-diff', {
     params: { path: { id, runId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to compare the checkpoints');
+  if (error || !data) return apiFailure(error, 'Could not compare checkpoints');
   return { success: true, data, error: null };
 }
 
@@ -301,7 +301,7 @@ export async function getCheckpointFileDiff(
   const { data, error } = await client.GET('/api/labs/{id}/runs/{runId}/checkpoint-diff/file', {
     params: { path: { id, runId }, query: { path } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to compare the file');
+  if (error || !data) return apiFailure(error, 'Could not compare file');
   return { success: true, data, error: null };
 }
 

@@ -8,6 +8,7 @@ import {
   sendUserFeedback,
 } from '@/lib/api/user-feedback.api';
 import { failed, ok } from '@/test/api';
+import { renderWithSnackbars } from '@/test/snackbars';
 import AdminFeedbackPage from '../admin/feedback/page';
 import FeedbackLayout from './layout';
 import SendFeedbackPage from './page';
@@ -144,7 +145,7 @@ describe('AdminFeedbackPage', () => {
 
   it('keeps the feedback and says why when deleting fails', async () => {
     vi.mocked(deleteUserFeedback).mockResolvedValue(failed('Server said no'));
-    render(<AdminFeedbackPage />);
+    renderWithSnackbars(<AdminFeedbackPage />);
     await deleteFirst();
 
     expect((await screen.findByRole('alert')).textContent).toBe('Server said no');

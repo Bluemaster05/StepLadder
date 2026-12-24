@@ -9,14 +9,17 @@ import { CourseChevronIcon, CourseSchedule, formatDueCell, toLadderEntries } fro
 import type { CourseHeaderLabels, TaAssignmentItem, TaCourseStats } from './types';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface TaCourseViewProps {
   courseId: number;
   course: CourseHeaderLabels;
-  stats?: TaCourseStats;
-  needsGradingCount?: number;
+  stats: TaCourseStats;
   assignments: TaAssignmentItem[];
   loading?: boolean;
+  /** Why the assignments couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   today: Date | null;
   emptyMessage?: string;
 }
@@ -29,15 +32,14 @@ export function TaCourseView({
   courseId,
   course,
   stats,
-  needsGradingCount = 0,
   assignments,
   loading = false,
+  loadError,
+  onRetry,
   today,
   emptyMessage = 'No assignments yet',
 }: TaCourseViewProps) {
-  const displayNeedsGrading = stats?.needsGradingCount ?? needsGradingCount;
-  const enrolledStudentsCount = stats?.enrolledStudentsCount ?? 0;
-  const taCount = stats?.taCount ?? 0;
+  const { needsGradingCount, enrolledStudentsCount, taCount } = stats;
   const todayStart = today ? startOfDay(today) : null;
   const href = (assignmentId: number) => `/ta/courses/${courseId}/assignments/${assignmentId}`;
   const rosterHref = `/ta/courses/${courseId}/students`;
@@ -62,7 +64,12 @@ export function TaCourseView({
             <p className={panelStyles.welcomeNote}>
               {loading
                 ? 'Loading course…'
-                : `${plural(enrolledStudentsCount, 'student')} · ${plural(assignments.length, 'assignment')}`}
+                : [
+                    enrolledStudentsCount !== null && plural(enrolledStudentsCount, 'student'),
+                    !loadError && plural(assignments.length, 'assignment'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
             </p>
           </div>
           <div className={panelStyles.headerActions}>
@@ -84,7 +91,7 @@ export function TaCourseView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? '…' : enrolledStudentsCount}</p>
+            <p className={panelStyles.statValue}>{loading ? '…' : (enrolledStudentsCount ?? '—')}</p>
             <p className={panelStyles.statSub}>Roster &amp; grades</p>
           </Link>
 
@@ -92,24 +99,24 @@ export function TaCourseView({
             <div className={panelStyles.statTop}>
               <span>TAs assigned</span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? '…' : taCount}</p>
+            <p className={panelStyles.statValue}>{loading ? '…' : (taCount ?? '—')}</p>
           </div>
 
           <LinkedStatCard
             href={graderHref}
             label="Requires grading"
             info={TIPS.needsGrading}
-            value={loading ? '…' : displayNeedsGrading}
-            sub={!loading && displayNeedsGrading === 0 && 'All caught up'}
+            value={loading ? '…' : (needsGradingCount ?? '—')}
+            sub={!loading && needsGradingCount === 0 && 'All caught up'}
           />
 
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>Published</span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? '…' : assignments.length - drafts}</p>
+            <p className={panelStyles.statValue}>{loading ? '…' : loadError ? '—' : assignments.length - drafts}</p>
             <p className={panelStyles.statSub}>
-              {drafts > 0 ? plural(drafts, 'draft') : 'All published'}
+              {!loadError && (drafts > 0 ? plural(drafts, 'draft') : 'All published')}
             </p>
           </div>
         </section>
@@ -122,7 +129,9 @@ export function TaCourseView({
             )}
           </div>
 
-          {!loading && assignments.length === 0 ? (
+          {loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
+          ) : !loading && assignments.length === 0 ? (
             <p className={panelStyles.emptyCard}>{emptyMessage}</p>
           ) : (
             <div className={panelStyles.table}>

@@ -10,6 +10,7 @@ export default function TeacherTransferPage() {
     <TransferView
       loading={page.loading}
       loadError={page.loadError}
+      onRetry={page.onRetry}
       groups={page.groups}
       maxImportMb={page.maxImportMb}
       isSelected={page.isSelected}
@@ -18,11 +19,9 @@ export default function TeacherTransferPage() {
       onToggleAll={page.onToggleAll}
       onExport={() => void page.onExport()}
       exporting={page.exporting}
-      exportErrors={page.exportErrors}
       exportNotice={page.exportNotice}
       onImport={(file) => void page.onImport(file)}
       importingName={page.importingName}
-      importErrors={page.importErrors}
       importOutcome={page.importOutcome}
     />
   );

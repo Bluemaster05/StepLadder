@@ -7,6 +7,7 @@ import { Pager, scrollToStart } from "@/app/components/pager";
 import { RoleList, initialsFor } from "./RoleList";
 import runStyles from "@/app/components/grading-runs/grading-runs.module.css";
 import styles from "./users.module.css";
+import { LoadError } from "@/app/components/load-error";
 
 export interface UsersViewProps {
   /** The current page of users for the search and tab */
@@ -25,7 +26,9 @@ export interface UsersViewProps {
   roleFilter: UserRoleFilter;
   onRoleFilterChange: (filter: UserRoleFilter) => void;
   /** Why loading failed */
-  message: string | null;
+  error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   onOpenCreate: () => void;
   /** The user's own page, where they're changed or deleted */
   userHref: (id: number) => string;
@@ -53,7 +56,8 @@ export function UsersView({
   onSearchChange,
   roleFilter,
   onRoleFilterChange,
-  message,
+  error,
+  onRetry,
   onOpenCreate,
   userHref,
   createUserModal,
@@ -101,14 +105,10 @@ export function UsersView({
         </div>
       </div>
 
-      {message && (
-        <p className={styles.message} role="alert">
-          {message}
-        </p>
-      )}
-
       {loading ? (
         <div className={runStyles.loadingState}>Loading users...</div>
+      ) : error ? (
+        <LoadError message={error} onRetry={onRetry} />
       ) : users.length === 0 ? (
         <div className={runStyles.emptyState}>
           {searchQuery ? "No users match your search" : "No users with this role"}

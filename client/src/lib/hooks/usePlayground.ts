@@ -4,9 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createLab, deleteLab, listLabs, type LabSummaryDto } from '@/lib/api/labs.api';
 import { listGraderConfigs } from '@/lib/api/grader-configs.api';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { toConfigOptions, type GraderConfigOption } from '@/app/components/grader-configs/types';
 import { labHref } from '@/app/components/playground/types';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors } from '@/lib/notifications';
+
+const actionError = actionErrors('playground');
 
 /** Container logic for the playground's list of labs: load, create (then open), delete. */
 export function usePlayground() {
@@ -15,6 +18,8 @@ export function usePlayground() {
   const [configOptions, setConfigOptions] = useState<GraderConfigOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Changing it loads the labs again
+  const [reloadKey, setReloadKey] = useState(0);
   const [newName, setNewName] = useState('');
   const [newFromConfigId, setNewFromConfigId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
@@ -40,6 +45,12 @@ export function usePlayground() {
     return () => {
       cancelled = true;
     };
+  }, [reloadKey]);
+
+  const onRetry = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setReloadKey((key) => key + 1);
   }, []);
 
   const onCreate = useCallback(async () => {
@@ -62,14 +73,14 @@ export function usePlayground() {
   }, [newName, newFromConfigId, router]);
 
   const onDelete = useCallback(async (id: number) => {
+    actionError.clear();
     setBusyLabId(id);
-    setError(null);
     try {
       const res = await deleteLab(id);
       if (res.success) setLabs((all) => all.filter((lab) => lab.id !== id));
-      else setError(res.error.message);
+      else actionError.show(res.error.message);
     } catch {
-      setError(SERVER_UNREACHABLE_MESSAGE);
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setBusyLabId(null);
     }
@@ -79,6 +90,7 @@ export function usePlayground() {
     labs,
     loading,
     error,
+    onRetry,
     labHref,
     configOptions,
     newName,

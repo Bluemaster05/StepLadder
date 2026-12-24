@@ -17,6 +17,9 @@ import type {
   ResendVerificationState,
   SettingsAccount,
 } from "@/app/components/settings/types";
+import { actionErrors } from "@/lib/notifications";
+
+const actionError = actionErrors("settings");
 
 /**
  * The settings page: the user's profile and notification choices, changing their email,
@@ -38,7 +41,8 @@ export function useSettingsPage() {
   const [emailSentMessage, setEmailSentMessage] = useState<string | null>(null);
 
   const [savingType, setSavingType] = useState<NotificationType | null>(null);
-  const [notifyError, setNotifyError] = useState<string | null>(null);
+  // Changing it loads the page again
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,13 +57,21 @@ export function useSettingsPage() {
     return () => {
       cancelled = true;
     };
+  }, [reloadKey]);
+
+  const onRetry = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
   }, []);
 
   const onResend = useCallback(async () => {
+    actionError.clear();
     setResending(true);
     const res = await resendVerificationEmail();
     setResending(false);
-    setResendMessage(res.success && res.data ? res.data.message : (res.error?.message ?? "Could not send a new link"));
+    if (res.success && res.data) setResendMessage(res.data.message);
+    else actionError.show(res.error?.message ?? "Could not send a new link");
   }, []);
 
   const onSubmitEmail = useCallback(async () => {
@@ -79,8 +91,8 @@ export function useSettingsPage() {
   }, [newEmail, password]);
 
   const onToggle = useCallback(async (type: NotificationType, enabled: boolean) => {
+    actionError.clear();
     setSavingType(type);
-    setNotifyError(null);
     // Shown at once; put back if the save fails
     setPreferences((prefs) => prefs.map((p) => (p.type === type ? { ...p, enabled } : p)));
     const res = await updateNotificationPreferences([{ type, enabled }]);
@@ -89,7 +101,7 @@ export function useSettingsPage() {
       setPreferences(res.data.preferences);
     } else {
       setPreferences((prefs) => prefs.map((p) => (p.type === type ? { ...p, enabled: !enabled } : p)));
-      setNotifyError(res.error?.message ?? "Could not save changes.");
+      actionError.show(res.error?.message ?? "Could not save changes.");
     }
   }, []);
 
@@ -119,9 +131,8 @@ export function useSettingsPage() {
   const notifications: NotificationSettingsState = {
     preferences,
     savingType,
-    error: notifyError,
     onToggle,
   };
 
-  return { profile, loading, loadError, account, resend, changeEmail, notifications, onProfileSaved };
+  return { profile, loading, loadError, onRetry, account, resend, changeEmail, notifications, onProfileSaved };
 }

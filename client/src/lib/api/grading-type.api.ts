@@ -9,7 +9,7 @@ export type GradingTypeListResponse = GradingTypeResponseDto[];
 
 export async function getGradingTypes(): Promise<ApiResponse<GradingTypeListResponse>> {
   const { data, error } = await client.GET('/api/grading-type');
-  if (error || !data) return apiFailure(error, 'Failed to fetch grading types');
+  if (error || !data) return apiFailure(error, 'Could not load grading types');
   return {
     success: true,
     data,
@@ -21,7 +21,7 @@ export async function getGradingTypeById(id: number): Promise<ApiResponse<Gradin
   const { data, error } = await client.GET('/api/grading-type/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch grading type');
+  if (error || !data) return apiFailure(error, 'Could not load grading type');
   return {
     success: true,
     data,

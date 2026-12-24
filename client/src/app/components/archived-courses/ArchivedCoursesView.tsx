@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import { Pager, usePagedList } from '@/app/components/pager';
 import { AssignmentHeader } from '../assignment/AssignmentHeader';
 import type { ArchivedCourseItem } from './types';
@@ -18,12 +19,14 @@ export interface ArchivedCoursesViewProps {
   loading: boolean;
   /** Set when the list could not be loaded */
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   /** The course being unarchived, if any */
   busyCourseId: number | null;
   onUnarchive: (courseId: number) => void;
 }
 
-export function ArchivedCoursesView({ courses, loading, error, busyCourseId, onUnarchive }: ArchivedCoursesViewProps) {
+export function ArchivedCoursesView({ courses, loading, error, onRetry, busyCourseId, onUnarchive }: ArchivedCoursesViewProps) {
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
   const matching = courses.filter(
@@ -54,9 +57,7 @@ export function ArchivedCoursesView({ courses, loading, error, busyCourseId, onU
 
         <div className={styles.list} ref={listRef}>
           {error ? (
-            <div className={assignmentStyles.notice} role="alert">
-              {error}
-            </div>
+            <LoadError message={error} onRetry={onRetry} />
           ) : loading ? (
             <div className={assignmentStyles.notice}>Loading archived courses…</div>
           ) : courses.length === 0 ? (

@@ -11,6 +11,10 @@ import {
   type TokenLifetimeDays,
 } from '@/lib/api/agent-access.api';
 import { copyText } from '@/lib/clipboard';
+import { actionErrors } from '@/lib/notifications';
+import { useErrorSnackbar } from './useErrorSnackbar';
+
+const actionError = actionErrors('agent-access');
 
 const DEFAULT_LIFETIME_DAYS: TokenLifetimeDays = 90;
 
@@ -27,7 +31,6 @@ export function useAgentAccess() {
   const [created, setCreated] = useState<CreatedApiTokenDto | null>(null);
 
   const [revokingId, setRevokingId] = useState<number | null>(null);
-  const [revokeError, setRevokeError] = useState<string | null>(null);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -63,6 +66,14 @@ export function useAgentAccess() {
     []
   );
 
+  const onRetry = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    void reload();
+  }, [reload]);
+
+  useErrorSnackbar('agent-access-refresh', info ? loadError : null);
+
   const onCreateToken = useCallback(async () => {
     const name = tokenName.trim();
     if (!name) return;
@@ -81,12 +92,12 @@ export function useAgentAccess() {
 
   const onRevoke = useCallback(
     async (tokenId: number) => {
+      actionError.clear();
       setRevokingId(tokenId);
-      setRevokeError(null);
       const res = await revokeApiToken(tokenId);
       setRevokingId(null);
       if (!res.success) {
-        setRevokeError(res.error.message);
+        actionError.show(res.error.message);
         return;
       }
       if (created?.id === tokenId) setCreated(null);
@@ -107,7 +118,8 @@ export function useAgentAccess() {
   return {
     info,
     loading,
-    loadError,
+    loadError: info ? null : loadError,
+    onRetry,
     tokenName,
     onTokenNameChange: setTokenName,
     lifetimeDays,
@@ -121,7 +133,6 @@ export function useAgentAccess() {
     onDismissCreated: () => setCreated(null),
     onRevoke: (tokenId: number) => void onRevoke(tokenId),
     revokingId,
-    revokeError,
     copiedKey,
     onCopy,
   };

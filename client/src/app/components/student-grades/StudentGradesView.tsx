@@ -14,6 +14,7 @@ import {
 import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
 import panelStyles from '@/app/components/dashboard/DashboardPanels.module.css';
 import styles from './StudentGradesView.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 /** One student's grades in one course: every assignment, opening to its steps and attempts. */
 export function StudentGradesView({
@@ -26,7 +27,8 @@ export function StudentGradesView({
   studentEmail,
   assignments,
   loading,
-  loadFailed,
+  loadError,
+  onRetry,
   expandedAssignmentIds,
   expandedStepIds,
   onToggleAssignment,
@@ -86,10 +88,8 @@ export function StudentGradesView({
         <div className={assignmentStyles.stepsList}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading grades…</div>
-          ) : loadFailed ? (
-            <div className={assignmentStyles.notice} role="alert">
-              Could not find grades for this student in this course.
-            </div>
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
           ) : assignments.length === 0 ? (
             <div className={assignmentStyles.notice}>This course has no assignments yet.</div>
           ) : (

@@ -63,8 +63,15 @@ describe('apiFailure', () => {
 
 describe('getApiErrorMessage', () => {
   it('returns string messages or joins array messages', () => {
-    expect(getApiErrorMessage({ message: 'Not found' }, 'Fallback')).toBe('Not found');
+    expect(getApiErrorMessage({ message: 'Course not found' }, 'Fallback')).toBe('Course not found');
     expect(getApiErrorMessage({ message: ['One.', 'Two.'] }, 'Fallback')).toBe('One. Two.');
     expect(getApiErrorMessage({ message: '   ' }, 'Fallback')).toBe('Fallback');
+  });
+
+  it('says what failed when the message only names the status', () => {
+    expect(getApiErrorMessage({ statusCode: 404, message: 'Not Found' }, 'Could not load the course')).toBe(
+      'Could not load the course. The requested item was not found.'
+    );
+    expect(getApiErrorMessage({ message: 'Not found' }, 'Fallback')).toBe('Fallback');
   });
 });

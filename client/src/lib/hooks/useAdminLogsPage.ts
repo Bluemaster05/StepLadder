@@ -12,7 +12,6 @@ import {
   type LoggingSettingsDto,
   type RequestLogListItemDto,
 } from '@/lib/api/admin-logs.api';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   logFiltersFromSearchParams,
   logFiltersToSearchParams,
@@ -22,6 +21,10 @@ import {
   type ExpandedLog,
   type LoggingSettingsDraft,
 } from '@/app/components/admin-logs/types';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors } from '@/lib/notifications';
+
+const actionError = actionErrors('logs');
 
 export const ADMIN_LOGS_PATH = '/teacher/logs';
 const PAGE_SIZE = 50;
@@ -149,6 +152,7 @@ export function useAdminLogsPage() {
     if (nextCursor === null) return;
     const current: AdminLogsFilters = JSON.parse(filtersKey);
     const now = Date.now();
+    actionError.clear();
     setLoadingMore(true);
     try {
       if (current.tab === 'requests') {
@@ -160,54 +164,38 @@ export function useAdminLogsPage() {
         if (res.success) {
           setData((prev) =>
             prev && prev.key === filtersKey
-              ? {
-                  ...prev,
-                  requests: [...prev.requests, ...res.data.items],
-                  nextCursor: res.data.nextCursor,
-                  error: null,
-                }
+              ? { ...prev, requests: [...prev.requests, ...res.data.items], nextCursor: res.data.nextCursor }
               : prev
           );
         } else {
-          setData((prev) =>
-            prev && prev.key === filtersKey
-              ? { ...prev, error: res.error?.message ?? 'Failed to load more requests.' }
-              : prev
-          );
+          actionError.show(res.error.message);
         }
       } else {
         const res = await listAppLogs({ ...toAppLogsQuery(current, now), cursor: nextCursor, limit: PAGE_SIZE });
         if (res.success) {
           setData((prev) =>
             prev && prev.key === filtersKey
-              ? {
-                  ...prev,
-                  logs: [...prev.logs, ...res.data.items],
-                  nextCursor: res.data.nextCursor,
-                  error: null,
-                }
+              ? { ...prev, logs: [...prev.logs, ...res.data.items], nextCursor: res.data.nextCursor }
               : prev
           );
         } else {
-          setData((prev) =>
-            prev && prev.key === filtersKey
-              ? { ...prev, error: res.error?.message ?? 'Failed to load more logs.' }
-              : prev
-          );
+          actionError.show(res.error.message);
         }
       }
     } catch {
-      setData((prev) =>
-        prev && prev.key === filtersKey
-          ? { ...prev, error: 'Could not reach the server. Try again in a moment.' }
-          : prev
-      );
+      // The button stays in place, so it can be tried again
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setLoadingMore(false);
     }
   }, [filtersKey, nextCursor]);
 
   const refresh = useCallback(() => setRefreshToken((t) => t + 1), []);
+  // Unlike a refresh, there are no rows to keep showing meanwhile
+  const onRetry = useCallback(() => {
+    setData(null);
+    refresh();
+  }, [refresh]);
 
   // --- Live mode ---
   const [live, setLive] = useState(false);
@@ -331,17 +319,11 @@ export function useAdminLogsPage() {
     let cancelled = false;
     getLoggingSettings()
       .then((res) => {
-        if (cancelled) return;
-        if (!res.success) {
-          setSettingsMessage(res.error?.message ?? 'Failed to load logging settings.');
-          return;
-        }
+        if (cancelled || !res.success) return;
         setSettings(res.data);
         setSettingsDraft(toDraft(res.data));
       })
-      .catch(() => {
-        if (!cancelled) setSettingsMessage('Could not reach the server. Try again in a moment.');
-      });
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -390,7 +372,8 @@ export function useAdminLogsPage() {
     requests: isCurrent ? data.requests : [],
     logs: isCurrent ? data.logs : [],
     loading: !isCurrent,
-    error: data?.error ?? null,
+    error: isCurrent ? data.error : null,
+    onRetry,
     hasMore: nextCursor !== null,
     loadingMore,
     loadMore,

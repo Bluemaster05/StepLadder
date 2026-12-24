@@ -112,6 +112,10 @@ export function StudentGradeRow({
           />
           {student.isLoadingSteps ? (
             <p className={styles.expandedNote}>Loading steps...</p>
+          ) : student.stepsFailed ? (
+            <p className={styles.expandedNote} role="alert">
+              Could not load steps. Close and reopen this student to try again.
+            </p>
           ) : !student.steps || student.steps.length === 0 ? (
             <p className={styles.expandedNote}>No steps found for this assignment.</p>
           ) : (

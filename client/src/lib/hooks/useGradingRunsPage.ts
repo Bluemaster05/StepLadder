@@ -6,7 +6,6 @@ import { getCourses, getCourseById } from '@/lib/api/courses.api';
 import { getAssignments, getAssignmentById } from '@/lib/api/assignments.api';
 import { getSteps } from '@/lib/api/steps.api';
 import { rerunLatest } from '@/lib/api/grading-runs.api';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { courseOptionLabel, toShellCourse } from '@/app/components/app-shell/types';
 import {
   filtersFromSearchParams,
@@ -19,6 +18,10 @@ import {
   type RunFilterOptions,
 } from '@/app/components/grading-runs/types';
 import { useGradingRuns } from './useGradingRuns';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors, notifySuccess } from '@/lib/notifications';
+
+const actionError = actionErrors('grading-rerun');
 
 /** Options for one dropdown, tagged with the parent id they were loaded for. */
 interface OptionsFor {
@@ -37,8 +40,6 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
   const searchParams = useSearchParams();
   const fixedCourseId = fixed.courseId;
   const fixedAssignmentId = fixed.assignmentId;
-  // What the last bulk re-run did; about one step, so changing the filters clears it
-  const [rerunMessage, setRerunMessage] = useState<string | null>(null);
 
   const filters = useMemo(
     () =>
@@ -51,7 +52,6 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
 
   const onFiltersChange = useCallback(
     (next: GradingRunsFilters) => {
-      setRerunMessage(null);
       const query = filtersToSearchParams(next, {
         courseId: fixedCourseId,
         assignmentId: fixedAssignmentId,
@@ -152,23 +152,23 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
 
   const onRerunLatest = useCallback(
     async (stepId: number) => {
+      actionError.clear();
       setRerunningStepId(stepId);
-      setRerunMessage(null);
       try {
         const res = await rerunLatest(stepId);
         if (res.success) {
           const { requeued, skipped } = res.data;
-          setRerunMessage(
+          notifySuccess(
             `Queued ${requeued} submission${requeued === 1 ? '' : 's'} for re-grading` +
               (skipped.length ? `; skipped ${skipped.length} (${skipped[0].reason})` : '') +
               '.'
           );
           refresh();
         } else {
-          setRerunMessage(res.error.message);
+          actionError.show(res.error.message);
         }
       } catch {
-        setRerunMessage(SERVER_UNREACHABLE_MESSAGE);
+        actionError.show(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setRerunningStepId(null);
       }
@@ -185,7 +185,6 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
     filterOptions,
     scopeTitles,
     rerunningStepId,
-    rerunMessage,
     onRerunLatest,
     runHref,
   };

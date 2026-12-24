@@ -16,6 +16,8 @@ export default function TaProgressOverviewPage() {
     steps,
     students,
     loading,
+    loadError,
+    onRetry,
     totalPossiblePoints,
     expandedStudentIds,
     expandedStepIds,
@@ -34,6 +36,8 @@ export default function TaProgressOverviewPage() {
       totalPossiblePoints={totalPossiblePoints}
       students={students}
       loading={loading}
+      loadError={loadError}
+      onRetry={onRetry}
       expandedStudentIds={expandedStudentIds}
       expandedStepIds={expandedStepIds}
       onToggleStudent={onToggleStudent}

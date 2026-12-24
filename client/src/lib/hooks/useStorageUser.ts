@@ -3,8 +3,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { pruneLabRuns, type StorageUserDto } from '@/lib/api/storage.api';
 import type { ApiResponse } from '@/lib/api/types/ApiResponse.type';
-import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { BUSY_POLL_MS } from './useAdminStoragePage';
+import { actionErrors, notifySuccess } from '@/lib/notifications';
+import { useErrorSnackbar } from './useErrorSnackbar';
+
+const actionError = actionErrors('storage');
 
 /**
  * One person's storage page: an admin looking at anyone (getUserStorage), or a teacher
@@ -14,7 +18,7 @@ export function useStorageUser(load: () => Promise<ApiResponse<StorageUserDto>>)
   const [storage, setStorage] = useState<StorageUserDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -30,10 +34,13 @@ export function useStorageUser(load: () => Promise<ApiResponse<StorageUserDto>>)
           setError(null);
         } else {
           setError(res.error.message);
+          setCanRetry(isTemporaryFailure(res.error.code));
         }
       })
       .catch(() => {
-        if (!cancelled) setError(SERVER_UNREACHABLE_MESSAGE);
+        if (cancelled) return;
+        setError(SERVER_UNREACHABLE_MESSAGE);
+        setCanRetry(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -50,22 +57,37 @@ export function useStorageUser(load: () => Promise<ApiResponse<StorageUserDto>>)
   }, [busy, reloadToken]);
 
   const onPruneLabRuns = useCallback(async (labId: number) => {
+    actionError.clear();
     setPendingAction(`lab:${labId}`);
     try {
       const res = await pruneLabRuns(labId);
       if (res.success) {
-        setNotice(`Deleted ${res.data.deletedRuns} old runs. Measuring again...`);
-        setError(null);
+        notifySuccess(`Deleted ${res.data.deletedRuns} old runs. Recalculating storage usage...`);
       } else {
-        setError(res.error.message);
+        actionError.show(res.error.message);
       }
     } catch {
-      setError(SERVER_UNREACHABLE_MESSAGE);
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setPendingAction(null);
       setReloadToken((t) => t + 1);
     }
   }, []);
 
-  return { storage, loading, error, notice, pendingAction, onPruneLabRuns };
+  const retry = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setReloadToken((t) => t + 1);
+  }, []);
+
+  useErrorSnackbar('storage-refresh', storage ? error : null);
+
+  return {
+    storage,
+    loading,
+    error: storage ? null : error,
+    onRetry: canRetry ? retry : undefined,
+    pendingAction,
+    onPruneLabRuns,
+  };
 }

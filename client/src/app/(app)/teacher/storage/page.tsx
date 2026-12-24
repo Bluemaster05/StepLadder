@@ -11,7 +11,7 @@ function AdminStorage() {
       overview={page.overview}
       loading={page.loading}
       error={page.error}
-      notice={page.notice}
+      onRetry={page.onRetry}
       pendingAction={page.pendingAction}
       onRefresh={page.onRefresh}
       onPruneDangling={page.onPruneDangling}

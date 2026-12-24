@@ -34,7 +34,7 @@ export async function createCourse(data: CreateCourseDto): Promise<ApiResponse<C
   const { data: res, error } = await client.POST('/api/courses', {
     body: data,
   });
-  if (error || !res) return apiFailure(error, 'Failed to create course');
+  if (error || !res) return apiFailure(error, 'Could not create course');
   return {
     success: true,
     data: res,
@@ -45,7 +45,7 @@ export async function createCourse(data: CreateCourseDto): Promise<ApiResponse<C
 /** How many archived courses the user has, for showing a link to them. */
 export async function getArchivedCourseCount(): Promise<ApiResponse<number>> {
   const { data, error } = await client.GET('/api/courses/archived/count');
-  if (error || !data) return apiFailure(error, 'Failed to count archived courses');
+  if (error || !data) return apiFailure(error, 'Could not load archived course count');
   return { success: true, data: data.count, error: null };
 }
 
@@ -57,7 +57,7 @@ export async function searchStudentCandidates(
   const { data, error } = await client.GET('/api/courses/{id}/student-candidates', {
     params: { path: { id: courseId }, query: { search } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to search students');
+  if (error || !data) return apiFailure(error, 'Could not search students');
   return { success: true, data, error: null };
 }
 
@@ -69,7 +69,7 @@ export async function getCourses(options: { archived?: boolean } = {}): Promise<
   const { data, error } = await client.GET('/api/courses', {
     params: { query: options.archived ? { archived: true } : {} },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch courses');
+  if (error || !data) return apiFailure(error, 'Could not load courses');
   return {
     success: true,
     data,
@@ -81,7 +81,7 @@ export async function getCourseMembers(courseId: number): Promise<ApiResponse<Me
   const { data, error } = await client.GET('/api/courses/{id}/member', {
     params: { path: { id: courseId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch course members');
+  if (error || !data) return apiFailure(error, 'Could not load course members');
   return {
     success: true,
     data,
@@ -94,7 +94,7 @@ export async function addMemberToCourse(courseId: number, data: CreateCourseMemb
     params: { path: { id: courseId } },
     body: data,
   });
-  if (error || !res) return apiFailure(error, 'Failed to add member to course');
+  if (error || !res) return apiFailure(error, 'Could not add member to course');
   return {
     success: true,
     data: res,
@@ -106,7 +106,7 @@ export async function getCourseInvites(courseId: number): Promise<ApiResponse<Co
   const { data, error } = await client.GET('/api/courses/{id}/invites', {
     params: { path: { id: courseId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch course invites');
+  if (error || !data) return apiFailure(error, 'Could not load course invites');
   return {
     success: true,
     data,
@@ -120,7 +120,7 @@ export async function inviteStudentsByEmail(courseId: number, emails: string[]):
     params: { path: { id: courseId } },
     body: { emails },
   });
-  if (error || !data) return apiFailure(error, 'Failed to invite students');
+  if (error || !data) return apiFailure(error, 'Could not invite students');
   return {
     success: true,
     data,
@@ -132,7 +132,7 @@ export async function cancelCourseInvite(inviteId: number): Promise<ApiResponse<
   const { error } = await client.DELETE('/api/courses/invites/{inviteId}', {
     params: { path: { inviteId } },
   });
-  if (error) return apiFailure(error, 'Failed to cancel invite');
+  if (error) return apiFailure(error, 'Could not cancel invite');
   return {
     success: true,
     data: void 0,
@@ -145,7 +145,7 @@ export async function updateMember(membershipId: number, data: UpdateCourseMembe
     params: { path: { memberId: membershipId } },
     body: data,
   });
-  if (error || !res) return apiFailure(error, 'Failed to update member');
+  if (error || !res) return apiFailure(error, 'Could not update member');
   return {
     success: true,
     data: res,
@@ -157,7 +157,7 @@ export async function removeMemberFromCourse(membershipId: number): Promise<ApiR
   const { error } = await client.DELETE('/api/courses/member/{memberId}', {
     params: { path: { memberId: membershipId } },
   });
-  if (error) return apiFailure(error, 'Failed to remove member from course');
+  if (error) return apiFailure(error, 'Could not remove member from course');
   return {
     success: true,
     data: void 0,
@@ -169,7 +169,7 @@ export async function getMember(membershipId: number): Promise<ApiResponse<Membe
   const { data, error } = await client.GET('/api/courses/member/{membershipId}', {
     params: { path: { membershipId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch member');
+  if (error || !data) return apiFailure(error, 'Could not load member');
   return {
     success: true,
     data,
@@ -181,7 +181,7 @@ export async function getCourseById(id: number): Promise<ApiResponse<CourseRespo
   const { data, error } = await client.GET('/api/courses/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch course');
+  if (error || !data) return apiFailure(error, 'Could not load course');
   return {
     success: true,
     data,
@@ -192,7 +192,7 @@ export async function getCourseById(id: number): Promise<ApiResponse<CourseRespo
 /** Notes that the user opened the course, which puts it first in their course lists. */
 export async function recordCourseVisit(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.POST('/api/courses/{id}/visit', { params: { path: { id } } });
-  if (error) return apiFailure(error, 'Failed to record the visit');
+  if (error) return apiFailure(error, 'Could not record course visit');
   return { success: true, data: undefined, error: null };
 }
 
@@ -201,7 +201,7 @@ export async function updateCourse(id: number, data: UpdateCourseDto): Promise<A
     params: { path: { id } },
     body: data,
   });
-  if (error || !res) return apiFailure(error, 'Failed to update course');
+  if (error || !res) return apiFailure(error, 'Could not update course');
   return {
     success: true,
     data: res,
@@ -216,7 +216,7 @@ export async function setCourseArchived(id: number, archived: boolean): Promise<
     params: { path: { id } },
   });
   if (error || !res) {
-    return apiFailure(error, `Failed to ${archived ? 'archive' : 'unarchive'} course`);
+    return apiFailure(error, `Could not ${archived ? 'archive' : 'unarchive'} course`);
   }
   return {
     success: true,
@@ -229,7 +229,7 @@ export async function deleteCourse(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.DELETE('/api/courses/{id}', {
     params: { path: { id } },
   });
-  if (error) return apiFailure(error, 'Failed to delete course');
+  if (error) return apiFailure(error, 'Could not delete course');
   return {
     success: true,
     data: void 0,

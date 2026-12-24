@@ -45,7 +45,7 @@ export async function createSubmission(data: CreateSubmissionDto, file?: File): 
     body: formData as unknown as components['schemas']['CreateSubmissionDto'],
     query: {},
   });
-  if (error || !res) return apiFailure(error, 'Failed to create submission');
+  if (error || !res) return apiFailure(error, 'Could not save submission');
   return {
     success: true,
     data: res,
@@ -57,7 +57,7 @@ export async function getSubmissionById(id: number): Promise<ApiResponse<Submiss
   const { data, error } = await client.GET('/api/submissions/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch submission');
+  if (error || !data) return apiFailure(error, 'Could not load submission');
   return {
     success: true,
     data,
@@ -70,7 +70,7 @@ export async function updateSubmission(id: number, data: UpdateSubmissionDto): P
     params: { path: { id } },
     body: data,
   });
-  if (error || !res) return apiFailure(error, 'Failed to update submission');
+  if (error || !res) return apiFailure(error, 'Could not update submission');
   return {
     success: true,
     data: res,
@@ -83,7 +83,7 @@ export async function checkoffSubmission(submissionId: number, data: CheckoffSte
     params: { path: { submissionId } },
     body: data,
   });
-  if (error || !res) return apiFailure(error, 'Failed to check off submission');
+  if (error || !res) return apiFailure(error, 'Could not check off submission');
   return {
     success: true,
     data: res,
@@ -95,7 +95,7 @@ export async function deleteSubmission(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.DELETE('/api/submissions/{id}', {
     params: { path: { id } },
   });
-  if (error) return apiFailure(error, 'Failed to delete submission');
+  if (error) return apiFailure(error, 'Could not delete submission');
   return {
     success: true,
     data: void 0,
@@ -107,7 +107,7 @@ export async function getSubmissionGradingStatus(id: number): Promise<ApiRespons
   const { data, error } = await client.GET('/api/submissions/{id}/status', {
     params: { path: { id } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch grading status');
+  if (error || !data) return apiFailure(error, 'Could not load grading status');
   return {
     success: true,
     data,
@@ -137,7 +137,7 @@ async function fetchGradingStatuses(ids: number[]): Promise<ApiResponse<GradingS
   const { data, error } = await client.GET('/api/submissions/status', {
     params: { query: { ids: ids.join(',') } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to fetch grading statuses');
+  if (error || !data) return apiFailure(error, 'Could not load grading statuses');
   return {
     success: true,
     data,
@@ -149,7 +149,7 @@ export async function regradeSubmission(id: number): Promise<ApiResponse<Submiss
   const { data, error } = await client.POST('/api/submissions/{id}/regrade', {
     params: { path: { id } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to re-run grading');
+  if (error || !data) return apiFailure(error, 'Could not re-run grading');
   return {
     success: true,
     data,

@@ -31,6 +31,7 @@ function TeacherAssignmentGradingRunsPageContent() {
       runs={page.runs}
       loading={page.loading}
       error={page.error}
+      onRetry={page.onRetry}
       hasMore={page.hasMore}
       loadingMore={page.loadingMore}
       onLoadMore={page.loadMore}
@@ -39,7 +40,6 @@ function TeacherAssignmentGradingRunsPageContent() {
       studentCards={studentCards}
       onRerunLatest={page.onRerunLatest}
       rerunningStepId={page.rerunningStepId}
-      rerunMessage={page.rerunMessage}
     />
   );
 }

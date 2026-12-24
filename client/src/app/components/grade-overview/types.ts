@@ -58,6 +58,8 @@ export interface StudentOverviewItem {
   totalPoints: number;
   steps?: StudentStepProgressItem[];
   isLoadingSteps?: boolean;
+  /** Loading the steps failed; opening the student again tries again */
+  stepsFailed?: boolean;
 }
 
 export function studentProgressStatus(student: StudentOverviewItem): StepProgressStatus {
