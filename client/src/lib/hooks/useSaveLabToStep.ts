@@ -1,13 +1,18 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   getLabStepTargets,
+  getLabTargetAssignments,
+  getLabTargetSteps,
   saveLabToStep,
   type LabDto,
+  type LabStepAssignmentOptionDto,
+  type LabStepOptionDto,
   type LabStepTargetsDto,
   type SavedLabToStepDto,
 } from '@/lib/api/labs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import type {
   SaveToStepConfigMode,
   SaveToStepForm,
@@ -29,6 +34,11 @@ export function useSaveLabToStep(
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [targetMode, setTargetMode] = useState<SaveToStepTargetMode>('existing');
+  // Loaded a level at a time: a course's assignments, then an assignment's steps
+  const [assignments, setAssignments] = useState<LabStepAssignmentOptionDto[] | null>(null);
+  const [steps, setSteps] = useState<LabStepOptionDto[] | null>(null);
+  // Answers for a course or assignment that is no longer picked are dropped
+  const pickRequest = useRef(0);
   const [courseId, setCourseId] = useState<number | null>(null);
   const [assignmentId, setAssignmentId] = useState<number | null>(null);
   const [stepId, setStepId] = useState<number | null>(null);
@@ -46,6 +56,39 @@ export function useSaveLabToStep(
 
   const [isOpen, setIsOpen] = useState(false);
   const labName = lab?.name ?? '';
+
+  const loadSteps = useCallback(async (forAssignment: number | null, request: number) => {
+    setAssignmentId(forAssignment);
+    setStepId(null);
+    setSteps(forAssignment === null ? [] : null);
+    if (forAssignment === null) return;
+    const res = await getLabTargetSteps(forAssignment).catch(() => null);
+    if (request !== pickRequest.current) return;
+    if (!res?.success) setError(res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE);
+    const loaded = res?.success ? res.data : [];
+    setSteps(loaded);
+    setStepId(loaded[0]?.id ?? null);
+  }, []);
+
+  /** Picks a course, then `preferred` or its first assignment, then that one's first step. */
+  const loadAssignments = useCallback(
+    async (forCourse: number, preferred?: number) => {
+      const request = ++pickRequest.current;
+      setCourseId(forCourse);
+      setAssignmentId(null);
+      setAssignments(null);
+      setStepId(null);
+      setSteps(null);
+      setError(null);
+      const res = await getLabTargetAssignments(forCourse).catch(() => null);
+      if (request !== pickRequest.current) return;
+      if (!res?.success) setError(res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE);
+      const loaded = res?.success ? res.data : [];
+      setAssignments(loaded);
+      await loadSteps((loaded.find((a) => a.id === preferred) ?? loaded[0])?.id ?? null, request);
+    },
+    [loadSteps]
+  );
 
   /** Open the dialog with fresh choices and sensible defaults. */
   const open = useCallback(async () => {
@@ -66,16 +109,7 @@ export function useSaveLabToStep(
       }
       const data = res.data;
       setTargets(data);
-      // An existing step when there is one: start at the first assignment that has steps
-      const withSteps = data.courses
-        .flatMap((c) => c.assignments.map((a) => ({ course: c, assignment: a })))
-        .find((place) => place.assignment.steps.length > 0);
-      const firstCourse = withSteps?.course ?? data.courses[0] ?? null;
-      const firstAssignment = withSteps?.assignment ?? firstCourse?.assignments[0] ?? null;
-      setCourseId(firstCourse?.id ?? null);
-      setAssignmentId(firstAssignment?.id ?? null);
-      setStepId(firstAssignment?.steps[0]?.id ?? null);
-      setTargetMode(withSteps ? 'existing' : 'new');
+      setTargetMode(data.suggested ? 'existing' : 'new');
       setUsePoints(false);
       // Keep using the config the lab started from only if it grades the way the lab was
       // tested; otherwise the lab's settings become a new config (updating one is opt-in)
@@ -84,39 +118,30 @@ export function useSaveLabToStep(
       setConfigMode(sourceMatches ? 'existing' : 'new');
       setConfigId(source?.id ?? data.configs[0]?.id ?? null);
       setUpdateConfig(false);
+      // An existing step when there is one: start at the first assignment that has steps
+      const firstCourseId = data.suggested?.courseId ?? data.courses[0]?.id;
+      if (firstCourseId !== undefined) void loadAssignments(firstCourseId, data.suggested?.assignmentId);
     } catch {
       setLoadError('Could not reach the server. Try again in a moment.');
     } finally {
       setLoading(false);
     }
-  }, [labId, labName]);
+  }, [labId, labName, loadAssignments]);
 
   const close = useCallback(() => setIsOpen(false), []);
 
   const course = useMemo(() => targets?.courses.find((c) => c.id === courseId) ?? null, [targets, courseId]);
-  const assignment = useMemo(
-    () => course?.assignments.find((a) => a.id === assignmentId) ?? null,
-    [course, assignmentId]
-  );
-  const step = useMemo(() => assignment?.steps.find((s) => s.id === stepId) ?? null, [assignment, stepId]);
+  const assignment = useMemo(() => assignments?.find((a) => a.id === assignmentId) ?? null, [assignments, assignmentId]);
+  const step = useMemo(() => steps?.find((s) => s.id === stepId) ?? null, [steps, stepId]);
   const config = useMemo(() => targets?.configs.find((c) => c.id === configId) ?? null, [targets, configId]);
 
-  const onCourseChange = useCallback(
-    (id: number) => {
-      const next = targets?.courses.find((c) => c.id === id);
-      const firstAssignment = next?.assignments[0] ?? null;
-      setCourseId(id);
-      setAssignmentId(firstAssignment?.id ?? null);
-      setStepId(firstAssignment?.steps[0]?.id ?? null);
-    },
-    [targets]
-  );
+  const onCourseChange = useCallback((id: number) => void loadAssignments(id), [loadAssignments]);
   const onAssignmentChange = useCallback(
     (id: number) => {
-      setAssignmentId(id);
-      setStepId(course?.assignments.find((a) => a.id === id)?.steps[0]?.id ?? null);
+      setError(null);
+      void loadSteps(id, ++pickRequest.current);
     },
-    [course]
+    [loadSteps]
   );
   const onConfigChange = useCallback((id: number) => {
     setConfigId(id);
@@ -182,6 +207,9 @@ export function useSaveLabToStep(
     hasGrader,
     courses: targets?.courses ?? [],
     configs: targets?.configs ?? [],
+    assignments,
+    steps,
+    hasSteps: Boolean(targets?.suggested),
     targetMode,
     onTargetModeChange: setTargetMode,
     course,

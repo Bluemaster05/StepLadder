@@ -54,18 +54,18 @@ export type { AgentActivityDto, AgentToolCallDto };
 
 /**
  * A lab's agent calls, newest first. With `after`: only newer calls, plus the current state
- * of the `refresh` ids (calls shown as still running).
+ * of the `refresh` ids (calls shown as still running). With `before`: the calls just older.
  */
 export async function getLabAgentActivity(
   labId: number,
-  after?: number,
-  refresh: number[] = []
+  { after, before, refresh = [] }: { after?: number; before?: number; refresh?: number[] } = {}
 ): Promise<ApiResponse<AgentActivityDto>> {
   const { data, error } = await client.GET('/api/agent-access/labs/{labId}/activity', {
     params: {
       path: { labId },
       query: {
         ...(after !== undefined && { after }),
+        ...(before !== undefined && { before }),
         ...(refresh.length > 0 && { refresh: refresh.join(',') }),
       },
     },

@@ -17,7 +17,6 @@ export function CourseGraderView({ course, assignments, ...shared }: CourseGrade
       courseLabel={label}
       courseTitle={course?.title ?? ''}
       meta={`All assignments · ${plural(assignments.length, 'assignment')}`}
-      courseTeacherId={course?.teacher_id}
       assignments={assignments}
     />
   );

@@ -739,7 +739,7 @@ describe('SubmissionsService', () => {
     });
 
     it('limits students to their own work on published assignments, unless they TA the course', async () => {
-      await service.findAll(student);
+      await service.findOne(5, student);
 
       expect(qb.join).toHaveBeenCalledWith('c.memberships', 'cm', {
         user: student.id,
@@ -753,7 +753,7 @@ describe('SubmissionsService', () => {
     });
 
     it('limits teachers to their own courses', async () => {
-      await service.findAll(teacher);
+      await service.findOne(5, teacher);
       expect(qb.where).toHaveBeenCalledWith({ 'c.teacher': teacher.id });
     });
 

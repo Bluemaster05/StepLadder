@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowUpRightIcon } from "../header/icons";
 import { courseIconFor } from "./courseIcons";
@@ -12,6 +14,8 @@ import {
   type StudentCourse,
   type StudentFeedback,
 } from "./types";
+import { ShowMore } from "@/app/components/pager";
+import { useShownCourses } from "./useShownCourses";
 import styles from "./DashboardPanels.module.css";
 
 const UPCOMING_LIMIT = 4;
@@ -43,6 +47,7 @@ export function StudentDashboardView({
   assignments,
   feedback,
 }: StudentDashboardViewProps) {
+  const { shownCourses, toggle } = useShownCourses(courses);
   void _userName;
   const todayStart = today ? startOfDay(today) : null;
 
@@ -142,34 +147,37 @@ export function StudentDashboardView({
           {courses.length === 0 ? (
             <p className={styles.emptyCard}>{loading ? "Loading courses…" : "No courses yet"}</p>
           ) : (
-            <div className={styles.courses}>
-              {courses.map((course) => (
-                <Link
-                  key={course.id}
-                  href={`/${course.role}/courses/${course.id}`}
-                  className={styles.courseCard}
-                >
-                  <span className={styles.courseTop}>
-                    <svg
-                      className={styles.courseIcon}
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      {courseIconFor(course.id)}
-                    </svg>
-                    <span className={styles.courseLabel}>{course.label}</span>
-                    {course.role === "ta" && <span className={styles.badge}>TA</span>}
-                    <span className={styles.courseArrow}>
-                      <ArrowUpRightIcon size={14} />
+            <>
+              <div className={styles.courses}>
+                {shownCourses.map((course) => (
+                  <Link
+                    key={course.id}
+                    href={`/${course.role}/courses/${course.id}`}
+                    className={styles.courseCard}
+                  >
+                    <span className={styles.courseTop}>
+                      <svg
+                        className={styles.courseIcon}
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        {courseIconFor(course.id)}
+                      </svg>
+                      <span className={styles.courseLabel}>{course.label}</span>
+                      {course.role === "ta" && <span className={styles.badge}>TA</span>}
+                      <span className={styles.courseArrow}>
+                        <ArrowUpRightIcon size={14} />
+                      </span>
                     </span>
-                  </span>
-                  <span className={styles.courseTitle}>{course.title}</span>
-                  {course.term && <span className={styles.courseTerm}>{course.term}</span>}
-                </Link>
-              ))}
-            </div>
+                    <span className={styles.courseTitle}>{course.title}</span>
+                    {course.term && <span className={styles.courseTerm}>{course.term}</span>}
+                  </Link>
+                ))}
+              </div>
+              {toggle && <ShowMore onClick={toggle.onClick}>{toggle.label}</ShowMore>}
+            </>
           )}
         </section>
 

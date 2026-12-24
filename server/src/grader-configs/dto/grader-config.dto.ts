@@ -1,3 +1,4 @@
+import { PageInfoDto } from '../../common/dto/page.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -262,6 +263,11 @@ export class GraderConfigUsageStepDto {
   @ApiProperty() assignmentTitle!: string;
   @ApiProperty() courseId!: number;
   @ApiProperty() courseTitle!: string;
+}
+
+export class GraderConfigUsageDto extends PageInfoDto {
+  @ApiProperty({ type: [GraderConfigUsageStepDto] })
+  items!: GraderConfigUsageStepDto[];
 }
 
 /** An approved grader image and what it comes with. */

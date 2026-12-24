@@ -404,12 +404,6 @@ describe('SubmissionsController (e2e)', () => {
     await agent.get('/api/submissions/99999').expect(404);
   });
 
-  it('should get all submissions (GET /api/submissions)', async () => {
-    const res = await agent.get('/api/submissions').expect(200);
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBeGreaterThan(0);
-  });
-
   it('should reject submission when max attempts reached (POST /api/submissions)', async () => {
     // Create a step with max_attempts = 1 via API
     const csrfToken = await getCsrfToken(teacherAgent);

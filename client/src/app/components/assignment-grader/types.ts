@@ -1,37 +1,86 @@
 import type { SubmissionResponseDto } from "@/lib/api/submissions.api";
 import type { StepResponseDto } from "@/lib/api/steps.api";
-import type { MembershipResponseDto } from "@/lib/api/courses.api";
+import type {
+  GraderQueueItemDto,
+  GraderQueueLatestDto,
+  GraderQueueStudentStepDto,
+  GraderQueueTotalsDto,
+} from "@/lib/api/grader-queue.api";
 import type { GradingTimeline } from "@/app/components/grading-status/types";
 import { formatUserName } from "@/lib/userName";
 
-export type GraderRolePrefix = "teacher" | "ta";
 export type GraderFilterTab = "needs-grading" | "graded";
-export type NeedsGradingSortOption = "recent" | "step";
+export type GraderSortOption = "recent" | "step" | "assignment";
 
 export interface GradeDraft {
   grade: string;
   feedback: string;
 }
 
-export interface StudentInfo {
-  name: string;
-  email: string;
-}
-
-export interface StepSubmissionItem {
-  id: string; // `${stepId}_${studentUserId}`
-  stepId: number;
+/** The open row's step and attempts, loaded when it is opened. */
+export interface GraderDetail {
   step: StepResponseDto;
-  assignmentId?: number;
-  assignmentTitle?: string;
-  studentUserId: number;
-  studentName: string;
-  studentEmail: string;
-  latestSubmission: SubmissionResponseDto;
-  allSubmissions: SubmissionResponseDto[];
+  /** Newest first */
+  attempts: SubmissionResponseDto[];
+  /** Every step of the assignment, with this student's work on each */
+  studentSteps: GraderQueueStudentStepDto[];
 }
 
-export function isSubmissionGraded(submission: SubmissionResponseDto): boolean {
+export interface GraderFilterOption {
+  id: number;
+  title: string;
+}
+
+/** The grader's list, the row that is open, and what can be done to it. */
+export interface GraderQueue {
+  filterTab: GraderFilterTab;
+  onFilterTabChange: (tab: GraderFilterTab) => void;
+  sortBy: GraderSortOption;
+  onSortByChange: (sort: GraderSortOption) => void;
+  search: string;
+  onSearchChange: (search: string) => void;
+  assignmentFilter: number | null;
+  onAssignmentFilterChange: (assignmentId: number | null) => void;
+  stepFilter: number | null;
+  onStepFilterChange: (stepId: number | null) => void;
+  /** Steps of the one assignment being shown; empty until there is just one */
+  stepOptions: GraderFilterOption[];
+
+  /** The rows loaded so far that belong in this tab */
+  rows: GraderQueueItemDto[];
+  /** Rows matching the search and filters, loaded or not */
+  totals: GraderQueueTotalsDto;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
+
+  selected: GraderQueueItemDto | null;
+  /** -1 when the open row isn't in the list, e.g. another step opened from the student's steps */
+  selectedIndex: number;
+  onSelect: (index: number) => void;
+  onOpenStep: (item: GraderQueueItemDto) => void;
+  /** Null while it loads */
+  detail: GraderDetail | null;
+  detailError: string | null;
+  /** Whose grade was just saved, for a moment */
+  justGradedName: string | null;
+
+  gradeDrafts: Record<number, GradeDraft>;
+  savingSubIds: Set<number>;
+  saveErrors: Record<number, string>;
+  gradingTimelines: Record<number, GradingTimeline>;
+  gradingClockOffsetMs: number;
+  regradingSubIds: Set<number>;
+  regradeErrors: Record<number, string>;
+  onDraftChange: (subId: number, field: "grade" | "feedback", value: string) => void;
+  onSaveGrade: (subId: number) => void;
+  onRegrade: (subId: number) => void;
+}
+
+export function isSubmissionGraded(submission: { grade?: number | null }): boolean {
   return submission.grade !== undefined && submission.grade !== null;
 }
 
@@ -94,49 +143,6 @@ export function isDraftUntouched(draft: GradeDraft | undefined, submission: Subm
   return draft.grade === initial.grade && draft.feedback === initial.feedback;
 }
 
-/**
- * Who may appear in a course's grading queues: current members and the course teacher. Null when
- * the member list couldn't be loaded, so nothing is hidden by mistake.
- */
-export function memberIdSet(
-  members: MembershipResponseDto[] | null | undefined,
-  teacherId?: number | null
-): Set<number> | null {
-  if (!members) return null;
-  const ids = new Set(members.flatMap((member) => (member.user ? [member.user.id] : [])));
-  if (teacherId) ids.add(teacherId);
-  return ids;
-}
-
-export function timelineFromSubmission(submission: SubmissionResponseDto): GradingTimeline {
-  return {
-    status: submission.status,
-    errorReason: submission.gradingError ?? null,
-    submittedAt: submission.createdAt,
-    queuedAt: submission.gradingQueuedAt ?? null,
-    startedAt: submission.gradingStartedAt ?? null,
-    finishedAt: submission.gradingFinishedAt ?? null,
-  };
-}
-
-export function buildStudentMap(members: MembershipResponseDto[]): Map<number, StudentInfo> {
-  const sMap = new Map<number, StudentInfo>();
-  members.forEach((m) => {
-    if (m.user) {
-      sMap.set(m.user.id, { name: formatUserName(m.user, "Student"), email: m.user.email });
-    }
-  });
-  return sMap;
-}
-
-export function createGradeDrafts(submissions: SubmissionResponseDto[]): Record<number, GradeDraft> {
-  const drafts: Record<number, GradeDraft> = {};
-  submissions.forEach((sub) => {
-    drafts[sub.id] = draftFrom(sub);
-  });
-  return drafts;
-}
-
 export function extractId(val: unknown): number {
   if (typeof val === 'number') return val;
   if (typeof val === 'object' && val !== null && 'id' in val) {
@@ -147,75 +153,31 @@ export function extractId(val: unknown): number {
   return isNaN(parsed) ? 0 : parsed;
 }
 
-export function groupAssignmentSubmissions(
-  submissions: SubmissionResponseDto[],
-  steps: StepResponseDto[],
-  studentMap: Map<number, StudentInfo>,
-  /** Removed students' work stays in the database; only these users are shown. Null shows everyone. */
-  authorIds: Set<number> | null = null
-): StepSubmissionItem[] {
-  const stepMap = new Map<number, StepResponseDto>();
-  steps.forEach((st) => stepMap.set(st.id, st));
-
-  // Group by `${stepId}_${userId}`
-  const groupMap = new Map<string, SubmissionResponseDto[]>();
-
-  submissions.forEach((sub) => {
-    const sId = extractId(sub.solution?.step);
-    const uId = extractId(sub.solution?.user);
-    if (!sId || !uId || !stepMap.has(sId)) return;
-    if (authorIds && !authorIds.has(uId)) return;
-
-    const key = `${sId}_${uId}`;
-    const existing = groupMap.get(key) || [];
-    existing.push(sub);
-    groupMap.set(key, existing);
-  });
-
-  const items: StepSubmissionItem[] = [];
-
-  groupMap.forEach((subs, key) => {
-    // Sort newest first
-    subs.sort((a, b) => {
-      const timeA = new Date(a.createdAt).getTime();
-      const timeB = new Date(b.createdAt).getTime();
-      return timeB - timeA || b.id - a.id;
-    });
-
-    const [sIdStr, uIdStr] = key.split("_");
-    const sId = Number(sIdStr);
-    const uId = Number(uIdStr);
-    const step = stepMap.get(sId)!;
-    const studentInfo = studentMap.get(uId) || {
-      name: `Student #${uId}`,
-      email: "Email unavailable",
-    };
-
-    items.push({
-      id: key,
-      stepId: sId,
-      step,
-      studentUserId: uId,
-      studentName: studentInfo.name,
-      studentEmail: studentInfo.email,
-      latestSubmission: subs[0],
-      allSubmissions: subs,
-    });
-  });
-
-  return items;
+/** The part of an attempt the list shows, from a newer copy of the whole attempt. */
+export function latestFromSubmission(submission: SubmissionResponseDto): GraderQueueLatestDto {
+  return {
+    id: submission.id,
+    grade: submission.grade ?? null,
+    status: submission.status,
+    gradingError: submission.gradingError ?? null,
+    createdAt: submission.createdAt,
+    gradingQueuedAt: submission.gradingQueuedAt ?? null,
+    gradingStartedAt: submission.gradingStartedAt ?? null,
+    gradingFinishedAt: submission.gradingFinishedAt ?? null,
+  };
 }
 
-export function getGraderDisplayName(
-  sub: SubmissionResponseDto,
-  studentMap?: Map<number, StudentInfo>,
-  courseTeacherId?: number | null
-): string {
-  if (sub.gradedBy) {
-    return formatUserName(sub.gradedBy, "Instructor");
-  }
-  if (courseTeacherId && studentMap?.has(courseTeacherId)) {
-    return studentMap.get(courseTeacherId)!.name;
-  }
-  return "Instructor";
+export function timelineFromLatest(latest: GraderQueueLatestDto): GradingTimeline {
+  return {
+    status: latest.status,
+    errorReason: latest.gradingError,
+    submittedAt: latest.createdAt,
+    queuedAt: latest.gradingQueuedAt,
+    startedAt: latest.gradingStartedAt,
+    finishedAt: latest.gradingFinishedAt,
+  };
+}
+
+export function getGraderDisplayName(submission: SubmissionResponseDto): string {
+  return submission.gradedBy ? formatUserName(submission.gradedBy, "Instructor") : "Instructor";
 }

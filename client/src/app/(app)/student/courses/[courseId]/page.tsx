@@ -5,9 +5,9 @@ import { useParams } from 'next/navigation';
 import { getCourses } from '@/lib/api/courses.api';
 import {
   getAssignments,
+  getMyProgress,
   type AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
-import { getStepProgress } from '@/lib/api/steps.api';
 import { sortByDueDate } from '@/app/components/dashboard';
 import { useToday } from '@/lib/hooks/useToday';
 import {
@@ -26,60 +26,25 @@ async function loadStudentCourseHeader(courseId: number): Promise<CourseHeaderLa
 }
 
 async function loadStudentCourseData(courseId: number): Promise<StudentAssignmentItem[]> {
-  const res = await getAssignments(courseId);
+  const [res, progressRes] = await Promise.all([getAssignments(courseId), getMyProgress(courseId).catch(() => null)]);
   if (!res.success || !res.data) return [];
 
-  const itemsWithProgress: StudentAssignmentItem[] = await Promise.all(
-    res.data.map(async (assignment: AssignmentResponseDto) => {
-      const dueDateText = formatDueDate(assignment.due_date);
-
-      const rawAssignment = assignment as Record<string, unknown>;
-      const isExplicitlyLocked =
-        rawAssignment.isLocked === true ||
-        rawAssignment.isOpen === false ||
-        assignment.visableToStudents === false;
-
-      let completedSteps = 0;
-      let totalSteps = 0;
-      let allStepsLocked = false;
-
-      try {
-        const progressRes = await getStepProgress(assignment.id);
-        if (progressRes.success && progressRes.data) {
-          totalSteps = progressRes.data.totalSteps ?? 0;
-          const stepEntries = progressRes.data.steps ?? [];
-          completedSteps = stepEntries.filter((s) => s.isComplete).length;
-          if (stepEntries.length > 0 && stepEntries.every((s) => !s.isUnlocked)) {
-            allStepsLocked = true;
-          }
-        }
-      } catch {
-        // Ignore progress failure for unstarted/inaccessible steps
-      }
-
-      const isUpcoming = isExplicitlyLocked || allStepsLocked;
-      let progressPercent = 0;
+  const progressById = new Map(
+    (progressRes?.success ? progressRes.data.items : []).map((item) => [item.assignmentId, item])
+  );
+  return sortByDueDate(
+    res.data.map((assignment: AssignmentResponseDto): StudentAssignmentItem => {
+      const progress = progressById.get(assignment.id);
+      const isUpcoming = assignment.visableToStudents === false;
+      const progressPercent = isUpcoming ? 0 : (progress?.progressPercent ?? 0);
       let statusLabel = 'Not started';
-
-      if (isUpcoming) {
-        statusLabel = 'Upcoming';
-        progressPercent = 0;
-      } else if (totalSteps > 0) {
-        progressPercent = Math.round((completedSteps / totalSteps) * 100);
-        if (completedSteps === 0) {
-          statusLabel = 'Not started';
-        } else {
-          statusLabel = `${progressPercent}% complete`;
-        }
-      } else {
-        statusLabel = 'Not started';
-        progressPercent = 0;
-      }
+      if (isUpcoming) statusLabel = 'Upcoming';
+      else if (progress && progress.completedSteps > 0) statusLabel = `${progressPercent}% complete`;
 
       return {
         id: assignment.id,
         title: assignment.title,
-        dueDateText,
+        dueDateText: formatDueDate(assignment.due_date),
         dueDate: assignment.due_date ?? null,
         progressPercent,
         statusLabel,
@@ -88,8 +53,6 @@ async function loadStudentCourseData(courseId: number): Promise<StudentAssignmen
       };
     })
   );
-
-  return sortByDueDate(itemsWithProgress);
 }
 
 export default function StudentCoursePage() {

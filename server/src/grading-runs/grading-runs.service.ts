@@ -35,6 +35,8 @@ import { GradingRun } from './entities/grading-run.entity';
 import { GradingRunTriggerEnum } from './enums/gradingRunTrigger.enum';
 import { GradingRunPhaseEnum } from './enums/gradingRunPhase.enum';
 import {
+  GradingRunGroupByEnum,
+  GradingRunGroupsQueryDto,
   GradingRunsFilterQueryDto,
   GradingRunsListQueryDto,
   GradingRunsScopeQueryDto,
@@ -42,6 +44,7 @@ import {
 import {
   GradingHealthDto,
   GradingRunDetailDto,
+  GradingRunGroupDto,
   GradingRunListItemDto,
   GradingRunListResponseDto,
   GradingRunsSummaryDto,
@@ -51,6 +54,7 @@ import {
 } from './dto/grading-run.dto';
 
 const DEFAULT_PAGE_SIZE = 50;
+const DEFAULT_GROUPS = 20;
 const MAX_SUBMISSION_TEXT_CHARS = 64 * 1024;
 
 // Joins from a submission (s) to everything the views show and scoping needs
@@ -379,6 +383,56 @@ export class GradingRunsService {
         topError: typeof row.top_error === 'string' ? row.top_error : null,
       })),
     };
+  }
+
+  /** The latest run of each student's latest attempt, counted per assignment or step. */
+  async groups(
+    user: JwtPayload,
+    query: GradingRunGroupsQueryDto,
+  ): Promise<GradingRunGroupDto[]> {
+    await this.requireStaff(user);
+    const where = this.buildWhere(user, query);
+    const byStep = query.by === GradingRunGroupByEnum.STEP;
+    const stepColumns = byStep
+      ? '"step_id", "step_order"'
+      : 'null::int as "step_id", null::int as "step_order"';
+    const rows = await this.em.execute<Record<string, unknown>[]>(
+      `select "course_id", "course_title", "assignment_id", "assignment_title", ${stepColumns},
+        count(*)::int as "total",
+        count(*) filter (where "status" in ('QUEUED', 'RUNNING'))::int as "active",
+        count(*) filter (where "status" = 'ERROR')::int as "failed",
+        max("started_at") filter (where "status" = 'RUNNING') as "running_since",
+        max("finished_at") as "last_finished_at"
+      from (
+        select distinct on (sol."id") r."id", r."status", r."started_at", r."finished_at",
+          c."id" as "course_id", c."title" as "course_title", a."id" as "assignment_id",
+          a."title" as "assignment_title", st."id" as "step_id", st."order" as "step_order"
+        ${RUN_JOINS} where ${where.sql}
+        order by sol."id", s."id" desc, r."id" desc
+      ) latest
+      group by "course_id", "course_title", "assignment_id", "assignment_title"${byStep ? ', "step_id", "step_order"' : ''}
+      order by max("id") desc limit ?`,
+      [...where.params, query.limit ?? DEFAULT_GROUPS],
+    );
+    return rows.map((row) => {
+      const total = Number(row.total);
+      const active = Number(row.active);
+      const failed = Number(row.failed);
+      return {
+        courseId: Number(row.course_id),
+        courseTitle: String(row.course_title),
+        assignmentId: Number(row.assignment_id),
+        assignmentTitle: String(row.assignment_title),
+        stepId: toNumber(row.step_id),
+        stepOrder: toNumber(row.step_order),
+        active,
+        failed,
+        graded: total - active - failed,
+        total,
+        runningSince: toDate(row.running_since)?.toISOString() ?? null,
+        lastFinishedAt: toDate(row.last_finished_at)?.toISOString() ?? null,
+      };
+    });
   }
 
   async health(

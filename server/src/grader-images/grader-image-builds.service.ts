@@ -13,6 +13,7 @@ import { Lab } from '../labs/entities/lab.entity';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { GraderConfig } from '../grader-configs/entities/grader-config.entity';
 import { getSystemDefaultConfig } from '../grader-configs/graderConfigStore';
+import { pageOf, type PageQueryDto } from '../common/dto/page.dto';
 import type { GraderConfigUsageStepDto } from '../grader-configs/dto/grader-config.dto';
 import { GraderImageBuild } from './entities/grader-image-build.entity';
 import { GraderImageBuildStatusEnum } from './enums/graderImageBuild.enum';
@@ -297,10 +298,11 @@ export class GraderImageBuildsService {
 
   // ---------------- Reading ----------------
 
-  /** A config's setup image and each using step's image, for the config page. */
+  /** A config's setup image and one page of the using steps' images, for the config page. */
   async buildsForConfig(
     config: GraderConfig,
     steps: GraderConfigUsageStepDto[],
+    query: PageQueryDto = {},
   ): Promise<GraderConfigBuildsDto> {
     const em = this.em.fork();
     const base = safePlan(config, null);
@@ -315,23 +317,32 @@ export class GraderImageBuildsService {
       ...[...plans.values()].map((target) => topLayer(target.plan)?.tag),
     ]);
     const setupRow = base?.setup ? rows.get(base.setup.tag) : undefined;
-    const result: GraderConfigBuildsDto = {
+    const planned = steps.flatMap((usage) => {
+      const target = plans.get(usage.stepId);
+      return target ? [{ usage, target }] : [];
+    });
+    const { info, offset } = pageOf(query, planned.length);
+    return {
+      ...info,
       usesSetupImages: (base?.usesSetupImages ?? false) || plans.size > 0,
       setupImage: setupRow ? toSummary(setupRow) : null,
-      steps: [],
+      unfinished: [...rows.values()].some(
+        (row) =>
+          row.status === GraderImageBuildStatusEnum.QUEUED ||
+          row.status === GraderImageBuildStatusEnum.BUILDING,
+      ),
+      steps: planned
+        .slice(offset, offset + info.pageSize)
+        .map(({ usage, target }) => {
+          const top = topLayer(target.plan);
+          const row = top ? rows.get(top.tag) : undefined;
+          return {
+            ...usage,
+            hasGradingFile: !!target.step.gradingFileName,
+            build: row ? toSummary(row) : null,
+          };
+        }),
     };
-    for (const usage of steps) {
-      const target = plans.get(usage.stepId);
-      if (!target) continue;
-      const top = topLayer(target.plan);
-      const row = top ? rows.get(top.tag) : undefined;
-      result.steps.push({
-        ...usage,
-        hasGradingFile: !!target.step.gradingFileName,
-        build: row ? toSummary(row) : null,
-      });
-    }
-    return result;
   }
 
   private requireAuthor(user: JwtPayload) {

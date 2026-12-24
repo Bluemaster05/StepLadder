@@ -1,6 +1,7 @@
 import { Cascade, Collection, type Rel } from '@mikro-orm/core';
 import {
   Entity,
+  Index,
   ManyToOne,
   OneToMany,
   PrimaryKey,
@@ -32,6 +33,7 @@ export class Solution {
   @ManyToOne(() => User)
   user!: Rel<User>;
 
+  @Index()
   @ManyToOne(() => Step)
   step!: Rel<Step>;
 }

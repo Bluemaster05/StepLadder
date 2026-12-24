@@ -84,10 +84,14 @@ export interface PlatformStudent {
 export interface AddStudentsState {
   searchQuery: string;
   setSearchQuery: Dispatch<SetStateAction<string>>;
+  /** Enough has been typed to search on */
+  canSearch: boolean;
   isLoading: boolean;
   errorMessage: string | null;
-  filteredStudents: PlatformStudent[];
-  enrolledIds: Set<number>;
+  /** Matches who aren't in the course yet */
+  students: PlatformStudent[];
+  /** More match than are listed */
+  hasMore: boolean;
   addingUserId: number | null;
   onAddStudent: (studentId: number) => void;
   inviteText: string;

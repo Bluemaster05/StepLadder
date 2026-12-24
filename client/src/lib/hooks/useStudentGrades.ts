@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { getCourseById, getCourseMembers, type CourseResponseDto } from '@/lib/api/courses.api';
+import { getCourseById, type CourseResponseDto } from '@/lib/api/courses.api';
 import {
-  getAssignments,
   getStudentAssignmentSteps,
+  getStudentCourseProgress,
+  type StudentCourseProgressDto,
   type StudentStepDetailDto,
 } from '@/lib/api/assignments.api';
 import {
@@ -56,121 +57,70 @@ function mapStepDetail(st: StudentStepDetailDto, index: number): StudentStepProg
   };
 }
 
-interface LoadedStudentGrades {
-  /** Null when it couldn't be read, which leaves what is on screen as it was */
-  course: CourseResponseDto | null;
-  student: { name: string; email: string } | null;
-  assignments: StudentAssignmentGradeItem[];
-}
-
-async function loadStudentGrades(courseId: number, studentId: number): Promise<LoadedStudentGrades> {
-  const [courseRes, membersRes, assignmentsRes] = await Promise.all([
-    getCourseById(courseId),
-    getCourseMembers(courseId),
-    getAssignments(courseId),
-  ]);
-  const course = courseRes.success && courseRes.data ? courseRes.data : null;
-
-  let resolvedUserId = studentId;
-  let student: LoadedStudentGrades['student'] = null;
-  if (membersRes.success && membersRes.data) {
-    const member = membersRes.data.find((m) => m.user?.id === studentId || m.id === studentId);
-    resolvedUserId = member?.user?.id ?? studentId;
-    student = member
-      ? { name: formatUserName(member.user, 'Student'), email: member.user?.email || '' }
-      : { name: `Student #${studentId}`, email: '' };
-  }
-
-  if (!assignmentsRes.success || !assignmentsRes.data) return { course, student, assignments: [] };
-
-  // Fetch student steps & progress for each assignment in parallel
-  const assignmentItems: StudentAssignmentGradeItem[] = await Promise.all(
-    assignmentsRes.data.map(async (assign) => {
-      try {
-        const stepsRes = await getStudentAssignmentSteps(assign.id, resolvedUserId);
-        if (stepsRes.success && stepsRes.data) {
-          const data = stepsRes.data;
-          const mappedSteps = (data.steps || []).map(mapStepDetail);
-          return {
-            id: assign.id,
-            title: assign.title,
-            pointsEarned: data.pointsEarned ?? 0,
-            totalPoints: data.totalPoints ?? mappedSteps.reduce((s, st) => s + st.points, 0),
-            completedSteps: data.completedSteps ?? 0,
-            totalSteps: data.totalSteps ?? mappedSteps.length,
-            progressPercent: data.progressPercent ?? 0,
-            isComplete: data.isComplete ?? false,
-            steps: mappedSteps,
-          };
-        }
-      } catch {
-        // Ignore failure for individual assignment
-      }
-
-      return {
-        id: assign.id,
-        title: assign.title,
-        pointsEarned: 0,
-        totalPoints: 0,
-        completedSteps: 0,
-        totalSteps: 0,
-        progressPercent: 0,
-        isComplete: false,
-        steps: [],
-      };
-    })
-  );
-
-  return { course, student, assignments: assignmentItems };
-}
-
+/** One student's grades in a course. An assignment's steps and attempts load when it is opened. */
 export function useStudentGrades(courseId: number, studentId: number) {
   const [course, setCourse] = useState<CourseResponseDto | null>(null);
-  const [studentName, setStudentName] = useState<string>('');
-  const [studentEmail, setStudentEmail] = useState<string>('');
-  const [assignments, setAssignments] = useState<StudentAssignmentGradeItem[]>([]);
+  const [progress, setProgress] = useState<StudentCourseProgressDto | null>(null);
+  // Steps of the assignments opened so far; null when loading them failed
+  const [stepsByAssignment, setStepsByAssignment] = useState<Record<number, StudentStepProgressItem[] | null>>({});
   const [loading, setLoading] = useState(true);
 
   const [expandedAssignmentIds, setExpandedAssignmentIds] = useState<Set<number>>(new Set());
   const [expandedStepIds, setExpandedStepIds] = useState<Set<string>>(new Set());
 
-  const applyLoaded = useCallback((loaded: LoadedStudentGrades) => {
-    if (loaded.course) setCourse(loaded.course);
-    if (loaded.student) {
-      setStudentName(loaded.student.name);
-      setStudentEmail(loaded.student.email);
-    }
-    setAssignments(loaded.assignments);
-  }, []);
-
   useEffect(() => {
     let cancelled = false;
-    loadStudentGrades(courseId, studentId)
-      .then((loaded) => {
-        if (!cancelled) applyLoaded(loaded);
-      })
-      .catch(() => {
-        if (!cancelled) setAssignments([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    Promise.all([
+      getCourseById(courseId).catch(() => null),
+      getStudentCourseProgress(courseId, studentId).catch(() => null),
+    ]).then(([courseRes, progressRes]) => {
+      if (cancelled) return;
+      if (courseRes?.success) setCourse(courseRes.data);
+      if (progressRes?.success) setProgress(progressRes.data);
+      setLoading(false);
+    });
     return () => {
       cancelled = true;
     };
-  }, [courseId, studentId, applyLoaded]);
+  }, [courseId, studentId]);
 
-  const handleToggleAssignment = useCallback((assignmentId: number) => {
+  const loadSteps = useCallback(
+    async (assignmentId: number) => {
+      const res = await getStudentAssignmentSteps(assignmentId, studentId).catch(() => null);
+      setStepsByAssignment((prev) => ({
+        ...prev,
+        [assignmentId]: res?.success ? res.data.steps.map(mapStepDetail) : null,
+      }));
+    },
+    [studentId]
+  );
+
+  const assignments: StudentAssignmentGradeItem[] = (progress?.items ?? []).map((item) => ({
+    id: item.assignmentId,
+    title: item.assignmentTitle,
+    pointsEarned: item.pointsEarned,
+    totalPoints: item.totalPoints,
+    completedSteps: item.completedSteps,
+    totalSteps: item.totalSteps,
+    progressPercent: item.progressPercent,
+    isComplete: item.isComplete && item.totalSteps > 0,
+    steps: stepsByAssignment[item.assignmentId] ?? [],
+    isLoadingSteps: stepsByAssignment[item.assignmentId] === undefined,
+    stepsFailed: stepsByAssignment[item.assignmentId] === null,
+  }));
+
+  const handleToggleAssignment = (assignmentId: number) => {
+    // Opening it again after a failure tries again
+    if (!expandedAssignmentIds.has(assignmentId) && !stepsByAssignment[assignmentId]) {
+      void loadSteps(assignmentId);
+    }
     setExpandedAssignmentIds((prev) => {
       const next = new Set(prev);
-      if (next.has(assignmentId)) {
-        next.delete(assignmentId);
-      } else {
-        next.add(assignmentId);
-      }
+      if (next.has(assignmentId)) next.delete(assignmentId);
+      else next.add(assignmentId);
       return next;
     });
-  }, []);
+  };
 
   const handleToggleStep = useCallback((assignmentId: number, stepId: number) => {
     const key = `${assignmentId}_${stepId}`;
@@ -187,8 +137,8 @@ export function useStudentGrades(courseId: number, studentId: number) {
 
   return {
     course,
-    studentName,
-    studentEmail,
+    studentName: progress ? formatUserName(progress.student, 'Student') : loading ? '' : `Student #${studentId}`,
+    studentEmail: progress?.student.email ?? '',
     assignments,
     loading,
     expandedAssignmentIds,

@@ -23,7 +23,6 @@ import {
 import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { UpdateSubmissionDto } from './dto/update-submission.dto';
 import { CheckoffStepDto } from './dto/checkoff-step.dto';
-import { Submission } from './entities/submission.entity';
 import { CourseRoles } from '../auth/course-roles.decorator';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
@@ -97,23 +96,6 @@ export class SubmissionsController {
     @UploadedFile() file?: Express.Multer.File,
   ) {
     return this.submissionsService.create(createSubmissionDto, user, file);
-  }
-
-  @Get()
-  @ApiOperation({ summary: 'Find all submissions for the current user' })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns all submissions for the current user.',
-    type: [SubmissionResponseDto],
-  })
-  @ApiResponse({
-    status: 401,
-    description:
-      'Unauthorized. Authentication is required to view submissions.',
-    type: ErrorResponseDto,
-  })
-  findAll(@CurrentUser() user: JwtPayload): Promise<Submission[]> {
-    return this.submissionsService.findAll(user);
   }
 
   // Declared before GET :id so "status" isn't parsed as an id

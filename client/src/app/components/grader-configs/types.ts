@@ -1,13 +1,21 @@
 import type {
   CreateGraderConfigDto,
   GraderConfigResponseDto,
+  GraderConfigUsageDto,
   GraderConfigUsageStepDto,
   GraderImageDto,
   GraderLimitsDto,
   NetworkAccess,
 } from '@/lib/api/grader-configs.api';
 
-export type { GraderConfigResponseDto, GraderConfigUsageStepDto, GraderImageDto, GraderLimitsDto, NetworkAccess };
+export type {
+  GraderConfigResponseDto,
+  GraderConfigUsageDto,
+  GraderConfigUsageStepDto,
+  GraderImageDto,
+  GraderLimitsDto,
+  NetworkAccess,
+};
 export type {
   GraderConfigBuildsDto,
   GraderImageBuildDto,

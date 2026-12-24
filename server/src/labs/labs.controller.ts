@@ -36,6 +36,8 @@ import { ZipFilePipe } from '../common/uploads/zip-file.pipe';
 import { LabsService } from './labs.service';
 import { LabStepsService } from './lab-steps.service';
 import {
+  LabStepAssignmentOptionDto,
+  LabStepOptionDto,
   LabStepTargetsDto,
   SaveLabToStepDto,
   SavedLabToStepDto,
@@ -377,10 +379,29 @@ export class LabsController {
     return this.labs.saveConfig(id, user, dto);
   }
 
+  @Get('step-targets/courses/:courseId')
+  @ApiOperation({ summary: 'Assignments a lab can be saved to in a course' })
+  @ApiResponse({ status: 200, type: [LabStepAssignmentOptionDto] })
+  stepTargetAssignments(
+    @CurrentUser() user: JwtPayload,
+    @Param('courseId', ParseIntPipe) courseId: number,
+  ) {
+    return this.labSteps.targetAssignments(courseId, user);
+  }
+
+  @Get('step-targets/assignments/:assignmentId')
+  @ApiOperation({ summary: 'Steps a lab can be saved to in an assignment' })
+  @ApiResponse({ status: 200, type: [LabStepOptionDto] })
+  stepTargetSteps(
+    @CurrentUser() user: JwtPayload,
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+  ) {
+    return this.labSteps.targetSteps(assignmentId, user);
+  }
+
   @Get(':id/step-targets')
   @ApiOperation({
-    summary:
-      'The configs and steps (in courses you teach) the lab can be saved to',
+    summary: 'The configs and courses you teach the lab can be saved to',
   })
   @ApiResponse({ status: 200, type: LabStepTargetsDto })
   stepTargets(

@@ -16,7 +16,7 @@ import {
 } from '@/app/components/content-editor';
 import type { GradingStatus, GradingTimeline } from '@/app/components/grading-status/types';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
-import type { GradingRunListItemDto } from '@/lib/api/grading-runs.api';
+import type { GradingRunGroupDto } from '@/lib/api/grading-runs.api';
 import type { StepGraderBuildDto } from '@/lib/api/grader-images.api';
 
 export interface StepAttemptItem {
@@ -176,26 +176,14 @@ export const EMPTY_ASSIGNMENT_OVERVIEW: AssignmentOverview = {
   runs: [],
 };
 
-/** Groups individual runs by step, keeping the order of each step's newest run. */
-export function toStepRunSummaries(runs: GradingRunListItemDto[]): StepRunSummary[] {
-  const byStep = new Map<number, GradingRunListItemDto[]>();
-  for (const run of runs) {
-    byStep.set(run.stepId, [...(byStep.get(run.stepId) ?? []), run]);
-  }
-
-  return [...byStep.values()].map((group) => {
-    const failed = group.filter((run) => run.status === 'ERROR').length;
-    const active = group.filter((run) => run.status === 'QUEUED' || run.status === 'RUNNING').length;
+/** How grading stands per step, most recently graded first. */
+export function toStepRunSummaries(groups: GradingRunGroupDto[]): StepRunSummary[] {
+  return groups.flatMap(({ stepId, stepOrder, active, failed, total }) => {
+    if (stepId === null || stepOrder === null) return [];
     let status: StepRunStatus = 'completed';
     if (active > 0) status = 'running';
     else if (failed > 0) status = 'needs-retry';
-    return {
-      stepId: group[0].stepId,
-      stepOrder: group[0].stepOrder,
-      status,
-      processed: group.length - active,
-      total: group.length,
-    };
+    return [{ stepId, stepOrder, status, processed: total - active, total }];
   });
 }
 

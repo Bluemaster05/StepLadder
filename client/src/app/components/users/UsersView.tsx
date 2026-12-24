@@ -3,6 +3,7 @@
 import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import type { UserCounts, UserItem, UserRoleFilter } from "./types";
+import { Pager, scrollToStart } from "@/app/components/pager";
 import { RoleList, initialsFor } from "./RoleList";
 import runStyles from "@/app/components/grading-runs/grading-runs.module.css";
 import styles from "./users.module.css";
@@ -57,12 +58,7 @@ export function UsersView({
   userHref,
   createUserModal,
 }: UsersViewProps) {
-  // Changing page from the pager at the bottom starts the reader at the top of the list
   const topRef = useRef<HTMLDivElement>(null);
-  function goToPage(change: () => void) {
-    change();
-    topRef.current?.closest("main")?.scrollTo({ top: 0 });
-  }
 
   return (
     <div className={runStyles.container} ref={topRef}>
@@ -141,29 +137,20 @@ export function UsersView({
       )}
 
       {/* Stays in place while the next page loads */}
-      {counts && counts[roleFilter] > 0 && (
-        <nav className={styles.pager} aria-label="User pages">
-          <button
-            type="button"
-            className={runStyles.button}
-            onClick={() => goToPage(onPreviousPage)}
-            disabled={loading || page <= 1}
-          >
-            Previous
-          </button>
-          <span className={styles.pagerStatus}>
-            Page {page} of {totalPages} · {(page - 1) * pageSize + 1}–
-            {Math.min(page * pageSize, counts[roleFilter])} of {counts[roleFilter]}
-          </span>
-          <button
-            type="button"
-            className={runStyles.button}
-            onClick={() => goToPage(onNextPage)}
-            disabled={loading || page >= totalPages}
-          >
-            Next
-          </button>
-        </nav>
+      {counts && (
+        <Pager
+          page={page}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          total={counts[roleFilter]}
+          onPageChange={(next) => {
+            if (next > page) onNextPage();
+            else onPreviousPage();
+            scrollToStart(topRef.current);
+          }}
+          disabled={loading}
+          label="User pages"
+        />
       )}
 
       {createUserModal}

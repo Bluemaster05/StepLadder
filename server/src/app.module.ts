@@ -13,6 +13,7 @@ import { GradingTypeModule } from './grading-type/grading-type.module';
 import { SubmissionsModule } from './submissions/submissions.module';
 import { AuthModule } from './auth/auth.module';
 import { GradingRunsModule } from './grading-runs/grading-runs.module';
+import { GraderQueueModule } from './grader-queue/grader-queue.module';
 import { GraderConfigsModule } from './grader-configs/grader-configs.module';
 import { GraderImagesModule } from './grader-images/grader-images.module';
 import mikroOrmConfig from './mikro-orm.config';
@@ -44,6 +45,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     GradingTypeModule,
     SubmissionsModule,
     GradingRunsModule,
+    GraderQueueModule,
     GraderConfigsModule,
     GraderImagesModule,
     AuthModule,

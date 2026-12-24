@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
+import { ShowMore } from '@/app/components/pager';
 import type { AgentToolCallDto } from '@/lib/api/agent-access.api';
 import styles from './playground.module.css';
 
@@ -12,6 +13,9 @@ export interface AgentActivityViewProps {
   error: string | null;
   /** The Coding agents page, to connect one. */
   agentsHref: string;
+  hasOlder: boolean;
+  loadingOlder: boolean;
+  onLoadOlder: () => void;
 }
 
 /** A call's arguments on one line, e.g. `labId: 3, sampleIds: [1, 2]`. */
@@ -31,7 +35,10 @@ function formatDuration(ms: number | null): string {
 }
 
 function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  if (date.toDateString() === new Date().toDateString()) return time;
+  return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`;
 }
 
 /** Pretty JSON when the text is JSON, else the text as is. */
@@ -46,7 +53,15 @@ function prettyResult(text: string): string {
 }
 
 /** What coding agents did in this lab over MCP, newest first, as it happens. */
-export function AgentActivityView({ calls, loading, error, agentsHref }: AgentActivityViewProps) {
+export function AgentActivityView({
+  calls,
+  loading,
+  error,
+  agentsHref,
+  hasOlder,
+  loadingOlder,
+  onLoadOlder,
+}: AgentActivityViewProps) {
   // UI-only: which call is opened up
   const [openId, setOpenId] = useState<number | null>(null);
 
@@ -114,6 +129,11 @@ export function AgentActivityView({ calls, loading, error, agentsHref }: AgentAc
             );
           })}
         </ol>
+      )}
+      {hasOlder && (
+        <ShowMore onClick={onLoadOlder} loading={loadingOlder}>
+          Load older activity
+        </ShowMore>
       )}
     </section>
   );

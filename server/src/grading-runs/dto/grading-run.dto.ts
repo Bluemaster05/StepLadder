@@ -228,6 +228,37 @@ export class FailingStepDto {
   topError!: string | null;
 }
 
+/** The latest run of each student's latest attempt, counted by assignment or step. */
+export class GradingRunGroupDto {
+  @ApiProperty() courseId!: number;
+  @ApiProperty() courseTitle!: string;
+  @ApiProperty() assignmentId!: number;
+  @ApiProperty() assignmentTitle!: string;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Null when grouped by assignment',
+  })
+  stepId!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) stepOrder!: number | null;
+  @ApiProperty({ description: 'Queued or running' }) active!: number;
+  @ApiProperty() failed!: number;
+  @ApiProperty({ description: 'Finished without an error' }) graded!: number;
+  @ApiProperty() total!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'When the newest run still going started',
+  })
+  runningSince!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'When a run last finished',
+  })
+  lastFinishedAt!: string | null;
+}
+
 export class GradingRunsSummaryDto {
   @ApiProperty({ type: GradingRunStatusCountsDto })
   counts!: GradingRunStatusCountsDto;

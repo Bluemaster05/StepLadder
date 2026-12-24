@@ -9,12 +9,12 @@ import {
   getGraderConfigUsage,
   getGraderLimits,
   type GraderConfigResponseDto,
+  type GraderConfigUsageDto,
   type GraderConfigUsageStepDto,
   type GraderLimitsDto,
 } from '@/lib/api/grader-configs.api';
 import {
   getGraderConfigBuilds,
-  isBuildUnfinished,
   rebuildGraderConfig,
   type GraderConfigBuildsDto,
   type GraderImageBuildSummaryDto,
@@ -23,18 +23,17 @@ import { GRADER_CONFIGS_PATH } from './useGraderConfigs';
 
 // How often the page checks on image builds that are still queued or building
 const BUILD_POLL_MS = 5000;
-
-function hasUnfinishedBuild(builds: GraderConfigBuildsDto | null): boolean {
-  if (!builds) return false;
-  return isBuildUnfinished(builds.setupImage) || builds.steps.some((step) => isBuildUnfinished(step.build));
-}
+/** Steps per page in the "Used by" and "Image" lists */
+const STEPS_PAGE_SIZE = 15;
 
 /** Container logic for the read-only page of one grader config. */
 export function useGraderConfigDetail(configId: number) {
   const router = useRouter();
   const [config, setConfig] = useState<GraderConfigResponseDto | null>(null);
   const [limits, setLimits] = useState<GraderLimitsDto | null>(null);
-  const [usage, setUsage] = useState<GraderConfigUsageStepDto[] | null>(null);
+  const [usage, setUsage] = useState<GraderConfigUsageDto | null>(null);
+  const [usagePage, setUsagePage] = useState(1);
+  const [buildsPage, setBuildsPage] = useState(1);
   const [builds, setBuilds] = useState<GraderConfigBuildsDto | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -48,19 +47,11 @@ export function useGraderConfigDetail(configId: number) {
     let cancelled = false;
     const load = async () => {
       try {
-        const [res, used, lim, built] = await Promise.all([
-          getGraderConfig(configId),
-          getGraderConfigUsage(configId),
-          getGraderLimits(),
-          // Build status is extra; the page still works without it
-          getGraderConfigBuilds(configId).catch(() => null),
-        ]);
+        const [res, lim] = await Promise.all([getGraderConfig(configId), getGraderLimits()]);
         if (cancelled) return;
         if (res.success) setConfig(res.data);
         else setLoadError(res.error.message);
-        if (used.success) setUsage(used.data);
         if (lim.success) setLimits(lim.data);
-        if (built?.success) setBuilds(built.data);
       } catch {
         if (!cancelled) setLoadError('Could not reach the server.');
       } finally {
@@ -73,17 +64,36 @@ export function useGraderConfigDetail(configId: number) {
     };
   }, [configId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    getGraderConfigUsage(configId, { page: usagePage, pageSize: STEPS_PAGE_SIZE })
+      .then((res) => {
+        if (!cancelled && res.success) setUsage(res.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [configId, usagePage]);
+
+  // Build status is extra; the page still works without it
   const loadBuilds = useCallback(async () => {
     try {
-      const res = await getGraderConfigBuilds(configId);
+      const res = await getGraderConfigBuilds(configId, { page: buildsPage, pageSize: STEPS_PAGE_SIZE });
       if (res.success) setBuilds(res.data);
     } catch {
       // Try again on the next tick
     }
-  }, [configId]);
+  }, [configId, buildsPage]);
+
+  useEffect(() => {
+    // State is only set after the request resolves
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadBuilds();
+  }, [loadBuilds]);
 
   // Keep checking while something is queued or building
-  const buildsPending = hasUnfinishedBuild(builds);
+  const buildsPending = builds?.unfinished ?? false;
   useEffect(() => {
     if (!buildsPending) return;
     const timer = setInterval(() => void loadBuilds(), BUILD_POLL_MS);
@@ -135,7 +145,7 @@ export function useGraderConfigDetail(configId: number) {
     try {
       const res = await rebuildGraderConfig(configId);
       if (res.success) {
-        setBuilds(res.data);
+        void loadBuilds();
         setRebuildMessage('Rebuild queued. This can take a few minutes.');
       } else {
         setRebuildMessage(res.error.message);
@@ -145,7 +155,7 @@ export function useGraderConfigDetail(configId: number) {
     } finally {
       setRebuilding(false);
     }
-  }, [configId]);
+  }, [configId, loadBuilds]);
 
   return {
     backHref: GRADER_CONFIGS_PATH,
@@ -155,6 +165,7 @@ export function useGraderConfigDetail(configId: number) {
     config,
     limits,
     usage,
+    onUsagePageChange: setUsagePage,
     usageHref: (step: GraderConfigUsageStepDto) =>
       `/teacher/courses/${step.courseId}/assignments/${step.assignmentId}`,
     actionError,
@@ -163,6 +174,7 @@ export function useGraderConfigDetail(configId: number) {
     onExport,
     exporting,
     builds,
+    onBuildsPageChange: setBuildsPage,
     buildHref: (build: GraderImageBuildSummaryDto) => `${GRADER_CONFIGS_PATH}/${configId}/builds/${build.id}`,
     onRebuild,
     rebuilding,

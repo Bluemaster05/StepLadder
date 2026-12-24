@@ -456,11 +456,6 @@ export class SubmissionsService {
     });
   }
 
-  async findAll(user: JwtPayload): Promise<Submission[]> {
-    const submissions = await this.visibleSubmissionsQuery(user).getResult();
-    return await this.em.populate(submissions, ['solution', 'gradedBy']);
-  }
-
   async findOne(id: number, user: JwtPayload): Promise<Submission> {
     const submission = await this.visibleSubmissionsQuery(user)
       .andWhere({ 's.id': id })

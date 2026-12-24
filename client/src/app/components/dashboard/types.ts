@@ -1,7 +1,10 @@
 import type { CourseResponseDto } from "@/lib/api/courses.api";
-import type { AssignmentResponseDto } from "@/lib/api/assignments.api";
-import type { StepProgressInfoDto } from "@/lib/api/steps.api";
-import type { GradingRunListItemDto } from "@/lib/api/grading-runs.api";
+import type {
+  AssignmentProgressDto,
+  AssignmentResponseDto,
+  LatestFeedbackDto,
+} from "@/lib/api/assignments.api";
+import type { GradingRunGroupDto } from "@/lib/api/grading-runs.api";
 import type { GraderConfigResponseDto } from "@/lib/api/grader-configs.api";
 import { feedbackToPlainText } from "@/lib/sanitizeFeedback";
 import { formatUserName } from "@/lib/userName";
@@ -99,15 +102,12 @@ export function toStudentCourse(course: CourseResponseDto): StudentCourse {
 export function toStudentAssignment(
   assignment: AssignmentResponseDto,
   course: StudentCourse,
-  progress: StepProgressInfoDto | null
+  progress: AssignmentProgressDto | null
 ): StudentAssignment | null {
   if (progress?.isComplete) return null;
 
   let status: StudentAssignmentStatus | null = null;
-  if (progress) {
-    const started = progress.steps.some((step) => step.isComplete || step.attemptsMade > 0);
-    status = started ? "in-progress" : "not-started";
-  }
+  if (progress) status = progress.isStarted ? "in-progress" : "not-started";
 
   return {
     id: assignment.id,
@@ -120,37 +120,22 @@ export function toStudentAssignment(
   };
 }
 
-/** The newest feedback across the given assignments, if there is any. */
-export function findLatestFeedback(
-  entries: { assignment: AssignmentResponseDto; course: StudentCourse; progress: StepProgressInfoDto | null }[]
+export function toStudentFeedback(
+  feedback: LatestFeedbackDto,
+  assignment: AssignmentResponseDto,
+  course: StudentCourse
 ): StudentFeedback | null {
-  let latest: StudentFeedback | null = null;
-  let latestTime = Number.NEGATIVE_INFINITY;
-
-  for (const { assignment, course, progress } of entries) {
-    for (const step of progress?.steps ?? []) {
-      for (const attempt of step.attempts) {
-        if (!attempt.feedbackHtml) continue;
-        const date = attempt.gradingFinishedAt ?? attempt.submittedAt;
-        const time = new Date(date).getTime();
-        if (time <= latestTime) continue;
-        const excerpt = feedbackToPlainText(attempt.feedbackHtml);
-        if (!excerpt) continue;
-        latestTime = time;
-        latest = {
-          assignmentId: assignment.id,
-          courseId: course.id,
-          courseRole: course.role,
-          assignmentTitle: assignment.title,
-          graderName: attempt.gradedBy ? formatUserName(attempt.gradedBy) : "Autograder",
-          excerpt,
-          date,
-        };
-      }
-    }
-  }
-
-  return latest;
+  const excerpt = feedbackToPlainText(feedback.feedbackHtml);
+  if (!excerpt) return null;
+  return {
+    assignmentId: assignment.id,
+    courseId: course.id,
+    courseRole: course.role,
+    assignmentTitle: assignment.title,
+    graderName: feedback.gradedBy ? formatUserName(feedback.gradedBy) : "Autograder",
+    excerpt,
+    date: feedback.date,
+  };
 }
 
 // --- Teacher dashboard ---
@@ -219,48 +204,34 @@ export function toTeacherCourse(
   };
 }
 
-function gradingRunDetail(group: GradingRunListItemDto[], now: Date, failed: number, active: number): string {
+function gradingRunDetail({ active, failed, runningSince, lastFinishedAt }: GradingRunGroupDto, now: Date): string {
   if (active > 0) {
-    const started = group.flatMap((run) =>
-      run.status === "RUNNING" && run.startedAt ? [new Date(run.startedAt).getTime()] : []
-    );
-    if (started.length === 0) return "Queued";
-    const minutes = Math.max(0, Math.round((now.getTime() - Math.max(...started)) / 60000));
+    if (!runningSince) return "Queued";
+    const minutes = Math.max(0, Math.round((now.getTime() - new Date(runningSince).getTime()) / 60000));
     return minutes === 0 ? "Started just now" : `Started ${minutes} min ago`;
   }
   if (failed > 0) return `${failed} failed`;
-  const finished = group.flatMap((run) => (run.finishedAt ? [new Date(run.finishedAt).getTime()] : []));
-  if (finished.length === 0) return "";
-  const last = new Date(Math.max(...finished));
+  if (!lastFinishedAt) return "";
+  const last = new Date(lastFinishedAt);
   return `${relativeDay(last, now)}, ${formatTime(last)}`;
 }
 
-/** Groups individual runs by assignment, keeping the order of each assignment's newest run. */
-export function toGradingRunGroups(runs: GradingRunListItemDto[], now: Date): GradingRunGroup[] {
-  const byAssignment = new Map<number, GradingRunListItemDto[]>();
-  for (const run of runs) {
-    byAssignment.set(run.assignmentId, [...(byAssignment.get(run.assignmentId) ?? []), run]);
-  }
+/** How grading stands for one assignment. */
+export function toGradingRunGroup(group: GradingRunGroupDto, now: Date): GradingRunGroup {
+  let status: GradingRunGroupStatus = "completed";
+  if (group.active > 0) status = "running";
+  else if (group.failed > 0) status = "needs-retry";
 
-  return [...byAssignment.values()].map((group) => {
-    const failed = group.filter((run) => run.status === "ERROR").length;
-    const active = group.filter((run) => run.status === "QUEUED" || run.status === "RUNNING").length;
-    const graded = group.filter((run) => run.status === "GRADED" || run.status === "AWAITING_REVIEW").length;
-    let status: GradingRunGroupStatus = "completed";
-    if (active > 0) status = "running";
-    else if (failed > 0) status = "needs-retry";
-
-    return {
-      assignmentId: group[0].assignmentId,
-      courseId: group[0].courseId,
-      title: group[0].assignmentTitle,
-      courseTitle: group[0].courseTitle,
-      status,
-      graded,
-      total: group.length,
-      detail: gradingRunDetail(group, now, failed, active),
-    };
-  });
+  return {
+    assignmentId: group.assignmentId,
+    courseId: group.courseId,
+    title: group.assignmentTitle,
+    courseTitle: group.courseTitle,
+    status,
+    graded: group.graded,
+    total: group.total,
+    detail: gradingRunDetail(group, now),
+  };
 }
 
 export function toGradeConfigSummary(config: GraderConfigResponseDto): GradeConfigSummary {

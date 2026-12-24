@@ -943,6 +943,16 @@
       "indexes": [
         {
           "columnNames": [
+            "course_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "assignment_course_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -1430,6 +1440,16 @@
           "keyName": "course_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "teacher_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "course_teacher_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [
@@ -1767,6 +1787,16 @@
           "keyName": "course_membership_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "course_membership_user_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [
@@ -7726,6 +7756,16 @@
         },
         {
           "columnNames": [
+            "step_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "solution_step_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "user_id",
             "step_id"
           ],
@@ -8191,6 +8231,16 @@
       "indexes": [
         {
           "columnNames": [
+            "assignment_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "step_assignment_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -8619,6 +8669,16 @@
           "keyName": "submission_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "solution_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "submission_solution_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [

@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { getCourses } from "@/lib/api/courses.api";
-import { getAssignments } from "@/lib/api/assignments.api";
-import { getStepProgress } from "@/lib/api/steps.api";
+import { getAssignments, getMyProgress } from "@/lib/api/assignments.api";
 import {
   StudentDashboardView,
-  findLatestFeedback,
   sortByDueDate,
   toStudentAssignment,
   toStudentCourse,
+  toStudentFeedback,
   type StudentAssignment,
   type StudentCourse,
   type StudentFeedback,
@@ -17,35 +16,31 @@ import {
 import { useGreetingName } from "@/lib/hooks/useGreetingName";
 import { useToday } from "@/lib/hooks/useToday";
 
-async function loadStepProgress(assignmentId: number) {
-  try {
-    const res = await getStepProgress(assignmentId);
-    return res.success ? res.data : null;
-  } catch {
-    return null;
-  }
-}
-
 async function loadStudentDashboardData() {
-  const coursesRes = await getCourses();
+  const [coursesRes, assignmentsRes, progressRes] = await Promise.all([
+    getCourses(),
+    getAssignments(),
+    getMyProgress().catch(() => null),
+  ]);
   const courses = coursesRes.success && coursesRes.data ? coursesRes.data.map(toStudentCourse) : [];
+  const progress = progressRes?.success ? progressRes.data : null;
+  const progressById = new Map(progress?.items.map((item) => [item.assignmentId, item]));
 
   // Progress and feedback only exist for courses this account takes as a student
-  const assignmentsRes = await getAssignments();
-  const entries = await Promise.all(
-    (assignmentsRes.success && assignmentsRes.data ? assignmentsRes.data : []).flatMap((assignment) => {
-      const course = courses.find((c) => c.id === assignment.course?.id && c.role === "student");
-      if (!course) return [];
-      return [loadStepProgress(assignment.id).then((progress) => ({ assignment, course, progress }))];
-    })
+  const entries = (assignmentsRes.success && assignmentsRes.data ? assignmentsRes.data : []).flatMap((assignment) => {
+    const course = courses.find((c) => c.id === assignment.course?.id && c.role === "student");
+    return course ? [{ assignment, course }] : [];
+  });
+  const assignments = entries.flatMap(
+    ({ assignment, course }) =>
+      toStudentAssignment(assignment, course, progressById.get(assignment.id) ?? null) ?? []
   );
 
-  const assignments = entries.flatMap(({ assignment, course, progress }) => {
-    const item = toStudentAssignment(assignment, course, progress);
-    return item ? [item] : [];
-  });
+  const latest = progress?.latestFeedback ?? null;
+  const commented = entries.find(({ assignment }) => assignment.id === latest?.assignmentId);
+  const feedback = latest && commented ? toStudentFeedback(latest, commented.assignment, commented.course) : null;
 
-  return { courses, assignments: sortByDueDate(assignments), feedback: findLatestFeedback(entries) };
+  return { courses, assignments: sortByDueDate(assignments), feedback };
 }
 
 export default function StudentDashboardPage() {

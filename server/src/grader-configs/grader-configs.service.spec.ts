@@ -242,31 +242,46 @@ describe('GraderConfigsService', () => {
 
     it('matches unconfigured steps for the default, scoped to the teacher', async () => {
       em.findOne.mockResolvedValue(defaultConfig);
-      em.execute.mockResolvedValue([row]);
+      // The count, then the page itself
+      em.execute
+        .mockResolvedValueOnce([{ config_id: null, n: 31 }])
+        .mockResolvedValueOnce([row]);
 
-      const result = await service.usage(1, teacher);
+      const result = await service.usage(1, teacher, { page: 2, pageSize: 30 });
 
-      const [sql, params] = em.execute.mock.calls[0] as [string, unknown[]];
+      const [sql, params] = em.execute.mock.calls[1] as [string, unknown[]];
       expect(sql).toContain('st."grader_config_id" is null or');
-      expect(params).toEqual([GradingTypeEnum.AUTOGRADE, 1, teacher.id]);
-      expect(result).toEqual([
-        {
-          stepId: 3,
-          stepOrder: 2,
-          assignmentId: 4,
-          assignmentTitle: 'HW',
-          courseId: 7,
-          courseTitle: 'CS',
-        },
+      expect(params).toEqual([
+        GradingTypeEnum.AUTOGRADE,
+        1,
+        teacher.id,
+        30,
+        30,
       ]);
+      expect(result).toEqual({
+        page: 2,
+        pageSize: 30,
+        total: 31,
+        totalPages: 2,
+        items: [
+          {
+            stepId: 3,
+            stepOrder: 2,
+            assignmentId: 4,
+            assignmentTitle: 'HW',
+            courseId: 7,
+            courseTitle: 'CS',
+          },
+        ],
+      });
     });
 
     it('matches only the config itself for a teacher config, unscoped for an admin', async () => {
       em.findOne.mockResolvedValue(makeConfig());
       await service.usage(20, admin);
-      const [sql, params] = em.execute.mock.calls[0] as [string, unknown[]];
+      const [sql, params] = em.execute.mock.calls[1] as [string, unknown[]];
       expect(sql).not.toContain('is null');
-      expect(params).toEqual([GradingTypeEnum.AUTOGRADE, 20]);
+      expect(params).toEqual([GradingTypeEnum.AUTOGRADE, 20, 25, 0]);
     });
   });
 

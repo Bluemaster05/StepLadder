@@ -353,28 +353,17 @@ describe('Submission grading and check-off (e2e)', () => {
       await student.get(`/api/submissions/${studentSubmission.id}`).expect(200);
     });
 
-    const ownerIds = (body: { solution: { user: number } }[]) =>
-      new Set(body.map((s) => s.solution.user));
-
     it("hides a classmate's submission from a student", async () => {
       await student
         .get(`/api/submissions/${classmateSubmission.id}`)
         .expect(404);
     });
 
-    it("leaves classmates' submissions out of a student's list", async () => {
-      const res = await student.get('/api/submissions').expect(200);
-      expect(res.body.length).toBeGreaterThan(0);
-      expect(ownerIds(res.body)).toEqual(new Set([studentUser.id]));
-    });
-
-    it("still shows TAs and the teacher every student's submissions", async () => {
-      await ta.get(`/api/submissions/${classmateSubmission.id}`).expect(200);
+    it("shows TAs and the teacher every student's submissions", async () => {
       for (const agent of [ta, teacher]) {
-        const res = await agent.get('/api/submissions').expect(200);
-        expect(ownerIds(res.body)).toEqual(
-          new Set([studentUser.id, classmateUser.id]),
-        );
+        await agent
+          .get(`/api/submissions/${classmateSubmission.id}`)
+          .expect(200);
       }
     });
 
