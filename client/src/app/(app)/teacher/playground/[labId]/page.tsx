@@ -255,6 +255,7 @@ export default function TeacherLabPage() {
         lab.lab && (
           <LabRunnerView
             runError={lab.runError}
+            sandboxRunning={lab.lab?.sandboxRunning ?? true}
             samplesPanel={
               <LabSamplesPanel
                 samples={samples}

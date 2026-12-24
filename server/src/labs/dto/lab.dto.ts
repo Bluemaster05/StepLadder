@@ -390,6 +390,11 @@ export class LabDto {
     description: 'Which upload of the grader zip runs use now',
   })
   graderFileName!: string | null;
+  @ApiProperty({
+    description:
+      'Whether the sandbox process is up. Queued runs wait until it is.',
+  })
+  sandboxRunning!: boolean;
 }
 
 export class LabRunsResponseDto {

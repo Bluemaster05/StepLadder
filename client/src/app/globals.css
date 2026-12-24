@@ -31,8 +31,9 @@
   /* Autograding run states (grading runs views) */
   --color-grading-queued: #6B7075;
   --color-grading-running: #2F6FD6;
-  --color-grading-graded: #23866F;
-  --color-grading-error: #B8436A;
+  /* Dark enough for small text on --surface, --bg and --inset (WCAG AA) */
+  --color-grading-graded: #1E7560;
+  --color-grading-error: #AD3C62;
 
   /* Warning level in the platform logs */
   --color-log-warn: #B7791F;

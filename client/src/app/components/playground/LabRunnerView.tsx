@@ -10,6 +10,8 @@ export interface LabRunnerViewProps {
   /** The samples, with run buttons and their latest results (LabSamplesPanel). */
   samplesPanel: ReactNode;
   runError: string | null;
+  /** Whether the sandbox process, which does the runs, is up. */
+  sandboxRunning: boolean;
   /** The selected sample, or null when there are none. */
   sampleName: string | null;
   /** Its runs, newest first. */
@@ -38,6 +40,11 @@ export function LabRunnerView(props: LabRunnerViewProps) {
   return (
     <div className={styles.runnerLayout}>
       <div className={styles.runnerSide}>
+        {!props.sandboxRunning && (
+          <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="status">
+            The playground sandbox isn&apos;t running. Ask an admin to start it.
+          </div>
+        )}
         {props.runError && (
           <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
             {props.runError}
