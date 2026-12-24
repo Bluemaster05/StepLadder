@@ -20,6 +20,7 @@ const ROUTE_ROLES: { prefix: string; roles: AccountRole[] }[] = [
   { prefix: '/teacher/storage', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/dashboard', roles: ['TEACHER'] },
   { prefix: '/teacher/courses', roles: ['TEACHER'] },
+  { prefix: '/teacher/transfer', roles: ['TEACHER'] },
   { prefix: '/teacher', roles: ['TEACHER', 'PLATFORM_ADMIN'] },
   { prefix: '/admin', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/student', roles: ['STUDENT'] },

@@ -30,6 +30,7 @@ import { StorageModule } from './storage/storage.module';
 import { AgentAccessModule } from './agent-access/agent-access.module';
 import { HealthController } from './health/health.controller';
 import { NotificationsModule } from './notifications/notifications.module';
+import { TransferModule } from './transfer/transfer.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     StorageModule,
     AgentAccessModule,
     NotificationsModule,
+    TransferModule,
   ],
   controllers: [AppController, HealthController],
   providers: [

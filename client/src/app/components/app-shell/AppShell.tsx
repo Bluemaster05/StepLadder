@@ -162,6 +162,9 @@ export function AppShell({
       ? "/teacher/storage/mine"
       : null;
   const isStorage = pathname.startsWith("/teacher/storage");
+  // Moving courses and labs between servers is for teachers: admins have none of their own
+  const transferHref = isTeacherUser && !isAdminOnly ? "/teacher/transfer" : null;
+  const isTransfer = pathname.startsWith("/teacher/transfer");
   // Every assignment across the courses a teacher teaches or TAs
   const isAssignmentsList = pathname === ASSIGNMENTS_HREF;
   // Everyone in those courses
@@ -385,6 +388,19 @@ export function AppShell({
     );
   }
 
+  if (transferHref) {
+    manageItems.push(
+      navLink("transfer", transferHref, "Import and export", isTransfer, (
+        <>
+          <polyline points="7 4 3 8 7 12" />
+          <line x1="3" y1="8" x2="17" y2="8" />
+          <polyline points="17 12 21 16 17 20" />
+          <line x1="21" y1="16" x2="7" y2="16" />
+        </>
+      )),
+    );
+  }
+
   const sections: NavSectionData[] = [
     { id: "workspace", label: "Workspace", items: workspaceItems },
     ...(isAdminOnly
@@ -574,6 +590,8 @@ export function AppShell({
                   <span className={styles.breadcrumbCurrent}>Archived courses</span>
                 ) : isEmail && emailHref ? (
                   <span className={styles.breadcrumbCurrent}>Email</span>
+                ) : isTransfer && transferHref ? (
+                  <span className={styles.breadcrumbCurrent}>Import and export</span>
                 ) : pathname === "/settings" ? (
                   <span className={styles.breadcrumbCurrent}>Settings</span>
                 ) : isLogs && logsHref ? (
