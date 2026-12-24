@@ -116,7 +116,9 @@ export class TransferImportService {
     upload: Express.Multer.File | undefined,
   ): Promise<TransferImportResultDto> {
     if (!upload) {
-      throw new BadRequestException('Upload the export file in "file"');
+      throw new BadRequestException(
+        'No export file was uploaded. Choose a .stepladder file and try again.',
+      );
     }
     const settings = await getPlatformSettings(this.em);
     const maxFileBytes = settings.maxUploadMb * BYTES_PER_MB;
@@ -184,7 +186,7 @@ export class TransferImportService {
       if (differences.length > 0) {
         const n = done.defaultConfigSteps;
         result.warnings.push(
-          `${n} autograded step${n === 1 ? ' uses' : 's use'} the app default grader config, which is different on this server (${differences.join(', ')}). Check ${n === 1 ? 'it still grades' : 'they still grade'} correctly.`,
+          `${n} autograded step${n === 1 ? ' uses' : 's use'} the app default grader config, which differs on this server (${differences.join(', ')}). Verify ${n === 1 ? 'it grades' : 'they grade'} as expected.`,
         );
       }
     }
@@ -268,7 +270,7 @@ export class TransferImportService {
     });
     if (twin > 0) {
       result.warnings.push(
-        `You already had a course called "${title}". It wasn't changed, so you now have both.`,
+        `A course named "${title}" already exists. Your existing course was not changed, and a new copy was created.`,
       );
     }
     const course = em.create(Course, {
@@ -337,7 +339,7 @@ export class TransferImportService {
     const submissionType = context.submissionTypes.get(values.submissionType);
     if (!gradingType || !submissionType) {
       throw new BadRequestException(
-        `${where}: this server isn't set up for ${values.gradingType} grading with ${values.submissionType} submissions`,
+        `${where}: This server does not support ${values.gradingType} grading with ${values.submissionType} submissions. Contact your platform administrator.`,
       );
     }
     const autograded = gradingType.type === GradingTypeEnum.AUTOGRADE;
@@ -346,12 +348,12 @@ export class TransferImportService {
     const needsGrader = autograded && !grader && !values.isDraft;
     if (needsGrader) {
       result.warnings.push(
-        `${where}: it has no grading file, so it was imported as a draft. Upload one, then publish it.`,
+        `${where}: Imported as a draft because its grading file is missing. Upload a grading file before publishing.`,
       );
     }
     if (values.maxUploadMb > settings.maxUploadMb) {
       result.warnings.push(
-        `${where}: its upload limit was lowered from ${values.maxUploadMb} MB to ${settings.maxUploadMb} MB, the most this server allows.`,
+        `${where}: Upload limit lowered from ${values.maxUploadMb} MB to ${settings.maxUploadMb} MB (server maximum).`,
       );
     }
     const content = values.content ?? undefined;
@@ -439,7 +441,7 @@ export class TransferImportService {
       const mimeType = ATTACHMENT_TYPES[extension];
       if (!file || !mimeType) {
         throw new BadRequestException(
-          `${where}: the attachment "${values.fileName}" is a type that isn't allowed`,
+          `${where}: Attachment "${values.fileName}" has a file type that is not allowed on this server. Remove it from the source assignment and export again.`,
         );
       }
       const storedName = `${randomUUID()}${extension}`;
@@ -467,7 +469,7 @@ export class TransferImportService {
     const label = `Lab "${name}"`;
     if (values.samples.length > MAX_SAMPLES_PER_LAB) {
       throw new BadRequestException(
-        `${label}: a lab can have at most ${MAX_SAMPLES_PER_LAB} samples`,
+        `${label}: Exceeds the limit of ${MAX_SAMPLES_PER_LAB} samples per lab. Remove extra samples and export again.`,
       );
     }
     const fitted = fitToServer(values.settings, settings, label);
@@ -519,7 +521,7 @@ export class TransferImportService {
       const file = this.file(context, item.file);
       if (!file) {
         throw new BadRequestException(
-          `${label}: the sample "${item.name}" has no file`,
+          `${label}: Sample "${item.name}" is missing its file. Export the lab again and retry the import.`,
         );
       }
       const fileName = `${randomUUID()}.upload`;

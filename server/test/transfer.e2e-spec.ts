@@ -393,7 +393,9 @@ describe('Moving courses and labs between servers (e2e)', () => {
       expect.objectContaining({ name: 'Python checks', reused: true }),
     ]);
     expect(second.warnings).toEqual([
-      expect.stringContaining('already had a course called "Intro to Python"'),
+      expect.stringContaining(
+        'A course named "Intro to Python" already exists.',
+      ),
     ]);
     const em = t.orm.em.fork();
     expect(await em.count(GraderConfig, { owner: user.id })).toBe(1);
@@ -460,10 +462,10 @@ describe('Moving courses and labs between servers (e2e)', () => {
       await setLimits({ maxGraderTimeoutSeconds: 600, maxUploadMb: 500 });
     }
     const warnings = result.warnings.join('\n');
-    expect(warnings).toContain('Grader config "Python checks": its time limit');
-    expect(warnings).toContain('"Allow Docker" was turned off');
-    expect(warnings).toContain('the image cobol:1 isn');
-    expect(warnings).toContain('upload limit was lowered from 80 MB to 60 MB');
+    expect(warnings).toContain('Grader config "Python checks": Time limit');
+    expect(warnings).toContain('"Allow Docker" was disabled');
+    expect(warnings).toContain('Image "cobol:1" is not available');
+    expect(warnings).toContain('Upload limit lowered from 80 MB to 60 MB');
     expect(warnings).toMatch(/1 autograded step uses the app default.*command/);
     const lab = await t.orm.em
       .fork()
@@ -487,7 +489,7 @@ describe('Moving courses and labs between servers (e2e)', () => {
     ).body as TransferExportSummaryDto;
     expect(summary.warnings).toEqual([
       expect.stringContaining(
-        'Intro to Python / Loops / Write a loop: its grading file is missing',
+        'Intro to Python / Loops / Write a loop: Grading file is missing',
       ),
     ]);
     const target = await newTeacher('transfer.missing.target');
@@ -496,7 +498,7 @@ describe('Moving courses and labs between servers (e2e)', () => {
       (await download(agent, query)).body,
     );
     expect(result.warnings).toEqual([
-      expect.stringContaining('imported as a draft'),
+      expect.stringContaining('Imported as a draft'),
     ]);
     const imported = await t.orm.em.fork().findOneOrFail(Step, {
       title: 'Write a loop',

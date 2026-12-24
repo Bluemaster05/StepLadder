@@ -39,9 +39,9 @@ export interface UnpackLimits {
 }
 
 const NOT_AN_EXPORT =
-  'This is not a StepLadder export. Choose a .stepladder file downloaded from the Import and export page.';
+  'This file is not a valid StepLadder export. Choose a .stepladder file downloaded from the Import and export page.';
 const DAMAGED =
-  'The export file is damaged or incomplete. Export again, then import the new file.';
+  'This export file is corrupted or incomplete. Export a new file and try importing again.';
 
 /** Problems listed when a manifest doesn't pass its checks. */
 const MAX_LISTED_PROBLEMS = 10;
@@ -120,7 +120,7 @@ export async function parseManifest(json: string): Promise<TransferManifest> {
   }
   if (raw.version > TRANSFER_VERSION) {
     throw new BadRequestException(
-      'This export was made by a newer version of StepLadder. This server has to be updated before it can import it.',
+      'This export was created by a newer version of StepLadder. Update this server before importing this file.',
     );
   }
   const manifest = plainToInstance(TransferManifest, raw);
@@ -148,7 +148,9 @@ async function readText(
   size: number,
 ): Promise<string> {
   if (size > MAX_MANIFEST_BYTES) {
-    throw new PayloadTooLargeException('This export is too large to import');
+    throw new PayloadTooLargeException(
+      'This export is too large to import. Export fewer items at a time and try again.',
+    );
   }
   const chunks: Buffer[] = [];
   for await (const chunk of stream) {
@@ -197,13 +199,13 @@ export async function readArchive(
       }
       if (size > limits.maxFileBytes) {
         throw new PayloadTooLargeException(
-          `A file in this export is larger than the ${Math.floor(limits.maxFileBytes / 1024 / 1024)} MB this server allows`,
+          `A file in this export exceeds this server's ${Math.floor(limits.maxFileBytes / 1024 / 1024)} MB file size limit. Reduce the file size or ask your platform administrator to raise the limit.`,
         );
       }
       total += size;
       if (total > limits.maxTotalBytes) {
         throw new PayloadTooLargeException(
-          'This export is too large to import at once. Export fewer courses and labs at a time.',
+          "This export exceeds this server's total import size limit. Export fewer items at a time and try again.",
         );
       }
       const target = path.join(folder, String(files.size));

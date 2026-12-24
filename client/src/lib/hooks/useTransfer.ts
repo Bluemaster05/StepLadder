@@ -91,7 +91,7 @@ export function useTransfer() {
     setImportOutcome(null);
     if (options && file.size > options.maxImportMb * BYTES_PER_MB) {
       setImportErrors([
-        `${file.name} is larger than the ${options.maxImportMb} MB this server allows. Export fewer courses and labs at a time.`,
+        `${file.name} exceeds this server's ${options.maxImportMb} MB import limit. Export fewer items at a time and try again.`,
       ]);
       return;
     }

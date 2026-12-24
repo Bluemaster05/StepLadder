@@ -132,8 +132,7 @@ export function TransferView({
           <div className={configStyles.titleLine} aria-hidden="true" />
         </div>
         <p className={configStyles.subtitle}>
-          Move your courses, playground labs and grader configs to another StepLadder server. Export
-          them here, then sign in to the other server and import the file on this same page.
+          Move courses, playground labs, and grader configs between StepLadder servers.
         </p>
       </div>
 
@@ -142,8 +141,7 @@ export function TransferView({
           Import
         </h2>
         <p className={styles.intro}>
-          Everything in the file is added to your account as new. Nothing you already have is
-          changed.
+          Importing adds items to your account without modifying existing ones.
         </p>
         <div className={configStyles.formActions}>
           <label
@@ -165,18 +163,18 @@ export function TransferView({
           </label>
           <span className={configStyles.hint} role={importing ? 'status' : undefined}>
             {importing
-              ? `Importing ${importingName}. A large file can take a few minutes, so keep this page open.`
-              : `A .stepladder file${maxImportMb === null ? '' : `, up to ${maxImportMb} MB`}`}
+              ? `Importing ${importingName}. Keep this page open until it finishes.`
+              : `.stepladder file${maxImportMb === null ? '' : `, up to ${maxImportMb} MB`}`}
           </span>
         </div>
 
-        <MessageList title="That file couldn't be imported. Nothing was added." items={importErrors} warning />
+        <MessageList title="Import failed. Nothing was added." items={importErrors} warning />
         {importOutcome && (
           <>
             <div className={`${configStyles.callout} ${styles.message}`} role="status">
-              <span className={configStyles.calloutTitle}>Import finished</span>
+              <span className={configStyles.calloutTitle}>Import complete</span>
               {importOutcome.items.length === 0 ? (
-                'The file was empty, so nothing was added.'
+                'This file contained no items to import.'
               ) : (
                 <ul className={styles.results}>
                   {importOutcome.items.map((item) => (
@@ -190,7 +188,7 @@ export function TransferView({
                 </ul>
               )}
             </div>
-            <MessageList title="Check these" items={importOutcome.warnings} warning />
+            <MessageList title="Import warnings" items={importOutcome.warnings} warning />
           </>
         )}
       </section>
@@ -200,9 +198,8 @@ export function TransferView({
           Export
         </h2>
         <p className={styles.intro}>
-          Includes assignments, steps, attachments and grading files. Students, submissions and
-          grades are left out. Grader configs used by the courses and labs you choose are added for
-          you.
+          Students, TAs, submissions, and grades are excluded; grader configs used by selected
+          courses and labs are included automatically.
         </p>
 
         {loadError ? (
@@ -210,7 +207,7 @@ export function TransferView({
             {loadError}
           </div>
         ) : loading ? (
-          <div className={configStyles.emptyState}>Loading your courses and labs...</div>
+          <div className={configStyles.emptyState}>Loading...</div>
         ) : (
           <>
             {groups.map((group) => (
@@ -232,16 +229,16 @@ export function TransferView({
                 {exporting ? 'Preparing...' : 'Export'}
               </button>
               <span className={configStyles.hint}>
-                {selectedCount === 0 ? 'Choose what to export' : `${selectedCount} selected`}
+                {selectedCount === 0 ? 'Select items to export' : `${selectedCount} selected`}
               </span>
             </div>
-            <MessageList title="The export couldn't be made" items={exportErrors} warning />
+            <MessageList title="Export failed" items={exportErrors} warning />
             {exportNotice && (
               <>
                 <p className={configStyles.notice} role="status">
                   {exportNotice.text}
                 </p>
-                <MessageList title="Check these" items={exportNotice.warnings} warning />
+                <MessageList title="Export warnings" items={exportNotice.warnings} warning />
               </>
             )}
           </>

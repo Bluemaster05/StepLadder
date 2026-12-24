@@ -108,16 +108,16 @@ describe('Export files', () => {
       ['files/0', GRADER],
     ]);
     await expect(read(whole.subarray(0, whole.length - 20))).rejects.toThrow(
-      /damaged|not a StepLadder export/,
+      /corrupted|not a valid StepLadder export/,
     );
     await expect(read(Buffer.from('PK not a gzip'))).rejects.toThrow(
-      'not a StepLadder export',
+      'not a valid StepLadder export',
     );
     await expect(read(Buffer.alloc(0))).rejects.toThrow(
-      'not a StepLadder export',
+      'not a valid StepLadder export',
     );
     await expect(read(await archive([['readme.txt', GRADER]]))).rejects.toThrow(
-      'not a StepLadder export',
+      'not a valid StepLadder export',
     );
   });
 
@@ -129,7 +129,7 @@ describe('Export files', () => {
       [head, ['files/0', GRADER], ['files/1', GRADER]],
       [head, ['files/0', GRADER], ['files/0', GRADER]],
     ] as [string, Buffer][][]) {
-      await expect(read(await archive(entries))).rejects.toThrow('damaged');
+      await expect(read(await archive(entries))).rejects.toThrow('corrupted');
       await fs.rm(out, { recursive: true });
       await fs.mkdir(out);
     }
@@ -145,7 +145,7 @@ describe('Export files', () => {
           ['files/0', big],
         ]),
       ),
-    ).rejects.toThrow('larger than');
+    ).rejects.toThrow('file size limit');
     const two = manifest({ labs: [lab('files/0'), lab('files/1')] });
     await expect(
       read(
@@ -155,7 +155,7 @@ describe('Export files', () => {
           ['files/1', Buffer.alloc(900)],
         ]),
       ),
-    ).rejects.toThrow('too large to import at once');
+    ).rejects.toThrow('total import size limit');
     expect(await fs.readdir(out)).toEqual(['0']);
   });
 
@@ -165,15 +165,15 @@ describe('Export files', () => {
       'newer version',
     );
     await expect(parse({ hello: 1 })).rejects.toThrow(
-      'not a StepLadder export',
+      'not a valid StepLadder export',
     );
     await expect(
       parse(manifest({ labs: [{ ...lab(null), sourceConfig: 0 }] })),
-    ).rejects.toThrow('damaged');
+    ).rejects.toThrow('corrupted');
     // The same stored file can't be moved to two places
     await expect(
       parse(manifest({ labs: [lab('files/0'), lab('files/0')] })),
-    ).rejects.toThrow('damaged');
+    ).rejects.toThrow('corrupted');
     await expect(
       parse(manifest({ labs: [{ ...lab(null), name: '', extra: 1 }] })),
     ).rejects.toMatchObject({

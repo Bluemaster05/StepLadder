@@ -196,7 +196,9 @@ export class TransferExportService {
   ): Promise<ExportPlan> {
     const { courseIds, labIds, configIds } = selection;
     if (courseIds.length + labIds.length + configIds.length === 0) {
-      throw new BadRequestException('Choose something to export');
+      throw new BadRequestException(
+        'Select at least one course, lab, or grader config to export.',
+      );
     }
     const courses = await this.em.find(
       Course,
@@ -219,7 +221,7 @@ export class TransferExportService {
       chosen.length !== configIds.length
     ) {
       throw new NotFoundException(
-        'Something you chose no longer exists. Reload the page and choose again.',
+        'One or more selected items could not be found. Reload the page and try again.',
       );
     }
 
@@ -252,7 +254,7 @@ export class TransferExportService {
     const manifest = Buffer.from(JSON.stringify(content), 'utf8');
     if (manifest.length > MAX_MANIFEST_BYTES) {
       throw new PayloadTooLargeException(
-        'This is too much for one export file. Export fewer courses and labs at a time.',
+        'The selected items exceed the maximum size for a single export. Export fewer items at a time.',
       );
     }
     return {
@@ -386,7 +388,7 @@ export class TransferExportService {
                 getGradingFilesDir(),
                 path.basename(step.gradingFileName),
               ),
-              `${where}: its grading file is missing on this server, so the step will be imported as a draft without one.`,
+              `${where}: Grading file is missing on this server; this step will be imported as a draft.`,
             )
           : null,
       attachments: await this.attachments(attachments, where, files),
@@ -411,7 +413,7 @@ export class TransferExportService {
           getAssignmentAttachmentsFolder(attachment.assignment.id),
           path.basename(attachment.storedName ?? 'missing'),
         ),
-        `${where}: the attachment "${fileName}" is missing on this server, so it is left out.`,
+        `${where}: Attachment "${fileName}" is missing on this server and was omitted from the export.`,
       );
       if (file) result.push({ kind, fileName, file });
     }
@@ -445,7 +447,7 @@ export class TransferExportService {
             getLabSamplesDir(lab.id),
             path.basename(sample.fileName ?? 'missing'),
           ),
-          `Lab ${lab.name}: the sample "${name}" is missing its file on this server, so it is left out.`,
+          `Lab "${lab.name}": Sample "${name}" is missing its file on this server and was omitted from the export.`,
         );
         const originalName = sample.originalName ?? null;
         if (file) {
@@ -463,7 +465,7 @@ export class TransferExportService {
                 getGradingFilesDir(),
                 path.basename(lab.graderFileName),
               ),
-              `Lab ${lab.name}: its grader zip is missing on this server, so it is left out.`,
+              `Lab "${lab.name}": Grader zip is missing on this server and was omitted from the export.`,
             )
           : null,
         graderOriginalName: lab.graderOriginalName ?? null,

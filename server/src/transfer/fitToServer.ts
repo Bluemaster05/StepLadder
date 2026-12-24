@@ -23,26 +23,26 @@ export function fitToServer(
   if (settings.timeoutSeconds > limits.maxGraderTimeoutSeconds) {
     fitted.timeoutSeconds = limits.maxGraderTimeoutSeconds;
     warnings.push(
-      `${label}: its time limit was lowered from ${settings.timeoutSeconds} to ${fitted.timeoutSeconds} seconds, the most this server allows.`,
+      `${label}: Time limit lowered from ${settings.timeoutSeconds} to ${fitted.timeoutSeconds} seconds (server maximum).`,
     );
   }
   if (settings.memoryMb > limits.maxGraderMemoryMb) {
     fitted.memoryMb = limits.maxGraderMemoryMb;
     warnings.push(
-      `${label}: its memory limit was lowered from ${settings.memoryMb} to ${fitted.memoryMb} MB, the most this server allows.`,
+      `${label}: Memory limit lowered from ${settings.memoryMb} to ${fitted.memoryMb} MB (server maximum).`,
     );
   }
   if (settings.allowDocker && !graderDockerEnabled()) {
     fitted.allowDocker = false;
     fitted.dockerImages = null;
     warnings.push(
-      `${label}: "Allow Docker" was turned off because this server doesn't support it. A grader that uses Docker will fail here.`,
+      `${label}: "Allow Docker" was disabled because this server does not support it. Graders that require Docker will fail.`,
     );
   }
   if (!APPROVED_GRADER_IMAGES.some((image) => image === settings.image)) {
     fitted.image = DEFAULT_GRADER_IMAGE;
     warnings.push(
-      `${label}: the image ${settings.image} isn't available on this server, so it was changed to ${DEFAULT_GRADER_IMAGE}. Choose the right one before grading with it.`,
+      `${label}: Image "${settings.image}" is not available on this server and was replaced with "${DEFAULT_GRADER_IMAGE}". Select a compatible image before grading.`,
     );
   }
   return { settings: fitted, warnings };

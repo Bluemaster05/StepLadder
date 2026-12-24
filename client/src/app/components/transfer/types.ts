@@ -50,7 +50,7 @@ export function toTransferGroups(options: TransferOptionsDto): TransferGroup[] {
     {
       key: 'courseIds',
       title: 'Courses',
-      empty: 'You have no courses.',
+      empty: 'No courses.',
       items: options.courses.map((course) => ({
         id: course.id,
         label: course.title,
@@ -66,7 +66,7 @@ export function toTransferGroups(options: TransferOptionsDto): TransferGroup[] {
     {
       key: 'labIds',
       title: 'Playground labs',
-      empty: 'You have no labs.',
+      empty: 'No playground labs.',
       items: options.labs.map((lab) => ({
         id: lab.id,
         label: lab.name,
@@ -76,7 +76,7 @@ export function toTransferGroups(options: TransferOptionsDto): TransferGroup[] {
     {
       key: 'configIds',
       title: 'Grader configs',
-      empty: 'You have no grader configs of your own.',
+      empty: 'No custom grader configs.',
       items: options.configs.map((config) => ({ id: config.id, label: config.name, details: '' })),
     },
   ];
@@ -91,7 +91,7 @@ export function toExportNotice(summary: TransferExportSummaryDto, maxImportMb: n
     warnings: [
       ...(tooLarge
         ? [
-            `This server only imports files up to ${maxImportMb} MB, and the one you're moving to may be the same. If it refuses this file, export fewer courses and labs at a time.`,
+            `This export may exceed this server's ${maxImportMb} MB import limit. If the destination server rejects it, export fewer items at a time.`,
           ]
         : []),
       ...summary.warnings,
@@ -117,7 +117,7 @@ export function toImportOutcome(result: TransferImportResultDto): ImportOutcome 
       ...result.configs.map((config) => ({
         key: `config-${config.id}`,
         label: config.name,
-        details: config.reused ? 'Grader config · you already had it' : 'Grader config',
+        details: config.reused ? 'Grader config · Reused existing' : 'Grader config',
         href: `/teacher/grader-configs/${config.id}`,
       })),
     ],

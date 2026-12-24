@@ -95,11 +95,11 @@ describe('TeacherTransferPage', () => {
         warnings: ['Its time limit was lowered'],
       })
     );
-    const done = (await screen.findByText('Import finished')).parentElement;
+    const done = (await screen.findByText('Import complete')).parentElement;
     if (!done) throw new Error('No import result');
     expect(within(done).getByRole('link', { name: 'Databases' }).getAttribute('href')).toBe('/teacher/courses/9');
     expect(within(done).getByText('Course · 2 assignments, 6 steps')).toBeTruthy();
-    expect(within(done).getByText(/you already had it/)).toBeTruthy();
+    expect(within(done).getByText(/Reused existing/)).toBeTruthy();
     expect(screen.getByText('Its time limit was lowered')).toBeTruthy();
     await waitFor(() => expect(getTransferOptions).toHaveBeenCalledTimes(2));
     expect(updated).toHaveBeenCalledOnce();
@@ -113,14 +113,14 @@ describe('TeacherTransferPage', () => {
     await userEvent.upload(picker(), file());
     expect(await screen.findByText('First problem')).toBeTruthy();
     expect(screen.getByText('Second problem')).toBeTruthy();
-    expect(screen.queryByText('Import finished')).toBeNull();
+    expect(screen.queryByText('Import complete')).toBeNull();
   });
 
   it('refuses a file over the limit without uploading it', async () => {
     render(<TeacherTransferPage />);
     await screen.findByText('Algorithms');
     await userEvent.upload(picker(), file(1024 * 1024 + 1));
-    expect(await screen.findByText(/larger than the 1 MB this server allows/)).toBeTruthy();
+    expect(await screen.findByText(/exceeds this server's 1 MB import limit/)).toBeTruthy();
     expect(importTransferFile).not.toHaveBeenCalled();
   });
 });
