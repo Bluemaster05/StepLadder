@@ -1,0 +1,112 @@
+.intro {
+  max-width: 680px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.message {
+  margin: 14px 0 0;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.resultLink {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.details {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.group {
+  margin-bottom: 18px;
+}
+
+.group p {
+  margin: 0;
+}
+
+.groupHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.selectAll {
+  flex: none;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.selectAll:hover {
+  text-decoration: underline;
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.items > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.item input {
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.item:hover {
+  background: var(--inset);
+}
+
+/* The details move below the name when there isn't room beside it */
+.itemText {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  min-width: 0;
+}
+
+.itemLabel {
+  overflow-wrap: anywhere;
+}
