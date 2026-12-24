@@ -6,7 +6,7 @@ import { userFeedbackEnabled } from './userFeedbackEnabled';
 export class UserFeedbackGuard implements CanActivate {
   canActivate(): boolean {
     if (!userFeedbackEnabled()) {
-      throw new NotFoundException('Feedback is not turned on for this server');
+      throw new NotFoundException('Feedback is not enabled on this server');
     }
     return true;
   }

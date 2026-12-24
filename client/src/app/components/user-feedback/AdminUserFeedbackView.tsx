@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Pager, scrollToStart } from "@/app/components/pager";
+import configStyles from "@/app/components/grader-configs/grader-configs.module.css";
 import runStyles from "@/app/components/grading-runs/grading-runs.module.css";
 import userStyles from "@/app/components/users/users.module.css";
 import {
@@ -29,6 +30,11 @@ export interface AdminUserFeedbackViewProps {
   totalPages: number;
   pageSize: number;
   onPageChange: (page: number) => void;
+  /** The feedback being deleted */
+  deletingId: number | null;
+  /** Why the last delete failed */
+  deleteError: string | null;
+  onDelete: (id: number) => void;
 }
 
 const FILTERS: { filter: FeedbackTypeFilter; label: string }[] = [
@@ -48,8 +54,13 @@ export function AdminUserFeedbackView({
   totalPages,
   pageSize,
   onPageChange,
+  deletingId,
+  deleteError,
+  onDelete,
 }: AdminUserFeedbackViewProps) {
   const topRef = useRef<HTMLDivElement>(null);
+  // UI-only: which feedback is waiting for delete confirmation
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   return (
     <div className={runStyles.container} ref={topRef}>
@@ -58,7 +69,6 @@ export function AdminUserFeedbackView({
           <h1 className={runStyles.title}>Feedback</h1>
           <div className={runStyles.titleLine} aria-hidden="true" />
         </div>
-        <p className={runStyles.subtitle}>What people have sent about StepLadder, newest first.</p>
       </div>
 
       <div className={userStyles.toolbar}>
@@ -77,6 +87,12 @@ export function AdminUserFeedbackView({
           ))}
         </div>
       </div>
+
+      {deleteError && (
+        <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
+          {deleteError}
+        </div>
+      )}
 
       {error ? (
         <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
@@ -103,9 +119,42 @@ export function AdminUserFeedbackView({
                     "Deleted account"
                   )}
                 </span>
-                <time className={styles.sentAt} dateTime={item.createdAt}>
-                  {formatSentAt(item.createdAt)}
-                </time>
+                <div className={styles.itemEnd}>
+                  <time className={styles.sentAt} dateTime={item.createdAt}>
+                    {formatSentAt(item.createdAt)}
+                  </time>
+                  {confirmDeleteId === item.id ? (
+                    <div className={styles.confirm}>
+                      <button
+                        type="button"
+                        className={`${configStyles.button} ${configStyles.buttonDanger}`}
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          onDelete(item.id);
+                        }}
+                        disabled={deletingId !== null}
+                      >
+                        Delete permanently
+                      </button>
+                      <button
+                        type="button"
+                        className={configStyles.button}
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className={configStyles.button}
+                      onClick={() => setConfirmDeleteId(item.id)}
+                      disabled={deletingId !== null}
+                    >
+                      {deletingId === item.id ? "Deleting..." : "Delete"}
+                    </button>
+                  )}
+                </div>
               </div>
               <p className={styles.itemMessage}>{item.message}</p>
             </li>

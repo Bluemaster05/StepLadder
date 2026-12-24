@@ -19,6 +19,9 @@ export default function AdminFeedbackPage() {
       totalPages={page.totalPages}
       pageSize={page.pageSize}
       onPageChange={page.onPageChange}
+      deletingId={page.deletingId}
+      deleteError={page.deleteError}
+      onDelete={page.onDelete}
     />
   );
 }

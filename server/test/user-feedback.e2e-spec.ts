@@ -27,6 +27,12 @@ describe('User feedback (e2e)', () => {
     (await admin.get(`/api/admin/user-feedback${query}`).expect(200))
       .body as UserFeedbackListResponseDto;
 
+  const remove = async (agent: Agent, id: number | string, status = 204) =>
+    agent
+      .delete(`/api/admin/user-feedback/${id}`)
+      .set('X-CSRF-Token', await csrf(agent))
+      .expect(status);
+
   beforeAll(async () => {
     ctx = await createTestApp();
     app = ctx.app;
@@ -127,6 +133,27 @@ describe('User feedback (e2e)', () => {
     await send(await guest(app), { type: 'OTHER', message: 'Hello' }, 401);
     await student.get('/api/admin/user-feedback').expect(403);
     await teacher.get('/api/admin/user-feedback').expect(403);
+  });
+
+  it('lets platform admins delete one piece of feedback', async () => {
+    await send(student, { type: 'OTHER', message: 'keep' });
+    await send(student, { type: 'OTHER', message: 'done' });
+    const [done] = (await list()).items;
+
+    await remove(student, done.id, 403);
+    await remove(teacher, done.id, 403);
+    vi.stubEnv('USER_FEEDBACK_ENABLED', 'false');
+    await remove(admin, done.id, 404);
+    vi.stubEnv('USER_FEEDBACK_ENABLED', 'true');
+    expect((await list()).counts.all).toBe(2);
+
+    await remove(admin, done.id);
+    const { items, counts } = await list();
+    expect(items.map((f) => f.message)).toEqual(['keep']);
+    expect(counts).toMatchObject({ all: 1, OTHER: 1 });
+
+    await remove(admin, done.id, 404);
+    await remove(admin, 'nope', 400);
   });
 
   it('keeps the feedback when the account that sent it is deleted', async () => {

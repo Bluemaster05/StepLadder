@@ -15,13 +15,13 @@ type UserFeedbackQuery = NonNullable<
 /** Whether this server collects feedback about StepLadder. */
 export async function getUserFeedbackStatus(): Promise<ApiResponse<UserFeedbackStatusDto>> {
   const { data, error } = await client.GET('/api/user-feedback/status');
-  if (error || !data) return apiFailure(error, 'Could not check whether feedback is on');
+  if (error || !data) return apiFailure(error, 'Could not check whether feedback is enabled');
   return { success: true, data, error: null };
 }
 
 export async function sendUserFeedback(body: CreateUserFeedbackDto): Promise<ApiResponse<true>> {
   const { error } = await client.POST('/api/user-feedback', { body });
-  if (error) return apiFailure(error, 'Could not send your feedback');
+  if (error) return apiFailure(error, 'Could not send feedback');
   return { success: true, data: true, error: null };
 }
 
@@ -32,4 +32,11 @@ export async function listUserFeedback(
   const { data, error } = await client.GET('/api/admin/user-feedback', { params: { query } });
   if (error || !data) return apiFailure(error, 'Could not load feedback');
   return { success: true, data, error: null };
+}
+
+/** Deletes one piece of feedback for good (platform admins only). */
+export async function deleteUserFeedback(id: number): Promise<ApiResponse<true>> {
+  const { error } = await client.DELETE('/api/admin/user-feedback/{id}', { params: { path: { id } } });
+  if (error) return apiFailure(error, 'Could not delete feedback');
+  return { success: true, data: true, error: null };
 }

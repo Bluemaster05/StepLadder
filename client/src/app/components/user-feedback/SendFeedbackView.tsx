@@ -19,15 +19,14 @@ export function SendFeedbackView({ form }: SendFeedbackViewProps) {
           <div className={configStyles.titleLine} aria-hidden="true" />
         </div>
         <p className={configStyles.subtitle}>
-          Found a problem, or have an idea for StepLadder? Platform admins can see what you send, along
-          with your name and email.
+          Feedback about StepLadder is sent to platform admins with your name and email.
         </p>
       </div>
 
       {form.sent ? (
         <div className={configStyles.panel}>
           <p className={styles.sentMessage} role="status">
-            Thanks, your feedback was sent.
+            Your feedback has been sent.
           </p>
           <button type="button" className={configStyles.button} onClick={form.onSendAnother}>
             Send another
@@ -42,7 +41,7 @@ export function SendFeedbackView({ form }: SendFeedbackViewProps) {
           }}
         >
           <fieldset className={styles.typeGroup}>
-            <legend className={styles.legend}>What kind of feedback is it?</legend>
+            <legend className={styles.legend}>Type</legend>
             {FEEDBACK_TYPES.map(({ type, label }) => (
               <label key={type} className={styles.typeOption}>
                 <input
@@ -59,7 +58,7 @@ export function SendFeedbackView({ form }: SendFeedbackViewProps) {
           </fieldset>
 
           <label className={configStyles.field}>
-            <span className={configStyles.label}>Your feedback</span>
+            <span className={configStyles.label}>Message</span>
             <textarea
               name="message"
               className={`${configStyles.textarea} ${styles.message}`}
@@ -70,7 +69,7 @@ export function SendFeedbackView({ form }: SendFeedbackViewProps) {
               required
             />
             <span className={configStyles.hint}>
-              For a bug, include what you were doing and what happened instead.
+              Plain text, up to 5,000 characters.
             </span>
           </label>
 

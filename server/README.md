@@ -81,10 +81,10 @@ ones no config or lab lists any more. Each Docker run may use `GRADER_DOCKER_DIS
 ## Collect feedback about StepLadder
 
 Set `USER_FEEDBACK_ENABLED=true` in `.env` and restart the API. Everyone signed in gets a
-"Send feedback" page, and platform admins get a Feedback page (Manage > Feedback) with what was
-sent. It's meant for people developing StepLadder, so it's off by default and the production
-setup in `deploy/` doesn't offer it. While it's off there are no links to the pages, and sending or
-reading feedback answers 404.
+"Send feedback" page, and platform admins get a Feedback page (Manage > Feedback) to read
+what was sent and delete it. It's meant for people developing StepLadder, so it's off by
+default and the production setup in `deploy/` doesn't offer it. While it's off there are no links
+to the pages, and sending, reading or deleting feedback answers 404.
 
 ## Create staff accounts
 

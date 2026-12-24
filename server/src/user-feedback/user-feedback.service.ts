@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { pageOf } from '../common/dto/page.dto';
 import { User } from '../users/entities/user.entity';
@@ -77,5 +77,12 @@ export class UserFeedbackService {
       },
     );
     return { ...info, items: items.map(toDto), counts };
+  }
+
+  async remove(id: number): Promise<void> {
+    const deleted = await this.em.nativeDelete(UserFeedback, { id });
+    if (deleted === 0) {
+      throw new NotFoundException('Feedback not found');
+    }
   }
 }

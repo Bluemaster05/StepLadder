@@ -1,7 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getUserFeedbackStatus, listUserFeedback, sendUserFeedback } from '@/lib/api/user-feedback.api';
+import {
+  deleteUserFeedback,
+  getUserFeedbackStatus,
+  listUserFeedback,
+  sendUserFeedback,
+} from '@/lib/api/user-feedback.api';
 import { failed, ok } from '@/test/api';
 import AdminFeedbackPage from '../admin/feedback/page';
 import FeedbackLayout from './layout';
@@ -44,7 +49,7 @@ describe('SendFeedbackPage', () => {
     await userEvent.click(sendButton());
 
     expect(sendUserFeedback).toHaveBeenCalledWith({ type: 'BUG_REPORT', message: 'It broke' });
-    expect((await screen.findByRole('status')).textContent).toMatch(/was sent/);
+    expect((await screen.findByRole('status')).textContent).toMatch(/has been sent/);
 
     await userEvent.click(screen.getByRole('button', { name: 'Send another' }));
     expect(messageField().value).toBe('');
@@ -66,6 +71,7 @@ describe('SendFeedbackPage', () => {
 
 describe('AdminFeedbackPage', () => {
   beforeEach(() => {
+    vi.mocked(deleteUserFeedback).mockReset();
     vi.mocked(listUserFeedback).mockResolvedValue(
       ok({
         items: [
@@ -104,5 +110,64 @@ describe('AdminFeedbackPage', () => {
     await waitFor(() =>
       expect(listUserFeedback).toHaveBeenLastCalledWith({ type: 'SUGGESTION', page: 1, pageSize: 25 })
     );
+  });
+
+  /** Clicks Delete on the first feedback, then its confirmation */
+  const deleteFirst = async () => {
+    const [first] = await screen.findAllByRole('listitem');
+    await userEvent.click(within(first).getByRole('button'));
+    expect(deleteUserFeedback).not.toHaveBeenCalled();
+    await userEvent.click(within(first).getAllByRole('button')[0]);
+  };
+
+  it('deletes after a confirmation, then loads the page again', async () => {
+    vi.mocked(deleteUserFeedback).mockResolvedValue(ok(true));
+    render(<AdminFeedbackPage />);
+    await screen.findByText('Bigger buttons');
+    vi.mocked(listUserFeedback).mockResolvedValue(
+      ok({
+        items: [{ id: 1, type: 'OTHER', message: 'Bye', user: null, createdAt: '2026-12-22T12:00:00.000Z' }],
+        page: 1,
+        pageSize: 25,
+        total: 1,
+        totalPages: 1,
+        counts: { all: 1, BUG_REPORT: 0, FEATURE_REQUEST: 0, SUGGESTION: 0, OTHER: 1 },
+      })
+    );
+    await deleteFirst();
+
+    expect(deleteUserFeedback).toHaveBeenCalledWith(2);
+    expect(await screen.findByRole('button', { name: 'All (1)' })).toBeTruthy();
+    expect(screen.queryByText('Bigger buttons')).toBeNull();
+    expect(screen.getByText('Bye')).toBeTruthy();
+  });
+
+  it('keeps the feedback and says why when deleting fails', async () => {
+    vi.mocked(deleteUserFeedback).mockResolvedValue(failed('Server said no'));
+    render(<AdminFeedbackPage />);
+    await deleteFirst();
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Server said no');
+    expect(screen.getByText('Bigger buttons')).toBeTruthy();
+  });
+
+  it('goes to the new last page when the page it is on has emptied', async () => {
+    render(<AdminFeedbackPage />);
+    await screen.findByText('Bigger buttons');
+    vi.mocked(listUserFeedback).mockResolvedValueOnce(
+      ok({
+        items: [],
+        page: 2,
+        pageSize: 25,
+        total: 25,
+        totalPages: 1,
+        counts: { all: 25, BUG_REPORT: 0, FEATURE_REQUEST: 0, SUGGESTION: 25, OTHER: 0 },
+      })
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() =>
+      expect(listUserFeedback).toHaveBeenLastCalledWith({ type: undefined, page: 1, pageSize: 25 })
+    );
+    expect(await screen.findByText('Bigger buttons')).toBeTruthy();
   });
 });
