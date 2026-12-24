@@ -18,6 +18,8 @@ import styles from "@/app/(app)/layout.module.css";
 
 const ASSIGNMENTS_HREF = "/teacher/assignments";
 const STUDENTS_HREF = "/teacher/students";
+const SEND_FEEDBACK_HREF = "/feedback";
+const ADMIN_FEEDBACK_HREF = "/admin/feedback";
 
 interface NavEntry {
   key: string;
@@ -64,6 +66,8 @@ export interface AppShellProps {
   userCourses: ShellCourse[];
   /** The user has at least one archived course, so the sidebar links to Archived courses */
   hasArchivedCourses: boolean;
+  /** This server collects feedback: everyone gets a link to send it, platform admins one to read it */
+  feedbackEnabled: boolean;
   currentAssignmentInfo: CurrentAssignmentInfo | null;
   onLogout: () => void;
   /** Opens the dialog for changing your own name */
@@ -79,6 +83,7 @@ export function AppShell({
   user,
   userCourses,
   hasArchivedCourses,
+  feedbackEnabled,
   currentAssignmentInfo,
   onLogout,
   onEditProfile,
@@ -167,6 +172,9 @@ export function AppShell({
       ? "/teacher/storage/mine"
       : null;
   const isStorage = pathname.startsWith("/teacher/storage");
+  // Feedback about StepLadder: anyone can send it, platform admins read it
+  const isSendFeedback = pathname === SEND_FEEDBACK_HREF;
+  const isAdminFeedback = pathname === ADMIN_FEEDBACK_HREF;
   // Every assignment across the courses a teacher teaches or TAs
   const isAssignmentsList = pathname === ASSIGNMENTS_HREF;
   // Everyone in those courses
@@ -234,6 +242,14 @@ export function AppShell({
           <circle cx="9" cy="7" r="4" />
           <path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
         </>
+      )),
+    );
+  }
+
+  if (feedbackEnabled) {
+    workspaceItems.push(
+      navLink("send-feedback", SEND_FEEDBACK_HREF, "Send feedback", isSendFeedback, (
+        <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
       )),
     );
   }
@@ -406,6 +422,18 @@ export function AppShell({
           <ellipse cx="12" cy="5" rx="8" ry="3" />
           <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
           <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+        </>
+      )),
+    );
+  }
+
+  if (feedbackEnabled && user.roles.includes("platform_admin")) {
+    manageItems.push(
+      navLink("feedback", ADMIN_FEEDBACK_HREF, "Feedback", isAdminFeedback, (
+        <>
+          <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          <line x1="8" y1="8" x2="16" y2="8" />
+          <line x1="8" y1="12" x2="13" y2="12" />
         </>
       )),
     );
@@ -602,6 +630,10 @@ export function AppShell({
                   <span className={styles.breadcrumbCurrent}>Email</span>
                 ) : pathname === "/settings" ? (
                   <span className={styles.breadcrumbCurrent}>Settings</span>
+                ) : isSendFeedback ? (
+                  <span className={styles.breadcrumbCurrent}>Send feedback</span>
+                ) : isAdminFeedback ? (
+                  <span className={styles.breadcrumbCurrent}>Feedback</span>
                 ) : isLogs && logsHref ? (
                   requestLogIdMatch ? (
                     <>
