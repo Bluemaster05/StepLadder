@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { createValidationPipe } from '../src/common/validation/validationExceptionFactory';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
@@ -34,13 +35,7 @@ describe('AuthController (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     app.setGlobalPrefix('api');
     await app.init();
 
@@ -84,10 +79,8 @@ describe('AuthController (e2e)', () => {
       .expect((res) => {
         expect(res.body.message).toEqual(
           expect.arrayContaining([
-            expect.stringContaining('email must be an email'),
-            expect.stringContaining(
-              'password must be longer than or equal to 6 characters',
-            ),
+            expect.stringContaining('Email must be a valid email address.'),
+            expect.stringContaining('Password must be at least 6 characters.'),
           ]),
         );
       });
