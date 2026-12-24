@@ -1,0 +1,101 @@
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  background: var(--inset);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.summary,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.label,
+.original {
+  color: var(--text-muted);
+}
+
+.grade {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.original {
+  font-variant-numeric: tabular-nums;
+}
+
+.link {
+  min-height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link:disabled,
+.save:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.input {
+  width: 80px;
+  min-height: 34px;
+  padding: 0 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--text);
+}
+
+.save {
+  min-height: 34px;
+  padding: 0 14px;
+  background: var(--primary);
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--on-primary);
+  cursor: pointer;
+}
+
+.error {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-grading-error);
+}
+
+.tag {
+  padding: 2px 8px;
+  background: var(--tint);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

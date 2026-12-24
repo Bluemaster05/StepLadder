@@ -104,6 +104,8 @@ export function StepEditorModal({
     setLimitAttempts,
     maxAttempts,
     setMaxAttempts,
+    gradePolicy,
+    setGradePolicy,
     instructions,
     setInstructions,
     gradingNotes,
@@ -142,6 +144,7 @@ export function StepEditorModal({
   const defaultConfigId = graderConfigOptions.find((option) => option.isSystemDefault)?.id ?? null;
   const isReady = missing.length === 0;
   const missingByTab = (tab: StepEditorTab) => missing.filter((m) => m.tab === tab).length;
+  const allowsManyAttempts = !isUngraded && !(limitAttempts && maxAttempts === 1);
   const publishLabel = isNew ? 'Create step' : isDraft ? 'Publish step' : 'Save step';
   const passPercent =
     !isUngraded && points > 0 && minScore != null && minScore > 0 ? Math.min(100, (minScore / points) * 100) : 0;
@@ -540,6 +543,23 @@ export function StepEditorModal({
                       </ul>
                       <span className={styles.hint}>Applies when the assignment&apos;s steps are sequential.</span>
                     </div>
+
+                    {allowsManyAttempts && (
+                      <div className={styles.fieldGroup}>
+                        <label className={styles.label} htmlFor="step-grade-policy">
+                          Grade to keep
+                        </label>
+                        <select
+                          id="step-grade-policy"
+                          className={styles.select}
+                          value={gradePolicy}
+                          onChange={(e) => setGradePolicy(e.target.value === 'LATEST' ? 'LATEST' : 'HIGHEST')}
+                        >
+                          <option value="HIGHEST">Highest graded attempt</option>
+                          <option value="LATEST">Latest graded attempt</option>
+                        </select>
+                      </div>
+                    )}
                   </div>
                 </section>
               </>

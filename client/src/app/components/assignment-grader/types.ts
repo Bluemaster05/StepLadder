@@ -6,6 +6,7 @@ import type {
   GraderQueueStudentStepDto,
   GraderQueueTotalsDto,
 } from "@/lib/api/grader-queue.api";
+import type { SaveGradeOverride } from "@/app/components/grade-override";
 import type { GradingTimeline } from "@/app/components/grading-status/types";
 import { formatUserName } from "@/lib/userName";
 
@@ -24,6 +25,8 @@ export interface GraderDetail {
   attempts: SubmissionResponseDto[];
   /** Every step of the assignment, with this student's work on each */
   studentSteps: GraderQueueStudentStepDto[];
+  /** Only the course's teacher can */
+  canOverrideGrade: boolean;
 }
 
 export interface GraderFilterOption {
@@ -78,6 +81,8 @@ export interface GraderQueue {
   onDraftChange: (subId: number, field: "grade" | "feedback", value: string) => void;
   onSaveGrade: (subId: number) => void;
   onRegrade: (subId: number) => void;
+  /** Sets the open row's step grade; null goes back to the earned one. */
+  onOverrideGrade: SaveGradeOverride;
 }
 
 export function isSubmissionGraded(submission: { grade?: number | null }): boolean {

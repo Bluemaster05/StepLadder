@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { StepSubmissionsOverview } from '@/app/components/grade-overview/StepSubmissionsOverview';
+import { GradeOverrideControl, OverriddenTag, type SaveGradeOverride } from '@/app/components/grade-override';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
 import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assignment/types';
 import {
@@ -23,6 +24,9 @@ export interface AssignmentGradeRowProps {
   onToggle: () => void;
   expandedStepIds: Set<string>;
   onToggleStep: (stepId: number) => void;
+  /** Left out for people who can't override grades */
+  onOverrideStepGrade?: (stepId: number, grade: number | null) => Promise<string | null>;
+  onOverrideAssignmentGrade?: SaveGradeOverride;
   rolePrefix: StudentGradesRolePrefix;
   courseId: number;
 }
@@ -64,6 +68,7 @@ interface StepGradeRowProps {
   student: StudentOverviewItem;
   isExpanded: boolean;
   onToggle: () => void;
+  onOverrideGrade?: SaveGradeOverride;
   rolePrefix: StudentGradesRolePrefix;
   courseId: number;
   assignmentId: number;
@@ -74,6 +79,7 @@ function StepGradeRow({
   student,
   isExpanded,
   onToggle,
+  onOverrideGrade,
   rolePrefix,
   courseId,
   assignmentId,
@@ -86,6 +92,7 @@ function StepGradeRow({
         <span className={styles.stepRight}>
           <span className={styles.stepAttempts}>{attemptsLabel(step)}</span>
           <StepStatusPill status={gradeStatusPill(step.status)} />
+          {step.gradeOverride && <OverriddenTag />}
           <span className={styles.stepScore}>
             {step.score}/{step.points}
           </span>
@@ -100,6 +107,7 @@ function StepGradeRow({
             rolePrefix={rolePrefix}
             courseId={courseId}
             assignmentId={assignmentId}
+            onOverrideGrade={onOverrideGrade}
           />
         </div>
       )}
@@ -115,6 +123,8 @@ export function AssignmentGradeRow({
   onToggle,
   expandedStepIds,
   onToggleStep,
+  onOverrideStepGrade,
+  onOverrideAssignmentGrade,
   rolePrefix,
   courseId,
 }: AssignmentGradeRowProps) {
@@ -144,6 +154,7 @@ export function AssignmentGradeRow({
         </span>
         <span className={assignmentStyles.stepRight}>
           <StepStatusPill status={gradeStatusPill(status)} />
+          {assignment.gradeOverride && <OverriddenTag />}
           <span className={styles.score}>
             {assignment.pointsEarned}
             <span className={styles.scoreTotal}>/{assignment.totalPoints}</span>
@@ -154,6 +165,16 @@ export function AssignmentGradeRow({
 
       {isExpanded && (
         <div className={styles.steps}>
+          <div className={styles.assignmentGrade}>
+            <GradeOverrideControl
+              label="Assignment grade"
+              points={assignment.totalPoints}
+              grade={assignment.pointsEarned}
+              isOverridden={assignment.gradeOverride !== null}
+              originalGrade={assignment.gradeOverride?.originalGrade ?? null}
+              onSave={onOverrideAssignmentGrade}
+            />
+          </div>
           {assignment.isLoadingSteps ? (
             <p className={styles.stepsNote}>Loading steps…</p>
           ) : assignment.stepsFailed ? (
@@ -170,6 +191,7 @@ export function AssignmentGradeRow({
                 student={student}
                 isExpanded={expandedStepIds.has(`${assignment.id}_${step.id}`)}
                 onToggle={() => onToggleStep(step.id)}
+                onOverrideGrade={onOverrideStepGrade && ((grade) => onOverrideStepGrade(step.id, grade))}
                 rolePrefix={rolePrefix}
                 courseId={courseId}
                 assignmentId={assignment.id}

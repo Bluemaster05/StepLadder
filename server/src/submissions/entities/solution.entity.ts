@@ -24,6 +24,25 @@ export class Solution {
   @Property({ default: false })
   isComplete: boolean = false;
 
+  /**
+   * A grade the teacher set for the step in place of the one the attempts earned. The
+   * attempts keep their own grades, so clearing this brings the earned grade back.
+   */
+  @Property({ type: 'integer', nullable: true })
+  gradeOverride?: number | null;
+
+  @Index()
+  // Hidden: solutions go out with submissions, and this could be the teacher's whole account
+  @ManyToOne(() => User, {
+    nullable: true,
+    deleteRule: 'set null',
+    hidden: true,
+  })
+  gradeOverriddenBy?: Rel<User> | null;
+
+  @Property({ type: 'datetime', nullable: true })
+  gradeOverriddenAt?: Date | null;
+
   @OneToMany(() => Submission, (submission) => submission.solution, {
     cascade: [Cascade.ALL],
     orphanRemoval: true,

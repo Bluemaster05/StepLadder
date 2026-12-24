@@ -5,7 +5,7 @@ import { RichTextEditor } from '@/app/components/rich-text';
 import { PlainTextEditor } from '@/app/components/plain-text';
 import {
   formatFileSize,
-  getHighestGradedAttempt,
+  getKeptAttempt,
   getLatestAttempt,
   getStepSubmissionTypeName,
   isReadOnlyStep,
@@ -289,25 +289,35 @@ export function StepSubmissionArea({
   const isSubmitting = submittingStepId === step.id;
   const attemptsText =
     attemptsLeft != null ? `${attemptsLeft} of ${maxAttempts} attempts left` : 'Unlimited attempts';
-  const highestGradedAttempt = getHighestGradedAttempt(step);
+  const keepsLatest = step.gradePolicy === 'LATEST';
+  const gradeKept = getKeptAttempt(step);
+  const keptLabel = keepsLatest ? 'Latest grade' : 'Highest grade';
 
   let panelSub: ReactNode = null;
-  if (isGraded) {
-    panelSub = highestGradedAttempt ? (
+  if (isGraded && step.gradeOverride) {
+    const { originalGrade } = step.gradeOverride;
+    panelSub =
+      originalGrade === null
+        ? 'Set by your instructor'
+        : `Set by your instructor · Originally ${originalGrade}/${step.points ?? 0}`;
+  } else if (isGraded) {
+    panelSub = gradeKept ? (
       <>
         <span className={styles.gradeSource}>
-          Attempt {highestGradedAttempt.attemptNumber}
+          Attempt {gradeKept.attemptNumber}
         </span>
         {' · '}
-        Highest grade
+        {keptLabel}
       </>
     ) : (
-      'Highest grade'
+      keptLabel
     );
   } else if (activeStatus === 'SUBMITTED_FOR_REVIEW') {
     panelSub = !isAutograding && isCheckoff ? 'Awaiting instructor or TA checkoff.' : null;
   } else if (activeReattempt) {
-    panelSub = `Working on attempt ${attemptsCount + 1}. Your earlier score stays until you submit.`;
+    panelSub = keepsLatest && !step.gradeOverride
+      ? `Working on attempt ${attemptsCount + 1}. Once graded, it replaces your current grade, even if it's lower.`
+      : `Working on attempt ${attemptsCount + 1}. Your earlier score stays until you submit.`;
   } else if (latestFailed) {
     panelSub = null;
   } else {

@@ -35,6 +35,7 @@ import {
 import { LabSampleKindEnum } from '../labs/enums/labSampleKind.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from '../steps/enums/stepContentType.enum';
+import { StepGradePolicyEnum } from '../steps/enums/stepGradePolicy.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 
@@ -160,6 +161,11 @@ export class TransferStep {
 
   @IsEnum(StepCompletionCriterionEnum)
   completionCriterion!: StepCompletionCriterionEnum;
+
+  /** Missing from files made before steps had one, which kept the highest grade. */
+  @IsEnum(StepGradePolicyEnum)
+  @IsOptional()
+  gradePolicy?: StepGradePolicyEnum | null;
 
   @IsDbInt()
   @IsOptional()

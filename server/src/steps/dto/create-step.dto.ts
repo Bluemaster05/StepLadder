@@ -15,6 +15,7 @@ import {
 
 import { type Express } from 'express';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
+import { StepGradePolicyEnum } from '../enums/stepGradePolicy.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
 
@@ -159,6 +160,17 @@ export class CreateStepDto {
   @IsEnum(StepCompletionCriterionEnum)
   @IsOptional()
   completion_criterion?: StepCompletionCriterionEnum;
+
+  @ApiPropertyOptional({
+    description:
+      'Which grade counts when a student submits more than once: the highest (default) or the latest graded attempt',
+    example: StepGradePolicyEnum.HIGHEST,
+    enum: StepGradePolicyEnum,
+    enumName: 'StepGradePolicyEnum',
+  })
+  @IsEnum(StepGradePolicyEnum)
+  @IsOptional()
+  grade_policy?: StepGradePolicyEnum;
 
   @ApiPropertyOptional({
     description:

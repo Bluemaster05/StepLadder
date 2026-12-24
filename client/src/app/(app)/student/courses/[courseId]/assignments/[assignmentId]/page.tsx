@@ -17,6 +17,7 @@ function StudentAssignmentPageContent() {
   const {
     assignment,
     steps,
+    gradeOverride,
     setSteps,
     loading,
     expandedStepIds,
@@ -77,6 +78,7 @@ function StudentAssignmentPageContent() {
     <StudentAssignmentView
       assignment={assignment}
       steps={steps}
+      gradeOverride={gradeOverride}
       loading={loading}
       expandedStepIds={expandedStepIds}
       onToggleStep={(step) => toggleStep(step)}

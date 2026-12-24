@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { getAssignmentById, AssignmentResponseDto } from '@/lib/api/assignments.api';
+import type { GradeOverrideDto } from '@/lib/api/grade-overrides.api';
 import { getSteps, getStepProgress, StepProgressInfoDto } from '@/lib/api/steps.api';
 import {
   isStepLocked,
@@ -13,6 +14,7 @@ interface LoadedAssignmentSteps {
   /** Null when it couldn't be read, which leaves what is on screen as it was */
   assignment: AssignmentResponseDto | null;
   steps: StepDisplayItem[] | null;
+  gradeOverride: GradeOverrideDto | null;
 }
 
 async function loadAssignmentSteps(assignmentId: number): Promise<LoadedAssignmentSteps> {
@@ -25,7 +27,7 @@ async function loadAssignmentSteps(assignmentId: number): Promise<LoadedAssignme
   const assignment = assignRes.success && assignRes.data ? assignRes.data : null;
   const progData: StepProgressInfoDto | null =
     progressRes.success && progressRes.data ? progressRes.data : null;
-  if (!stepsRes.success || !stepsRes.data) return { assignment, steps: null };
+  if (!stepsRes.success || !stepsRes.data) return { assignment, steps: null, gradeOverride: null };
 
   const isSequential = assignRes.data?.stepProgressionMode === 'SEQUENTIAL';
   const sorted = [...stepsRes.data].sort((a, b) => a.order - b.order);
@@ -39,7 +41,7 @@ async function loadAssignmentSteps(assignmentId: number): Promise<LoadedAssignme
       ...stepProgressFields(progEntry),
     };
   });
-  return { assignment, steps };
+  return { assignment, steps, gradeOverride: progData?.gradeOverride ?? null };
 }
 
 /**
@@ -49,6 +51,8 @@ async function loadAssignmentSteps(assignmentId: number): Promise<LoadedAssignme
 export function useAssignmentSteps(assignmentId: number) {
   const [assignment, setAssignment] = useState<AssignmentResponseDto | null>(null);
   const [steps, setSteps] = useState<StepDisplayItem[]>([]);
+  // The signed-in student's own, when the teacher replaced their assignment grade
+  const [gradeOverride, setGradeOverride] = useState<GradeOverrideDto | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Expanded steps tracking
@@ -61,6 +65,7 @@ export function useAssignmentSteps(assignmentId: number) {
     if (loaded.assignment) setAssignment(loaded.assignment);
     if (!loaded.steps) return;
     setSteps(loaded.steps);
+    setGradeOverride(loaded.gradeOverride);
 
     // Auto-expand the first unlocked, incomplete step (or Step 1)
     const initialActive =
@@ -141,6 +146,7 @@ export function useAssignmentSteps(assignmentId: number) {
     setAssignment,
     steps,
     setSteps,
+    gradeOverride,
     loading,
     expandedStepIds,
     toggleStep,

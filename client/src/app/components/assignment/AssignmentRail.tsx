@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
+import type { GradeOverride } from '@/app/components/grade-override';
 import { StepStatusPill } from './StepCard';
 import {
   countCompletedSteps,
@@ -272,6 +273,8 @@ export interface StudentDetailsPanelProps {
   assignment: AssignmentResponseDto | null;
   today: Date | null;
   pointsEarned: number;
+  /** Set when the teacher replaced the assignment's grade. */
+  gradeOverride: GradeOverride | null;
   totalPoints: number;
   courseText: string;
 }
@@ -280,6 +283,7 @@ export function StudentDetailsPanel({
   assignment,
   today,
   pointsEarned,
+  gradeOverride,
   totalPoints,
   courseText,
 }: StudentDetailsPanelProps) {
@@ -304,8 +308,13 @@ export function StudentDetailsPanel({
       <div className={styles.detailGroup}>
         <p className={styles.detailEyebrow}>Total points</p>
         <p className={styles.detailValue}>
-          {pointsEarned} / {plural(totalPoints, 'point')}
+          {gradeOverride?.grade ?? pointsEarned} / {plural(totalPoints, 'point')}
         </p>
+        {gradeOverride && (
+          <p className={styles.detailSub}>
+            Set by your instructor · Originally {pointsEarned}
+          </p>
+        )}
       </div>
       {courseText && (
         <div className={styles.detailGroup}>

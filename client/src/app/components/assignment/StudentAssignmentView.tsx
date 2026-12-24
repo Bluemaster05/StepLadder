@@ -1,5 +1,6 @@
 'use client';
 
+import type { GradeOverride } from '@/app/components/grade-override';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions } from './AssignmentInstructions';
@@ -21,6 +22,8 @@ import {
 import styles from './AssignmentPage.module.css';
 
 export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
+  /** Set when the teacher replaced the assignment's grade. */
+  gradeOverride: GradeOverride | null;
   onCompleteStep?: (step: StepDisplayItem) => void;
   completingStepId?: number | null;
 }
@@ -41,6 +44,7 @@ export function StudentAssignmentView({
   today,
   attachments,
   stepAttachments,
+  gradeOverride,
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
@@ -132,6 +136,7 @@ export function StudentAssignmentView({
           assignment={assignment}
           today={today}
           pointsEarned={earned}
+          gradeOverride={gradeOverride}
           totalPoints={total}
           courseText={[label, title].filter(Boolean).join(' · ')}
         />

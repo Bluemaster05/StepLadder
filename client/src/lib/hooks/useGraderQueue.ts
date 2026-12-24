@@ -9,6 +9,7 @@ import {
   type GraderQueueStudentStepDto,
   type GraderQueueTotalsDto,
 } from '@/lib/api/grader-queue.api';
+import { overrideStepGrade } from '@/lib/api/grade-overrides.api';
 import { getSteps, type StepResponseDto } from '@/lib/api/steps.api';
 import {
   isSubmissionGraded,
@@ -39,6 +40,7 @@ interface LoadedDetail {
   step: StepResponseDto;
   attemptIds: number[];
   studentSteps: GraderQueueStudentStepDto[];
+  canOverrideGrade: boolean;
 }
 
 interface Selection {
@@ -84,6 +86,8 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   const [reloadToken, setReloadToken] = useState(0);
   const [selection, setSelection] = useState<Selection>(FIRST_ROW);
   const [details, setDetails] = useState<Record<number, LoadedDetail>>({});
+  // Step grades set or removed since the rows were listed, by solution id
+  const [overrides, setOverrides] = useState<Record<number, number | null>>({});
   const [detailErrors, setDetailErrors] = useState<Record<number, string>>({});
 
   const grading = useSubmissionGrading(list?.items ?? NO_ROWS);
@@ -118,6 +122,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
         if (cancelled) return;
         // The new list already has every change made since the last one
         clearLatestUpdates();
+        setOverrides({});
         setSelection(FIRST_ROW);
         setList(
           res?.success
@@ -160,8 +165,9 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   // Rows with the changes made since they were listed. One that was just graded no longer
   // belongs in "Needs grading", so it leaves and the totals move with it.
   const withUpdate = (item: GraderQueueItemDto): GraderQueueItemDto => {
-    const latest = latestUpdates[item.latest.id];
-    return latest ? { ...item, latest } : item;
+    const latest = latestUpdates[item.latest.id] ?? item.latest;
+    const override = overrides[item.solutionId];
+    return { ...item, latest, gradeOverride: override === undefined ? item.gradeOverride : override };
   };
   const belongsInTab = (item: GraderQueueItemDto) => isSubmissionGraded(item.latest) === (filterTab === 'graded');
   const items = loading ? NO_ROWS : list.items.map(withUpdate);
@@ -199,11 +205,11 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
           }));
           return;
         }
-        const { item, step, attempts, studentSteps } = res.data;
+        const { item, step, attempts, studentSteps, canOverrideGrade } = res.data;
         applyUpdates(attempts);
         setDetails((prev) => ({
           ...prev,
-          [selectedId]: { step, studentSteps, attemptIds: attempts.map((attempt) => attempt.id) },
+          [selectedId]: { step, studentSteps, canOverrideGrade, attemptIds: attempts.map((attempt) => attempt.id) },
         }));
         // The student may have handed in another attempt since the list loaded
         setList((prev) =>
@@ -232,6 +238,15 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   const onSaveGrade = (subId: number) => {
     void grading.handleSaveGrade(subId);
     prefetchAfter(selectedIndex, rows.length - 1);
+  };
+
+  const onOverrideGrade = async (grade: number | null) => {
+    if (!selected) return null;
+    const { solutionId, stepId: openStepId, studentId } = selected;
+    const res = await overrideStepGrade(openStepId, studentId, grade).catch(() => null);
+    if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
+    setOverrides((prev) => ({ ...prev, [solutionId]: grade }));
+    return null;
   };
 
   // ---------- Filters ----------
@@ -295,6 +310,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
       loaded && attempts.length > 0
         ? {
             step: loaded.step,
+            canOverrideGrade: loaded.canOverrideGrade,
             attempts,
             studentSteps: loaded.studentSteps.map((s) => ({ ...s, item: s.item && withUpdate(s.item) })),
           }
@@ -311,6 +327,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
     regradeErrors: grading.regradeErrors,
     onDraftChange: grading.handleDraftChange,
     onSaveGrade,
+    onOverrideGrade,
     onRegrade: (subId) => {
       // Keep this work open once it is graded and leaves the list, so its result shows
       if (selected) {

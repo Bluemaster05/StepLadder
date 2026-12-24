@@ -14,6 +14,7 @@ import { GradingType } from '../../grading-type/entities/grading-type.entity';
 import { SubmissionType } from '../../submission-type/entities/submission-type.entity';
 import { Solution } from '../../submissions/entities/solution.entity';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
+import { StepGradePolicyEnum } from '../enums/stepGradePolicy.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 import { DEFAULT_STEP_MAX_UPLOAD_MB } from '../../grader-configs/graderConfigDefaults';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
@@ -85,6 +86,13 @@ export class Step {
   @Enum(() => StepCompletionCriterionEnum)
   completionCriterion: StepCompletionCriterionEnum =
     StepCompletionCriterionEnum.MANUAL_CHECKOFF;
+
+  /** Which attempt's grade counts when a student submits more than once. */
+  @Enum({
+    items: () => StepGradePolicyEnum,
+    default: StepGradePolicyEnum.HIGHEST,
+  })
+  gradePolicy: StepGradePolicyEnum & Opt = StepGradePolicyEnum.HIGHEST;
 
   @Property({ type: 'int', nullable: true })
   unlockedAttempts?: number;

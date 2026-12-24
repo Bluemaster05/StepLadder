@@ -46,6 +46,7 @@ import { settingsDifferences } from '../labs/labStepSettings';
 import { stackOf } from '../logging/stackOf';
 import { Step } from '../steps/entities/step.entity';
 import { StepContentTypeEnum } from '../steps/enums/stepContentType.enum';
+import { StepGradePolicyEnum } from '../steps/enums/stepGradePolicy.enum';
 import { StepsGradingStorageService } from '../steps/steps-grading-storage.service';
 import { stepContent } from '../steps/steps.service';
 import { SubmissionType } from '../submission-type/entities/submission-type.entity';
@@ -382,6 +383,7 @@ export class TransferImportService {
       max_attempts: values.maxAttempts ?? null,
       min_score: values.minScore ?? null,
       completionCriterion: values.completionCriterion,
+      gradePolicy: values.gradePolicy ?? StepGradePolicyEnum.HIGHEST,
       unlockedAttempts: values.unlockedAttempts ?? undefined,
       maxUploadMb: Math.min(values.maxUploadMb, settings.maxUploadMb),
       buildCommand: values.buildCommand?.trim() || null,

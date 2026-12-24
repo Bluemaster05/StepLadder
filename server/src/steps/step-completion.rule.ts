@@ -57,14 +57,22 @@ function meetsCriterion(
   }
 }
 
-type SolutionRuleFields = Pick<Solution, 'attempts' | 'isComplete'> & {
+type SolutionRuleFields = Pick<
+  Solution,
+  'attempts' | 'isComplete' | 'gradeOverride'
+> & {
   submissions: Iterable<Pick<Submission, 'grade'>>;
 };
 
-/** Grades of a solution's graded submissions. The submissions must be loaded. */
+/**
+ * The grades that count toward finishing a step: every graded submission's, so a student who
+ * passed stays past the step whichever grade it keeps. A teacher's override replaces them all.
+ * The submissions must be loaded.
+ */
 export function gradesOf(
-  solution: Pick<SolutionRuleFields, 'submissions'>,
+  solution: Pick<SolutionRuleFields, 'submissions' | 'gradeOverride'>,
 ): number[] {
+  if (solution.gradeOverride != null) return [solution.gradeOverride];
   return [...solution.submissions]
     .map((s) => s.grade)
     .filter((g): g is number => g !== null && g !== undefined);
