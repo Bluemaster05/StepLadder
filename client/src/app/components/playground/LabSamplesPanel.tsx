@@ -77,10 +77,7 @@ export function LabSamplesPanel({
       </div>
 
       {samples.length === 0 ? (
-        <p className={configStyles.hint}>
-          Add a few submissions to try the grader on: one that should pass, one that should fail, maybe
-          an empty one.
-        </p>
+        <p className={configStyles.hint}>Add sample submissions to test your grader.</p>
       ) : (
         <ul className={styles.sampleList}>
           {samples.map((sample) => {

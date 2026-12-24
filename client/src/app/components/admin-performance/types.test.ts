@@ -74,9 +74,9 @@ describe('endpoints', () => {
 
   it('get a hint only when their numbers point somewhere', () => {
     expect(endpointHint(endpoint({}), 1000)).toBeNull();
-    expect(endpointHint(endpoint({ avgQueries: 40 }), 1000)).toMatch(/many queries/);
-    expect(endpointHint(endpoint({ p95Ms: 2000, avgDbMs: 80 }), 1000)).toMatch(/waiting on the database/);
-    expect(endpointHint(endpoint({ p95Ms: 2000, avgDbMs: 5 }), 1000)).toMatch(/outside the database/);
+    expect(endpointHint(endpoint({ avgQueries: 40 }), 1000)).toMatch(/query count/i);
+    expect(endpointHint(endpoint({ p95Ms: 2000, avgDbMs: 80 }), 1000)).toMatch(/database time/i);
+    expect(endpointHint(endpoint({ p95Ms: 2000, avgDbMs: 5 }), 1000)).toMatch(/application time/i);
   });
 
   it('are judged by their own slow limit when they have one', () => {

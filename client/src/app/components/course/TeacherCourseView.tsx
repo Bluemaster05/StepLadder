@@ -104,8 +104,7 @@ export function TeacherCourseView({
 
         {archived && (
           <p className={styles.archivedNotice} role="status">
-            This course is archived. It is hidden from course lists for you, your TAs and your students, and
-            its assignments and submissions are kept. To bring it back, open Edit course and unarchive it.
+            This course is archived and hidden from course lists. Use Edit course to unarchive it.
           </p>
         )}
 
@@ -133,7 +132,7 @@ export function TeacherCourseView({
               </span>
             </div>
             <p className={panelStyles.statValue}>{stats.taCount}</p>
-            <p className={panelStyles.statSub}>{stats.taCount === 0 ? 'None assigned' : 'Teaching support'}</p>
+            {stats.taCount === 0 && <p className={panelStyles.statSub}>None assigned</p>}
           </Link>
 
           <Link href={graderHref} className={panelStyles.statCard}>
@@ -146,9 +145,7 @@ export function TeacherCourseView({
             <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
               {stats.needsGradingCount}
             </p>
-            <p className={panelStyles.statSub}>
-              {stats.needsGradingCount === 0 ? 'All caught up' : 'Waiting for review'}
-            </p>
+            {stats.needsGradingCount === 0 && <p className={panelStyles.statSub}>All caught up</p>}
           </Link>
 
           <div className={panelStyles.statCard}>

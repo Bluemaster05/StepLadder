@@ -10,7 +10,6 @@ function TaGradingRunsPageContent() {
   return (
     <GradingRunsView
       title="Grading runs"
-      subtitle="Autograding across all of your courses: what is queued, what is running, and how each run went."
       fixedScope={false}
       filters={page.filters}
       filterOptions={page.filterOptions}

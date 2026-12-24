@@ -94,8 +94,8 @@ export function EditCourseModal({ isOpen, onClose, form }: EditCourseModalProps)
               </h2>
               <p className={styles.archiveText}>
                 {archived
-                  ? 'It is hidden from course lists for you, your TAs and your students. Unarchive it to bring it back.'
-                  : 'Hide this course from course lists for you, your TAs and your students. Nothing is deleted, and you can unarchive it later.'}
+                  ? 'Hidden from course lists. Unarchive to restore.'
+                  : 'Hides this course from course lists without deleting any data.'}
               </p>
             </div>
             <button type="button" className={styles.archiveButton} onClick={handleToggleArchived} disabled={busy}>

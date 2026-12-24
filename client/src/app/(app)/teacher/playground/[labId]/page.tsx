@@ -150,7 +150,7 @@ export default function TeacherLabPage() {
       loading={lab.loading && !agent.gone}
       loadError={
         agent.gone
-          ? 'This lab was deleted, perhaps by your coding agent. Changes not saved here are lost.'
+          ? 'This lab was deleted. Unsaved changes cannot be saved.'
           : lab.loadError
       }
       tab={tab}
@@ -327,7 +327,7 @@ export default function TeacherLabPage() {
         ) : (
           showSnackbar && (
             <Snackbar
-              message="Settings saved. Your open shell still runs with the settings it started with."
+              message="Settings saved. Restart the open shell to apply them."
               action={{
                 label: shell.busy === 'restart' ? 'Restarting...' : 'Restart shell',
                 onClick: shell.onRestartOnLatest,

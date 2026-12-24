@@ -37,10 +37,9 @@ export function dueReminder(
         <Text style={textStyle}>Hi {firstName},</Text>
         <Text style={textStyle}>
           <strong>{assignmentTitle}</strong> in {courseTitle} is due{' '}
-          <strong>{due}</strong>, and you haven&apos;t finished all of its steps
-          yet.
+          <strong>{due}</strong> and has incomplete steps.
         </Text>
-        <ActionButton href={link}>Open the assignment</ActionButton>
+        <ActionButton href={link}>Open assignment</ActionButton>
       </EmailLayout>
     ),
   };
@@ -63,11 +62,7 @@ export function gradePosted({
     subject: `Graded: ${stepTitle} in ${assignmentTitle}`,
     element: (
       <EmailLayout
-        preview={
-          score
-            ? `You got ${score} on ${stepTitle}`
-            : `${stepTitle} was checked off`
-        }
+        preview={score ? `${stepTitle}: ${score}` : `${stepTitle} checked off`}
         heading="Your work was graded"
         settingsLink={settingsLink}
       >
@@ -77,15 +72,15 @@ export function gradePosted({
           ({courseTitle}){' '}
           {score ? (
             <>
-              got <strong>{score}</strong>
+              received <strong>{score}</strong>
             </>
           ) : (
             'was checked off'
           )}
-          .{hasFeedback ? ' Your teacher left feedback.' : ''}
+          .{hasFeedback ? ' New feedback was added.' : ''}
         </Text>
         <ActionButton href={link}>
-          {hasFeedback ? 'Read the feedback' : 'Open the assignment'}
+          {hasFeedback ? 'View feedback' : 'Open assignment'}
         </ActionButton>
       </EmailLayout>
     ),
@@ -108,7 +103,7 @@ export function gradingDigest({
         settingsLink={settingsLink}
       >
         <Text style={textStyle}>Hi {firstName},</Text>
-        <Text style={textStyle}>These courses have work waiting on you:</Text>
+        <Text style={textStyle}>Submissions awaiting review:</Text>
         <Section style={{ margin: '0 0 16px' }}>
           {courses.map((course) => (
             <Text key={course.link} style={{ ...textStyle, margin: '0 0 8px' }}>
@@ -120,8 +115,7 @@ export function gradingDigest({
           ))}
         </Section>
         <Text style={mutedTextStyle}>
-          You get this summary at most once a day, only when something is
-          waiting.
+          Sent at most once daily when submissions are awaiting review.
         </Text>
       </EmailLayout>
     ),
@@ -161,7 +155,7 @@ export function jobFailed({
         >
           {summary}
         </Text>
-        <ActionButton href={link}>See the job&apos;s runs</ActionButton>
+        <ActionButton href={link}>View job runs</ActionButton>
       </EmailLayout>
     ),
   };

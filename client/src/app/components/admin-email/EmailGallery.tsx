@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
-import { EMAIL_GROUPS, GROUP_HINTS, type EmailTemplatePreviewDto } from './types';
+import { EMAIL_GROUPS, type EmailTemplatePreviewDto } from './types';
 import styles from './admin-email.module.css';
 
 export interface EmailGalleryProps {
@@ -19,10 +19,10 @@ export function EmailGallery({ templates }: EmailGalleryProps) {
   return (
     <section className={`${configStyles.panel} ${configStyles.section}`} aria-labelledby="emails-title">
       <h2 id="emails-title" className={configStyles.sectionTitle}>
-        Emails StepLadder sends
+        Email templates
       </h2>
       <p className={configStyles.notice}>
-        Previews use made-up names and links. Real emails fill in the person, course and link.
+        Previews use sample data.
       </p>
 
       <div className={styles.gallery}>
@@ -33,7 +33,6 @@ export function EmailGallery({ templates }: EmailGalleryProps) {
             return (
               <div key={group} className={styles.emailGroup}>
                 <p className={styles.groupLabel}>{group}</p>
-                <p className={styles.groupHint}>{GROUP_HINTS[group]}</p>
                 <ul className={styles.groupItems}>
                   {inGroup.map((t) => (
                     <li key={t.template}>
@@ -65,8 +64,8 @@ export function EmailGallery({ templates }: EmailGalleryProps) {
                 <dd>{current.sentWhen}</dd>
               </div>
               <div className={styles.metaRow}>
-                <dt>Turn off</dt>
-                <dd>{current.canTurnOff ? 'Yes, on their Settings page' : 'No, always sent'}</dd>
+                <dt>User-configurable</dt>
+                <dd>{current.canTurnOff ? 'Yes (in Settings)' : 'No (always sent)'}</dd>
               </div>
             </dl>
 

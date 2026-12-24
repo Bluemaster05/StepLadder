@@ -35,7 +35,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     type: NotificationType.DUE_REMINDER,
     label: 'Due date reminders',
     description:
-      "An email the day before an assignment is due, if you haven't finished it.",
+      'Reminder sent 24 hours before an unfinished assignment is due.',
     defaultEnabled: true,
     appliesTo: isStudent,
   },
@@ -43,22 +43,21 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     type: NotificationType.GRADE_POSTED,
     label: 'Grades and feedback',
     description:
-      'An email when a teacher or TA grades, checks off or leaves feedback on your work.',
+      'Sent when an instructor or TA grades, checks off, or leaves feedback on your work.',
     defaultEnabled: true,
     appliesTo: isStudent,
   },
   {
     type: NotificationType.GRADING_DIGEST,
     label: 'Grading summary',
-    description:
-      'A morning email listing how many submissions are waiting for you to grade, on days there are some.',
+    description: 'Daily morning summary of submissions awaiting grading.',
     defaultEnabled: true,
     appliesTo: (a) => hasRole(a, Role.TEACHER) || a.isTeachingAssistant,
   },
   {
     type: NotificationType.JOB_FAILED,
     label: 'Failed platform jobs',
-    description: 'An email when a scheduled platform job fails.',
+    description: 'Alert sent when a scheduled platform job fails.',
     defaultEnabled: true,
     appliesTo: (a) => hasRole(a, Role.PLATFORM_ADMIN),
   },

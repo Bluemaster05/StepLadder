@@ -116,7 +116,7 @@ export function LoggingSettingsModal({
             </select>
           </label>
           <label className={runStyles.field}>
-            A request is slow from (milliseconds)
+            Slow request threshold (ms)
             <input
               type="number"
               min={50}
@@ -127,7 +127,7 @@ export function LoggingSettingsModal({
             />
           </label>
           <label className={runStyles.field}>
-            Keep logs for (days)
+            Log retention (days)
             <input
               type="number"
               min={1}
@@ -138,9 +138,8 @@ export function LoggingSettingsModal({
             />
           </label>
           <p className={modalStyles.modalSubtext}>
-            Errors and warnings from the API and grading workers are always kept, and so is how long
-            every request took (see Performance). Recording every request also stores each request and response body (secrets removed), so the log grows
-            much faster.
+            Errors, warnings, and request timings are always recorded. Logging all requests also
+            stores redacted bodies (up to 16 KB) and increases storage usage.
           </p>
           {message && (
             <p className={`${modalStyles.modalSubtext} ${runStyles.errorText}`} role="alert">

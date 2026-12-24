@@ -218,8 +218,7 @@ const END_REASONS: Record<SandboxSessionEndReason, string> = {
   USER: 'The shell was ended.',
   IDLE: 'The shell ended after being idle too long.',
   MAX_AGE: 'The shell reached its time limit and ended.',
-  CONTAINER_STOPPED:
-    'The container stopped (the grader may have run past its time limit), so the shell ended.',
+  CONTAINER_STOPPED: 'Container stopped (the grader may have timed out).',
   ERROR: "The shell couldn't start.",
   SERVER_RESTART: 'The playground restarted, so the shell ended.',
 };
@@ -262,22 +261,22 @@ export const SHELL_STEPS: ShellStep[] = [
   {
     stage: 'SETUP',
     label: 'After setup',
-    hint: 'A fresh container from the setup image: what the setup command installed. Opens in /.',
+    hint: 'Fresh setup image container in /.',
   },
   {
     stage: 'BUILD',
     label: 'After build',
-    hint: 'A fresh container from the build image: your grader zip unpacked and built, in /opt/stepladder/grader.',
+    hint: 'Built grader image unpacked in /opt/stepladder/grader.',
   },
   {
     stage: 'WORKSPACE',
     label: 'Workspace laid out',
-    hint: 'The sample and grader in /workspace, just before the grader runs.',
+    hint: 'Sample and grader staged in /workspace before execution.',
   },
   {
     stage: 'RUN',
     label: 'After run',
-    hint: 'The grader has run in the workspace. Running it again runs it on the workspace as it is.',
+    hint: 'Grader has executed; re-running uses the current workspace state.',
   },
 ];
 

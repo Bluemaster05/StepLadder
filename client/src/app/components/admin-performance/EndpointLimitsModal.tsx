@@ -66,7 +66,7 @@ export function EndpointLimitsModal({
             {endpoint.method} {endpoint.route}
           </p>
           <label className={runStyles.field}>
-            Slow from (milliseconds)
+            Slow threshold (ms)
             <input
               type="number"
               min={1}
@@ -79,8 +79,7 @@ export function EndpointLimitsModal({
             />
           </label>
           <p className={modalStyles.modalSubtext}>
-            Slow requests are recorded with their database queries. Leave this empty to use the default,{' '}
-            {formatRequestDuration(defaultSlowRequestMs)}.
+            Leave blank to use the default ({formatRequestDuration(defaultSlowRequestMs)}).
           </p>
           <label className={runStyles.checkboxField}>
             <input
@@ -88,11 +87,11 @@ export function EndpointLimitsModal({
               checked={draft.flag}
               onChange={(e) => onDraftChange({ ...draft, flag: e.target.checked })}
             />
-            Flag requests that take too long
+            Flag slow requests
           </label>
           {draft.flag && (
             <label className={runStyles.field}>
-              Flag from (milliseconds)
+              Flag threshold (ms)
               <input
                 type="number"
                 min={1}
@@ -105,7 +104,7 @@ export function EndpointLimitsModal({
             </label>
           )}
           <p className={modalStyles.modalSubtext}>
-            Flagged requests are always recorded, and marked here and on the Logs page. This starts with new requests.
+            Applies to new requests; flagged requests are highlighted in Logs.
           </p>
           {message && (
             <p className={`${modalStyles.modalSubtext} ${runStyles.errorText}`} role="alert">

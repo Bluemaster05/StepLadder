@@ -116,7 +116,7 @@ export function GraderConfigDetailView({
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
         {config.isSystemDefault && (
-          <p className={styles.subtitle}>The app default, used by every autograded step that doesn&apos;t choose its own config.</p>
+          <p className={styles.subtitle}>Default config used by autograded steps without an explicit config.</p>
         )}
         <div className={styles.titleActions}>
           {config.canEdit && (
@@ -136,7 +136,7 @@ export function GraderConfigDetailView({
       {!config.canEdit && (
         <div className={styles.callout} role="note">
           <span className={styles.calloutTitle}>Only platform admins can change the app default.</span>
-          Duplicate it to make your own version you can edit.
+          Duplicate it to create an editable copy.
         </div>
       )}
 
@@ -202,11 +202,11 @@ export function GraderConfigDetailView({
                 <pre className={styles.codeBlock}>{config.setupCommand}</pre>
               </>
             ) : (
-              <p className={styles.detailsEmpty}>No setup command. Graders run on the image as it is.</p>
+              <p className={styles.detailsEmpty}>No setup command.</p>
             )}
           </Section>
 
-          <Section id="files-title" title="Files in and out">
+          <Section id="files-title" title="Paths">
             <p className={`${styles.hint} ${styles.panelIntro}`}>
               Relative to <code>/workspace</code> in the container.
             </p>
@@ -226,7 +226,7 @@ export function GraderConfigDetailView({
             </dl>
           </Section>
 
-          <Section id="run-title" title="Starting the grader">
+          <Section id="run-title" title="Execution">
             <dl className={styles.details}>
               <dt>Command</dt>
               <dd><Value value={config.command} /></dd>
@@ -243,7 +243,7 @@ export function GraderConfigDetailView({
                     : 'On'}
               </dd>
               <dt>Docker</dt>
-              <dd>{config.allowDocker ? 'Allowed: each run has its own Docker daemon' : 'Off'}</dd>
+              <dd>{config.allowDocker ? 'Allowed' : 'Off'}</dd>
               {config.allowDocker && (
                 <>
                   <dt>Docker images</dt>
@@ -257,7 +257,7 @@ export function GraderConfigDetailView({
         <aside className={styles.contract} aria-labelledby="contract-title">
           <section className={styles.panel}>
             <h2 id="contract-title" className={styles.sectionTitle}>
-              What your grader receives
+              Workspace layout
             </h2>
             <ContractPreview draft={draftFromConfig(config)} />
           </section>

@@ -152,7 +152,7 @@ function RequestFilters({
           checked={filters.hasLogs}
           onChange={(e) => set({ hasLogs: e.target.checked })}
         />
-        Only requests that logged errors or warnings
+        Has errors or warnings
       </label>
       <label className={runStyles.checkboxField}>
         <input
@@ -469,11 +469,11 @@ export function AdminLogsView({
             Settings
           </button>
         </div>
-        <p className={runStyles.subtitle}>
-          Errors from the API and grading workers, and the requests they came from.
-          {settings &&
-            ` Recording ${settings.requestLogMode === 'ALL' ? 'every request' : 'failed and slow requests'}, kept for ${settings.logRetentionDays} day${settings.logRetentionDays === 1 ? '' : 's'}.`}
-        </p>
+        {settings && (
+          <p className={runStyles.subtitle}>
+            {`Recording ${settings.requestLogMode === 'ALL' ? 'all requests' : 'failed and slow requests'} · ${settings.logRetentionDays}-day retention.`}
+          </p>
+        )}
       </div>
 
       <LoggingSettingsModal
@@ -575,7 +575,7 @@ export function AdminLogsView({
       ) : rows === 0 ? (
         <div className={runStyles.emptyState}>
           {filters.requestId && isRequests
-            ? 'This request was not recorded. Only failed and slow requests are kept unless the settings above say every request.'
+            ? 'Request not recorded under current logging settings.'
             : isFiltered
               ? 'Nothing matches these filters.'
               : isRequests

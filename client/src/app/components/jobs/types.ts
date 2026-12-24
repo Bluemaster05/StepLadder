@@ -93,7 +93,7 @@ export function formatJobResult(result: Record<string, number> | null): string |
 /** "Scheduled", or "Run by admin@school.edu". */
 export function runTriggerLabel(run: Pick<JobRunDto, 'trigger' | 'triggeredByEmail'>): string {
   if (run.trigger === 'SCHEDULED') return 'Scheduled';
-  return run.triggeredByEmail ? `Run by ${run.triggeredByEmail}` : 'Run by hand';
+  return run.triggeredByEmail ? `Run by ${run.triggeredByEmail}` : 'Manual';
 }
 
 /** The first line of a run's error, for the runs table. */
@@ -104,7 +104,7 @@ export function errorSummary(error: string | null): string | null {
 /** "in 3h 12m", "in a moment" once overdue (the server checks once a minute). */
 export function formatUntil(iso: string, nowMs: number): string {
   const ms = new Date(iso).getTime() - nowMs;
-  if (ms <= 0) return 'in a moment';
+  if (ms <= 0) return 'Due now';
   return `in ${formatDuration(ms)}`;
 }
 

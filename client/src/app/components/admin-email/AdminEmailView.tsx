@@ -29,9 +29,6 @@ export function AdminEmailView({ loading, loadError, settings, form, test, templ
           <h1 className={configStyles.title}>Email</h1>
           <div className={configStyles.titleLine} aria-hidden="true" />
         </div>
-        <p className={configStyles.subtitle}>
-          The mail server StepLadder sends through, and every email it sends.
-        </p>
       </div>
 
       {loadError && (

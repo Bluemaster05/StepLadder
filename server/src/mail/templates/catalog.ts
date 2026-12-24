@@ -29,9 +29,9 @@ export function emailCatalog(): EmailTemplateInfo[] {
       template: 'verify-email',
       name: 'Verify email',
       group: 'Account',
-      sentTo: 'Anyone who signs up, or whose email an admin changes',
+      sentTo: 'New users and users whose email was changed by an admin',
       sentWhen:
-        'Right after sign-up, and when they ask for a new link. The link works for 48 hours.',
+        'After sign-up or when a new verification link is requested. Link expires in 48 hours.',
       canTurnOff: false,
       sample: {
         template: 'verify-email',
@@ -46,8 +46,8 @@ export function emailCatalog(): EmailTemplateInfo[] {
       template: 'reset-password',
       name: 'Reset password',
       group: 'Account',
-      sentTo: 'Anyone who uses "Forgot password"',
-      sentWhen: 'When they ask for it. The link works for 1 hour.',
+      sentTo: 'Users who request a password reset',
+      sentWhen: 'When requested via "Forgot password". Link expires in 1 hour.',
       canTurnOff: false,
       sample: {
         template: 'reset-password',
@@ -62,9 +62,9 @@ export function emailCatalog(): EmailTemplateInfo[] {
       template: 'set-password',
       name: 'Welcome: choose a password',
       group: 'Account',
-      sentTo: 'People an admin makes an account for without a password',
+      sentTo: 'Users created by an admin without a password',
       sentWhen:
-        'When the account is created on the Users page. The link works for 7 days.',
+        'When the account is created on the Users page. Link expires in 7 days.',
       canTurnOff: false,
       sample: {
         template: 'set-password',
@@ -81,8 +81,8 @@ export function emailCatalog(): EmailTemplateInfo[] {
       template: 'confirm-email-change',
       name: 'Confirm new email',
       group: 'Account',
-      sentTo: 'The new address, when someone changes their email in Settings',
-      sentWhen: 'When they ask for the change. The link works for 24 hours.',
+      sentTo: 'The new address when a user updates their email in Settings',
+      sentWhen: 'When an email change is requested. Link expires in 24 hours.',
       canTurnOff: false,
       sample: {
         template: 'confirm-email-change',
@@ -98,9 +98,8 @@ export function emailCatalog(): EmailTemplateInfo[] {
       template: 'email-change-requested',
       name: 'Email change requested',
       group: 'Account',
-      sentTo: 'The old address, when someone changes their email',
-      sentWhen:
-        'At the same time as "Confirm new email", in case someone else asked for it.',
+      sentTo: 'The current address when a user updates their email',
+      sentWhen: 'Sent alongside "Confirm new email" as a security notice.',
       canTurnOff: false,
       sample: {
         template: 'email-change-requested',
@@ -112,9 +111,8 @@ export function emailCatalog(): EmailTemplateInfo[] {
       template: 'course-invite',
       name: 'Course invite',
       group: 'Account',
-      sentTo: 'Emails a teacher invites to a course that have no account yet',
-      sentWhen:
-        "When the teacher invites them from the course's Students page.",
+      sentTo: 'Invited email addresses without an existing account',
+      sentWhen: 'When an instructor invites them from a course roster.',
       canTurnOff: false,
       sample: {
         template: 'course-invite',
@@ -130,9 +128,9 @@ export function emailCatalog(): EmailTemplateInfo[] {
       template: 'due-reminder',
       name: 'Due date reminder',
       group: 'Notifications',
-      sentTo: "Students who haven't finished an assignment",
+      sentTo: 'Students with incomplete assignments',
       sentWhen:
-        'Once, within a day of the due date. Checked every hour by the "Send due date reminders" job.',
+        'Once within 24 hours of the due date (checked hourly by "Send due date reminders").',
       canTurnOff: true,
       sample: {
         template: 'due-reminder',
@@ -151,9 +149,9 @@ export function emailCatalog(): EmailTemplateInfo[] {
       template: 'grade-posted',
       name: 'Grades and feedback',
       group: 'Notifications',
-      sentTo: 'The student who turned in the work',
+      sentTo: 'Students whose submission was graded',
       sentWhen:
-        'When a teacher or TA grades, checks off or leaves feedback on a submission.',
+        'When an instructor or TA grades, checks off, or leaves feedback on a submission.',
       canTurnOff: true,
       sample: {
         template: 'grade-posted',
@@ -175,9 +173,9 @@ export function emailCatalog(): EmailTemplateInfo[] {
       template: 'grading-digest',
       name: 'Grading summary',
       group: 'Notifications',
-      sentTo: 'Teachers and TAs with submissions waiting to be graded',
+      sentTo: 'Instructors and TAs with submissions awaiting review',
       sentWhen:
-        'Each morning at 7 AM, only on days something is waiting ("Send grading summary" job).',
+        'Daily at 7 AM when submissions are awaiting review ("Send grading summary" job).',
       canTurnOff: true,
       sample: {
         template: 'grading-digest',
@@ -224,8 +222,8 @@ export function emailCatalog(): EmailTemplateInfo[] {
       template: 'test-email',
       name: 'Test email',
       group: 'Admin',
-      sentTo: 'Any address an admin types on this page',
-      sentWhen: 'When an admin uses "Send test email" here.',
+      sentTo: 'Any recipient entered by an admin on the Email page',
+      sentWhen: 'When an admin clicks "Send test email".',
       canTurnOff: false,
       sample: {
         template: 'test-email',

@@ -119,15 +119,16 @@ export function EmailLayout({
           <Hr style={{ borderColor: colors.border, margin: '24px 0 16px' }} />
           {settingsLink ? (
             <Text style={styles.footer}>
-              You get this email because of your notification settings.{' '}
+              You&apos;re receiving this email based on your notification
+              preferences.{' '}
               <Link href={settingsLink} style={{ color: colors.accent }}>
-                Change which emails you get
+                Manage notification settings
               </Link>
               .
             </Text>
           ) : (
             <Text style={styles.footer}>
-              You get this email because of your StepLadder account. If you
+              This is an automated account email from StepLadder. If you
               weren&apos;t expecting it, you can ignore it.
             </Text>
           )}

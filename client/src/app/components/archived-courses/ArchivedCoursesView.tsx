@@ -38,7 +38,7 @@ export function ArchivedCoursesView({ courses, loading, error, busyCourseId, onU
           courseLabel="My courses"
           courseTitle=""
           title="Archived courses"
-          meta="Archived courses are hidden from your course lists. Their assignments and submissions are kept."
+          meta="Hidden from active course lists; all course data is preserved."
         />
 
         {courses.length > SEARCH_FROM && (

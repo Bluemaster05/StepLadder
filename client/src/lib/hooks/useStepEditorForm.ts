@@ -279,7 +279,7 @@ export function useStepEditorForm({
         onSaved(saved);
         return saved;
       } catch {
-        setErrorMessage('Something went wrong while saving. Your changes are still here; try again.');
+        setErrorMessage('Failed to save changes. Try again.');
         return null;
       } finally {
         setSavingAs(null);
