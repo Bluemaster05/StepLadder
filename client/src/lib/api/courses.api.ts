@@ -245,3 +245,19 @@ export async function deleteCourse(id: number): Promise<ApiResponse<void>> {
     error: null,
   };
 }
+
+export interface GradesFile {
+  file: Blob;
+  fileName: string;
+}
+
+/** Everyone taking a course and their grades, as a CSV file. */
+export async function exportCourseGrades(courseId: number): Promise<ApiResponse<GradesFile>> {
+  const { data, error, response } = await client.GET('/api/courses/{id}/grades/export', {
+    params: { path: { id: courseId } },
+    parseAs: 'blob',
+  });
+  if (error || !data) return apiFailure(error, 'Could not export grades');
+  const fileName = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1];
+  return { success: true, data: { file: data, fileName: fileName ?? 'grades.csv' }, error: null };
+}

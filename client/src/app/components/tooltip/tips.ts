@@ -19,6 +19,7 @@ export const TIPS = {
   averageScore:
     "Across all enrolled students, using each step's kept attempt and any teacher overrides. Students who haven't started count as 0.",
   needsGrading: 'Latest attempts without a grade, including runs currently being autograded and failed runs.',
+  exportGrades: 'Downloads a CSV of published assignments and steps only.',
   activeAssignments: 'All published assignments, including those past their due date.',
 
   // Storage
