@@ -6,6 +6,7 @@ import {
   IsPositiveId,
   toStrictNumber,
 } from '../../common/validation/validationDecorators';
+import { DueDateOverrideDto } from '../../student-overrides/dto/student-override.dto';
 import { GradedByUserSummaryDto } from '../../submissions/dto/submission-response.dto';
 import { StudentSummaryDto } from './assignment-student-breakdown.dto';
 
@@ -47,6 +48,21 @@ export class AssignmentProgressDto {
     nullable: true,
   })
   gradeOverride?: GradeOverrideDto | null;
+
+  @ApiPropertyOptional({
+    description: "The assignment's class due date, or null if none is set",
+    type: String,
+    nullable: true,
+  })
+  dueDate?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Set when the teacher granted this student a custom due date on the assignment',
+    type: DueDateOverrideDto,
+    nullable: true,
+  })
+  dueDateOverride?: DueDateOverrideDto | null;
 
   @ApiProperty() totalPoints!: number;
 }

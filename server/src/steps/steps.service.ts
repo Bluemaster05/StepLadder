@@ -23,6 +23,7 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import { StepsGradingStorageService } from './steps-grading-storage.service';
 import { AssignmentsService } from '../assignments/assignments.service';
+import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { gradedBySummary } from '../submissions/dto/submission-response.dto';
@@ -65,6 +66,11 @@ import {
   assignmentOverrideDto,
   stepOverrideDto,
 } from '../grade-overrides/dto/grade-override.dto';
+import { AssignmentDueDateOverride } from '../student-overrides/entities/assignment-due-date-override.entity';
+import {
+  attemptOverrideDto,
+  dueDateOverrideDto,
+} from '../student-overrides/dto/student-override.dto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import {
@@ -178,6 +184,7 @@ export class StepsService {
       createStepDto.assignment_id,
       user,
     );
+    assertCourseNotArchived(assignment.course);
 
     let gradingType: GradingType;
     if (createStepDto.grading_type_id) {
@@ -395,6 +402,8 @@ export class StepsService {
     file?: Express.Multer.File,
   ) {
     const step = await this.findOne(id, user);
+    await this.em.populate(step, ['assignment.course']);
+    assertCourseNotArchived(step.assignment?.course);
 
     const willBeDraft =
       updateStepDto.is_draft !== undefined
@@ -434,6 +443,7 @@ export class StepsService {
         updateStepDto.assignment_id,
         user,
       );
+      assertCourseNotArchived(assignment.course);
       wrap(step).assign({ assignment });
     }
 
@@ -556,14 +566,22 @@ export class StepsService {
           'submissions',
           'submissions.gradedBy',
           'gradeOverriddenBy',
+          'extraAttemptsBy',
         ],
       },
     );
-    const assignmentOverride = await this.em.findOne(
-      AssignmentGradeOverride,
-      { assignment: assignmentId, user: user.id },
-      { populate: ['overriddenBy'] },
-    );
+    const [assignmentOverride, dueDateOverride] = await Promise.all([
+      this.em.findOne(
+        AssignmentGradeOverride,
+        { assignment: assignmentId, user: user.id },
+        { populate: ['overriddenBy'] },
+      ),
+      this.em.findOne(
+        AssignmentDueDateOverride,
+        { assignment: assignmentId, user: user.id },
+        { populate: ['overriddenBy'] },
+      ),
+    ]);
     const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
 
     const progressEntries: StepProgressEntryDto[] = [];
@@ -670,6 +688,7 @@ export class StepsService {
         gradingStatus: attempts.at(-1)?.gradingStatus ?? null,
         grade,
         gradeOverride: stepOverrideDto(solution, original),
+        attemptOverride: attemptOverrideDto(step, solution),
         attempts,
       });
     }
@@ -698,6 +717,7 @@ export class StepsService {
         assignmentOverride,
         progressEntries.reduce((sum, entry) => sum + (entry.grade ?? 0), 0),
       ),
+      dueDateOverride: dueDateOverrideDto(assignment, dueDateOverride),
       steps: progressEntries,
     };
   }
@@ -753,6 +773,7 @@ export class StepsService {
       'gradingType',
       'submissionType',
     ]);
+    assertCourseNotArchived(step.assignment?.course);
 
     const isNoSubmission =
       step.submissionType?.type === SubmissionTypeEnum.None ||
@@ -838,6 +859,8 @@ export class StepsService {
 
   async remove(id: number, user: JwtPayload) {
     const step = await this.findOne(id, user);
+    await this.em.populate(step, ['assignment.course']);
+    assertCourseNotArchived(step.assignment?.course);
     const assignmentId = step.assignment.id;
     // The rows go with the step (on delete cascade); their files are removed after
     const files = await this.em.find(AssignmentAttachment, {

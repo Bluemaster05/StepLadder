@@ -63,6 +63,13 @@ function postgresErrorCode(err: unknown): string | undefined {
   return undefined;
 }
 
+function isPostgresDataError(err: unknown): boolean {
+  return (
+    !(err instanceof HttpException) &&
+    postgresErrorCode(err)?.startsWith('22') === true
+  );
+}
+
 function messageForSqlstate22(code: string): string {
   if (code === '22021') return 'Input contains an unsupported character.';
   if (code === '22003') return 'Number is out of range.';
@@ -91,8 +98,43 @@ function rewriteHttpExceptionBody(status: number, body: unknown): object {
   return { statusCode: status, message: body };
 }
 
+/** A clearer reply for a body the JSON or form parser refused; null for any other error. */
+function bodyParserResponse(err: unknown): ErrorResponse | null {
+  if (!isHttpError(err)) return null;
+  if (err.type === 'entity.parse.failed') {
+    return {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        statusCode: HttpStatus.BAD_REQUEST,
+        error: 'Bad Request',
+        message: 'Invalid JSON in request body.',
+      },
+    };
+  }
+  if (err.type === 'entity.too.large') {
+    const limitText =
+      typeof err.limit === 'number' && err.limit > 0
+        ? ` (maximum is ${formatByteLimit(err.limit)})`
+        : '';
+    return {
+      status: HttpStatus.PAYLOAD_TOO_LARGE,
+      body: {
+        statusCode: HttpStatus.PAYLOAD_TOO_LARGE,
+        error: 'Payload Too Large',
+        message: `Request body is too large${limitText}.`,
+      },
+    };
+  }
+  return null;
+}
+
 /** The same status and body Nest's default filter sends, with clearer client errors. */
 export function toErrorResponse(exception: unknown): ErrorResponse {
+  // Nest wraps the parser's error in an HttpException and keeps the original as its cause
+  const parserResponse = bodyParserResponse(
+    exception instanceof HttpException ? exception.cause : exception,
+  );
+  if (parserResponse) return parserResponse;
   if (exception instanceof HttpException) {
     const res = exception.getResponse();
     const status = exception.getStatus();
@@ -102,30 +144,6 @@ export function toErrorResponse(exception: unknown): ErrorResponse {
     };
   }
   if (isHttpError(exception)) {
-    if (exception.type === 'entity.parse.failed') {
-      return {
-        status: HttpStatus.BAD_REQUEST,
-        body: {
-          statusCode: HttpStatus.BAD_REQUEST,
-          error: 'Bad Request',
-          message: 'Invalid JSON in request body.',
-        },
-      };
-    }
-    if (exception.type === 'entity.too.large') {
-      const limitText =
-        typeof exception.limit === 'number' && exception.limit > 0
-          ? ` (maximum is ${formatByteLimit(exception.limit)})`
-          : '';
-      return {
-        status: HttpStatus.PAYLOAD_TOO_LARGE,
-        body: {
-          statusCode: HttpStatus.PAYLOAD_TOO_LARGE,
-          error: 'Payload Too Large',
-          message: `Request body is too large${limitText}.`,
-        },
-      };
-    }
     return {
       status: exception.statusCode,
       body: { statusCode: exception.statusCode, message: exception.message },
@@ -177,6 +195,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (status >= 500) {
       const stack = exception instanceof Error ? exception.stack : undefined;
       this.logger.error(`${name}: ${message}`, stack ?? message);
+    } else if (isPostgresDataError(exception)) {
+      // Validation should have caught it, or a query of ours is wrong
+      this.logger.warn(`${name}: ${message}`);
     }
 
     const { httpAdapter } = this.httpAdapterHost;

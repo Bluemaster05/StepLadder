@@ -370,6 +370,26 @@ describe('SubmissionsService', () => {
       },
     );
 
+    it('allows submitting within granted extra attempts and blocks once exhausted', async () => {
+      stepsFindOne.mockResolvedValue(
+        makeStep({ max_attempts: 2, submissionType: textType }),
+      );
+      findSolution.mockResolvedValue(
+        makeSolution({ attempts: 2, extraAttempts: 1 }),
+      );
+
+      await service.create({ step_id: 3, content: 'attempt 3' }, student);
+
+      findSolution.mockResolvedValue(
+        makeSolution({ attempts: 3, extraAttempts: 1 }),
+      );
+      await expect(
+        service.create({ step_id: 3, content: 'attempt 4' }, student),
+      ).rejects.toThrow(
+        new ConflictException("You've used all 3 attempts for this step."),
+      );
+    });
+
     it('refuses while an earlier submission is still being graded', async () => {
       findSolution.mockResolvedValue(makeSolution({ attempts: 1 }));
       em.findOne.mockResolvedValue(new Submission());
@@ -994,6 +1014,54 @@ describe('SubmissionsService', () => {
       em.flush.mockRejectedValue(new Error('fk violation'));
 
       await expect(service.remove(5, admin)).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('archived course read-only', () => {
+    const archivedAt = new Date('2026-12-01T00:00:00.000Z');
+
+    it('rejects creating a submission in an archived course', async () => {
+      const archivedAssignment = Object.assign(
+        makeAssignment(StepProgressionModeEnum.FREE),
+        { course: { id: 1, archivedAt } },
+      );
+      assignmentsFindOne.mockResolvedValue(archivedAssignment);
+
+      await expect(
+        service.create({ step_id: 3, content: 'answer' }, student),
+      ).rejects.toThrow(ConflictException);
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('rejects grading, checkoff, deleting, and regrading in an archived course', async () => {
+      const archivedStep = makeStep({
+        assignment: Object.assign(
+          makeAssignment(StepProgressionModeEnum.FREE),
+          {
+            course: { id: 1, archivedAt },
+          },
+        ),
+      });
+      const submission = Object.assign(new Submission(), {
+        id: 5,
+        status: GradingStatusEnum.GRADED,
+        solution: makeSolution({ step: archivedStep }),
+      });
+      vi.spyOn(service, 'findOne').mockResolvedValue(submission);
+
+      await expect(service.update(5, { grade: 8 }, admin)).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(
+        service.checkoff(5, { approve: true }, admin),
+      ).rejects.toThrow(ConflictException);
+      await expect(service.remove(5, admin)).rejects.toThrow(ConflictException);
+      await expect(service.regrade(5, admin)).rejects.toThrow(
+        ConflictException,
+      );
+      const bulk = await service.requeueSubmissions([submission], admin);
+      expect(bulk.requeued).toBe(0);
+      expect(bulk.skipped[0].reason).toMatch(/archived/i);
     });
   });
 });

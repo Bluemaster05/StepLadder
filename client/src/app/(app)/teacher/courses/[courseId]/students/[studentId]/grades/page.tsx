@@ -23,7 +23,11 @@ export default function TeacherStudentGradesPage() {
     onToggleStep,
     onOverrideStepGrade,
     onOverrideAssignmentGrade,
+    onOverrideStepAttempts,
+    onOverrideAssignmentDueDate,
   } = useStudentGrades(courseId, studentId);
+
+  const archived = Boolean(course?.archivedAt);
 
   return (
     <StudentGradesView
@@ -31,6 +35,7 @@ export default function TeacherStudentGradesPage() {
       courseId={courseId}
       courseTitle={course?.title ?? ''}
       courseLabel={courseGradesLabel(course)}
+      archived={archived}
       studentId={studentId}
       studentName={studentName}
       studentEmail={studentEmail}
@@ -42,8 +47,10 @@ export default function TeacherStudentGradesPage() {
       expandedStepIds={expandedStepIds}
       onToggleAssignment={onToggleAssignment}
       onToggleStep={onToggleStep}
-      onOverrideStepGrade={onOverrideStepGrade}
-      onOverrideAssignmentGrade={onOverrideAssignmentGrade}
+      onOverrideStepGrade={archived ? undefined : onOverrideStepGrade}
+      onOverrideAssignmentGrade={archived ? undefined : onOverrideAssignmentGrade}
+      onOverrideStepAttempts={archived ? undefined : onOverrideStepAttempts}
+      onOverrideAssignmentDueDate={archived ? undefined : onOverrideAssignmentDueDate}
     />
   );
 }

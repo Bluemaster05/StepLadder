@@ -22,6 +22,7 @@ export function StudentGradesView({
   courseId,
   courseTitle = '',
   courseLabel = '',
+  archived = false,
   studentId,
   studentName,
   studentEmail,
@@ -35,6 +36,8 @@ export function StudentGradesView({
   onToggleStep,
   onOverrideStepGrade,
   onOverrideAssignmentGrade,
+  onOverrideStepAttempts,
+  onOverrideAssignmentDueDate,
 }: StudentGradesViewProps) {
   const studentItem: StudentOverviewItem = useMemo(
     () => ({
@@ -48,6 +51,7 @@ export function StudentGradesView({
       isStarted: false,
       pointsEarned: 0,
       gradeOverride: null,
+      dueDateOverride: null,
       totalPoints: 0,
     }),
     [studentId, studentName, studentEmail]
@@ -71,7 +75,16 @@ export function StudentGradesView({
               ? undefined
               : [studentEmail, courseLabel].filter(Boolean).join(' · ') || undefined
           }
+          actions={archived ? <span className={assignmentStyles.heroBadge}>Archived</span> : undefined}
         />
+
+        {archived && (
+          <p className={assignmentStyles.archivedNotice} role="status">
+            {rolePrefix === 'teacher'
+              ? 'This course is archived and read-only. Grade overrides are disabled.'
+              : 'This course is archived and read-only.'}
+          </p>
+        )}
 
         <div className={`${assignmentStyles.sectionHead} ${styles.sectionHead}`}>
           <span className={panelStyles.statLabel}>
@@ -107,6 +120,13 @@ export function StudentGradesView({
                 }
                 onOverrideAssignmentGrade={
                   onOverrideAssignmentGrade && ((grade) => onOverrideAssignmentGrade(assignment.id, grade))
+                }
+                onOverrideStepAttempts={
+                  onOverrideStepAttempts &&
+                  ((stepId, extraAttempts) => onOverrideStepAttempts(assignment.id, stepId, extraAttempts))
+                }
+                onOverrideAssignmentDueDate={
+                  onOverrideAssignmentDueDate && ((dueDate) => onOverrideAssignmentDueDate(assignment.id, dueDate))
                 }
                 rolePrefix={rolePrefix}
                 courseId={courseId}

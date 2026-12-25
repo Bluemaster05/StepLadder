@@ -112,8 +112,8 @@ describe('Input validation (e2e)', () => {
     await enroll(em, course, studentUser);
     const assignment = await seedAssignment(em, course);
     const step = await seedStep(em, assignment, {
-      gradingType: types.grading[GradingTypeEnum.MANUAL],
-      submissionType: types.submission[SubmissionTypeEnum.Text],
+      gradingType: types.grading[GradingTypeEnum.CHECKOFF],
+      submissionType: types.submission[SubmissionTypeEnum.PlainText],
     });
     const solution = await seedSolution(em, studentUser, step);
     submissionId = (await seedSubmission(em, solution)).id;
@@ -239,7 +239,7 @@ describe('Input validation (e2e)', () => {
       await send(
         'post',
         `/api/labs/${labId}/save-config`,
-        { mode: 'new' },
+        { mode: 'new', name: 'From the lab' },
         201,
       );
     });
@@ -337,7 +337,10 @@ describe('Input validation (e2e)', () => {
       await anonymous(ctx.app)
         .post('/api/auth/login')
         .send({ email: `a\u0000@test.local`, password: 'password123' })
-        .expect((res) => expect([400, 401]).toContain(res.status));
+        .expect((res) => {
+          if (![400, 401].includes(res.status))
+            throw new Error(`Got ${res.status}`);
+        });
     });
   });
 
@@ -364,7 +367,7 @@ describe('Input validation (e2e)', () => {
       for (const url of [
         '/api/users/search',
         `/api/grader-configs/${configId}/usage`,
-        '/api/admin/user-feedback',
+        '/api/admin/jobs/purge-logs/runs',
       ]) {
         await rejectsQuery(url, { page: HUGE }, 'Page must be');
       }
