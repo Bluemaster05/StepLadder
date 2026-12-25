@@ -1,4 +1,4 @@
-import { DAY_MS, formatTime, startOfDay } from "@/app/components/dashboard/types";
+import { daysUntil, formatTime } from "@/app/components/dashboard/types";
 
 export type AssignmentListRole = "teacher" | "ta";
 export type AssignmentStatusFilter = "all" | "upcoming" | "past" | "draft";
@@ -27,11 +27,6 @@ export interface AssignmentListCourse {
 
 export function assignmentHref(item: Pick<AssignmentListItem, "role" | "courseId" | "id">): string {
   return `/${item.role}/courses/${item.courseId}/assignments/${item.id}`;
-}
-
-/** Whole days from today to the due date: 0 today, negative when past. */
-function daysUntil(dueDate: string, today: Date): number {
-  return Math.round((startOfDay(new Date(dueDate)) - startOfDay(today)) / DAY_MS);
 }
 
 export function isPastDue(item: AssignmentListItem, today: Date): boolean {

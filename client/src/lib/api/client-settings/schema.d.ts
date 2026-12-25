@@ -281,6 +281,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/platform-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Course, assignment and enrollment counts across the platform */
+        get: operations["CoursesController_platformTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses/{id}/student-candidates": {
         parameters: {
             query?: never;
@@ -1637,6 +1654,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change the current user's password. Signs out every session but this one. */
+        post: operations["AuthController_changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/email-change": {
         parameters: {
             query?: never;
@@ -2898,7 +2932,21 @@ export interface components {
              */
             password: string;
         };
+        /** @enum {string} */
+        MailProvider: "SMTP" | "MICROSOFT_GRAPH";
         MailSettingsDto: {
+            provider: components["schemas"]["MailProvider"];
+            /**
+             * @description Microsoft Graph: the Entra tenant, as an id or a domain
+             * @example example.edu
+             */
+            graphTenantId: string;
+            /** @description Microsoft Graph: the app registration's client id */
+            graphClientId: string;
+            /** @description Whether a client secret is saved. It is never sent back */
+            graphClientSecretSet: boolean;
+            /** @description A client secret is saved but can't be read, because JWT_SECRET changed since */
+            graphClientSecretUnreadable: boolean;
             /**
              * @description The SMTP server. Empty: emails are only written to the log
              * @example smtp.resend.com
@@ -2938,6 +2986,13 @@ export interface components {
             updatedAt: string;
         };
         UpdateMailSettingsDto: {
+            provider: components["schemas"]["MailProvider"];
+            /** @description Needed for Microsoft Graph */
+            graphTenantId: string;
+            /** @description Needed for Microsoft Graph */
+            graphClientId: string;
+            /** @description Left out keeps the saved secret; empty removes it */
+            graphClientSecret?: string;
             /** @description Empty to stop sending email */
             host: string;
             /** @example 587 */
@@ -3060,6 +3115,18 @@ export interface components {
         };
         ArchivedCourseCountDto: {
             count: number;
+        };
+        PlatformCourseTotalsDto: {
+            /** @description Courses that are not archived */
+            activeCourses: number;
+            archivedCourses: number;
+            /** @description Assignments students can see */
+            visibleAssignments: number;
+            /** @description Assignments hidden from students */
+            hiddenAssignments: number;
+            /** @description A student in two courses counts as two enrollments */
+            studentEnrollments: number;
+            teachingAssistantEnrollments: number;
         };
         StudentCandidateDto: {
             id: number;
@@ -4806,7 +4873,7 @@ export interface components {
             feedback_html?: string;
         };
         /** @enum {string} */
-        NotificationType: "DUE_REMINDER" | "GRADE_POSTED" | "GRADING_DIGEST" | "JOB_FAILED";
+        NotificationType: "DUE_REMINDER" | "GRADE_POSTED" | "ASSIGNMENT_GRADED" | "GRADING_DIGEST" | "JOB_FAILED";
         NotificationPreferenceDto: {
             type: components["schemas"]["NotificationType"];
             /** @example Due date reminders */
@@ -5384,6 +5451,18 @@ export interface components {
             /**
              * @description The new password (6 to 128 characters)
              * @example password123
+             */
+            password: string;
+        };
+        ChangePasswordDto: {
+            /**
+             * @description The user's current password, so a borrowed session can't take the account
+             * @example password123
+             */
+            currentPassword: string;
+            /**
+             * @description The new password (6 to 128 characters)
+             * @example password456
              */
             password: string;
         };
@@ -7544,6 +7623,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArchivedCourseCountDto"];
+                };
+            };
+        };
+    };
+    CoursesController_platformTotals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformCourseTotalsDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can see platform totals. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };
@@ -11590,6 +11697,47 @@ export interface operations {
             };
             /** @description Bad Request. The link is invalid, used or expired. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description Bad Request. The current password is wrong, or the new one is not 6 to 128 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

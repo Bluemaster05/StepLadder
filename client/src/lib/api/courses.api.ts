@@ -12,6 +12,7 @@ type UpdateCourseMemberDto = components['schemas']['UpdateCourseMemberDto'];
 type CourseInviteResponseDto = components['schemas']['CourseInviteResponseDto'];
 type CourseInviteResultDto = components['schemas']['CourseInviteResultDto'];
 type StudentCandidatesDto = components['schemas']['StudentCandidatesDto'];
+type PlatformCourseTotalsDto = components['schemas']['PlatformCourseTotalsDto'];
 
 type CourseListResponse = CourseResponseDto[];
 type MembershipListResponse = MembershipResponseDto[];
@@ -26,6 +27,7 @@ export type {
   CourseInviteResponseDto,
   CourseInviteResultDto,
   StudentCandidatesDto,
+  PlatformCourseTotalsDto,
   CourseListResponse,
   MembershipListResponse,
 };
@@ -47,6 +49,13 @@ export async function getArchivedCourseCount(): Promise<ApiResponse<number>> {
   const { data, error } = await client.GET('/api/courses/archived/count');
   if (error || !data) return apiFailure(error, 'Could not load archived course count');
   return { success: true, data: data.count, error: null };
+}
+
+/** Course, assignment and enrollment counts across the platform. Platform admins only. */
+export async function getPlatformCourseTotals(): Promise<ApiResponse<PlatformCourseTotalsDto>> {
+  const { data, error } = await client.GET('/api/courses/platform-totals');
+  if (error || !data) return apiFailure(error, 'Could not load course totals');
+  return { success: true, data, error: null };
 }
 
 /** The first students matching `search` (2+ characters) who aren't in the course yet. */

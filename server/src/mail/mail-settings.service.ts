@@ -9,8 +9,9 @@ import {
   getAppUrl,
   isTimeZone,
   serverTimeZone,
-  type SmtpSettings,
+  type MailTransportSettings,
 } from './mailConfig';
+import { MailProvider } from './mailProvider.enum';
 import { decryptMailSecret, encryptMailSecret } from './mailSecret';
 import { renderEmail } from './templates';
 import { emailCatalog } from './templates/catalog';
@@ -40,9 +41,20 @@ export class MailSettingsService {
   }
 
   /** What EmailWorker sends with. Reads its own copy, so a save shows up on the next email. */
-  async resolve(): Promise<SmtpSettings> {
+  async resolve(): Promise<MailTransportSettings> {
     const settings = await this.row(this.em.fork());
+    const provider: MailProvider = settings.provider;
     return {
+      graph:
+        provider === MailProvider.MICROSOFT_GRAPH
+          ? {
+              tenantId: settings.graphTenantId ?? '',
+              clientId: settings.graphClientId ?? '',
+              clientSecret: settings.graphClientSecretEncrypted
+                ? decryptMailSecret(settings.graphClientSecretEncrypted)
+                : null,
+            }
+          : null,
       host: settings.host,
       port: settings.port,
       secure: settings.secure,
@@ -75,6 +87,30 @@ export class MailSettingsService {
 
     const em = this.em.fork();
     const settings = await this.row(em);
+    const graphTenantId = dto.graphTenantId.trim();
+    const graphClientId = dto.graphClientId.trim();
+    if (
+      dto.provider === MailProvider.MICROSOFT_GRAPH &&
+      !(
+        graphTenantId &&
+        graphClientId &&
+        (dto.graphClientSecret === undefined
+          ? settings.graphClientSecretEncrypted
+          : dto.graphClientSecret)
+      )
+    ) {
+      throw new BadRequestException(
+        'Enter the tenant ID, client ID, and client secret to send with Microsoft Graph.',
+      );
+    }
+    settings.provider = dto.provider;
+    settings.graphTenantId = graphTenantId || null;
+    settings.graphClientId = graphClientId || null;
+    if (dto.graphClientSecret !== undefined) {
+      settings.graphClientSecretEncrypted = dto.graphClientSecret
+        ? encryptMailSecret(dto.graphClientSecret)
+        : null;
+    }
     settings.host = dto.host.trim() || null;
     settings.port = dto.port;
     settings.secure = dto.secure;
@@ -155,7 +191,14 @@ export class MailSettingsService {
 
   private toDto(settings: MailSettings): MailSettingsDto {
     const stored = settings.passwordEncrypted;
+    const secret = settings.graphClientSecretEncrypted;
     return {
+      provider: settings.provider,
+      graphTenantId: settings.graphTenantId ?? '',
+      graphClientId: settings.graphClientId ?? '',
+      graphClientSecretSet: !!secret,
+      graphClientSecretUnreadable:
+        !!secret && decryptMailSecret(secret) === null,
       host: settings.host ?? '',
       port: settings.port,
       secure: settings.secure,

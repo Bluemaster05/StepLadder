@@ -50,6 +50,19 @@ export interface EmailTemplateData {
     link: string;
     settingsLink: string;
   };
+  /** Notification: every step of an assignment has a grade. Sent once per assignment */
+  'assignment-graded': {
+    firstName: string;
+    assignmentTitle: string;
+    courseTitle: string;
+    /** The assignment's grade: the teacher's override, else the steps' total */
+    grade: number;
+    points: number;
+    /** In the assignment's order */
+    steps: { title: string; grade: number | null; points: number }[];
+    link: string;
+    settingsLink: string;
+  };
   /** Notification: daily list of submissions waiting on a teacher or TA */
   'grading-digest': {
     firstName: string;
