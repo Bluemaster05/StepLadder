@@ -1,3 +1,4 @@
+import { onAlias, visibleToStudents } from './assignment-opening.rule';
 import {
   ConflictException,
   ForbiddenException,
@@ -149,7 +150,7 @@ describe('AssignmentsService', () => {
           {
             $or: [
               { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-              { 'a.visableToStudents': true },
+              onAlias('a', visibleToStudents(expect.any(Date) as Date)),
             ],
           },
         ],

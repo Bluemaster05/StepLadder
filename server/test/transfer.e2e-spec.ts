@@ -162,6 +162,8 @@ describe('Moving courses and labs between servers (e2e)', () => {
       title: 'Loops',
       course_id: courseId,
       due_date: '2027-01-15T12:00:00.000Z',
+      open_date: '2027-01-08T12:00:00.000Z',
+      beforeOpen: 'HIDE_STEPS',
       visableToStudents: true,
       isClosed: true,
       allowLateSubmissions: true,
@@ -372,6 +374,10 @@ describe('Moving courses and labs between servers (e2e)', () => {
       { populate: ['graderConfig', 'assignment.course'] },
     );
     expect(step.assignment.course.teacher.id).toBe(user.id);
+    expect(step.assignment.open_date).toEqual(
+      new Date('2027-01-08T12:00:00.000Z'),
+    );
+    expect(step.assignment.beforeOpen).toBe('HIDE_STEPS');
     expect(step.assignment.isClosed).toBe(true);
     expect(step.assignment.allowLateSubmissions).toBe(true);
     expect(step.graderConfig?.owner?.id).toBe(user.id);

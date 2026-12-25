@@ -9,6 +9,7 @@ import { Role } from '../users/enums/role.enum';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { Submission } from '../submissions/entities/submission.entity';
+import { openToStudents } from '../assignments/assignment-opening.rule';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { AssignmentGradeOverride } from '../grade-overrides/entities/assignment-grade-override.entity';
 import { Step } from '../steps/entities/step.entity';
@@ -219,7 +220,7 @@ export class NotificationsService {
         Assignment,
         {
           id: assignmentId,
-          visableToStudents: true,
+          ...openToStudents(),
           course: { archivedAt: null },
         },
         { populate: ['course'] },

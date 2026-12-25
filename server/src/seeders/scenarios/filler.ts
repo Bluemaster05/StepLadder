@@ -141,7 +141,7 @@ async function simulateStudent(
   let day = baseDaysAgo + rng.between(10, 30);
   const byAssignment = new Map<Assignment, Step[]>();
   for (const step of b.stepsOf(course)) {
-    if (!step.assignment.visableToStudents) continue;
+    if (!step.assignment.visableToStudents || !step.assignment.isOpen) continue;
     const steps = byAssignment.get(step.assignment) ?? [];
     steps.push(step);
     byAssignment.set(step.assignment, steps);

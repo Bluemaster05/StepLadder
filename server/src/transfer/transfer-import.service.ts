@@ -8,6 +8,7 @@ import {
   attachmentExtension,
 } from '../assignments/attachments/attachment-file.pipe';
 import { cleanFileName } from '../assignments/attachments/assignment-attachments.service';
+import { BeforeOpenEnum } from '../assignments/enums/beforeOpen.enum';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import {
   AssignmentAttachment,
@@ -290,6 +291,8 @@ export class TransferImportService {
       const assignment = em.create(Assignment, {
         title: item.title,
         due_date: item.dueDate ? new Date(item.dueDate) : undefined,
+        open_date: item.openDate ? new Date(item.openDate) : null,
+        beforeOpen: item.beforeOpen ?? BeforeOpenEnum.HIDE_ASSIGNMENT,
         visableToStudents: item.visibleToStudents,
         isClosed: item.isClosed ?? false,
         allowLateSubmissions: item.allowLateSubmissions ?? false,

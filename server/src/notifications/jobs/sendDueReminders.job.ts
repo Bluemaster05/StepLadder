@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/core';
 import { JobDefinition } from '../../jobs/jobDefinition';
+import { openToStudents } from '../../assignments/assignment-opening.rule';
 import { Assignment } from '../../assignments/entities/assignment.entity';
 import { AssignmentDueDateOverride } from '../../student-overrides/entities/assignment-due-date-override.entity';
 import { CourseMembership } from '../../courses/entities/course-membership.entity';
@@ -21,7 +22,8 @@ export const DUE_REMINDER_WINDOW_MS = 24 * HOUR_MS;
 /**
  * Emails each student who hasn't finished an assignment due within the next day (respecting
  * any per-student due-date extension). Each student gets one reminder per due date, however
- * often the job runs; moving the due date sends a new one.
+ * often the job runs; moving the due date sends a new one. An assignment that hasn't opened
+ * yet waits until it does.
  */
 @Injectable()
 export class SendDueRemindersJob implements JobDefinition {
@@ -42,7 +44,7 @@ export class SendDueRemindersJob implements JobDefinition {
       em.find(
         Assignment,
         {
-          visableToStudents: true,
+          ...openToStudents(now),
           isClosed: false,
           due_date: {
             $gt: now,
@@ -60,7 +62,7 @@ export class SendDueRemindersJob implements JobDefinition {
             $lte: windowEnd,
           },
           assignment: {
-            visableToStudents: true,
+            ...openToStudents(now),
             isClosed: false,
             course: { archivedAt: null },
           },

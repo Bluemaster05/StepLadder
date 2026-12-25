@@ -8,8 +8,10 @@ import {
 } from '@/lib/api/assignments.api';
 import {
   MAX_ASSIGNMENT_TITLE_LENGTH,
+  toDatetimeLocal,
   toDatetimeLocalString,
   type AssignmentFormState,
+  type BeforeOpen,
 } from '@/app/components/course/types';
 import { loadErrorMessage, required } from '@/lib/api/required';
 
@@ -34,6 +36,8 @@ export function useAssignmentForm({
 
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [openDate, setOpenDate] = useState('');
+  const [beforeOpen, setBeforeOpen] = useState<BeforeOpen>('HIDE_ASSIGNMENT');
   const [visableToStudents, setVisableToStudents] = useState(false);
   const [isClosed, setIsClosed] = useState(false);
   const [allowLateSubmissions, setAllowLateSubmissions] = useState(false);
@@ -59,6 +63,8 @@ export function useAssignmentForm({
         if (!saved) return;
         setTitle(saved.title || '');
         setDueDate(toDatetimeLocalString(saved.due_date));
+        setOpenDate(saved.open_date ? toDatetimeLocal(new Date(saved.open_date)) : '');
+        setBeforeOpen(saved.beforeOpen ?? 'HIDE_ASSIGNMENT');
         setVisableToStudents(saved.visableToStudents ?? false);
         setIsClosed(saved.isClosed ?? false);
         setAllowLateSubmissions(saved.allowLateSubmissions ?? false);
@@ -112,12 +118,15 @@ export function useAssignmentForm({
         dateToSubmit = `${dateToSubmit}T23:59`;
       }
       const formattedDueDate = dateToSubmit ? new Date(dateToSubmit).toISOString() : null;
+      const formattedOpenDate = openDate ? new Date(openDate).toISOString() : null;
 
       if (isEditMode && assignmentId) {
         const updateRes = await updateAssignment(assignmentId, {
           title: trimmedTitle,
           course_id: courseId,
           due_date: formattedDueDate,
+          open_date: formattedOpenDate,
+          beforeOpen,
           visableToStudents,
           isClosed,
           allowLateSubmissions,
@@ -134,6 +143,8 @@ export function useAssignmentForm({
           title: trimmedTitle,
           course_id: courseId,
           due_date: formattedDueDate,
+          open_date: formattedOpenDate,
+          beforeOpen,
           visableToStudents,
           allowLateSubmissions,
           step_progression_mode: isSequential ? 'SEQUENTIAL' : 'FREE',
@@ -163,6 +174,10 @@ export function useAssignmentForm({
     setTitle,
     dueDate,
     setDueDate,
+    openDate,
+    setOpenDate,
+    beforeOpen,
+    setBeforeOpen,
     visableToStudents,
     setVisableToStudents,
     isClosed,

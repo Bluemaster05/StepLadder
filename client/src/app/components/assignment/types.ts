@@ -265,7 +265,12 @@ export interface StepStatusDisplay {
 
 /** Whether students can no longer hand in work. The server decides, so its clock is the one that counts. */
 export function isAssignmentClosed(assignment: AssignmentResponseDto | null): boolean {
-  return assignment?.acceptsSubmissions === false;
+  return assignment?.acceptsSubmissions === false && opensAt(assignment) === null;
+}
+
+/** When the assignment opens to students, or null once it has. Drafts can have one too. */
+export function opensAt(assignment: AssignmentResponseDto | null): string | null {
+  return assignment?.isOpen === false ? (assignment.open_date ?? null) : null;
 }
 
 /** The line under the due date about handing work in late, or null when there is nothing to say. */

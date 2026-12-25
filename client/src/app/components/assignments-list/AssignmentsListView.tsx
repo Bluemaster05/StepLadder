@@ -13,6 +13,7 @@ import {
   isDueWithinWeek,
   isPastDue,
   matchesStatus,
+  opensLabel,
   sortAssignments,
   type AssignmentListCourse,
   type AssignmentListItem,
@@ -196,7 +197,7 @@ export function AssignmentsListView({
                   <AppLink href={assignmentHref(item)} className={styles.rowMain}>
                     <span className={styles.rowTitle}>{item.title}</span>
                     <span className={styles.rowMeta}>
-                      {item.courseTitle} ·{" "}
+                      {[item.courseTitle, opensLabel(item)].filter(Boolean).join(" · ")} ·{" "}
                       <span className={pastDue ? styles.pastDue : undefined}>{dueLabel(item, today)}</span>
                     </span>
                   </AppLink>
@@ -208,7 +209,9 @@ export function AssignmentsListView({
                     )}
                     <StepStatusPill
                       status={
-                        item.published && item.isClosed
+                        item.published && item.opensAt
+                          ? { label: "Scheduled", variant: "plain" }
+                          : item.published && item.isClosed
                           ? { label: "Closed", variant: "plain" }
                           : item.published
                           ? { label: "Published", variant: "done" }

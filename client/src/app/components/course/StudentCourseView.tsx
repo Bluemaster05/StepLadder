@@ -61,9 +61,9 @@ export function StudentCourseView({
 
   // The same pick as the dashboard: work that is still on time comes before overdue work
   const workable = remaining.filter((assignment) => !assignment.isClosed);
-  const open = workable.filter((assignment) => !assignment.isUpcoming);
+  const open = workable.filter((assignment) => assignment.opensAt === null);
   const nextAssignment =
-    open.find((assignment) => !isOverdue(assignment)) ?? open[0] ?? workable[0] ?? null;
+    open.find((assignment) => !isOverdue(assignment)) ?? open[0] ?? null;
   const nextDue = nextAssignment ? formatDueCell(nextAssignment.dueDate, todayStart) : null;
 
   const eyebrow = [course.sequence, course.term].filter(Boolean).join(' · ');

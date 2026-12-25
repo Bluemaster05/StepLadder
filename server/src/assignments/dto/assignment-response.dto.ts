@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CourseResponseDto } from '../../courses/dto/course-response.dto';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
+import { BeforeOpenEnum } from '../enums/beforeOpen.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
 
 export class AssignmentResponseDto {
@@ -19,6 +20,28 @@ export class AssignmentResponseDto {
     example: '2023-01-01T00:00:00.000Z',
   })
   due_date?: Date;
+  @ApiPropertyOptional({
+    description:
+      'When the assignment opens to students. Null means as soon as it is published.',
+    example: '2023-01-01T00:00:00.000Z',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  open_date?: Date | null;
+  @ApiProperty({
+    description:
+      'What students see until the open date: nothing, or the assignment without its steps',
+    enum: BeforeOpenEnum,
+    example: BeforeOpenEnum.HIDE_ASSIGNMENT,
+  })
+  beforeOpen!: BeforeOpenEnum;
+  @ApiProperty({
+    description:
+      'Whether the open date has come (always true without one). Students get no steps until then.',
+    example: true,
+  })
+  isOpen!: boolean;
   @ApiProperty({
     description: 'The date and time when the assignment was created',
     example: '2023-01-01T00:00:00.000Z',
@@ -46,7 +69,7 @@ export class AssignmentResponseDto {
   allowLateSubmissions!: boolean;
   @ApiProperty({
     description:
-      'Whether students can hand in work right now: not closed, and not past a due date that is enforced',
+      'Whether students can hand in work right now: open, not closed, and not past a due date that is enforced',
     example: true,
   })
   acceptsSubmissions!: boolean;

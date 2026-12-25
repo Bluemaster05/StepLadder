@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { PROGRESS_FIELDS } from '../assignments/assignments.service';
+import { openToStudents } from '../assignments/assignment-opening.rule';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { exportFileName } from '../common/functions/exportFileName';
 import { type CsvValue, toCsv } from '../common/functions/toCsv';
@@ -44,7 +45,7 @@ export class GradeExportService {
     // Only what students can see, so the totals match theirs
     const assignments = await this.em.find(
       Assignment,
-      { course: courseId, visableToStudents: true },
+      { course: courseId, ...openToStudents() },
       { orderBy: { id: 'asc' }, fields: ['title'] },
     );
 

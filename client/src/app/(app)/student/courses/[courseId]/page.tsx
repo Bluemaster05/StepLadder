@@ -9,6 +9,7 @@ import {
   type AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
 import { sortByDueDate } from '@/app/components/dashboard';
+import { shortDate } from '@/app/components/dashboard/types';
 import { useToday } from '@/lib/hooks/useToday';
 import {
   EMPTY_COURSE_LABELS,
@@ -18,7 +19,7 @@ import {
   type CourseHeaderLabels,
   type StudentAssignmentItem,
 } from '@/app/components/course';
-import { isAssignmentClosed } from '@/app/components/assignment/types';
+import { isAssignmentClosed, opensAt } from '@/app/components/assignment/types';
 import { loadErrorMessage, required } from '@/lib/api/required';
 
 interface StudentCourse {
@@ -43,12 +44,12 @@ async function loadStudentCourseData(courseId: number): Promise<StudentAssignmen
   return sortByDueDate(
     required(res).map((assignment: AssignmentResponseDto): StudentAssignmentItem => {
       const progress = progressById.get(assignment.id);
-      const isUpcoming = assignment.visableToStudents === false;
-      const isStarted = !isUpcoming && Boolean(progress?.isStarted);
+      const openDate = opensAt(assignment);
+      const isStarted = Boolean(progress?.isStarted);
       // Nothing to do in an assignment with no steps, so it counts as complete here too
-      const progressPercent = isUpcoming ? 0 : progress?.isComplete ? 100 : (progress?.progressPercent ?? 0);
+      const progressPercent = progress?.isComplete ? 100 : (progress?.progressPercent ?? 0);
       let statusLabel = 'Not started';
-      if (isUpcoming) statusLabel = 'Upcoming';
+      if (openDate) statusLabel = `Opens ${shortDate(new Date(openDate))}`;
       else if (isStarted) statusLabel = 'In progress';
 
       const effectiveDueDate = progress?.dueDateOverride?.dueDate ?? assignment.due_date ?? null;
@@ -62,7 +63,7 @@ async function loadStudentCourseData(courseId: number): Promise<StudentAssignmen
         progressPercent,
         isStarted,
         statusLabel,
-        isUpcoming,
+        opensAt: openDate,
         visableToStudents: assignment.visableToStudents ?? false,
       };
     })

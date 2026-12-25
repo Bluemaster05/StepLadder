@@ -4,11 +4,14 @@ import {
   updateContent,
 } from '../common/content/contentFormat';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isOpen, onAlias, visibleToStudents } from './assignment-opening.rule';
+import { BeforeOpenEnum } from './enums/beforeOpen.enum';
 import { CreateAssignmentDto } from './dto/create-assignment.dto';
 import { UpdateAssignmentDto } from './dto/update-assignment.dto';
 import { EntityManager, type Loaded, wrap } from '@mikro-orm/postgresql';
@@ -108,6 +111,16 @@ function instructionFields(
   return { instructionsFormat: format, instructions: content };
 }
 
+/** An assignment that opens once it is due would never take any work. */
+function assertOpensBeforeDue(
+  openDate: Date | string | null | undefined,
+  dueDate: Date | string | null | undefined,
+) {
+  if (openDate && dueDate && new Date(openDate) >= new Date(dueDate)) {
+    throw new BadRequestException('The open date must be before the due date.');
+  }
+}
+
 @Injectable()
 export class AssignmentsService {
   constructor(
@@ -122,9 +135,16 @@ export class AssignmentsService {
     );
     assertCourseNotArchived(courseDto);
     const course = this.em.getReference(Course, courseDto.id);
+    assertOpensBeforeDue(
+      createAssignmentDto.open_date,
+      createAssignmentDto.due_date,
+    );
     const assignment = this.em.create(Assignment, {
       title: createAssignmentDto.title,
       due_date: createAssignmentDto.due_date,
+      open_date: createAssignmentDto.open_date,
+      beforeOpen:
+        createAssignmentDto.beforeOpen ?? BeforeOpenEnum.HIDE_ASSIGNMENT,
       course,
       visableToStudents: createAssignmentDto.visableToStudents ?? false,
       isClosed: createAssignmentDto.isClosed ?? false,
@@ -161,7 +181,7 @@ export class AssignmentsService {
           {
             $or: [
               { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-              { 'a.visableToStudents': true },
+              onAlias('a', visibleToStudents()),
             ],
           },
         ],
@@ -200,7 +220,7 @@ export class AssignmentsService {
           {
             $or: [
               { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-              { 'a.visableToStudents': true },
+              onAlias('a', visibleToStudents()),
             ],
           },
         ],
@@ -245,6 +265,12 @@ export class AssignmentsService {
       );
       assertCourseNotArchived(courseDto);
       assignment.course = this.em.getReference(Course, courseDto.id);
+    }
+    if (rest.open_date !== undefined || rest.due_date !== undefined) {
+      assertOpensBeforeDue(
+        rest.open_date === undefined ? assignment.open_date : rest.open_date,
+        rest.due_date === undefined ? assignment.due_date : rest.due_date,
+      );
     }
     wrap(assignment).assign({
       ...rest,
@@ -557,7 +583,7 @@ export class AssignmentsService {
     const assignments = await this.em.find(
       Assignment,
       {
-        visableToStudents: true,
+        ...visibleToStudents(),
         course: {
           ...(courseId !== undefined ? { id: courseId } : { archivedAt: null }),
           memberships: {
@@ -565,17 +591,17 @@ export class AssignmentsService {
           },
         },
       },
-      { orderBy: { id: 'asc' }, fields: ['title', 'due_date'] },
+      { orderBy: { id: 'asc' }, fields: ['title', 'due_date', 'open_date'] },
     );
+    // Nothing about the steps of one that hasn't opened, not even how many there are
+    const openIds = assignments.filter((a) => isOpen(a)).map((a) => a.id);
     const items = await this.progressOf(user.id, assignments, {
       isDraft: false,
+      assignmentIds: openIds,
     });
     return {
       items,
-      latestFeedback: await this.latestFeedback(
-        user.id,
-        assignments.map((a) => a.id),
-      ),
+      latestFeedback: await this.latestFeedback(user.id, openIds),
     };
   }
 
@@ -622,12 +648,16 @@ export class AssignmentsService {
   private async progressOf(
     studentId: number,
     assignments: { id: number; title: string; due_date?: Date }[],
-    stepFilter: { isDraft?: boolean } = {},
+    {
+      // The rest are listed with no steps
+      assignmentIds = assignments.map((a) => a.id),
+      ...stepFilter
+    }: { isDraft?: boolean; assignmentIds?: number[] } = {},
   ): Promise<AssignmentProgressDto[]> {
     if (assignments.length === 0) return [];
     const steps = await this.em.find(
       Step,
-      { assignment: { $in: assignments.map((a) => a.id) }, ...stepFilter },
+      { assignment: { $in: assignmentIds }, ...stepFilter },
       {
         orderBy: { order: 'ASC' },
         fields: [...STEP_RULE_FIELDS, 'gradePolicy'],
@@ -679,7 +709,9 @@ export class AssignmentsService {
         totalSteps: own.length,
         progressPercent:
           own.length > 0 ? Math.round((completedSteps / own.length) * 100) : 0,
-        isComplete: completedSteps === own.length,
+        isComplete:
+          assignmentIds.includes(assignment.id) &&
+          completedSteps === own.length,
         isStarted,
         pointsEarned: override?.grade ?? pointsEarned,
         gradeOverride: assignmentOverrideDto(override, pointsEarned),

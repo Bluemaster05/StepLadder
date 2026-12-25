@@ -7,7 +7,7 @@ StepLadder sends two kinds of email:
 
   | Notification | Who gets it | When |
   |---|---|---|
-  | Due date reminders | Students | Once, within a day of an assignment's due date, if they haven't finished it |
+  | Due date reminders | Students | Once, within a day of an assignment's due date, if it has opened and they haven't finished it |
   | Grades and feedback | Students | When a teacher or TA grades, checks off or leaves feedback on their work |
   | Assignment fully graded | Students | Once per assignment, when its last step gets a grade from a teacher, a TA or the autograder |
   | Grading summary | Teachers and TAs | Each morning at 7 AM, if submissions are waiting for them to grade |

@@ -3544,6 +3544,18 @@ export interface components {
              */
             due_date?: string | null;
             /**
+             * Format: date-time
+             * @description When a published assignment opens to students. Must be in ISO 8601 format and before the due date. Null means it opens as soon as it is published.
+             * @example 2023-01-01T00:00:00.000Z
+             */
+            open_date?: string | null;
+            /**
+             * @description What students see until the open date: nothing, or the assignment without its steps
+             * @example HIDE_ASSIGNMENT
+             * @enum {string}
+             */
+            beforeOpen?: "HIDE_ASSIGNMENT" | "HIDE_STEPS";
+            /**
              * @description The ID of the course the assignment belongs to
              * @example 1
              */
@@ -3597,6 +3609,23 @@ export interface components {
             due_date?: string;
             /**
              * Format: date-time
+             * @description When the assignment opens to students. Null means as soon as it is published.
+             * @example 2023-01-01T00:00:00.000Z
+             */
+            open_date?: string | null;
+            /**
+             * @description What students see until the open date: nothing, or the assignment without its steps
+             * @example HIDE_ASSIGNMENT
+             * @enum {string}
+             */
+            beforeOpen: "HIDE_ASSIGNMENT" | "HIDE_STEPS";
+            /**
+             * @description Whether the open date has come (always true without one). Students get no steps until then.
+             * @example true
+             */
+            isOpen: boolean;
+            /**
+             * Format: date-time
              * @description The date and time when the assignment was created
              * @example 2023-01-01T00:00:00.000Z
              */
@@ -3623,7 +3652,7 @@ export interface components {
              */
             allowLateSubmissions: boolean;
             /**
-             * @description Whether students can hand in work right now: not closed, and not past a due date that is enforced
+             * @description Whether students can hand in work right now: open, not closed, and not past a due date that is enforced
              * @example true
              */
             acceptsSubmissions: boolean;
@@ -4047,6 +4076,18 @@ export interface components {
              * @example 2023-01-01T00:00:00.000Z
              */
             due_date?: string | null;
+            /**
+             * Format: date-time
+             * @description When a published assignment opens to students. Must be in ISO 8601 format and before the due date. Null means it opens as soon as it is published.
+             * @example 2023-01-01T00:00:00.000Z
+             */
+            open_date?: string | null;
+            /**
+             * @description What students see until the open date: nothing, or the assignment without its steps
+             * @example HIDE_ASSIGNMENT
+             * @enum {string}
+             */
+            beforeOpen?: "HIDE_ASSIGNMENT" | "HIDE_STEPS";
             /**
              * @description The ID of the course the assignment belongs to
              * @example 1

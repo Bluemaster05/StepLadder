@@ -789,6 +789,26 @@
           "enumItems": [],
           "mappedType": "boolean"
         },
+        "before_open": {
+          "name": "before_open",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'HIDE_ASSIGNMENT'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "HIDE_ASSIGNMENT",
+            "HIDE_STEPS"
+          ],
+          "mappedType": "enum"
+        },
         "course_id": {
           "name": "course_id",
           "type": "int",
@@ -912,6 +932,23 @@
           "enumItems": [],
           "mappedType": "boolean"
         },
+        "open_date": {
+          "name": "open_date",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "step_progression_mode": {
           "name": "step_progression_mode",
           "type": "text",
@@ -1007,6 +1044,12 @@
         }
       ],
       "checks": [
+        {
+          "name": "assignment_before_open_check",
+          "expression": "\"before_open\" in ('HIDE_ASSIGNMENT', 'HIDE_STEPS')",
+          "definition": "check (\"before_open\" in ('HIDE_ASSIGNMENT', 'HIDE_STEPS'))",
+          "columnName": "before_open"
+        },
         {
           "name": "assignment_instructions_format_check",
           "expression": "\"instructions_format\" in ('RICH_TEXT', 'HTML', 'PLAIN_TEXT')",

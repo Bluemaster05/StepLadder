@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { AssignmentsService } from '../assignments/assignments.service';
+import { openToStudents } from '../assignments/assignment-opening.rule';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { exportFileName } from '../common/functions/exportFileName';
 import { type CsvValue, toCsv } from '../common/functions/toCsv';
@@ -103,10 +104,10 @@ export class AnalyticsService {
     const clock = localClock(timeZone);
     const { course } = await this.courses.findCourseEntity(id, user);
     const students = await this.data.studentsOf(id);
-    // Drafts have no work. Undated ones go last, as Postgres sorts nulls
+    // Drafts and assignments that haven't opened have no work. Undated ones go last, as Postgres sorts nulls
     const assignments = await this.em.find(
       Assignment,
-      { course: id, visableToStudents: true },
+      { course: id, ...openToStudents() },
       { populate: ['course'], orderBy: { due_date: 'asc', id: 'asc' } },
     );
     const now = Date.now();

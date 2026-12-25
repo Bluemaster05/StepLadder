@@ -4,7 +4,7 @@ import { AppLink } from '@/app/components/app-link';
 import EditIcon from '@mui/icons-material/Edit';
 import { ArrowUpRightIcon } from '../header/icons';
 import { LinkedStatCard } from '../dashboard/LinkedStatCard';
-import { startOfDay } from '../dashboard/types';
+import { shortDate, startOfDay } from '../dashboard/types';
 import { TIPS } from '../tooltip';
 import { CourseSchedule, formatDueCell, toLadderEntries } from './CourseRail';
 import type { CourseHeaderLabels, TeacherAssignmentItem, TeacherCourseStats } from './types';
@@ -229,8 +229,16 @@ export function TeacherCourseView({
                       <span className={styles.assignmentTitle}>{assignment.title}</span>
                     </span>
 
-                    <span className={panelStyles.statusColumn}>
-                      {assignment.visableToStudents && assignment.isClosed ? (
+                    <span className={`${panelStyles.statusColumn} ${panelStyles.statusStack}`}>
+                      {assignment.visableToStudents && assignment.opensAt ? (
+                        <>
+                          <span className={`${panelStyles.statusInline} ${panelStyles.statusInlineMuted}`}>
+                            <i className={panelStyles.statusDot} aria-hidden="true" />
+                            Scheduled
+                          </span>
+                          <span className={panelStyles.rowSub}>Opens {shortDate(new Date(assignment.opensAt))}</span>
+                        </>
+                      ) : assignment.visableToStudents && assignment.isClosed ? (
                         <span className={`${panelStyles.statusInline} ${panelStyles.statusInlineMuted}`}>
                           <i className={panelStyles.statusDot} aria-hidden="true" />
                           Closed

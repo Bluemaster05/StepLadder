@@ -6,7 +6,7 @@ import type {
 } from "@/lib/api/assignments.api";
 import type { GradingRunGroupDto } from "@/lib/api/grading-runs.api";
 import type { GraderConfigResponseDto } from "@/lib/api/grader-configs.api";
-import { isAssignmentClosed } from "@/app/components/assignment/types";
+import { isAssignmentClosed, opensAt } from "@/app/components/assignment/types";
 import { feedbackToPlainText } from "@/lib/sanitizeFeedback";
 import { formatUserName } from "@/lib/userName";
 
@@ -35,6 +35,12 @@ export function shortDate(date: Date): string {
     day: "numeric",
     ...(sameYear ? {} : { year: "numeric" }),
   });
+}
+
+/** "Jan 8 at 9:00 AM", for the date an assignment opens. */
+export function openDateText(openDate: string): string {
+  const date = new Date(openDate);
+  return `${shortDate(date)} at ${formatTime(date)}`;
 }
 
 export function relativeDay(date: Date, today: Date): string {
@@ -135,13 +141,13 @@ export function toStudentCourse(course: CourseResponseDto, needsGrading = 0): St
   };
 }
 
-/** Finished and closed assignments return null: the dashboard only lists work left to hand in. */
+/** Finished, closed and unopened assignments return null: the dashboard only lists work left to hand in. */
 export function toStudentAssignment(
   assignment: AssignmentResponseDto,
   course: StudentCourse,
   progress: AssignmentProgressDto | null
 ): StudentAssignment | null {
-  if (progress?.isComplete || isAssignmentClosed(assignment)) return null;
+  if (progress?.isComplete || isAssignmentClosed(assignment) || opensAt(assignment)) return null;
 
   let status: StudentAssignmentStatus | null = null;
   if (progress) status = progress.isStarted ? "in-progress" : "not-started";

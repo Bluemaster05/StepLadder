@@ -7,6 +7,7 @@ import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions } from './AssignmentInstructions';
 import { StudentDetailsPanel, StudentProgressPanel } from './AssignmentRail';
 import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsListParts';
+import { openDateText } from '@/app/components/dashboard/types';
 import { StepCard, StepStatusPill } from './StepCard';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
@@ -17,6 +18,7 @@ import {
   isAssignmentClosed,
   isStepLocked,
   nextStepToDo,
+  opensAt,
   stepTypeLabel,
   unlockRule,
   type BaseAssignmentViewProps,
@@ -59,6 +61,7 @@ export function StudentAssignmentView({
   completingStepId,
 }: StudentAssignmentViewProps) {
   const isClosed = isAssignmentClosed(assignment);
+  const openDate = opensAt(assignment);
   const { earned, total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
   const archived = Boolean(assignment?.course?.archivedAt);
@@ -92,9 +95,11 @@ export function StudentAssignmentView({
 
         <StepsSectionHeader
           rightContent={
-            <span className={styles.sectionCount}>
-              {submittedCount} of {steps.length} submitted
-            </span>
+            !openDate && (
+              <span className={styles.sectionCount}>
+                {submittedCount} of {steps.length} submitted
+              </span>
+            )
           }
         />
 
@@ -104,6 +109,10 @@ export function StudentAssignmentView({
             <StepsLoadingState />
           ) : loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
+          ) : openDate ? (
+            <div className={styles.notice}>
+              Steps open {openDateText(openDate)}
+            </div>
           ) : steps.length === 0 ? (
             <StepsEmptyState />
           ) : (
@@ -153,11 +162,13 @@ export function StudentAssignmentView({
       </div>
 
       <aside className={styles.rail}>
-        <StudentProgressPanel
-          steps={steps}
-          next={isClosed ? null : nextStepToDo(assignment, steps)}
-          onSelectStep={handleSelectNextStep}
-        />
+        {!openDate && (
+          <StudentProgressPanel
+            steps={steps}
+            next={isClosed ? null : nextStepToDo(assignment, steps)}
+            onSelectStep={handleSelectNextStep}
+          />
+        )}
         <StudentDetailsPanel
           assignment={assignment}
           today={today}
