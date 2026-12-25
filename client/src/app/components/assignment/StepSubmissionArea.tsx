@@ -35,6 +35,8 @@ import {
   isFileSubmissionType,
 } from '@/lib/submissionFiles';
 
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
+
 export interface StepSubmissionAreaProps {
   step: StepDisplayItem;
   submission: StepSubmissionState;
@@ -43,6 +45,7 @@ export interface StepSubmissionAreaProps {
   hasNextStep?: boolean;
   /** Whether the student may work on the next step already. */
   isNextStepOpen?: boolean;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 function plural(count: number, noun: string): string {
@@ -124,6 +127,7 @@ export function StepSubmissionArea({
   isCompleting = false,
   hasNextStep = true,
   isNextStepOpen = true,
+  onBrowseFiles,
 }: StepSubmissionAreaProps) {
   const {
     feedbacks,
@@ -631,7 +635,7 @@ export function StepSubmissionArea({
                         />
                       </div>
                     )}
-                    <AttemptDetails attempt={attempt} step={step} />
+                    <AttemptDetails attempt={attempt} step={step} onBrowseFiles={onBrowseFiles} />
                   </div>
                 )}
               </div>

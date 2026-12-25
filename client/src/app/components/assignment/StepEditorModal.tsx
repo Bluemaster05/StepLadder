@@ -31,6 +31,8 @@ export interface StepEditorModalProps {
   onDelete?: () => void;
   /** Another dialog is open on top (e.g. the delete confirmation), so Escape is its. */
   isCovered?: boolean;
+  /** Opens the files inside the saved test suite. */
+  onBrowseTestSuite?: () => void;
 }
 
 function submissionTypeLabel(type: string): string {
@@ -68,6 +70,7 @@ export function StepEditorModal({
   manageAttachments,
   onDelete,
   isCovered = false,
+  onBrowseTestSuite,
 }: StepEditorModalProps) {
   const {
     stepId,
@@ -372,6 +375,11 @@ export function StepEditorModal({
                             </svg>
                             <span>{autogradeFile || savedGradingFileName ? 'Replace file' : 'Choose file'}</span>
                           </button>
+                          {onBrowseTestSuite && savedGradingFileName && !autogradeFile && (
+                            <button type="button" className={styles.fileSelectBtn} onClick={onBrowseTestSuite}>
+                              Browse files
+                            </button>
+                          )}
                           <TruncatedText className={styles.fileNameDisplay}>
                             {autogradeFile
                               ? `${autogradeFile.name} (uploads when you save)`

@@ -12,6 +12,7 @@ import type {
   StudentOverviewItem,
   StudentStepProgressItem,
 } from './types';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { AttemptPager } from '@/app/components/pager';
 import styles from './GradeOverviewView.module.css';
 import { formatUserName } from '@/lib/userName';
@@ -26,6 +27,7 @@ export interface StepSubmissionsOverviewProps {
   assignmentId: number;
   /** Left out for people who can't override grades */
   onOverrideGrade?: SaveGradeOverride;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 function formatSubmittedDate(dateStr?: string | null): string {
@@ -77,6 +79,7 @@ export function StepSubmissionsOverview({
   step,
   showNotGraded = false,
   onOverrideGrade,
+  onBrowseFiles,
 }: StepSubmissionsOverviewProps) {
   // One attempt at a time, newest first: a step can have any number of them
   const [attemptIndex, setAttemptIndex] = useState(0);
@@ -178,6 +181,7 @@ export function StepSubmissionsOverview({
             <SubmissionContentDisplay
               content={sub.content}
               submissionId={sub.id}
+              onBrowseFiles={onBrowseFiles}
             />
           </div>
 

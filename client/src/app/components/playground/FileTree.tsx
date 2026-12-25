@@ -3,8 +3,7 @@
 import { useMemo, useState } from 'react';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { formatBytes } from '@/app/components/grading-runs/types';
-import { buildFileTree, type TreeNode } from './buildFileTree';
-import type { CheckpointEntryDto } from './types';
+import { buildFileTree, type FileTreeEntry, type TreeNode } from './buildFileTree';
 import styles from './playground.module.css';
 
 /** With this few files, every folder starts open */
@@ -18,7 +17,7 @@ export function showMoreLabel(left: number): string {
 }
 
 export interface FileTreeProps {
-  entries: CheckpointEntryDto[];
+  entries: FileTreeEntry[];
   selectedPath: string | null;
   onSelect: (path: string) => void;
 }
@@ -173,7 +172,7 @@ function FolderContents({ nodes, depth, isOpen, onToggle, selectedPath, onSelect
 }
 
 interface FileRowProps {
-  entry: CheckpointEntryDto;
+  entry: FileTreeEntry;
   label: string;
   depth: number;
   selectedPath: string | null;

@@ -43,6 +43,7 @@ export function TaAssignmentView({
   today,
   attachments,
   stepAttachments,
+  onBrowseFiles,
   overview,
   graderHref,
   needsGradingCount = 0,
@@ -96,7 +97,12 @@ export function TaAssignmentView({
                   step.isDraft ? <StepStatusPill status={{ label: 'Draft', variant: 'plain' }} /> : undefined
                 }
               >
-                <StaffStepBody step={step} submission={submission} attachments={stepAttachments(step.id)} />
+                <StaffStepBody
+                    step={step}
+                    submission={submission}
+                    attachments={stepAttachments(step.id)}
+                    onBrowseFiles={onBrowseFiles}
+                  />
               </StepCard>
             ))
           )}

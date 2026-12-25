@@ -1,16 +1,22 @@
-import type { CheckpointEntryDto } from './types';
+/** A file or folder listed from a workspace snapshot or a zip. */
+export interface FileTreeEntry {
+  path: string;
+  type: 'file' | 'dir' | 'link' | 'other';
+  size: number;
+  linkTarget?: string | null;
+}
 
 export interface TreeNode {
   /** The last part of the path */
   name: string;
   path: string;
   /** Missing for a folder that is only known from the files in it */
-  entry: CheckpointEntryDto | null;
+  entry: FileTreeEntry | null;
   children: TreeNode[];
 }
 
-/** Nests a checkpoint's flat list of paths into folders, keeping its order. */
-export function buildFileTree(entries: CheckpointEntryDto[]): TreeNode[] {
+/** Nests a flat list of paths into folders, keeping its order. */
+export function buildFileTree(entries: FileTreeEntry[]): TreeNode[] {
   const roots: TreeNode[] = [];
   const byPath = new Map<string, TreeNode>();
 

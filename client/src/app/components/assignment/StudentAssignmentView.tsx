@@ -48,6 +48,7 @@ export function StudentAssignmentView({
   today,
   attachments,
   stepAttachments,
+  onBrowseFiles,
   gradeOverride,
   onCompleteStep,
   completingStepId,
@@ -118,6 +119,7 @@ export function StudentAssignmentView({
                     />
                   )}
                   <StepSubmissionArea
+                    onBrowseFiles={onBrowseFiles}
                     step={step}
                     submission={submission}
                     onCompleteStep={onCompleteStep}

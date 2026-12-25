@@ -8,6 +8,7 @@ import { StaffDetailsPanel } from '@/app/components/assignment/AssignmentRail';
 import { assignmentCourseLabels } from '@/app/components/assignment/types';
 import { Pager, usePagedList } from '@/app/components/pager';
 import { InfoTip, TIPS } from '@/app/components/tooltip';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { StudentGradeRow } from './StudentGradeRow';
 import {
   studentProgressStatus,
@@ -46,6 +47,7 @@ export interface GradeOverviewViewProps {
   /** Both left out for TAs, who can't override grades. Null brings the earned grade back. */
   onOverrideStepGrade?: (studentId: number, stepId: number, grade: number | null) => Promise<string | null>;
   onOverrideAssignmentGrade?: (studentId: number, grade: number | null) => Promise<string | null>;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 export type ProgressOverviewViewProps = GradeOverviewViewProps;
@@ -72,6 +74,7 @@ export function GradeOverviewView({
   onToggleStep,
   onOverrideStepGrade,
   onOverrideAssignmentGrade,
+  onBrowseFiles,
 }: GradeOverviewViewProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
@@ -207,6 +210,7 @@ export function GradeOverviewView({
                 rolePrefix={rolePrefix}
                 courseId={courseId}
                 assignmentId={assignmentId}
+                onBrowseFiles={onBrowseFiles}
               />
             ))
           )}

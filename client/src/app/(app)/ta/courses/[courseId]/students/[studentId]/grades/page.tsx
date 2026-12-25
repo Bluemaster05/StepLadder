@@ -3,11 +3,13 @@
 import { useParams } from 'next/navigation';
 import { useStudentGrades } from '@/lib/hooks/useStudentGrades';
 import { StudentGradesView, courseGradesLabel } from '@/app/components/student-grades';
+import { useSubmissionFilesModal } from '@/app/(app)/ZipBrowserModalContainer';
 
 export default function TaStudentGradesPage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
   const studentId = params?.studentId ? Number(params.studentId) : 1;
+  const { onBrowseFiles, filesModal } = useSubmissionFilesModal();
 
   const {
     course,
@@ -24,22 +26,26 @@ export default function TaStudentGradesPage() {
   } = useStudentGrades(courseId, studentId);
 
   return (
-    <StudentGradesView
-      rolePrefix="ta"
-      courseId={courseId}
-      courseTitle={course?.title ?? ''}
-      courseLabel={courseGradesLabel(course)}
-      studentId={studentId}
-      studentName={studentName}
-      studentEmail={studentEmail}
-      assignments={assignments}
-      loading={loading}
-      loadError={loadError}
-      onRetry={onRetry}
-      expandedAssignmentIds={expandedAssignmentIds}
-      expandedStepIds={expandedStepIds}
-      onToggleAssignment={onToggleAssignment}
-      onToggleStep={onToggleStep}
-    />
+    <>
+      <StudentGradesView
+        rolePrefix="ta"
+        courseId={courseId}
+        courseTitle={course?.title ?? ''}
+        courseLabel={courseGradesLabel(course)}
+        studentId={studentId}
+        studentName={studentName}
+        studentEmail={studentEmail}
+        assignments={assignments}
+        loading={loading}
+        loadError={loadError}
+        onRetry={onRetry}
+        expandedAssignmentIds={expandedAssignmentIds}
+        expandedStepIds={expandedStepIds}
+        onToggleAssignment={onToggleAssignment}
+        onToggleStep={onToggleStep}
+        onBrowseFiles={onBrowseFiles}
+      />
+      {filesModal}
+    </>
   );
 }

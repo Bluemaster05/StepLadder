@@ -1,3 +1,4 @@
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import type { GradeOverride } from '@/app/components/grade-override';
 import type {
   GradeOverviewRolePrefix,
@@ -48,6 +49,7 @@ export interface StudentGradesViewProps {
   /** Both left out for TAs, who can't override grades. Null brings the earned grade back. */
   onOverrideStepGrade?: (assignmentId: number, stepId: number, grade: number | null) => Promise<string | null>;
   onOverrideAssignmentGrade?: (assignmentId: number, grade: number | null) => Promise<string | null>;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 export type AssignmentGradeStatus = 'Completed' | 'In progress' | 'Not started';

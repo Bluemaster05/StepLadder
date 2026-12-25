@@ -5,6 +5,7 @@ import {
   Body,
   Patch,
   Param,
+  Put,
   Delete,
   ParseIntPipe,
   UseInterceptors,
@@ -31,6 +32,8 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { StepResponseDto } from './dto/step-response.dto';
+import { ZipFileDto, ZipFileQueryDto } from '../common/zip/dto/zip.dto';
+import { GraderFilesDto, UpdateGraderFileDto } from './dto/grader-files.dto';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { StepProgressInfoDto } from './dto/step-progression-response.dto';
 
@@ -205,6 +208,86 @@ export class StepsController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.stepsService.remove(id, user);
+  }
+
+  @Get(':id/grader/files')
+  @ApiOperation({ summary: "List the files in a step's grader zip" })
+  @ApiResponse({ status: 200, type: GraderFilesDto })
+  @ApiResponse({
+    status: 403,
+    description: "Forbidden. Only the course's teacher and TAs.",
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  @ApiResponse({
+    status: 422,
+    description: 'The zip is damaged.',
+    type: ErrorResponseDto,
+  })
+  graderFiles(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<GraderFilesDto> {
+    return this.stepsService.graderFiles(id, user);
+  }
+
+  @Get(':id/grader/file')
+  @ApiOperation({ summary: "One file from a step's grader zip (first 1 MB)" })
+  @ApiResponse({ status: 200, type: ZipFileDto })
+  @ApiResponse({
+    status: 403,
+    description: "Forbidden. Only the course's teacher and TAs.",
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  @ApiResponse({
+    status: 422,
+    description: 'The file is damaged or password protected.',
+    type: ErrorResponseDto,
+  })
+  graderFile(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: ZipFileQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ZipFileDto> {
+    return this.stepsService.graderFile(id, query.path, user);
+  }
+
+  @Put(':id/grader/file')
+  @Roles(Role.TEACHER)
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary: "Replace the contents of one file in a step's grader zip",
+  })
+  @ApiBody({ type: UpdateGraderFileDto })
+  @ApiResponse({
+    status: 200,
+    description: 'The step, with its new grader file name.',
+    type: StepResponseDto,
+  })
+  @ApiResponse({ status: 400, type: ErrorResponseDto })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Conflict. The grader changed since it was read, or is grading submissions.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({ status: 413, type: ErrorResponseDto })
+  @ApiResponse({
+    status: 422,
+    description: 'This zip cannot be changed in place.',
+    type: ErrorResponseDto,
+  })
+  @UseInterceptors(ZipUploadInterceptor)
+  updateGraderFile(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateGraderFileDto,
+    @CurrentUser() user: JwtPayload,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    return this.stepsService.updateGraderFile(id, dto, user, file);
   }
 
   @Get('progress/:assignmentId')

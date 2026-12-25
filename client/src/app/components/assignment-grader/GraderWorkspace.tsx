@@ -9,6 +9,7 @@ import { scrollToStart } from '@/app/components/pager';
 import { SearchableSelect } from '@/app/components/searchable-select';
 import type { StudentCards } from '@/app/components/student-card';
 import { DisabledReason, InfoTip, TIPS, TipText } from '@/app/components/tooltip';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { GraderSubmissionDetail } from './GraderSubmissionDetail';
 import {
   buildQueueGroups,
@@ -37,6 +38,7 @@ export interface GraderWorkspaceProps {
   isSingleStep?: boolean;
   /** Left out until it's known which grades pages the user can open */
   studentCards?: StudentCards;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 const EMPTY_DRAFT: GradeDraft = { grade: '', feedback: '' };
@@ -59,6 +61,7 @@ export function GraderWorkspace({
   backLink,
   isSingleStep = false,
   studentCards,
+  onBrowseFiles,
 }: GraderWorkspaceProps) {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -326,6 +329,7 @@ export function GraderWorkspace({
                   clockOffsetMs={queue.gradingClockOffsetMs}
                   isRegrading={queue.regradingSubIds.has(selected.latest.id)}
                   regradeError={queue.regradeErrors[selected.latest.id]}
+                  onBrowseFiles={onBrowseFiles}
                   onDraftChange={queue.onDraftChange}
                   onSaveGrade={queue.onSaveGrade}
                   onRegrade={queue.onRegrade}

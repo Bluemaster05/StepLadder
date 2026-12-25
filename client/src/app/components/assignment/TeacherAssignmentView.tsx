@@ -73,6 +73,7 @@ export function TeacherAssignmentView({
   today,
   attachments,
   stepAttachments,
+  onBrowseFiles,
   attachmentAccept,
   onUploadAttachments,
   onAddAttachmentLink,
@@ -188,7 +189,12 @@ export function TeacherAssignmentView({
                   }
                   headerActions={<StepEditButton step={step} onEdit={() => onOpenStepEditor(step)} />}
                 >
-                  <StaffStepBody step={step} submission={submission} attachments={stepAttachments(step.id)} />
+                  <StaffStepBody
+                    step={step}
+                    submission={submission}
+                    attachments={stepAttachments(step.id)}
+                    onBrowseFiles={onBrowseFiles}
+                  />
                 </StepCard>
               );
             })

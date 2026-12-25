@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { StepSubmissionsOverview } from '@/app/components/grade-overview/StepSubmissionsOverview';
 import { GradeOverrideControl, OverriddenTag, type SaveGradeOverride } from '@/app/components/grade-override';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assignment/types';
 import {
   assignmentGradeStatus,
@@ -29,6 +30,7 @@ export interface AssignmentGradeRowProps {
   onOverrideAssignmentGrade?: SaveGradeOverride;
   rolePrefix: StudentGradesRolePrefix;
   courseId: number;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 /** Completed, In progress and Not started as the shared status pill. */
@@ -72,6 +74,7 @@ interface StepGradeRowProps {
   rolePrefix: StudentGradesRolePrefix;
   courseId: number;
   assignmentId: number;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 function StepGradeRow({
@@ -83,6 +86,7 @@ function StepGradeRow({
   rolePrefix,
   courseId,
   assignmentId,
+  onBrowseFiles,
 }: StepGradeRowProps) {
   return (
     <div className={styles.step}>
@@ -115,6 +119,7 @@ function StepGradeRow({
             courseId={courseId}
             assignmentId={assignmentId}
             onOverrideGrade={onOverrideGrade}
+            onBrowseFiles={onBrowseFiles}
           />
         </div>
       )}
@@ -134,6 +139,7 @@ export function AssignmentGradeRow({
   onOverrideAssignmentGrade,
   rolePrefix,
   courseId,
+  onBrowseFiles,
 }: AssignmentGradeRowProps) {
   const status = assignmentGradeStatus(assignment);
   const percent = percentOf(assignment.completedSteps, assignment.totalSteps) ?? 0;
@@ -202,6 +208,7 @@ export function AssignmentGradeRow({
                 rolePrefix={rolePrefix}
                 courseId={courseId}
                 assignmentId={assignment.id}
+                onBrowseFiles={onBrowseFiles}
               />
             ))
           )}
