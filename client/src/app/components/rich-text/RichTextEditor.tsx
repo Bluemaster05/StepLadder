@@ -7,13 +7,11 @@ import {
   type Editor,
   type JSONContent,
 } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
-import TaskList from '@tiptap/extension-task-list';
-import TaskItem from '@tiptap/extension-task-item';
-import { Image } from '@tiptap/extension-image';
 
 import { EditorToolbar } from './EditorToolbar';
+import { richTextExtensions } from './extensions';
+import { ImageSettings } from './media/ImageSettings';
 import styles from './rich-text.module.css';
 
 export interface RichTextEditorProps {
@@ -71,28 +69,9 @@ export function RichTextEditor({
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({
-        heading: {
-          levels: [1, 2, 3],
-        },
-        link: {
-          openOnClick: false,
-          HTMLAttributes: {
-            rel: 'noopener noreferrer',
-            target: '_blank',
-          },
-        },
-      }),
+      ...richTextExtensions({ openLinks: false }),
       Placeholder.configure({
         placeholder,
-      }),
-      TaskList,
-      TaskItem.configure({
-        nested: true,
-      }),
-      Image.configure({
-        inline: false,
-        allowBase64: true,
       }),
     ],
     content: parsedContent,
@@ -232,6 +211,7 @@ export function RichTextEditor({
         editor={editor}
         disabled={disabled || !editable}
       />
+      {editor && editable && !disabled && <ImageSettings editor={editor} />}
 
       {/* Editor Content Area */}
       <div
@@ -239,7 +219,13 @@ export function RichTextEditor({
         style={{
           maxHeight: typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight,
         }}
-        onClick={() => editor?.commands.focus()}
+        onClick={(event) => {
+          // Clicks on the empty space below the text. Inside it, the editor and the text boxes
+          // of its blocks handle their own focus
+          if (editor && event.target instanceof Node && !editor.view.dom.contains(event.target)) {
+            editor.commands.focus();
+          }
+        }}
       >
         <div
           className={styles.editorProse}
