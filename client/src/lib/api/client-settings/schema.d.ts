@@ -1407,6 +1407,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/{id}/grades/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a course's students and grades as a CSV file
+         * @description One row per student and one column per published assignment, without draft steps. An assignment with nothing graded yet is blank.
+         */
+        get: operations["GradeExportController_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grader-queue": {
         parameters: {
             query?: never;
@@ -2896,7 +2916,21 @@ export interface components {
              */
             password: string;
         };
+        /** @enum {string} */
+        MailProvider: "SMTP" | "MICROSOFT_GRAPH";
         MailSettingsDto: {
+            provider: components["schemas"]["MailProvider"];
+            /**
+             * @description Microsoft Graph: the Entra tenant, as an id or a domain
+             * @example example.edu
+             */
+            graphTenantId: string;
+            /** @description Microsoft Graph: the app registration's client id */
+            graphClientId: string;
+            /** @description Whether a client secret is saved. It is never sent back */
+            graphClientSecretSet: boolean;
+            /** @description A client secret is saved but can't be read, because JWT_SECRET changed since */
+            graphClientSecretUnreadable: boolean;
             /**
              * @description The SMTP server. Empty: emails are only written to the log
              * @example smtp.resend.com
@@ -2936,6 +2970,13 @@ export interface components {
             updatedAt: string;
         };
         UpdateMailSettingsDto: {
+            provider: components["schemas"]["MailProvider"];
+            /** @description Needed for Microsoft Graph */
+            graphTenantId: string;
+            /** @description Needed for Microsoft Graph */
+            graphClientId: string;
+            /** @description Left out keeps the saved secret; empty removes it */
+            graphClientSecret?: string;
             /** @description Empty to stop sending email */
             host: string;
             /** @example 587 */
@@ -4817,7 +4858,7 @@ export interface components {
             feedback_html?: string;
         };
         /** @enum {string} */
-        NotificationType: "DUE_REMINDER" | "GRADE_POSTED" | "GRADING_DIGEST" | "JOB_FAILED";
+        NotificationType: "DUE_REMINDER" | "GRADE_POSTED" | "ASSIGNMENT_GRADED" | "GRADING_DIGEST" | "JOB_FAILED";
         NotificationPreferenceDto: {
             type: components["schemas"]["NotificationType"];
             /** @example Due date reminders */
@@ -11008,6 +11049,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradeExportController_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A CSV file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

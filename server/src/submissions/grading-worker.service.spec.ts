@@ -23,6 +23,9 @@ import type { GradingQueueService } from './grading-queue.service';
 import type { GradingJobData } from './types/GradingJobData';
 import { Submission } from './entities/submission.entity';
 import { Solution } from './entities/solution.entity';
+import { Assignment } from '../assignments/entities/assignment.entity';
+import { User } from '../users/entities/user.entity';
+import type { NotificationsService } from '../notifications/notifications.service';
 import { Step } from '../steps/entities/step.entity';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GradingStatusEnum } from './enums/gradingStatus.enum';
@@ -253,8 +256,13 @@ function makeConfig(
 }
 
 function makeSubmission(overrides: Partial<Submission> = {}): Submission {
-  const step = Object.assign(new Step(), { id: STEP_ID, points: 10 });
-  const solution = Object.assign(new Solution(), { id: 21, step });
+  const step = Object.assign(new Step(), {
+    id: STEP_ID,
+    points: 10,
+    assignment: Object.assign(new Assignment(), { id: 31 }),
+  });
+  const user = Object.assign(new User(), { id: 41 });
+  const solution = Object.assign(new Solution(), { id: 21, step, user });
   return Object.assign(new Submission(), {
     id: SUBMISSION_ID,
     content: 'upload-abc.zip',
@@ -412,6 +420,7 @@ async function flushPromises() {
 describe('GradingWorker', () => {
   let em: FakeEntityManager;
   let stepCompletion: { evaluateStepCompletion: ReturnType<typeof vi.fn> };
+  const notifyAssignmentGraded = vi.fn(() => Promise.resolve(false));
   let queue: { getJobs: ReturnType<typeof vi.fn> };
   let worker: GradingWorker;
   let container: FakeContainer;
@@ -441,6 +450,7 @@ describe('GradingWorker', () => {
         imageForRun: h.imageForRun,
         isImagePending: h.isImagePending,
       }),
+      stub<NotificationsService>({ notifyAssignmentGraded }),
     );
   }
 
@@ -2110,6 +2120,14 @@ describe('GradingWorker', () => {
       expect(run.status).toBe(GradingStatusEnum.QUEUED);
       expect(em.fork).not.toHaveBeenCalled();
       expect(em.flush).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks whether the grade was the last one of the assignment', async () => {
+      notifyAssignmentGraded.mockClear();
+      em.addSubmission(makeSubmission());
+
+      await worker.applyGrade(SUBMISSION_ID, 7, '');
+      expect(notifyAssignmentGraded).toHaveBeenCalledExactlyOnceWith(31, 41);
     });
   });
 

@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { UniqueConstraintViolationException } from '@mikro-orm/postgresql';
 import { NotificationsService } from './notifications.service';
@@ -54,6 +55,7 @@ describe('NotificationsService', () => {
       expect(settings.preferences.map((p) => [p.type, p.enabled])).toEqual([
         [NotificationType.DUE_REMINDER, true],
         [NotificationType.GRADE_POSTED, true],
+        [NotificationType.ASSIGNMENT_GRADED, true],
       ]);
     });
 
@@ -69,6 +71,7 @@ describe('NotificationsService', () => {
       expect(settings.preferences.map((p) => [p.type, p.enabled])).toEqual([
         [NotificationType.DUE_REMINDER, true],
         [NotificationType.GRADE_POSTED, false],
+        [NotificationType.ASSIGNMENT_GRADED, true],
         [NotificationType.GRADING_DIGEST, true],
       ]);
     });
@@ -175,6 +178,28 @@ describe('NotificationsService', () => {
   });
 
   describe('notifyGradePosted', () => {
+    // Whether it was the last step to grade is covered in notifications.e2e-spec
+    let assignmentEmail: MockInstance<
+      NotificationsService['notifyAssignmentGraded']
+    >;
+    beforeEach(() => {
+      assignmentEmail = vi
+        .spyOn(service, 'notifyAssignmentGraded')
+        .mockResolvedValue(false);
+    });
+
+    it("sends only the assignment's email for the last step", async () => {
+      em.findOneOrFail.mockResolvedValue(
+        submission(user(1, [Role.STUDENT]), ''),
+      );
+      assignmentEmail.mockResolvedValue(true);
+
+      await service.notifyGradePosted(5);
+
+      expect(assignmentEmail).toHaveBeenCalledWith(4, 1);
+      expect(mail.send).not.toHaveBeenCalled();
+    });
+
     const submission = (student: User, feedback: string) => ({
       id: 5,
       grade: 8,

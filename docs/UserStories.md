@@ -30,7 +30,7 @@
 19. As a teacher, I want to be able to see stats per assignment including things like bell curves to see how the class did on an assignment.
 20. As a teacher, I want to have the system flag submissions that are similar to others so I can see if students are cheating and sharing solutions.
 21. As a teacher, I want to be able to be able to see who needs check-offs so that I can do them remotely when TAs aren't available. ✅
-22. As a teacher, I want to be able to export student data so that I can use it for external purposes.
+22. As a teacher, I want to be able to export student data so that I can use it for external purposes. ✅ (**Export grades** on a course's roster downloads a CSV)
 23. As a teacher, I want to be able to archive a course when it's over so that it's out of the way but nothing is lost. ✅
 24. As a teacher, I want my AI coding agent to be able to test graders on the server so that I can build graders faster. ✅
 25. As a teacher, I want to allow Docker inside a grading run so that I can grade assignments that use containers. ✅

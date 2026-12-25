@@ -26,6 +26,15 @@
   opacity: 0.9;
 }
 
+.exportButton {
+  min-height: 34px;
+}
+
+.exportButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* Toolbar: search, course select, role chips */
 .toolbar {
   display: flex;
