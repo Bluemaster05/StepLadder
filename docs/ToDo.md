@@ -18,7 +18,7 @@
 -- > hamburger menu for landing page for (log in, theme change, etc) (still none; the landing header just spaces out on small screens)
 --> ✅ next step component cut off (the Up next card wraps now)
 - if something is marked complete, i want that button to change so that you don't continously click the "mark complete" button wo any UI change (still says "Mark complete and continue" after it's complete)
-- the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho (All Students page has a course filter and Manage roster links, no invite yet)
+- ✅ the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho
 - ✅ adding a minimal animation of stepladder logo on start dashboard page (56f309b)
 - ✅ student view: view attempt components make different
 - add animation for opening next step
