@@ -23,6 +23,8 @@ export default function TeacherStudentGradesPage() {
     onToggleStep,
     onOverrideStepGrade,
     onOverrideAssignmentGrade,
+    onOverrideStepAttempts,
+    onOverrideAssignmentDueDate,
   } = useStudentGrades(courseId, studentId);
 
   return (
@@ -44,6 +46,8 @@ export default function TeacherStudentGradesPage() {
       onToggleStep={onToggleStep}
       onOverrideStepGrade={onOverrideStepGrade}
       onOverrideAssignmentGrade={onOverrideAssignmentGrade}
+      onOverrideStepAttempts={onOverrideStepAttempts}
+      onOverrideAssignmentDueDate={onOverrideAssignmentDueDate}
     />
   );
 }

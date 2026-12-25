@@ -370,6 +370,26 @@ describe('SubmissionsService', () => {
       },
     );
 
+    it('allows submitting within granted extra attempts and blocks once exhausted', async () => {
+      stepsFindOne.mockResolvedValue(
+        makeStep({ max_attempts: 2, submissionType: textType }),
+      );
+      findSolution.mockResolvedValue(
+        makeSolution({ attempts: 2, extraAttempts: 1 }),
+      );
+
+      await service.create({ step_id: 3, content: 'attempt 3' }, student);
+
+      findSolution.mockResolvedValue(
+        makeSolution({ attempts: 3, extraAttempts: 1 }),
+      );
+      await expect(
+        service.create({ step_id: 3, content: 'attempt 4' }, student),
+      ).rejects.toThrow(
+        new ConflictException("You've used all 3 attempts for this step."),
+      );
+    });
+
     it('refuses while an earlier submission is still being graded', async () => {
       findSolution.mockResolvedValue(makeSolution({ attempts: 1 }));
       em.findOne.mockResolvedValue(new Submission());

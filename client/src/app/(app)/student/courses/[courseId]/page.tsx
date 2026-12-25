@@ -41,11 +41,13 @@ async function loadStudentCourseData(courseId: number): Promise<StudentAssignmen
       if (isUpcoming) statusLabel = 'Upcoming';
       else if (isStarted) statusLabel = 'In progress';
 
+      const effectiveDueDate = progress?.dueDateOverride?.dueDate ?? assignment.due_date ?? null;
+
       return {
         id: assignment.id,
         title: assignment.title,
-        dueDateText: formatDueDate(assignment.due_date),
-        dueDate: assignment.due_date ?? null,
+        dueDateText: formatDueDate(effectiveDueDate),
+        dueDate: effectiveDueDate,
         progressPercent,
         isStarted,
         statusLabel,

@@ -1279,6 +1279,198 @@
       "comment": null
     },
     {
+      "name": "assignment_due_date_override",
+      "schema": "public",
+      "columns": {
+        "assignment_id": {
+          "name": "assignment_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "id": {
+          "name": "id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": true,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "overridden_at": {
+          "name": "overridden_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "overridden_by_id": {
+          "name": "overridden_by_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "assignment_id",
+            "user_id"
+          ],
+          "composite": true,
+          "constraint": true,
+          "keyName": "assignment_due_date_override_assignment_id_user_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "overridden_by_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "assignment_due_date_override_overridden_by_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "assignment_due_date_override_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "assignment_due_date_override_user_id_index",
+          "primary": false,
+          "unique": false
+        }
+      ],
+      "checks": [],
+      "triggers": [],
+      "foreignKeys": {
+        "assignment_due_date_override_assignment_id_foreign": {
+          "columnNames": [
+            "assignment_id"
+          ],
+          "constraintName": "assignment_due_date_override_assignment_id_foreign",
+          "localTableName": "public.assignment_due_date_override",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.assignment",
+          "deleteRule": "cascade"
+        },
+        "assignment_due_date_override_overridden_by_id_foreign": {
+          "columnNames": [
+            "overridden_by_id"
+          ],
+          "constraintName": "assignment_due_date_override_overridden_by_id_foreign",
+          "localTableName": "public.assignment_due_date_override",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.user",
+          "deleteRule": "set null"
+        },
+        "assignment_due_date_override_user_id_foreign": {
+          "columnNames": [
+            "user_id"
+          ],
+          "constraintName": "assignment_due_date_override_user_id_foreign",
+          "localTableName": "public.assignment_due_date_override",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.user",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null
+    },
+    {
       "name": "assignment_grade_override",
       "schema": "public",
       "columns": {
@@ -2648,7 +2840,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -2956,13 +3148,15 @@
           "unique": true
         },
         {
-          "columnNames": [],
+          "columnNames": [
+            "is_system_default"
+          ],
           "composite": false,
           "constraint": false,
           "keyName": "grader_config_single_system_default",
           "primary": false,
-          "unique": false,
-          "expression": "create unique index \"grader_config_single_system_default\" on \"grader_config\" (\"is_system_default\") where is_system_default"
+          "unique": true,
+          "where": "is_system_default"
         }
       ],
       "checks": [
@@ -4066,13 +4260,32 @@
           "unique": false
         },
         {
-          "columnNames": [],
-          "composite": false,
+          "columnNames": [
+            "step_id",
+            "id"
+          ],
+          "composite": true,
           "constraint": false,
           "keyName": "grading_run_step_history_index",
           "primary": false,
           "unique": false,
-          "expression": "create index \"grading_run_step_history_index\" on \"grading_run\" (\"step_id\", \"id\" desc) include (\"submission_id\", \"status\", \"trigger\", \"queued_at\", \"started_at\", \"finished_at\")"
+          "columns": [
+            {
+              "name": "step_id"
+            },
+            {
+              "name": "id",
+              "sort": "DESC"
+            }
+          ],
+          "include": [
+            "submission_id",
+            "status",
+            "trigger",
+            "queued_at",
+            "started_at",
+            "finished_at"
+          ]
         },
         {
           "columnNames": [
@@ -7211,11 +7424,7 @@
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [
-            "STUDENT",
-            "TEACHER",
-            "PLATFORM_ADMIN"
-          ],
+          "enumItems": [],
           "mappedType": "array"
         },
         "warn_count": {
@@ -7291,8 +7500,8 @@
       "checks": [
         {
           "name": "request_log_user_roles_check",
-          "expression": "\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
-          "definition": "check (\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "expression": "user_roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
+          "definition": "CHECK ((user_roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]))",
           "columnName": "user_roles"
         }
       ],
@@ -8138,6 +8347,57 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "extra_attempts": {
+          "name": "extra_attempts",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "extra_attempts_at": {
+          "name": "extra_attempts_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "extra_attempts_by_id": {
+          "name": "extra_attempts_by_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "grade_overridden_at": {
           "name": "grade_overridden_at",
           "type": "timestamptz(6)",
@@ -8261,6 +8521,16 @@
       "indexes": [
         {
           "columnNames": [
+            "extra_attempts_by_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "solution_extra_attempts_by_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "grade_overridden_by_id"
           ],
           "composite": false,
@@ -8304,6 +8574,18 @@
       "checks": [],
       "triggers": [],
       "foreignKeys": {
+        "solution_extra_attempts_by_id_foreign": {
+          "columnNames": [
+            "extra_attempts_by_id"
+          ],
+          "constraintName": "solution_extra_attempts_by_id_foreign",
+          "localTableName": "public.solution",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.user",
+          "deleteRule": "set null"
+        },
         "solution_grade_overridden_by_id_foreign": {
           "columnNames": [
             "grade_overridden_by_id"
@@ -9245,14 +9527,32 @@
         },
         {
           "columnNames": [
-            "solution_id"
+            "solution_id",
+            "created_at",
+            "id"
           ],
-          "composite": false,
+          "composite": true,
           "constraint": false,
           "keyName": "submission_solution_latest_index",
           "primary": false,
           "unique": false,
-          "expression": "create index \"submission_solution_latest_index\" on \"submission\" (\"solution_id\", \"created_at\" desc, \"id\" desc) include (\"grade\", \"status\")"
+          "columns": [
+            {
+              "name": "solution_id"
+            },
+            {
+              "name": "created_at",
+              "sort": "DESC"
+            },
+            {
+              "name": "id",
+              "sort": "DESC"
+            }
+          ],
+          "include": [
+            "grade",
+            "status"
+          ]
         }
       ],
       "checks": [
@@ -9497,11 +9797,7 @@
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [
-            "STUDENT",
-            "TEACHER",
-            "PLATFORM_ADMIN"
-          ],
+          "enumItems": [],
           "mappedType": "array"
         },
         "updated_at": {
@@ -9547,13 +9843,14 @@
       "checks": [
         {
           "name": "user_roles_allowed_check",
-          "expression": "\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[])",
-          "definition": "check (\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[]))"
+          "expression": "(((roles = ARRAY['STUDENT'::text]) OR (roles = ARRAY['TEACHER'::text])) OR (roles = ARRAY['PLATFORM_ADMIN'::text])) OR (roles = ARRAY['TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "definition": "CHECK (((((roles = ARRAY['STUDENT'::text]) OR (roles = ARRAY['TEACHER'::text])) OR (roles = ARRAY['PLATFORM_ADMIN'::text])) OR (roles = ARRAY['TEACHER'::text, 'PLATFORM_ADMIN'::text])))",
+          "columnName": "roles"
         },
         {
           "name": "user_roles_check",
-          "expression": "\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
-          "definition": "check (\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "expression": "roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
+          "definition": "CHECK ((roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]))",
           "columnName": "roles"
         }
       ],

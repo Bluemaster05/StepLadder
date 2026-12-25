@@ -65,6 +65,11 @@ import {
   assignmentOverrideDto,
   stepOverrideDto,
 } from '../grade-overrides/dto/grade-override.dto';
+import { AssignmentDueDateOverride } from '../student-overrides/entities/assignment-due-date-override.entity';
+import {
+  attemptOverrideDto,
+  dueDateOverrideDto,
+} from '../student-overrides/dto/student-override.dto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import {
@@ -554,14 +559,22 @@ export class StepsService {
           'submissions',
           'submissions.gradedBy',
           'gradeOverriddenBy',
+          'extraAttemptsBy',
         ],
       },
     );
-    const assignmentOverride = await this.em.findOne(
-      AssignmentGradeOverride,
-      { assignment: assignmentId, user: user.id },
-      { populate: ['overriddenBy'] },
-    );
+    const [assignmentOverride, dueDateOverride] = await Promise.all([
+      this.em.findOne(
+        AssignmentGradeOverride,
+        { assignment: assignmentId, user: user.id },
+        { populate: ['overriddenBy'] },
+      ),
+      this.em.findOne(
+        AssignmentDueDateOverride,
+        { assignment: assignmentId, user: user.id },
+        { populate: ['overriddenBy'] },
+      ),
+    ]);
     const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
 
     const progressEntries: StepProgressEntryDto[] = [];
@@ -668,6 +681,7 @@ export class StepsService {
         gradingStatus: attempts.at(-1)?.gradingStatus ?? null,
         grade,
         gradeOverride: stepOverrideDto(solution, original),
+        attemptOverride: attemptOverrideDto(step, solution),
         attempts,
       });
     }
@@ -696,6 +710,7 @@ export class StepsService {
         assignmentOverride,
         progressEntries.reduce((sum, entry) => sum + (entry.grade ?? 0), 0),
       ),
+      dueDateOverride: dueDateOverrideDto(assignment, dueDateOverride),
       steps: progressEntries,
     };
   }

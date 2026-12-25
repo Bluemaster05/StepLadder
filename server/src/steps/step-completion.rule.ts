@@ -13,9 +13,23 @@ type StepRuleFields = Pick<
 >;
 
 /**
+ * Total attempts allowed for one student on a step: the step's limit plus any extra
+ * attempts the teacher granted, or null when the step allows unlimited attempts.
+ */
+export function effectiveMaxAttempts(
+  step: Pick<Step, 'max_attempts'>,
+  solution?: Pick<Solution, 'extraAttempts'> | null,
+): number | null {
+  if (step.max_attempts == null) return null;
+  const extra = solution?.extraAttempts ?? 0;
+  return step.max_attempts + Math.max(0, extra);
+}
+
+/**
  * The one rule for whether a student has finished a step, which in a sequential
  * assignment also unlocks the next step. A step is finished when the student:
- * - has used every attempt (when the step limits attempts), or
+ * - has used every attempt (when the step limits attempts, including any extra attempts
+ *   granted to this student), or
  * - has met the step's completion criterion and, when one is set, reached its passing
  *   score (min_score). The passing score adds to the criterion; it never replaces it.
  *
@@ -25,8 +39,10 @@ export function meetsStepRequirement(
   step: StepRuleFields,
   attempts: number,
   grades: readonly number[],
+  extraAttempts = 0,
 ): boolean {
-  if (step.max_attempts != null && attempts >= step.max_attempts) {
+  const maxAttempts = effectiveMaxAttempts(step, { extraAttempts });
+  if (maxAttempts != null && attempts >= maxAttempts) {
     return true;
   }
 
@@ -59,7 +75,7 @@ function meetsCriterion(
 
 type SolutionRuleFields = Pick<
   Solution,
-  'attempts' | 'isComplete' | 'gradeOverride'
+  'attempts' | 'isComplete' | 'gradeOverride' | 'extraAttempts'
 > & {
   submissions: Iterable<Pick<Submission, 'grade'>>;
 };
@@ -92,5 +108,10 @@ export function isSolutionComplete(
   if (!step.completionCriterion || [...solution.submissions].length === 0) {
     return solution.isComplete;
   }
-  return meetsStepRequirement(step, solution.attempts ?? 0, gradesOf(solution));
+  return meetsStepRequirement(
+    step,
+    solution.attempts ?? 0,
+    gradesOf(solution),
+    solution.extraAttempts ?? 0,
+  );
 }
