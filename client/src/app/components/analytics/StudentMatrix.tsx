@@ -1,7 +1,5 @@
 'use client';
 
-// COPY-AUDIT: claude-opus (every string in this file)
-
 import { useState } from 'react';
 import Link from 'next/link';
 import type { StudentFlag } from '@/lib/api/analytics.api';
@@ -51,7 +49,6 @@ export interface StudentMatrixProps {
 
 type SortKey = 'name' | 'percent' | 'minutes' | 'attempts' | 'trend' | 'flags';
 
-// COPY-AUDIT: claude-opus
 const METRIC_LABEL: Record<MatrixMetric, string> = { grade: 'Grade', attempts: 'Attempts', minutes: 'Time' };
 
 const valueOf = (cell: MatrixCell, metric: MatrixMetric): number | null =>
@@ -129,9 +126,8 @@ export function StudentMatrix({
       <div className={styles.tableHead}>
         <h2 className={styles.cardTitle}>{title}</h2>
         {metrics.length > 1 && (
-          // COPY-AUDIT: claude-opus
           <Choice
-            label="Color by"
+            label="Metric"
             options={metrics.map((key) => ({ key, label: METRIC_LABEL[key] }))}
             value={metric}
             onChange={setMetric}
@@ -139,7 +135,6 @@ export function StudentMatrix({
         )}
       </div>
       <div className={styles.filters}>
-        {/* COPY-AUDIT: claude-opus */}
         <input
           type="search"
           className={styles.search}
@@ -168,7 +163,6 @@ export function StudentMatrix({
           <table className={styles.matrix}>
             <thead>
               <tr>
-                {/* COPY-AUDIT: claude-opus */}
                 {sortHead('name', 'Student')}
                 {sortHead('percent', 'Grade')}
                 {hasTrend && sortHead('trend', 'Trend')}

@@ -1,4 +1,3 @@
-// COPY-AUDIT: claude-opus (every string in this file)
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { NumberSummaryDto } from '@/lib/api/analytics.api';
@@ -70,9 +69,9 @@ export function BoxPlot({ rows, max, format }: BoxPlotProps) {
               summary
                 ? [
                     label,
-                    `Median ${format(summary.median)}, average ${format(summary.mean)}`,
-                    `Middle 50%: ${format(summary.q1)} to ${format(summary.q3)}`,
-                    `Range: ${format(summary.min)} to ${format(summary.max)}`,
+                    `Median: ${format(summary.median)} · Average: ${format(summary.mean)}`,
+                    `Middle 50%: ${format(summary.q1)}–${format(summary.q3)}`,
+                    `Range: ${format(summary.min)}–${format(summary.max)}`,
                     plural(summary.count, 'student'),
                   ].join('\n')
                 : undefined

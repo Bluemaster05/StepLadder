@@ -1,7 +1,5 @@
 'use client';
 
-// COPY-AUDIT: claude-opus (every string in this file)
-
 import { useId, useState, type FocusEvent, type PointerEvent, type ReactNode } from 'react';
 import { InfoTip } from '@/app/components/tooltip';
 import styles from './charts.module.css';
@@ -138,7 +136,6 @@ export function ChartCard({
           )}
           {table && table.rows.length > 0 && (
             <details className={styles.numbers}>
-              {/* COPY-AUDIT: claude-opus */}
               <summary>Show numbers</summary>
               <div className={styles.numbersScroll} tabIndex={0} role="region" aria-label={title}>
                 <table>

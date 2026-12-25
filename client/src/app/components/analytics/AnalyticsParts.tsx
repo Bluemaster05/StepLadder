@@ -1,7 +1,5 @@
 'use client';
 
-// COPY-AUDIT: claude-opus (every string in this file)
-
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import type {
@@ -184,7 +182,6 @@ export function Findings({ insights, steps, stepHref }: FindingsProps) {
         </div>
       )}
       {!showAll && insights.length > FINDINGS_SHOWN && (
-        // COPY-AUDIT: claude-opus
         <ShowMore onClick={() => setShowAll(true)}>{`Show all ${insights.length}`}</ShowMore>
       )}
     </section>
@@ -221,7 +218,6 @@ export function GradeHistogram({ distribution }: { distribution: DistributionDto
           : undefined
       }
       markers={[{ at: summary.mean / 100, label: `Average ${formatPercent(summary.mean)}` }]}
-      // COPY-AUDIT: claude-opus
       xTitle="Grade (%)"
     />
   );
@@ -234,7 +230,6 @@ export const histogramTable = (series: { label: string; bins: number[] }[]) => (
 
 /** The numbers beside a histogram. */
 export function GradeFacts({ summary }: { summary: NumberSummaryDto }) {
-  // COPY-AUDIT: claude-opus
   const facts: { label: string; value: string; info?: string }[] = [
     { label: 'Average', value: formatPercent(summary.mean) },
     { label: 'Median', value: formatPercent(summary.median) },
@@ -285,7 +280,6 @@ export function ActivityCharts({ activity, dueDate }: { activity: ActivityDto; d
     const due = new Date(dueDate);
     const dueDay = Date.UTC(due.getFullYear(), due.getMonth(), due.getDate());
     const at = ((dueDay - Date.parse(days[0].date)) / DAY_MS + due.getHours() / 24) / (days.length * bucketDays);
-    // COPY-AUDIT: claude-opus
     if (at >= 0 && at <= 1) markers.push({ at, label: `Due ${formatDay(due)}` });
   }
   const isEmpty = days.every((d) => d.submissions === 0);
@@ -333,9 +327,8 @@ export function FlagChips({ flags }: { flags: StudentFlag[] }) {
 }
 
 export const STATE_LEGEND: LegendEntry[] = [
-  // COPY-AUDIT: claude-opus
   { label: 'Completed', tone: 'strong' },
-  { label: 'Waiting for a grade', tone: 'soft' },
+  { label: 'Awaiting grade', tone: 'soft' },
   { label: 'In progress', tone: 'warn' },
   { label: 'Opened', tone: 'muted' },
   { label: 'Not opened', tone: 'empty' },

@@ -1,7 +1,5 @@
 'use client';
 
-// COPY-AUDIT: claude-opus (every string in this file)
-
 import { useState } from 'react';
 import Link from 'next/link';
 import type { StepAnalyticsDto, StepStudentDto } from '@/lib/api/analytics.api';
@@ -49,7 +47,6 @@ export function StepAnalyticsView({
 }: StepAnalyticsViewProps) {
   return (
     <div className={styles.page}>
-      {/* COPY-AUDIT: claude-opus */}
       <AssignmentHeader
         courseLabel={data?.assignment.courseTitle ?? ''}
         courseTitle={data?.assignment.title ?? ''}
@@ -90,7 +87,6 @@ export function StepAnalyticsView({
 
 function Content({ data, studentHref }: { data: StepAnalyticsDto; studentHref: (id: number) => string }) {
   const { step, studentCount } = data;
-  // COPY-AUDIT: claude-opus
   const completed = {
     label: 'Completed',
     value: `${step.completed} of ${studentCount}`,
@@ -99,7 +95,7 @@ function Content({ data, studentHref }: { data: StepAnalyticsDto; studentHref: (
   const time = {
     label: TEXT.typicalTime,
     value: formatMinutes(step.minutes?.median),
-    sub: step.minutes ? `${formatMinutes(step.minutes.q1)} to ${formatMinutes(step.minutes.q3)}` : undefined,
+    sub: step.minutes ? `${formatMinutes(step.minutes.q1)}–${formatMinutes(step.minutes.q3)}` : undefined,
     info: TEXT.timeByStepInfo,
   };
 
@@ -118,13 +114,13 @@ function Content({ data, studentHref }: { data: StepAnalyticsDto; studentHref: (
                 {
                   label: 'First try',
                   value: formatPercent(step.firstTryPercent),
-                  sub: `${step.attempted} tried it`,
+                  sub: `${step.attempted} attempted`,
                   info: TEXT.firstTryInfo,
                 },
                 {
-                  label: 'Attempts per student',
+                  label: 'Avg. attempts',
                   value: formatNumber(step.attempts?.mean),
-                  sub: step.attempts ? `Most: ${step.attempts.max}` : undefined,
+                  sub: step.attempts ? `Max: ${step.attempts.max}` : undefined,
                 },
                 time,
                 {
@@ -138,7 +134,7 @@ function Content({ data, studentHref }: { data: StepAnalyticsDto; studentHref: (
                 completed,
                 { label: 'Opened', value: `${step.opened} of ${studentCount}` },
                 time,
-                { label: 'Reopened later', value: String(step.returned), sub: 'After completing it' },
+                { label: 'Reopened', value: String(step.returned), sub: 'After completion' },
               ]
         }
       />
@@ -163,15 +159,14 @@ function AttemptCharts({ data }: { data: StepAnalyticsDto }) {
   const last = attemptBars.length;
   // The server puts everyone past ten attempts in the tenth bar
   const attemptLabel = (attempts: number) => (attempts === 10 && last === 10 ? '10+' : String(attempts));
-  // COPY-AUDIT: claude-opus
   return (
     <>
       <ChartCard
         title={TEXT.firstVsKept}
         emptyText={hasGrades ? null : TEXT.noGrades}
         legend={[
-          { label: `First attempt (average ${formatPercent(firstGrades.summary?.mean)})`, tone: 'muted' },
-          { label: `Final grade (average ${formatPercent(finalGrades.summary?.mean)})`, tone: 'strong' },
+          { label: `First attempt (avg. ${formatPercent(firstGrades.summary?.mean)})`, tone: 'muted' },
+          { label: `Final grade (avg. ${formatPercent(finalGrades.summary?.mean)})`, tone: 'strong' },
         ]}
         table={histogramTable([
           { label: 'First attempt', bins: firstGrades.bins },
@@ -222,11 +217,11 @@ function AttemptCharts({ data }: { data: StepAnalyticsDto }) {
         info={TEXT.doRetriesHelpInfo}
         emptyText={attemptProgress.length === 0 ? TEXT.noSubmissions : null}
         legend={[
-          { label: 'Completed by this attempt', tone: 'strong', isLine: true },
+          { label: 'Completed by attempt', tone: 'strong', isLine: true },
           { label: 'Average grade', tone: 'muted', isLine: true },
         ]}
         table={{
-          head: ['Attempt', 'Students', 'Average grade', 'Completed so far'],
+          head: ['Attempt', 'Students', 'Average grade', 'Completed'],
           rows: attemptProgress.map((p) => [
             p.attempt,
             p.students,
@@ -243,7 +238,7 @@ function AttemptCharts({ data }: { data: StepAnalyticsDto }) {
           ]}
           tips={attemptProgress.map(
             (p) =>
-              `Attempt ${p.attempt}\n${plural(p.students, 'student')}\nAverage grade ${formatPercent(p.meanPercent)}\n${formatPercent(p.completedPercent)} completed by now`
+              `Attempt ${p.attempt}\n${plural(p.students, 'student')}\nAverage grade: ${formatPercent(p.meanPercent)}\nCompleted: ${formatPercent(p.completedPercent)}`
           )}
           xTitle="Attempt"
         />
@@ -257,8 +252,7 @@ function TimeChart({ data }: { data: StepAnalyticsDto }) {
   const count = step.minutes?.count ?? 0;
   const labelEvery = Math.ceil(minutesBins.length / 7);
   const range = (from: number, to: number | null) =>
-    to === null ? `${formatMinutes(from)} or more` : `${formatMinutes(from)} to ${formatMinutes(to)}`;
-  // COPY-AUDIT: claude-opus
+    to === null ? `${formatMinutes(from)}+` : `${formatMinutes(from)}–${formatMinutes(to)}`;
   return (
     <ChartCard
       title={TEXT.timeSpent}
@@ -281,7 +275,7 @@ function TimeChart({ data }: { data: StepAnalyticsDto }) {
         <p className={styles.chartNote}>
           {step.measuredTimes === 0
             ? 'Estimated from submission times'
-            : `${count - step.measuredTimes} of ${count} times are estimated`}
+            : `${count - step.measuredTimes} of ${count} times estimated`}
         </p>
       )}
     </ChartCard>
@@ -291,7 +285,6 @@ function TimeChart({ data }: { data: StepAnalyticsDto }) {
 /** The feedback lines most students lost points with. */
 function FeedbackCard({ data }: { data: StepAnalyticsDto }) {
   const most = Math.max(1, ...data.feedback.map((f) => f.students));
-  // COPY-AUDIT: claude-opus
   return (
     <ChartCard
       title={TEXT.commonMistakes}
@@ -318,7 +311,6 @@ function FeedbackCard({ data }: { data: StepAnalyticsDto }) {
 
 function GradingCard({ data }: { data: StepAnalyticsDto }) {
   const { errors, retryGap, gradingWait, quickRetries, retries } = data;
-  // COPY-AUDIT: claude-opus
   return (
     <ChartCard title="Retries and grading">
       <dl className={`${styles.facts} ${styles.factsRow}`}>
@@ -405,7 +397,6 @@ function StepStudents({
   });
   const stuckCount = students.filter((s) => s.isStuck).length;
 
-  // COPY-AUDIT: claude-opus
   return (
     <section className={styles.tableCard} aria-label={TEXT.students}>
       <div className={styles.tableHead}>
@@ -457,7 +448,7 @@ function StepStudents({
                 <th scope="col">Student</th>
                 <th scope="col">Status</th>
                 {isScored && <th scope="col">Attempts</th>}
-                {isScored && <th scope="col">Grade by attempt</th>}
+                {isScored && <th scope="col">Attempt grades</th>}
                 {isScored && <th scope="col">Final grade</th>}
                 <th scope="col">Time</th>
                 <th scope="col">Last active</th>
@@ -476,7 +467,7 @@ function StepStudents({
                   </td>
                   {isScored && <td data-label="Attempts">{s.attempts || '—'}</td>}
                   {isScored && (
-                    <td data-label="Grade by attempt">
+                    <td data-label="Attempt grades">
                       <Trail grades={s.trail} />
                     </td>
                   )}

@@ -118,7 +118,6 @@ export function TeacherAssignmentView({
                 {isAssignmentClosed(assignment) && <span className={styles.heroBadge}>Closed</span>}
                 {analyticsHref && (
                   <Link href={analyticsHref} className={styles.secondaryButton}>
-                    {/* COPY-AUDIT: claude-opus */}
                     Analytics
                   </Link>
                 )}

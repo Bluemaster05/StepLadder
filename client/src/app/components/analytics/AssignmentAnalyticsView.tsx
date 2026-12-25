@@ -1,7 +1,5 @@
 'use client';
 
-// COPY-AUDIT: claude-opus (every string in this file)
-
 import { useState } from 'react';
 import Link from 'next/link';
 import type { AssignmentAnalyticsDto, StepStatsDto, TimelineDto } from '@/lib/api/analytics.api';
@@ -43,7 +41,6 @@ import styles from './analytics.module.css';
 
 export type AssignmentAnalyticsTab = 'overview' | 'steps' | 'time' | 'students';
 
-// COPY-AUDIT: claude-opus
 const TABS: { key: AssignmentAnalyticsTab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'steps', label: 'Steps' },
@@ -84,7 +81,6 @@ export function AssignmentAnalyticsView(props: AssignmentAnalyticsViewProps) {
 
   return (
     <div className={styles.page}>
-      {/* COPY-AUDIT: claude-opus */}
       <AssignmentHeader
         courseLabel={data?.assignment.courseTitle ?? ''}
         courseTitle=""
@@ -107,7 +103,6 @@ export function AssignmentAnalyticsView(props: AssignmentAnalyticsViewProps) {
       {loadError ? (
         <LoadError message={loadError} onRetry={onRetry} />
       ) : loading || !data ? (
-        // COPY-AUDIT: claude-opus
         <div className={assignmentStyles.notice}>Loading analytics…</div>
       ) : data.studentCount === 0 || data.steps.length === 0 ? (
         <div className={assignmentStyles.notice}>
@@ -145,7 +140,6 @@ function SummaryTiles({ data, onOpenFlagged }: { data: AssignmentAnalyticsDto; o
   const { studentCount, startedCount, finishedCount, onTimeCount } = data;
   const grades = data.grades.summary;
   const flagged = data.students.filter((s) => needsAttention(s.flags)).length;
-  // COPY-AUDIT: claude-opus
   return (
     <StatTiles
       tiles={[
@@ -169,7 +163,7 @@ function SummaryTiles({ data, onOpenFlagged }: { data: AssignmentAnalyticsDto; o
         {
           label: TEXT.typicalTime,
           value: formatMinutes(data.minutes?.median),
-          sub: data.minutes ? `${formatMinutes(data.minutes.q1)} to ${formatMinutes(data.minutes.q3)}` : undefined,
+          sub: data.minutes ? `${formatMinutes(data.minutes.q1)}–${formatMinutes(data.minutes.q3)}` : undefined,
           info: TEXT.typicalTimeInfo,
         },
         {
@@ -227,7 +221,6 @@ function OverviewTab({ data, stepHref }: TabProps) {
           emptyText={data.grades.summary ? null : TEXT.noGrades}
           controls={
             data.grades.summary && (
-              // COPY-AUDIT: claude-opus
               <Choice
                 label="Students"
                 options={[
@@ -291,7 +284,7 @@ function summaryTable(
   format: (value: number | null | undefined) => string
 ) {
   return {
-    head: ['Step', 'Students', 'Average', 'Median', 'Lowest', '25%', '75%', 'Highest'],
+    head: ['Step', 'Students', 'Average', 'Median', 'Min', '25th', '75th', 'Max'],
     rows: steps.map((step) => {
       const s = pick(step);
       return [
@@ -316,11 +309,10 @@ function StepsTab({ data, stepHref }: TabProps) {
           <table className={`${styles.table} ${styles.stepTable}`}>
             <thead>
               <tr>
-                {/* COPY-AUDIT: claude-opus */}
                 <th scope="col">Step</th>
                 <th scope="col">Completed</th>
                 <th scope="col">Average grade</th>
-                <th scope="col">Attempts per student</th>
+                <th scope="col">Avg. attempts</th>
                 <th scope="col">
                   First try
                   <InfoTip label="First try">{TEXT.firstTryInfo}</InfoTip>
@@ -347,7 +339,7 @@ function StepsTab({ data, stepHref }: TabProps) {
                     {s.completed} of {data.studentCount}
                   </td>
                   <td data-label="Average grade">{formatPercent(s.score?.mean)}</td>
-                  <td data-label="Attempts">{formatNumber(s.attempts?.mean)}</td>
+                  <td data-label="Avg. attempts">{formatNumber(s.attempts?.mean)}</td>
                   <td data-label="First try">{formatPercent(s.firstTryPercent)}</td>
                   <td data-label="Median time">{formatMinutes(s.minutes?.median)}</td>
                   <td data-label="Stuck" className={s.stuck > 0 ? styles.problem : undefined}>
@@ -375,7 +367,7 @@ function StepsTab({ data, stepHref }: TabProps) {
               x: s.minutes?.median ?? 0,
               y: s.score?.mean ?? 0,
               label: String(s.number),
-              tip: `${stepName(s)}\nMedian time ${formatMinutes(s.minutes?.median)}\nAverage grade ${formatPercent(s.score?.mean)}`,
+              tip: `${stepName(s)}\nMedian time: ${formatMinutes(s.minutes?.median)}\nAverage grade: ${formatPercent(s.score?.mean)}`,
             }))}
             xDomain={[0, longest]}
             yDomain={[0, 100]}
@@ -396,7 +388,6 @@ function AttemptsByStep({ steps, stepHref }: { steps: StepStatsDto[]; stepHref: 
   // A multiple of 4, so every gridline is a whole attempt
   const most = Math.ceil(Math.max(4, ...tried.map((s) => s.attempts?.max ?? 0)) / 4) * 4;
   return (
-    // COPY-AUDIT: claude-opus
     <ChartCard
       title="Attempts by step"
       info={TEXT.gradesByStepInfo}
@@ -489,7 +480,6 @@ function TimeTab({ data, stepHref }: TabProps) {
         title={TEXT.timeVsPoints}
         info={TEXT.timeVsPointsInfo}
         emptyText={timed.length === 0 ? TEXT.noTimes : null}
-        // COPY-AUDIT: claude-opus
         legend={[
           { label: 'Time', tone: 'strong' },
           { label: 'Points', tone: 'muted' },
@@ -514,7 +504,6 @@ function TimeTab({ data, stepHref }: TabProps) {
         info={TEXT.whatGoesWithGradesInfo}
         isWide
         controls={
-          // COPY-AUDIT: claude-opus
           <Choice
             label="Compare grades with"
             options={[
@@ -602,7 +591,6 @@ function StudentsTab({ data, stepHref, studentHref, timeline, isFlaggedFirst }: 
               />
             </div>
           ) : (
-            // COPY-AUDIT: claude-opus
             <p className={styles.quietNote}>Loading timeline…</p>
           )}
         </ChartCard>

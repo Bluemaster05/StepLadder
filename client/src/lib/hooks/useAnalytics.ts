@@ -72,7 +72,6 @@ export function useAssignmentAnalytics(assignmentId: number, showTimeline: boole
   const onExport = async () => {
     exportError.clear();
     setIsExporting(true);
-    // COPY-AUDIT: claude-opus
     const failed = 'Could not export analytics.';
     try {
       const res = await exportAssignmentAnalytics(assignmentId);

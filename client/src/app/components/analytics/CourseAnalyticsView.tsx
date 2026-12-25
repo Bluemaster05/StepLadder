@@ -1,7 +1,5 @@
 'use client';
 
-// COPY-AUDIT: claude-opus (every string in this file)
-
 import Link from 'next/link';
 import type { CourseAnalyticsDto } from '@/lib/api/analytics.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
@@ -36,7 +34,6 @@ export function CourseAnalyticsView({
 }: CourseAnalyticsViewProps) {
   return (
     <div className={styles.page}>
-      {/* COPY-AUDIT: claude-opus */}
       <AssignmentHeader
         courseLabel=""
         courseTitle={data?.courseTitle ?? ''}
@@ -94,7 +91,6 @@ function Content({
   );
   const lowest = Math.min(100, ...points.map((p) => p.y));
 
-  // COPY-AUDIT: claude-opus
   return (
     <>
       <StatTiles

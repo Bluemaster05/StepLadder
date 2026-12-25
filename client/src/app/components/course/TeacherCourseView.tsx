@@ -97,7 +97,6 @@ export function TeacherCourseView({
                   <ArrowUpRightIcon size={14} />
                 </Link>
                 <Link href={`/teacher/courses/${courseId}/analytics`} className={panelStyles.secondaryButton}>
-                  {/* COPY-AUDIT: claude-opus */}
                   Analytics
                 </Link>
                 {archived ? (

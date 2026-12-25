@@ -6,23 +6,20 @@ import { formatPercent, plural, stepName } from './types';
  * empty states and the findings.
  */
 
-// COPY-AUDIT: claude-opus
 export const STATE_LABEL: Record<StepState, string> = {
   COMPLETED: 'Completed',
-  WAITING: 'Waiting for a grade',
+  WAITING: 'Awaiting grade',
   IN_PROGRESS: 'In progress',
   OPENED: 'Opened',
   NOT_STARTED: 'Not opened',
 };
 
-// COPY-AUDIT: claude-opus
 export const PROGRESS_LABEL: Record<StudentProgress, string> = {
   FINISHED: 'Finished',
   IN_PROGRESS: 'In progress',
   NOT_STARTED: 'Not started',
 };
 
-// COPY-AUDIT: claude-opus
 export const FLAG_LABEL: Record<StudentFlag, string> = {
   STUCK: 'Stuck',
   INACTIVE: 'Inactive',
@@ -31,111 +28,108 @@ export const FLAG_LABEL: Record<StudentFlag, string> = {
   LATE: 'Late',
 };
 
-// COPY-AUDIT: claude-opus
 export const FLAG_REASON: Record<StudentFlag, string> = {
-  STUCK: '3 or more attempts on a step without completing it',
-  INACTIVE: 'No activity for 7 days with steps left',
-  NOT_STARTED: 'Due within 3 days or overdue',
-  LOW_GRADE: 'Below 60%, or far below the class average',
-  LATE: 'Worked past the due date',
+  STUCK: '3 or more attempts without completing a step.',
+  INACTIVE: 'No activity for 7 days on unfinished work.',
+  NOT_STARTED: 'Due within 3 days or overdue.',
+  LOW_GRADE: 'Finished below 60%, or 1.5 standard deviations below the class average.',
+  LATE: 'Active or submitted after the due date. Does not count toward Need attention.',
 };
 
-// COPY-AUDIT: claude-opus
 export const TEXT = {
   // Numbers across the top
   averageGrade: 'Average grade',
   finished: 'Finished',
   onTime: 'On time',
   typicalTime: 'Median time',
-  typicalTimeInfo: 'Active time across all steps, for students who finished.',
+  typicalTimeInfo: 'Active time across all steps for finished students, excluding gaps over an hour.',
   attempts: 'Attempts',
   needAttention: 'Need attention',
-  needAttentionInfo: 'Students who are stuck, inactive, not started or have a low grade.',
+  needAttentionInfo: 'Stuck, inactive, not started, or low grade. Late work alone is excluded.',
 
   // Findings
   findings: 'Findings',
-  noFindings: 'No unusual patterns.',
+  noFindings: 'No notable findings.',
 
   // Grades
   gradeSpread: 'Grade distribution',
-  gradeSpreadInfo: 'The curve is a normal distribution with the same average and spread.',
+  gradeSpreadInfo: 'Normal curve matched to the class average and standard deviation.',
   finishedOnly: 'Finished',
   everyoneGraded: 'All graded',
   noGrades: 'No grades yet',
-  stdDevInfo: 'How far grades typically fall from the average.',
+  stdDevInfo: 'Typical distance of grades from the average.',
   middleHalf: 'Middle 50%',
   gradesByStep: 'Grades by step',
-  gradesByStepInfo: 'The box is the middle 50% of students, the line is the median and the dot is the average.',
+  gradesByStepInfo: 'Box shows the middle 50%, line is the median, dot is the average.',
 
   // Where students are
   progressByStep: 'Progress by step',
 
   // Steps
-  stepNumbers: 'Step details',
+  stepNumbers: 'Step breakdown',
   firstTryInfo: 'Completed on the first attempt.',
   fitInfo:
-    'How closely this step’s grades follow grades on the other steps. Near 0 can mean an unclear step or a grader problem.',
+    "Correlation between this step's grades and grades on other steps. Near 0 or negative may indicate unclear instructions or a grader issue.",
   effortVsGrade: 'Time and grade by step',
   effortVsGradeInfo: 'Steps at the bottom right take the longest and score the lowest.',
 
   // Time
   timeByStep: 'Time by step',
   timeByStepInfo:
-    'Active time until the step was completed. Estimated from submission times when tracking data is missing.',
+    'Active time to complete the step, excluding gaps over an hour. Estimated from submission times when tracking data is unavailable.',
   timeVsPoints: 'Share of time and points',
-  timeVsPointsInfo: 'Median time on each step next to the points it is worth.',
+  timeVsPointsInfo: "Each step's share of total median time compared with its share of points.",
   noTimes: 'No time data yet',
   submissionsOverTime: 'Submissions over time',
   whenTheyWork: 'Submissions by day and hour',
   noSubmissions: 'No submissions yet',
   whatGoesWithGrades: 'Grade patterns',
-  whatGoesWithGradesInfo: 'Finished students only. A pattern does not prove a cause.',
-  leadAxis: 'Start before due date',
+  whatGoesWithGradesInfo: 'Finished students only. Correlation does not imply causation.',
+  leadAxis: 'Started before due',
   minutesAxis: 'Active time',
   attemptsAxis: 'Attempts',
 
   // Students
   students: 'Students',
   timeline: 'Submission timeline',
-  timelineInfo: 'Filled marks completed the step.',
+  timelineInfo: 'Filled circles indicate step completion.',
 
   // One step
-  firstVsKept: 'First attempt and final grade',
+  firstVsKept: 'First vs. final grade',
   attemptsNeeded: 'Attempts to complete',
-  attemptsNeededInfo: 'Students who have not completed the step are counted at their latest attempt.',
+  attemptsNeededInfo: 'Students who have not completed the step are counted at their current attempt count.',
   doRetriesHelp: 'Results by attempt',
-  doRetriesHelpInfo: 'Average grade is for the students who made that attempt.',
+  doRetriesHelpInfo: 'Average grade includes only students who made that attempt.',
   timeSpent: 'Time to complete',
-  commonMistakes: 'Common feedback on lost points',
+  commonMistakes: 'Feedback on lost points',
   commonMistakesInfo:
-    'Feedback given to at least 2 students. “Still open” counts students whose latest attempt has it.',
+    'Shown to 2 or more students. "Still open" counts students whose latest graded attempt still has this feedback.',
   noMistakes: 'No repeated feedback',
   gradingErrors: 'Grading errors',
   noErrors: 'No grading errors',
   retryPace: 'Median time to retry',
   quickRetries: 'Quick retries',
-  quickRetriesInfo: 'Submitted within 2 minutes of the last result.',
-  gradingWait: 'Median wait for a grade',
-  notScored: 'Students mark this step as done, so it has no attempts or grades.',
+  quickRetriesInfo: 'Submitted again within 2 minutes of the previous result.',
+  gradingWait: 'Median grading wait',
+  notScored: 'This step is self-marked and has no submissions or grades.',
 
   // The course
   gradesByAssignment: 'Grades by assignment',
-  assignmentNumbers: 'Assignment details',
+  assignmentNumbers: 'Assignment breakdown',
   completionByAssignment: 'Progress by assignment',
   timeByAssignment: 'Time by assignment',
   gradebook: 'Grades by student',
   trendInfo: 'Latest grade compared with the average of earlier assignments, in percentage points.',
-  courseGradeInfo: 'Points earned out of points possible on graded assignments that are finished or due.',
+  courseGradeInfo: 'Points earned out of possible points on finished or past-due graded assignments.',
   timeVsGrade: 'Time and grade',
 
   // Nothing to show
   noStudents: 'No students enrolled',
   noSteps: 'No published steps',
   noAssignments: 'No published assignments',
-  noMatches: 'No students match your filters.',
+  noMatches: 'No matching students.',
 };
 
-// COPY-AUDIT: claude-opus
 /** What a finding says: a few words, then the numbers behind it. */
 export function insightText(insight: InsightDto, steps: StepStatsDto[]): { title: string; detail: string } {
   const step = steps.find((s) => s.stepId === insight.stepId);
@@ -145,66 +139,72 @@ export function insightText(insight: InsightDto, steps: StepStatsDto[]): { title
   switch (insight.kind) {
     case 'BOTTLENECK':
       return {
-        title: `Students stop at ${name}`,
+        title: `Students stall at ${name}`,
         detail: `${value} of ${plural(compare, 'unfinished student')} last worked here`,
       };
     case 'STUCK':
       return {
         title: `${plural(value, 'student')} stuck on ${name}`,
-        detail: '3 or more attempts without completing it',
+        detail: '3 or more attempts without completing the step',
       };
     case 'HARDEST':
       return {
-        title: `${name} has the lowest grades`,
-        detail: `${formatPercent(value)} average, ${formatPercent(compare)} on other steps`,
+        title: `Lowest grades on ${name}`,
+        detail: `${formatPercent(value)} average vs. ${formatPercent(compare)} on other steps`,
       };
     case 'TIME_SINK':
       return {
-        title: `${name} takes the most time`,
-        detail: `${formatPercent(value)} of the time for ${formatPercent(compare)} of the points`,
+        title: `Most time spent on ${name}`,
+        detail: `${formatPercent(value)} of total time for ${formatPercent(compare)} of points`,
       };
     case 'MANY_ATTEMPTS':
-      return { title: `${name} takes the most attempts`, detail: `${value} per student on average` };
+      return { title: `Most attempts on ${name}`, detail: `${value} attempts per student on average` };
     case 'GRADING_ERRORS':
       return {
-        title: `Grading fails on ${name}`,
-        detail: `${formatPercent(value)} of attempts ended in a grading error`,
+        title: `Grading errors on ${name}`,
+        detail: `${formatPercent(value)} of attempts failed to grade`,
       };
     case 'WEAK_SIGNAL':
       return {
-        title: `${name} doesn’t match other grades`,
-        detail: 'Strong students score no better here. Check the instructions and grader',
+        title: `Low grade fit on ${name}`,
+        detail: 'Scores do not track other steps; review instructions or grader',
       };
     case 'LAST_DAY_RUSH':
-      return { title: 'Most work happens late', detail: `${formatPercent(value)} of attempts came in the last 24 hours` };
+      return {
+        title: 'Last-day submission rush',
+        detail: `${formatPercent(value)} of attempts submitted in the final 24 hours`,
+      };
     case 'EARLY_START':
-      return { title: 'Early starters score higher', detail: `Correlation of ${value} between start time and grade` };
+      return { title: 'Early starters score higher', detail: `Start time correlates with grade (r = ${value})` };
     case 'REVISITED':
       return {
-        title: `Students return to ${name}`,
-        detail: `${plural(value, 'student')} reopened it after completing it`,
+        title: `Students revisit ${name}`,
+        detail: `${plural(value, 'student')} reopened it after completion`,
       };
     case 'EASY':
-      return { title: `${name} is quick to pass`, detail: `${formatPercent(value)} completed it on the first attempt` };
+      return {
+        title: `High first-try pass rate on ${name}`,
+        detail: `${formatPercent(value)} completed on the first attempt`,
+      };
   }
 }
 
-// COPY-AUDIT: claude-opus
 /** The shape of a set of grades in a word or two. */
 export function shapeText(skew: number | null): string {
   if (skew === null) return '—';
-  if (skew <= -1) return 'Long low tail';
-  if (skew <= -0.5) return 'Some low grades';
-  if (skew >= 1) return 'Long high tail';
-  if (skew >= 0.5) return 'Some high grades';
+  if (skew <= -1) return 'Strongly skewed low';
+  if (skew <= -0.5) return 'Skewed low';
+  if (skew >= 1) return 'Strongly skewed high';
+  if (skew >= 0.5) return 'Skewed high';
   return 'Balanced';
 }
 
-// COPY-AUDIT: claude-opus
 /** What a correlation amounts to. */
 export function correlationText(r: number | null): string {
-  if (r === null) return 'Not enough students';
+  if (r === null) return 'Not enough data';
   const size = Math.abs(r);
   const strength = size >= 0.6 ? 'Strong' : size >= 0.3 ? 'Moderate' : size >= 0.15 ? 'Weak' : null;
-  return strength ? `${strength} ${r > 0 ? 'positive' : 'negative'} link (r = ${r})` : `No clear link (r = ${r})`;
+  return strength
+    ? `${strength} ${r > 0 ? 'positive' : 'negative'} correlation (r = ${r})`
+    : `No clear correlation (r = ${r})`;
 }

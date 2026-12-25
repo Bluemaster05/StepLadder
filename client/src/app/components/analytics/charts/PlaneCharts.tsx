@@ -1,4 +1,3 @@
-// COPY-AUDIT: claude-opus (every string in this file)
 import type { TimelineDto } from '@/lib/api/analytics.api';
 import { formatUserName } from '@/lib/userName';
 import { formatDay, formatMoment, heatStyle, plural } from '../types';
