@@ -3,6 +3,35 @@ div.container {
   max-width: 1080px;
 }
 
+/* One size whatever is open, so folders stay under the pointer as they open and close */
+.body {
+  height: min(540px, 65vh);
+}
+
+.columns {
+  display: flex;
+  gap: 12px;
+}
+
+div.files {
+  flex: 2 1 0;
+  max-height: none;
+}
+
+.viewer {
+  display: flex;
+  flex: 3 1 0;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+}
+
+pre.text {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
 .title {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -25,8 +54,8 @@ div.container {
 textarea.editor {
   display: block;
   width: 100%;
-  height: 480px;
-  max-height: 65vh;
+  flex: 1;
+  min-height: 0;
   padding: 12px;
   background: var(--inset);
   border: 1px solid var(--border);
@@ -35,7 +64,22 @@ textarea.editor {
   font-family: var(--font-mono), monospace;
   font-size: 12px;
   line-height: 1.5;
-  resize: vertical;
+  resize: none;
+}
+
+/* Inside the edge, as the scrolling column would cut it off outside */
+textarea.editor:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (max-width: 700px) {
+  .body {
+    height: 70vh;
+  }
+
+  .columns {
+    flex-direction: column;
+  }
 }
 
 @media (max-width: 600px) {

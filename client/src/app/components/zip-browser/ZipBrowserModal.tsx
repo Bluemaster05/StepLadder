@@ -71,9 +71,13 @@ export function ZipBrowserModal({ title, browser }: ZipBrowserModalProps) {
         </div>
 
         {browser.treeError ? (
-          <LoadError bare message={browser.treeError} onRetry={browser.onRetryTree} />
+          <div className={styles.body}>
+            <LoadError bare message={browser.treeError} onRetry={browser.onRetryTree} />
+          </div>
         ) : browser.entries === null ? (
-          <p className={modalStyles.modalSubtext}>Loading...</p>
+          <div className={styles.body}>
+            <p className={modalStyles.modalSubtext}>Loading...</p>
+          </div>
         ) : (
           <>
             {browser.incomplete && (
@@ -81,15 +85,15 @@ export function ZipBrowserModal({ title, browser }: ZipBrowserModalProps) {
                 Some files in this zip archive are not listed.
               </p>
             )}
-            <div className={browserStyles.browser}>
-              <div className={browserStyles.fileList} role="group" aria-label="Files">
+            <div className={`${styles.body} ${styles.columns}`}>
+              <div className={`${browserStyles.fileList} ${styles.files}`} role="group" aria-label="Files">
                 <FileTree
                   entries={browser.entries}
                   selectedPath={browser.selectedPath}
                   onSelect={browser.onSelect}
                 />
               </div>
-              <div className={browserStyles.viewer}>
+              <div className={styles.viewer}>
                 <FileViewer browser={browser} />
               </div>
             </div>
@@ -156,7 +160,7 @@ function FileViewer({ browser }: { browser: ZipBrowserState }) {
         <p className={modalStyles.modalSubtext}>This file is empty.</p>
       ) : (
         <>
-          <pre className={`${runStyles.logPre} ${browserStyles.viewerPre}`}>{file.content}</pre>
+          <pre className={`${runStyles.logPre} ${styles.text}`}>{file.content}</pre>
           {file.truncated && (
             <p className={modalStyles.modalSubtext}>Only the first 1 MB is shown.</p>
           )}
