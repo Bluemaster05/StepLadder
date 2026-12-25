@@ -85,7 +85,7 @@ export function EditCourseModal({ isOpen, onClose, form }: EditCourseModalProps)
         </p>
 
         <form onSubmit={handleSubmit} className={styles.form}>
-          <CourseFormFields idPrefix="edit-course" fields={form} />
+          <CourseFormFields idPrefix="edit-course" fields={form} disabled={archived} />
 
           <section className={styles.archiveSection} aria-labelledby="edit-course-archive">
             <div>
@@ -94,8 +94,8 @@ export function EditCourseModal({ isOpen, onClose, form }: EditCourseModalProps)
               </h2>
               <p className={styles.archiveText}>
                 {archived
-                  ? 'Hidden from course lists. Unarchive to restore.'
-                  : 'Hides this course from course lists without deleting any data.'}
+                  ? 'Read-only and hidden from course lists. Unarchive to make changes.'
+                  : 'Hides this course from course lists and makes it read-only without deleting any data.'}
               </p>
             </div>
             <button type="button" className={styles.archiveButton} onClick={handleToggleArchived} disabled={busy}>
@@ -117,11 +117,13 @@ export function EditCourseModal({ isOpen, onClose, form }: EditCourseModalProps)
 
           <div className={styles.modalActions}>
             <button type="button" className={styles.cancelButton} onClick={onClose} disabled={busy}>
-              Cancel
+              {archived ? 'Close' : 'Cancel'}
             </button>
-            <button type="submit" className={styles.createButton} disabled={busy}>
-              {isSubmitting ? 'Saving...' : 'Save changes'}
-            </button>
+            {!archived && (
+              <button type="submit" className={styles.createButton} disabled={busy}>
+                {isSubmitting ? 'Saving...' : 'Save changes'}
+              </button>
+            )}
           </div>
         </form>
       </div>

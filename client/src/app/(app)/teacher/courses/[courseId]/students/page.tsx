@@ -50,6 +50,7 @@ export default function TeacherCourseStudentsPage() {
 
   const [courseTitle, setCourseTitle] = useState<string>("");
   const [sequenceSubtitle, setSequenceSubtitle] = useState<string>("");
+  const [archived, setArchived] = useState<boolean>(false);
   const [students, setStudents] = useState<StudentMemberItem[]>([]);
   const [invites, setInvites] = useState<PendingInviteItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,6 +71,7 @@ export default function TeacherCourseStudentsPage() {
         if (cancelled || !res.success || !res.data) return;
         setCourseTitle(res.data.title);
         setSequenceSubtitle(formatStudentsSequence(res.data));
+        setArchived(Boolean(res.data.archivedAt));
       })
       .catch(() => undefined);
     return () => {
@@ -194,27 +196,30 @@ export default function TeacherCourseStudentsPage() {
       courseId={courseId}
       courseTitle={courseTitle}
       sequenceSubtitle={sequenceSubtitle}
+      archived={archived}
       students={students}
       loading={loading}
       loadError={loadError}
       onRetry={handleRetry}
-      onOpenAddStudents={() => setIsAddModalOpen(true)}
+      onOpenAddStudents={archived ? undefined : () => setIsAddModalOpen(true)}
       onExportGrades={handleExportGrades}
       isExporting={isExporting}
-      onToggleTaRole={handleToggleTaRole}
-      onRemoveStudent={handleRemoveStudent}
+      onToggleTaRole={archived ? undefined : handleToggleTaRole}
+      onRemoveStudent={archived ? undefined : handleRemoveStudent}
       isRemoving={isRemoving}
       removeError={removeError}
       invites={invites}
-      onCancelInvite={handleCancelInvite}
+      onCancelInvite={archived ? undefined : handleCancelInvite}
       addStudentsModal={
-        <AddStudentsModalContainer
-          isOpen={isAddModalOpen}
-          onClose={() => setIsAddModalOpen(false)}
-          courseId={courseId}
-          enrolledUserIds={students.map((s) => s.userId)}
-          onStudentsUpdated={reloadStudents}
-        />
+        archived ? undefined : (
+          <AddStudentsModalContainer
+            isOpen={isAddModalOpen}
+            onClose={() => setIsAddModalOpen(false)}
+            courseId={courseId}
+            enrolledUserIds={students.map((s) => s.userId)}
+            onStudentsUpdated={reloadStudents}
+          />
+        )
       }
     />
   );
