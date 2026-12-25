@@ -3949,8 +3949,8 @@ export interface components {
              */
             order?: number;
             /**
-             * @description The name of the grading file
-             * @example grading.zip
+             * @description How step completion is determined
+             * @example MANUAL_CHECKOFF
              * @enum {string}
              */
             completion_criterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
@@ -4153,8 +4153,8 @@ export interface components {
              */
             order?: number;
             /**
-             * @description The name of the grading file
-             * @example grading.zip
+             * @description How step completion is determined
+             * @example MANUAL_CHECKOFF
              * @enum {string}
              */
             completion_criterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";

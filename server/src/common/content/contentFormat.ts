@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { isRichTextDoc, sanitizeStepHtml } from '../functions/sanitizeHtml';
+import { humanizeFieldName } from '../validation/validationExceptionFactory';
 
 /** How a block of teacher-written text is stored and shown. */
 export enum ContentFormatEnum {
@@ -30,7 +31,9 @@ export function normalizeContent(
       return sanitizeStepHtml(content);
     case ContentFormatEnum.RICH_TEXT:
       if (!isRichTextDoc(content)) {
-        throw new BadRequestException(`${field} must be a TipTap document`);
+        throw new BadRequestException(
+          `${humanizeFieldName(field)} must be a valid rich text document.`,
+        );
       }
       return content;
     case ContentFormatEnum.PLAIN_TEXT:

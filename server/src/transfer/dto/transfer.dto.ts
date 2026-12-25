@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsInt, IsPositive } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsInt, IsPositive, Max } from 'class-validator';
+import { MAX_PG_INT } from '../../common/validation/validationDecorators';
 import { Semester } from '../../courses/enums/semester.enum';
 
 const MAX_SELECTED = 1000;
@@ -27,6 +28,7 @@ function IdList(what: string): PropertyDecorator {
     ArrayMaxSize(MAX_SELECTED)(target, property);
     IsInt({ each: true })(target, property);
     IsPositive({ each: true })(target, property);
+    Max(MAX_PG_INT, { each: true })(target, property);
   };
 }
 

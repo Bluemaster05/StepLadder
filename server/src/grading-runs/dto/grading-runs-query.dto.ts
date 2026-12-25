@@ -1,44 +1,47 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
-  IsDate,
   IsEnum,
   IsInt,
   IsOptional,
-  IsPositive,
   IsString,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  IsValidDate,
+  toStrictBoolean,
+  toStrictDate,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
 
 /** Where runs come from. Shared by the list, summary and health endpoints. */
 export class GradingRunsScopeQueryDto {
   @ApiPropertyOptional({ description: 'Only runs in this course', example: 1 })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   courseId?: number;
 
   @ApiPropertyOptional({
     description: 'Only runs in this assignment',
     example: 1,
   })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   assignmentId?: number;
 
   @ApiPropertyOptional({ description: 'Only runs for this step', example: 2 })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   stepId?: number;
 
   @ApiPropertyOptional({
@@ -47,11 +50,9 @@ export class GradingRunsScopeQueryDto {
     example: true,
     type: Boolean,
   })
-  @Transform(({ value }: { value: unknown }) =>
-    value === undefined ? undefined : value === true || value === 'true',
-  )
+  @Transform(toStrictBoolean)
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   includeStaff?: boolean;
 
   @ApiPropertyOptional({
@@ -60,11 +61,9 @@ export class GradingRunsScopeQueryDto {
     example: true,
     type: Boolean,
   })
-  @Transform(({ value }: { value: unknown }) =>
-    value === undefined ? undefined : value === true || value === 'true',
-  )
+  @Transform(toStrictBoolean)
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   mine?: boolean;
 }
 
@@ -92,9 +91,9 @@ export class GradingRunsFilterQueryDto extends GradingRunsScopeQueryDto {
     type: String,
     format: 'date-time',
   })
-  @Type(() => Date)
-  @IsDate()
-  @IsOptional()
+  @Transform(toStrictDate)
+  @IsValidDate()
+  @IsOptionalNotNull()
   from?: Date;
 
   @ApiPropertyOptional({
@@ -102,9 +101,9 @@ export class GradingRunsFilterQueryDto extends GradingRunsScopeQueryDto {
     type: String,
     format: 'date-time',
   })
-  @Type(() => Date)
-  @IsDate()
-  @IsOptional()
+  @Transform(toStrictDate)
+  @IsValidDate()
+  @IsOptionalNotNull()
   to?: Date;
 
   @ApiPropertyOptional({
@@ -131,11 +130,11 @@ export class GradingRunGroupsQueryDto extends GradingRunsScopeQueryDto {
   by!: GradingRunGroupByEnum;
 
   @ApiPropertyOptional({ description: 'Groups returned (1-100, default 20)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(100)
-  @IsOptional()
+  @IsOptionalNotNull()
   limit?: number;
 }
 
@@ -144,20 +143,19 @@ export class GradingRunsListQueryDto extends GradingRunsFilterQueryDto {
     description: 'nextCursor from the previous page',
     example: 120,
   })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   cursor?: number;
 
   @ApiPropertyOptional({
     description: 'Page size (1-100, default 50)',
     example: 50,
   })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(100)
-  @IsOptional()
+  @IsOptionalNotNull()
   limit?: number;
 }

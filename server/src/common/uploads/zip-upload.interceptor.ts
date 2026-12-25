@@ -14,8 +14,10 @@ import multer, { MulterError } from 'multer';
 import { Observable, finalize } from 'rxjs';
 import { getPlatformSettings } from '../../grader-configs/graderConfigStore';
 import { getUploadTempDir } from '../functions/storagePaths';
+import { humanizeFieldName } from '../validation/validationExceptionFactory';
 
 export const BYTES_PER_MB = 1024 * 1024;
+export const MAX_FIELD_SIZE_MB = 1;
 
 /** The `file` field's error, in the words the client is shown. */
 export function toUploadException(err: unknown, maxUploadMb: number): Error {
@@ -23,6 +25,12 @@ export function toUploadException(err: unknown, maxUploadMb: number): Error {
     if (err.code === 'LIMIT_FILE_SIZE') {
       return new PayloadTooLargeException(
         `Uploads can be at most ${maxUploadMb} MB`,
+      );
+    }
+    if (err.code === 'LIMIT_FIELD_VALUE') {
+      const label = err.field ? humanizeFieldName(err.field) : 'Field';
+      return new PayloadTooLargeException(
+        `${label} is too long (maximum is ${MAX_FIELD_SIZE_MB} MB).`,
       );
     }
     return new BadRequestException(
@@ -63,7 +71,11 @@ export class ZipUploadInterceptor implements NestInterceptor {
         destination: tempDir,
         filename: (_req, _file, cb) => cb(null, `${randomUUID()}.upload`),
       }),
-      limits: { fileSize: maxUploadMb * BYTES_PER_MB, files: 1 },
+      limits: {
+        fileSize: maxUploadMb * BYTES_PER_MB,
+        fieldSize: MAX_FIELD_SIZE_MB * BYTES_PER_MB,
+        files: 1,
+      },
     }).single('file');
 
     // On an error multer removes any partly written file itself

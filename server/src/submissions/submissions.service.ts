@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -732,6 +733,11 @@ export class SubmissionsService {
       );
     }
     const { grade, feedback_html } = updateSubmissionDto;
+    await this.em.populate(submission, ['solution.step']);
+    const maxPoints = submission.solution.step.points;
+    if (grade > maxPoints) {
+      throw new BadRequestException(`Grade can't be more than ${maxPoints}.`);
+    }
     const grader = await this.em.findOne(User, { id: user.id });
     wrap(submission).assign({
       grade,

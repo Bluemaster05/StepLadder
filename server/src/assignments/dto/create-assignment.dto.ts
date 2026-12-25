@@ -3,15 +3,19 @@ import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
-  IsISO8601,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   MaxLength,
 } from 'class-validator';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  IsValidIsoDate,
+  trimString,
+} from '../../common/validation/validationDecorators';
 
 export class CreateAssignmentDto {
   @ApiProperty({
@@ -19,9 +23,7 @@ export class CreateAssignmentDto {
     example: 'Assignment 1',
     maxLength: 50,
   })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(trimString)
   @IsNotEmpty()
   @MaxLength(50)
   @IsString()
@@ -35,7 +37,7 @@ export class CreateAssignmentDto {
     format: 'date-time',
     nullable: true,
   })
-  @IsISO8601()
+  @IsValidIsoDate()
   @IsOptional()
   due_date?: Date | null;
 
@@ -43,7 +45,7 @@ export class CreateAssignmentDto {
     description: 'The ID of the course the assignment belongs to',
     example: 1,
   })
-  @IsNumber()
+  @IsPositiveId()
   course_id!: number;
 
   @ApiProperty({
@@ -51,7 +53,7 @@ export class CreateAssignmentDto {
     example: true,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   visableToStudents?: boolean;
 
   @ApiPropertyOptional({
@@ -60,7 +62,7 @@ export class CreateAssignmentDto {
     example: false,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   isClosed?: boolean;
 
   @ApiPropertyOptional({
@@ -68,7 +70,7 @@ export class CreateAssignmentDto {
     example: false,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   allowLateSubmissions?: boolean;
 
   @ApiPropertyOptional({
@@ -77,7 +79,7 @@ export class CreateAssignmentDto {
     enum: StepProgressionModeEnum,
   })
   @IsEnum(StepProgressionModeEnum)
-  @IsOptional()
+  @IsOptionalNotNull()
   step_progression_mode?: StepProgressionModeEnum;
 
   @ApiPropertyOptional({
@@ -97,6 +99,6 @@ export class CreateAssignmentDto {
     example: ContentFormatEnum.RICH_TEXT,
   })
   @IsEnum(ContentFormatEnum)
-  @IsOptional()
+  @IsOptionalNotNull()
   instructions_format?: ContentFormatEnum;
 }

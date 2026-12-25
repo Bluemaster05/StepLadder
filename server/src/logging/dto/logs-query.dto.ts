@@ -1,19 +1,26 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
-  IsDate,
   IsEnum,
   IsIn,
   IsInt,
   IsOptional,
-  IsPositive,
   IsString,
   IsUUID,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  IsValidDate,
+  MAX_PG_INT,
+  toStrictBoolean,
+  toStrictDate,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 import { LogLevelEnum } from '../enums/logLevel.enum';
 import { LogSourceEnum } from '../enums/logSource.enum';
 
@@ -33,9 +40,6 @@ export const HTTP_METHODS = [
 export const REQUEST_LOG_SORTS = ['newest', 'slowest'] as const;
 export type RequestLogSort = (typeof REQUEST_LOG_SORTS)[number];
 
-const toBoolean = ({ value }: { value: unknown }) =>
-  value === undefined ? undefined : value === true || value === 'true';
-
 /** Paging and time range, shared by both logs. */
 class LogsPageQueryDto {
   @ApiPropertyOptional({
@@ -43,9 +47,9 @@ class LogsPageQueryDto {
     type: String,
     format: 'date-time',
   })
-  @Type(() => Date)
-  @IsDate()
-  @IsOptional()
+  @Transform(toStrictDate)
+  @IsValidDate()
+  @IsOptionalNotNull()
   from?: Date;
 
   @ApiPropertyOptional({
@@ -53,24 +57,23 @@ class LogsPageQueryDto {
     type: String,
     format: 'date-time',
   })
-  @Type(() => Date)
-  @IsDate()
-  @IsOptional()
+  @Transform(toStrictDate)
+  @IsValidDate()
+  @IsOptionalNotNull()
   to?: Date;
 
   @ApiPropertyOptional({ description: 'nextCursor from the previous page' })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   cursor?: number;
 
   @ApiPropertyOptional({ description: 'Page size (1-100, default 50)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(100)
-  @IsOptional()
+  @IsOptionalNotNull()
   limit?: number;
 }
 
@@ -106,10 +109,11 @@ export class RequestLogsQueryDto extends LogsPageQueryDto {
   @ApiPropertyOptional({
     description: 'Only requests that took at least this many milliseconds',
   })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(0)
-  @IsOptional()
+  @Max(MAX_PG_INT)
+  @IsOptionalNotNull()
   minDurationMs?: number;
 
   @ApiPropertyOptional({
@@ -133,18 +137,18 @@ export class RequestLogsQueryDto extends LogsPageQueryDto {
     description: 'Only requests that logged an error or warning',
     type: Boolean,
   })
-  @Transform(toBoolean)
+  @Transform(toStrictBoolean)
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   hasLogs?: boolean;
 
   @ApiPropertyOptional({
     description: "Only requests that reached their endpoint's flag limit",
     type: Boolean,
   })
-  @Transform(toBoolean)
+  @Transform(toStrictBoolean)
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   flagged?: boolean;
 
   @ApiPropertyOptional({ description: 'The X-Request-Id of one request' })
@@ -178,9 +182,8 @@ export class AppLogsQueryDto extends LogsPageQueryDto {
   requestId?: string;
 
   @ApiPropertyOptional({ description: 'Only logs from this grading run' })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   gradingRunId?: number;
 }

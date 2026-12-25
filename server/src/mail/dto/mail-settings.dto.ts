@@ -4,12 +4,12 @@ import {
   IsEmail,
   IsEnum,
   IsInt,
-  IsOptional,
   IsString,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsOptionalNotNull } from '../../common/validation/validationDecorators';
 import { MailProvider } from '../mailProvider.enum';
 
 export class MailSettingsDto {
@@ -113,7 +113,7 @@ export class UpdateMailSettingsDto {
     description: 'Left out keeps the saved secret; empty removes it',
     required: false,
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @MaxLength(1000)
   @IsString()
   graphClientSecret?: string;
@@ -143,7 +143,7 @@ export class UpdateMailSettingsDto {
     description: 'Left out keeps the saved password; empty removes it',
     required: false,
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @MaxLength(1000)
   @IsString()
   password?: string;
