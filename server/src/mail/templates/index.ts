@@ -16,6 +16,7 @@ import {
   verifyEmail,
 } from './accountEmails';
 import {
+  assignmentGraded,
   dueReminder,
   gradePosted,
   gradingDigest,
@@ -38,6 +39,7 @@ const templates: {
   'course-invite': courseInvite,
   'due-reminder': dueReminder,
   'grade-posted': gradePosted,
+  'assignment-graded': assignmentGraded,
   'grading-digest': gradingDigest,
   'test-email': testEmail,
   'job-failed': jobFailed,

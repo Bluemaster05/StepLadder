@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import {
   cancelCourseInvite,
+  exportCourseGrades,
   getCourseById,
   getCourseInvites,
   getCourseMembers,
@@ -21,8 +22,10 @@ import {
 } from "@/app/components/students";
 import { loadErrorMessage, required } from "@/lib/api/required";
 import { actionErrors } from "@/lib/notifications";
+import { saveFile } from "@/lib/saveFile";
 
 const actionError = actionErrors("roster");
+const exportError = actionErrors("grade-export");
 
 interface TeacherStudentsData {
   students: StudentMemberItem[];
@@ -53,6 +56,7 @@ export default function TeacherCourseStudentsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
@@ -100,6 +104,20 @@ export default function TeacherCourseStudentsPage() {
     setLoadError(null);
     reloadStudents();
   };
+
+  async function handleExportGrades() {
+    exportError.clear();
+    setIsExporting(true);
+    try {
+      const res = await exportCourseGrades(courseId);
+      if (res.success) saveFile(res.data.file, res.data.fileName);
+      else exportError.show("Could not export grades.", { details: [res.error.message] });
+    } catch {
+      exportError.show("Could not export grades.");
+    } finally {
+      setIsExporting(false);
+    }
+  }
 
   // Handle role edit (Student <-> TA)
   async function handleToggleTaRole(student: StudentMemberItem) {
@@ -184,6 +202,8 @@ export default function TeacherCourseStudentsPage() {
       loadError={loadError}
       onRetry={handleRetry}
       onOpenAddStudents={archived ? undefined : () => setIsAddModalOpen(true)}
+      onExportGrades={handleExportGrades}
+      isExporting={isExporting}
       onToggleTaRole={archived ? undefined : handleToggleTaRole}
       onRemoveStudent={archived ? undefined : handleRemoveStudent}
       isRemoving={isRemoving}

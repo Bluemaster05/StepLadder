@@ -23,6 +23,7 @@ import {
 } from '../test-utils/mock-entity-manager';
 import { stub } from '../test-utils/stub';
 import { type StepCompletionService } from '../submissions/step-completion.service';
+import { type NotificationsService } from '../notifications/notifications.service';
 import { type AssignmentsService } from '../assignments/assignments.service';
 import { type GraderConfigsService } from '../grader-configs/grader-configs.service';
 import { type StepsService } from '../steps/steps.service';
@@ -72,6 +73,7 @@ describe('archived course enforcement across services', () => {
       service = new GradeOverridesService(
         asEntityManager(em),
         stub<StepCompletionService>({ evaluateStepCompletion }),
+        stub<NotificationsService>({ notifyAssignmentGraded: vi.fn() }),
       );
     });
 

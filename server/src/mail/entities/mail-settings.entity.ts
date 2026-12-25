@@ -1,16 +1,25 @@
 import { Opt } from '@mikro-orm/core';
-import { Entity, PrimaryKey, Property } from '@mikro-orm/decorators/legacy';
+import {
+  Entity,
+  Enum,
+  PrimaryKey,
+  Property,
+} from '@mikro-orm/decorators/legacy';
+import { MailProvider } from '../mailProvider.enum';
 
 export const MAIL_SETTINGS_ID = 1;
 
 /**
  * How the app sends email, set by platform admins on the Email page. A single row (id 1).
- * With no host, nothing is sent: emails are written to the log instead.
+ * With SMTP and no host, nothing is sent: emails are written to the log instead.
  */
 @Entity()
 export class MailSettings {
   @PrimaryKey({ autoincrement: false })
   id!: number;
+
+  @Enum({ items: () => MailProvider, default: MailProvider.SMTP })
+  provider: MailProvider & Opt = MailProvider.SMTP;
 
   /** The SMTP server, e.g. smtp.resend.com. Null: email is only logged */
   @Property({ type: 'string', length: 255, nullable: true })
@@ -32,6 +41,17 @@ export class MailSettings {
    */
   @Property({ type: 'text', nullable: true, hidden: true })
   passwordEncrypted: (string & Opt) | null = null;
+
+  /** Microsoft Graph: the Entra tenant (id or domain) and the app registration's client id */
+  @Property({ type: 'string', length: 255, nullable: true })
+  graphTenantId: (string & Opt) | null = null;
+
+  @Property({ type: 'string', length: 255, nullable: true })
+  graphClientId: (string & Opt) | null = null;
+
+  /** The app registration's client secret, encrypted like the SMTP password */
+  @Property({ type: 'text', nullable: true, hidden: true })
+  graphClientSecretEncrypted: (string & Opt) | null = null;
 
   /** The From header, e.g. "StepLadder <noreply@labs.example.edu>" */
   @Property({ length: 255, default: 'StepLadder <noreply@localhost>' })

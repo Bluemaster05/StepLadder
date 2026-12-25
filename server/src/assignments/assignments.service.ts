@@ -51,7 +51,7 @@ import {
 } from './dto/progress-summary.dto';
 
 // Enough to work out progress; what students handed in and their feedback stay in the database
-const PROGRESS_FIELDS = [
+export const PROGRESS_FIELDS = [
   'user',
   'step',
   'attempts',

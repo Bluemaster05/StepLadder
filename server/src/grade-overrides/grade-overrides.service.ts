@@ -13,6 +13,7 @@ import { Step } from '../steps/entities/step.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { StepCompletionService } from '../submissions/step-completion.service';
 import { User } from '../users/entities/user.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 import { AssignmentGradeOverride } from './entities/assignment-grade-override.entity';
 
 function assertWithin(grade: number, points: number) {
@@ -31,6 +32,7 @@ export class GradeOverridesService {
   constructor(
     private readonly em: EntityManager,
     private readonly stepCompletionService: StepCompletionService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async setForStep(
@@ -48,6 +50,10 @@ export class GradeOverridesService {
     await this.em.flush();
     // The new grade may pass or fail the step
     await this.stepCompletionService.evaluateStepCompletion(solution);
+    await this.notificationsService.notifyAssignmentGraded(
+      solution.step.assignment.id,
+      studentId,
+    );
   }
 
   async clearForStep(stepId: number, studentId: number): Promise<void> {

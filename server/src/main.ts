@@ -34,6 +34,8 @@ async function bootstrap() {
       .map((origin) => origin.trim()),
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     credentials: true,
+    // Has the name to save a downloaded file under
+    exposedHeaders: ['Content-Disposition'],
   });
 
   app.useGlobalPipes(createValidationPipe());

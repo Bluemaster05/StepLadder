@@ -1,5 +1,6 @@
-import type { Transporter } from 'nodemailer';
+import type { SendMailOptions } from 'nodemailer';
 import nodemailer from 'nodemailer';
+import { GraphTransport, type GraphSettings } from './graphTransport';
 
 /**
  * Where outgoing email goes, as set on the admin Email page (MailSettings in the database,
@@ -10,8 +11,11 @@ import nodemailer from 'nodemailer';
  * - A host: email goes to that SMTP server. In development that is Mailpit
  *   (docker-compose), whose inbox is at http://localhost:8025. In production it is the
  *   provider's SMTP server (Resend, Postmark, Microsoft 365, ...).
+ * - Microsoft Graph (`graph` is set): email goes through the school's Microsoft 365, and
+ *   the SMTP fields aren't used.
  */
-export interface SmtpSettings {
+export interface MailTransportSettings {
+  graph: GraphSettings | null;
   host: string | null;
   port: number;
   /** true for implicit TLS (usually port 465). Port 587 upgrades with STARTTLS instead. */
@@ -24,10 +28,19 @@ export interface SmtpSettings {
   timeZone: string;
 }
 
-/** The SMTP connection, or null when there is no host and email is only logged. */
+/** What the app needs of a Nodemailer transport, whichever way it sends */
+export interface MailTransport {
+  sendMail(message: SendMailOptions): Promise<unknown>;
+  close(): void;
+}
+
+/** The connection to the mail server, or null when there is no host and email is only logged. */
 export function createMailTransport(
-  settings: SmtpSettings,
-): Transporter | null {
+  settings: MailTransportSettings,
+): MailTransport | null {
+  if (settings.graph) {
+    return nodemailer.createTransport(new GraphTransport(settings.graph));
+  }
   if (!settings.host) {
     return null;
   }
