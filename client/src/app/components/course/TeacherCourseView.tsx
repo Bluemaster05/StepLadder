@@ -96,6 +96,9 @@ export function TeacherCourseView({
                   Open grader
                   <ArrowUpRightIcon size={14} />
                 </AppLink>
+                <AppLink href={`/teacher/courses/${courseId}/analytics`} className={panelStyles.secondaryButton}>
+                  Analytics
+                </AppLink>
                 {archived ? (
                   onUnarchive && (
                     <button

@@ -996,9 +996,13 @@ export class StepsService {
         user: userEntity,
         attempts: 1,
         isComplete: true,
+        completedAt: new Date(),
       });
       this.em.persist(solution);
     } else {
+      if (isNoSubmission && !solution.isComplete) {
+        solution.completedAt = new Date();
+      }
       solution.isComplete = true;
       if (solution.attempts === 0) {
         solution.attempts = 1;

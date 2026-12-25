@@ -2836,6 +2836,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/{id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How a course's published assignments and students are doing */
+        get: operations["AnalyticsController_course"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Grades, attempts, time and progress of an assignment
+         * @description For the students enrolled now, without draft steps. Time on a step is what the browser measured, or the time from opening it to handing in when that is longer (students often work in another program). Gaps of over an hour count as time away.
+         */
+        get: operations["AnalyticsController_assignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/analytics/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When each student handed in each attempt, a page at a time */
+        get: operations["AnalyticsController_timeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/analytics/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an assignment's analytics as a CSV file
+         * @description One row per student, with the grade, attempts and minutes of each step.
+         */
+        get: operations["AnalyticsController_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How students did on one step: attempts, time and feedback */
+        get: operations["AnalyticsController_step"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add active time to your total for a step
+         * @description Sent by the student's assignment page. Does nothing for anyone who isn't a student of the course.
+         */
+        post: operations["AnalyticsController_recordActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teacher-overview/dashboard": {
         parameters: {
             query?: never;
@@ -6969,6 +7080,318 @@ export interface components {
             totalPages: number;
             items: components["schemas"]["UserFeedbackDto"][];
             counts: components["schemas"]["UserFeedbackCountsDto"];
+        };
+        NumberSummaryDto: {
+            count: number;
+            mean: number;
+            median: number;
+            stdDev: number;
+            min: number;
+            q1: number;
+            q3: number;
+            max: number;
+            skew: number | null;
+        };
+        DistributionDto: {
+            summary: components["schemas"]["NumberSummaryDto"] | null;
+            /** @description Ten bars: 0-9%, 10-19%, up to 90-100% and extra credit */
+            bins: number[];
+        };
+        CourseAssignmentStatsDto: {
+            id: number;
+            title: string;
+            /** Format: date-time */
+            dueDate: string | null;
+            totalPoints: number;
+            stepCount: number;
+            startedCount: number;
+            finishedCount: number;
+            onTimeCount: number;
+            totalAttempts: number;
+            /** @description Students with a flag other than LATE */
+            flaggedCount: number;
+            grades: components["schemas"]["NumberSummaryDto"] | null;
+            minutes: components["schemas"]["NumberSummaryDto"] | null;
+        };
+        /** @enum {string} */
+        StudentFlagEnum: "STUCK" | "INACTIVE" | "NOT_STARTED" | "LOW_GRADE" | "LATE";
+        /** @enum {string} */
+        StudentProgressEnum: "FINISHED" | "IN_PROGRESS" | "NOT_STARTED";
+        CourseCellDto: {
+            progress: components["schemas"]["StudentProgressEnum"];
+            percent: number | null;
+            minutes: number | null;
+        };
+        CourseStudentDto: {
+            id: number;
+            firstName: string;
+            lastName: string;
+            email: string;
+            /** @description Points earned over points possible, on graded assignments that are finished or due */
+            percent: number | null;
+            /** @description Their newest graded assignment against the average of the ones before, in percentage points */
+            trend: number | null;
+            minutes: number | null;
+            finishedCount: number;
+            /** Format: date-time */
+            lastActiveAt: string | null;
+            flags: components["schemas"]["StudentFlagEnum"][];
+            /** @description One per assignment, in order */
+            cells: components["schemas"]["CourseCellDto"][];
+        };
+        ActivityDayDto: {
+            /** @description YYYY-MM-DD: the day, or the first of the week */
+            date: string;
+            submissions: number;
+            students: number;
+            stepsCompleted: number;
+        };
+        ActivityDto: {
+            /** @description How many days each entry covers: 1 or 7 */
+            bucketDays: number;
+            days: components["schemas"]["ActivityDayDto"][];
+            /** @description Submissions by weekday (7 rows, Sunday first) and hour (24 columns) */
+            weekHours: number[][];
+        };
+        CorrelationDto: {
+            /** @description Pearson's r. Null with fewer than 8 students */
+            r: number | null;
+            count: number;
+        };
+        CourseAnalyticsDto: {
+            courseId: number;
+            courseTitle: string;
+            studentCount: number;
+            totalAttempts: number;
+            grades: components["schemas"]["DistributionDto"];
+            /** @description Published assignments, by due date */
+            assignments: components["schemas"]["CourseAssignmentStatsDto"][];
+            students: components["schemas"]["CourseStudentDto"][];
+            activity: components["schemas"]["ActivityDto"];
+            minutesVsGrade: components["schemas"]["CorrelationDto"];
+        };
+        AnalyticsAssignmentDto: {
+            id: number;
+            title: string;
+            courseId: number;
+            courseTitle: string;
+            /** Format: date-time */
+            dueDate: string | null;
+            isPublished: boolean;
+        };
+        StepStatsDto: {
+            stepId: number;
+            /** @description Its place among the published steps, from 1 */
+            number: number;
+            title: string | null;
+            points: number;
+            /** @description False for steps students only mark as done */
+            takesSubmission: boolean;
+            isAutograded: boolean;
+            /** @description Students who opened it or handed something in */
+            opened: number;
+            attempted: number;
+            /** @description Handed in and waiting to be graded */
+            waiting: number;
+            completed: number;
+            /** @description 3 or more attempts and not finished */
+            stuck: number;
+            /** @description Students who have not finished the assignment and worked on this step last */
+            stoppedHere: number;
+            /** @description Students who came back to it after finishing */
+            returned: number;
+            /** @description Kept grades, as percentages of its points */
+            score: components["schemas"]["NumberSummaryDto"] | null;
+            /** @description Attempts per student who tried it */
+            attempts: components["schemas"]["NumberSummaryDto"] | null;
+            totalAttempts: number;
+            /** @description Percentage of the students who tried it that finished it on their first attempt */
+            firstTryPercent: number | null;
+            minutes: components["schemas"]["NumberSummaryDto"] | null;
+            /** @description How many of those times were measured rather than estimated */
+            measuredTimes: number;
+            gradingErrors: number;
+            /** @description How well its grade agrees with the rest of the assignment, from -1 to 1 */
+            discrimination: number | null;
+        };
+        /** @enum {string} */
+        StepStateEnum: "COMPLETED" | "WAITING" | "IN_PROGRESS" | "OPENED" | "NOT_STARTED";
+        StudentCellDto: {
+            state: components["schemas"]["StepStateEnum"];
+            percent: number | null;
+            attempts: number;
+            minutes: number | null;
+        };
+        AssignmentStudentDto: {
+            id: number;
+            firstName: string;
+            lastName: string;
+            email: string;
+            progress: components["schemas"]["StudentProgressEnum"];
+            /** @description Share of the assignment's points. Null when nothing is graded */
+            percent: number | null;
+            points: number | null;
+            completedSteps: number;
+            attempts: number;
+            minutes: number | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            lastActiveAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Hours between starting and the due date. Negative when they started late */
+            leadHours: number | null;
+            flags: components["schemas"]["StudentFlagEnum"][];
+            /** @description One per step, in order */
+            cells: components["schemas"]["StudentCellDto"][];
+        };
+        /** @enum {string} */
+        InsightKindEnum: "BOTTLENECK" | "STUCK" | "HARDEST" | "TIME_SINK" | "MANY_ATTEMPTS" | "GRADING_ERRORS" | "WEAK_SIGNAL" | "LAST_DAY_RUSH" | "EARLY_START" | "REVISITED" | "EASY";
+        InsightDto: {
+            kind: components["schemas"]["InsightKindEnum"];
+            stepId: number | null;
+            /** @description What it is about: students, a percentage, attempts or a correlation, by kind */
+            value: number;
+            /** @description What to compare it with, for the kinds that have it */
+            compare: number | null;
+        };
+        AssignmentAnalyticsDto: {
+            assignment: components["schemas"]["AnalyticsAssignmentDto"];
+            totalPoints: number;
+            studentCount: number;
+            startedCount: number;
+            finishedCount: number;
+            /** @description Finished by the due date */
+            onTimeCount: number;
+            totalAttempts: number;
+            /** @description Everyone with a graded step, finished or not */
+            grades: components["schemas"]["DistributionDto"];
+            /** @description Only students who finished every step */
+            finishedGrades: components["schemas"]["DistributionDto"];
+            /** @description Minutes on the whole assignment, for those who finished */
+            minutes: components["schemas"]["NumberSummaryDto"] | null;
+            steps: components["schemas"]["StepStatsDto"][];
+            students: components["schemas"]["AssignmentStudentDto"][];
+            activity: components["schemas"]["ActivityDto"];
+            leadVsGrade: components["schemas"]["CorrelationDto"];
+            minutesVsGrade: components["schemas"]["CorrelationDto"];
+            attemptsVsGrade: components["schemas"]["CorrelationDto"];
+            /** @description Most pressing first */
+            insights: components["schemas"]["InsightDto"][];
+        };
+        TimelineEventDto: {
+            /** Format: date-time */
+            at: string;
+            stepId: number;
+            percent: number | null;
+            /** @description This is what finished the step */
+            completedStep: boolean;
+        };
+        TimelineRowDto: {
+            id: number;
+            firstName: string;
+            lastName: string;
+            email: string;
+            events: components["schemas"]["TimelineEventDto"][];
+        };
+        TimelineDto: {
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description At least 1, even with no rows */
+            totalPages: number;
+            /**
+             * Format: date-time
+             * @description The whole class's first event, so pages share one scale
+             */
+            from: string | null;
+            /** Format: date-time */
+            to: string | null;
+            items: components["schemas"]["TimelineRowDto"][];
+        };
+        AttemptBarDto: {
+            attempts: number;
+            /** @description Finished the step on this attempt */
+            completed: number;
+            /** @description Made this many attempts and has not finished */
+            notCompleted: number;
+        };
+        AttemptProgressDto: {
+            /** @description Which attempt, from 1 */
+            attempt: number;
+            /** @description Students who made it */
+            students: number;
+            meanPercent: number | null;
+            /** @description Percentage of everyone who tried the step that had finished by this attempt */
+            completedPercent: number;
+        };
+        RangeBinDto: {
+            from: number;
+            to: number | null;
+            count: number;
+        };
+        ErrorReasonDto: {
+            reason: string;
+            attempts: number;
+            students: number;
+        };
+        FeedbackThemeDto: {
+            text: string;
+            students: number;
+            attempts: number;
+            /** @description Students whose newest graded attempt still has it, so it was never fixed */
+            unresolved: number;
+        };
+        StepStudentDto: {
+            id: number;
+            firstName: string;
+            lastName: string;
+            email: string;
+            state: components["schemas"]["StepStateEnum"];
+            attempts: number;
+            isStuck: boolean;
+            firstPercent: number | null;
+            percent: number | null;
+            minutes: number | null;
+            isMeasured: boolean;
+            /** @description Grades of the newest 20 graded attempts, oldest first */
+            trail: number[];
+            /** Format: date-time */
+            lastActiveAt: string | null;
+        };
+        StepAnalyticsDto: {
+            assignment: components["schemas"]["AnalyticsAssignmentDto"];
+            studentCount: number;
+            stepCount: number;
+            previousStepId: number | null;
+            nextStepId: number | null;
+            step: components["schemas"]["StepStatsDto"];
+            firstGrades: components["schemas"]["DistributionDto"];
+            finalGrades: components["schemas"]["DistributionDto"];
+            /** @description The last entry also counts everyone who made more attempts */
+            attemptBars: components["schemas"]["AttemptBarDto"][];
+            attemptProgress: components["schemas"]["AttemptProgressDto"][];
+            minutesBins: components["schemas"]["RangeBinDto"][];
+            /** @description Minutes between a graded attempt and the next one */
+            retryGap: components["schemas"]["NumberSummaryDto"] | null;
+            /** @description Retries within two minutes of the last result */
+            quickRetries: number;
+            retries: number;
+            /** @description Minutes from handing in to getting a grade */
+            gradingWait: components["schemas"]["NumberSummaryDto"] | null;
+            minutesVsGrade: components["schemas"]["CorrelationDto"];
+            /** @description Most common first */
+            errors: components["schemas"]["ErrorReasonDto"][];
+            /** @description Feedback lines on attempts that lost points, by how many students got them */
+            feedback: components["schemas"]["FeedbackThemeDto"][];
+            activity: components["schemas"]["ActivityDto"];
+            students: components["schemas"]["StepStudentDto"][];
+        };
+        RecordStepActivityDto: {
+            /** @description Seconds of active time on the step since the last call. 0 when it was just opened. */
+            seconds: number;
         };
         DashboardCourseDto: {
             courseId: number;
@@ -14436,6 +14859,275 @@ export interface operations {
             };
             /** @description It was already deleted, or feedback is not turned on for this server. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_course: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone for days and hours, e.g. America/New_York (default UTC) */
+                timeZone?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseAnalyticsDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_assignment: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone for days and hours, e.g. America/New_York (default UTC) */
+                timeZone?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the assignment */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentAnalyticsDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_timeline: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Rows per page (1-100, default 25) */
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the assignment */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the assignment */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A CSV file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_step: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone for days and hours, e.g. America/New_York (default UTC) */
+                timeZone?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the step */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepAnalyticsDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_recordActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the step */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordStepActivityDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -537,7 +537,7 @@ export function AppShell({
                     <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>Grader</span>
                   </>
-                ) : pathname.includes("/progress-overview") || pathname.includes("/grade-overview") ? (
+                ) : /\/(progress-overview|grade-overview|analytics)(\/|$)/.test(pathname) ? (
                   <>
                     <AppLink
                       href={
@@ -550,7 +550,9 @@ export function AppShell({
                       {currentAssignmentInfo?.title ?? "Assignment"}
                     </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
-                    <span className={styles.breadcrumbCurrent}>Progress overview</span>
+                    <span className={styles.breadcrumbCurrent}>
+                      {/\/analytics(\/|$)/.test(pathname) ? "Analytics" : "Progress overview"}
+                    </span>
                   </>
                 ) : pathname.includes("/grading") ? (
                   <>
@@ -610,7 +612,7 @@ export function AppShell({
                       <span className={styles.breadcrumbCurrent}>Students</span>
                     </>
                   )
-                ) : pathname.includes("/grader") ? (
+                ) : pathname.includes("/grader") || pathname.endsWith("/analytics") ? (
                   <>
                     <AppLink
                       href={`/${currentCourse?.role ?? roleFromPath}/courses/${activeCourseId}`}
@@ -619,7 +621,9 @@ export function AppShell({
                       {currentCourse?.title ?? "Course"}
                     </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
-                    <span className={styles.breadcrumbCurrent}>Grader</span>
+                    <span className={styles.breadcrumbCurrent}>
+                      {pathname.endsWith("/analytics") ? "Analytics" : "Grader"}
+                    </span>
                   </>
                 ) : (
                   <span className={styles.breadcrumbCurrent}>

@@ -25,6 +25,13 @@ export class Solution {
   isComplete: boolean = false;
 
   /**
+   * When a step with nothing to hand in was marked done. Other steps are finished by an
+   * attempt, which has its own time.
+   */
+  @Property({ type: 'datetime', nullable: true, hidden: true })
+  completedAt?: Date | null;
+
+  /**
    * A grade the teacher set for the step in place of the one the attempts earned. The
    * attempts keep their own grades, so clearing this brings the earned grade back.
    */

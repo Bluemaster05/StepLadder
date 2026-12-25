@@ -112,8 +112,9 @@ export async function customFetch(input: Request): Promise<Response> {
     return unreachableResponse(SERVER_UNREACHABLE_MESSAGE);
   }
   // Whatever changed, don't answer the next read from before it. Visits only reorder lists, and
-  // the ones they affect are cleared where they're recorded
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(input.method) && !input.url.endsWith('/visit')) {
+  // the ones they affect are cleared where they're recorded. Time spent on a
+  // step only shows in analytics, which isn't shared
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(input.method) && !/\/(visit|activity)$/.test(input.url)) {
     clearSharedRequests();
   }
   if (GATEWAY_DOWN_STATUSES.includes(response.status)) {

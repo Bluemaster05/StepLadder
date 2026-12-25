@@ -1,0 +1,719 @@
+/* ---------- Frame ---------- */
+
+.card {
+  min-width: 0;
+  margin: 0;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.cardWide {
+  grid-column: 1 / -1;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 32px;
+  margin-bottom: 14px;
+}
+
+.titleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.title {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--tone);
+}
+
+.lineKey {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--tone);
+}
+
+/* Shades of the accent for amounts of one thing; warn and bad only for trouble */
+.toneStrong { --tone: var(--accent); }
+.toneSoft { --tone: color-mix(in srgb, var(--accent) 48%, var(--surface)); }
+.toneMuted { --tone: color-mix(in srgb, var(--text-muted) 55%, var(--surface)); }
+.toneWarn { --tone: var(--color-log-warn); }
+.toneBad { --tone: var(--color-grading-error); }
+.toneEmpty { --tone: var(--inset); }
+
+.key.toneEmpty,
+.stackPart.toneEmpty {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.body {
+  position: relative;
+}
+
+.empty {
+  margin: 0;
+  padding: 36px 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.tip {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 240px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  transform: translate(-50%, calc(-100% - 8px));
+  pointer-events: none;
+}
+
+.tipTitle {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.numbers {
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.numbers summary {
+  width: fit-content;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.numbers summary:hover {
+  color: var(--text);
+}
+
+.numbersScroll {
+  max-height: 260px;
+  margin-top: 8px;
+  overflow: auto;
+}
+
+.numbers table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.numbers th,
+.numbers td {
+  padding: 5px 12px 5px 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.numbers th {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* ---------- Plots with an x and y axis ---------- */
+
+.plotRow {
+  display: flex;
+  gap: 8px;
+  padding-top: 7px;
+}
+
+/* Room for the marker labels above the plot */
+.plotRowMarked {
+  padding-top: 26px;
+}
+
+.yAxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex-shrink: 0;
+  width: 36px;
+  /* Centers each label on its gridline */
+  margin: -7px 0;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 210px;
+}
+
+.gridlines {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.gridlines i {
+  height: 1px;
+  margin-bottom: -1px;
+  background: var(--border);
+  opacity: 0.7;
+}
+
+.columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.columnSlot {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 clamp(1px, 6%, 6px);
+}
+
+.columnSlot:hover {
+  background: color-mix(in srgb, var(--text-muted) 9%, transparent);
+}
+
+.columnStack,
+.columnGroup {
+  display: flex;
+  height: 100%;
+}
+
+.columnStack {
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+
+.columnGroup {
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.columnPart {
+  display: block;
+  background: var(--tone);
+  border-radius: 1px;
+}
+
+.columnStack .columnPart {
+  max-width: 64px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.columnStack .columnPart:last-child {
+  border-radius: 4px 4px 0 0;
+}
+
+.columnGroup .columnPart {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+}
+
+.curve,
+.lines,
+.trend {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.curve path,
+.lines polyline {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.lines polyline {
+  stroke: var(--tone);
+}
+
+.trend line {
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.lineDot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  background: var(--tone);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.marker {
+  position: absolute;
+  top: -6px;
+  bottom: 0;
+  border-left: 1.5px dashed var(--text-muted);
+  pointer-events: none;
+}
+
+.marker span {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  transform: translateX(-2px);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.markerLeft span {
+  right: 0;
+  left: auto;
+  transform: translateX(2px);
+}
+
+.columnLabels,
+.xAxis {
+  display: flex;
+  margin: 8px 0 0 44px;
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.columnLabels span {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.xAxis {
+  justify-content: space-between;
+}
+
+.columnLabels .phoneOnly {
+  display: none;
+}
+
+.axisTitle,
+.axisTitleY {
+  margin: 6px 0 0 44px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.axisTitleY {
+  margin: 0 0 6px;
+  text-align: left;
+}
+
+.dot {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: color-mix(in srgb, var(--accent) 72%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--surface);
+  transform: translate(-50%, -50%);
+}
+
+/* A finger or pointer needs more room than the dot */
+.dot::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+.dot:hover {
+  z-index: 1;
+  background: var(--accent);
+}
+
+.dotLabeled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  background: var(--tint);
+  border: 1.5px solid var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.dotLabeled:hover {
+  background: var(--tint);
+}
+
+/* ---------- One row per step ---------- */
+
+.rows,
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.rowLabel {
+  flex: 0 0 clamp(96px, 28%, 190px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.rowLink:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.rowEnd {
+  flex: 0 0 64px;
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.rowAxis {
+  font-size: 11px;
+}
+
+.rowTicks {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* Each label sits under its own gridline */
+.rows .rowTicks {
+  position: relative;
+  height: 14px;
+}
+
+.rows .rowTicks span {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.boxTrack {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  background:
+    linear-gradient(var(--border), var(--border)) 25% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--border), var(--border)) 50% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--border), var(--border)) 75% 0 / 1px 100% no-repeat;
+}
+
+.boxTrack i {
+  position: absolute;
+}
+
+.whisker {
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--text-muted);
+  opacity: 0.6;
+}
+
+.box {
+  top: 4px;
+  bottom: 4px;
+  min-width: 4px;
+  background: color-mix(in srgb, var(--accent) 38%, var(--surface));
+  border-radius: 4px;
+}
+
+.boxMedian {
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.boxMean {
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  background: var(--text);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+
+.stackTrack {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  height: 22px;
+}
+
+.stackPart {
+  min-width: 3px;
+  background: var(--tone);
+  border-radius: 2px;
+}
+
+.stackPart:first-child {
+  border-radius: 5px 2px 2px 5px;
+}
+
+.stackPart:last-child {
+  border-radius: 2px 5px 5px 2px;
+}
+
+.stackPart:only-child {
+  border-radius: 5px;
+}
+
+.pairTrack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pairBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.pairBar i {
+  height: 11px;
+  min-width: 2px;
+  background: var(--tone);
+  border-radius: 2px 4px 4px 2px;
+}
+
+/* ---------- Week ---------- */
+
+.week {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.weekRow {
+  display: grid;
+  grid-template-columns: 32px repeat(24, minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+}
+
+.weekDay,
+.weekHour {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.weekHour {
+  /* Runs over the empty labels next to it */
+  width: 0;
+  white-space: nowrap;
+}
+
+.weekCell {
+  height: 24px;
+  background: var(--inset);
+  border-radius: 4px;
+}
+
+.weekCell[style] {
+  background: color-mix(in srgb, var(--accent) var(--heat), var(--surface));
+}
+
+.weekCell:hover {
+  outline: 1.5px solid var(--text);
+}
+
+/* ---------- Timeline ---------- */
+
+.timeline {
+  gap: 4px;
+}
+
+.timeTrack {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  background: linear-gradient(var(--border), var(--border)) 0 50% / 100% 1px no-repeat;
+}
+
+.timeMark {
+  position: absolute;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  background: var(--surface);
+  border: 1.5px solid var(--text-muted);
+  border-radius: 50%;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-muted);
+  transform: translate(-50%, -50%);
+}
+
+.timeMarkDone {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+
+.timeMark:hover {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--text);
+}
+
+.timeDue {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  border-left: 1.5px dashed var(--color-grading-error);
+}
+
+@media (max-width: 700px) {
+  .card {
+    padding: 16px 14px;
+  }
+
+  .plot {
+    height: 180px;
+  }
+
+  .yAxis {
+    width: 30px;
+  }
+
+  .columnLabels,
+  .xAxis,
+  .axisTitle {
+    margin-left: 38px;
+  }
+
+  .columnLabels {
+    font-size: 10px;
+  }
+
+  .columnLabels .phoneOnly {
+    display: flex;
+  }
+
+  .columnLabels .wideOnly {
+    display: none;
+  }
+
+  /* The name goes above its bar */
+  .rows .row:not(.rowAxis),
+  .timeline .row:not(.rowAxis) {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .rows .row:not(.rowAxis) .rowLabel,
+  .timeline .row:not(.rowAxis) .rowLabel {
+    flex: 1 1 100%;
+  }
+
+  .rowAxis .rowLabel {
+    display: none;
+  }
+
+  .rowEnd {
+    flex-basis: 56px;
+  }
+
+  .weekRow {
+    grid-template-columns: 26px repeat(24, minmax(0, 1fr));
+    gap: 1.5px;
+  }
+
+  .weekCell {
+    height: 20px;
+    border-radius: 2px;
+  }
+}

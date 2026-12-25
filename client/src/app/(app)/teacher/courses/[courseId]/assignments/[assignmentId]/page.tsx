@@ -103,6 +103,7 @@ function TeacherAssignmentPageContent() {
         needsGradingCount={gradingCounts?.needsGrading}
         gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
         progressOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
+        analyticsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/analytics` : undefined}
         onEditSettings={() => setIsSettingsModalOpen(true)}
         settingsModal={
           <CreateAssignmentModalContainer

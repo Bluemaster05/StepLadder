@@ -40,6 +40,7 @@ import { EmailToken } from './auth/entities/email-token.entity';
 import { MailSettings } from './mail/entities/mail-settings.entity';
 import { NotificationPreference } from './notifications/entities/notification-preference.entity';
 import { NotificationSent } from './notifications/entities/notification-sent.entity';
+import { StepActivity } from './analytics/entities/step-activity.entity';
 import { UserFeedback } from './user-feedback/entities/user-feedback.entity';
 
 export default defineConfig({
@@ -88,6 +89,7 @@ export default defineConfig({
     NotificationPreference,
     NotificationSent,
     UserFeedback,
+    StepActivity,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

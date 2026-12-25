@@ -1,5 +1,6 @@
 'use client';
 
+import { AppLink } from '@/app/components/app-link';
 import type { ReactNode } from 'react';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
@@ -59,7 +60,7 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   gradingRunsHref?: string;
   /** Link to this assignment's progress overview page. */
   progressOverviewHref?: string;
-
+  analyticsHref?: string;
 }
 
 export function TeacherAssignmentView({
@@ -90,6 +91,7 @@ export function TeacherAssignmentView({
   needsGradingCount = 0,
   gradingRunsHref,
   progressOverviewHref,
+  analyticsHref,
 }: TeacherAssignmentViewProps) {
   const { total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
@@ -115,6 +117,11 @@ export function TeacherAssignmentView({
                   {assignment.visableToStudents ? 'Published' : 'Draft'}
                 </span>
                 {isAssignmentClosed(assignment) && <span className={styles.heroBadge}>Closed</span>}
+                {analyticsHref && (
+                  <AppLink href={analyticsHref} className={styles.secondaryButton}>
+                    Analytics
+                  </AppLink>
+                )}
                 {!archived && (
                   <button
                     type="button"

@@ -37,6 +37,7 @@ import { AppShellModule } from './app-shell/app-shell.module';
 import { TeacherOverviewModule } from './teacher-overview/teacher-overview.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { TransferModule } from './transfer/transfer.module';
+import { AnalyticsModule } from './analytics/analytics.module';
 import { UserFeedbackModule } from './user-feedback/user-feedback.module';
 
 @Module({
@@ -68,6 +69,7 @@ import { UserFeedbackModule } from './user-feedback/user-feedback.module';
     NotificationsModule,
     TransferModule,
     UserFeedbackModule,
+    AnalyticsModule,
     TeacherOverviewModule,
     AppShellModule,
   ],

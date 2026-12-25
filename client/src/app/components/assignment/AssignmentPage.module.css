@@ -85,8 +85,10 @@
 
 .heroActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   flex-shrink: 0;
+  max-width: 100%;
   gap: 8px;
 }
 
