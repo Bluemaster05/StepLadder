@@ -789,6 +789,23 @@
           "enumItems": [],
           "mappedType": "boolean"
         },
+        "allow_ta_similarity_resolution": {
+          "name": "allow_ta_similarity_resolution",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
         "before_open": {
           "name": "before_open",
           "type": "text",
@@ -8467,6 +8484,811 @@
       "comment": null
     },
     {
+      "name": "similarity_flag",
+      "schema": "public",
+      "columns": {
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "flagged_by_id": {
+          "name": "flagged_by_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "id": {
+          "name": "id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": true,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "match_type": {
+          "name": "match_type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "EXACT_MATCH",
+            "IDENTICAL_FILE",
+            "CODE_SIMILARITY",
+            "TEXT_SIMILARITY",
+            "MANUAL"
+          ],
+          "mappedType": "enum"
+        },
+        "matched_tokens": {
+          "name": "matched_tokens",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "0",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "overlap": {
+          "name": "overlap",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "reviewed_by_id": {
+          "name": "reviewed_by_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "score": {
+          "name": "score",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "solution_a_id": {
+          "name": "solution_a_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "solution_b_id": {
+          "name": "solution_b_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "AUTO",
+            "MANUAL"
+          ],
+          "mappedType": "enum"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'OPEN'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "OPEN",
+            "CONFIRMED",
+            "DISMISSED"
+          ],
+          "mappedType": "enum"
+        },
+        "step_id": {
+          "name": "step_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "submission_a_id": {
+          "name": "submission_a_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "submission_b_id": {
+          "name": "submission_b_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "flagged_by_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "similarity_flag_flagged_by_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "similarity_flag_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "reviewed_by_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "similarity_flag_reviewed_by_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "solution_a_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "similarity_flag_solution_a_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "solution_b_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "similarity_flag_solution_b_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "step_id",
+            "solution_a_id",
+            "solution_b_id"
+          ],
+          "composite": true,
+          "constraint": true,
+          "keyName": "similarity_flag_step_id_solution_a_id_solution_b_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "step_id",
+            "status",
+            "group_id"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "similarity_flag_step_id_status_group_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "submission_a_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "similarity_flag_submission_a_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "submission_b_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "similarity_flag_submission_b_id_index",
+          "primary": false,
+          "unique": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "similarity_flag_match_type_check",
+          "expression": "\"match_type\" in ('EXACT_MATCH', 'IDENTICAL_FILE', 'CODE_SIMILARITY', 'TEXT_SIMILARITY', 'MANUAL')",
+          "definition": "check (\"match_type\" in ('EXACT_MATCH', 'IDENTICAL_FILE', 'CODE_SIMILARITY', 'TEXT_SIMILARITY', 'MANUAL'))",
+          "columnName": "match_type"
+        },
+        {
+          "name": "similarity_flag_source_check",
+          "expression": "\"source\" in ('AUTO', 'MANUAL')",
+          "definition": "check (\"source\" in ('AUTO', 'MANUAL'))",
+          "columnName": "source"
+        },
+        {
+          "name": "similarity_flag_status_check",
+          "expression": "\"status\" in ('OPEN', 'CONFIRMED', 'DISMISSED')",
+          "definition": "check (\"status\" in ('OPEN', 'CONFIRMED', 'DISMISSED'))",
+          "columnName": "status"
+        }
+      ],
+      "triggers": [],
+      "foreignKeys": {
+        "similarity_flag_flagged_by_id_foreign": {
+          "columnNames": [
+            "flagged_by_id"
+          ],
+          "constraintName": "similarity_flag_flagged_by_id_foreign",
+          "localTableName": "public.similarity_flag",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.user",
+          "deleteRule": "set null"
+        },
+        "similarity_flag_reviewed_by_id_foreign": {
+          "columnNames": [
+            "reviewed_by_id"
+          ],
+          "constraintName": "similarity_flag_reviewed_by_id_foreign",
+          "localTableName": "public.similarity_flag",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.user",
+          "deleteRule": "set null"
+        },
+        "similarity_flag_solution_a_id_foreign": {
+          "columnNames": [
+            "solution_a_id"
+          ],
+          "constraintName": "similarity_flag_solution_a_id_foreign",
+          "localTableName": "public.similarity_flag",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.solution",
+          "deleteRule": "cascade"
+        },
+        "similarity_flag_solution_b_id_foreign": {
+          "columnNames": [
+            "solution_b_id"
+          ],
+          "constraintName": "similarity_flag_solution_b_id_foreign",
+          "localTableName": "public.similarity_flag",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.solution",
+          "deleteRule": "cascade"
+        },
+        "similarity_flag_step_id_foreign": {
+          "columnNames": [
+            "step_id"
+          ],
+          "constraintName": "similarity_flag_step_id_foreign",
+          "localTableName": "public.similarity_flag",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.step",
+          "deleteRule": "cascade"
+        },
+        "similarity_flag_submission_a_id_foreign": {
+          "columnNames": [
+            "submission_a_id"
+          ],
+          "constraintName": "similarity_flag_submission_a_id_foreign",
+          "localTableName": "public.similarity_flag",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.submission",
+          "deleteRule": "cascade"
+        },
+        "similarity_flag_submission_b_id_foreign": {
+          "columnNames": [
+            "submission_b_id"
+          ],
+          "constraintName": "similarity_flag_submission_b_id_foreign",
+          "localTableName": "public.similarity_flag",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.submission",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null
+    },
+    {
+      "name": "similarity_step_state",
+      "schema": "public",
+      "columns": {
+        "applied_threshold": {
+          "name": "applied_threshold",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "boilerplate": {
+          "name": "boilerplate",
+          "type": "bytea",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "blob"
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "hash_limit": {
+          "name": "hash_limit",
+          "type": "double precision",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "double"
+        },
+        "id": {
+          "name": "id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": true,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "mostly_shared_count": {
+          "name": "mostly_shared_count",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "0",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "partial_count": {
+          "name": "partial_count",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "0",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "scan_key": {
+          "name": "scan_key",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "scanned_at": {
+          "name": "scanned_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "step_id": {
+          "name": "step_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "student_count": {
+          "name": "student_count",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "warning": {
+          "name": "warning",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "THRESHOLD_RAISED",
+            "TOO_SIMILAR"
+          ],
+          "mappedType": "enum"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "similarity_step_state_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "step_id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "similarity_step_state_step_id_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "similarity_step_state_warning_check",
+          "expression": "\"warning\" in ('THRESHOLD_RAISED', 'TOO_SIMILAR')",
+          "definition": "check (\"warning\" in ('THRESHOLD_RAISED', 'TOO_SIMILAR'))",
+          "columnName": "warning"
+        }
+      ],
+      "triggers": [],
+      "foreignKeys": {
+        "similarity_step_state_step_id_foreign": {
+          "columnNames": [
+            "step_id"
+          ],
+          "constraintName": "similarity_step_state_step_id_foreign",
+          "localTableName": "public.similarity_step_state",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.step",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null
+    },
+    {
       "name": "solution",
       "schema": "public",
       "columns": {
@@ -9111,6 +9933,57 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "similarity_boilerplate_percent": {
+          "name": "similarity_boilerplate_percent",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "similarity_check_enabled": {
+          "name": "similarity_check_enabled",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "true",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "similarity_threshold_percent": {
+          "name": "similarity_threshold_percent",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -9930,6 +10803,277 @@
             "id"
           ],
           "referencedTableName": "public.solution"
+        }
+      },
+      "comment": null
+    },
+    {
+      "name": "submission_fingerprint",
+      "schema": "public",
+      "columns": {
+        "content_sha256": {
+          "name": "content_sha256",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "engine_version": {
+          "name": "engine_version",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "files": {
+          "name": "files",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
+        "hashes": {
+          "name": "hashes",
+          "type": "bytea",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "blob"
+        },
+        "id": {
+          "name": "id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": true,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "indexed_at": {
+          "name": "indexed_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "is_partial": {
+          "name": "is_partial",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "is_sampled": {
+          "name": "is_sampled",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "solution_id": {
+          "name": "solution_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "submission_id": {
+          "name": "submission_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "token_count": {
+          "name": "token_count",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "submission_fingerprint_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "solution_id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "submission_fingerprint_solution_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "submission_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "submission_fingerprint_submission_id_index",
+          "primary": false,
+          "unique": false
+        }
+      ],
+      "checks": [],
+      "triggers": [],
+      "foreignKeys": {
+        "submission_fingerprint_solution_id_foreign": {
+          "columnNames": [
+            "solution_id"
+          ],
+          "constraintName": "submission_fingerprint_solution_id_foreign",
+          "localTableName": "public.submission_fingerprint",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.solution",
+          "deleteRule": "cascade"
+        },
+        "submission_fingerprint_submission_id_foreign": {
+          "columnNames": [
+            "submission_id"
+          ],
+          "constraintName": "submission_fingerprint_submission_id_foreign",
+          "localTableName": "public.submission_fingerprint",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.submission",
+          "deleteRule": "cascade"
         }
       },
       "comment": null

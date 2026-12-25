@@ -1,5 +1,6 @@
 "use client";
 
+import { taGraderSimilarity } from "@/app/(app)/_similarity/GraderSimilarityContainer";
 import { useParams } from "next/navigation";
 import { useStepGrading } from "@/lib/hooks/useStepGrading";
 import { useStudentCards } from "@/lib/hooks/useStudentCards";
@@ -26,6 +27,7 @@ export default function TaStepGradingPage() {
         step={step}
         queue={queue}
         studentCards={studentCards}
+        similarity={taGraderSimilarity}
         gradingRunsHref={
           step?.gradingType?.type === "AUTOGRADE"
             ? `/ta/courses/${courseId}/assignments/${assignmentId}/grading-runs?stepId=${stepId}`

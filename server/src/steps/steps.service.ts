@@ -82,6 +82,7 @@ import {
 } from '../student-overrides/dto/student-override.dto';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 import {
   AssignmentAttachment,
   AttachmentKindEnum,
@@ -102,18 +103,24 @@ import { MAX_VIEWED_BYTES } from '../common/functions/viewedFile';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GraderFilesDto, UpdateGraderFileDto } from './dto/grader-files.dto';
 
-/** A step as sent to the course's teacher and TAs: with its grading notes. */
+/** A step as sent to the course's teacher and TAs: with what students aren't shown. */
 export type StaffStep = EntityDTO<Step> & {
   gradingNotes: string | null;
   gradingNotesFormat: ContentFormatEnum;
+  similarityCheckEnabled: boolean;
+  similarityBoilerplatePercent: number | null;
+  similarityThresholdPercent: number | null;
 };
 
-/** Adds the grading notes, which the entity hides from serialized responses. */
-export function withGradingNotes(step: Step): StaffStep {
+/** Adds the fields the entity hides from serialized responses. */
+export function withStaffFields(step: Step): StaffStep {
   return {
     ...wrap(step).toObject(),
     gradingNotes: step.gradingNotes ?? null,
     gradingNotesFormat: step.gradingNotesFormat,
+    similarityCheckEnabled: step.similarityCheckEnabled,
+    similarityBoilerplatePercent: step.similarityBoilerplatePercent ?? null,
+    similarityThresholdPercent: step.similarityThresholdPercent ?? null,
   };
 }
 
@@ -185,6 +192,7 @@ export class StepsService {
     private readonly stepsGradingStorageService: StepsGradingStorageService,
     private readonly graderConfigsService: GraderConfigsService,
     private readonly imageBuilds: GraderImageBuildsService,
+    private readonly similarityQueue: SimilarityQueueService,
   ) {}
 
   /** The stored grading file's sha256, or null if it can't be read (worked out later). */
@@ -295,6 +303,11 @@ export class StepsService {
         createStepDto.grading_notes,
         'grading_notes',
       ),
+      similarityCheckEnabled: createStepDto.similarity_check_enabled ?? true,
+      similarityBoilerplatePercent:
+        createStepDto.similarity_boilerplate_percent ?? null,
+      similarityThresholdPercent:
+        createStepDto.similarity_threshold_percent ?? null,
     });
     this.em.persist(step);
     await this.em.flush();
@@ -312,7 +325,7 @@ export class StepsService {
       await this.imageBuilds.queueForStep(step.id);
     }
 
-    return withGradingNotes(await this.findOne(step.id, user));
+    return withStaffFields(await this.findOne(step.id, user));
   }
 
   /** A step's upload limit can't be more than the platform allows anyone to upload. */
@@ -351,7 +364,7 @@ export class StepsService {
           populate: ['gradingType', 'submissionType'],
         },
       );
-      return steps.map(withGradingNotes);
+      return steps.map(withStaffFields);
     }
 
     // Return all steps accessible to the user (enrolled students for open assignments)
@@ -414,7 +427,7 @@ export class StepsService {
     const step = await this.findOne(id, user);
     await this.em.populate(step, ['assignment.course']);
     return (await this.assignmentsService.isCourseStaff(step.assignment, user))
-      ? withGradingNotes(step)
+      ? withStaffFields(step)
       : step;
   }
 
@@ -488,6 +501,9 @@ export class StepsService {
       step_rich_text,
       grading_notes,
       grading_notes_format,
+      similarity_check_enabled,
+      similarity_boilerplate_percent,
+      similarity_threshold_percent,
       ...scalarFields
     } = updateStepDto;
     const notes = updateContent(
@@ -534,6 +550,15 @@ export class StepsService {
       ...(build_command !== undefined && {
         buildCommand: build_command?.trim() || null,
       }),
+      ...(similarity_check_enabled !== undefined && {
+        similarityCheckEnabled: similarity_check_enabled,
+      }),
+      ...(similarity_boilerplate_percent !== undefined && {
+        similarityBoilerplatePercent: similarity_boilerplate_percent,
+      }),
+      ...(similarity_threshold_percent !== undefined && {
+        similarityThresholdPercent: similarity_threshold_percent,
+      }),
     });
 
     const replacedFile = file ? step.gradingFileName : undefined;
@@ -554,7 +579,9 @@ export class StepsService {
     if (file || grader_config_id !== undefined || build_command !== undefined) {
       await this.imageBuilds.queueForStep(step.id);
     }
-    return withGradingNotes(await this.findOne(step.id, user));
+    // Only compared again if the new values change what is compared
+    this.similarityQueue.queueScan(step.id);
+    return withStaffFields(await this.findOne(step.id, user));
   }
 
   /** A step's stored grader, for the course's teacher and TAs only. */
@@ -670,7 +697,7 @@ export class StepsService {
     }
     await this.removeUnusedGrader(version);
     await this.imageBuilds.queueForStep(id);
-    return withGradingNotes(await this.findOne(id, user));
+    return withStaffFields(await this.findOne(id, user));
   }
 
   /** Deletes a replaced grading file, unless another step has it: seeded steps share them. */

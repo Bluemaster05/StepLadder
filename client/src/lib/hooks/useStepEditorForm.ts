@@ -93,6 +93,11 @@ export function useStepEditorForm({
   const [limitAttempts, setLimitAttempts] = useState(step?.max_attempts != null);
   const [maxAttempts, setMaxAttempts] = useState(step?.max_attempts ?? 3);
   const [gradePolicy, setGradePolicy] = useState<StepGradePolicy>(step?.gradePolicy ?? 'HIGHEST');
+  const [checkSimilarity, setCheckSimilarity] = useState(step?.similarityCheckEnabled ?? true);
+  const [boilerplatePercent, setBoilerplatePercent] = useState<number | null>(
+    step?.similarityBoilerplatePercent ?? null
+  );
+  const [thresholdPercent, setThresholdPercent] = useState<number | null>(step?.similarityThresholdPercent ?? null);
 
   const [instructions, setInstructions] = useState<ContentDraft>(() => instructionsOf(step));
   const [gradingNotes, setGradingNotes] = useState<ContentDraft>(() =>
@@ -227,6 +232,9 @@ export function useStepEditorForm({
         min_score: isUngraded || minScore === null || Number.isNaN(minScore) ? null : minScore,
         max_attempts: limitAttempts ? maxAttempts : null,
         grade_policy: gradePolicy,
+        similarity_check_enabled: checkSimilarity,
+        similarity_boilerplate_percent: boilerplatePercent,
+        similarity_threshold_percent: thresholdPercent,
         max_upload_mb: isFileUpload ? maxUploadMb : undefined,
         submission_type_id: submissionTypeId ?? undefined,
         grading_type_id: gradingTypeId ?? undefined,
@@ -304,7 +312,9 @@ export function useStepEditorForm({
     [
       assignmentId,
       autogradeFile,
+      boilerplatePercent,
       buildCommand,
+      checkSimilarity,
       gradePolicy,
       gradingNotes,
       gradingTypeId,
@@ -323,6 +333,7 @@ export function useStepEditorForm({
       points,
       stepId,
       submissionTypeId,
+      thresholdPercent,
       title,
     ]
   );
@@ -406,6 +417,13 @@ export function useStepEditorForm({
     setMaxAttempts: edited(setMaxAttempts),
     gradePolicy,
     setGradePolicy: edited(setGradePolicy),
+    checkSimilarity,
+    setCheckSimilarity: edited(setCheckSimilarity),
+    boilerplatePercent,
+    setBoilerplatePercent: edited(setBoilerplatePercent),
+    thresholdPercent,
+    setThresholdPercent: edited(setThresholdPercent),
+    hasSubmissions: submissionType !== undefined && submissionType !== 'None',
     instructions,
     setInstructions: edited(setInstructions),
     gradingNotes,

@@ -1,5 +1,6 @@
 'use client';
 
+import { teacherGraderSimilarity } from '@/app/(app)/_similarity/GraderSimilarityContainer';
 import { GraderWorkspace } from '@/app/components/assignment-grader';
 import { useAllCoursesGrader } from '@/lib/hooks/useAllCoursesGrader';
 import { useStudentCards } from '@/lib/hooks/useStudentCards';
@@ -27,6 +28,7 @@ export default function AllCoursesGraderPage() {
         }
         queue={queue}
         studentCards={studentCards}
+        similarity={teacherGraderSimilarity}
         assignments={assignments}
         gradingRunsHref="/teacher/grading-runs"
         onBrowseFiles={onBrowseFiles}

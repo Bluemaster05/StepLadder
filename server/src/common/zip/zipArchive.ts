@@ -239,6 +239,71 @@ export async function readZipFile(
   });
 }
 
+export interface ZipFilesRequest {
+  /** Files to look at; the rest are left out as if the zip didn't have them. */
+  include: (path: string) => boolean;
+  /** Which of those to read the contents of. */
+  read: (path: string) => boolean;
+  maxFiles: number;
+  /** A longer file isn't read at all. */
+  maxFileBytes: number;
+  maxTotalBytes: number;
+}
+
+export interface ZipFiles {
+  /** Every included file, read or not, by path. */
+  entries: { path: string; crc32: number; size: number }[];
+  files: { path: string; content: Buffer }[];
+  /** Files were left out: over a limit, damaged, or password protected. */
+  incomplete: boolean;
+}
+
+/** Reads many files from a zip, one at a time and never more than the limits in all. */
+export async function readZipFiles(
+  file: string,
+  { include, read, maxFiles, maxFileBytes, maxTotalBytes }: ZipFilesRequest,
+): Promise<ZipFiles> {
+  return withZip(file, async (zip) => {
+    const listing = await listEntries(file, zip);
+    const wanted = [...listing.byPath.values()]
+      .filter(({ listed }) => listed.type === 'file' && include(listed.path))
+      .sort((a, b) => (a.listed.path < b.listed.path ? -1 : 1));
+
+    const files: ZipFiles['files'] = [];
+    let { incomplete } = listing;
+    let total = 0;
+    for (const { listed, entry } of wanted) {
+      if (!read(listed.path) || listed.size === 0) continue;
+      const room = Math.min(maxFileBytes, maxTotalBytes - total);
+      if (files.length >= maxFiles || listed.size > room) {
+        incomplete = true;
+        continue;
+      }
+      try {
+        // The listed size can lie, so what comes out is limited too
+        const { content, truncated } = await readEntry(zip, entry, room);
+        if (truncated) {
+          incomplete = true;
+          continue;
+        }
+        total += content.length;
+        files.push({ path: listed.path, content });
+      } catch {
+        incomplete = true;
+      }
+    }
+    return {
+      entries: wanted.map(({ listed, entry }) => ({
+        path: listed.path,
+        crc32: entry.crc32,
+        size: listed.size,
+      })),
+      files,
+      incomplete,
+    };
+  });
+}
+
 interface EntryHeader {
   versionNeededToExtract: number;
   flags: number;

@@ -608,6 +608,18 @@ export interface StepEditorFormState {
   gradePolicy: StepGradePolicy;
   setGradePolicy: (policy: StepGradePolicy) => void;
 
+  /** Compare students' submissions with each other. */
+  checkSimilarity: boolean;
+  setCheckSimilarity: (check: boolean) => void;
+  /** Share of the class above which shared work is starter code; null for the default. */
+  boilerplatePercent: number | null;
+  setBoilerplatePercent: (percent: number | null) => void;
+  /** How similar two submissions must be to be flagged; null for the default. */
+  thresholdPercent: number | null;
+  setThresholdPercent: (percent: number | null) => void;
+  /** False for steps nobody submits anything to. */
+  hasSubmissions: boolean;
+
   instructions: ContentDraft;
   setInstructions: (draft: ContentDraft) => void;
   gradingNotes: ContentDraft;

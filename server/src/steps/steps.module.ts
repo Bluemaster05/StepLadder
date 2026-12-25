@@ -7,6 +7,7 @@ import { StepsGradingStorageService } from './steps-grading-storage.service';
 import { AssignmentsModule } from '../assignments/assignments.module';
 import { GraderConfigsModule } from '../grader-configs/grader-configs.module';
 import { GraderImagesModule } from '../grader-images/grader-images.module';
+import { SimilarityQueueModule } from '../similarity/similarity-queue.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { GraderImagesModule } from '../grader-images/grader-images.module';
     AssignmentsModule,
     GraderConfigsModule,
     GraderImagesModule,
+    SimilarityQueueModule,
   ],
   controllers: [StepsController],
   providers: [StepsService, StepsGradingStorageService],

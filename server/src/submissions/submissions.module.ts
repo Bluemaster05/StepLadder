@@ -10,6 +10,7 @@ import { StepCompletionService } from './step-completion.service';
 import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsModule } from '../assignments/assignments.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { SimilarityQueueModule } from '../similarity/similarity-queue.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     CoursesModule,
     AssignmentsModule,
     NotificationsModule,
+    SimilarityQueueModule,
   ],
   controllers: [SubmissionsController],
   providers: [

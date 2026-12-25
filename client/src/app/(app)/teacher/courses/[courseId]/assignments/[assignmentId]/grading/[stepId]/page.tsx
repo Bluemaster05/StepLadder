@@ -1,5 +1,6 @@
 "use client";
 
+import { teacherGraderSimilarity } from "@/app/(app)/_similarity/GraderSimilarityContainer";
 import { useParams } from "next/navigation";
 import { useStepGrading } from "@/lib/hooks/useStepGrading";
 import { useStudentCards } from "@/lib/hooks/useStudentCards";
@@ -26,6 +27,7 @@ export default function TeacherStepGradingPage() {
         step={step}
         queue={queue}
         studentCards={studentCards}
+        similarity={teacherGraderSimilarity}
         gradingRunsHref={
           step?.gradingType?.type === "AUTOGRADE"
             ? `/teacher/courses/${courseId}/assignments/${assignmentId}/grading-runs?stepId=${stepId}`

@@ -47,6 +47,7 @@ import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
 import { cleanupWorkspace } from './cleanupWorkspace';
 import { resolveConfigForStep } from '../grader-configs/graderConfigStore';
 import { createQueuedRun } from '../grading-runs/createQueuedRun';
+import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 import { stub } from '../test-utils/stub';
 import type { GraderImageBuilder } from '../grader-images/graderImageBuilder';
 
@@ -422,6 +423,7 @@ describe('GradingWorker', () => {
   let em: FakeEntityManager;
   let stepCompletion: { evaluateStepCompletion: ReturnType<typeof vi.fn> };
   const notifyAssignmentGraded = vi.fn(() => Promise.resolve(false));
+  const queueScan = vi.fn();
   let queue: { getJobs: ReturnType<typeof vi.fn> };
   let worker: GradingWorker;
   let container: FakeContainer;
@@ -452,6 +454,7 @@ describe('GradingWorker', () => {
         isImagePending: h.isImagePending,
       }),
       stub<NotificationsService>({ notifyAssignmentGraded }),
+      stub<SimilarityQueueService>({ queueScan }),
     );
   }
 
