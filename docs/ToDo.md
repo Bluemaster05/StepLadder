@@ -98,7 +98,7 @@
 - Logout✅
 - Register ✅
 - Forgot Password ✅ (emailed reset link, docs/Email.md)
-- Change Password ❌ (admins can change anyone's from the Users page, PR #13; users can't change their own yet)
+- Change Password ✅ (Settings page, with the current password; admins can change anyone's from the Users page, PR #13)
 - Change Name ✅ (Edit profile in the user menu)
 - Change Email ✅ (Settings page; the new address confirms by email)
 - Refresh Token Login for repeated Signin ✅ - LG
