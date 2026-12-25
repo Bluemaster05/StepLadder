@@ -49,6 +49,28 @@ Before you add or change an endpoint that returns a list, a view that renders on
 - **Check it with long data**: seed with `SEED_PROFILE=large` and look at the view on a phone and a desktop width.
 - If a list really can't grow (enum values, steps in an assignment), leave it unpaged. When you finish, say which choice you made for each new list and why.
 
+# Visual Check and Screenshot Rules
+When you add a view, or noticeably change how one looks, check it in the running app and show it in your final summary. A view is anything the user can see: a page, tab, panel, modal, drawer, banner, card, or a new state of one. This is a standing request from the user to open the app in a browser and take screenshots, so you don't need to ask first. Skip it only when nothing visible changed.
+
+**Before you stop or write the final summary:**
+1. **Run the app** (setup is in [README.md](README.md)) and open the view with real data. [docs/SeedData.md](docs/SeedData.md) lists which account to log in as for each case.
+   - If a dev server is already running, make sure it serves **your** checkout, not another worktree. If it doesn't, start yours on a free port, and set the API's `CORS_ORIGIN` to that client's address.
+   - Don't wipe or reseed the user's dev database (`yarn db:seed:fresh*`, `yarn db:schema:fresh`) without asking. Use a separate database if you need different data.
+2. **Look at it at both sizes**: desktop (1440x900) and mobile (390x844). Open every screenshot and look at it. Scroll through the whole view, and open any menu, modal or tab you added. If roles see different layouts, check each one you changed.
+3. **Fix what looks wrong**, then take new screenshots at both sizes. Repeat until both are good. Look for:
+   - sideways page scrolling, and content that is cut off or overlapping
+   - text that is squashed, badly wrapped or hard to read
+   - uneven spacing or alignment, and anything that doesn't match the rest of the app ([docs/DESIGNSPEC.md](docs/DESIGNSPEC.md))
+   - buttons and links that are hard to reach or tap on mobile
+   - broken images, stuck loading states and console errors
+4. **Put the final screenshots in the summary**: one desktop and one mobile for each new or changed view, labeled with the view, size and account used. Embed them as images with absolute paths (`![Roster, mobile](/abs/path/roster-mobile.png)`), or attach them if your tool can't embed. They must show the finished code, so retake them after any later visual change.
+
+Save screenshots outside the repo (a temp or scratchpad folder) and don't commit them. Stop any servers you started.
+
+If you delegate the work, the subagent does this check and returns the screenshot paths. The agent that writes the final summary looks at them and includes them.
+
+If you can't run the app or take screenshots, try to fix that first. If it still doesn't work, say in the summary that the view was **not visually checked** and why. Never imply that it was.
+
 # Common Issues
 - Api client gives error for url string. Or type errors on data from the api client: make sure that the schema.d.ts files is up to date from the server. Run `yarn openapi:generate` in the client project to update the schema. This requires the backend project to be running.
 

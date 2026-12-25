@@ -7,6 +7,7 @@ import type {
   GraderQueueTotalsDto,
 } from "@/lib/api/grader-queue.api";
 import type { SaveGradeOverride } from "@/app/components/grade-override";
+import type { SaveAttemptOverride } from "@/app/components/student-override";
 import type { GradingTimeline } from "@/app/components/grading-status/types";
 import { formatUserName } from "@/lib/userName";
 
@@ -83,6 +84,8 @@ export interface GraderQueue {
   onRegrade: (subId: number) => void;
   /** Sets the open row's step grade; null goes back to the earned one. */
   onOverrideGrade: SaveGradeOverride;
+  /** Grants extra attempts on the open row's step; null removes the override. */
+  onOverrideAttempts: SaveAttemptOverride;
 }
 
 export function isSubmissionGraded(submission: { grade?: number | null }): boolean {

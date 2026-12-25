@@ -65,6 +65,14 @@ export class GraderQueueItemDto {
   })
   gradeOverride!: number | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Extra attempts granted to this student on top of the step limit',
+  })
+  extraAttempts!: number | null;
+
   @ApiProperty({ type: GraderQueueLatestDto })
   latest!: GraderQueueLatestDto;
 }

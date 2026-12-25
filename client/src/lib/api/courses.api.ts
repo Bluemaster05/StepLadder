@@ -15,6 +15,7 @@ type CourseInviteResponseDto = components['schemas']['CourseInviteResponseDto'];
 type CourseInviteResultDto = components['schemas']['CourseInviteResultDto'];
 type CourseMemberCountsDto = components['schemas']['CourseMemberCountsDto'];
 type StudentCandidatesDto = components['schemas']['StudentCandidatesDto'];
+type PlatformCourseTotalsDto = components['schemas']['PlatformCourseTotalsDto'];
 
 type CourseListResponse = CourseResponseDto[];
 type MembershipListResponse = MembershipResponseDto[];
@@ -29,6 +30,7 @@ export type {
   CourseInviteResponseDto,
   CourseInviteResultDto,
   StudentCandidatesDto,
+  PlatformCourseTotalsDto,
   CourseListResponse,
   MembershipListResponse,
 };
@@ -48,6 +50,13 @@ export async function createCourse(data: CreateCourseDto): Promise<ApiResponse<C
 /** How many archived courses the user has, for showing a link to them. */
 export function getArchivedCourseCount(): Promise<ApiResponse<number>> {
   return appShellPart((shell) => shell.archivedCourseCount);
+}
+
+/** Course, assignment and enrollment counts across the platform. Platform admins only. */
+export async function getPlatformCourseTotals(): Promise<ApiResponse<PlatformCourseTotalsDto>> {
+  const { data, error } = await client.GET('/api/courses/platform-totals');
+  if (error || !data) return apiFailure(error, 'Could not load course totals');
+  return { success: true, data, error: null };
 }
 
 /** The first students matching `search` (2+ characters) who aren't in the course yet. */
@@ -246,4 +255,20 @@ export async function deleteCourse(id: number): Promise<ApiResponse<void>> {
     data: void 0,
     error: null,
   };
+}
+
+export interface GradesFile {
+  file: Blob;
+  fileName: string;
+}
+
+/** Everyone taking a course and their grades, as a CSV file. */
+export async function exportCourseGrades(courseId: number): Promise<ApiResponse<GradesFile>> {
+  const { data, error, response } = await client.GET('/api/courses/{id}/grades/export', {
+    params: { path: { id: courseId } },
+    parseAs: 'blob',
+  });
+  if (error || !data) return apiFailure(error, 'Could not export grades');
+  const fileName = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1];
+  return { success: true, data: { file: data, fileName: fileName ?? 'grades.csv' }, error: null };
 }

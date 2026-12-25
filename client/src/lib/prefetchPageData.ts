@@ -30,7 +30,6 @@ const PAGES: Record<string, () => void> = {
 function coursePage(section: CourseSection, courseId: number): void {
   getAssignments.prefetch(courseId);
   if (section === 'student') {
-    void getAppShell();
     getMyProgress.prefetch(courseId);
     return;
   }

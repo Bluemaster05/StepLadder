@@ -3,6 +3,7 @@
 import type { StepResponseDto } from '@/lib/api/steps.api';
 import type { SubmissionResponseDto } from '@/lib/api/submissions.api';
 import { GradeOverrideControl, type SaveGradeOverride } from '@/app/components/grade-override';
+import { AttemptOverrideControl, type SaveAttemptOverride } from '@/app/components/student-override';
 import { GradingNotes } from '@/app/components/grading-notes';
 import { feedbackDraftOf, isSubmissionGraded, type GradeDraft } from './types';
 import styles from './GraderWorkspace.module.css';
@@ -10,6 +11,8 @@ import styles from './GraderWorkspace.module.css';
 export interface GradingPanelProps {
   latest: SubmissionResponseDto;
   step: StepResponseDto;
+  /** Archived courses are read-only, so grades and feedback cannot be edited. */
+  readOnly?: boolean;
   isScoredAutomatically: boolean;
   latestAttemptNumber: number;
   viewedAttemptNumber: number;
@@ -26,6 +29,10 @@ export interface GradingPanelProps {
   gradeOverride: number | null;
   /** Left out for people who can't override grades */
   onOverrideGrade?: SaveGradeOverride;
+  /** Extra attempts granted to this student on this step, or null */
+  extraAttempts?: number | null;
+  /** Left out for people who can't grant extra attempts (or staff test submissions) */
+  onOverrideAttempts?: SaveAttemptOverride;
 }
 
 function validateScore(score: string, maxPoints: number): string | null {
@@ -44,6 +51,7 @@ function hasChanges(latest: SubmissionResponseDto, draft: GradeDraft, score: str
 export function GradingPanel({
   latest,
   step,
+  readOnly = false,
   isScoredAutomatically,
   latestAttemptNumber,
   viewedAttemptNumber,
@@ -58,11 +66,13 @@ export function GradingPanel({
   earnedGrade,
   gradeOverride,
   onOverrideGrade,
+  extraAttempts = null,
+  onOverrideAttempts,
 }: GradingPanelProps) {
   const stepPoints = step.points ?? 0;
   const isGraded = isSubmissionGraded(latest);
   const isViewingOlder = viewedAttemptNumber !== latestAttemptNumber;
-  const isReadOnly = isScoredAutomatically && isGraded;
+  const isReadOnly = readOnly || (isScoredAutomatically && isGraded);
 
   const score = draft.grade.trim();
   const scoreError = validateScore(score, stepPoints);
@@ -95,9 +105,25 @@ export function GradingPanel({
         <div>
           <p className={styles.fieldLabel}>Score</p>
           <p className={styles.readOnlyScore}>
-            {latest.grade ?? 0} <span>/ {stepPoints} points</span>
+            {isGraded ? (
+              <>
+                {latest.grade ?? 0} <span>/ {stepPoints} points</span>
+              </>
+            ) : (
+              'Not graded'
+            )}
           </p>
-          <p className={styles.fieldHint}>This step is scored automatically.</p>
+          <p className={styles.fieldHint}>
+            {readOnly
+              ? isGraded && !isScoredAutomatically
+                ? (
+                    <>
+                      Graded by <strong>{graderName}</strong> · Course is archived.
+                    </>
+                  )
+                : 'Course is archived and read-only.'
+              : 'This step is scored automatically.'}
+          </p>
         </div>
       ) : (
         <>
@@ -174,6 +200,17 @@ export function GradingPanel({
             isOverridden={gradeOverride !== null}
             originalGrade={earnedGrade}
             onSave={onOverrideGrade}
+          />
+        </div>
+      )}
+
+      {step.max_attempts != null && (extraAttempts !== null || onOverrideAttempts) && (
+        <div className={styles.stepGrade}>
+          <AttemptOverrideControl
+            attemptsUsed={latestAttemptNumber}
+            baseMaxAttempts={step.max_attempts}
+            extraAttempts={extraAttempts}
+            onSave={onOverrideAttempts}
           />
         </div>
       )}

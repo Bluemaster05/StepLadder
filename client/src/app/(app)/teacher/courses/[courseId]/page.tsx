@@ -6,6 +6,7 @@ import {
   getCourseById,
   getCourses,
   getCourseMemberCounts,
+  setCourseArchived,
   type CourseResponseDto,
 } from '@/lib/api/courses.api';
 import { getAssignments } from '@/lib/api/assignments.api';
@@ -23,7 +24,11 @@ import {
   type TeacherAssignmentItem,
   type TeacherCourseStats,
 } from '@/app/components/course';
+import { isAssignmentClosed } from '@/app/components/assignment/types';
 import { loadErrorMessage, required } from '@/lib/api/required';
+import { actionErrors } from '@/lib/notifications';
+
+const unarchiveError = actionErrors('course-unarchive');
 
 interface TeacherCourse {
   labels: CourseHeaderLabels;
@@ -57,6 +62,7 @@ async function loadTeacherCourseData(courseId: number): Promise<TeacherCourseDat
     title: assignment.title,
     dueDateText: formatDueDate(assignment.due_date),
     dueDate: assignment.due_date ?? null,
+    isClosed: isAssignmentClosed(assignment),
     visableToStudents: assignment.visableToStudents ?? false,
   }));
 
@@ -90,6 +96,7 @@ export default function TeacherCoursePage() {
   // The course as loaded, for the edit window; null until it loads
   const [courseDetails, setCourseDetails] = useState<CourseResponseDto | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
+  const [unarchiving, setUnarchiving] = useState<boolean>(false);
 
   // Create assignment modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
@@ -136,6 +143,26 @@ export default function TeacherCoursePage() {
     setCourse(toCourseHeaderLabels(updated));
   };
 
+  const handleUnarchive = async () => {
+    unarchiveError.clear();
+    setUnarchiving(true);
+    try {
+      const res = await setCourseArchived(courseId, false);
+      if (!res.success || !res.data) {
+        unarchiveError.show(res.error?.message ?? 'Could not unarchive course.');
+        return;
+      }
+      window.dispatchEvent(new Event('courses-updated'));
+      handleCourseUpdated(res.data);
+    } catch (err) {
+      unarchiveError.show(loadErrorMessage(err));
+    } finally {
+      setUnarchiving(false);
+    }
+  };
+
+  const archived = Boolean(courseDetails?.archivedAt);
+
   return (
     <>
       <TeacherCourseView
@@ -147,8 +174,12 @@ export default function TeacherCoursePage() {
         loading={loading}
         loadError={loadError}
         onRetry={handleRetry}
-        archived={Boolean(courseDetails?.archivedAt)}
-        onOpenCreate={() => setIsCreateModalOpen(true)}
+        archived={archived}
+        unarchiving={unarchiving}
+        onUnarchive={() => void handleUnarchive()}
+        onOpenCreate={() => {
+          if (!archived) setIsCreateModalOpen(true);
+        }}
         onOpenEdit={() => setIsEditModalOpen(true)}
       />
 
@@ -159,13 +190,15 @@ export default function TeacherCoursePage() {
         onCourseUpdated={handleCourseUpdated}
       />
 
-      <CreateAssignmentModalContainer
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        courseId={courseId}
-        assignmentId={null}
-        onAssignmentCreated={handleAssignmentCreated}
-      />
+      {!archived && (
+        <CreateAssignmentModalContainer
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          courseId={courseId}
+          assignmentId={null}
+          onAssignmentCreated={handleAssignmentCreated}
+        />
+      )}
     </>
   );
 }

@@ -53,10 +53,11 @@ const ITEM_COLUMNS = `
   st."title" as "step_title", st."points" as "step_points",
   (select gt."type" from "grading_type" gt where gt."id" = st."grading_type_id") as "grading_type",
   a."id" as "assignment_id", a."title" as "assignment_title",
-  c."id" as "course_id", c."title" as "course_title",
+  c."id" as "course_id", c."title" as "course_title", c."archived_at" as "course_archived_at",
   u."id" as "student_id", ${STUDENT_NAME} as "student_name", u."email" as "student_email",
   (select count(*)::int from "submission" s where s."solution_id" = sol."id") as "attempt_count",
   sol."grade_override",
+  sol."extra_attempts",
   l."id" as "latest_id", l."grade", l."status", l."grading_error", l."created_at",
   l."grading_queued_at", l."grading_started_at", l."grading_finished_at",
   ${IS_STAFF_AUTHOR} as "is_staff_submission"`;
@@ -111,11 +112,13 @@ interface ItemRow {
   assignment_title: string;
   course_id: number;
   course_title: string;
+  course_archived_at?: Timestamp | null;
   student_id: number;
   student_name: string;
   student_email: string;
   attempt_count: number;
   grade_override: number | null;
+  extra_attempts: number | null;
   latest_id: number;
   grade: number | null;
   status: GradingStatusEnum;
@@ -161,6 +164,7 @@ function toItem(row: ItemRow): GraderQueueItemDto {
     isStaffSubmission: row.is_staff_submission,
     attemptCount: row.attempt_count,
     gradeOverride: row.grade_override,
+    extraAttempts: row.extra_attempts,
     latest: {
       id: row.latest_id,
       grade: row.grade,
@@ -368,7 +372,7 @@ export class GraderQueueService {
 
     return {
       item: toItem(row),
-      canOverrideGrade: hasRole(user, Role.TEACHER),
+      canOverrideGrade: hasRole(user, Role.TEACHER) && !row.course_archived_at,
       step,
       attempts,
       studentSteps: steps.map((s) => ({

@@ -7,6 +7,7 @@ import { startOfDay } from '../dashboard/types';
 import { TIPS } from '../tooltip';
 import { CourseChevronIcon, CourseSchedule, formatDueCell, toLadderEntries } from './CourseRail';
 import type { CourseHeaderLabels, TaAssignmentItem, TaCourseStats } from './types';
+import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
 import { LoadError } from '@/app/components/load-error';
@@ -21,6 +22,7 @@ export interface TaCourseViewProps {
   loadError: string | null;
   onRetry: () => void;
   today: Date | null;
+  archived?: boolean;
   emptyMessage?: string;
 }
 
@@ -37,6 +39,7 @@ export function TaCourseView({
   loadError,
   onRetry,
   today,
+  archived = false,
   emptyMessage = 'No assignments yet',
 }: TaCourseViewProps) {
   const { needsGradingCount, enrolledStudentsCount, taCount } = stats;
@@ -73,15 +76,25 @@ export function TaCourseView({
             </p>
           </div>
           <div className={panelStyles.headerActions}>
+            {!loading && archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
             <AppLink href={rosterHref} className={panelStyles.secondaryButton}>
               View roster
             </AppLink>
-            <AppLink href={graderHref} className={panelStyles.primaryButton}>
+            <AppLink
+              href={graderHref}
+              className={archived ? panelStyles.secondaryButton : panelStyles.primaryButton}
+            >
               Open grader
               <ArrowUpRightIcon size={14} />
             </AppLink>
           </div>
         </header>
+
+        {archived && (
+          <p className={styles.archivedNotice} role="status">
+            This course is archived and read-only.
+          </p>
+        )}
 
         <section className={panelStyles.stats} aria-label="Summary">
           <AppLink href={rosterHref} className={panelStyles.statCard}>
@@ -154,6 +167,7 @@ export function TaCourseView({
                       {assignment.visableToStudents === false && (
                         <span className={panelStyles.badge}>Draft</span>
                       )}
+                      {assignment.isClosed && <span className={panelStyles.badge}>Closed</span>}
                     </span>
 
                     <span className={panelStyles.dueCell}>

@@ -24,6 +24,7 @@ import {
   TeacherDashboardDto,
   TeacherPeopleDto,
 } from '../src/teacher-overview/dto/teacher-overview.dto';
+import { Solution } from '../src/submissions/entities/solution.entity';
 import { User } from '../src/users/entities/user.entity';
 import { Role } from '../src/users/enums/role.enum';
 
@@ -71,7 +72,7 @@ describe('Teacher overview (e2e)', () => {
     const adminUser = await seedUser(em, Role.PLATFORM_ADMIN);
     taUser = await seedUser(em, Role.STUDENT, 'ta');
     students = [];
-    for (const label of ['done', 'partly', 'waiting', 'overridden']) {
+    for (const label of ['done', 'partly', 'waiting', 'overridden', 'extra']) {
       students.push(await seedUser(em, Role.STUDENT, label));
     }
 
@@ -112,6 +113,7 @@ describe('Teacher overview (e2e)', () => {
     const steps = [
       await seedStep(em, work, manual, {
         order: 1,
+        max_attempts: 2,
         completionCriterion: StepCompletionCriterionEnum.FULL_POINTS,
       }),
       await seedStep(em, work, manual, {
@@ -127,18 +129,18 @@ describe('Teacher overview (e2e)', () => {
       step: (typeof steps)[number],
       grades: (number | null)[],
       isComplete = false,
-      gradeOverride: number | null = null,
+      overrides: Pick<Solution, 'gradeOverride' | 'extraAttempts'> = {},
     ) => {
       const solution = await seedSolution(em, user, step, {
         attempts: grades.length,
         isComplete,
-        gradeOverride,
+        ...overrides,
       });
       for (const grade of grades) {
         await seedSubmission(em, solution, { grade });
       }
     };
-    const [done, partly, waiting, overridden] = students;
+    const [done, partly, waiting, overridden, extra] = students;
     await submit(done, steps[0], [4, 10]);
     await submit(done, steps[1], [1]);
     await submit(partly, steps[0], [10]);
@@ -146,8 +148,11 @@ describe('Teacher overview (e2e)', () => {
     await submit(waiting, steps[0], [null]);
     await submit(waiting, hiddenStep, [null]);
     // A teacher's override counts instead of the grade
-    await submit(overridden, steps[0], [4], false, 10);
+    await submit(overridden, steps[0], [4], false, { gradeOverride: 10 });
     await submit(overridden, steps[1], [1]);
+    // Out of attempts, which finishes a step, but the teacher gave this student one more
+    await submit(extra, steps[0], [4, 4], false, { extraAttempts: 1 });
+    await submit(extra, steps[1], [1]);
     // Staff work isn't a student finishing
     await submit(taUser, steps[0], [10]);
     await submit(taUser, steps[1], [10]);
@@ -180,7 +185,7 @@ describe('Teacher overview (e2e)', () => {
       });
       expect([...body.courses].sort((a, b) => a.courseId - b.courseId)).toEqual(
         [
-          { courseId: first.id, studentCount: 4 },
+          { courseId: first.id, studentCount: 5 },
           { courseId: second.id, studentCount: 1 },
         ],
       );
@@ -260,7 +265,7 @@ describe('Teacher overview (e2e)', () => {
   describe('GET /courses/:id/member/count', () => {
     it('counts students and TAs apart, for course staff only', async () => {
       const url = `/api/courses/${first.id}/member/count`;
-      const counts = { students: 4, teachingAssistants: 1 };
+      const counts = { students: 5, teachingAssistants: 1 };
       expect(await get(teacher, url)).toEqual(counts);
       expect(await get(ta, url)).toEqual(counts);
       await student.get(url).expect(403);

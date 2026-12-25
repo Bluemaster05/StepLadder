@@ -5,7 +5,16 @@ import {
   PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { promises as fs } from 'fs';
+import {
+  vi,
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  type MockInstance,
+} from 'vitest';
 import {
   MAX_STATUS_IDS_PER_REQUEST,
   SubmissionsService,
@@ -91,6 +100,7 @@ describe('SubmissionsService', () => {
   let notifyGradePosted: ReturnType<typeof vi.fn>;
   let service: SubmissionsService;
   let run: GradingRun;
+  let fileAccess: MockInstance<typeof fs.access>;
 
   const makeStep = (overrides: Partial<Step> = {}): Step =>
     Object.assign(new Step(), {
@@ -129,6 +139,8 @@ describe('SubmissionsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    // Uploaded files are still stored, unless a test says otherwise
+    fileAccess = vi.spyOn(fs, 'access').mockResolvedValue(undefined);
 
     em = Object.assign(createMockEntityManager(), {
       execute: vi.fn().mockResolvedValue([]),
@@ -305,6 +317,38 @@ describe('SubmissionsService', () => {
       expect(isStepUnlocked).not.toHaveBeenCalled();
     });
 
+    describe('when the assignment is closed', () => {
+      const pastDue = () =>
+        Object.assign(makeAssignment(), { due_date: new Date(0) });
+
+      beforeEach(() => {
+        assignmentsFindOne.mockResolvedValue(pastDue());
+        stepsFindOne.mockResolvedValue(makeStep({ submissionType: textType }));
+      });
+
+      it('refuses a student without using an attempt', async () => {
+        await expect(
+          service.create({ step_id: 3, content: 'x' }, student),
+        ).rejects.toThrow(ConflictException);
+        expect(createSolution).not.toHaveBeenCalled();
+        expect(em.create).not.toHaveBeenCalled();
+      });
+
+      it('takes late work when the teacher allows it', async () => {
+        assignmentsFindOne.mockResolvedValue(
+          Object.assign(pastDue(), { allowLateSubmissions: true }),
+        );
+        await service.create({ step_id: 3, content: 'x' }, student);
+        expect(createSolution).toHaveBeenCalled();
+      });
+
+      it("still lets the course's staff test steps", async () => {
+        isCourseStaff.mockResolvedValue(true);
+        await service.create({ step_id: 3, content: 'x' }, student);
+        expect(createSolution).toHaveBeenCalled();
+      });
+    });
+
     it('refuses an empty written answer', async () => {
       stepsFindOne.mockResolvedValue(makeStep({ submissionType: textType }));
       await expect(
@@ -369,6 +413,26 @@ describe('SubmissionsService', () => {
         );
       },
     );
+
+    it('allows submitting within granted extra attempts and blocks once exhausted', async () => {
+      stepsFindOne.mockResolvedValue(
+        makeStep({ max_attempts: 2, submissionType: textType }),
+      );
+      findSolution.mockResolvedValue(
+        makeSolution({ attempts: 2, extraAttempts: 1 }),
+      );
+
+      await service.create({ step_id: 3, content: 'attempt 3' }, student);
+
+      findSolution.mockResolvedValue(
+        makeSolution({ attempts: 3, extraAttempts: 1 }),
+      );
+      await expect(
+        service.create({ step_id: 3, content: 'attempt 4' }, student),
+      ).rejects.toThrow(
+        new ConflictException("You've used all 3 attempts for this step."),
+      );
+    });
 
     it('refuses while an earlier submission is still being graded', async () => {
       findSolution.mockResolvedValue(makeSolution({ attempts: 1 }));
@@ -560,6 +624,34 @@ describe('SubmissionsService', () => {
       expect(queueAdd).not.toHaveBeenCalled();
     });
 
+    it('refuses when the uploaded file was deleted, keeping the grade', async () => {
+      const submission = Object.assign(failed(), {
+        status: GradingStatusEnum.GRADED,
+        grade: 7,
+      });
+      fileAccess.mockRejectedValueOnce(new Error('ENOENT'));
+
+      await expect(
+        service.requeueSubmission(submission, admin),
+      ).rejects.toThrow('its uploaded file was deleted');
+      expect(em.nativeUpdate).not.toHaveBeenCalled();
+      expect(submission).toMatchObject({
+        status: GradingStatusEnum.GRADED,
+        grade: 7,
+      });
+    });
+
+    it('re-runs a written answer without looking for a file', async () => {
+      const submission = Object.assign(failed(), {
+        content: 'my answer',
+        solution: { step: makeStep({ submissionType: textType }) },
+      });
+      fileAccess.mockRejectedValue(new Error('ENOENT'));
+      await expect(service.requeueSubmission(submission, admin)).resolves.toBe(
+        run,
+      );
+    });
+
     it('only re-runs autograded steps', async () => {
       const submission = failed();
       submission.solution.step.gradingType.type = GradingTypeEnum.CHECKOFF;
@@ -681,6 +773,22 @@ describe('SubmissionsService', () => {
           data: expect.objectContaining({ submissionId: 5, runId: 105 }),
         },
       ]);
+    });
+
+    it('skips submissions whose uploaded file was deleted', async () => {
+      fileAccess.mockRejectedValueOnce(new Error('ENOENT'));
+      claims(2);
+      await expect(
+        service.requeueSubmissions([graded(1), graded(2)], admin),
+      ).resolves.toEqual({
+        requeued: 1,
+        skipped: [
+          {
+            submissionId: 1,
+            reason: expect.stringContaining('uploaded file was deleted'),
+          },
+        ],
+      });
     });
 
     it('puts every submission back when the queue is down', async () => {
@@ -985,6 +1093,54 @@ describe('SubmissionsService', () => {
       em.flush.mockRejectedValue(new Error('fk violation'));
 
       await expect(service.remove(5, admin)).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('archived course read-only', () => {
+    const archivedAt = new Date('2026-12-01T00:00:00.000Z');
+
+    it('rejects creating a submission in an archived course', async () => {
+      const archivedAssignment = Object.assign(
+        makeAssignment(StepProgressionModeEnum.FREE),
+        { course: { id: 1, archivedAt } },
+      );
+      assignmentsFindOne.mockResolvedValue(archivedAssignment);
+
+      await expect(
+        service.create({ step_id: 3, content: 'answer' }, student),
+      ).rejects.toThrow(ConflictException);
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('rejects grading, checkoff, deleting, and regrading in an archived course', async () => {
+      const archivedStep = makeStep({
+        assignment: Object.assign(
+          makeAssignment(StepProgressionModeEnum.FREE),
+          {
+            course: { id: 1, archivedAt },
+          },
+        ),
+      });
+      const submission = Object.assign(new Submission(), {
+        id: 5,
+        status: GradingStatusEnum.GRADED,
+        solution: makeSolution({ step: archivedStep }),
+      });
+      vi.spyOn(service, 'findOne').mockResolvedValue(submission);
+
+      await expect(service.update(5, { grade: 8 }, admin)).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(
+        service.checkoff(5, { approve: true }, admin),
+      ).rejects.toThrow(ConflictException);
+      await expect(service.remove(5, admin)).rejects.toThrow(ConflictException);
+      await expect(service.regrade(5, admin)).rejects.toThrow(
+        ConflictException,
+      );
+      const bulk = await service.requeueSubmissions([submission], admin);
+      expect(bulk.requeued).toBe(0);
+      expect(bulk.skipped[0].reason).toMatch(/archived/i);
     });
   });
 });

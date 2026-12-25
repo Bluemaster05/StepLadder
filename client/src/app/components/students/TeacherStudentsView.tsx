@@ -19,6 +19,7 @@ import assignmentStyles from "@/app/components/assignment/AssignmentPage.module.
 import panelStyles from "@/app/components/dashboard/DashboardPanels.module.css";
 import styles from "./Roster.module.css";
 import { LoadError } from "@/app/components/load-error";
+import { TIPS, Tooltip } from "@/app/components/tooltip";
 
 const ROSTER_PAGE_SIZE = 25;
 
@@ -27,12 +28,16 @@ export interface TeacherStudentsViewProps {
   courseId: number;
   courseTitle: string;
   sequenceSubtitle: string;
+  archived?: boolean;
   students: StudentMemberItem[];
   loading: boolean;
   /** Why what the page is about couldn't be loaded */
   loadError: string | null;
   onRetry: () => void;
   onOpenAddStudents?: () => void;
+  /** Downloads everyone's grades as a CSV file */
+  onExportGrades?: () => void;
+  isExporting?: boolean;
   onToggleTaRole?: (student: StudentMemberItem) => void;
   onRemoveStudent?: (student: StudentMemberItem) => Promise<boolean | void> | void;
   isRemoving?: boolean;
@@ -49,11 +54,14 @@ export function TeacherStudentsView({
   courseId,
   courseTitle,
   sequenceSubtitle,
+  archived = false,
   students,
   loading,
   loadError,
   onRetry,
   onOpenAddStudents,
+  onExportGrades,
+  isExporting = false,
   onToggleTaRole,
   onRemoveStudent,
   isRemoving = false,
@@ -184,13 +192,41 @@ export function TeacherStudentsView({
                   .join(" · ")
           }
           actions={
-            isTeacher && onOpenAddStudents ? (
-              <button type="button" className={styles.heroButton} onClick={onOpenAddStudents}>
-                + Add students
-              </button>
+            archived || (isTeacher && (onExportGrades || onOpenAddStudents)) ? (
+              <>
+                {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
+                {isTeacher && onExportGrades && (
+                  <Tooltip content={TIPS.exportGrades}>
+                    {/* The tooltip can't be on the button: it shows nothing while disabled */}
+                    <span>
+                      <button
+                        type="button"
+                        className={`${assignmentStyles.secondaryButton} ${styles.exportButton}`}
+                        onClick={onExportGrades}
+                        disabled={isExporting || studentCount === 0}
+                      >
+                        {isExporting ? "Exporting…" : "Export grades"}
+                      </button>
+                    </span>
+                  </Tooltip>
+                )}
+                {isTeacher && onOpenAddStudents && (
+                  <button type="button" className={styles.heroButton} onClick={onOpenAddStudents}>
+                    + Add students
+                  </button>
+                )}
+              </>
             ) : undefined
           }
         />
+
+        {archived && (
+          <p className={assignmentStyles.archivedNotice} role="status">
+            {isTeacher
+              ? "This course is archived and read-only. Unarchive the course to change the roster."
+              : "This course is archived and read-only."}
+          </p>
+        )}
 
         <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
           <div className={panelStyles.statCard}>

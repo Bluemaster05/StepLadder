@@ -27,6 +27,7 @@ export interface GraderWorkspaceProps {
   courseLabel: string;
   courseTitle: string;
   meta: string;
+  archived?: boolean;
   queue: GraderQueue;
   /** Graders covering several assignments pass these; they add the assignment filter and sort */
   assignments?: GraderFilterOption[];
@@ -52,6 +53,7 @@ export function GraderWorkspace({
   courseLabel,
   courseTitle,
   meta,
+  archived = false,
   queue,
   assignments,
   gradingRunsHref,
@@ -120,8 +122,9 @@ export function GraderWorkspace({
           title="Grader"
           meta={meta}
           actions={
-            gradingRunsHref || courseGraderHref ? (
+            archived || gradingRunsHref || courseGraderHref ? (
               <span className={styles.headerLinks}>
+                {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
                 {courseGraderHref && (
                   <AppLink href={courseGraderHref} className={styles.headerLink}>
                     All assignments
@@ -136,6 +139,12 @@ export function GraderWorkspace({
             ) : undefined
           }
         />
+
+        {archived && (
+          <p className={assignmentStyles.archivedNotice} role="status">
+            This course is archived and read-only. Grading is disabled.
+          </p>
+        )}
 
         <div ref={workspaceRef}>
           {queue.justGradedName && (
@@ -312,6 +321,7 @@ export function GraderWorkspace({
                 <GraderSubmissionDetail
                   key={selected.solutionId}
                   item={selected}
+                  readOnly={archived}
                   studentCards={studentCards}
                   detail={queue.detail}
                   error={queue.detailError}
@@ -330,6 +340,7 @@ export function GraderWorkspace({
                   onSaveGrade={queue.onSaveGrade}
                   onRegrade={queue.onRegrade}
                   onOverrideGrade={queue.onOverrideGrade}
+                  onOverrideAttempts={queue.onOverrideAttempts}
                   onPrevious={() => selectRow(selectedIndex - 1)}
                   onNext={() => selectRow(selectedIndex + 1)}
                   onBackToQueue={() => setIsDetailOpen(false)}

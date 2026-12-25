@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { GradeOverrideDto } from '../../grade-overrides/dto/grade-override.dto';
+import { DueDateOverrideDto } from '../../student-overrides/dto/student-override.dto';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional } from 'class-validator';
 import { GradedByUserSummaryDto } from '../../submissions/dto/submission-response.dto';
@@ -43,6 +44,21 @@ export class AssignmentProgressDto {
     nullable: true,
   })
   gradeOverride?: GradeOverrideDto | null;
+
+  @ApiPropertyOptional({
+    description: "The assignment's class due date, or null if none is set",
+    type: String,
+    nullable: true,
+  })
+  dueDate?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Set when the teacher granted this student a custom due date on the assignment',
+    type: DueDateOverrideDto,
+    nullable: true,
+  })
+  dueDateOverride?: DueDateOverrideDto | null;
 
   @ApiProperty() totalPoints!: number;
 }

@@ -13,6 +13,7 @@ import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { queuePositions } from '../common/functions/queuePositions';
 import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
+import { assertCourseNotArchived } from '../courses/archivedCourse';
 import {
   FINAL_GRADING_STATUSES,
   GradingStatusEnum,
@@ -107,6 +108,7 @@ const LIST_COLUMNS = `
   s."id" as "submission_id", u."id" as "student_id", u."email" as "student_email",
   ${STUDENT_NAME} as "student_name",
   c."id" as "course_id", c."title" as "course_title", c."teacher_id" as "course_teacher_id",
+  c."archived_at" as "course_archived_at",
   a."id" as "assignment_id", a."title" as "assignment_title",
   st."id" as "step_id", st."order" as "step_order", st."points" as "step_points",
   ${IS_STAFF_SUBMISSION} as "is_staff_submission"`;
@@ -115,6 +117,7 @@ const SUBMISSION_COLUMNS = `
   s."id", u."id" as "student_id", u."email" as "student_email",
   ${STUDENT_NAME} as "student_name",
   c."id" as "course_id", c."title" as "course_title",
+  c."archived_at" as "course_archived_at",
   a."id" as "assignment_id", a."title" as "assignment_title",
   st."id" as "step_id", st."order" as "step_order", st."points" as "step_points",
   ${IS_STAFF_SUBMISSION} as "is_staff_submission"`;
@@ -126,6 +129,7 @@ interface SubmissionRow {
   student_name: string;
   course_id: number;
   course_title: string;
+  course_archived_at?: Date | string | null;
   assignment_id: number;
   assignment_title: string;
   step_id: number;
@@ -161,6 +165,7 @@ interface ListRow {
   course_id: number;
   course_title: string;
   course_teacher_id: number;
+  course_archived_at?: Date | string | null;
   assignment_id: number;
   assignment_title: string;
   step_id: number;
@@ -670,7 +675,7 @@ export class GradingRunsService {
         hasRole(user, Role.PLATFORM_ADMIN) || row.course_teacher_id === user.id
           ? (run.configSnapshot ?? null)
           : null,
-      canRerun: canRerun(submission),
+      canRerun: !row.course_archived_at && canRerun(submission),
       submissionRuns: siblings.map((s) => ({
         id: s.id,
         runNumber: s.runNumber,
@@ -771,7 +776,7 @@ export class GradingRunsService {
         submission.solution.step.gradingType.type === GradingTypeEnum.AUTOGRADE,
       submissionType: submission.solution.step.submissionType.type,
       ...(await this.submissionContent(submission)),
-      canRerun: canRerun(submission),
+      canRerun: !row.course_archived_at && canRerun(submission),
       isStaffSubmission: row.is_staff_submission,
       studentId: row.student_id,
       studentEmail: row.student_email,
@@ -915,8 +920,10 @@ export class GradingRunsService {
   ): Promise<RerunLatestResponseDto> {
     await this.requireStaff(user);
     const access = this.accessWhere(user);
-    const visible = await this.em.execute<{ id: number }[]>(
-      `select st."id" from "step" st
+    const visible = await this.em.execute<
+      { id: number; archived_at: Date | string | null }[]
+    >(
+      `select st."id", c."archived_at" from "step" st
         join "assignment" a on a."id" = st."assignment_id"
         join "course" c on c."id" = a."course_id"
         where st."id" = ? and ${access.sql}`,
@@ -925,6 +932,7 @@ export class GradingRunsService {
     if (!visible[0]) {
       throw new NotFoundException(`Step with id ${stepId} not found`);
     }
+    assertCourseNotArchived({ archivedAt: visible[0].archived_at });
 
     // Whatever its status: a latest submission still being graded is reported as
     // skipped rather than silently passed over

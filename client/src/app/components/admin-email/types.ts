@@ -4,6 +4,18 @@ export type { EmailTemplatePreviewDto, MailSettingsDto };
 
 /** The mail server form (see useAdminEmailPage) */
 export interface MailServerFormState {
+  provider: MailSettingsDto['provider'];
+  setProvider: (value: MailSettingsDto['provider']) => void;
+  graphTenantId: string;
+  setGraphTenantId: (value: string) => void;
+  graphClientId: string;
+  setGraphClientId: (value: string) => void;
+  /** A new client secret. Empty keeps the saved one */
+  graphClientSecret: string;
+  setGraphClientSecret: (value: string) => void;
+  graphClientSecretSet: boolean;
+  /** Saved, but can't be read since JWT_SECRET changed */
+  graphClientSecretUnreadable: boolean;
   host: string;
   setHost: (value: string) => void;
   /** As typed; sent as a number */

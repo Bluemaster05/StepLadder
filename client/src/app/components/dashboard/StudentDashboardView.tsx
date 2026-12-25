@@ -8,6 +8,7 @@ import { DashboardCalendar } from "./DashboardCalendar";
 import { DashboardLadder, type LadderEntry } from "./DashboardLadder";
 import {
   DAY_MS,
+  dueCountdown,
   formatTime,
   relativeDay,
   shortDate,
@@ -79,6 +80,7 @@ export function StudentDashboardView({
 
   const nextAssignment = assignments.find((assignment) => !isOverdue(assignment)) ?? assignments[0];
   const nextDue = nextAssignment?.dueDate ? new Date(nextAssignment.dueDate) : null;
+  const nextCountdown = nextAssignment ? dueCountdown(nextAssignment.dueDate, today) : null;
   const nextDueToday = nextDue !== null && startOfDay(nextDue) === todayStart;
 
   const ladder: LadderEntry[] =
@@ -147,6 +149,7 @@ export function StudentDashboardView({
                 <span>·</span>
                 <span>{nextAssignment.courseTitle}</span>
                 {isOverdue(nextAssignment) && <span className={styles.overdueBadge}>Overdue</span>}
+                {nextCountdown && <span className={styles.badge}>{nextCountdown}</span>}
               </div>
               <h2 className={styles.nextStepTitle}>{nextAssignment.title}</h2>
               <p className={styles.nextStepDue}>
@@ -240,6 +243,7 @@ export function StudentDashboardView({
                   const due = assignment.dueDate ? new Date(assignment.dueDate) : null;
                   const dueToday = due !== null && startOfDay(due) === todayStart;
                   const overdue = isOverdue(assignment);
+                  const countdown = dueCountdown(assignment.dueDate, today);
                   return (
                     <AppLink
                       key={assignment.id}
@@ -250,7 +254,7 @@ export function StudentDashboardView({
                         <span className={styles.rowTitle}>{assignment.title}</span>
                         <span className={styles.rowSub}>{assignment.courseTitle}</span>
                       </span>
-                      <span className={styles.statusColumn}>
+                      <span className={`${styles.statusColumn} ${styles.statusStack}`}>
                         {overdue ? (
                           <span className={styles.overdueBadge}>Overdue</span>
                         ) : assignment.status === "in-progress" ? (
@@ -264,6 +268,7 @@ export function StudentDashboardView({
                             Not started
                           </span>
                         ) : null}
+                        {countdown && <span className={styles.badge}>{countdown}</span>}
                       </span>
                       <span className={styles.dueCell}>
                         {due ? (

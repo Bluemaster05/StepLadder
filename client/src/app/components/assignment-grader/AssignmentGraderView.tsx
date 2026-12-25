@@ -29,5 +29,13 @@ export function AssignmentGraderView({ course, assignment, steps, ...shared }: A
     .filter(Boolean)
     .join(' · ');
 
-  return <GraderWorkspace {...shared} courseLabel={label} courseTitle={title || course?.title || ''} meta={meta} />;
+  return (
+    <GraderWorkspace
+      {...shared}
+      courseLabel={label}
+      courseTitle={title || course?.title || ''}
+      meta={meta}
+      archived={Boolean(course?.archivedAt ?? assignment?.course?.archivedAt)}
+    />
+  );
 }

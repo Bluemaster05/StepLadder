@@ -83,6 +83,7 @@
   --tint: #EAE1F7;
   --border: #D7D0C8;
   --inset: #F0EBE4;
+  --code-bg: #FFFCF8;
   --on-primary: #14191E;
   --hero-headline: #14191E;
   --hero-line: #D7D0C8;
@@ -101,6 +102,7 @@
   --tint: #3A304A;
   --border: #3B434A;
   --inset: #14191E;
+  --code-bg: #14191E;
   --hero-headline: #FFFFFF;
   --hero-line: #FFFFFF;
   --progress-active: #6B55A3; /* dimmer so it reads apart from done */

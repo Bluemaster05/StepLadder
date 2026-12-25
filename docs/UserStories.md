@@ -25,12 +25,12 @@
 14. As a teacher, I want to be able to make steps check-off so that TAs and I can manually check students progress. ✅
 15. As a teacher, I want the option to show all steps or have steps unlock sequentially so that I can either let students see the whole assignment or have to advance one step at a time. ✅
 16. As a teacher, I want to be able to edit steps so that I can make corrections or fixes. ✅
-17. As a teacher, I want to be able to make overides per student in case I make an update that means a student deserves more attempts on a step now.
+17. As a teacher, I want to be able to make overides per student in case I make an update that means a student deserves more attempts on a step now. ✅
 18. As a teacher, I want to see stats per course so that I can see how my students are doing in the course. ✅
 19. As a teacher, I want to be able to see stats per assignment including things like bell curves to see how the class did on an assignment.
 20. As a teacher, I want to have the system flag submissions that are similar to others so I can see if students are cheating and sharing solutions.
 21. As a teacher, I want to be able to be able to see who needs check-offs so that I can do them remotely when TAs aren't available. ✅
-22. As a teacher, I want to be able to export student data so that I can use it for external purposes.
+22. As a teacher, I want to be able to export student data so that I can use it for external purposes. ✅ (**Export grades** on a course's roster downloads a CSV)
 23. As a teacher, I want to be able to archive a course when it's over so that it's out of the way but nothing is lost. ✅
 24. As a teacher, I want my AI coding agent to be able to test graders on the server so that I can build graders faster. ✅
 25. As a teacher, I want to allow Docker inside a grading run so that I can grade assignments that use containers. ✅

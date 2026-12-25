@@ -14,6 +14,7 @@ import { isEmail } from 'class-validator';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { CourseResponseDto } from './dto/course-response.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
+import { Assignment } from '../assignments/entities/assignment.entity';
 import { Course } from './entities/course.entity';
 import { CreateCourseMemberDto } from './dto/create-course-member.dto';
 import { UsersService } from '../users/users.service';
@@ -32,7 +33,9 @@ import { containing } from '../common/functions/containing';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
 import { orderByLastVisit } from './orderByLastVisit';
 import { CourseMemberCountsDto } from './dto/course-member-counts.dto';
+import { PlatformCourseTotalsDto } from './dto/platform-course-totals.dto';
 import { StudentCandidatesDto } from './dto/student-candidates.dto';
+import { assertCourseNotArchived } from './archivedCourse';
 
 const MAX_STUDENT_CANDIDATES = 20;
 
@@ -188,6 +191,35 @@ export class CoursesService {
     });
   }
 
+  /** Counts across every course, archived ones included, for the admin dashboard. */
+  async getPlatformTotals(): Promise<PlatformCourseTotalsDto> {
+    const [
+      activeCourses,
+      archivedCourses,
+      visibleAssignments,
+      hiddenAssignments,
+      studentEnrollments,
+      teachingAssistantEnrollments,
+    ] = await Promise.all([
+      this.em.count(Course, { archivedAt: null }),
+      this.em.count(Course, { archivedAt: { $ne: null } }),
+      this.em.count(Assignment, { visableToStudents: true }),
+      this.em.count(Assignment, { visableToStudents: false }),
+      this.em.count(CourseMembership, { role: CourseMembershipRole.STUDENT }),
+      this.em.count(CourseMembership, {
+        role: CourseMembershipRole.TEACHING_ASSISTANT,
+      }),
+    ]);
+    return {
+      activeCourses,
+      archivedCourses,
+      visibleAssignments,
+      hiddenAssignments,
+      studentEnrollments,
+      teachingAssistantEnrollments,
+    };
+  }
+
   /**
    * Students matching the search who aren't in the course yet, for enrolling them. Only
    * the first few: a teacher narrows the search rather than reading every account.
@@ -320,6 +352,7 @@ export class CoursesService {
     user: JwtPayload,
   ) {
     const { course } = await this.findCourseEntity(courseId, user);
+    assertCourseNotArchived(course);
     const UserEntity = await this.UsersService.findOne(
       createCourseMember.userId,
     );
@@ -364,6 +397,7 @@ export class CoursesService {
     user: JwtPayload,
   ) {
     const membership = await this.findOneMember(membershipId, user);
+    assertCourseNotArchived(membership.course);
     wrap(membership).assign({ role });
     await this.em.flush();
     return membership;
@@ -371,6 +405,7 @@ export class CoursesService {
 
   async removeMember(membershipId: number, user: JwtPayload) {
     const membership = await this.findOneMember(membershipId, user);
+    assertCourseNotArchived(membership.course);
     await this.em.remove(membership).flush();
     return membership;
   }
@@ -400,6 +435,7 @@ export class CoursesService {
     user: JwtPayload,
   ): Promise<CourseInviteResultDto[]> {
     const { course } = await this.findCourseEntity(courseId, user);
+    assertCourseNotArchived(course);
 
     // The first time each email appears, normalized; repeats in the same list are dropped
     const entries = new Map<string, string>();
@@ -473,7 +509,8 @@ export class CoursesService {
       throw new NotFoundException('Invite not found');
     }
     // 404s unless this is the teacher's own course
-    await this.findCourseEntity(invite.course.id, user);
+    const { course } = await this.findCourseEntity(invite.course.id, user);
+    assertCourseNotArchived(course);
     await this.em.remove(invite).flush();
     return invite;
   }
@@ -484,6 +521,7 @@ export class CoursesService {
     user: JwtPayload,
   ): Promise<CourseResponseDto> {
     const { course, role } = await this.findCourseEntity(id, user);
+    assertCourseNotArchived(course);
     // Only the fields that were sent: the DTO also holds the others, as undefined
     const changes: EntityData<Course> = {};
     const { title, sequence_number, semester, year } = updateCourseDto;
@@ -520,6 +558,7 @@ export class CoursesService {
 
   async remove(id: number, user: JwtPayload): Promise<CourseResponseDto> {
     const { course, role } = await this.findCourseEntity(id, user);
+    assertCourseNotArchived(course);
     try {
       this.em.remove(course);
       await this.em.flush();

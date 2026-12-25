@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { getCourses } from '@/lib/api/courses.api';
+import { getCourseById, getCourses, type CourseResponseDto } from '@/lib/api/courses.api';
 import {
   getAssignments,
   getMyProgress,
@@ -18,12 +18,22 @@ import {
   type CourseHeaderLabels,
   type StudentAssignmentItem,
 } from '@/app/components/course';
+import { isAssignmentClosed } from '@/app/components/assignment/types';
 import { loadErrorMessage, required } from '@/lib/api/required';
 
-async function loadStudentCourseHeader(courseId: number): Promise<CourseHeaderLabels | null> {
+interface StudentCourse {
+  labels: CourseHeaderLabels;
+  details: CourseResponseDto | null;
+}
+
+async function loadStudentCourse(courseId: number): Promise<StudentCourse | null> {
+  const courseRes = await getCourseById(courseId).catch(() => null);
+  if (courseRes?.success && courseRes.data) {
+    return { labels: toCourseHeaderLabels(courseRes.data), details: courseRes.data };
+  }
   const res = await getCourses().catch(() => null);
   const found = res?.success ? res.data.find((c) => c.id === courseId) : undefined;
-  return found ? toCourseHeaderLabels(found) : null;
+  return found ? { labels: toCourseHeaderLabels(found), details: found } : null;
 }
 
 async function loadStudentCourseData(courseId: number): Promise<StudentAssignmentItem[]> {
@@ -41,11 +51,14 @@ async function loadStudentCourseData(courseId: number): Promise<StudentAssignmen
       if (isUpcoming) statusLabel = 'Upcoming';
       else if (isStarted) statusLabel = 'In progress';
 
+      const effectiveDueDate = progress?.dueDateOverride?.dueDate ?? assignment.due_date ?? null;
+
       return {
         id: assignment.id,
         title: assignment.title,
-        dueDateText: formatDueDate(assignment.due_date),
-        dueDate: assignment.due_date ?? null,
+        dueDateText: formatDueDate(effectiveDueDate),
+        dueDate: effectiveDueDate,
+        isClosed: isAssignmentClosed(assignment),
         progressPercent,
         isStarted,
         statusLabel,
@@ -62,6 +75,7 @@ export default function StudentCoursePage() {
   const today = useToday();
 
   const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
+  const [archived, setArchived] = useState(false);
   const [assignments, setAssignments] = useState<StudentAssignmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -71,8 +85,11 @@ export default function StudentCoursePage() {
   useEffect(() => {
     let cancelled = false;
     // Separate, so the header shows without waiting for every assignment's progress
-    loadStudentCourseHeader(courseId).then((loaded) => {
-      if (!cancelled && loaded) setCourse(loaded);
+    loadStudentCourse(courseId).then((loaded) => {
+      if (!cancelled && loaded) {
+        setCourse(loaded.labels);
+        setArchived(Boolean(loaded.details?.archivedAt));
+      }
     });
     loadStudentCourseData(courseId)
       .then((loaded) => {
@@ -104,6 +121,7 @@ export default function StudentCoursePage() {
       loadError={loadError}
       onRetry={handleRetry}
       today={today}
+      archived={archived}
     />
   );
 }

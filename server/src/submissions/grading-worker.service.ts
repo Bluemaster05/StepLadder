@@ -19,6 +19,7 @@ import { getActivityLogsDir } from '../common/functions/storagePaths';
 import * as os from 'os';
 import { errorDetailOf, runGrader, type RunOutcome } from './runGrader';
 import { StepCompletionService } from './step-completion.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { GradingQueueService } from './grading-queue.service';
 import {
   FINAL_GRADING_STATUSES,
@@ -89,6 +90,7 @@ export class GradingWorker
     private readonly stepCompletionService: StepCompletionService,
     private readonly gradingQueueService: GradingQueueService,
     private readonly imageBuilder: GraderImageBuilder,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -570,6 +572,11 @@ export class GradingWorker
         stackOf(err),
       );
     }
+    const { step, user } = submission.solution;
+    await this.notificationsService.notifyAssignmentGraded(
+      step.assignment.id,
+      user.id,
+    );
   }
 
   /**

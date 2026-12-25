@@ -11,7 +11,8 @@ import type {
 import { formatUserName } from "@/lib/userName";
 
 interface UseAddStudentsOptions {
-  courseId: number;
+  /** Null until the teacher chooses a course (e.g. from All Students). */
+  courseId: number | null;
   enrolledUserIds: number[];
   onStudentsUpdated?: () => void;
 }
@@ -21,9 +22,20 @@ const MIN_SEARCH_CHARS = 2;
 const SEARCH_DEBOUNCE_MS = 300;
 
 interface SearchResults {
+  courseId: number;
   query: string;
   students: PlatformStudent[];
   hasMore: boolean;
+}
+
+interface CourseInviteOutcome {
+  courseId: number;
+  results: InviteResultItem[];
+}
+
+interface CourseErrorState {
+  courseId: number | null;
+  message: string;
 }
 
 /**
@@ -37,30 +49,36 @@ export function useAddStudents({
   onStudentsUpdated,
 }: UseAddStudentsOptions): AddStudentsState {
   const [results, setResults] = useState<SearchResults | null>(null);
-  const [addedIds, setAddedIds] = useState<Set<number>>(new Set());
+  const [addedIdsByCourse, setAddedIdsByCourse] = useState<Record<number, number[]>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [addingUserId, setAddingUserId] = useState<number | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<CourseErrorState | null>(null);
   const [inviteText, setInviteText] = useState("");
   const [isInviting, setIsInviting] = useState(false);
-  const [inviteResults, setInviteResults] = useState<InviteResultItem[]>([]);
+  const [inviteState, setInviteState] = useState<CourseInviteOutcome | null>(null);
 
+  const hasCourse = courseId !== null;
   const query = searchQuery.trim();
-  const canSearch = query.length >= MIN_SEARCH_CHARS;
+  const canSearch = hasCourse && query.length >= MIN_SEARCH_CHARS;
 
   useEffect(() => {
-    if (!canSearch) return;
+    if (!canSearch || courseId === null) return;
     let cancelled = false;
+    const targetCourseId = courseId;
     const timer = setTimeout(async () => {
-      const res = await searchStudentCandidates(courseId, query).catch(() => null);
+      const res = await searchStudentCandidates(targetCourseId, query).catch(() => null);
       if (cancelled) return;
       if (!res?.success) {
-        setErrorMessage(res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE);
-        setResults({ query, students: [], hasMore: false });
+        setErrorState({
+          courseId: targetCourseId,
+          message: res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE,
+        });
+        setResults({ courseId: targetCourseId, query, students: [], hasMore: false });
         return;
       }
-      setErrorMessage(null);
+      setErrorState(null);
       setResults({
+        courseId: targetCourseId,
         query,
         students: res.data.items.map((u) => ({ id: u.id, email: u.email, name: formatUserName(u, "Student") })),
         hasMore: res.data.hasMore,
@@ -73,23 +91,37 @@ export function useAddStudents({
   }, [canSearch, courseId, query]);
 
   async function handleAddStudent(studentId: number) {
+    if (courseId === null) {
+      setErrorState({ courseId: null, message: "Select a course first." });
+      return;
+    }
+    const targetCourseId = courseId;
     setAddingUserId(studentId);
-    setErrorMessage(null);
+    setErrorState(null);
     try {
-      const res = await addMemberToCourse(courseId, {
+      const res = await addMemberToCourse(targetCourseId, {
         userId: studentId,
         role: "STUDENT",
       });
       if (res.success) {
-        setAddedIds((prev) => new Set([...prev, studentId]));
+        setAddedIdsByCourse((prev) => ({
+          ...prev,
+          [targetCourseId]: [...(prev[targetCourseId] ?? []), studentId],
+        }));
         if (onStudentsUpdated) {
           onStudentsUpdated();
         }
       } else {
-        setErrorMessage(res.error?.message || "Failed to add student to course");
+        setErrorState({
+          courseId: targetCourseId,
+          message: res.error?.message || "Failed to add student to course",
+        });
       }
     } catch {
-      setErrorMessage("An unexpected error occurred while adding student.");
+      setErrorState({
+        courseId: targetCourseId,
+        message: "An unexpected error occurred while adding student.",
+      });
     } finally {
       setAddingUserId(null);
     }
@@ -100,37 +132,53 @@ export function useAddStudents({
     if (emails.length === 0) {
       return;
     }
+    if (courseId === null) {
+      setErrorState({ courseId: null, message: "Select a course first." });
+      return;
+    }
+    const targetCourseId = courseId;
     setIsInviting(true);
-    setErrorMessage(null);
+    setErrorState(null);
     try {
-      const res = await inviteStudentsByEmail(courseId, emails);
+      const res = await inviteStudentsByEmail(targetCourseId, emails);
       if (res.success && res.data) {
-        setInviteResults(res.data);
+        setInviteState({ courseId: targetCourseId, results: res.data });
         setInviteText("");
         if (res.data.some((r) => r.status === "INVITED") && onStudentsUpdated) {
           onStudentsUpdated();
         }
       } else {
-        setErrorMessage(res.error?.message || "Failed to invite students");
+        setErrorState({
+          courseId: targetCourseId,
+          message: res.error?.message || "Failed to invite students",
+        });
       }
     } catch {
-      setErrorMessage("An unexpected error occurred while inviting students.");
+      setErrorState({
+        courseId: targetCourseId,
+        message: "An unexpected error occurred while inviting students.",
+      });
     } finally {
       setIsInviting(false);
     }
   }
 
   // Results stay up while the next search runs; people drop out of them as they are added
-  const enrolled = new Set([...enrolledUserIds, ...addedIds]);
+  const addedInCourse = courseId !== null ? (addedIdsByCourse[courseId] ?? []) : [];
+  const enrolled = new Set([...enrolledUserIds, ...addedInCourse]);
+  const activeResults = results && results.courseId === courseId ? results : null;
+  const errorMessage = errorState && errorState.courseId === courseId ? errorState.message : null;
+  const inviteResults = inviteState && inviteState.courseId === courseId ? inviteState.results : [];
 
   return {
+    hasCourse,
     searchQuery,
     setSearchQuery,
     canSearch,
-    isLoading: canSearch && results?.query !== query,
+    isLoading: canSearch && activeResults?.query !== query,
     errorMessage,
-    students: canSearch ? (results?.students ?? []).filter((s) => !enrolled.has(s.id)) : [],
-    hasMore: canSearch && (results?.hasMore ?? false),
+    students: canSearch ? (activeResults?.students ?? []).filter((s) => !enrolled.has(s.id)) : [],
+    hasMore: canSearch && (activeResults?.hasMore ?? false),
     addingUserId,
     onAddStudent: handleAddStudent,
     inviteText,

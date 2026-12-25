@@ -30,6 +30,7 @@ import {
 import { CourseResponseDto } from './dto/course-response.dto';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
+import { PlatformCourseTotalsDto } from './dto/platform-course-totals.dto';
 import { MembershipResponseDto } from './dto/membership-response.dto';
 import { CourseMemberCountsDto } from './dto/course-member-counts.dto';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
@@ -114,6 +115,21 @@ export class CoursesController {
     @CurrentUser() user: JwtPayload,
   ): Promise<ArchivedCourseCountDto> {
     return { count: await this.coursesService.countArchived(user) };
+  }
+
+  @Get('platform-totals')
+  @Roles(Role.PLATFORM_ADMIN)
+  @ApiOperation({
+    summary: 'Course, assignment and enrollment counts across the platform',
+  })
+  @ApiResponse({ status: 200, type: PlatformCourseTotalsDto })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Only platform admins can see platform totals.',
+    type: ErrorResponseDto,
+  })
+  async platformTotals(): Promise<PlatformCourseTotalsDto> {
+    return await this.coursesService.getPlatformTotals();
   }
 
   @Get(':id/student-candidates')

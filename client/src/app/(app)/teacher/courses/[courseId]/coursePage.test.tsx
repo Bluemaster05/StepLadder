@@ -2,7 +2,13 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAssignment, getAssignmentById, getAssignments } from '@/lib/api/assignments.api';
-import { getCourseById, getCourseMemberCounts, getCourses, searchStudentCandidates } from '@/lib/api/courses.api';
+import {
+  getCourseById,
+  getCourseMemberCounts,
+  getCourses,
+  searchStudentCandidates,
+  setCourseArchived,
+} from '@/lib/api/courses.api';
 import { getGraderQueueCounts } from '@/lib/api/grader-queue.api';
 import { failed, ok } from '@/test/api';
 import { CreateAssignmentModalContainer } from './CreateAssignmentModalContainer';
@@ -48,6 +54,30 @@ describe('TeacherCoursePage', () => {
     );
     render(<TeacherCoursePage />);
     expect((await screen.findAllByText(/From the list/)).length).toBeGreaterThan(0);
+  });
+
+  it('shows an archived course as read-only and lets the teacher unarchive it', async () => {
+    const archivedCourse = {
+      id: 1,
+      title: 'Algorithms',
+      semester: 'Fall',
+      year: 2026,
+      sequence_number: 1,
+      teacher_id: 5,
+      archivedAt: '2026-12-01T00:00:00.000Z',
+    };
+    vi.mocked(getCourseById).mockResolvedValue(ok(archivedCourse));
+    vi.mocked(setCourseArchived).mockResolvedValue(ok({ ...archivedCourse, archivedAt: null }));
+
+    render(<TeacherCoursePage />);
+    expect(await screen.findByText(/archived and read-only/i)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /create assignment/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /edit course/i })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /unarchive course/i }));
+    await waitFor(() => expect(setCourseArchived).toHaveBeenCalledWith(1, false));
+    expect(await screen.findByRole('button', { name: /create assignment/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /edit course/i })).toBeTruthy();
   });
 });
 

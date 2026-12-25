@@ -67,6 +67,7 @@ export async function seedWebServices(
   const warmup = b.assignment(course, {
     title: 'JavaScript Warm-up',
     dueInDays: -21,
+    allowLate: true,
   });
   const warmupRead = await b.step(warmup, {
     points: 0,

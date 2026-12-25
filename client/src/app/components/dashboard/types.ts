@@ -6,6 +6,7 @@ import type {
 } from "@/lib/api/assignments.api";
 import type { GradingRunGroupDto } from "@/lib/api/grading-runs.api";
 import type { GraderConfigResponseDto } from "@/lib/api/grader-configs.api";
+import { isAssignmentClosed } from "@/app/components/assignment/types";
 import { feedbackToPlainText } from "@/lib/sanitizeFeedback";
 import { formatUserName } from "@/lib/userName";
 
@@ -41,6 +42,19 @@ export function relativeDay(date: Date, today: Date): string {
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
   return shortDate(date);
+}
+
+/** Whole days from today to the due date: 0 today, negative when past. */
+export function daysUntil(dueDate: string, today: Date): number {
+  return Math.round((startOfDay(new Date(dueDate)) - startOfDay(today)) / DAY_MS);
+}
+
+/** "Due in 5 days". Null for today and overdue work, which have their own labels. */
+export function dueCountdown(dueDate: string | null, today: Date | null): string | null {
+  if (!dueDate || !today) return null;
+  const days = daysUntil(dueDate, today);
+  if (days < 1) return null;
+  return days === 1 ? "Due tomorrow" : `Due in ${days} days`;
 }
 
 /** "Sequence 465" when the course has one, otherwise its term. */
@@ -121,13 +135,13 @@ export function toStudentCourse(course: CourseResponseDto, needsGrading = 0): St
   };
 }
 
-/** Finished assignments return null: the dashboard only lists remaining work. */
+/** Finished and closed assignments return null: the dashboard only lists work left to hand in. */
 export function toStudentAssignment(
   assignment: AssignmentResponseDto,
   course: StudentCourse,
   progress: AssignmentProgressDto | null
 ): StudentAssignment | null {
-  if (progress?.isComplete) return null;
+  if (progress?.isComplete || isAssignmentClosed(assignment)) return null;
 
   let status: StudentAssignmentStatus | null = null;
   if (progress) status = progress.isStarted ? "in-progress" : "not-started";
@@ -138,7 +152,7 @@ export function toStudentAssignment(
     courseId: course.id,
     courseTitle: course.title,
     courseRole: course.role,
-    dueDate: assignment.due_date ?? null,
+    dueDate: progress?.dueDateOverride?.dueDate ?? assignment.due_date ?? null,
     status,
   };
 }

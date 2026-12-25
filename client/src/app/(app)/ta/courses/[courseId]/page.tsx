@@ -21,6 +21,7 @@ import {
   type TaAssignmentItem,
   type TaCourseStats,
 } from '@/app/components/course';
+import { isAssignmentClosed } from '@/app/components/assignment/types';
 import { loadErrorMessage, required } from '@/lib/api/required';
 
 interface TaCourse {
@@ -55,6 +56,7 @@ async function loadTaCourseData(courseId: number): Promise<TaCourseData> {
     title: assignment.title,
     dueDateText: formatDueDate(assignment.due_date),
     dueDate: assignment.due_date ?? null,
+    isClosed: isAssignmentClosed(assignment),
     visableToStudents: assignment.visableToStudents ?? false,
   }));
 
@@ -75,6 +77,7 @@ export default function TaCoursePage() {
   const today = useToday();
 
   const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
+  const [archived, setArchived] = useState(false);
   const [stats, setStats] = useState<TaCourseStats>({
     enrolledStudentsCount: null,
     taCount: null,
@@ -92,6 +95,7 @@ export default function TaCoursePage() {
     loadTaCourse(courseId).then((loaded) => {
       if (cancelled || !loaded) return;
       setCourse(loaded.labels);
+      setArchived(Boolean(loaded.details?.archivedAt));
     });
     loadTaCourseData(courseId)
       .then((loaded) => {
@@ -123,6 +127,7 @@ export default function TaCoursePage() {
       course={course}
       stats={stats}
       today={today}
+      archived={archived}
       assignments={assignments}
       loading={loading}
       loadError={loadError}

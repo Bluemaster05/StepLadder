@@ -15,23 +15,23 @@
 - ✅ check the behavior of ui of a MULTI (like 20) step assignments for a grader page => add pagignation to view attempts rather than scrolling through attempts (grader, student view and the per-step grading overview all page through attempts)
 - ✅ student roster page & grader/progress overview page redesign
 - 🔄 fix student/ta/teacher dashboard for mobile (12/14: dashboards have breakpoints and the app shell gets a hamburger menu under 768px)
--- > hamburger menu for landing page for (log in, theme change, etc) (still none; the landing header just spaces out on small screens)
+--> ✅ hamburger menu for landing page for (log in, theme change, etc)
 --> ✅ next step component cut off (the Up next card wraps now)
 - if something is marked complete, i want that button to change so that you don't continously click the "mark complete" button wo any UI change (still says "Mark complete and continue" after it's complete)
-- the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho (All Students page has a course filter and Manage roster links, no invite yet)
+- ✅ the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho
 - ✅ adding a minimal animation of stepladder logo on start dashboard page (56f309b)
 - ✅ student view: view attempt components make different
 - add animation for opening next step
 - submitting step for grading behavior weird (check if still weird)
 - ✅ viewing attempts in grading overview - should be most recent at the top (done: newest first everywhere)
 - ✅ the student info popup inside view students page should open top left instead of bottom bc the last students get cut off by screen (roster opens a dialog and All Students expands rows inline, so nothing gets cut off)
-- 🔄 overdue flag/due in __ days card for users (student dashboard has an Overdue badge; no "due in N days" yet)
-- 🔄 separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable (teacher Assignments page has Upcoming / Past due filters; student course page has no split; there's no closed assignment yet)
+- ✅ overdue flag/due in __ days card for users (student dashboard has Overdue and "Due in N days" badges)
+- ✅ separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable (teacher Assignments page has Upcoming / Past due filters; student course page has Current / Past sections; closed assignments show a Closed badge and take no more work)
 - ✅ when you click to create new step, i want to exit editing mode if it's on (steps are edited in one modal now, so there's no edit mode to leave)
 - change sidebar grading runs to "all grading runs" (still "Grading runs")
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.." (still "Complete the instructions and submit your work below")
-- change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed.. (only checks attempts left, not the due date)
-- archived courses should be read-only (course page shows an Archived badge, but editing still works)
+- ✅ change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed.. (the server refuses the submission too; teachers can allow late work or close an assignment in its settings)
+- ✅ archived courses should be read-only
 
 - ✅ light mode color fix (shinny)
 - ✅ edit mode for each step
@@ -98,7 +98,7 @@
 - Logout✅
 - Register ✅
 - Forgot Password ✅ (emailed reset link, docs/Email.md)
-- Change Password ❌ (admins can change anyone's from the Users page, PR #13; users can't change their own yet)
+- Change Password ✅ (Settings page, with the current password; admins can change anyone's from the Users page, PR #13)
 - Change Name ✅ (Edit profile in the user menu)
 - Change Email ✅ (Settings page; the new address confirms by email)
 - Refresh Token Login for repeated Signin ✅ - LG
@@ -114,7 +114,7 @@
 
 ### Background Tasks / Services
 
-- Cleanup Submission Files After Classes are finished or removed. ❌ (courses can be archived now, PR #66, but their files are kept. Jobs exist for old logs, grader images and image tarballs, not submission files)
+- Cleanup Submission Files After Classes are finished or removed. 🔄 (a daily job deletes the files of courses archived past the retention period, dry run by default, see docs/Deployment.md. Files of removed courses are still kept)
 - Prune old grader images, dangling images and image tarballs ✅ (platform jobs + Storage page, PR #61)
 - Measure storage usage on a schedule ✅ (PR #61)
 - sanitize HTML inputs from professors with DOM Purify. ✅ (PR #10)

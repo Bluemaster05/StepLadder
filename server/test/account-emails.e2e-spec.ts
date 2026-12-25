@@ -5,6 +5,7 @@ import {
   Agent,
   anonymous,
   csrf,
+  guest,
   loginAs,
   TEST_PASSWORD,
   uniqueEmail,
@@ -217,6 +218,52 @@ describe('Account emails (e2e)', () => {
           ).toBeNull(),
         );
       expect(mail.last('verify-email', email)).toBeDefined();
+    });
+  });
+
+  describe('changing your own password', () => {
+    const change = async (agent: Agent, body: object, status: number) =>
+      agent
+        .post('/api/auth/change-password')
+        .set('X-CSRF-Token', await csrf(agent))
+        .send(body)
+        .expect(status);
+
+    it('needs a session, the current password and a long enough new one', async () => {
+      const user = await seedUser(ctx.orm.em.fork(), Role.STUDENT, 'pw.refuse');
+      const agent = await loginAs(app, user.email);
+      const password = 'a-brand-new-pw';
+
+      await change(
+        await guest(app),
+        { currentPassword: TEST_PASSWORD, password },
+        401,
+      );
+      await change(agent, { currentPassword: 'wrong-password', password }, 400);
+      await change(agent, { password }, 400);
+      await change(
+        agent,
+        { currentPassword: TEST_PASSWORD, password: 'short' },
+        400,
+      );
+      await login(user.email, TEST_PASSWORD).expect(201);
+    });
+
+    it('changes it and signs out only the other sessions', async () => {
+      const user = await seedUser(ctx.orm.em.fork(), Role.STUDENT, 'pw.change');
+      const agent = await loginAs(app, user.email);
+      const otherSession = await loginAs(app, user.email);
+
+      await change(
+        agent,
+        { currentPassword: TEST_PASSWORD, password: 'a-brand-new-pw' },
+        200,
+      );
+
+      await login(user.email, TEST_PASSWORD).expect(401);
+      await login(user.email, 'a-brand-new-pw').expect(201);
+      await otherSession.post('/api/auth/refresh').expect(401);
+      await agent.post('/api/auth/refresh').expect(201);
     });
   });
 

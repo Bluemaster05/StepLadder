@@ -13,6 +13,7 @@ function TeacherGradingRunsPageContent() {
     <GradingRunsView
       title="Grading runs"
       fixedScope={false}
+      archived={page.courseArchived}
       filters={page.filters}
       filterOptions={page.filterOptions}
       onFiltersChange={page.onFiltersChange}
