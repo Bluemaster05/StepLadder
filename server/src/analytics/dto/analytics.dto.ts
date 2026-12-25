@@ -1,14 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import {
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsInt, IsString, Max, MaxLength, Min } from 'class-validator';
 import { PageInfoDto } from '../../common/dto/page.dto';
+import {
+  IsOptionalNotNull,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 import { StepStateEnum } from '../studentWork';
 
 /** The client sends one a minute at most; anything longer is a clock jump or made up. */
@@ -21,7 +18,7 @@ export class RecordStepActivityDto {
     minimum: 0,
     maximum: MAX_HEARTBEAT_SECONDS,
   })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(0)
   @Max(MAX_HEARTBEAT_SECONDS)
@@ -35,7 +32,7 @@ export class AnalyticsQueryDto {
   })
   @IsString()
   @MaxLength(64)
-  @IsOptional()
+  @IsOptionalNotNull()
   timeZone?: string;
 }
 

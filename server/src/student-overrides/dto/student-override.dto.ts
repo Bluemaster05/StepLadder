@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsISO8601, Max, Min } from 'class-validator';
+import { IsInt, Max, Min } from 'class-validator';
+import { IsValidIsoDate } from '../../common/validation/validationDecorators';
 import {
   gradedBySummary,
   GradedByUserSummaryDto,
@@ -58,7 +59,7 @@ export class SetDueDateOverrideDto {
     description: 'The extended or custom due date for this student (ISO 8601)',
     example: '2026-12-31T23:59:00.000Z',
   })
-  @IsISO8601()
+  @IsValidIsoDate()
   dueDate!: string;
 }
 

@@ -21,9 +21,41 @@ export function isFileSubmissionType(type: SubmissionTypeEnum): boolean {
  */
 export const SUBMISSION_FILE_TYPES = ATTACHMENT_TYPES;
 
-/** Whether a rich text answer has something to read: text, an image or a rule. */
+/** Whether `attrs[list]` has an entry whose `field` is text that isn't blank. */
+function hasFilledEntry(attrs: object, list: string, field: string): boolean {
+  const entries: unknown = Reflect.get(attrs, list);
+  return (
+    Array.isArray(entries) &&
+    entries.some(
+      (entry: unknown) =>
+        typeof entry === 'object' && entry !== null && hasText(entry, field),
+    )
+  );
+}
+
+function hasText(value: object, field: string): boolean {
+  const text: unknown = Reflect.get(value, field);
+  return typeof text === 'string' && text.trim() !== '';
+}
+
+/**
+ * Whether a rich text answer has something to read: text, an image, a rule, or a filled-in
+ * code tabs, image carousel or video block (those keep their content in attributes).
+ */
 function hasRichTextContent(node: unknown): boolean {
   if (typeof node !== 'object' || node === null) return false;
+  if (
+    'type' in node &&
+    'attrs' in node &&
+    typeof node.attrs === 'object' &&
+    node.attrs !== null
+  ) {
+    const { attrs } = node;
+    if (node.type === 'codeTabs') return hasFilledEntry(attrs, 'tabs', 'code');
+    if (node.type === 'imageCarousel')
+      return hasFilledEntry(attrs, 'images', 'src');
+    if (node.type === 'video') return hasText(attrs, 'src');
+  }
   if (
     'type' in node &&
     (node.type === 'image' || node.type === 'horizontalRule')

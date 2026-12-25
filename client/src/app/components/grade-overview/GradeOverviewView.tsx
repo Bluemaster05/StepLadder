@@ -8,6 +8,7 @@ import { StaffDetailsPanel } from '@/app/components/assignment/AssignmentRail';
 import { assignmentCourseLabels } from '@/app/components/assignment/types';
 import { Pager, usePagedList } from '@/app/components/pager';
 import { InfoTip, TIPS } from '@/app/components/tooltip';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { StudentGradeRow } from './StudentGradeRow';
 import {
   studentProgressStatus,
@@ -49,6 +50,7 @@ export interface GradeOverviewViewProps {
   onOverrideAssignmentGrade?: (studentId: number, grade: number | null) => Promise<string | null>;
   onOverrideStepAttempts?: (studentId: number, stepId: number, extraAttempts: number | null) => Promise<string | null>;
   onOverrideAssignmentDueDate?: (studentId: number, dueDate: string | null) => Promise<string | null>;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 export type ProgressOverviewViewProps = GradeOverviewViewProps;
@@ -78,6 +80,7 @@ export function GradeOverviewView({
   onOverrideAssignmentGrade,
   onOverrideStepAttempts,
   onOverrideAssignmentDueDate,
+  onBrowseFiles,
 }: GradeOverviewViewProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
@@ -230,6 +233,7 @@ export function GradeOverviewView({
                 rolePrefix={rolePrefix}
                 courseId={courseId}
                 assignmentId={assignmentId}
+                onBrowseFiles={onBrowseFiles}
               />
             ))
           )}

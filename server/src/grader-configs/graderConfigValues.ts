@@ -54,6 +54,9 @@ export function checkGraderSettings(
 ): string[] {
   const errors = validateGraderConfigPaths(values);
   errors.push(...checkDockerSettings(values));
+  if (!values.command.trim()) {
+    errors.push('Command is required');
+  }
   if (values.timeoutSeconds > limits.maxGraderTimeoutSeconds) {
     errors.push(
       `Time limit can be at most ${limits.maxGraderTimeoutSeconds} seconds (the platform maximum)`,

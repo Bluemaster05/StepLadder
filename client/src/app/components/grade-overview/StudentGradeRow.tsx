@@ -7,6 +7,7 @@ import {
   ExtendedDueTag,
   type SaveDueDateOverride,
 } from '@/app/components/student-override';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { OverviewStepRow, toStatusDisplay } from './OverviewStepRow';
 import { studentProgressStatus } from './types';
 import type {
@@ -33,6 +34,7 @@ export interface StudentGradeRowProps {
   rolePrefix: GradeOverviewRolePrefix;
   courseId: number;
   assignmentId: number;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 function initialsFor(name: string): string {
@@ -58,6 +60,7 @@ export function StudentGradeRow({
   rolePrefix,
   courseId,
   assignmentId,
+  onBrowseFiles,
 }: StudentGradeRowProps) {
   return (
     <div className={`${assignmentStyles.stepCard} ${isExpanded ? assignmentStyles.stepCardExpanded : ''}`}>
@@ -151,6 +154,7 @@ export function StudentGradeRow({
                 rolePrefix={rolePrefix}
                 courseId={courseId}
                 assignmentId={assignmentId}
+                onBrowseFiles={onBrowseFiles}
               />
             ))
           )}

@@ -1,14 +1,18 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional } from 'class-validator';
+import { Transform } from 'class-transformer';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 
 export class AssignmentQueryDto {
   @ApiPropertyOptional({
     description: 'The ID of the course to filter assignments by',
     example: 1,
   })
-  @Type(() => Number)
-  @IsInt()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   courseId?: number;
 }

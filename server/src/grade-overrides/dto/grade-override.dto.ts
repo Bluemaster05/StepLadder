@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, Min } from 'class-validator';
+import { IsInt, Max, Min } from 'class-validator';
+import { MAX_PG_INT } from '../../common/validation/validationDecorators';
 import {
   gradedBySummary,
   GradedByUserSummaryDto,
@@ -15,6 +16,7 @@ export class SetGradeOverrideDto {
   })
   @IsInt()
   @Min(0)
+  @Max(MAX_PG_INT)
   grade!: number;
 }
 

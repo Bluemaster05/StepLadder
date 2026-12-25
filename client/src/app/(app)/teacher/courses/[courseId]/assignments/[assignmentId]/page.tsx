@@ -19,6 +19,7 @@ import {
   TeacherAssignmentView,
   type AttachmentItem,
 } from '@/app/components/assignment';
+import { useSubmissionFilesModal } from '@/app/(app)/ZipBrowserModalContainer';
 
 function TeacherAssignmentPageContent() {
   const params = useParams();
@@ -47,6 +48,7 @@ function TeacherAssignmentPageContent() {
   });
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const overview = useAssignmentOverview(assignmentId, gradingCounts);
+  const { onBrowseFiles, filesModal } = useSubmissionFilesModal();
   const today = useToday();
   const attachments = useAssignmentAttachments(assignmentId);
   const instructionsEditing = useAssignmentInstructions(assignment, (saved) =>
@@ -78,66 +80,70 @@ function TeacherAssignmentPageContent() {
   const nextOrder = steps.length > 0 ? Math.max(...steps.map((s) => s.order)) + 1 : 1;
 
   return (
-    <TeacherAssignmentView
-      assignment={assignment}
-      steps={steps}
-      loading={loading}
-      loadError={loadError}
-      onRetry={() => void reload()}
-      expandedStepIds={expandedStepIds}
-      onToggleStep={(step) => toggleStep(step, true)}
-      submission={submission}
-      today={today}
-      attachments={attachments.state}
-      stepAttachments={attachments.forPlace}
-      attachmentAccept={ATTACHMENT_ACCEPT}
-      onUploadAttachments={(files) => void attachments.upload(files)}
-      onAddAttachmentLink={(link) => attachments.addLink(link)}
-      onRemoveAttachment={(attachment) => confirmRemove(attachment, 'assignment')}
-      instructionsEditing={instructionsEditing}
-      overview={overview}
-      graderHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
-      needsGradingCount={gradingCounts?.needsGrading}
-      gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
-      progressOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
-      analyticsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/analytics` : undefined}
-      onEditSettings={() => setIsSettingsModalOpen(true)}
-      settingsModal={
-        <CreateAssignmentModalContainer
-          isOpen={isSettingsModalOpen}
-          onClose={() => setIsSettingsModalOpen(false)}
-          courseId={params?.courseId ? Number(params.courseId) : assignment?.course?.id ?? 1}
-          assignmentId={assignmentId}
-          onAssignmentCreated={reload}
-        />
-      }
-      onOpenCreateStep={() => setStepEditor({ isOpen: true, step: null })}
-      onOpenStepEditor={(step) => setStepEditor({ isOpen: true, step })}
-      createStepModal={
-        <>
-          <StepEditorModalContainer
-            isOpen={stepEditor.isOpen}
-            onClose={closeStepEditor}
-            step={stepEditor.step}
+    <>
+      <TeacherAssignmentView
+        assignment={assignment}
+        steps={steps}
+        loading={loading}
+        loadError={loadError}
+        onRetry={() => void reload()}
+        expandedStepIds={expandedStepIds}
+        onToggleStep={(step) => toggleStep(step, true)}
+        submission={submission}
+        today={today}
+        attachments={attachments.state}
+        stepAttachments={attachments.forPlace}
+        attachmentAccept={ATTACHMENT_ACCEPT}
+        onUploadAttachments={(files) => void attachments.upload(files)}
+        onAddAttachmentLink={(link) => attachments.addLink(link)}
+        onRemoveAttachment={(attachment) => confirmRemove(attachment, 'assignment')}
+        instructionsEditing={instructionsEditing}
+        overview={overview}
+        graderHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
+        needsGradingCount={gradingCounts?.needsGrading}
+        gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
+        progressOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
+        analyticsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/analytics` : undefined}
+        onEditSettings={() => setIsSettingsModalOpen(true)}
+        settingsModal={
+          <CreateAssignmentModalContainer
+            isOpen={isSettingsModalOpen}
+            onClose={() => setIsSettingsModalOpen(false)}
+            courseId={params?.courseId ? Number(params.courseId) : assignment?.course?.id ?? 1}
             assignmentId={assignmentId}
-            nextOrder={nextOrder}
-            onStepSaved={handleStepSaved}
-            attachments={attachments}
-            onRequestDelete={deletion.request}
-            isCovered={deletion.pending !== null}
+            onAssignmentCreated={reload}
           />
-          {/* After the editor, so it shows on top of it */}
-          <ConfirmDeleteStepModal
-            isOpen={deletion.pending !== null}
-            stepTitle={deletion.pending?.title ?? ''}
-            isDeleting={deletion.isDeleting}
-            error={deletion.error}
-            onConfirm={() => void deletion.confirm()}
-            onClose={deletion.cancel}
-          />
-        </>
-      }
-    />
+        }
+        onOpenCreateStep={() => setStepEditor({ isOpen: true, step: null })}
+        onOpenStepEditor={(step) => setStepEditor({ isOpen: true, step })}
+        createStepModal={
+          <>
+            <StepEditorModalContainer
+              isOpen={stepEditor.isOpen}
+              onClose={closeStepEditor}
+              step={stepEditor.step}
+              assignmentId={assignmentId}
+              nextOrder={nextOrder}
+              onStepSaved={handleStepSaved}
+              attachments={attachments}
+              onRequestDelete={deletion.request}
+              isCovered={deletion.pending !== null}
+            />
+            {/* After the editor, so it shows on top of it */}
+            <ConfirmDeleteStepModal
+              isOpen={deletion.pending !== null}
+              stepTitle={deletion.pending?.title ?? ''}
+              isDeleting={deletion.isDeleting}
+              error={deletion.error}
+              onConfirm={() => void deletion.confirm()}
+              onClose={deletion.cancel}
+            />
+          </>
+        }
+        onBrowseFiles={onBrowseFiles}
+      />
+      {filesModal}
+    </>
   );
 }
 

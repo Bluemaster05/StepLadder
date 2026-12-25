@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useCourseGrader } from '@/lib/hooks/useCourseGrader';
 import { useStudentCards } from '@/lib/hooks/useStudentCards';
 import { CourseGraderView } from '@/app/components/course-grader';
+import { useSubmissionFilesModal } from '@/app/(app)/ZipBrowserModalContainer';
 
 export default function CourseGraderPage() {
   const params = useParams();
@@ -12,6 +13,7 @@ export default function CourseGraderPage() {
   const courseId = params?.id ? Number(params.id) : 1;
   const { course, isMissing, assignments, queue } = useCourseGrader(courseId);
   const role = course?.role?.toUpperCase();
+  const { onBrowseFiles, filesModal } = useSubmissionFilesModal();
   const studentCards = useStudentCards(role === 'TEACHING_ASSISTANT' ? 'ta' : 'teacher');
 
   // Only teachers and TAs can use the course grader
@@ -23,18 +25,22 @@ export default function CourseGraderPage() {
   if (isMissing || role === 'STUDENT') return null;
 
   return (
-    <CourseGraderView
-      course={course}
-      assignments={assignments}
-      queue={queue}
-      studentCards={role === undefined ? undefined : studentCards}
-      gradingRunsHref={
-        role === undefined
-          ? undefined
-          : role === 'TEACHING_ASSISTANT'
-            ? '/ta/grading-runs'
-            : '/teacher/grading-runs'
-      }
-    />
+    <>
+      <CourseGraderView
+        course={course}
+        assignments={assignments}
+        queue={queue}
+        studentCards={role === undefined ? undefined : studentCards}
+        gradingRunsHref={
+          role === undefined
+            ? undefined
+            : role === 'TEACHING_ASSISTANT'
+              ? '/ta/grading-runs'
+              : '/teacher/grading-runs'
+        }
+        onBrowseFiles={onBrowseFiles}
+      />
+      {filesModal}
+    </>
   );
 }

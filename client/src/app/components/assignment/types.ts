@@ -20,6 +20,7 @@ import type { AttemptOverride } from '@/app/components/student-override';
 import { keptAttempt, type StepGradePolicy } from '@/lib/gradePolicy';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import type { GradingRunGroupDto } from '@/lib/api/grading-runs.api';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import type { StepGraderBuildDto } from '@/lib/api/grader-images.api';
 
 export interface StepAttemptItem {
@@ -148,6 +149,8 @@ export interface BaseAssignmentViewProps {
   attachments: AttachmentsState;
   /** Files and links attached to one step. */
   stepAttachments: (stepId: number) => AttachmentsState;
+  /** Opens the files inside a submitted zip. */
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 export type StepRunStatus = 'running' | 'completed' | 'needs-retry';
@@ -570,6 +573,8 @@ export interface StepEditorFormState {
   /** A new test suite chosen to upload on the next save. */
   autogradeFile: File | null;
   setAutogradeFile: (file: File | null) => void;
+  /** A file inside the saved test suite was changed outside this form. */
+  onTestSuiteChanged: (step: StepResponseDto) => void;
   /** The test suite the saved step already has. */
   savedGradingFileName: string | null;
   /** Autograded steps: null means the app default config. */

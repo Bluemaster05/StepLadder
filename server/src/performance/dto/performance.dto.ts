@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
-  IsDate,
   IsIn,
   IsInt,
   IsOptional,
@@ -11,6 +10,11 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  IsValidDate,
+  toStrictDate,
+} from '../../common/validation/validationDecorators';
 import { HTTP_METHODS } from '../../logging/dto/logs-query.dto';
 
 export class PerformanceRangeQueryDto {
@@ -19,9 +23,9 @@ export class PerformanceRangeQueryDto {
     type: String,
     format: 'date-time',
   })
-  @Type(() => Date)
-  @IsDate()
-  @IsOptional()
+  @Transform(toStrictDate)
+  @IsValidDate()
+  @IsOptionalNotNull()
   from?: Date;
 
   @ApiPropertyOptional({
@@ -29,9 +33,9 @@ export class PerformanceRangeQueryDto {
     type: String,
     format: 'date-time',
   })
-  @Type(() => Date)
-  @IsDate()
-  @IsOptional()
+  @Transform(toStrictDate)
+  @IsValidDate()
+  @IsOptionalNotNull()
   to?: Date;
 }
 
