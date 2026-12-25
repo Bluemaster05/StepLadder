@@ -175,6 +175,7 @@ From the `medium` profile, Dakota's **Web Services** course has invited two emai
 | --- | --- | --- |
 | Hidden (draft) assignment: teacher sees it, students don't | `dakota` vs `student` | Web Services → Final Project (draft) |
 | Past due vs due soon vs no due date | anyone in Web Services | Warm-up (3 weeks ago), REST API Basics (in 5 days), Database Systems → Course Overview |
+| Past due but still takes late work vs closed by its due date | anyone in Web Services; `nora` | Warm-up; Data Structures → Stacks Lab |
 | Course with no members | `dakota` | Empty Course |
 | Course with only a title (no semester, year or number) | `dakota` | Minimal Course |
 | Past semester | `dakota`, `olivia` | Web Services, Fall 2025 |

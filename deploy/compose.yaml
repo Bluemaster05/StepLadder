@@ -88,6 +88,8 @@ services:
       <<: *server-env
       # Caddy
       TRUST_PROXY: 1
+      ARCHIVED_SUBMISSION_RETENTION_DAYS: ${ARCHIVED_SUBMISSION_RETENTION_DAYS:-365}
+      ARCHIVED_SUBMISSION_DRY_RUN: ${ARCHIVED_SUBMISSION_DRY_RUN:-true}
     # edge is also its way out to the mail server
     networks: [edge, backend]
     volumes:

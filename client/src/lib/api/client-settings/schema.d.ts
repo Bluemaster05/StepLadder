@@ -1407,6 +1407,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/steps/{id}/students/{studentId}/attempt-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Grant a student extra attempts on a step with an attempt limit */
+        put: operations["StudentOverridesController_setExtraAttempts"];
+        post?: never;
+        /** Remove a student's extra attempts on a step */
+        delete: operations["StudentOverridesController_clearExtraAttempts"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/students/{studentId}/due-date-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a custom or extended due date for a student on an assignment */
+        put: operations["StudentOverridesController_setDueDate"];
+        post?: never;
+        /** Remove a student's custom due date on an assignment */
+        delete: operations["StudentOverridesController_clearDueDate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses/{id}/grades/export": {
         parameters: {
             query?: never;
@@ -3266,6 +3302,16 @@ export interface components {
              */
             visableToStudents: boolean;
             /**
+             * @description Closes the assignment: students can read it but not hand anything in, whatever its due date
+             * @example false
+             */
+            isClosed?: boolean;
+            /**
+             * @description Whether students may still hand in work after the due date
+             * @example false
+             */
+            allowLateSubmissions?: boolean;
+            /**
              * @description How steps are presented to students
              * @example FREE
              * @enum {string}
@@ -3314,6 +3360,21 @@ export interface components {
              * @example true
              */
             visableToStudents: boolean;
+            /**
+             * @description Whether the teacher closed the assignment
+             * @example false
+             */
+            isClosed: boolean;
+            /**
+             * @description Whether students may still hand in work after the due date
+             * @example false
+             */
+            allowLateSubmissions: boolean;
+            /**
+             * @description Whether students can hand in work right now: not closed, and not past a due date that is enforced
+             * @example true
+             */
+            acceptsSubmissions: boolean;
             /** @description The course associated with the assignment */
             course: components["schemas"]["CourseResponseDto"];
             /**
@@ -3361,6 +3422,14 @@ export interface components {
             overriddenBy: components["schemas"]["GradedByUserSummaryDto"] | null;
             overriddenAt: string | null;
         };
+        DueDateOverrideDto: {
+            /** @description The due date that applies to this student */
+            dueDate: string;
+            /** @description The assignment's class due date, or null if none is set */
+            originalDueDate: string | null;
+            overriddenBy: components["schemas"]["GradedByUserSummaryDto"] | null;
+            overriddenAt: string | null;
+        };
         AssignmentProgressDto: {
             assignmentId: number;
             assignmentTitle: string;
@@ -3375,6 +3444,10 @@ export interface components {
             pointsEarned: number;
             /** @description Set when the teacher replaced the assignment's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description The assignment's class due date, or null if none is set */
+            dueDate?: string | null;
+            /** @description Set when the teacher granted this student a custom due date on the assignment */
+            dueDateOverride?: components["schemas"]["DueDateOverrideDto"] | null;
             totalPoints: number;
         };
         LatestFeedbackDto: {
@@ -3475,6 +3548,8 @@ export interface components {
             pointsEarned?: number;
             /** @description Set when the teacher replaced the assignment's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description Set when the teacher granted this student a custom due date on the assignment */
+            dueDateOverride?: components["schemas"]["DueDateOverrideDto"] | null;
             /**
              * @description Total points possible for this assignment
              * @example 40
@@ -3504,6 +3579,16 @@ export interface components {
              * @enum {string}
              */
             type: "RichText" | "PlainText" | "FileUpload" | "File" | "None";
+        };
+        AttemptOverrideDto: {
+            /** @description Extra attempts added on top of the step limit */
+            extraAttempts: number;
+            /** @description The step's default attempt limit */
+            baseMaxAttempts: number | null;
+            /** @description Total attempts allowed for this student (base + extra), or null if unlimited */
+            effectiveMaxAttempts: number | null;
+            overriddenBy: components["schemas"]["GradedByUserSummaryDto"] | null;
+            overriddenAt: string | null;
         };
         /**
          * @description Grading status of the submission
@@ -3626,6 +3711,8 @@ export interface components {
             score?: number;
             /** @description Set when the teacher replaced the step's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description Set when the teacher granted this student extra attempts */
+            attemptOverride?: components["schemas"]["AttemptOverrideDto"] | null;
             /** @description Submissions made by the student for this step */
             submissions: components["schemas"]["StudentStepSubmissionDto"][];
         };
@@ -3669,6 +3756,10 @@ export interface components {
             pointsEarned?: number;
             /** @description Set when the teacher replaced the assignment's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description The assignment's class due date, or null if none is set */
+            dueDate?: string | null;
+            /** @description Set when the teacher granted this student a custom due date on the assignment */
+            dueDateOverride?: components["schemas"]["DueDateOverrideDto"] | null;
             /**
              * @description Total points possible for this assignment
              * @example 40
@@ -3714,6 +3805,16 @@ export interface components {
              * @example true
              */
             visableToStudents?: boolean;
+            /**
+             * @description Closes the assignment: students can read it but not hand anything in, whatever its due date
+             * @example false
+             */
+            isClosed?: boolean;
+            /**
+             * @description Whether students may still hand in work after the due date
+             * @example false
+             */
+            allowLateSubmissions?: boolean;
             /**
              * @description How steps are presented to students
              * @example FREE
@@ -4156,6 +4257,8 @@ export interface components {
             grade?: number | null;
             /** @description Set when the teacher replaced the step's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description Set when the teacher granted this student extra attempts */
+            attemptOverride?: components["schemas"]["AttemptOverrideDto"] | null;
             /** @description List of past attempts for this step */
             attempts: components["schemas"]["StepAttemptDto"][];
         };
@@ -4172,6 +4275,8 @@ export interface components {
             nextStepId?: number | null;
             /** @description Set when the teacher replaced the assignment's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description Set when the teacher granted this student a custom due date on the assignment */
+            dueDateOverride?: components["schemas"]["DueDateOverrideDto"] | null;
             /** @description Per-step completion status */
             steps: components["schemas"]["StepProgressEntryDto"][];
         };
@@ -5216,6 +5321,20 @@ export interface components {
              */
             grade: number;
         };
+        SetAttemptOverrideDto: {
+            /**
+             * @description Extra attempts granted to this student on top of the step limit
+             * @example 2
+             */
+            extraAttempts: number;
+        };
+        SetDueDateOverrideDto: {
+            /**
+             * @description The extended or custom due date for this student (ISO 8601)
+             * @example 2026-12-31T23:59:00.000Z
+             */
+            dueDate: string;
+        };
         /** @enum {string} */
         GraderQueueStateEnum: "needs-grading" | "graded";
         /** @enum {string} */
@@ -5253,6 +5372,8 @@ export interface components {
             attemptCount: number;
             /** @description The grade the teacher set in place of the attempts' own */
             gradeOverride: number | null;
+            /** @description Extra attempts granted to this student on top of the step limit */
+            extraAttempts: number | null;
             latest: components["schemas"]["GraderQueueLatestDto"];
         };
         GraderQueueTotalsDto: {
@@ -9298,7 +9419,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Conflict. Step requires submission or previous steps are not complete. */
+            /** @description Conflict. Step requires submission, previous steps are not complete, or the assignment is closed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10983,6 +11104,174 @@ export interface operations {
         };
     };
     GradeOverridesController_clearForAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentOverridesController_setExtraAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAttemptOverrideDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentOverridesController_clearExtraAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentOverridesController_setDueDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDueDateOverrideDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentOverridesController_clearDueDate: {
         parameters: {
             query?: never;
             header?: never;

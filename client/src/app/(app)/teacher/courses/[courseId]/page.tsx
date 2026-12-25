@@ -24,6 +24,7 @@ import {
   type TeacherAssignmentItem,
   type TeacherCourseStats,
 } from '@/app/components/course';
+import { isAssignmentClosed } from '@/app/components/assignment/types';
 import { loadErrorMessage, required } from '@/lib/api/required';
 import { actionErrors } from '@/lib/notifications';
 
@@ -61,6 +62,7 @@ async function loadTeacherCourseData(courseId: number): Promise<TeacherCourseDat
     title: assignment.title,
     dueDateText: formatDueDate(assignment.due_date),
     dueDate: assignment.due_date ?? null,
+    isClosed: isAssignmentClosed(assignment),
     visableToStudents: assignment.visableToStudents ?? false,
   }));
   // Without these the page still works; their numbers show as a dash
