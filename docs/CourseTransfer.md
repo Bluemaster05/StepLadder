@@ -17,7 +17,7 @@ To move a whole server with everyone's accounts and submissions instead, see
 
 | Moves | Stays behind |
 | --- | --- |
-| Courses, assignments and steps, including drafts, due dates, what's published and what's closed | Students, TAs and invites |
+| Courses, assignments and steps, including drafts, open and due dates, what's published and what's closed | Students, TAs and invites |
 | Attachments, grading files and grading notes | Submissions, grades and grading runs |
 | Playground labs with their grader and samples | Lab runs and shell sessions |
 | Your grader configs. Those used by a course or lab you choose are added for you | The app default config |

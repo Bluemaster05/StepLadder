@@ -11,7 +11,7 @@ import {
   type AssignmentListItem,
   type AssignmentListRole,
 } from "@/app/components/assignments-list";
-import { isAssignmentClosed } from "@/app/components/assignment/types";
+import { isAssignmentClosed, opensAt } from "@/app/components/assignment/types";
 import { useToday } from "@/lib/hooks/useToday";
 import { loadErrorMessage, required } from "@/lib/api/required";
 
@@ -76,6 +76,7 @@ async function loadAssignments(): Promise<AssignmentsData> {
         dueDate: assignment.due_date ?? null,
         published: assignment.visableToStudents ?? false,
         isClosed: isAssignmentClosed(assignment),
+        opensAt: opensAt(assignment),
         toGrade: counts ? (toGradeByAssignment.get(assignment.id) ?? 0) : null,
       },
     ];

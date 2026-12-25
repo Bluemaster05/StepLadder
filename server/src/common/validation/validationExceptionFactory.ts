@@ -10,6 +10,8 @@ const FIELD_LABELS: Record<string, string> = {
   name: 'Name',
   due_date: 'Due date',
   dueDate: 'Due date',
+  open_date: 'Open date',
+  beforeOpen: 'Before it opens',
   extraAttempts: 'Extra attempts',
   course_id: 'Course',
   visableToStudents: 'Publish to students',

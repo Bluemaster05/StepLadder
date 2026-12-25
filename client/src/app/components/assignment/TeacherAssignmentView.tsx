@@ -19,6 +19,7 @@ import {
   isAssignmentClosed,
   isStepLocked,
   missingPartsOfStep,
+  opensAt,
   staffAssignmentMeta,
   staffStepMeta,
   type AssignmentOverview,
@@ -111,10 +112,10 @@ export function TeacherAssignmentView({
                 {archived && <span className={styles.heroBadge}>Archived</span>}
                 <span
                   className={`${styles.heroBadge} ${
-                    assignment.visableToStudents ? styles.heroBadgePublished : ''
+                    assignment.visableToStudents && !opensAt(assignment) ? styles.heroBadgePublished : ''
                   }`}
                 >
-                  {assignment.visableToStudents ? 'Published' : 'Draft'}
+                  {!assignment.visableToStudents ? 'Draft' : opensAt(assignment) ? 'Scheduled' : 'Published'}
                 </span>
                 {isAssignmentClosed(assignment) && <span className={styles.heroBadge}>Closed</span>}
                 {analyticsHref && (

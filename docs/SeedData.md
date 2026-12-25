@@ -175,6 +175,8 @@ From the `medium` profile, Dakota's **Web Services** course has invited two emai
 | Case | Log in as | Where |
 | --- | --- | --- |
 | Hidden (draft) assignment: teacher sees it, students don't | `dakota` vs `student` | Web Services → Final Project (draft) |
+| Published but not open yet, listed without its steps until then | `student` vs `dakota` | Web Services → Authentication Lab (opens in 3 days) |
+| Published but not open yet, hidden from students until then | `student` vs `dakota` | Web Services → Caching Lab (opens in 10 days) |
 | Past due vs due soon vs no due date | anyone in Web Services | Warm-up (3 weeks ago), REST API Basics (in 5 days), Database Systems → Course Overview |
 | Past due but still takes late work vs closed by its due date | anyone in Web Services; `nora` | Warm-up; Data Structures → Stacks Lab |
 | Course with no members | `dakota` | Empty Course |

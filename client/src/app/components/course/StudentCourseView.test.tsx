@@ -20,7 +20,7 @@ function item(
     progressPercent: 0,
     isStarted: false,
     statusLabel: 'Not started',
-    isUpcoming: false,
+    opensAt: null,
     isClosed: false,
     ...overrides,
   };
@@ -80,6 +80,17 @@ describe('StudentCourseView', () => {
     expect(rows('Past assignments')[0]).toContain('Closed');
     expect(rows('Past assignments')[0]).not.toContain('Overdue');
     expect(rows('Current assignments')[0]).toContain('Closed');
+    expect(screen.queryByRole('region', { name: 'Up next' })).toBeNull();
+  });
+
+  it('lists work that has not opened with its open date, and never suggests it next', () => {
+    renderView([
+      item(1, 'Later', new Date(2026, 9, 22), {
+        opensAt: new Date(2026, 9, 18).toISOString(),
+        statusLabel: 'Opens Oct 18',
+      }),
+    ]);
+    expect(rows('Assignments')[0]).toContain('Opens Oct 18');
     expect(screen.queryByRole('region', { name: 'Up next' })).toBeNull();
   });
 

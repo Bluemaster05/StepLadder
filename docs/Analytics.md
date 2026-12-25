@@ -20,6 +20,7 @@ open **Scripting Lab**.
 - A step's "completed" moment is when the attempt that finished it was handed in, not when it
   was graded.
 - On the course page, an assignment that isn't due yet only counts for students who finished it.
+  Drafts and assignments that haven't opened yet are left out.
 - **Stuck**: 3 or more attempts on a step without finishing it.
 - **Fit** (discrimination): the correlation between a step's grade and the same students'
   grades on the other steps. Needs 8 students.

@@ -5,11 +5,13 @@ import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type { GradeOverride } from '@/app/components/grade-override';
 import type { DueDateOverride } from '@/app/components/student-override';
 import { InfoTip, TIPS } from '@/app/components/tooltip';
+import { openDateText } from '@/app/components/dashboard/types';
 import { StepStatusPill } from './StepCard';
 import {
   closingNote,
   countCompletedSteps,
   formatStepNumber,
+  opensAt,
   type AssignmentOverview,
   type StepDisplayItem,
   type StepRunSummary,
@@ -160,6 +162,19 @@ export function StaffGradingPanel({
   );
 }
 
+/** When the assignment opens, until it does. */
+function OpensDetail({ assignment, note }: { assignment: AssignmentResponseDto | null; note?: string }) {
+  const openDate = opensAt(assignment);
+  if (!openDate) return null;
+  return (
+    <div className={styles.detailGroup}>
+      <p className={styles.detailEyebrow}>Opens</p>
+      <p className={styles.detailValue}>{openDateText(openDate)}</p>
+      {note && <p className={styles.detailSub}>{note}</p>}
+    </div>
+  );
+}
+
 export interface StaffDetailsPanelProps {
   assignment: AssignmentResponseDto | null;
   today: Date | null;
@@ -185,6 +200,12 @@ export function StaffDetailsPanel({
       <div className={styles.panelHead}>
         <h2 className={styles.panelTitle}>Assignment details</h2>
       </div>
+      <OpensDetail
+        assignment={assignment}
+        note={
+          assignment?.beforeOpen === 'HIDE_STEPS' ? 'Steps hidden until then' : 'Hidden from students until then'
+        }
+      />
       <div className={styles.detailGroup}>
         <p className={`${styles.detailEyebrow} ${isDueToday(due, today) ? styles.detailDueToday : styles.detailDue}`}>
           {dueEyebrow(due, today)}
@@ -307,6 +328,7 @@ export function StudentDetailsPanel({
       <div className={styles.panelHead}>
         <h2 className={styles.panelTitle}>Assignment details</h2>
       </div>
+      <OpensDetail assignment={assignment} />
       <div className={styles.detailGroup}>
         <p className={`${styles.detailEyebrow} ${isDueToday(due, today) ? styles.detailDueToday : styles.detailDue}`}>
           {dueEyebrow(due, today)}
@@ -326,17 +348,20 @@ export function StudentDetailsPanel({
         )}
         {closingNote(assignment) && <p className={styles.detailSub}>{closingNote(assignment)}</p>}
       </div>
-      <div className={styles.detailGroup}>
-        <p className={styles.detailEyebrow}>Total points</p>
-        <p className={styles.detailValue}>
-          {gradeOverride?.grade ?? pointsEarned} / {plural(totalPoints, 'point')}
-        </p>
-        {gradeOverride && (
-          <p className={styles.detailSub}>
-            Set by your instructor · Originally {pointsEarned}
+      {/* The points come from the steps, which are hidden until it opens */}
+      {!opensAt(assignment) && (
+        <div className={styles.detailGroup}>
+          <p className={styles.detailEyebrow}>Total points</p>
+          <p className={styles.detailValue}>
+            {gradeOverride?.grade ?? pointsEarned} / {plural(totalPoints, 'point')}
           </p>
-        )}
-      </div>
+          {gradeOverride && (
+            <p className={styles.detailSub}>
+              Set by your instructor · Originally {pointsEarned}
+            </p>
+          )}
+        </div>
+      )}
       {courseText && (
         <div className={styles.detailGroup}>
           <p className={styles.detailEyebrow}>Course</p>

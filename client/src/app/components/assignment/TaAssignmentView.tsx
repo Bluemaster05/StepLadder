@@ -12,6 +12,7 @@ import {
   calculateTotalPoints,
   isAssignmentClosed,
   isStepLocked,
+  opensAt,
   staffAssignmentMeta,
   staffStepMeta,
   type AssignmentOverview,
@@ -54,6 +55,7 @@ export function TaAssignmentView({
   const { total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
   const archived = Boolean(assignment?.course?.archivedAt);
+  const isScheduled = Boolean(assignment?.visableToStudents && opensAt(assignment));
 
   return (
     <div className={styles.page}>
@@ -64,9 +66,10 @@ export function TaAssignmentView({
           title={assignment?.title ?? 'Assignment'}
           meta={staffAssignmentMeta(steps.length, total, overview.studentCount)}
           actions={
-            (archived || isAssignmentClosed(assignment)) && (
+            (archived || isAssignmentClosed(assignment) || isScheduled) && (
               <>
                 {archived && <span className={styles.heroBadge}>Archived</span>}
+                {isScheduled && <span className={styles.heroBadge}>Scheduled</span>}
                 {isAssignmentClosed(assignment) && <span className={styles.heroBadge}>Closed</span>}
               </>
             )

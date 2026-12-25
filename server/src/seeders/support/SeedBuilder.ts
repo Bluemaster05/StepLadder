@@ -12,6 +12,7 @@ import { CourseInvite } from '../../courses/entities/course-invite.entity';
 import { normalizeEmail } from '../../common/functions/normalizeEmail';
 import { CourseMembershipRole } from '../../courses/enums/course-membership-role.enum';
 import { Semester } from '../../courses/enums/semester.enum';
+import { BeforeOpenEnum } from '../../assignments/enums/beforeOpen.enum';
 import { Assignment } from '../../assignments/entities/assignment.entity';
 import { Step } from '../../steps/entities/step.entity';
 import { StepCompletionCriterionEnum } from '../../steps/enums/stepCompletionCriterion.enum';
@@ -76,6 +77,10 @@ export interface AssignmentInput {
   /** Still takes work after the due date. */
   allowLate?: boolean;
   visible?: boolean;
+  /** Days from now that it opens to students. Omit to open it straight away. */
+  opensInDays?: number;
+  /** What students see until then; the whole assignment is hidden unless set. */
+  beforeOpen?: BeforeOpenEnum;
   mode?: StepProgressionModeEnum;
 }
 
@@ -267,6 +272,11 @@ export class SeedBuilder {
         input.dueInDays === undefined
           ? undefined
           : this.daysAgo(-input.dueInDays),
+      open_date:
+        input.opensInDays === undefined
+          ? undefined
+          : this.daysAgo(-input.opensInDays),
+      beforeOpen: input.beforeOpen ?? BeforeOpenEnum.HIDE_ASSIGNMENT,
       visableToStudents: input.visible ?? true,
       allowLateSubmissions: input.allowLate ?? false,
       stepProgressionMode: input.mode ?? StepProgressionModeEnum.FREE,

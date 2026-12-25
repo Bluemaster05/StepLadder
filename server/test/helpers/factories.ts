@@ -82,6 +82,8 @@ export async function seedAssignment(
       | 'visableToStudents'
       | 'stepProgressionMode'
       | 'due_date'
+      | 'open_date'
+      | 'beforeOpen'
       | 'isClosed'
       | 'allowLateSubmissions'
     >

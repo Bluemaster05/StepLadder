@@ -208,4 +208,16 @@ a:hover .rowChevron {
   .taRow > * {
     grid-area: auto;
   }
+
+  /* Badges go under the title, so a long one doesn't squash it */
+  .taRow .assignmentMain {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+
+  .taRow .assignmentMain > :nth-child(n + 3) {
+    grid-column: 2;
+    justify-self: start;
+  }
 }

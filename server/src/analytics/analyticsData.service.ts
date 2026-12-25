@@ -243,7 +243,8 @@ export class AnalyticsDataService {
          join course c on c.id = a.course_id
          join course_membership m on m.course_id = c.id and m.user_id = ? and m.role = ?
          left join solution so on so.step_id = st.id and so.user_id = m.user_id
-        where st.id = ? and not st.is_draft and a.visable_to_students and c.archived_at is null
+        where st.id = ? and not st.is_draft and a.visable_to_students
+          and (a.open_date is null or a.open_date <= now()) and c.archived_at is null
        on conflict (user_id, step_id) do update set
               active_seconds = seen.active_seconds + least(excluded.active_seconds,
                 extract(epoch from now() - seen.last_active_at)::int + ?),

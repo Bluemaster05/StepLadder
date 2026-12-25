@@ -1,9 +1,43 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
-import { MAX_ASSIGNMENT_TITLE_LENGTH, type AssignmentFormState } from './types';
+import React, { useEffect } from 'react';
+import { DateTimeField } from './DateTimeField';
+import {
+  MAX_ASSIGNMENT_TITLE_LENGTH,
+  toDatetimeLocal,
+  type AssignmentFormState,
+  type BeforeOpen,
+} from './types';
 import styles from './CreateAssignmentModal.module.css';
 import { LoadError } from '@/app/components/load-error';
+
+const BEFORE_OPEN_OPTIONS: { value: BeforeOpen; title: string; description?: string }[] = [
+  { value: 'HIDE_ASSIGNMENT', title: 'Hide assignment' },
+  {
+    value: 'HIDE_STEPS',
+    title: 'Hide steps only',
+    description: 'Students can see the title, due date, instructions, and resources',
+  },
+];
+
+/** Work is due at the end of the day unless another time was picked. */
+function endOfDayByDefault(picked: string, previous: string): string {
+  const [date, time] = picked.split('T');
+  const dateChanged = date !== previous.split('T')[0];
+  return !time || (dateChanged && time === '00:00') ? `${date}T23:59` : picked;
+}
+
+function endOfToday(): string {
+  const date = new Date();
+  date.setHours(23, 59, 0, 0);
+  return toDatetimeLocal(date);
+}
+
+function startOfTomorrow(): string {
+  const date = new Date();
+  date.setHours(24, 0, 0, 0);
+  return toDatetimeLocal(date);
+}
 
 export interface CreateAssignmentModalProps {
   isOpen: boolean;
@@ -18,6 +52,10 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
     setTitle,
     dueDate,
     setDueDate,
+    openDate,
+    setOpenDate,
+    beforeOpen,
+    setBeforeOpen,
     visableToStudents,
     setVisableToStudents,
     isClosed,
@@ -35,8 +73,6 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
     handleSubmit,
   } = form;
 
-  const dateInputRef = useRef<HTMLInputElement>(null);
-
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -51,68 +87,6 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
       onClose();
-    }
-  };
-
-  const formatDueDateDisplay = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-    } catch {
-      return dateStr;
-    }
-  };
-
-  const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    if (!val) {
-      setDueDate('');
-      return;
-    }
-
-    const prevDate = dueDate ? dueDate.split('T')[0] : '';
-    const [newDate, newTime] = val.split('T');
-
-    // Default to 11:59pm (23:59) when a date is selected and time was not set or defaulted to 00:00
-    if (newDate && (!newTime || (newDate !== prevDate && newTime === '00:00'))) {
-      setDueDate(`${newDate}T23:59`);
-    } else {
-      setDueDate(val);
-    }
-  };
-
-  const openDatePicker = () => {
-    if (!dateInputRef.current) return;
-
-    if (!dueDate) {
-      const now = new Date();
-      const pad = (n: number) => n.toString().padStart(2, '0');
-      const defaultVal = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T23:59`;
-      dateInputRef.current.value = defaultVal;
-      setDueDate(defaultVal);
-    } else {
-      const [datePart, timePart] = dueDate.split('T');
-      if (datePart && (!timePart || timePart === '00:00')) {
-        const updated = `${datePart}T23:59`;
-        dateInputRef.current.value = updated;
-        setDueDate(updated);
-      }
-    }
-
-    if (typeof dateInputRef.current.showPicker === 'function') {
-      try {
-        dateInputRef.current.showPicker();
-      } catch {
-        dateInputRef.current.focus();
-      }
-    } else {
-      dateInputRef.current.focus();
     }
   };
 
@@ -198,88 +172,51 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
               </div>
             </div>
 
-            {/* Due Date Section */}
+            {/* Open and Due Date Sections */}
             <div className={styles.dueDateSection}>
-              <label className={styles.sectionLabel} htmlFor="assignment-due-date">
-                Due Date:
-              </label>
-              <div className={styles.dueDateControls}>
-                <button
-                  type="button"
-                  className={styles.datePickerButton}
-                  onClick={openDatePicker}
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                    <line x1="16" y1="2" x2="16" y2="6" />
-                    <line x1="8" y1="2" x2="8" y2="6" />
-                    <line x1="3" y1="10" x2="21" y2="10" />
-                  </svg>
-                  {dueDate ? 'Change Date' : 'Pick Date'}
-                </button>
+              <DateTimeField
+                id="assignment-open-date"
+                label="Open Date:"
+                value={openDate}
+                onChange={setOpenDate}
+                defaultValue={startOfTomorrow}
+                emptyText="Opens when published"
+                clearLabel="Clear open date"
+              />
 
-                <input
-                  ref={dateInputRef}
-                  id="assignment-due-date"
-                  type="datetime-local"
-                  className={styles.hiddenDateInput}
-                  value={dueDate}
-                  onChange={handleDateChange}
-                />
+              {openDate && (
+                <fieldset className={styles.beforeOpen}>
+                  <legend className={styles.sectionLabel}>Until it opens:</legend>
+                  {BEFORE_OPEN_OPTIONS.map((option) => (
+                    <label key={option.value} className={styles.checkboxLabel}>
+                      <input
+                        type="radio"
+                        name="before-open"
+                        className={styles.checkboxInput}
+                        checked={beforeOpen === option.value}
+                        onChange={() => setBeforeOpen(option.value)}
+                      />
+                      <div className={styles.checkboxContent}>
+                        <span className={styles.checkboxTitle}>{option.title}</span>
+                        {option.description && (
+                          <span className={styles.checkboxDescription}>{option.description}</span>
+                        )}
+                      </div>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
 
-                {dueDate ? (
-                  <div
-                    className={styles.dateDisplay}
-                    onClick={openDatePicker}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        openDatePicker();
-                      }
-                    }}
-                    title="Click to modify date"
-                  >
-                    <span>{formatDueDateDisplay(dueDate)}</span>
-                    <button
-                      type="button"
-                      className={styles.clearDateButton}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDueDate('');
-                      }}
-                      title="Clear date"
-                      aria-label="Clear due date"
-                    >
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <line x1="18" y1="6" x2="6" y2="18" />
-                        <line x1="6" y1="6" x2="18" y2="18" />
-                      </svg>
-                    </button>
-                  </div>
-                ) : (
-                  <span className={styles.noDateText}>No due date set</span>
-                )}
-              </div>
+              <DateTimeField
+                id="assignment-due-date"
+                label="Due Date:"
+                value={dueDate}
+                onChange={setDueDate}
+                defaultValue={endOfToday}
+                adjust={endOfDayByDefault}
+                emptyText="No due date set"
+                clearLabel="Clear due date"
+              />
             </div>
 
             {/* Assignment Options Section */}
@@ -294,7 +231,9 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
                 <div className={styles.checkboxContent}>
                   <span className={styles.checkboxTitle}>Publish to students</span>
                   <span className={styles.checkboxDescription}>
-                    Make this assignment visible to students immediately
+                    {openDate
+                      ? 'Unpublished assignments stay hidden after the open date'
+                      : 'Make this assignment visible to students immediately'}
                   </span>
                 </div>
               </label>

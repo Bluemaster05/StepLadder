@@ -1,4 +1,8 @@
 import {
+  onAlias,
+  openToStudents,
+} from '../assignments/assignment-opening.rule';
+import {
   ConflictException,
   Logger,
   NotFoundException,
@@ -947,7 +951,10 @@ describe('SubmissionsService', () => {
       expect(qb.where).toHaveBeenCalledWith({
         $or: [
           { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-          { 'a.visableToStudents': true, 'sol.user': student.id },
+          {
+            ...onAlias('a', openToStudents(expect.any(Date) as Date)),
+            'sol.user': student.id,
+          },
         ],
       });
     });
@@ -1021,7 +1028,10 @@ describe('SubmissionsService', () => {
       expect(qb.where).toHaveBeenCalledWith({
         $or: [
           { 'cm.role': 'TEACHING_ASSISTANT' },
-          { 'a.visableToStudents': true, 'sol.user': student.id },
+          {
+            ...onAlias('a', openToStudents(expect.any(Date) as Date)),
+            'sol.user': student.id,
+          },
         ],
       });
     });
@@ -1037,7 +1047,10 @@ describe('SubmissionsService', () => {
       expect(qb.where).toHaveBeenCalledWith({
         $or: [
           { 'cm.role': 'TEACHING_ASSISTANT' },
-          { 'a.visableToStudents': true, 'sol.user': student.id },
+          {
+            ...onAlias('a', openToStudents(expect.any(Date) as Date)),
+            'sol.user': student.id,
+          },
         ],
       });
       expect(qb.andWhere).toHaveBeenCalledWith({ 's.id': 5 });

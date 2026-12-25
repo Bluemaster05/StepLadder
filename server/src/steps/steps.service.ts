@@ -44,6 +44,11 @@ import {
   StepAttemptDto,
 } from './dto/step-progression-response.dto';
 import { closedMessage } from '../assignments/assignment-closing.rule';
+import {
+  isOpen,
+  onAlias,
+  openToStudents,
+} from '../assignments/assignment-opening.rule';
 import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from './enums/stepContentType.enum';
@@ -349,7 +354,7 @@ export class StepsService {
       return steps.map(withGradingNotes);
     }
 
-    // Return all steps accessible to the user (enrolled students for published assignments)
+    // Return all steps accessible to the user (enrolled students for open assignments)
     const qb = this.em
       .createQueryBuilder(Step, 's')
       .join('s.assignment', 'a')
@@ -359,7 +364,7 @@ export class StepsService {
       .andWhere({
         $or: [
           { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-          { 'a.visableToStudents': true, 's.isDraft': false },
+          { ...onAlias('a', openToStudents()), 's.isDraft': false },
         ],
       })
       .orderBy({ order: QueryOrder.ASC });
@@ -389,7 +394,7 @@ export class StepsService {
         .andWhere({
           $or: [
             { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-            { 'a.visableToStudents': true, 's.isDraft': false },
+            { ...onAlias('a', openToStudents()), 's.isDraft': false },
           ],
         });
       step = await qb.getSingleResult();
@@ -690,12 +695,19 @@ export class StepsService {
       user,
     );
 
+    // Students get nothing about the steps until the assignment opens
+    const hidesSteps =
+      !isOpen(assignment) &&
+      !(await this.assignmentsService.isCourseStaff(assignment, user));
+
     // Get all steps for this assignment
-    const steps = await this.em.find(
-      Step,
-      { assignment: { id: assignmentId }, isDraft: false },
-      { orderBy: { order: 'ASC' } },
-    );
+    const steps = hidesSteps
+      ? []
+      : await this.em.find(
+          Step,
+          { assignment: { id: assignmentId }, isDraft: false },
+          { orderBy: { order: 'ASC' } },
+        );
 
     const stepIds = steps.map((s) => s.id);
     const solutions = await this.em.find(
@@ -730,7 +742,7 @@ export class StepsService {
 
     const progressEntries: StepProgressEntryDto[] = [];
     let currentStepIndex = -1;
-    let allComplete = true;
+    let allComplete = !hidesSteps;
 
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i];

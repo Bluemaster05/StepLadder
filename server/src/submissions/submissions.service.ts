@@ -29,6 +29,10 @@ import { CourseMembershipRole } from '../courses/enums/course-membership-role.en
 import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { closedMessage } from '../assignments/assignment-closing.rule';
+import {
+  onAlias,
+  openToStudents,
+} from '../assignments/assignment-opening.rule';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { effectiveMaxAttempts } from '../steps/step-completion.rule';
@@ -658,7 +662,7 @@ export class SubmissionsService {
 
   /**
    * Submissions the user may open: any in a course they teach or TA, and otherwise only
-   * their own, on assignments that are published.
+   * their own, on published assignments that have opened.
    */
   private visibleSubmissionsQuery(user: JwtPayload) {
     const qb = this.submissionsQuery();
@@ -669,7 +673,7 @@ export class SubmissionsService {
     return qb.join('c.memberships', 'cm', { user: user.id }).where({
       $or: [
         { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-        { 'a.visableToStudents': true, 'sol.user': user.id },
+        { ...onAlias('a', openToStudents()), 'sol.user': user.id },
       ],
     });
   }

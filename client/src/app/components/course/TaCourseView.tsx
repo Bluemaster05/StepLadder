@@ -3,7 +3,7 @@
 import { AppLink } from '@/app/components/app-link';
 import { ArrowUpRightIcon } from '../header/icons';
 import { LinkedStatCard } from '../dashboard/LinkedStatCard';
-import { startOfDay } from '../dashboard/types';
+import { shortDate, startOfDay } from '../dashboard/types';
 import { TIPS } from '../tooltip';
 import { CourseChevronIcon, CourseSchedule, formatDueCell, toLadderEntries } from './CourseRail';
 import type { CourseHeaderLabels, TaAssignmentItem, TaCourseStats } from './types';
@@ -166,6 +166,9 @@ export function TaCourseView({
                       <span className={styles.assignmentTitle}>{assignment.title}</span>
                       {assignment.visableToStudents === false && (
                         <span className={panelStyles.badge}>Draft</span>
+                      )}
+                      {assignment.visableToStudents !== false && assignment.opensAt && (
+                        <span className={panelStyles.badge}>Opens {shortDate(new Date(assignment.opensAt))}</span>
                       )}
                       {assignment.isClosed && <span className={panelStyles.badge}>Closed</span>}
                     </span>

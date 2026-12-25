@@ -21,6 +21,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { BeforeOpenEnum } from '../assignments/enums/beforeOpen.enum';
 import { AttachmentKindEnum } from '../assignments/entities/assignment-attachment.entity';
 import { MAX_LINK_URL_LENGTH } from '../assignments/attachments/create-attachment-link.dto';
 import { ContentFormatEnum } from '../common/content/contentFormat';
@@ -217,6 +218,15 @@ export class TransferAssignment {
   @IsDateTime()
   @IsOptional()
   dueDate?: string | null;
+
+  /** This and beforeOpen are missing from files made before they existed. */
+  @IsDateTime()
+  @IsOptional()
+  openDate?: string | null;
+
+  @IsEnum(BeforeOpenEnum)
+  @IsOptional()
+  beforeOpen?: BeforeOpenEnum;
 
   @IsBoolean()
   visibleToStudents!: boolean;

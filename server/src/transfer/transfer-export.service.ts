@@ -325,6 +325,8 @@ export class TransferExportService {
         exported.push({
           title: assignment.title,
           dueDate: assignment.due_date?.toISOString() ?? null,
+          openDate: assignment.open_date?.toISOString() ?? null,
+          beforeOpen: assignment.beforeOpen,
           visibleToStudents: assignment.visableToStudents,
           isClosed: assignment.isClosed,
           allowLateSubmissions: assignment.allowLateSubmissions,

@@ -9,6 +9,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
+import { BeforeOpenEnum } from '../enums/beforeOpen.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
 import {
   IsOptionalNotNull,
@@ -40,6 +41,28 @@ export class CreateAssignmentDto {
   @IsValidIsoDate()
   @IsOptional()
   due_date?: Date | null;
+
+  @ApiPropertyOptional({
+    description:
+      'When a published assignment opens to students. Must be in ISO 8601 format and before the due date. Null means it opens as soon as it is published.',
+    example: '2023-01-01T00:00:00.000Z',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  @IsValidIsoDate()
+  @IsOptional()
+  open_date?: Date | null;
+
+  @ApiPropertyOptional({
+    description:
+      'What students see until the open date: nothing, or the assignment without its steps',
+    enum: BeforeOpenEnum,
+    example: BeforeOpenEnum.HIDE_ASSIGNMENT,
+  })
+  @IsEnum(BeforeOpenEnum)
+  @IsOptionalNotNull()
+  beforeOpen?: BeforeOpenEnum;
 
   @ApiProperty({
     description: 'The ID of the course the assignment belongs to',

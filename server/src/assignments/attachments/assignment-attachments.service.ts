@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { AssignmentsService } from '../assignments.service';
+import { isOpen } from '../assignment-opening.rule';
 import { assertCourseNotArchived } from '../../courses/archivedCourse';
 import {
   AssignmentAttachment,
@@ -52,7 +53,8 @@ export class AssignmentAttachmentsService {
 
   /**
    * Attachments of an assignment the user can open, oldest first: the assignment's own
-   * and its steps' (each with its stepId). Students don't get those of draft steps.
+   * and its steps' (each with its stepId). Students don't get those of draft steps, or of
+   * any step before the assignment opens.
    */
   async list(
     assignmentId: number,
@@ -71,7 +73,10 @@ export class AssignmentAttachmentsService {
       {
         assignment: assignmentId,
         ...(!isStaff && {
-          $or: [{ step: null }, { step: { isDraft: false } }],
+          $or: [
+            { step: null },
+            ...(isOpen(assignment) ? [{ step: { isDraft: false } }] : []),
+          ],
         }),
       },
       { orderBy: { createdAt: 'asc', id: 'asc' } },
@@ -240,9 +245,10 @@ export class AssignmentAttachmentsService {
       { id: attachmentId, assignment: assignmentId },
       { populate: ['step'] },
     );
-    // Students can't reach the attachments of a draft step
+    // Students can't reach the attachments of a draft step, or of one that hasn't opened
     const isHidden =
-      attachment?.step?.isDraft === true &&
+      !!attachment?.step &&
+      (attachment.step.isDraft || !isOpen(assignment)) &&
       !(await this.assignmentsService.isCourseStaff(assignment, user));
     if (!attachment || isHidden) {
       throw new NotFoundException(
