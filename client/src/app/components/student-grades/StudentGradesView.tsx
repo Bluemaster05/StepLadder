@@ -36,6 +36,8 @@ export function StudentGradesView({
   onToggleStep,
   onOverrideStepGrade,
   onOverrideAssignmentGrade,
+  onOverrideStepAttempts,
+  onOverrideAssignmentDueDate,
   onBrowseFiles,
 }: StudentGradesViewProps) {
   const studentItem: StudentOverviewItem = useMemo(
@@ -50,6 +52,7 @@ export function StudentGradesView({
       isStarted: false,
       pointsEarned: 0,
       gradeOverride: null,
+      dueDateOverride: null,
       totalPoints: 0,
     }),
     [studentId, studentName, studentEmail]
@@ -118,6 +121,13 @@ export function StudentGradesView({
                 }
                 onOverrideAssignmentGrade={
                   onOverrideAssignmentGrade && ((grade) => onOverrideAssignmentGrade(assignment.id, grade))
+                }
+                onOverrideStepAttempts={
+                  onOverrideStepAttempts &&
+                  ((stepId, extraAttempts) => onOverrideStepAttempts(assignment.id, stepId, extraAttempts))
+                }
+                onOverrideAssignmentDueDate={
+                  onOverrideAssignmentDueDate && ((dueDate) => onOverrideAssignmentDueDate(assignment.id, dueDate))
                 }
                 rolePrefix={rolePrefix}
                 courseId={courseId}

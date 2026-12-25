@@ -24,6 +24,15 @@ describe('unlockRule', () => {
     expect(unlockRule(step({ min_score: 8, max_attempts: 1 }))).toBe(
       'Score at least 8/10 on Step 2 or use your only attempt to unlock'
     );
+    expect(
+      unlockRule(
+        step({
+          min_score: 8,
+          max_attempts: 1,
+          attemptOverride: { extraAttempts: 2, baseMaxAttempts: 1, effectiveMaxAttempts: 3, overriddenBy: null, overriddenAt: null },
+        })
+      )
+    ).toBe('Score at least 8/10 on Step 2 or use all 3 attempts to unlock');
   });
 
   it('asks for a grade on a checkoff, and only completion on a step with nothing to submit', () => {

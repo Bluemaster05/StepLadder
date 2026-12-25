@@ -45,9 +45,11 @@ export interface GradeOverviewViewProps {
   expandedStepIds: Set<string>;
   onToggleStudent: (studentId: number) => void;
   onToggleStep: (studentId: number, stepId: number) => void;
-  /** Both left out for TAs, who can't override grades. Null brings the earned grade back. */
+  /** Left out for TAs, who can't override grades, attempts or due dates. Null removes the override. */
   onOverrideStepGrade?: (studentId: number, stepId: number, grade: number | null) => Promise<string | null>;
   onOverrideAssignmentGrade?: (studentId: number, grade: number | null) => Promise<string | null>;
+  onOverrideStepAttempts?: (studentId: number, stepId: number, extraAttempts: number | null) => Promise<string | null>;
+  onOverrideAssignmentDueDate?: (studentId: number, dueDate: string | null) => Promise<string | null>;
   onBrowseFiles?: BrowseSubmissionFiles;
 }
 
@@ -76,6 +78,8 @@ export function GradeOverviewView({
   onToggleStep,
   onOverrideStepGrade,
   onOverrideAssignmentGrade,
+  onOverrideStepAttempts,
+  onOverrideAssignmentDueDate,
   onBrowseFiles,
 }: GradeOverviewViewProps) {
   const [search, setSearch] = useState('');
@@ -208,6 +212,7 @@ export function GradeOverviewView({
               <StudentGradeRow
                 key={student.id}
                 student={student}
+                baseDueDate={assignment?.due_date ?? null}
                 isExpanded={expandedStudentIds.has(student.id)}
                 onToggle={() => onToggleStudent(student.id)}
                 expandedStepIds={expandedStepIds}
@@ -217,6 +222,13 @@ export function GradeOverviewView({
                 }
                 onOverrideAssignmentGrade={
                   onOverrideAssignmentGrade && ((grade) => onOverrideAssignmentGrade(student.id, grade))
+                }
+                onOverrideStepAttempts={
+                  onOverrideStepAttempts &&
+                  ((stepId, extraAttempts) => onOverrideStepAttempts(student.id, stepId, extraAttempts))
+                }
+                onOverrideAssignmentDueDate={
+                  onOverrideAssignmentDueDate && ((dueDate) => onOverrideAssignmentDueDate(student.id, dueDate))
                 }
                 rolePrefix={rolePrefix}
                 courseId={courseId}

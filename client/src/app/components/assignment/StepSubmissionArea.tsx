@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { PlainTextEditor } from '@/app/components/plain-text';
 import {
+  effectiveStepMaxAttempts,
   formatFileSize,
   getKeptAttempt,
   getLatestAttempt,
@@ -173,7 +174,8 @@ export function StepSubmissionArea({
       ? 'IN_PROGRESS'
       : statusFromProgress;
 
-  const maxAttempts = step.max_attempts;
+  const maxAttempts = effectiveStepMaxAttempts(step);
+  const extraAttempts = step.attemptOverride?.extraAttempts ?? 0;
   const attemptsCount = step.attempts?.length ?? step.attemptsMade ?? 0;
   const canReattempt = maxAttempts == null || attemptsCount < maxAttempts;
   const attemptsLeft =
@@ -298,7 +300,9 @@ export function StepSubmissionArea({
   const isCheckoff = step.gradingType?.type === 'CHECKOFF';
   const isSubmitting = submittingStepId === step.id;
   const attemptsText =
-    attemptsLeft != null ? `${attemptsLeft} of ${maxAttempts} attempts left` : 'Unlimited attempts';
+    attemptsLeft != null
+      ? `${attemptsLeft} of ${maxAttempts} attempts left${extraAttempts > 0 ? ` (+${extraAttempts} extra)` : ''}`
+      : 'Unlimited attempts';
   const keepsLatest = step.gradePolicy === 'LATEST';
   const gradeKept = getKeptAttempt(step);
   const keptLabel = keepsLatest ? 'Latest grade' : 'Highest grade';

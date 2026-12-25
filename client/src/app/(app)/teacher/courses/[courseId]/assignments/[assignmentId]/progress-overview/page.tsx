@@ -28,6 +28,8 @@ export default function TeacherProgressOverviewPage() {
     onToggleStep,
     onOverrideStepGrade,
     onOverrideAssignmentGrade,
+    onOverrideStepAttempts,
+    onOverrideAssignmentDueDate,
   } = useGradeOverview(courseId, assignmentId);
 
   const archived = Boolean(course?.archivedAt ?? assignment?.course?.archivedAt);
@@ -53,6 +55,8 @@ export default function TeacherProgressOverviewPage() {
         onToggleStep={onToggleStep}
         onOverrideStepGrade={archived ? undefined : onOverrideStepGrade}
         onOverrideAssignmentGrade={archived ? undefined : onOverrideAssignmentGrade}
+        onOverrideStepAttempts={archived ? undefined : onOverrideStepAttempts}
+        onOverrideAssignmentDueDate={archived ? undefined : onOverrideAssignmentDueDate}
         onBrowseFiles={onBrowseFiles}
       />
       {filesModal}

@@ -2,6 +2,11 @@
 
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
 import { GradeOverrideControl, OverriddenTag, type SaveGradeOverride } from '@/app/components/grade-override';
+import {
+  DueDateOverrideControl,
+  ExtendedDueTag,
+  type SaveDueDateOverride,
+} from '@/app/components/student-override';
 import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { OverviewStepRow, toStatusDisplay } from './OverviewStepRow';
 import { studentProgressStatus } from './types';
@@ -15,13 +20,17 @@ import styles from './ProgressOverview.module.css';
 
 export interface StudentGradeRowProps {
   student: StudentOverviewItem;
+  /** The assignment's class due date, or null if none is set */
+  baseDueDate?: string | null;
   isExpanded: boolean;
   onToggle: () => void;
   expandedStepIds: Set<string>;
   onToggleStep: (stepId: number) => void;
-  /** Left out for people who can't override grades */
+  /** Left out for people who can't manage overrides */
   onOverrideStepGrade?: (stepId: number, grade: number | null) => Promise<string | null>;
   onOverrideAssignmentGrade?: SaveGradeOverride;
+  onOverrideStepAttempts?: (stepId: number, extraAttempts: number | null) => Promise<string | null>;
+  onOverrideAssignmentDueDate?: SaveDueDateOverride;
   rolePrefix: GradeOverviewRolePrefix;
   courseId: number;
   assignmentId: number;
@@ -39,12 +48,15 @@ function initialsFor(name: string): string {
 
 export function StudentGradeRow({
   student,
+  baseDueDate = null,
   isExpanded,
   onToggle,
   expandedStepIds,
   onToggleStep,
   onOverrideStepGrade,
   onOverrideAssignmentGrade,
+  onOverrideStepAttempts,
+  onOverrideAssignmentDueDate,
   rolePrefix,
   courseId,
   assignmentId,
@@ -82,6 +94,7 @@ export function StudentGradeRow({
             </span>
           </span>
           <StepStatusPill status={toStatusDisplay(studentProgressStatus(student))} />
+          {student.dueDateOverride && <ExtendedDueTag />}
           {student.gradeOverride && <OverriddenTag />}
           <span className={styles.points}>
             {student.pointsEarned}/{student.totalPoints}
@@ -113,6 +126,11 @@ export function StudentGradeRow({
             originalGrade={student.gradeOverride?.originalGrade ?? null}
             onSave={onOverrideAssignmentGrade}
           />
+          <DueDateOverrideControl
+            baseDueDate={baseDueDate}
+            dueDateOverride={student.dueDateOverride}
+            onSave={onOverrideAssignmentDueDate}
+          />
           {student.isLoadingSteps ? (
             <p className={styles.expandedNote}>Loading steps...</p>
           ) : student.stepsFailed ? (
@@ -130,6 +148,9 @@ export function StudentGradeRow({
                 isExpanded={expandedStepIds.has(`${student.id}_${step.id}`)}
                 onToggle={() => onToggleStep(step.id)}
                 onOverrideGrade={onOverrideStepGrade && ((grade) => onOverrideStepGrade(step.id, grade))}
+                onOverrideAttempts={
+                  onOverrideStepAttempts && ((extraAttempts) => onOverrideStepAttempts(step.id, extraAttempts))
+                }
                 rolePrefix={rolePrefix}
                 courseId={courseId}
                 assignmentId={assignmentId}

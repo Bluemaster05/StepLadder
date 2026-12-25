@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import type { SaveGradeOverride } from '@/app/components/grade-override';
+import type { SaveAttemptOverride } from '@/app/components/student-override';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
 import { formatStepNumber } from '@/app/components/assignment/types';
 import { FeedbackCommentsDisplay } from '@/app/components/grade-overview/StepSubmissionsOverview';
@@ -66,6 +67,7 @@ export interface GraderSubmissionDetailProps {
   onSaveGrade: (subId: number) => void;
   onRegrade: (subId: number) => void;
   onOverrideGrade: SaveGradeOverride;
+  onOverrideAttempts: SaveAttemptOverride;
   onPrevious: () => void;
   onNext: () => void;
   onBackToQueue: () => void;
@@ -95,6 +97,7 @@ export function GraderSubmissionDetail({
   onSaveGrade,
   onRegrade,
   onOverrideGrade,
+  onOverrideAttempts,
   onPrevious,
   onNext,
   onBackToQueue,
@@ -180,6 +183,7 @@ export function GraderSubmissionDetail({
           onSaveGrade={onSaveGrade}
           onRegrade={onRegrade}
           onOverrideGrade={onOverrideGrade}
+          onOverrideAttempts={onOverrideAttempts}
           onOpenStep={onOpenStep}
           onBrowseFiles={onBrowseFiles}
         />
@@ -212,6 +216,7 @@ function AttemptsAndGrade({
   onSaveGrade,
   onRegrade,
   onOverrideGrade,
+  onOverrideAttempts,
   onOpenStep,
   onBrowseFiles,
 }: AttemptsAndGradeProps) {
@@ -272,7 +277,12 @@ function AttemptsAndGrade({
 
       <div className={styles.historyBlock}>
         <p className={styles.eyebrow}>
-          Attempts{step.max_attempts ? ` · ${attempts.length} of ${step.max_attempts} allowed` : ''}
+          Attempts
+          {step.max_attempts != null
+            ? ` · ${attempts.length} of ${step.max_attempts + (item.extraAttempts ?? 0)} allowed${
+                item.extraAttempts ? ` (+${item.extraAttempts} extra)` : ''
+              }`
+            : ''}
         </p>
         <div className={styles.chips} role="group" aria-label="Attempts">
           {shownAttempts.map((attempt, index) => {
@@ -382,6 +392,10 @@ function AttemptsAndGrade({
           earnedGrade={keptAttempt([...attempts].reverse(), step.gradePolicy)?.grade ?? null}
           gradeOverride={item.gradeOverride}
           onOverrideGrade={!readOnly && canOverrideGrade ? onOverrideGrade : undefined}
+          extraAttempts={item.extraAttempts}
+          onOverrideAttempts={
+            !readOnly && canOverrideGrade && !item.isStaffSubmission ? onOverrideAttempts : undefined
+          }
         />
       </div>
     </>

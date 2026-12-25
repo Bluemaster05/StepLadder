@@ -344,6 +344,7 @@ export function GraderWorkspace({
                   onSaveGrade={queue.onSaveGrade}
                   onRegrade={queue.onRegrade}
                   onOverrideGrade={queue.onOverrideGrade}
+                  onOverrideAttempts={queue.onOverrideAttempts}
                   onPrevious={() => selectRow(selectedIndex - 1)}
                   onNext={() => selectRow(selectedIndex + 1)}
                   onBackToQueue={() => setIsDetailOpen(false)}
