@@ -1,10 +1,9 @@
-/* GitHub's light colors need the lighter background to be readable */
 .box,
 textarea.plain {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  background: light-dark(var(--surface), var(--inset));
+  background: var(--code-bg);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
@@ -18,7 +17,7 @@ textarea.code {
   width: 100%;
   margin: 0;
   padding: 12px;
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-code);
   font-size: 12px;
   font-weight: 400;
   font-variant-ligatures: none;

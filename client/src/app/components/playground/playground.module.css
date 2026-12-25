@@ -368,6 +368,12 @@ textarea.sampleTextarea {
   overflow-wrap: anywhere;
 }
 
+.viewerCode {
+  display: flex;
+  flex-direction: column;
+  max-height: 480px;
+}
+
 pre.viewerPre {
   max-height: 480px;
 }

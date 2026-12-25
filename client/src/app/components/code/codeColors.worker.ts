@@ -1,19 +1,12 @@
 import { bundledLanguages, createHighlighter, createJavaScriptRegexEngine, type BundledLanguage } from 'shiki';
 import { codeLanguage } from './codeLanguage';
+import { COLOR_FIXES, THEMES } from './shikiTheme';
 import type { CodeLine, ColorReply, ColorRequest } from './types';
 
 /**
  * Works out syntax colors away from the page, so a file that is slow to read (by accident or
  * on purpose) can't freeze it. See codeColors.ts, which stops this worker when it takes too long.
  */
-const THEMES = { light: 'github-light', dark: 'github-dark' } as const;
-
-/** GitHub's newer shades, where the themes' own are too faint on our backgrounds (WCAG AA). */
-const COLOR_REPLACEMENTS = {
-  [THEMES.light]: { '#e36209': '#953800' },
-  [THEMES.dark]: { '#6a737d': '#8b949e' },
-};
-
 const highlighter = createHighlighter({
   themes: [THEMES.light, THEMES.dark],
   langs: [],
@@ -34,7 +27,7 @@ async function colorsFor({ code, path }: ColorRequest): Promise<CodeLine[] | nul
     lang,
     themes: THEMES,
     defaultColor: 'light-dark()',
-    colorReplacements: COLOR_REPLACEMENTS,
+    colorReplacements: COLOR_FIXES,
     tokenizeMaxLineLength: 2000,
   });
   return tokens.map((line) => line.map(({ content, htmlStyle }) => ({ content, color: htmlStyle?.color })));
