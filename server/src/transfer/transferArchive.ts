@@ -7,7 +7,7 @@ import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
 import { extract, pack, type Pack } from 'tar-stream';
 import { createGunzip, createGzip } from 'zlib';
-import { findNulByteErrors } from '../common/validation/validationExceptionFactory';
+import { unusableInput } from '../common/validation/validationExceptionFactory';
 import {
   MANIFEST_NAME,
   manifestConfigRefs,
@@ -124,9 +124,9 @@ export async function parseManifest(json: string): Promise<TransferManifest> {
       'This export was created by a newer version of StepLadder. Update this server before importing this file.',
     );
   }
-  const nulErrors = findNulByteErrors(raw);
-  if (nulErrors.length > 0) {
-    throw new BadRequestException(nulErrors.slice(0, MAX_LISTED_PROBLEMS));
+  const refusals = unusableInput(raw);
+  if (refusals.length > 0) {
+    throw new BadRequestException(refusals.slice(0, MAX_LISTED_PROBLEMS));
   }
   const manifest = plainToInstance(TransferManifest, raw);
   const problems = problemsOf(

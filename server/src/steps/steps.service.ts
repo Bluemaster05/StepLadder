@@ -531,6 +531,7 @@ export class StepsService {
       }),
     });
 
+    const replacedFile = file ? step.gradingFileName : undefined;
     if (file) {
       const fileName = await this.stepsGradingStorageService.saveFile(
         file,
@@ -543,6 +544,7 @@ export class StepsService {
     }
 
     await this.em.flush();
+    if (replacedFile) await this.removeUnusedGrader(replacedFile);
     // A new grader, config or build command may need a setup or grader image built
     if (file || grader_config_id !== undefined || build_command !== undefined) {
       await this.imageBuilds.queueForStep(step.id);
@@ -637,7 +639,7 @@ export class StepsService {
           { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
         );
         this.checkGraderVersion(step.gradingFileName, version);
-        // Storing the new zip deletes this one, which their jobs still need
+        // This one is deleted once the new zip is saved, and their jobs still need it
         const unfinished = await em.count(GradingRun, {
           graderFileName: version,
           status: {
@@ -661,8 +663,15 @@ export class StepsService {
     } finally {
       await fs.rm(tempPath, { force: true });
     }
+    await this.removeUnusedGrader(version);
     await this.imageBuilds.queueForStep(id);
     return withGradingNotes(await this.findOne(id, user));
+  }
+
+  /** Deletes a replaced grading file, unless another step has it: seeded steps share them. */
+  private async removeUnusedGrader(fileName: string): Promise<void> {
+    if ((await this.em.count(Step, { gradingFileName: fileName })) > 0) return;
+    await this.stepsGradingStorageService.removeFile(fileName);
   }
 
   private checkGraderVersion(

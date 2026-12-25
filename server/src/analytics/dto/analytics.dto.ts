@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsInt, IsString, Max, Min } from 'class-validator';
 import { PageInfoDto } from '../../common/dto/page.dto';
 import {
   IsOptionalNotNull,
+  MaxLength,
   toStrictNumber,
 } from '../../common/validation/validationDecorators';
 import { StepStateEnum } from '../studentWork';

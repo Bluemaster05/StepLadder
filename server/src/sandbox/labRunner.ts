@@ -34,6 +34,7 @@ import {
   type CheckpointName,
   type CheckpointRecord,
 } from '../labs/checkpoints';
+import { storable } from '../common/validation/storableInput';
 
 /** A lab's settings as a run uses them: platform caps applied, its build command added. */
 export async function resolveLabConfig(
@@ -112,9 +113,11 @@ export function labActivityLog(runId: number) {
 /** Record how a lab run ended: what it found, then its result or why it failed. */
 export function finishLabRun(
   run: LabRun,
-  outcome: RunOutcome,
+  found: RunOutcome,
   result: { ok: true; output: GraderOutput } | { ok: false; error: unknown },
 ) {
+  // Programs can print anything, and one NUL would fail the save
+  const outcome = storable(found);
   Object.assign(run, {
     phase: outcome.phase ?? null,
     exitCode: outcome.exitCode ?? null,
@@ -138,7 +141,7 @@ export function finishLabRun(
     Object.assign(run, {
       status: GradingStatusEnum.GRADED,
       score: result.output.score,
-      feedbackHtml: sanitizeFeedbackHtml(result.output.feedbackHtml),
+      feedbackHtml: storable(sanitizeFeedbackHtml(result.output.feedbackHtml)),
       errorReason: null,
       errorDetail: null,
     });
@@ -146,7 +149,7 @@ export function finishLabRun(
     Object.assign(run, {
       status: GradingStatusEnum.ERROR,
       errorReason: toGradingErrorReason(result.error),
-      errorDetail: errorDetailOf(result.error),
+      errorDetail: storable(errorDetailOf(result.error)),
     });
   }
 }

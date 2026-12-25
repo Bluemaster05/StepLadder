@@ -1,16 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsBoolean,
-  IsInt,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsBoolean, IsInt, IsString, Max, Min } from 'class-validator';
 import {
   IsOptionalNotNull,
   MAX_PAGE,
+  MaxLength,
   toStrictNumber,
 } from '../../common/validation/validationDecorators';
 import { JobRunStatusEnum } from '../enums/jobRunStatus.enum';

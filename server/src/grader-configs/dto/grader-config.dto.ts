@@ -12,13 +12,13 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
 import {
   IsOptionalNotNull,
   MAX_PG_INT,
+  MaxLength,
   toStrictNumber,
   trimString,
 } from '../../common/validation/validationDecorators';

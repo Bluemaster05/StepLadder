@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { ZipFileQueryDto, ZipTreeDto } from '../../common/zip/dto/zip.dto';
+import { MaxLength } from '../../common/validation/validationDecorators';
 
 export class GraderFilesDto extends ZipTreeDto {
   @ApiProperty({

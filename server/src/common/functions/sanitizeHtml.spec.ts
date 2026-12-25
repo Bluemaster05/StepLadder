@@ -143,3 +143,19 @@ describe('isRichTextDoc', () => {
     expect(isRichTextDoc('null')).toBe(false);
   });
 });
+
+describe('HTML too complex to clean', () => {
+  const nested = '<b>'.repeat(20_000) + 'done <img src=x onerror=alert(1)>';
+
+  it('is refused for a step page', () => {
+    expect(() => sanitizeStepHtml(nested)).toThrow('too complex');
+  });
+
+  it('is kept as plain text for feedback', () => {
+    expect(sanitizeFeedbackHtml(nested)).toBe('done');
+    // Nothing left over may read as a tag
+    expect(sanitizeFeedbackHtml(`${nested}<<img src=x onerror=x`)).not.toMatch(
+      /<[a-z]/i,
+    );
+  });
+});

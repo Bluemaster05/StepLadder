@@ -117,3 +117,17 @@ describe('stored submission file names', () => {
     expect(originalSubmissionFileName(stored)).toBe('3_7_1234.zip');
   });
 });
+
+describe('a rich text answer nested deeper than the stack goes', () => {
+  const nest = (inner: string) =>
+    '{"type":"doc","content":['.repeat(30_000) + inner + ']}'.repeat(30_000);
+
+  it('is still read', () => {
+    expect(() =>
+      assertAnswerNotEmpty(SubmissionTypeEnum.RichText, nest('')),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      assertAnswerNotEmpty(SubmissionTypeEnum.RichText, nest('{"text":"a"}')),
+    ).not.toThrow();
+  });
+});

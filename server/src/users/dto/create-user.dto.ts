@@ -5,10 +5,12 @@ import {
   IsEmail,
   IsEnum,
   IsString,
-  MaxLength,
   MinLength,
 } from 'class-validator';
-import { IsOptionalNotNull } from '../../common/validation/validationDecorators';
+import {
+  IsOptionalNotNull,
+  MaxLength,
+} from '../../common/validation/validationDecorators';
 import { Role } from '../enums/role.enum';
 import { UserNameDto } from './user-name.dto';
 

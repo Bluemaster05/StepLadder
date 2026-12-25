@@ -6,13 +6,13 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Semester } from '../enums/semester.enum';
 import {
   IsOptionalNotNull,
+  MaxLength,
   trimString,
 } from '../../common/validation/validationDecorators';
 

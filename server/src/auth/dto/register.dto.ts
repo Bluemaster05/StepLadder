@@ -1,6 +1,7 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsString, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { UserNameDto } from '../../users/dto/user-name.dto';
+import { MaxLength } from '../../common/validation/validationDecorators';
 
 export class RegisterDto extends UserNameDto {
   @ApiProperty({

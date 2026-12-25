@@ -9,7 +9,6 @@ import {
   IsString,
   IsUUID,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import {
@@ -17,6 +16,7 @@ import {
   IsPositiveId,
   IsValidDate,
   MAX_PG_INT,
+  MaxLength,
   toStrictBoolean,
   toStrictDate,
   toStrictNumber,

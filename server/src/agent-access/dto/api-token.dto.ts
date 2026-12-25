@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsString, MinLength } from 'class-validator';
 import {
+  MaxLength,
   toStrictNumber,
   trimString,
 } from '../../common/validation/validationDecorators';

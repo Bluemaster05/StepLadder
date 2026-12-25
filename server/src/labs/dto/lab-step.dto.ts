@@ -3,13 +3,13 @@ import {
   IsBoolean,
   IsIn,
   IsString,
-  MaxLength,
   MinLength,
   ValidateIf,
 } from 'class-validator';
 import {
   IsOptionalNotNull,
   IsPositiveId,
+  MaxLength,
 } from '../../common/validation/validationDecorators';
 
 // ---------------- Request ----------------

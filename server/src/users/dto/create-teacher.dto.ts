@@ -1,12 +1,9 @@
-import {
-  IsBoolean,
-  IsEmail,
-  IsString,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { IsBoolean, IsEmail, IsString, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptionalNotNull } from '../../common/validation/validationDecorators';
+import {
+  IsOptionalNotNull,
+  MaxLength,
+} from '../../common/validation/validationDecorators';
 import { UserNameDto } from './user-name.dto';
 
 export class CreateTeacherDto extends UserNameDto {

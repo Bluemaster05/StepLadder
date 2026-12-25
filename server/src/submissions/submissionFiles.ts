@@ -42,32 +42,37 @@ function hasText(value: object, field: string): boolean {
  * Whether a rich text answer has something to read: text, an image, a rule, or a filled-in
  * code tabs, image carousel or video block (those keep their content in attributes).
  */
-function hasRichTextContent(node: unknown): boolean {
-  if (typeof node !== 'object' || node === null) return false;
-  if (
-    'type' in node &&
-    'attrs' in node &&
-    typeof node.attrs === 'object' &&
-    node.attrs !== null
-  ) {
-    const { attrs } = node;
-    if (node.type === 'codeTabs') return hasFilledEntry(attrs, 'tabs', 'code');
-    if (node.type === 'imageCarousel')
-      return hasFilledEntry(attrs, 'images', 'src');
-    if (node.type === 'video') return hasText(attrs, 'src');
+function hasRichTextContent(doc: unknown): boolean {
+  // Not recursive: a student can send a doc nested deeper than the stack goes
+  const pending = [doc];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (typeof node !== 'object' || node === null) continue;
+    if (hasOwnContent(node)) return true;
+    if ('content' in node && Array.isArray(node.content)) {
+      for (const child of node.content as unknown[]) pending.push(child);
+    }
   }
-  if (
-    'type' in node &&
-    (node.type === 'image' || node.type === 'horizontalRule')
-  )
-    return true;
+  return false;
+}
+
+/** The same for one node, leaving out the ones inside it. */
+function hasOwnContent(node: object): boolean {
   if ('text' in node && typeof node.text === 'string' && node.text.trim())
     return true;
-  return (
-    'content' in node &&
-    Array.isArray(node.content) &&
-    node.content.some(hasRichTextContent)
-  );
+  if (!('type' in node)) return false;
+  if (node.type === 'image' || node.type === 'horizontalRule') return true;
+  if (
+    !('attrs' in node) ||
+    typeof node.attrs !== 'object' ||
+    node.attrs === null
+  )
+    return false;
+  const { attrs } = node;
+  if (node.type === 'codeTabs') return hasFilledEntry(attrs, 'tabs', 'code');
+  if (node.type === 'imageCarousel')
+    return hasFilledEntry(attrs, 'images', 'src');
+  return node.type === 'video' && hasText(attrs, 'src');
 }
 
 /** Refuses a written answer with nothing in it, which would only use up an attempt. */

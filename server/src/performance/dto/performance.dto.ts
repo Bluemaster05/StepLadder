@@ -6,13 +6,13 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
 import {
   IsOptionalNotNull,
   IsValidDate,
+  MaxLength,
   toStrictDate,
 } from '../../common/validation/validationDecorators';
 import { HTTP_METHODS } from '../../logging/dto/logs-query.dto';

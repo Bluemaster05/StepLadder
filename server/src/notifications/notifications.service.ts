@@ -86,13 +86,15 @@ export class NotificationsService {
         `The ${notificationTypeInfo(refused.type).label} notification is not for your account`,
       );
     }
-    if (preferences.length > 0) {
+    // One row per type, as one upsert can't change a row twice. The last one sent counts
+    const byType = new Map(preferences.map((p) => [p.type, p.enabled]));
+    if (byType.size > 0) {
       await this.em.upsertMany(
         NotificationPreference,
-        preferences.map((p) => ({
+        [...byType].map(([type, enabled]) => ({
           user: userId,
-          type: p.type,
-          enabled: p.enabled,
+          type,
+          enabled,
           updatedAt: new Date(),
         })),
         { onConflictFields: ['user', 'type'] },
@@ -349,7 +351,7 @@ export class NotificationsService {
 
 function stripTags(html: string): string {
   return html
-    .replace(/<[^>]*>/g, '')
+    .replace(/<[^<>]*>/g, '')
     .replace(/&nbsp;/g, ' ')
     .trim();
 }

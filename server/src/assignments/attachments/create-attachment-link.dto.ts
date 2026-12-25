@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsUrl, MaxLength } from 'class-validator';
-import { IsOptionalNotNull } from '../../common/validation/validationDecorators';
+import { IsString, IsUrl } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  MaxLength,
+} from '../../common/validation/validationDecorators';
 
 export const MAX_LINK_URL_LENGTH = 2000;
 

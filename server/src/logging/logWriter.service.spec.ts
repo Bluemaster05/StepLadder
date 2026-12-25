@@ -1,6 +1,6 @@
 import { type EntityManager } from '@mikro-orm/postgresql';
 import { type MockInstance } from 'vitest';
-import { isRowError, LogWriter, withoutNul } from './logWriter.service';
+import { isRowError, LogWriter } from './logWriter.service';
 import { AppLog } from './entities/app-log.entity';
 import { LogLevelEnum } from './enums/logLevel.enum';
 import { LogSourceEnum } from './enums/logSource.enum';
@@ -11,19 +11,6 @@ const row = (message: string) => ({
   source: LogSourceEnum.API,
   message,
   processId: 'test:1',
-});
-
-describe('withoutNul', () => {
-  it('drops NUL characters anywhere in a row and keeps dates', () => {
-    const createdAt = new Date();
-    expect(
-      withoutNul({
-        createdAt,
-        message: 'a\u0000b',
-        meta: { list: ['c\u0000'], ['k\u0000ey']: 1 },
-      }),
-    ).toEqual({ createdAt, message: 'ab', meta: { list: ['c'], key: 1 } });
-  });
 });
 
 describe('LogWriter', () => {

@@ -11,6 +11,7 @@ import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { UpdateSubmissionDto } from './dto/update-submission.dto';
 import { CheckoffStepDto } from './dto/checkoff-step.dto';
+import { Solution } from './entities/solution.entity';
 import { Submission } from './entities/submission.entity';
 import { UsersService } from '../users/users.service';
 import { StepsService } from '../steps/steps.service';
@@ -117,11 +118,6 @@ export class SubmissionsService {
       createSubmissionDto.step_id,
       userPayload,
     );
-    let solution = await this.solutionService.findByStepIdAndUserId(
-      step.id,
-      user.id,
-    );
-
     const assignment = await this.assignmentsService.findOne(
       step.assignment.id,
       userPayload,
@@ -149,101 +145,15 @@ export class SubmissionsService {
       }
     }
 
-    const maxAttempts = effectiveMaxAttempts(step, solution);
-    if (!isAdminOnly(userPayload) && maxAttempts != null) {
-      const usedAttempts = solution?.attempts ?? 0;
-      if (usedAttempts >= maxAttempts) {
-        // Shown to the student as-is
-        const limit = Number(maxAttempts);
-        throw new ConflictException(
-          limit <= 0
-            ? 'This step does not accept submissions.'
-            : `You've used all ${limit} ${limit === 1 ? 'attempt' : 'attempts'} for this step.`,
-        );
-      }
-    }
+    const { solution, submission, run } = await this.saveSubmission(
+      step,
+      user,
+      userPayload,
+      createSubmissionDto,
+      file,
+    );
 
-    if (solution && !isAdminOnly(userPayload)) {
-      const pendingSubmission = await this.em.findOne(Submission, {
-        solution: solution.id,
-        status: { $in: IN_PROGRESS_GRADING_STATUSES },
-      });
-
-      if (pendingSubmission) {
-        throw new ConflictException(
-          'Your last submission for this step has not been graded yet. Wait for it to finish before submitting again.',
-        );
-      }
-    }
-
-    if (step.gradingType.type === GradingTypeEnum.NONE) {
-      throw new ConflictException(
-        `Submissions cannot be created for steps with grading type NONE`,
-      );
-    }
-
-    assertFileFitsStep(step.submissionType.type, file);
-    assertAnswerNotEmpty(step.submissionType.type, createSubmissionDto.content);
-
-    if (file) {
-      // The upload was already cut off at the platform maximum; this is the step's own cap
-      const platform = await getPlatformSettings(this.em);
-      const limitMb = Math.min(step.maxUploadMb, platform.maxUploadMb);
-      if (file.size > limitMb * BYTES_PER_MB) {
-        throw new PayloadTooLargeException(
-          `This step accepts uploads of at most ${limitMb} MB`,
-        );
-      }
-    }
-
-    if (
-      step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
-      !step.gradingFileName
-    ) {
-      throw new ConflictException(
-        'This step has no grader yet. Contact your instructor.',
-      );
-    }
-
-    if (!solution) {
-      solution = await this.solutionService.create(step, user);
-    }
-
-    let content = createSubmissionDto.content ?? '';
-
-    if (file) {
-      //Save file, get path, and save path in content
-      content = await this.submissionStorageService.saveFile(
-        file,
-        createSubmissionDto.step_id,
-        userPayload.id,
-        step.submissionType.type,
-      );
-    }
-    solution.attempts = (solution.attempts ?? 0) + 1;
-
-    const isAutograde = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
-    const submission = this.em.create(Submission, {
-      content,
-      solution,
-      grade: null,
-      feedback_html: '',
-      status: isAutograde
-        ? GradingStatusEnum.QUEUED
-        : GradingStatusEnum.AWAITING_REVIEW,
-      gradingQueuedAt: isAutograde ? new Date() : null,
-    });
-    this.em.persist([solution, submission]);
-    await this.em.flush();
-
-    if (isAutograde) {
-      const run = await createQueuedRun(
-        this.em,
-        submission,
-        GradingRunTriggerEnum.SUBMISSION,
-        { graderFileName: step.gradingFileName },
-      );
-      await this.em.flush();
+    if (run) {
       try {
         await this.enqueueGrading(submission, step, run);
       } catch (err) {
@@ -262,6 +172,135 @@ export class SubmissionsService {
     await this.stepCompletionService.evaluateStepCompletion(solution);
 
     return await this.findOne(submission.id, userPayload);
+  }
+
+  /**
+   * Saves a submission, counting the attempt. One at a time per student and step: a double
+   * click, or requests sent together, would otherwise all pass the attempt and pending
+   * checks before any of them is saved.
+   */
+  private async saveSubmission(
+    step: Step,
+    user: User,
+    userPayload: JwtPayload,
+    createSubmissionDto: CreateSubmissionDto,
+    file: Express.Multer.File | undefined,
+  ): Promise<{
+    solution: Solution;
+    submission: Submission;
+    run: GradingRun | null;
+  }> {
+    return await this.em.transactional(async (em) => {
+      await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+        `submission:${step.id}:${user.id}`,
+      ]);
+      let solution = await this.solutionService.findByStepIdAndUserId(
+        step.id,
+        user.id,
+      );
+
+      const maxAttempts = effectiveMaxAttempts(step, solution);
+      if (!isAdminOnly(userPayload) && maxAttempts != null) {
+        const usedAttempts = solution?.attempts ?? 0;
+        if (usedAttempts >= maxAttempts) {
+          // Shown to the student as-is
+          const limit = Number(maxAttempts);
+          throw new ConflictException(
+            limit <= 0
+              ? 'This step does not accept submissions.'
+              : `You've used all ${limit} ${limit === 1 ? 'attempt' : 'attempts'} for this step.`,
+          );
+        }
+      }
+
+      if (solution && !isAdminOnly(userPayload)) {
+        const pendingSubmission = await em.findOne(Submission, {
+          solution: solution.id,
+          status: { $in: IN_PROGRESS_GRADING_STATUSES },
+        });
+
+        if (pendingSubmission) {
+          throw new ConflictException(
+            'Your last submission for this step has not been graded yet. Wait for it to finish before submitting again.',
+          );
+        }
+      }
+
+      if (step.gradingType.type === GradingTypeEnum.NONE) {
+        throw new ConflictException(
+          `Submissions cannot be created for steps with grading type NONE`,
+        );
+      }
+
+      assertFileFitsStep(step.submissionType.type, file);
+      assertAnswerNotEmpty(
+        step.submissionType.type,
+        createSubmissionDto.content,
+      );
+
+      if (file) {
+        // The upload was already cut off at the platform maximum; this is the step's own cap
+        const platform = await getPlatformSettings(em);
+        const limitMb = Math.min(step.maxUploadMb, platform.maxUploadMb);
+        if (file.size > limitMb * BYTES_PER_MB) {
+          throw new PayloadTooLargeException(
+            `This step accepts uploads of at most ${limitMb} MB`,
+          );
+        }
+      }
+
+      if (
+        step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
+        !step.gradingFileName
+      ) {
+        throw new ConflictException(
+          'This step has no grader yet. Contact your instructor.',
+        );
+      }
+
+      if (!solution) {
+        solution = await this.solutionService.create(step, user);
+      }
+
+      let content = createSubmissionDto.content ?? '';
+
+      if (file) {
+        //Save file, get path, and save path in content
+        content = await this.submissionStorageService.saveFile(
+          file,
+          createSubmissionDto.step_id,
+          userPayload.id,
+          step.submissionType.type,
+        );
+      }
+      solution.attempts = (solution.attempts ?? 0) + 1;
+
+      const isAutograde = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
+      const submission = em.create(Submission, {
+        content,
+        solution,
+        grade: null,
+        feedback_html: '',
+        status: isAutograde
+          ? GradingStatusEnum.QUEUED
+          : GradingStatusEnum.AWAITING_REVIEW,
+        gradingQueuedAt: isAutograde ? new Date() : null,
+      });
+      em.persist([solution, submission]);
+      await em.flush();
+
+      // Committed with the submission, and before its job is queued, so a worker finds both
+      const run = isAutograde
+        ? await createQueuedRun(
+            em,
+            submission,
+            GradingRunTriggerEnum.SUBMISSION,
+            { graderFileName: step.gradingFileName },
+          )
+        : null;
+      await em.flush();
+      return { solution, submission, run };
+    });
   }
 
   private async enqueueGrading(

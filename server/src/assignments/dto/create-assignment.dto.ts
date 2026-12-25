@@ -6,7 +6,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  MaxLength,
 } from 'class-validator';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
@@ -14,6 +13,7 @@ import {
   IsOptionalNotNull,
   IsPositiveId,
   IsValidIsoDate,
+  MaxLength,
   trimString,
 } from '../../common/validation/validationDecorators';
 

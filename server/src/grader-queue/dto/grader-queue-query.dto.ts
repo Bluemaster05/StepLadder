@@ -7,12 +7,12 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import {
   IsOptionalNotNull,
   IsPositiveId,
+  MaxLength,
   toStrictBoolean,
   toStrictNumber,
 } from '../../common/validation/validationDecorators';

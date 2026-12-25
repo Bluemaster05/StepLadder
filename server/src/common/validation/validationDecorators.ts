@@ -1,10 +1,12 @@
 import { applyDecorators } from '@nestjs/common';
 import {
   isISO8601,
+  buildMessage,
   IsInt,
   IsPositive,
   Max,
   registerDecorator,
+  ValidateBy,
   ValidateIf,
   type ValidationOptions,
 } from 'class-validator';
@@ -157,5 +159,31 @@ export function IsPositiveId(
     IsInt(validationOptions),
     IsPositive(validationOptions),
     Max(MAX_PG_INT, validationOptions),
+  );
+}
+
+/**
+ * At most `max` characters, counted the way Postgres counts a varchar's. class-validator's
+ * own leaves out emoji variation selectors, so it accepts "❤️" titles too long for the column.
+ */
+export function MaxLength(
+  max: number,
+  options?: ValidationOptions,
+): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'maxLength',
+      constraints: [max],
+      validator: {
+        validate: (value: unknown) =>
+          typeof value === 'string' && Array.from(value).length <= max,
+        defaultMessage: buildMessage(
+          (each) =>
+            `${each}$property must be shorter than or equal to $constraint1 characters`,
+          options,
+        ),
+      },
+    },
+    options,
   );
 }

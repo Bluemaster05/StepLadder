@@ -50,8 +50,6 @@ export class JobRunner
   // Runs this process started that haven't finished
   private readonly inFlight = new Set<Promise<void>>();
   private ticking = false;
-  // Set once the job rows exist; until then each use tries to add them again
-  private synced = false;
   // No new runs start once shutdown begins
   private shuttingDown = false;
 
@@ -78,9 +76,15 @@ export class JobRunner
     }
   }
 
-  /** Makes sure every job has its row, adding them if startup couldn't. */
+  /**
+   * Makes sure every job has its row: startup may not have been able to add them, and
+   * seeding the database again while the server runs deletes them.
+   */
   async ensureJobRows(): Promise<void> {
-    if (!this.synced) await this.syncJobs();
+    const saved = await this.em
+      .fork()
+      .count(PlatformJob, { key: { $in: [...this.byKey.keys()] } });
+    if (saved < this.byKey.size) await this.syncJobs();
   }
 
   /**
@@ -106,7 +110,6 @@ export class JobRunner
       }),
       { onConflictFields: ['key'], onConflictAction: 'ignore' },
     );
-    this.synced = true;
   }
 
   async beforeApplicationShutdown() {

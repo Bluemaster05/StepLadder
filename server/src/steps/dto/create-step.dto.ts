@@ -7,7 +7,6 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -20,6 +19,7 @@ import {
   IsOptionalNotNull,
   IsPositiveId,
   MAX_PG_INT,
+  MaxLength,
   toNullableNumber,
   toStrictBoolean,
   toStrictNumber,

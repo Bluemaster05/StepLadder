@@ -15,7 +15,6 @@ import {
   IsUrl,
   Matches,
   Max,
-  MaxLength,
   Min,
   MinLength,
   ValidateIf,
@@ -38,6 +37,10 @@ import { StepContentTypeEnum } from '../steps/enums/stepContentType.enum';
 import { StepGradePolicyEnum } from '../steps/enums/stepGradePolicy.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import {
+  MAX_PG_INT,
+  MaxLength,
+} from '../common/validation/validationDecorators';
 
 /**
  * What's in an export file (docs/CourseTransfer.md): a gzipped tar with manifest.json first,
@@ -56,8 +59,6 @@ export const MANIFEST_NAME = 'manifest.json';
 export const MAX_MANIFEST_BYTES = 64 * 1024 * 1024;
 
 const FILE_NAME = /^files\/\d{1,9}$/;
-/** The largest number a Postgres integer column holds. */
-const MAX_INT = 2_147_483_647;
 const MAX_ROWS = 10_000;
 
 const IsFileName = () =>
@@ -67,7 +68,7 @@ const IsFileName = () =>
 function IsDateTime(): PropertyDecorator {
   return (target, property) => {
     IsISO8601({ strict: true })(target, property);
-    Matches(/^\d{4}-\d{2}-\d{2}(T|$)/, {
+    Matches(/^(?!0000)\d{4}-\d{2}-\d{2}(T|$)/, {
       // COPY-AUDIT: claude-opus
       message: '$property must be a valid date',
     })(target, property);
@@ -75,11 +76,11 @@ function IsDateTime(): PropertyDecorator {
 }
 
 /** An integer the database can hold. */
-function IsDbInt(min = -MAX_INT): PropertyDecorator {
+function IsDbInt(min = -MAX_PG_INT): PropertyDecorator {
   return (target, property) => {
     IsInt()(target, property);
     Min(min)(target, property);
-    Max(MAX_INT)(target, property);
+    Max(MAX_PG_INT)(target, property);
   };
 }
 
@@ -88,6 +89,8 @@ function IsListOf(type: () => new () => object): PropertyDecorator {
   return (target, property) => {
     IsArray()(target, property);
     ArrayMaxSize(MAX_ROWS)(target, property);
+    // ValidateNested accepts a list in place of an object, and only checks what's in it
+    IsObject({ each: true })(target, property);
     ValidateNested({ each: true })(target, property);
     Type(type)(target, property);
   };

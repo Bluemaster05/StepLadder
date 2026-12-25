@@ -6,10 +6,12 @@ import {
   IsInt,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
-import { IsOptionalNotNull } from '../../common/validation/validationDecorators';
+import {
+  IsOptionalNotNull,
+  MaxLength,
+} from '../../common/validation/validationDecorators';
 import { MailProvider } from '../mailProvider.enum';
 
 export class MailSettingsDto {

@@ -7,13 +7,13 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import {
   IsOptionalNotNull,
   IsPositiveId,
   IsValidDate,
+  MaxLength,
   toStrictBoolean,
   toStrictDate,
   toStrictNumber,

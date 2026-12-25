@@ -376,7 +376,9 @@ describe('Moving courses and labs between servers (e2e)', () => {
     expect(step.assignment.allowLateSubmissions).toBe(true);
     expect(step.graderConfig?.owner?.id).toBe(user.id);
     expect(step.gradePolicy).toBe('LATEST');
-    expect(step.gradingFileName).toMatch(new RegExp(`^${step.id}_\\d+\\.zip$`));
+    expect(step.gradingFileName).toMatch(
+      new RegExp(`^${step.id}_\\d+-[0-9a-f]{8}\\.zip$`),
+    );
     expect(
       await em.count(GraderImageBuild, { zipSha256: step.gradingFileSha256 }),
     ).toBe(1);

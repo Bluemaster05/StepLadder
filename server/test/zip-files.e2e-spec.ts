@@ -95,7 +95,7 @@ describe('Files inside zips (e2e)', () => {
       await seedStep(db, assignment, code, {
         order: 2,
         isDraft: true,
-        gradingFileName: step.gradingFileName,
+        gradingFileName: `draft-${step.id}.zip`,
       })
     ).id;
     const textStep = await seedStep(

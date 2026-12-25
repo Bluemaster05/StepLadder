@@ -1,9 +1,11 @@
 import {
   type ArgumentMetadata,
   BadRequestException,
+  Logger,
   ValidationPipe,
 } from '@nestjs/common';
 import type { ValidationError } from 'class-validator';
+import { TOO_DEEP, unstorableInputReason } from './storableInput';
 
 const FIELD_LABELS: Record<string, string> = {
   title: 'Title',
@@ -390,6 +392,16 @@ export function formatValidationErrors(errors: ValidationError[]): string[] {
   return messages.length > 0 ? messages : ['Invalid request data.'];
 }
 
+/** The problems that rule input out before validation: nesting, NULs and broken characters. */
+export function unusableInput(value: unknown, rootField?: string): string[] {
+  const reason = unstorableInputReason(value);
+  // First, as looking for NULs in input nested too deeply would overflow the stack
+  if (reason === null || reason === TOO_DEEP) return reason ? [reason] : [];
+  // Names the field
+  const nulErrors = findNulByteErrors(value, rootField);
+  return nulErrors.length > 0 ? nulErrors : [reason];
+}
+
 /** Finds fields containing NUL bytes (`\0`), which PostgreSQL text columns reject. */
 export function findNulByteErrors(
   value: unknown,
@@ -450,22 +462,33 @@ export function findNulByteErrors(
   return messages;
 }
 
+/**
+ * Why input can't be used whatever its DTO says. "custom" values, such as the current user
+ * or an uploaded file, are the server's own.
+ */
+function inputRefusals(value: unknown, metadata: ArgumentMetadata): string[] {
+  return metadata.type === 'custom' ? [] : unusableInput(value, metadata.data);
+}
+
+/** Answers 400 to input that would otherwise make validation, or a query later on, throw. */
 class AppValidationPipe extends ValidationPipe {
+  private readonly pipeLogger = new Logger('ValidationPipe');
+
   override async transform(
     value: unknown,
     metadata: ArgumentMetadata,
   ): Promise<unknown> {
-    if (
-      metadata.type === 'body' ||
-      metadata.type === 'query' ||
-      metadata.type === 'param'
-    ) {
-      const nulErrors = findNulByteErrors(value, metadata.data);
-      if (nulErrors.length > 0) {
-        throw new BadRequestException(nulErrors);
-      }
+    const refusals = inputRefusals(value, metadata);
+    if (refusals.length > 0) throw new BadRequestException(refusals);
+    try {
+      return (await super.transform(value, metadata)) as unknown;
+    } catch (err) {
+      if (!(err instanceof TypeError)) throw err;
+      // Converting input can throw, e.g. Number({ toString: 1 }). Logged in case the
+      // mistake is in a DTO rather than in the request
+      this.pipeLogger.warn(`Could not convert request data: ${err.stack}`);
+      throw new BadRequestException(formatValidationErrors([]));
     }
-    return super.transform(value, metadata);
   }
 }
 

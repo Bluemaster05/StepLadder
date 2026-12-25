@@ -30,8 +30,29 @@ export default tseslint.config(
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/no-unsafe-argument': 'warn',
       // Allows `const { left_out: _left_out, ...rest } = dto`
-      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
-      "prettier/prettier": ["error", { endOfLine: "auto" }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { ignoreRestSiblings: true },
+      ],
+      'prettier/prettier': ['error', { endOfLine: 'auto' }],
+    },
+  },
+  {
+    files: ['src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'class-validator',
+              importNames: ['MaxLength'],
+              message:
+                'Use MaxLength from common/validation/validationDecorators, which counts characters like Postgres does.',
+            },
+          ],
+        },
+      ],
     },
   },
   {

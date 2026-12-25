@@ -346,6 +346,7 @@ class FakeEntityManager {
   runs: GradingRun[] = [];
 
   fork = vi.fn(() => this);
+  refresh = vi.fn((entity: object) => Promise.resolve(entity));
   flush = vi.fn(() => Promise.resolve());
 
   find = vi.fn((entity: unknown, where: Where) => {
@@ -2077,7 +2078,7 @@ describe('GradingWorker', () => {
       );
       expect(orphanRun.status).toBe(GradingStatusEnum.ERROR);
       expect(orphanRun.errorDetail).toBe(
-        'No job for this run was left in the queue when a worker started (the job was removed or Redis was cleared).',
+        'No job for this run was left in the queue (the job was removed or Redis was cleared).',
       );
       expect(queued.status).toBe(GradingStatusEnum.RUNNING);
       expect(queuedRun.status).toBe(GradingStatusEnum.RUNNING);
@@ -2085,6 +2086,20 @@ describe('GradingWorker', () => {
         'Submission 1 was QUEUED with no grading job; marking it as errored',
       );
       expect(loggerWarn).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a submission whose job finished meanwhile', async () => {
+      const submission = em.addSubmission(makeSubmission({ id: 1 }));
+      em.refresh.mockImplementationOnce((entity) => {
+        submission.status = GradingStatusEnum.GRADED;
+        return Promise.resolve(entity);
+      });
+      queue.getJobs.mockResolvedValue([]);
+
+      await worker.recoverOrphanedSubmissions();
+
+      expect(submission.status).toBe(GradingStatusEnum.GRADED);
+      expect(loggerWarn).not.toHaveBeenCalled();
     });
 
     it('logs instead of failing startup when recovery fails', async () => {
