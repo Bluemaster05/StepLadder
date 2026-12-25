@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { meetsStepRequirement } from './step-completion.rule';
+import {
+  effectiveMaxAttempts,
+  meetsStepRequirement,
+} from './step-completion.rule';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 
 const { MANUAL_CHECKOFF, FULL_POINTS, ATTEMPT_THRESHOLD } =
@@ -55,6 +58,18 @@ describe('meetsStepRequirement', () => {
 
     it('never passes on attempts alone without an attempt limit', () => {
       expect(meetsStepRequirement(step({ min_score: 7 }), 20, [1])).toBe(false);
+    });
+
+    it('counts granted extra attempts before completing on attempts alone', () => {
+      expect(effectiveMaxAttempts(s, { extraAttempts: 2 })).toBe(5);
+      expect(effectiveMaxAttempts(step({}), { extraAttempts: 2 })).toBeNull();
+      // 3 attempts used would finish the base limit, but +2 extra keeps it open
+      expect(meetsStepRequirement(s, 3, [2, 3, 4], 2)).toBe(false);
+      expect(meetsStepRequirement(s, 4, [2, 3, 4, 5], 2)).toBe(false);
+      // Reaching base + extra finishes the step
+      expect(meetsStepRequirement(s, 5, [2, 3, 4, 5, 6], 2)).toBe(true);
+      // Passing score still completes the step even with extra attempts left
+      expect(meetsStepRequirement(s, 3, [2, 3, 7], 2)).toBe(true);
     });
   });
 

@@ -1,4 +1,5 @@
 import type { GradeOverride } from '@/app/components/grade-override';
+import type { AttemptOverride, DueDateOverride } from '@/app/components/student-override';
 
 export type StepProgressStatus = 'Completed' | 'In progress' | 'Not started';
 
@@ -30,6 +31,8 @@ export interface StudentStepProgressItem {
   score: number;
   /** Set when the teacher replaced the step's grade; `score` is then theirs */
   gradeOverride: GradeOverride | null;
+  /** Set when the teacher granted extra attempts on this step */
+  attemptOverride: AttemptOverride | null;
   status: StepProgressStatus;
   isComplete: boolean;
   isUnlocked: boolean;
@@ -55,6 +58,8 @@ export interface StudentOverviewItem {
   pointsEarned: number;
   /** Set when the teacher replaced the assignment's grade; `pointsEarned` is then theirs */
   gradeOverride: GradeOverride | null;
+  /** Set when the teacher granted a custom or extended due date */
+  dueDateOverride: DueDateOverride | null;
   totalPoints: number;
   steps?: StudentStepProgressItem[];
   isLoadingSteps?: boolean;

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { getAssignmentById, AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type { GradeOverrideDto } from '@/lib/api/grade-overrides.api';
+import type { DueDateOverrideDto } from '@/lib/api/student-overrides.api';
 import { getSteps, getStepProgress, StepProgressInfoDto } from '@/lib/api/steps.api';
 import {
   isStepLocked,
@@ -20,6 +21,7 @@ interface LoadedAssignmentSteps {
   /** Why the steps couldn't be read */
   error: string | null;
   gradeOverride: GradeOverrideDto | null;
+  dueDateOverride: DueDateOverrideDto | null;
 }
 
 async function loadAssignmentSteps(assignmentId: number): Promise<LoadedAssignmentSteps> {
@@ -31,11 +33,15 @@ async function loadAssignmentSteps(assignmentId: number): Promise<LoadedAssignme
 
   const assignment = assignRes.success && assignRes.data ? assignRes.data : null;
   const progData: StepProgressInfoDto | null = progressRes?.success ? progressRes.data : null;
-  if (!stepsRes.success) return { assignment, steps: null, gradeOverride: null, error: stepsRes.error.message };
-  if (!assignRes.success) return { assignment, steps: null, gradeOverride: null, error: assignRes.error.message };
+  if (!stepsRes.success) {
+    return { assignment, steps: null, gradeOverride: null, dueDateOverride: null, error: stepsRes.error.message };
+  }
+  if (!assignRes.success) {
+    return { assignment, steps: null, gradeOverride: null, dueDateOverride: null, error: assignRes.error.message };
+  }
   // Refused progress just isn't shown, but after an outage finished steps would look undone
   if (progressRes && !progressRes.success && isTemporaryFailure(progressRes.error.code)) {
-    return { assignment, steps: null, gradeOverride: null, error: progressRes.error.message };
+    return { assignment, steps: null, gradeOverride: null, dueDateOverride: null, error: progressRes.error.message };
   }
 
   const isSequential = assignRes.data?.stepProgressionMode === 'SEQUENTIAL';
@@ -50,7 +56,13 @@ async function loadAssignmentSteps(assignmentId: number): Promise<LoadedAssignme
       ...stepProgressFields(progEntry),
     };
   });
-  return { assignment, steps, gradeOverride: progData?.gradeOverride ?? null, error: null };
+  return {
+    assignment,
+    steps,
+    gradeOverride: progData?.gradeOverride ?? null,
+    dueDateOverride: progData?.dueDateOverride ?? null,
+    error: null,
+  };
 }
 
 /**
@@ -62,6 +74,8 @@ export function useAssignmentSteps(assignmentId: number) {
   const [steps, setSteps] = useState<StepDisplayItem[]>([]);
   // The signed-in student's own, when the teacher replaced their assignment grade
   const [gradeOverride, setGradeOverride] = useState<GradeOverrideDto | null>(null);
+  // The signed-in student's own, when the teacher set a custom due date
+  const [dueDateOverride, setDueDateOverride] = useState<DueDateOverrideDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,6 +91,7 @@ export function useAssignmentSteps(assignmentId: number) {
     if (!loaded.steps) return;
     setSteps(loaded.steps);
     setGradeOverride(loaded.gradeOverride);
+    setDueDateOverride(loaded.dueDateOverride);
 
     // Auto-expand the first unlocked, incomplete step (or Step 1)
     const initialActive =
@@ -162,6 +177,7 @@ export function useAssignmentSteps(assignmentId: number) {
     steps,
     setSteps,
     gradeOverride,
+    dueDateOverride,
     loading,
     loadError: hasSteps ? null : error,
     expandedStepIds,

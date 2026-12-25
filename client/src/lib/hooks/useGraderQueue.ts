@@ -10,6 +10,7 @@ import {
   type GraderQueueTotalsDto,
 } from '@/lib/api/grader-queue.api';
 import { overrideStepGrade } from '@/lib/api/grade-overrides.api';
+import { overrideStepAttempts } from '@/lib/api/student-overrides.api';
 import { getSteps, type StepResponseDto } from '@/lib/api/steps.api';
 import {
   isSubmissionGraded,
@@ -89,8 +90,9 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   const [reloadToken, setReloadToken] = useState(0);
   const [selection, setSelection] = useState<Selection>(FIRST_ROW);
   const [details, setDetails] = useState<Record<number, LoadedDetail>>({});
-  // Step grades set or removed since the rows were listed, by solution id
+  // Step grades and extra attempts set or removed since the rows were listed, by solution id
   const [overrides, setOverrides] = useState<Record<number, number | null>>({});
+  const [attemptOverrides, setAttemptOverrides] = useState<Record<number, number | null>>({});
   const [detailErrors, setDetailErrors] = useState<Record<number, string>>({});
 
   const grading = useSubmissionGrading(list?.items ?? NO_ROWS);
@@ -126,6 +128,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
         // The new list already has every change made since the last one
         clearLatestUpdates();
         setOverrides({});
+        setAttemptOverrides({});
         setSelection(FIRST_ROW);
         setList(
           res?.success
@@ -174,7 +177,13 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   const withUpdate = (item: GraderQueueItemDto): GraderQueueItemDto => {
     const latest = latestUpdates[item.latest.id] ?? item.latest;
     const override = overrides[item.solutionId];
-    return { ...item, latest, gradeOverride: override === undefined ? item.gradeOverride : override };
+    const extraAttempts = attemptOverrides[item.solutionId];
+    return {
+      ...item,
+      latest,
+      gradeOverride: override === undefined ? item.gradeOverride : override,
+      extraAttempts: extraAttempts === undefined ? item.extraAttempts : extraAttempts,
+    };
   };
   const belongsInTab = (item: GraderQueueItemDto) => isSubmissionGraded(item.latest) === (filterTab === 'graded');
   const items = loading ? NO_ROWS : list.items.map(withUpdate);
@@ -253,6 +262,15 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
     const res = await overrideStepGrade(openStepId, studentId, grade).catch(() => null);
     if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
     setOverrides((prev) => ({ ...prev, [solutionId]: grade }));
+    return null;
+  };
+
+  const onOverrideAttempts = async (extraAttempts: number | null) => {
+    if (!selected) return null;
+    const { solutionId, stepId: openStepId, studentId } = selected;
+    const res = await overrideStepAttempts(openStepId, studentId, extraAttempts).catch(() => null);
+    if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
+    setAttemptOverrides((prev) => ({ ...prev, [solutionId]: extraAttempts }));
     return null;
   };
 
@@ -335,6 +353,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
     onDraftChange: grading.handleDraftChange,
     onSaveGrade,
     onOverrideGrade,
+    onOverrideAttempts,
     onRegrade: (subId) => {
       // Keep this work open once it is graded and leaves the list, so its result shows
       if (selected) {

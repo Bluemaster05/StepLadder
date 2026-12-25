@@ -151,7 +151,7 @@ export function toStudentAssignment(
     courseId: course.id,
     courseTitle: course.title,
     courseRole: course.role,
-    dueDate: assignment.due_date ?? null,
+    dueDate: progress?.dueDateOverride?.dueDate ?? assignment.due_date ?? null,
     status,
   };
 }

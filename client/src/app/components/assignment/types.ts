@@ -16,6 +16,7 @@ import {
 } from '@/app/components/content-editor';
 import type { GradingStatus, GradingTimeline } from '@/app/components/grading-status/types';
 import type { GradeOverride } from '@/app/components/grade-override';
+import type { AttemptOverride } from '@/app/components/student-override';
 import { keptAttempt, type StepGradePolicy } from '@/lib/gradePolicy';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import type { GradingRunGroupDto } from '@/lib/api/grading-runs.api';
@@ -54,7 +55,15 @@ export interface StepDisplayItem extends StepResponseDto {
   /** The grade that counts: the teacher's override, or the one the step keeps. */
   grade?: number | null;
   gradeOverride?: GradeOverride | null;
+  attemptOverride?: AttemptOverride | null;
   attempts?: StepAttemptItem[];
+}
+
+/** Total attempts allowed for the student on a step, including any granted extra attempts. */
+export function effectiveStepMaxAttempts(
+  step: Pick<StepDisplayItem, 'max_attempts' | 'attemptOverride'>
+): number | null {
+  return step.attemptOverride?.effectiveMaxAttempts ?? step.max_attempts ?? null;
 }
 
 /** The per-student progress fields of a step, from a step progress entry. */
@@ -65,6 +74,7 @@ export function stepProgressFields(entry: StepProgressEntryDto | undefined) {
     gradingStatus: entry?.gradingStatus ?? null,
     grade: entry?.grade ?? null,
     gradeOverride: entry?.gradeOverride ?? null,
+    attemptOverride: entry?.attemptOverride ?? null,
     attempts: entry?.attempts ?? [],
   } satisfies Partial<StepDisplayItem>;
 }
@@ -302,8 +312,8 @@ export function isStepLocked(
         null;
       const prevAttempts =
         prevStep?.attempts?.length ?? prevStep?.attemptsMade ?? 0;
-      const prevReachedMax =
-        prevStep?.max_attempts != null && prevAttempts >= prevStep.max_attempts;
+      const prevMax = prevStep ? effectiveStepMaxAttempts(prevStep) : null;
+      const prevReachedMax = prevMax != null && prevAttempts >= prevMax;
       const prevPassed =
         prevMinScore != null &&
         prevMinScore > 0 &&
@@ -331,8 +341,9 @@ export function unlockRule(previous: StepDisplayItem): string {
   if (!isReadOnlyStep(previous)) {
     if (needed !== null) rule = `Score at least ${needed}/${previous.points ?? 0} on ${name}`;
     else if (previous.completionCriterion === 'MANUAL_CHECKOFF') rule = `Receive a grade on ${name}`;
-    if (previous.max_attempts != null) {
-      rule += previous.max_attempts === 1 ? ' or use your only attempt' : ` or use all ${previous.max_attempts} attempts`;
+    const maxAttempts = effectiveStepMaxAttempts(previous);
+    if (maxAttempts != null) {
+      rule += maxAttempts === 1 ? ' or use your only attempt' : ` or use all ${maxAttempts} attempts`;
     }
   }
   return `${rule} to unlock`;
