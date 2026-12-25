@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
@@ -109,9 +109,9 @@ export function GraderWorkspace({
     <div className={`${assignmentStyles.page} ${pageWidth.full}`}>
       <div className={styles.fullWidth}>
         {backLink && (
-          <Link href={backLink.href} className={styles.backLink}>
+          <AppLink href={backLink.href} className={styles.backLink}>
             <span aria-hidden="true">←</span> {backLink.label}
-          </Link>
+          </AppLink>
         )}
 
         <AssignmentHeader
@@ -123,14 +123,14 @@ export function GraderWorkspace({
             gradingRunsHref || courseGraderHref ? (
               <span className={styles.headerLinks}>
                 {courseGraderHref && (
-                  <Link href={courseGraderHref} className={styles.headerLink}>
+                  <AppLink href={courseGraderHref} className={styles.headerLink}>
                     All assignments
-                  </Link>
+                  </AppLink>
                 )}
                 {gradingRunsHref && (
-                  <Link href={gradingRunsHref} className={styles.headerLink}>
+                  <AppLink href={gradingRunsHref} className={styles.headerLink}>
                     Grading runs
-                  </Link>
+                  </AppLink>
                 )}
               </span>
             ) : undefined

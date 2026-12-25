@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { StaffDetailsPanel } from '@/app/components/assignment/AssignmentRail';
@@ -246,12 +246,12 @@ export function GradeOverviewView({
           <div className={assignmentStyles.panelHead}>
             <h2 className={assignmentStyles.panelTitle}>Grading</h2>
           </div>
-          <Link href={`${baseHref}/grader`} className={assignmentStyles.primaryLink}>
+          <AppLink href={`${baseHref}/grader`} className={assignmentStyles.primaryLink}>
             Grade submissions
-          </Link>
-          <Link href={`${baseHref}/grading-runs`} className={assignmentStyles.panelLink}>
+          </AppLink>
+          <AppLink href={`${baseHref}/grading-runs`} className={assignmentStyles.panelLink}>
             View grading runs →
-          </Link>
+          </AppLink>
         </section>
 
         <StaffDetailsPanel

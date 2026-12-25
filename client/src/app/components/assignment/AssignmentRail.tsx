@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type { GradeOverride } from '@/app/components/grade-override';
 import { InfoTip, TIPS } from '@/app/components/tooltip';
@@ -89,9 +89,9 @@ export function StaffProgressPanel({ overview, href }: StaffProgressPanelProps) 
         </p>
       </div>
       {href && (
-        <Link href={href} className={styles.panelLink}>
+        <AppLink href={href} className={styles.panelLink}>
           View student progress →
-        </Link>
+        </AppLink>
       )}
     </section>
   );
@@ -118,7 +118,7 @@ export function StaffGradingPanel({
         <h2 className={styles.panelTitle}>Grading runs</h2>
       </div>
       {graderHref && (
-        <Link
+        <AppLink
           href={graderHref}
           className={styles.primaryLink}
           aria-label={
@@ -129,7 +129,7 @@ export function StaffGradingPanel({
         >
           Grade submissions
           {needsGradingCount > 0 && <span className={styles.primaryCount}>{needsGradingCount}</span>}
-        </Link>
+        </AppLink>
       )}
       {runs.length === 0 && <p className={styles.panelNote}>No grading runs yet</p>}
       {runs.slice(0, VISIBLE_RUNS).map((run) => {
@@ -150,9 +150,9 @@ export function StaffGradingPanel({
         );
       })}
       {gradingRunsHref && (
-        <Link href={gradingRunsHref} className={styles.panelLink}>
+        <AppLink href={gradingRunsHref} className={styles.panelLink}>
           View all grading runs →
-        </Link>
+        </AppLink>
       )}
     </section>
   );
@@ -205,9 +205,9 @@ export function StaffDetailsPanel({
         </button>
       )}
       {backHref && (
-        <Link href={backHref} className={styles.panelLink}>
+        <AppLink href={backHref} className={styles.panelLink}>
           Back to assignment →
-        </Link>
+        </AppLink>
       )}
     </section>
   );

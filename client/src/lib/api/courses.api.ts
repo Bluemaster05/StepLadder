@@ -2,7 +2,7 @@ import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { appShellPart, getAppShell } from './app-shell.api';
-import { sharedRequest } from './sharedRequest';
+import { prefetchable, sharedRequest } from './sharedRequest';
 import { apiFailure } from './apiFailure';
 
 type CourseResponseDto = components['schemas']['CourseResponseDto'];
@@ -77,7 +77,7 @@ export async function getCourses(options: { archived?: boolean } = {}): Promise<
   };
 }
 
-export async function getCourseMembers(courseId: number): Promise<ApiResponse<MembershipListResponse>> {
+export const getCourseMembers = prefetchable(async (courseId: number): Promise<ApiResponse<MembershipListResponse>> => {
   const { data, error } = await client.GET('/api/courses/{id}/member', {
     params: { path: { id: courseId } },
   });
@@ -87,16 +87,16 @@ export async function getCourseMembers(courseId: number): Promise<ApiResponse<Me
     data,
     error: null,
   };
-}
+});
 
 /** How many students and TAs a course has, without loading them. */
-export async function getCourseMemberCounts(courseId: number): Promise<ApiResponse<CourseMemberCountsDto>> {
+export const getCourseMemberCounts = prefetchable(async (courseId: number): Promise<ApiResponse<CourseMemberCountsDto>> => {
   const { data, error } = await client.GET('/api/courses/{id}/member/count', {
     params: { path: { id: courseId } },
   });
   if (error || !data) return apiFailure(error, 'Could not count course members');
   return { success: true, data, error: null };
-}
+});
 
 export async function addMemberToCourse(courseId: number, data: CreateCourseMemberDto): Promise<ApiResponse<MembershipResponseDto>> {
   const { data: res, error } = await client.POST('/api/courses/{id}/member', {
@@ -111,7 +111,7 @@ export async function addMemberToCourse(courseId: number, data: CreateCourseMemb
   };
 }
 
-export async function getCourseInvites(courseId: number): Promise<ApiResponse<CourseInviteResponseDto[]>> {
+export const getCourseInvites = prefetchable(async (courseId: number): Promise<ApiResponse<CourseInviteResponseDto[]>> => {
   const { data, error } = await client.GET('/api/courses/{id}/invites', {
     params: { path: { id: courseId } },
   });
@@ -121,7 +121,7 @@ export async function getCourseInvites(courseId: number): Promise<ApiResponse<Co
     data,
     error: null,
   };
-}
+});
 
 /** Invites emails that have no account yet; the result says what happened to each one. */
 export async function inviteStudentsByEmail(courseId: number, emails: string[]): Promise<ApiResponse<CourseInviteResultDto[]>> {

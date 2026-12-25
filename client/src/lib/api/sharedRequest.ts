@@ -53,3 +53,46 @@ export function sharedRequest<Args extends unknown[], T>(
   clearFns.add(clear);
   return Object.assign(get, { clear });
 }
+
+/** How long an answer fetched ahead waits for its page to open. */
+const PREFETCH_FRESH_MS = 10_000;
+
+export interface PrefetchableRequest<Args extends unknown[], T> {
+  (...args: Args): Promise<ApiResponse<T>>;
+  /** Starts the request now. The next call with the same arguments gets its answer. */
+  prefetch: (...args: Args) => void;
+}
+
+/**
+ * Wraps a read so it can start before the page that needs it opens (see `prefetchPageData`).
+ * An answer fetched ahead is used once and soon, so reloads and polls always ask the server.
+ */
+export function prefetchable<Args extends unknown[], T>(
+  load: (...args: Args) => Promise<ApiResponse<T>>
+): PrefetchableRequest<Args, T> {
+  const started = new Map<string, { promise: Promise<ApiResponse<T>>; expiresAt: number }>();
+  clearFns.add(() => started.clear());
+
+  const take = (key: string) => {
+    const entry = started.get(key);
+    started.delete(key);
+    return entry && entry.expiresAt > Date.now() ? entry.promise : null;
+  };
+  const get = (...args: Args) => take(JSON.stringify(args)) ?? load(...args);
+
+  const prefetch = (...args: Args) => {
+    const key = JSON.stringify(args);
+    if ((started.get(key)?.expiresAt ?? 0) > Date.now()) return;
+    const entry = { promise: load(...args), expiresAt: Number.POSITIVE_INFINITY };
+    started.set(key, entry);
+    // The page asks again itself after a failure
+    const forget = () => {
+      if (started.get(key) === entry) started.delete(key);
+    };
+    entry.promise.then((res) => {
+      if (res.success) entry.expiresAt = Date.now() + PREFETCH_FRESH_MS;
+      else forget();
+    }, forget);
+  };
+  return Object.assign(get, { prefetch });
+}

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deferred, failed, ok } from '@/test/api';
 import type { ApiResponse } from './types/ApiResponse.type';
-import { clearSharedRequests, sharedRequest } from './sharedRequest';
+import { clearSharedRequests, prefetchable, sharedRequest } from './sharedRequest';
 
 describe('sharedRequest', () => {
   const load = vi.fn<(id: number) => Promise<ApiResponse<string>>>();
@@ -52,5 +52,55 @@ describe('sharedRequest', () => {
     old.resolve(ok('old'));
     expect((await before).data).toBe('old');
     expect((await get(1)).data).toBe('answer 1');
+  });
+});
+
+describe('prefetchable', () => {
+  const load = vi.fn<(id: number) => Promise<ApiResponse<string>>>();
+  const get = prefetchable(load);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    load.mockReset();
+    load.mockImplementation((id) => Promise.resolve(ok(`answer ${id}`)));
+    clearSharedRequests();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('answers the next call from a request started earlier, once', async () => {
+    get.prefetch(1);
+    get.prefetch(1);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect((await get(1)).data).toBe('answer 1');
+    expect(load).toHaveBeenCalledTimes(1);
+    // A reload has to see what changed
+    await get(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't use an answer that is old, failed, or from before a change", async () => {
+    get.prefetch(1);
+    await vi.advanceTimersByTimeAsync(11_000);
+    await get(1);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    load.mockResolvedValueOnce(failed('Down'));
+    get.prefetch(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await get(1)).success).toBe(true);
+
+    load.mockResolvedValueOnce(ok('old'));
+    get.prefetch(1);
+    clearSharedRequests();
+    expect((await get(1)).data).toBe('answer 1');
+  });
+
+  it('leaves a request that throws to the page', async () => {
+    load.mockRejectedValueOnce(new Error('Aborted'));
+    get.prefetch(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await get(1)).success).toBe(true);
   });
 });

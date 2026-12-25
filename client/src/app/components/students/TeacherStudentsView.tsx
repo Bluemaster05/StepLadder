@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
 import {
   memberToRosterPerson,
@@ -310,16 +310,16 @@ export function TeacherStudentsView({
                 Add or invite students →
               </button>
             )}
-            <Link href={courseHref} className={styles.railLink}>
+            <AppLink href={courseHref} className={styles.railLink}>
               Back to course →
-            </Link>
-            <Link href={`/courses/${courseId}/grader`} className={styles.railLink}>
+            </AppLink>
+            <AppLink href={`/courses/${courseId}/grader`} className={styles.railLink}>
               Open grader →
-            </Link>
+            </AppLink>
             {isTeacher && (
-              <Link href="/teacher/students" className={styles.railLink}>
+              <AppLink href="/teacher/students" className={styles.railLink}>
                 Students in all courses →
-              </Link>
+              </AppLink>
             )}
           </div>
         </section>

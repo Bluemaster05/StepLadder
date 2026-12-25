@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { ArrowUpRightIcon } from '../header/icons';
 import { LinkedStatCard } from '../dashboard/LinkedStatCard';
 import { startOfDay } from '../dashboard/types';
@@ -73,18 +73,18 @@ export function TaCourseView({
             </p>
           </div>
           <div className={panelStyles.headerActions}>
-            <Link href={rosterHref} className={panelStyles.secondaryButton}>
+            <AppLink href={rosterHref} className={panelStyles.secondaryButton}>
               View roster
-            </Link>
-            <Link href={graderHref} className={panelStyles.primaryButton}>
+            </AppLink>
+            <AppLink href={graderHref} className={panelStyles.primaryButton}>
               Open grader
               <ArrowUpRightIcon size={14} />
-            </Link>
+            </AppLink>
           </div>
         </header>
 
         <section className={panelStyles.stats} aria-label="Summary">
-          <Link href={rosterHref} className={panelStyles.statCard}>
+          <AppLink href={rosterHref} className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>Enrolled students</span>
               <span className={panelStyles.statCardArrow}>
@@ -93,7 +93,7 @@ export function TaCourseView({
             </div>
             <p className={panelStyles.statValue}>{loading ? '…' : (enrolledStudentsCount ?? '—')}</p>
             <p className={panelStyles.statSub}>Roster &amp; grades</p>
-          </Link>
+          </AppLink>
 
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
@@ -143,7 +143,7 @@ export function TaCourseView({
               {assignments.map((assignment, index) => {
                 const due = formatDueCell(assignment.dueDate, todayStart);
                 return (
-                  <Link
+                  <AppLink
                     key={assignment.id}
                     href={href(assignment.id)}
                     className={`${panelStyles.row} ${styles.taRow}`}
@@ -172,7 +172,7 @@ export function TaCourseView({
                     <span className={styles.rowChevron}>
                       <CourseChevronIcon />
                     </span>
-                  </Link>
+                  </AppLink>
                 );
               })}
             </div>

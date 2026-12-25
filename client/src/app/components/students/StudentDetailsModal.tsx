@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import {
   enrollmentHref,
   formatAccountRoles,
@@ -138,16 +138,16 @@ export function StudentDetailsPanel({
                 <p className={styles.courseMeta}>Joined {formatRosterDate(enrollment.joinedAt)}</p>
                 <div className={styles.courseActions}>
                   {isTa ? (
-                    <Link href={enrollmentHref(person.userId, enrollment)} className={styles.button}>
+                    <AppLink href={enrollmentHref(person.userId, enrollment)} className={styles.button}>
                       Course roster →
-                    </Link>
+                    </AppLink>
                   ) : (
-                    <Link
+                    <AppLink
                       href={enrollmentHref(person.userId, enrollment)}
                       className={`${styles.button} ${styles.buttonPrimary}`}
                     >
                       Grade overview →
-                    </Link>
+                    </AppLink>
                   )}
                   {canManage && onToggleTaRole && (
                     <button

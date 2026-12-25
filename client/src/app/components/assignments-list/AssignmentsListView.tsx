@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
 import { Pager, usePagedList } from "@/app/components/pager";
 import { SearchableSelect } from "@/app/components/searchable-select";
@@ -131,9 +131,9 @@ export function AssignmentsListView({
             </div>
             <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>{toGrade ?? dash}</p>
             {courses.length > 0 ? (
-              <Link href="/teacher/grader" className={panelStyles.statLink}>
+              <AppLink href="/teacher/grader" className={panelStyles.statLink}>
                 Open grader
-              </Link>
+              </AppLink>
             ) : (
               <p className={panelStyles.statSub}>Across all courses</p>
             )}
@@ -193,18 +193,18 @@ export function AssignmentsListView({
               const pastDue = today !== null && item.published && isPastDue(item, today);
               return (
                 <div key={item.id} className={`${assignmentStyles.stepCard} ${styles.row}`}>
-                  <Link href={assignmentHref(item)} className={styles.rowMain}>
+                  <AppLink href={assignmentHref(item)} className={styles.rowMain}>
                     <span className={styles.rowTitle}>{item.title}</span>
                     <span className={styles.rowMeta}>
                       {item.courseTitle} ·{" "}
                       <span className={pastDue ? styles.pastDue : undefined}>{dueLabel(item, today)}</span>
                     </span>
-                  </Link>
+                  </AppLink>
                   <div className={styles.rowRight}>
                     {item.toGrade !== null && item.toGrade > 0 && (
-                      <Link href={`${assignmentHref(item)}/grader`} className={styles.gradeLink}>
+                      <AppLink href={`${assignmentHref(item)}/grader`} className={styles.gradeLink}>
                         {item.toGrade} to grade
-                      </Link>
+                      </AppLink>
                     )}
                     <StepStatusPill
                       status={
@@ -232,15 +232,15 @@ export function AssignmentsListView({
           )}
           {courses.map((course) => (
             <div key={course.id} className={styles.courseRow}>
-              <Link href={`/${course.role}/courses/${course.id}`} className={styles.courseTitle}>
+              <AppLink href={`/${course.role}/courses/${course.id}`} className={styles.courseTitle}>
                 {course.title}
-              </Link>
+              </AppLink>
               <p className={styles.courseMeta}>
                 {[course.label, plural(course.assignmentCount, "assignment")].filter(Boolean).join(" · ")}
               </p>
-              <Link href={`/courses/${course.id}/grader`} className={styles.courseGrader}>
+              <AppLink href={`/courses/${course.id}/grader`} className={styles.courseGrader}>
                 {course.toGrade ? `Grade ${course.toGrade} →` : "Open grader →"}
-              </Link>
+              </AppLink>
             </div>
           ))}
         </section>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import { ArrowUpRightIcon } from "../header/icons";
 import { courseIconFor } from "./courseIcons";
 import { DashboardCalendar } from "./DashboardCalendar";
@@ -159,13 +159,13 @@ export function StudentDashboardView({
                   : "No due date"}
               </p>
             </div>
-            <Link
+            <AppLink
               href={assignmentHref(nextAssignment, nextAssignment.id)}
               className={styles.primaryButton}
             >
               {nextAssignment.status === "in-progress" ? "Continue assignment" : "Open assignment"}
               <ArrowUpRightIcon size={14} />
-            </Link>
+            </AppLink>
           </section>
         )}
 
@@ -180,7 +180,7 @@ export function StudentDashboardView({
             <>
               <div className={styles.courses}>
                 {shownCourses.map((course) => (
-                  <Link
+                  <AppLink
                     key={course.id}
                     href={`/${course.role}/courses/${course.id}`}
                     className={styles.courseCard}
@@ -209,7 +209,7 @@ export function StudentDashboardView({
                           .join(" · ")}
                       </span>
                     )}
-                  </Link>
+                  </AppLink>
                 ))}
               </div>
               {toggle && <ShowMore onClick={toggle.onClick}>{toggle.label}</ShowMore>}
@@ -241,7 +241,7 @@ export function StudentDashboardView({
                   const dueToday = due !== null && startOfDay(due) === todayStart;
                   const overdue = isOverdue(assignment);
                   return (
-                    <Link
+                    <AppLink
                       key={assignment.id}
                       href={assignmentHref(assignment, assignment.id)}
                       className={styles.row}
@@ -279,7 +279,7 @@ export function StudentDashboardView({
                           <span className={styles.rowSub}>No due date</span>
                         )}
                       </span>
-                    </Link>
+                    </AppLink>
                   );
                 })}
               </div>
@@ -305,9 +305,9 @@ export function StudentDashboardView({
                 {`${feedback.graderName} · “${feedback.excerpt}” · ${relativeDay(new Date(feedback.date), today)}`}
               </TruncatedText>
             </div>
-            <Link href={assignmentHref(feedback, feedback.assignmentId)} className={styles.textLink}>
+            <AppLink href={assignmentHref(feedback, feedback.assignmentId)} className={styles.textLink}>
               Read →
-            </Link>
+            </AppLink>
           </section>
         )}
       </div>
