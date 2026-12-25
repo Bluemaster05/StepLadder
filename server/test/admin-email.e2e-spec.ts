@@ -8,6 +8,9 @@ import { MailSettingsService } from '../src/mail/mail-settings.service';
 import { Role } from '../src/users/enums/role.enum';
 
 const blank = {
+  provider: 'SMTP',
+  graphTenantId: '',
+  graphClientId: '',
   host: '',
   port: 587,
   secure: false,
@@ -93,6 +96,44 @@ describe('Admin email page (e2e)', () => {
   it('refuses a made-up time zone or a From with no address', async () => {
     await save({ timeZone: 'Mars/Olympus' }, 400);
     await save({ fromAddress: 'StepLadder' }, 400);
+  });
+
+  it('saves Microsoft Graph settings, with the client secret encrypted', async () => {
+    const graph = {
+      provider: 'MICROSOFT_GRAPH',
+      graphTenantId: 'school.edu',
+      graphClientId: 'app-1',
+    };
+    // Needs all three
+    await save(graph, 400);
+    await save({ provider: 'CARRIER_PIGEON' }, 400);
+
+    const res = await save({ ...graph, graphClientSecret: 'graph-hush' });
+    expect(res.body).toMatchObject({
+      ...graph,
+      graphClientSecretSet: true,
+      graphClientSecretUnreadable: false,
+    });
+    expect(JSON.stringify(res.body)).not.toContain('graph-hush');
+    const row = await ctx.orm.em.fork().findOneOrFail(MailSettings, { id: 1 });
+    expect(row.graphClientSecretEncrypted).not.toContain('graph-hush');
+    await expect(app.get(MailSettingsService).resolve()).resolves.toMatchObject(
+      {
+        graph: {
+          tenantId: 'school.edu',
+          clientId: 'app-1',
+          clientSecret: 'graph-hush',
+        },
+      },
+    );
+
+    // Left out keeps it, but it can't be removed while Graph is in use
+    await save(graph);
+    await save({ ...graph, graphClientSecret: '' }, 400);
+    await save({ graphClientSecret: '' });
+    await expect(app.get(MailSettingsService).resolve()).resolves.toMatchObject(
+      { graph: null },
+    );
   });
 
   it('says to save a server before a test send', async () => {

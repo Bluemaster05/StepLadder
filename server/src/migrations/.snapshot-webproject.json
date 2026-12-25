@@ -5681,6 +5681,57 @@
           "enumItems": [],
           "mappedType": "string"
         },
+        "graph_client_id": {
+          "name": "graph_client_id",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "graph_client_secret_encrypted": {
+          "name": "graph_client_secret_encrypted",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "graph_tenant_id": {
+          "name": "graph_tenant_id",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
         "host": {
           "name": "host",
           "type": "varchar(255)",
@@ -5748,6 +5799,26 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "integer"
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'SMTP'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "SMTP",
+            "MICROSOFT_GRAPH"
+          ],
+          "mappedType": "enum"
         },
         "secure": {
           "name": "secure",
@@ -5830,7 +5901,14 @@
           "unique": true
         }
       ],
-      "checks": [],
+      "checks": [
+        {
+          "name": "mail_settings_provider_check",
+          "expression": "\"provider\" in ('SMTP', 'MICROSOFT_GRAPH')",
+          "definition": "check (\"provider\" in ('SMTP', 'MICROSOFT_GRAPH'))",
+          "columnName": "provider"
+        }
+      ],
       "triggers": [],
       "foreignKeys": {},
       "comment": null
@@ -5890,6 +5968,7 @@
           "enumItems": [
             "DUE_REMINDER",
             "GRADE_POSTED",
+            "ASSIGNMENT_GRADED",
             "GRADING_DIGEST",
             "JOB_FAILED"
           ],
@@ -5956,8 +6035,8 @@
       "checks": [
         {
           "name": "notification_preference_type_check",
-          "expression": "\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'GRADING_DIGEST', 'JOB_FAILED')",
-          "definition": "check (\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'GRADING_DIGEST', 'JOB_FAILED'))",
+          "expression": "\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'GRADING_DIGEST', 'JOB_FAILED')",
+          "definition": "check (\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'GRADING_DIGEST', 'JOB_FAILED'))",
           "columnName": "type"
         }
       ],
@@ -6050,6 +6129,7 @@
           "enumItems": [
             "DUE_REMINDER",
             "GRADE_POSTED",
+            "ASSIGNMENT_GRADED",
             "GRADING_DIGEST",
             "JOB_FAILED"
           ],
@@ -6110,8 +6190,8 @@
       "checks": [
         {
           "name": "notification_sent_type_check",
-          "expression": "\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'GRADING_DIGEST', 'JOB_FAILED')",
-          "definition": "check (\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'GRADING_DIGEST', 'JOB_FAILED'))",
+          "expression": "\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'GRADING_DIGEST', 'JOB_FAILED')",
+          "definition": "check (\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'GRADING_DIGEST', 'JOB_FAILED'))",
           "columnName": "type"
         }
       ],
