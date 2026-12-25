@@ -161,6 +161,8 @@ export interface AssignmentFormState {
   setIsClosed: Dispatch<SetStateAction<boolean>>;
   allowLateSubmissions: boolean;
   setAllowLateSubmissions: Dispatch<SetStateAction<boolean>>;
+  /** With the form as it stands, the due date is what closes the assignment */
+  isClosedByDueDate: boolean;
   isSequential: boolean;
   setIsSequential: Dispatch<SetStateAction<boolean>>;
   isLoadingDetails: boolean;

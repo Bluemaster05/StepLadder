@@ -37,6 +37,7 @@ export function useAssignmentForm({
   const [visableToStudents, setVisableToStudents] = useState(false);
   const [isClosed, setIsClosed] = useState(false);
   const [allowLateSubmissions, setAllowLateSubmissions] = useState(false);
+  const [openedAt] = useState(() => Date.now());
   const [isSequential, setIsSequential] = useState(false);
 
   const [isLoadingDetails, setIsLoadingDetails] = useState(isEditMode);
@@ -73,6 +74,13 @@ export function useAssignmentForm({
       cancelled = true;
     };
   }, [assignmentId, reloadKey]);
+
+  const isClosedByDueDate =
+    isEditMode &&
+    !isClosed &&
+    !allowLateSubmissions &&
+    dueDate !== '' &&
+    new Date(dueDate).getTime() < openedAt;
 
   const onRetryLoad = () => {
     setIsLoadingDetails(true);
@@ -161,6 +169,7 @@ export function useAssignmentForm({
     setIsClosed,
     allowLateSubmissions,
     setAllowLateSubmissions,
+    isClosedByDueDate,
     isSequential,
     setIsSequential,
     isLoadingDetails,

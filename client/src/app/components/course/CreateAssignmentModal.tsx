@@ -24,6 +24,7 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
     setIsClosed,
     allowLateSubmissions,
     setAllowLateSubmissions,
+    isClosedByDueDate,
     isSequential,
     setIsSequential,
     isLoadingDetails,
@@ -324,6 +325,11 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
                   />
                   <div className={styles.checkboxContent}>
                     <span className={styles.checkboxTitle}>Allow late submissions</span>
+                    {isClosedByDueDate && (
+                      <span className={styles.checkboxDescription}>
+                        Closed because the due date has passed
+                      </span>
+                    )}
                   </div>
                 </label>
               )}
