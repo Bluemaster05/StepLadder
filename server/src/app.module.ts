@@ -15,6 +15,7 @@ import { AuthModule } from './auth/auth.module';
 import { GradingRunsModule } from './grading-runs/grading-runs.module';
 import { GradeOverridesModule } from './grade-overrides/grade-overrides.module';
 import { StudentOverridesModule } from './student-overrides/student-overrides.module';
+import { GradeExportModule } from './grade-export/grade-export.module';
 import { GraderQueueModule } from './grader-queue/grader-queue.module';
 import { GraderConfigsModule } from './grader-configs/grader-configs.module';
 import { GraderImagesModule } from './grader-images/grader-images.module';
@@ -51,6 +52,7 @@ import { UserFeedbackModule } from './user-feedback/user-feedback.module';
     GradingRunsModule,
     GradeOverridesModule,
     StudentOverridesModule,
+    GradeExportModule,
     GraderQueueModule,
     GraderConfigsModule,
     GraderImagesModule,
