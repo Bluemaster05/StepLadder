@@ -19,6 +19,7 @@ import assignmentStyles from "@/app/components/assignment/AssignmentPage.module.
 import panelStyles from "@/app/components/dashboard/DashboardPanels.module.css";
 import styles from "./Roster.module.css";
 import { LoadError } from "@/app/components/load-error";
+import { TIPS, Tooltip } from "@/app/components/tooltip";
 
 const ROSTER_PAGE_SIZE = 25;
 
@@ -33,6 +34,9 @@ export interface TeacherStudentsViewProps {
   loadError: string | null;
   onRetry: () => void;
   onOpenAddStudents?: () => void;
+  /** Downloads everyone's grades as a CSV file */
+  onExportGrades?: () => void;
+  isExporting?: boolean;
   onToggleTaRole?: (student: StudentMemberItem) => void;
   onRemoveStudent?: (student: StudentMemberItem) => Promise<boolean | void> | void;
   isRemoving?: boolean;
@@ -54,6 +58,8 @@ export function TeacherStudentsView({
   loadError,
   onRetry,
   onOpenAddStudents,
+  onExportGrades,
+  isExporting = false,
   onToggleTaRole,
   onRemoveStudent,
   isRemoving = false,
@@ -184,10 +190,29 @@ export function TeacherStudentsView({
                   .join(" · ")
           }
           actions={
-            isTeacher && onOpenAddStudents ? (
-              <button type="button" className={styles.heroButton} onClick={onOpenAddStudents}>
-                + Add students
-              </button>
+            isTeacher ? (
+              <>
+                {onExportGrades && (
+                  <Tooltip content={TIPS.exportGrades}>
+                    {/* The tooltip can't be on the button: it shows nothing while disabled */}
+                    <span>
+                      <button
+                        type="button"
+                        className={`${assignmentStyles.secondaryButton} ${styles.exportButton}`}
+                        onClick={onExportGrades}
+                        disabled={isExporting || studentCount === 0}
+                      >
+                        {isExporting ? "Exporting…" : "Export grades"}
+                      </button>
+                    </span>
+                  </Tooltip>
+                )}
+                {onOpenAddStudents && (
+                  <button type="button" className={styles.heroButton} onClick={onOpenAddStudents}>
+                    + Add students
+                  </button>
+                )}
+              </>
             ) : undefined
           }
         />
