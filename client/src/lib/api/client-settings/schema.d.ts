@@ -281,6 +281,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/platform-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Course, assignment and enrollment counts across the platform */
+        get: operations["CoursesController_platformTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses/{id}/student-candidates": {
         parameters: {
             query?: never;
@@ -3041,6 +3058,18 @@ export interface components {
         };
         ArchivedCourseCountDto: {
             count: number;
+        };
+        PlatformCourseTotalsDto: {
+            /** @description Courses that are not archived */
+            activeCourses: number;
+            archivedCourses: number;
+            /** @description Assignments students can see */
+            visibleAssignments: number;
+            /** @description Assignments hidden from students */
+            hiddenAssignments: number;
+            /** @description A student in two courses counts as two enrollments */
+            studentEnrollments: number;
+            teachingAssistantEnrollments: number;
         };
         StudentCandidateDto: {
             id: number;
@@ -7487,6 +7516,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArchivedCourseCountDto"];
+                };
+            };
+        };
+    };
+    CoursesController_platformTotals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformCourseTotalsDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can see platform totals. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

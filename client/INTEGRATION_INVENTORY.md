@@ -1190,8 +1190,9 @@ A teacher who is also an admin (seed: Dakota Reyes) never sees it.
 | Jobs | `GET /api/admin/jobs` | Each job's schedule, last run, next run |
 | Grader configs and limits | `GET /api/grader-configs`, `/limits` | |
 
-Not available: `GET /api/courses` returns an empty list for platform admins, so course, assignment
-and enrollment totals across the platform would need a new backend endpoint. Nothing here invents one.
+`GET /api/courses` returns an empty list for platform admins, so course, assignment and enrollment
+totals were left out at first. Added later: `GET /api/courses/platform-totals` (platform admins only)
+counts them across every course, archived ones included, for the second row of stat cards.
 
 ## PA3. Proposed layout
 

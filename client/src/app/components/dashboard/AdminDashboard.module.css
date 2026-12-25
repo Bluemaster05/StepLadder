@@ -4,6 +4,17 @@
   color: var(--color-grading-error);
 }
 
+/* The stat strip from DashboardPanels, for three cards */
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -169,6 +180,7 @@
     grid-area: auto;
   }
 
+  .totals,
   .facts {
     grid-template-columns: minmax(0, 1fr);
   }
