@@ -56,6 +56,7 @@ export function StudentAssignmentView({
   const isClosed = isAssignmentClosed(assignment);
   const { earned, total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
+  const archived = Boolean(assignment?.course?.archivedAt);
   const submittedCount = steps.filter((step) => step.isComplete || step.attemptsMade > 0).length;
   const handleSelectNextStep = (step: StepDisplayItem) => {
     if (!expandedStepIds.has(step.id)) onToggleStep(step);
@@ -68,7 +69,14 @@ export function StudentAssignmentView({
           courseLabel={label}
           courseTitle={title}
           title={assignment?.title ?? 'Assignment'}
+          actions={archived ? <span className={styles.heroBadge}>Archived</span> : undefined}
         />
+
+        {archived && (
+          <p className={styles.archivedNotice} role="status">
+            This course is archived and read-only. Submissions are closed.
+          </p>
+        )}
 
         <AssignmentInstructions
           format={assignment?.instructionsFormat}
@@ -123,7 +131,8 @@ export function StudentAssignmentView({
                     step={step}
                     submission={submission}
                     isClosed={isClosed}
-                    onCompleteStep={onCompleteStep}
+                    readOnly={archived}
+                    onCompleteStep={archived ? undefined : onCompleteStep}
                     isCompleting={completingStepId === step.id}
                     hasNextStep={idx < steps.length - 1}
                     isNextStepOpen={

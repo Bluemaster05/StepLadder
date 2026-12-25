@@ -23,8 +23,10 @@ export interface TeacherCourseViewProps {
   loadError: string | null;
   onRetry: () => void;
   today: Date | null;
-  /** The course is archived: hidden from course lists for everyone in it */
+  /** The course is archived: read-only and hidden from course lists for everyone in it */
   archived: boolean;
+  unarchiving?: boolean;
+  onUnarchive?: () => void;
   onOpenCreate: () => void;
   /** Opens the window for editing the course's details and archiving it */
   onOpenEdit: () => void;
@@ -44,6 +46,8 @@ export function TeacherCourseView({
   onRetry,
   today,
   archived,
+  unarchiving = false,
+  onUnarchive,
   onOpenCreate,
   onOpenEdit,
 }: TeacherCourseViewProps) {
@@ -86,27 +90,42 @@ export function TeacherCourseView({
                 {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
                 <Link
                   href={graderHref}
-                  className={hasGradingQueue ? panelStyles.primaryButton : panelStyles.secondaryButton}
+                  className={!archived && hasGradingQueue ? panelStyles.primaryButton : panelStyles.secondaryButton}
                   aria-label="View steps needing grading"
                 >
                   Open grader
                   <ArrowUpRightIcon size={14} />
                 </Link>
-                <button
-                  type="button"
-                  className={hasGradingQueue ? panelStyles.secondaryButton : panelStyles.primaryButton}
-                  onClick={onOpenCreate}
-                >
-                  Create assignment
-                </button>
-                <button
-                  type="button"
-                  className={panelStyles.secondaryButton}
-                  onClick={onOpenEdit}
-                >
-                  <EditIcon sx={{ fontSize: 18 }} />
-                  Edit course
-                </button>
+                {archived ? (
+                  onUnarchive && (
+                    <button
+                      type="button"
+                      className={panelStyles.primaryButton}
+                      onClick={onUnarchive}
+                      disabled={unarchiving}
+                    >
+                      {unarchiving ? 'Unarchiving…' : 'Unarchive course'}
+                    </button>
+                  )
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className={hasGradingQueue ? panelStyles.secondaryButton : panelStyles.primaryButton}
+                      onClick={onOpenCreate}
+                    >
+                      Create assignment
+                    </button>
+                    <button
+                      type="button"
+                      className={panelStyles.secondaryButton}
+                      onClick={onOpenEdit}
+                    >
+                      <EditIcon sx={{ fontSize: 18 }} />
+                      Edit course
+                    </button>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -114,7 +133,7 @@ export function TeacherCourseView({
 
         {archived && (
           <p className={styles.archivedNotice} role="status">
-            This course is archived and hidden from course lists. Use Edit course to unarchive it.
+            This course is archived and read-only. Unarchive it to make changes.
           </p>
         )}
 
@@ -131,7 +150,7 @@ export function TeacherCourseView({
               </span>
             </div>
             <p className={panelStyles.statValue}>{stats.enrolledStudentsCount ?? '—'}</p>
-            <p className={panelStyles.statSub}>Manage roster</p>
+            <p className={panelStyles.statSub}>{archived ? 'View roster' : 'Manage roster'}</p>
           </Link>
 
           <Link href={rosterHref} className={panelStyles.statCard}>
@@ -177,13 +196,15 @@ export function TeacherCourseView({
           ) : !loading && assignments.length === 0 ? (
             <div className={panelStyles.emptyCard}>
               <p>No assignments yet</p>
-              <button
-                type="button"
-                className={`${panelStyles.secondaryButton} ${styles.emptyAction}`}
-                onClick={onOpenCreate}
-              >
-                Create first assignment
-              </button>
+              {!archived && (
+                <button
+                  type="button"
+                  className={`${panelStyles.secondaryButton} ${styles.emptyAction}`}
+                  onClick={onOpenCreate}
+                >
+                  Create first assignment
+                </button>
+              )}
             </div>
           ) : (
             <div className={panelStyles.table}>

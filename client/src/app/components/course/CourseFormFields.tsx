@@ -9,10 +9,11 @@ export interface CourseFormFieldsProps {
   /** Prefix for the input ids; the title input is `${idPrefix}-title` */
   idPrefix: string;
   fields: CourseFormFieldsState;
+  disabled?: boolean;
 }
 
 /** The title, sequence number, semester and year inputs shared by the create and edit course windows. */
-export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
+export function CourseFormFields({ idPrefix, fields, disabled = false }: CourseFormFieldsProps) {
   const { title, setTitle, sequenceNumber, setSequenceNumber, semester, setSemester, year, setYear } = fields;
   const trimmedLength = title.trim().length;
   const displayLength = title.length;
@@ -34,7 +35,8 @@ export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
               onChange={(e) => setTitle(e.target.value)}
               aria-describedby={`${idPrefix}-title-count`}
               aria-invalid={isOverLimit || undefined}
-              autoFocus
+              autoFocus={!disabled}
+              disabled={disabled}
               required
             />
           </div>
@@ -70,6 +72,7 @@ export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
             placeholder="e.g. 465"
             value={sequenceNumber}
             onChange={(e) => setSequenceNumber(e.target.value)}
+            disabled={disabled}
           />
         </div>
 
@@ -87,6 +90,7 @@ export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
                 className={styles.selectInput}
                 value={semester}
                 onChange={(e) => setSemester(e.target.value)}
+                disabled={disabled}
               >
                 <option value="">None</option>
                 <option value="Fall">Fall</option>
@@ -125,6 +129,7 @@ export function CourseFormFields({ idPrefix, fields }: CourseFormFieldsProps) {
               placeholder="e.g. 2026"
               value={year}
               onChange={(e) => setYear(e.target.value)}
+              disabled={disabled}
             />
           </div>
         </div>

@@ -17,6 +17,7 @@ import { getAssignmentAttachmentsFolder } from '../common/functions/storagePaths
 import { Assignment } from './entities/assignment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { CoursesService } from '../courses/courses.service';
+import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
@@ -93,6 +94,7 @@ export class AssignmentsService {
       createAssignmentDto.course_id,
       user,
     );
+    assertCourseNotArchived(courseDto);
     const course = this.em.getReference(Course, courseDto.id);
     const assignment = this.em.create(Assignment, {
       title: createAssignmentDto.title,
@@ -192,6 +194,7 @@ export class AssignmentsService {
     currentUser: JwtPayload,
   ) {
     const assignment = await this.findOne(id, currentUser);
+    assertCourseNotArchived(assignment.course);
     const {
       step_progression_mode,
       course_id,
@@ -211,6 +214,7 @@ export class AssignmentsService {
         course_id,
         currentUser,
       );
+      assertCourseNotArchived(courseDto);
       assignment.course = this.em.getReference(Course, courseDto.id);
     }
     wrap(assignment).assign({
@@ -254,6 +258,7 @@ export class AssignmentsService {
 
   async remove(id: number, currentUser: JwtPayload) {
     const assignment = await this.findOne(id, currentUser);
+    assertCourseNotArchived(assignment.course);
 
     try {
       this.em.remove(assignment);

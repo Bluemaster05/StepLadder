@@ -10,6 +10,8 @@ import styles from './GraderWorkspace.module.css';
 export interface GradingPanelProps {
   latest: SubmissionResponseDto;
   step: StepResponseDto;
+  /** Archived courses are read-only, so grades and feedback cannot be edited. */
+  readOnly?: boolean;
   isScoredAutomatically: boolean;
   latestAttemptNumber: number;
   viewedAttemptNumber: number;
@@ -44,6 +46,7 @@ function hasChanges(latest: SubmissionResponseDto, draft: GradeDraft, score: str
 export function GradingPanel({
   latest,
   step,
+  readOnly = false,
   isScoredAutomatically,
   latestAttemptNumber,
   viewedAttemptNumber,
@@ -62,7 +65,7 @@ export function GradingPanel({
   const stepPoints = step.points ?? 0;
   const isGraded = isSubmissionGraded(latest);
   const isViewingOlder = viewedAttemptNumber !== latestAttemptNumber;
-  const isReadOnly = isScoredAutomatically && isGraded;
+  const isReadOnly = readOnly || (isScoredAutomatically && isGraded);
 
   const score = draft.grade.trim();
   const scoreError = validateScore(score, stepPoints);
@@ -95,9 +98,25 @@ export function GradingPanel({
         <div>
           <p className={styles.fieldLabel}>Score</p>
           <p className={styles.readOnlyScore}>
-            {latest.grade ?? 0} <span>/ {stepPoints} points</span>
+            {isGraded ? (
+              <>
+                {latest.grade ?? 0} <span>/ {stepPoints} points</span>
+              </>
+            ) : (
+              'Not graded'
+            )}
           </p>
-          <p className={styles.fieldHint}>This step is scored automatically.</p>
+          <p className={styles.fieldHint}>
+            {readOnly
+              ? isGraded && !isScoredAutomatically
+                ? (
+                    <>
+                      Graded by <strong>{graderName}</strong> · Course is archived.
+                    </>
+                  )
+                : 'Course is archived and read-only.'
+              : 'This step is scored automatically.'}
+          </p>
         </div>
       ) : (
         <>

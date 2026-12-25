@@ -40,6 +40,8 @@ export interface StepSubmissionAreaProps {
   submission: StepSubmissionState;
   /** The assignment takes no more work: attempts stay readable, but nothing can be handed in. */
   isClosed?: boolean;
+  /** The course is archived: show past work and grades without submission controls. */
+  readOnly?: boolean;
   onCompleteStep?: (step: StepDisplayItem) => void;
   isCompleting?: boolean;
   hasNextStep?: boolean;
@@ -123,6 +125,7 @@ export function StepSubmissionArea({
   step,
   submission,
   isClosed = false,
+  readOnly = false,
   onCompleteStep,
   isCompleting = false,
   hasNextStep = true,
@@ -183,9 +186,9 @@ export function StepSubmissionArea({
   const isAutograding = isAutogradeActive(latestTimeline?.status);
   const latestFailed = latestTimeline?.status === 'ERROR' && !activeReattempt;
 
-  // A failed attempt reopens the step, unless that was the last attempt
+  // A failed attempt reopens the step, unless that was the last attempt or no more work is taken
   const showEditor =
-    activeStatus === 'IN_PROGRESS' && !isClosed && !(latestFailed && !canReattempt);
+    !readOnly && !isClosed && activeStatus === 'IN_PROGRESS' && !(latestFailed && !canReattempt);
 
   const badgeVariant = latestFailed
     ? 'error'
@@ -221,11 +224,13 @@ export function StepSubmissionArea({
         <span className={styles.detailError}>
           {withFullStop(latestTimeline.errorReason ?? 'Grading failed')}
         </span>{' '}
-        {isClosed
-          ? 'This attempt was not scored. Ask your instructor to re-run grading.'
-          : canReattempt
-            ? 'This attempt was not scored. You can submit again, or ask your instructor to re-run grading.'
-            : 'This attempt was not scored and you have no attempts left. Ask your instructor to re-run grading.'}
+        {readOnly
+          ? 'This attempt was not scored.'
+          : isClosed
+            ? 'This attempt was not scored. Ask your instructor to re-run grading.'
+            : canReattempt
+              ? 'This attempt was not scored. You can submit again, or ask your instructor to re-run grading.'
+              : 'This attempt was not scored and you have no attempts left. Ask your instructor to re-run grading.'}
       </>
     );
   } else if (isAutograding && latestTimeline) {
@@ -257,8 +262,9 @@ export function StepSubmissionArea({
 
   if (isReadOnlyStep(step)) {
     // Once it's complete, the button only leads on to the next step
-    const canAct = Boolean(onCompleteStep) && (step.isComplete ? isNextStepOpen : !isClosed);
-    const showClosed = isClosed && !step.isComplete;
+    const canAct =
+      !readOnly && Boolean(onCompleteStep) && (step.isComplete ? isNextStepOpen : !isClosed);
+    const showClosed = isClosed && !readOnly && !step.isComplete;
     if (!feedback && !canAct && !showClosed) {
       return null;
     }
@@ -337,19 +343,29 @@ export function StepSubmissionArea({
       : `Working on attempt ${attemptsCount + 1}. Your earlier score stays until you submit.`;
   } else if (latestFailed) {
     panelSub = null;
-  } else if (isClosed) {
+  } else if (isClosed && !readOnly) {
     panelSub = attemptsCount > 0 ? null : 'Not submitted';
   } else {
-    panelSub = attemptsCount > 0 ? 'Ready for another attempt' : 'Not submitted yet';
+    panelSub = readOnly
+      ? 'Submissions are closed.'
+      : attemptsCount > 0
+        ? 'Ready for another attempt'
+        : 'Not submitted yet';
   }
 
   const neededScore = scoreToFinish(step);
-  const showMinScoreNote = isGraded && !isClosed && hasNextStep && !canContinue && neededScore !== null;
-  const showReattempt = isGraded && canReattempt;
-  const showContinue = Boolean(onCompleteStep) && canContinue;
+  const showMinScoreNote =
+    !readOnly && !isClosed && isGraded && hasNextStep && !canContinue && neededScore !== null;
+  const showReattempt = !readOnly && isGraded && canReattempt;
+  const showContinue = !readOnly && Boolean(onCompleteStep) && canContinue;
   const showPanel =
-    isClosed || attemptsCount > 0 || activeStatus !== 'IN_PROGRESS' || Boolean(feedback) || showContinue;
-  const showPanelFooter = isGraded || showContinue;
+    readOnly ||
+    isClosed ||
+    attemptsCount > 0 ||
+    activeStatus !== 'IN_PROGRESS' ||
+    Boolean(feedback) ||
+    showContinue;
+  const showPanelFooter = (!readOnly && isGraded) || showContinue;
 
   const submitDisabled =
     isSubmitting ||

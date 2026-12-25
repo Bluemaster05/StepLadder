@@ -11,7 +11,9 @@ import {
 } from './CourseRail';
 import { StudentAssignmentTable, isPastDue } from './StudentAssignmentTable';
 import type { CourseHeaderLabels, StudentAssignmentItem } from './types';
+import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
+import styles from './CoursePage.module.css';
 import { LoadError } from '@/app/components/load-error';
 
 export interface StudentCourseViewProps {
@@ -24,6 +26,7 @@ export interface StudentCourseViewProps {
   loadError: string | null;
   onRetry: () => void;
   today: Date | null;
+  archived?: boolean;
   emptyMessage?: string;
 }
 
@@ -39,6 +42,7 @@ export function StudentCourseView({
   loadError,
   onRetry,
   today,
+  archived = false,
   emptyMessage = 'No assignments yet',
 }: StudentCourseViewProps) {
   const href = (assignmentId: number) => `/student/courses/${courseId}/assignments/${assignmentId}`;
@@ -89,9 +93,20 @@ export function StudentCourseView({
                   : `${completedCount} of ${plural(assignments.length, 'assignment')} complete`}
             </p>
           </div>
+          {!loading && archived && (
+            <div className={panelStyles.headerActions}>
+              <span className={assignmentStyles.heroBadge}>Archived</span>
+            </div>
+          )}
         </header>
 
-        {nextAssignment && (
+        {archived && (
+          <p className={styles.archivedNotice} role="status">
+            This course is archived and read-only. Submissions are closed.
+          </p>
+        )}
+
+        {!archived && nextAssignment && (
           <section className={panelStyles.nextStepCard} aria-label="Up next">
             <div className={panelStyles.nextStepCopy}>
               <div className={panelStyles.nextStepMeta}>
@@ -161,7 +176,7 @@ export function StudentCourseView({
       <aside className={panelStyles.rail}>
         <StudentCourseProgressPanel
           assignments={assignments}
-          next={nextAssignment}
+          next={archived ? null : nextAssignment}
           assignmentHref={href}
         />
         <CourseSchedule today={today} loading={loading} assignments={workable} assignmentHref={href} ladder={ladder} />

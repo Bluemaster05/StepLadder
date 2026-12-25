@@ -31,7 +31,7 @@
 - change sidebar grading runs to "all grading runs" (still "Grading runs")
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.." (still "Complete the instructions and submit your work below")
 - ✅ change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed.. (the server refuses the submission too; teachers can allow late work or close an assignment in its settings)
-- archived courses should be read-only (course page shows an Archived badge, but editing still works)
+- ✅ archived courses should be read-only
 
 - ✅ light mode color fix (shinny)
 - ✅ edit mode for each step
