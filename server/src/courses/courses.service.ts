@@ -14,6 +14,7 @@ import { isEmail } from 'class-validator';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { CourseResponseDto } from './dto/course-response.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
+import { Assignment } from '../assignments/entities/assignment.entity';
 import { Course } from './entities/course.entity';
 import { CreateCourseMemberDto } from './dto/create-course-member.dto';
 import { UsersService } from '../users/users.service';
@@ -31,6 +32,7 @@ import { AccountEmailsService } from '../auth/account-emails.service';
 import { containing } from '../common/functions/containing';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
 import { orderByLastVisit } from './orderByLastVisit';
+import { PlatformCourseTotalsDto } from './dto/platform-course-totals.dto';
 import { StudentCandidatesDto } from './dto/student-candidates.dto';
 import { assertCourseNotArchived } from './archivedCourse';
 
@@ -186,6 +188,35 @@ export class CoursesService {
       user: user.id,
       course: { archivedAt },
     });
+  }
+
+  /** Counts across every course, archived ones included, for the admin dashboard. */
+  async getPlatformTotals(): Promise<PlatformCourseTotalsDto> {
+    const [
+      activeCourses,
+      archivedCourses,
+      visibleAssignments,
+      hiddenAssignments,
+      studentEnrollments,
+      teachingAssistantEnrollments,
+    ] = await Promise.all([
+      this.em.count(Course, { archivedAt: null }),
+      this.em.count(Course, { archivedAt: { $ne: null } }),
+      this.em.count(Assignment, { visableToStudents: true }),
+      this.em.count(Assignment, { visableToStudents: false }),
+      this.em.count(CourseMembership, { role: CourseMembershipRole.STUDENT }),
+      this.em.count(CourseMembership, {
+        role: CourseMembershipRole.TEACHING_ASSISTANT,
+      }),
+    ]);
+    return {
+      activeCourses,
+      archivedCourses,
+      visibleAssignments,
+      hiddenAssignments,
+      studentEnrollments,
+      teachingAssistantEnrollments,
+    };
   }
 
   /**

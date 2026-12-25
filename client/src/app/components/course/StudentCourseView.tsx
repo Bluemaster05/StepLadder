@@ -9,15 +9,16 @@ import {
   formatDueCell,
   toLadderEntries,
 } from './CourseRail';
+import { StudentAssignmentTable, isPastDue } from './StudentAssignmentTable';
 import type { CourseHeaderLabels, StudentAssignmentItem } from './types';
 import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
-import styles from './CoursePage.module.css';
 import { LoadError } from '@/app/components/load-error';
 
 export interface StudentCourseViewProps {
   courseId: number;
   course: CourseHeaderLabels;
+  /** Earliest due first */
   assignments: StudentAssignmentItem[];
   loading?: boolean;
   /** Why the assignments couldn't be loaded */
@@ -49,10 +50,13 @@ export function StudentCourseView({
   const completedCount = assignments.length - remaining.length;
 
   const isOverdue = (assignment: StudentAssignmentItem) =>
-    todayStart !== null &&
-    assignment.dueDate !== null &&
-    assignment.progressPercent < 100 &&
-    startOfDay(new Date(assignment.dueDate)) < todayStart;
+    assignment.progressPercent < 100 && isPastDue(assignment, todayStart);
+
+  // Assignments come in earliest due first; past work shows the most recent first
+  const current = assignments.filter((assignment) => !isPastDue(assignment, todayStart));
+  const past = assignments.filter((assignment) => isPastDue(assignment, todayStart)).reverse();
+  const numbers = new Map(assignments.map((assignment, index) => [assignment.id, index + 1]));
+  const currentHeading = past.length > 0 ? 'Current assignments' : 'Assignments';
 
   // The same pick as the dashboard: work that is still on time comes before overdue work
   const open = remaining.filter((assignment) => !assignment.isUpcoming);
@@ -125,98 +129,46 @@ export function StudentCourseView({
           </section>
         )}
 
-        <section aria-label="Assignments">
+        <section aria-label={currentHeading}>
           <div className={panelStyles.sectionHead}>
-            <h2 className={panelStyles.sectionTitle}>Assignments</h2>
-            {assignments.length > 0 && (
-              <span className={panelStyles.sectionCount}>{assignments.length} total</span>
+            <h2 className={panelStyles.sectionTitle}>{currentHeading}</h2>
+            {current.length > 0 && (
+              <span className={panelStyles.sectionCount}>{current.length} total</span>
             )}
           </div>
 
           {loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
-          ) : !loading && assignments.length === 0 ? (
-            <p className={panelStyles.emptyCard}>{emptyMessage}</p>
+          ) : !loading && current.length === 0 ? (
+            <p className={panelStyles.emptyCard}>
+              {past.length > 0 ? 'No current assignments' : emptyMessage}
+            </p>
           ) : (
-            <div className={panelStyles.table}>
-              <div
-                className={`${panelStyles.row} ${styles.studentRow} ${panelStyles.rowHead} ${styles.studentHead}`}
-              >
-                <span>Assignment</span>
-                <span>Progress</span>
-                <span>Status</span>
-                <span className={panelStyles.dueCell}>Due</span>
-              </div>
-              {assignments.map((assignment, index) => {
-                const due = formatDueCell(assignment.dueDate, todayStart);
-                const isComplete = assignment.progressPercent === 100;
-                const isActive = assignment.isStarted && !isComplete;
-                return (
-                  <Link
-                    key={assignment.id}
-                    href={href(assignment.id)}
-                    className={`${panelStyles.row} ${styles.studentRow}`}
-                  >
-                    <span className={`${styles.assignmentMain} ${styles.studentMain}`}>
-                      <span className={styles.assignmentIndex}>{index + 1}</span>
-                      <span className={styles.assignmentTitle}>{assignment.title}</span>
-                    </span>
-
-                    <span className={`${panelStyles.subProgress} ${styles.studentProgressCol}`}>
-                      <span className={panelStyles.rowSub}>{assignment.progressPercent}%</span>
-                      <span
-                        className={panelStyles.miniTrack}
-                        role="progressbar"
-                        aria-valuenow={assignment.progressPercent}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                      >
-                        <span
-                          className={panelStyles.miniFill}
-                          style={{ width: `${assignment.progressPercent}%` }}
-                        />
-                      </span>
-                    </span>
-
-                    <span className={styles.studentStatusCol}>
-                      {isComplete ? (
-                        <span className={panelStyles.statusInline}>
-                          <i className={`${panelStyles.statusDot} ${panelStyles.statusDotOk}`} aria-hidden="true" />
-                          Complete
-                        </span>
-                      ) : isOverdue(assignment) ? (
-                        <span className={panelStyles.overdueBadge}>Overdue</span>
-                      ) : isActive ? (
-                        <span className={panelStyles.statusInline}>
-                          <i className={`${panelStyles.statusDot} ${panelStyles.statusDotActive}`} aria-hidden="true" />
-                          {assignment.statusLabel}
-                        </span>
-                      ) : (
-                        <span className={`${panelStyles.statusInline} ${panelStyles.statusInlineMuted}`}>
-                          <i className={panelStyles.statusDot} aria-hidden="true" />
-                          {assignment.statusLabel}
-                        </span>
-                      )}
-                    </span>
-
-                    <span className={`${panelStyles.dueCell} ${styles.studentDueCol}`}>
-                      {due ? (
-                        <>
-                          <span className={due.isToday ? panelStyles.dueToday : panelStyles.dueDate}>
-                            {due.dateLabel}
-                          </span>
-                          <span className={panelStyles.rowSub}>{due.timeLabel}</span>
-                        </>
-                      ) : (
-                        <span className={panelStyles.rowSub}>No due date</span>
-                      )}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
+            <StudentAssignmentTable
+              assignments={current}
+              numbers={numbers}
+              todayStart={todayStart}
+              assignmentHref={href}
+              pagerLabel="Current assignment pages"
+            />
           )}
         </section>
+
+        {!loadError && past.length > 0 && (
+          <section aria-label="Past assignments">
+            <div className={panelStyles.sectionHead}>
+              <h2 className={panelStyles.sectionTitle}>Past assignments</h2>
+              <span className={panelStyles.sectionCount}>{past.length} total</span>
+            </div>
+            <StudentAssignmentTable
+              assignments={past}
+              numbers={numbers}
+              todayStart={todayStart}
+              assignmentHref={href}
+              pagerLabel="Past assignment pages"
+            />
+          </section>
+        )}
       </div>
 
       <aside className={panelStyles.rail}>
