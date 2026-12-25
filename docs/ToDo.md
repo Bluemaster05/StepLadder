@@ -15,10 +15,10 @@
 - ✅ check the behavior of ui of a MULTI (like 20) step assignments for a grader page => add pagignation to view attempts rather than scrolling through attempts (grader, student view and the per-step grading overview all page through attempts)
 - ✅ student roster page & grader/progress overview page redesign
 - 🔄 fix student/ta/teacher dashboard for mobile (12/14: dashboards have breakpoints and the app shell gets a hamburger menu under 768px)
--- > hamburger menu for landing page for (log in, theme change, etc) (still none; the landing header just spaces out on small screens)
+--> ✅ hamburger menu for landing page for (log in, theme change, etc)
 --> ✅ next step component cut off (the Up next card wraps now)
 - if something is marked complete, i want that button to change so that you don't continously click the "mark complete" button wo any UI change (still says "Mark complete and continue" after it's complete)
-- the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho (All Students page has a course filter and Manage roster links, no invite yet)
+- ✅ the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho
 - ✅ adding a minimal animation of stepladder logo on start dashboard page (56f309b)
 - ✅ student view: view attempt components make different
 - add animation for opening next step
@@ -26,7 +26,7 @@
 - ✅ viewing attempts in grading overview - should be most recent at the top (done: newest first everywhere)
 - ✅ the student info popup inside view students page should open top left instead of bottom bc the last students get cut off by screen (roster opens a dialog and All Students expands rows inline, so nothing gets cut off)
 - 🔄 overdue flag/due in __ days card for users (student dashboard has an Overdue badge; no "due in N days" yet)
-- 🔄 separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable (closed and past-due assignments show a Closed badge and take no more work; teacher Assignments page has Upcoming / Past due filters; student course page has no split)
+- ✅ separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable (teacher Assignments page has Upcoming / Past due filters; student course page has Current / Past sections; closed assignments show a Closed badge and take no more work)
 - ✅ when you click to create new step, i want to exit editing mode if it's on (steps are edited in one modal now, so there's no edit mode to leave)
 - change sidebar grading runs to "all grading runs" (still "Grading runs")
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.." (still "Complete the instructions and submit your work below")
@@ -98,7 +98,7 @@
 - Logout✅
 - Register ✅
 - Forgot Password ✅ (emailed reset link, docs/Email.md)
-- Change Password ❌ (admins can change anyone's from the Users page, PR #13; users can't change their own yet)
+- Change Password ✅ (Settings page, with the current password; admins can change anyone's from the Users page, PR #13)
 - Change Name ✅ (Edit profile in the user menu)
 - Change Email ✅ (Settings page; the new address confirms by email)
 - Refresh Token Login for repeated Signin ✅ - LG
