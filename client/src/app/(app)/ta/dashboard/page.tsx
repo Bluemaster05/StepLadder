@@ -1,14 +1,6 @@
-"use client";
+import { redirect } from 'next/navigation';
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-
+/** TAs are student accounts, and share the student dashboard. */
 export default function TaDashboardRedirectPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace("/student/dashboard");
-  }, [router]);
-
-  return null;
+  redirect('/student/dashboard');
 }

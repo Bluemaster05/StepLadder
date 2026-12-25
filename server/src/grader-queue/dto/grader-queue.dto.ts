@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { GradingTypeEnum } from '../../grading-type/enums/gradingType.enum';
 import { StepResponseDto } from '../../steps/dto/step-response.dto';
 import { SubmissionResponseDto } from '../../submissions/dto/submission-response.dto';
@@ -82,24 +82,6 @@ export class GraderQueueTotalsDto {
   @ApiProperty() graded!: number;
 }
 
-export class GraderQueueResponseDto {
-  @ApiProperty({ type: [GraderQueueItemDto] })
-  items!: GraderQueueItemDto[];
-
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: 'Pass as cursor for the next page; null on the last page',
-  })
-  nextCursor!: string | null;
-
-  @ApiProperty({
-    type: GraderQueueTotalsDto,
-    description: 'Rows matching every filter but the state, for the tabs',
-  })
-  totals!: GraderQueueTotalsDto;
-}
-
 export class GraderQueueStudentStepDto {
   @ApiProperty() stepId!: number;
   @ApiProperty() stepOrder!: number;
@@ -163,4 +145,29 @@ export class GraderQueueCountsDto {
 
   @ApiProperty({ description: 'Sum over the steps' })
   needsGrading!: number;
+}
+
+export class GraderQueueResponseDto {
+  @ApiProperty({ type: [GraderQueueItemDto] })
+  items!: GraderQueueItemDto[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Pass as cursor for the next page; null on the last page',
+  })
+  nextCursor!: string | null;
+
+  @ApiProperty({
+    type: GraderQueueTotalsDto,
+    description: 'Rows matching every filter but the state, for the tabs',
+  })
+  totals!: GraderQueueTotalsDto;
+
+  @ApiPropertyOptional({
+    type: GraderQueueDetailDto,
+    nullable: true,
+    description: 'The first row opened, when asked for with openFirst',
+  })
+  first?: GraderQueueDetailDto | null;
 }

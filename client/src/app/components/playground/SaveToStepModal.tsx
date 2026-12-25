@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import modalStyles from '@/app/components/assignment/ConfirmPublishModal.module.css';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { SearchableSelect } from '@/app/components/searchable-select';
@@ -447,9 +447,9 @@ function SavedBody({
         <button type="button" className={modalStyles.cancelButton} onClick={onClose}>
           Close
         </button>
-        <Link href={assignmentHref(saved.courseId, saved.assignmentId)} className={modalStyles.publishButton}>
+        <AppLink href={assignmentHref(saved.courseId, saved.assignmentId)} className={modalStyles.publishButton}>
           Open the assignment
-        </Link>
+        </AppLink>
       </div>
     </>
   );

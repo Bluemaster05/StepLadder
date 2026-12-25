@@ -1,31 +1,11 @@
-"use client";
+import { redirect } from 'next/navigation';
+import { findCoursesPath } from '@/lib/redirectPaths';
+import { serverLookup } from '@/lib/server/serverLookup';
+import { CoursesRedirect } from '../../RedirectContainers';
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { getCourses } from "@/lib/api/courses.api";
-
-export default function StudentCoursesRedirectPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    async function redirectFirstStudentCourse() {
-      try {
-        const res = await getCourses();
-        if (res.success && res.data && res.data.length > 0) {
-          const studentCourse = res.data.find(
-            (c) => (c.role ?? "STUDENT").toUpperCase() === "STUDENT"
-          );
-          if (studentCourse) {
-            router.replace(`/student/courses/${studentCourse.id}`);
-            return;
-          }
-        }
-      } catch {}
-      router.replace("/student/dashboard");
-    }
-
-    redirectFirstStudentCourse();
-  }, [router]);
-
-  return null;
+/** /student/courses: the course opened last, of those they take. */
+export default async function StudentCoursesRedirectPage() {
+  const path = await findCoursesPath(serverLookup, 'student');
+  if (path) redirect(path);
+  return <CoursesRedirect section="student" />;
 }

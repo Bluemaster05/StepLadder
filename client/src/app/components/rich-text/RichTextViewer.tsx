@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useMemo, useEffect } from 'react';
-import {
-  useEditor,
-  EditorContent,
-  type JSONContent,
-} from '@tiptap/react';
-import { richTextExtensions } from './extensions';
+import { useMemo } from 'react';
+import dynamic from 'next/dynamic';
+import type { JSONContent } from '@tiptap/react';
+import { loadRichTextContent } from './loaders';
 import styles from './rich-text.module.css';
+
+const RichTextContent = dynamic(loadRichTextContent, { ssr: false });
 
 export interface RichTextViewerProps {
   content?: JSONContent | string | null;
@@ -51,20 +50,6 @@ export function RichTextViewer({
     [content]
   );
 
-  const editor = useEditor({
-    extensions: richTextExtensions({ openLinks: true }),
-    content: parsedContent ?? undefined,
-    editable: false,
-    immediatelyRender: false,
-  });
-
-  // Sync content if it changes dynamically
-  useEffect(() => {
-    if (editor && parsedContent) {
-      editor.commands.setContent(parsedContent);
-    }
-  }, [editor, parsedContent]);
-
   if (!parsedContent) {
     return (
       <div className={`${styles.viewerContainer} ${className}`}>
@@ -86,7 +71,7 @@ export function RichTextViewer({
       }
     >
       <div className={styles.editorProse}>
-        <EditorContent editor={editor} />
+        <RichTextContent content={parsedContent} />
       </div>
     </div>
   );

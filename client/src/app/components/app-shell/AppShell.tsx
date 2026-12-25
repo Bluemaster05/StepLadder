@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import Wordmark from "@/app/components/header/Wordmark";
 import { LogOutIcon, MenuIcon, ProfileIcon, SettingsIcon } from "@/app/components/header/icons";
@@ -220,7 +220,7 @@ export function AppShell({
     key,
     active,
     node: (
-      <Link
+      <AppLink
         href={href}
         onClick={closeMobile}
         className={`${styles.navItem} ${active ? styles.navItemActive : ""}`}
@@ -228,7 +228,7 @@ export function AppShell({
       >
         <NavGlyph>{icon}</NavGlyph>
         {label}
-      </Link>
+      </AppLink>
     ),
   });
 
@@ -283,7 +283,7 @@ export function AppShell({
       key: `course-${course.id}`,
       active: isActive,
       node: (
-        <Link
+        <AppLink
           href={`/${courseRole}/courses/${course.id}`}
           onClick={closeMobile}
           title={course.title}
@@ -291,7 +291,7 @@ export function AppShell({
           aria-current={isActive ? "page" : undefined}
         >
           <span className={styles.courseSubItemLabel}>{course.title}</span>
-        </Link>
+        </AppLink>
       ),
     };
   });
@@ -329,14 +329,14 @@ export function AppShell({
       key: "archived-courses",
       active: isArchivedCourses,
       node: (
-        <Link
+        <AppLink
           href="/courses/archived"
           onClick={closeMobile}
           className={`${styles.courseSubItem} ${styles.archivedCoursesLink} ${isArchivedCourses ? styles.courseSubItemActive : ""}`}
           aria-current={isArchivedCourses ? "page" : undefined}
         >
           <span className={styles.courseSubItemLabel}>Archived courses</span>
-        </Link>
+        </AppLink>
       ),
     });
   }
@@ -496,9 +496,9 @@ export function AppShell({
             <MenuIcon />
           </button>
 
-          <Link href={dashboardHref} className={styles.logo}>
+          <AppLink href={dashboardHref} className={styles.logo}>
             <Wordmark />
-          </Link>
+          </AppLink>
 
           <nav aria-label="breadcrumb" className={styles.breadcrumb}>
             {isDashboard ? (
@@ -512,19 +512,19 @@ export function AppShell({
                 <span className={styles.breadcrumbLink}>My courses</span>
                 <span className={styles.breadcrumbSeparator}>/</span>
                 {effectiveCourseId ? (
-                  <Link
+                  <AppLink
                     href={`/${roleFromPath}/courses/${effectiveCourseId}`}
                     className={styles.breadcrumbLink}
                   >
                     {currentCourse?.title ?? currentAssignmentInfo?.courseTitle ?? "Course"}
-                  </Link>
+                  </AppLink>
                 ) : (
                   <span className={styles.breadcrumbLink}>Course</span>
                 )}
                 <span className={styles.breadcrumbSeparator}>/</span>
                 {pathname.includes("/grader") ? (
                   <>
-                    <Link
+                    <AppLink
                       href={
                         effectiveCourseId
                           ? `/${roleFromPath}/courses/${effectiveCourseId}/assignments/${activeAssignmentId}`
@@ -533,13 +533,13 @@ export function AppShell({
                       className={styles.breadcrumbLink}
                     >
                       {currentAssignmentInfo?.title ?? "Assignment"}
-                    </Link>
+                    </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>Grader</span>
                   </>
                 ) : pathname.includes("/progress-overview") || pathname.includes("/grade-overview") ? (
                   <>
-                    <Link
+                    <AppLink
                       href={
                         effectiveCourseId
                           ? `/${roleFromPath}/courses/${effectiveCourseId}/assignments/${activeAssignmentId}`
@@ -548,13 +548,13 @@ export function AppShell({
                       className={styles.breadcrumbLink}
                     >
                       {currentAssignmentInfo?.title ?? "Assignment"}
-                    </Link>
+                    </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>Progress overview</span>
                   </>
                 ) : pathname.includes("/grading") ? (
                   <>
-                    <Link
+                    <AppLink
                       href={
                         effectiveCourseId
                           ? `/${roleFromPath}/courses/${effectiveCourseId}/assignments/${activeAssignmentId}`
@@ -563,7 +563,7 @@ export function AppShell({
                       className={styles.breadcrumbLink}
                     >
                       {currentAssignmentInfo?.title ?? "Assignment"}
-                    </Link>
+                    </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>
                       {isGradingRuns ? "Grading runs" : "Grading"}
@@ -582,42 +582,42 @@ export function AppShell({
                 {pathname.includes("/students") ? (
                   pathname.includes("/grades") ? (
                     <>
-                      <Link
+                      <AppLink
                         href={`/${roleFromPath}/courses/${activeCourseId}`}
                         className={styles.breadcrumbLink}
                       >
                         {currentCourse?.title ?? "Course"}
-                      </Link>
+                      </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
-                      <Link
+                      <AppLink
                         href={`/${roleFromPath}/courses/${activeCourseId}/students`}
                         className={styles.breadcrumbLink}
                       >
                         Students
-                      </Link>
+                      </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Grade overview</span>
                     </>
                   ) : (
                     <>
-                      <Link
+                      <AppLink
                         href={`/${roleFromPath}/courses/${activeCourseId}`}
                         className={styles.breadcrumbLink}
                       >
                         {currentCourse?.title ?? "Course"}
-                      </Link>
+                      </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Students</span>
                     </>
                   )
                 ) : pathname.includes("/grader") ? (
                   <>
-                    <Link
+                    <AppLink
                       href={`/${currentCourse?.role ?? roleFromPath}/courses/${activeCourseId}`}
                       className={styles.breadcrumbLink}
                     >
                       {currentCourse?.title ?? "Course"}
-                    </Link>
+                    </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>Grader</span>
                   </>
@@ -629,9 +629,9 @@ export function AppShell({
               </>
             ) : (
               <>
-                <Link href={dashboardHref} className={styles.breadcrumbLink}>
+                <AppLink href={dashboardHref} className={styles.breadcrumbLink}>
                   Overview
-                </Link>
+                </AppLink>
                 <span className={styles.breadcrumbSeparator}>/</span>
                 {isAssignmentsList ? (
                   <span className={styles.breadcrumbCurrent}>Assignments</span>
@@ -654,9 +654,9 @@ export function AppShell({
                 ) : isLogs && logsHref ? (
                   requestLogIdMatch ? (
                     <>
-                      <Link href={logsHref} className={styles.breadcrumbLink}>
+                      <AppLink href={logsHref} className={styles.breadcrumbLink}>
                         Logs
-                      </Link>
+                      </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Request #{requestLogIdMatch[1]}</span>
                     </>
@@ -672,9 +672,9 @@ export function AppShell({
                     <span className={styles.breadcrumbCurrent}>Jobs</span>
                   ) : (
                     <>
-                      <Link href={jobsHref} className={styles.breadcrumbLink}>
+                      <AppLink href={jobsHref} className={styles.breadcrumbLink}>
                         Jobs
-                      </Link>
+                      </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Job</span>
                     </>
@@ -684,9 +684,9 @@ export function AppShell({
                     <span className={styles.breadcrumbCurrent}>Storage</span>
                   ) : (
                     <>
-                      <Link href={storageHref} className={styles.breadcrumbLink}>
+                      <AppLink href={storageHref} className={styles.breadcrumbLink}>
                         Storage
-                      </Link>
+                      </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>
                         {pathname === "/teacher/storage/mine" ? "Mine" : "Person"}
@@ -698,9 +698,9 @@ export function AppShell({
                     <span className={styles.breadcrumbCurrent}>Playground</span>
                   ) : (
                     <>
-                      <Link href={playgroundHref} className={styles.breadcrumbLink}>
+                      <AppLink href={playgroundHref} className={styles.breadcrumbLink}>
                         Playground
-                      </Link>
+                      </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>
                         {pathname === "/teacher/playground/agents"
@@ -716,9 +716,9 @@ export function AppShell({
                     <span className={styles.breadcrumbCurrent}>Grader configs</span>
                   ) : (
                     <>
-                      <Link href={graderConfigsHref} className={styles.breadcrumbLink}>
+                      <AppLink href={graderConfigsHref} className={styles.breadcrumbLink}>
                         Grader configs
-                      </Link>
+                      </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>
                         {pathname.endsWith("/new") ? "New config" : "Config"}
@@ -728,9 +728,9 @@ export function AppShell({
                 ) : isGradingRuns && gradingRunsHref ? (
                   runIdMatch || submissionIdMatch ? (
                     <>
-                      <Link href={gradingRunsHref} className={styles.breadcrumbLink}>
+                      <AppLink href={gradingRunsHref} className={styles.breadcrumbLink}>
                         Grading runs
-                      </Link>
+                      </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>
                         {runIdMatch ? `Run #${runIdMatch[1]}` : `Submission #${submissionIdMatch?.[1]}`}
@@ -749,7 +749,7 @@ export function AppShell({
           </nav>
 
           {isStaffAssignmentPage && (
-            <Link href={`${pathname}/grading-runs`} className={styles.headerAction}>
+            <AppLink href={`${pathname}/grading-runs`} className={styles.headerAction}>
               <svg
                 width="16"
                 height="16"
@@ -766,7 +766,7 @@ export function AppShell({
                 <polyline points="12 7 12 12 15 14" />
               </svg>
               Grading runs
-            </Link>
+            </AppLink>
           )}
 
           {showWorkspaceMeta && (
@@ -791,9 +791,9 @@ export function AppShell({
         className={`${styles.sidebar} ${mobileOpen ? styles.sidebarOpen : ""}`}
       >
         <div className={styles.sidebarBrand}>
-          <Link href={dashboardHref}>
+          <AppLink href={dashboardHref}>
             <Wordmark />
-          </Link>
+          </AppLink>
         </div>
         <nav className={styles.navSection} aria-label="Sidebar Navigation">
           {sections
@@ -868,7 +868,7 @@ export function AppShell({
                   <ProfileIcon size={16} />
                   Change name
                 </button>
-                <Link
+                <AppLink
                   href="/settings"
                   className={styles.userMenuItem}
                   onClick={() => {
@@ -878,7 +878,7 @@ export function AppShell({
                 >
                   <SettingsIcon size={16} />
                   Settings
-                </Link>
+                </AppLink>
                 <button type="button" className={styles.userMenuItem} onClick={onLogout}>
                   <LogOutIcon size={16} />
                   Log out

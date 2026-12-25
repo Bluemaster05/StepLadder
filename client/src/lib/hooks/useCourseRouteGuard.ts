@@ -5,21 +5,10 @@ import { useParams, usePathname, useRouter } from 'next/navigation';
 import { getAssignmentById } from '@/lib/api/assignments.api';
 import { getCourseById } from '@/lib/api/courses.api';
 import { isRefused } from '@/lib/api/errorMessage';
-
-export type CourseSection = 'teacher' | 'ta' | 'student';
+import type { AccessStatus } from '@/app/components/guarded-content';
+import { courseSection, routeId, type CourseSection } from '@/lib/coursePaths';
 
 const NOT_FOUND = '/not-found';
-
-const SECTION_BY_ROLE: Record<string, CourseSection> = {
-  TEACHER: 'teacher',
-  TEACHING_ASSISTANT: 'ta',
-  STUDENT: 'student',
-};
-
-/** The id in a route segment, or null when it isn't one (e.g. /courses/abc). */
-export function routeId(segment: string | string[] | undefined): number | null {
-  return typeof segment === 'string' && /^[1-9]\d{0,8}$/.test(segment) ? Number(segment) : null;
-}
 
 /**
  * Where to send someone who opened a course page in `section`, or null to show it. Someone
@@ -34,7 +23,7 @@ async function courseRedirect(
   const res = await getCourseById(courseId);
   // An outage isn't a missing course: the page shows what it can
   if (!res.success) return isRefused(res.error.code) ? NOT_FOUND : null;
-  const own = SECTION_BY_ROLE[(res.data?.role ?? '').toUpperCase()];
+  const own = courseSection(res.data);
   if (!own || own === section) return null;
   const assignment = /\/assignments\/\d+/.exec(pathname)?.[0] ?? '';
   return `/${own}/courses/${courseId}${assignment}`;
@@ -54,10 +43,13 @@ async function assignmentRedirect(
   return pathname.replace(/\/courses\/\d+/, `/courses/${actualCourseId}`);
 }
 
-/** True once `check` finds nowhere to redirect to. `key` names what was checked. */
-function useRouteCheck(key: string, check: () => Promise<string | null>): boolean {
+/**
+ * Allowed once `check` finds nowhere to redirect to. `key` names what was checked, and
+ * `isPossible` is false when the URL alone rules it out.
+ */
+function useRouteCheck(key: string, isPossible: boolean, check: () => Promise<string | null>): AccessStatus {
   const router = useRouter();
-  const [allowedKey, setAllowedKey] = useState<string | null>(null);
+  const [checked, setChecked] = useState<{ key: string; status: AccessStatus } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,8 +57,8 @@ function useRouteCheck(key: string, check: () => Promise<string | null>): boolea
       .catch(() => null)
       .then((redirect) => {
         if (cancelled) return;
+        setChecked({ key, status: redirect ? 'denied' : 'allowed' });
         if (redirect) router.replace(redirect);
-        else setAllowedKey(key);
       });
     return () => {
       cancelled = true;
@@ -75,31 +67,34 @@ function useRouteCheck(key: string, check: () => Promise<string | null>): boolea
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, router]);
 
-  return allowedKey === key;
+  if (!isPossible) return 'denied';
+  return checked?.key === key ? checked.status : 'checking';
 }
 
 /**
- * For the pages under /teacher, /ta and /student courses/[courseId]: true once the user is
+ * For the pages under /teacher, /ta and /student courses/[courseId]: allowed once the user is
  * known to have that role in the course. Others are sent to the not-found page, or to their
  * own version of the page. The API checks every call too; this keeps people from getting an
  * empty page with controls that can't work.
  */
-export function useCourseRouteGuard(section: CourseSection): boolean {
+export function useCourseRouteGuard(section: CourseSection): AccessStatus {
   const params = useParams();
   const pathname = usePathname();
   const courseId = routeId(params?.courseId);
-  return useRouteCheck(`${section}:${String(params?.courseId)}`, () =>
+  return useRouteCheck(`${section}:${String(params?.courseId)}`, courseId !== null, () =>
     courseRedirect(section, courseId, pathname)
   );
 }
 
 /** Like useCourseRouteGuard, for an assignment: it must exist and be in the course in the URL. */
-export function useAssignmentRouteGuard(): boolean {
+export function useAssignmentRouteGuard(): AccessStatus {
   const params = useParams();
   const pathname = usePathname();
   const courseId = routeId(params?.courseId);
   const assignmentId = routeId(params?.assignmentId);
-  return useRouteCheck(`${String(params?.courseId)}:${String(params?.assignmentId)}`, () =>
-    assignmentRedirect(courseId, assignmentId, pathname)
+  return useRouteCheck(
+    `${String(params?.courseId)}:${String(params?.assignmentId)}`,
+    courseId !== null && assignmentId !== null,
+    () => assignmentRedirect(courseId, assignmentId, pathname)
   );
 }

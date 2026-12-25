@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import { InfoTip } from "@/app/components/tooltip";
 import { ArrowUpRightIcon } from "../header/icons";
 import styles from "./DashboardPanels.module.css";
@@ -22,9 +22,9 @@ export function LinkedStatCard({ href, label, info, value, sub }: LinkedStatCard
     <div className={`${styles.statCard} ${styles.statCardLinked}`}>
       <div className={styles.statTop}>
         <span className={styles.statLabel}>
-          <Link href={href} className={styles.statCardLink}>
+          <AppLink href={href} className={styles.statCardLink}>
             {label}
-          </Link>
+          </AppLink>
           <InfoTip label={label}>{info}</InfoTip>
         </span>
         <span className={styles.statCardArrow}>

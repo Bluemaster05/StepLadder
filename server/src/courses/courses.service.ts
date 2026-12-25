@@ -32,6 +32,7 @@ import { AccountEmailsService } from '../auth/account-emails.service';
 import { containing } from '../common/functions/containing';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
 import { orderByLastVisit } from './orderByLastVisit';
+import { CourseMemberCountsDto } from './dto/course-member-counts.dto';
 import { PlatformCourseTotalsDto } from './dto/platform-course-totals.dto';
 import { StudentCandidatesDto } from './dto/student-candidates.dto';
 import { assertCourseNotArchived } from './archivedCourse';
@@ -292,6 +293,44 @@ export class CoursesService {
       throw new NotFoundException(`Course with id ${id} not found`);
     }
     return course.memberships.getItems();
+  }
+
+  /** How many students and TAs each course has. A course with neither is left out. */
+  async memberCounts(
+    courseIds: number[],
+  ): Promise<Map<number, CourseMemberCountsDto>> {
+    if (courseIds.length === 0) return new Map();
+    const rows = await this.em.execute<
+      (CourseMemberCountsDto & { course_id: number })[]
+    >(
+      `select "course_id",
+        count(*) filter (where "role" = '${CourseMembershipRole.STUDENT}')::int as "students",
+        count(*) filter (where "role" = '${CourseMembershipRole.TEACHING_ASSISTANT}')::int as "teachingAssistants"
+      from "course_membership" where "course_id" in (${courseIds.map(() => '?').join(', ')})
+      group by "course_id"`,
+      courseIds,
+    );
+    return new Map(
+      rows.map(({ course_id, students, teachingAssistants }) => [
+        course_id,
+        { students, teachingAssistants },
+      ]),
+    );
+  }
+
+  /** One course's counts, for its teacher and TAs. */
+  async countMembers(
+    id: number,
+    user: JwtPayload,
+  ): Promise<CourseMemberCountsDto> {
+    const { role } = await this.findCourseEntity(id, user);
+    if (role !== CourseRole.TEACHER && role !== CourseRole.TEACHING_ASSISTANT) {
+      throw new ForbiddenException(
+        'You do not have permission to view members of this course',
+      );
+    }
+    const counts = await this.memberCounts([id]);
+    return counts.get(id) ?? { students: 0, teachingAssistants: 0 };
   }
 
   async findOneMember(membershipId: number, user: JwtPayload) {

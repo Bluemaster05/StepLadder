@@ -2,6 +2,7 @@ import { apiUrl, client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure as failure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type GradingRunListItemDto = components['schemas']['GradingRunListItemDto'];
 type GradingRunListResponseDto = components['schemas']['GradingRunListResponseDto'];
@@ -70,13 +71,11 @@ export async function getGradingRunsSummary(
 }
 
 /** How grading stands per assignment or step, most recently graded first. */
-export async function listGradingRunGroups(
-  query: GradingRunGroupsQuery
-): Promise<ApiResponse<GradingRunGroupDto[]>> {
+export const listGradingRunGroups = prefetchable(async (query: GradingRunGroupsQuery): Promise<ApiResponse<GradingRunGroupDto[]>> => {
   const { data, error } = await client.GET('/api/grading-runs/groups', { params: { query } });
   if (error || !data) return failure(error, 'Could not load grading runs');
   return { success: true, data, error: null };
-}
+});
 
 export async function getGradingHealth(
   query: GradingRunsScopeQuery

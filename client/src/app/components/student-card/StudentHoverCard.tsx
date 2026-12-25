@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { HoverCard } from '@/app/components/tooltip';
 import type { StudentCards } from './types';
 import styles from './StudentHoverCard.module.css';
@@ -46,9 +46,9 @@ export function StudentHoverCard({ courseId, studentId, name, email, courseTitle
           </>
         )}
       </dl>
-      <Link href={cards.gradesHref(courseId, studentId)} className={styles.link}>
+      <AppLink href={cards.gradesHref(courseId, studentId)} className={styles.link}>
         Grade overview →
-      </Link>
+      </AppLink>
     </HoverCard>
   );
 }

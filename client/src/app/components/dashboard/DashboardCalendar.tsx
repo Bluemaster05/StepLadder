@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import { HoverCard } from "@/app/components/tooltip";
 import { formatTime, sortByDueDate, type CalendarDeadline } from "./types";
 import styles from "./DashboardPanels.module.css";
@@ -128,9 +128,9 @@ export function DashboardCalendar({ today, deadlines, legend }: DashboardCalenda
               <ul className={styles.dueCardList}>
                 {due.map((deadline) => (
                   <li key={deadline.id}>
-                    <Link href={deadline.href} className={styles.dueCardLink}>
+                    <AppLink href={deadline.href} className={styles.dueCardLink}>
                       {deadline.title}
-                    </Link>
+                    </AppLink>
                     <span className={styles.rowSub}>
                       {[deadline.courseTitle, formatTime(new Date(deadline.dueDate))].filter(Boolean).join(" · ")}
                     </span>

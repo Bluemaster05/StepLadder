@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import { Pager, usePagedList } from '@/app/components/pager';
 import { AssignmentHeader } from '../assignment/AssignmentHeader';
@@ -68,15 +68,15 @@ export function ArchivedCoursesView({ courses, loading, error, onRetry, busyCour
             pageItems.map((course) => (
               <div key={course.id} className={`${assignmentStyles.stepCard} ${styles.row}`}>
                 <div className={styles.heading}>
-                  <Link href={course.href} className={styles.title}>
+                  <AppLink href={course.href} className={styles.title}>
                     {course.title}
-                  </Link>
+                  </AppLink>
                   <p className={styles.meta}>{[course.details, course.archivedText].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div className={styles.actions}>
-                  <Link href={course.href} className={styles.button}>
+                  <AppLink href={course.href} className={styles.button}>
                     Open
-                  </Link>
+                  </AppLink>
                   {course.canUnarchive && (
                     <button
                       type="button"

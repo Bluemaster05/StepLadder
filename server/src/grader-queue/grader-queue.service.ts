@@ -296,6 +296,10 @@ export class GraderQueueService {
 
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
+    const first =
+      query.openFirst && page.length > 0
+        ? await this.detail(user, page[0].solution_id)
+        : null;
     return {
       items: page.map(toItem),
       nextCursor:
@@ -306,6 +310,7 @@ export class GraderQueueService {
             )
           : null,
       totals: totals[0],
+      ...(query.openFirst && { first }),
     };
   }
 

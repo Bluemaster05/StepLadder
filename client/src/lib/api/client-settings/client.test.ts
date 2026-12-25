@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listJobs } from '../admin-jobs.api';
+import { getAssignments } from '../assignments.api';
 import { deleteCourse, getCourses } from '../courses.api';
 import { SERVER_UNREACHABLE_MESSAGE } from '../errorMessage';
 import { reportSessionActive, subscribeSessionExpired } from '../session';
@@ -53,9 +54,9 @@ describe('failed API responses', () => {
 
   it('says what failed on a 500 instead of "Internal server error"', async () => {
     stubFetch(() => json(500, 'Internal server error'));
-    const res = await getCourses();
+    const res = await getAssignments();
     expect(res.error?.code).toBe('500');
-    expect(res.error?.message).toMatch(/^Could not load courses\. /);
+    expect(res.error?.message).toMatch(/^Could not load assignments\. /);
     expect(res.error?.message).not.toMatch(/internal server error/i);
   });
 

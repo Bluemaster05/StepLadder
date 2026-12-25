@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { DashboardCalendar } from '../dashboard/DashboardCalendar';
 import { DashboardLadder, type LadderEntry } from '../dashboard/DashboardLadder';
 import { DAY_MS, formatTime, shortDate, startOfDay } from '../dashboard/types';
@@ -146,7 +146,7 @@ export function StudentCourseProgressPanel({
       {next && (
         <>
           <div className={styles.progressDivider} />
-          <Link href={assignmentHref(next.id)} className={styles.nextLink}>
+          <AppLink href={assignmentHref(next.id)} className={styles.nextLink}>
             <span>
               <span className={styles.nextLinkLabel}>Up next</span>
               <span className={styles.nextLinkTitle}>{next.title}</span>
@@ -154,7 +154,7 @@ export function StudentCourseProgressPanel({
             <span className={styles.rowChevron}>
               <CourseChevronIcon />
             </span>
-          </Link>
+          </AppLink>
         </>
       )}
     </section>

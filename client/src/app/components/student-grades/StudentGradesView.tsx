@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { rosterInitials } from '@/app/components/students/types';
 import { InfoTip, TIPS } from '@/app/components/tooltip';
@@ -150,12 +150,12 @@ export function StudentGradesView({
             </div>
           </div>
           <div className={styles.linkList}>
-            <Link href={rosterHref} className={styles.railLink}>
+            <AppLink href={rosterHref} className={styles.railLink}>
               Back to roster →
-            </Link>
-            <Link href={`/${rolePrefix}/courses/${courseId}`} className={styles.railLink}>
+            </AppLink>
+            <AppLink href={`/${rolePrefix}/courses/${courseId}`} className={styles.railLink}>
               Course page →
-            </Link>
+            </AppLink>
           </div>
         </section>
 

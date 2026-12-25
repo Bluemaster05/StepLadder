@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -12,6 +13,7 @@ import {
 import {
   IsOptionalNotNull,
   IsPositiveId,
+  toStrictBoolean,
   toStrictNumber,
 } from '../../common/validation/validationDecorators';
 
@@ -94,4 +96,14 @@ export class GraderQueueQueryDto extends GraderQueueScopeQueryDto {
   @Max(100)
   @IsOptionalNotNull()
   limit?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Also return the first row opened, as from GET /grader-queue/:solutionId, for a page that opens it right away',
+    type: Boolean,
+  })
+  @Transform(toStrictBoolean)
+  @IsBoolean()
+  @IsOptionalNotNull()
+  openFirst?: boolean;
 }
