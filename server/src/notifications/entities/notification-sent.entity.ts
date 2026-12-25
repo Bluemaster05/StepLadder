@@ -12,7 +12,8 @@ import { User } from '../../users/entities/user.entity';
 import { NotificationType } from '../notificationTypes';
 
 /**
- * A scheduled notification that was sent, so the next run of its job doesn't send it again.
+ * A notification that goes out once, so the next run of its job (or a regrade) doesn't send
+ * it again.
  * `key` names what it was about, e.g. "assignment:12:<due date>" or "digest:2026-12-21".
  */
 @Entity()

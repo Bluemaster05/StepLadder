@@ -115,6 +115,24 @@ const messages: EmailMessage[] = [
       settingsLink,
     },
   },
+  {
+    template: 'assignment-graded',
+    to: 'ada@example.edu',
+    data: {
+      firstName: 'Ada',
+      assignmentTitle: 'Lab 3',
+      courseTitle: 'CS 101',
+      grade: 17,
+      points: 25,
+      steps: [
+        { title: 'Write tests', grade: 8, points: 10 },
+        { title: 'Read the guide', grade: null, points: 5 },
+        { title: 'Deploy', grade: 9, points: 10 },
+      ],
+      link: 'https://labs.example.edu/student/courses/1/assignments/2',
+      settingsLink,
+    },
+  },
 ];
 
 describe('renderEmail', () => {
@@ -171,6 +189,13 @@ describe('renderEmail', () => {
     expect(checkedOff.text).toContain('was checked off');
   });
 
+  it("shows the assignment's grade and each step's", async () => {
+    const { text } = await renderEmail(messages[10], ctx);
+    expect(text).toContain('17 / 25');
+    expect(text).toMatch(/Write tests.*8 \/ 10/);
+    expect(text).toMatch(/Deploy.*9 \/ 10/);
+  });
+
   it('totals the digest in its subject', async () => {
     const { subject } = await renderEmail(messages[8], ctx);
     expect(subject).toBe('4 submissions need grading');
@@ -205,6 +230,7 @@ describe('emailCatalog', () => {
     'course-invite',
     'due-reminder',
     'grade-posted',
+    'assignment-graded',
     'grading-digest',
     'job-failed',
     'test-email',

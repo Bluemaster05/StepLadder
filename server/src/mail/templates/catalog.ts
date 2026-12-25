@@ -151,7 +151,7 @@ export function emailCatalog(): EmailTemplateInfo[] {
       group: 'Notifications',
       sentTo: 'Students whose submission was graded',
       sentWhen:
-        'When an instructor or TA grades, checks off, or leaves feedback on a submission.',
+        'When an instructor or TA grades, checks off, or leaves feedback on a submission. Replaced by "Assignment fully graded" for the last ungraded step.',
       canTurnOff: true,
       sample: {
         template: 'grade-posted',
@@ -164,6 +164,33 @@ export function emailCatalog(): EmailTemplateInfo[] {
           grade: 8,
           points: 10,
           hasFeedback: true,
+          link: `${site}/student/courses/1/assignments/3`,
+          settingsLink,
+        },
+      },
+    },
+    {
+      template: 'assignment-graded',
+      name: 'Assignment fully graded',
+      group: 'Notifications',
+      sentTo: 'Students whose assignment is fully graded',
+      sentWhen:
+        'Once per assignment, when every step has been graded by an instructor, TA, or the autograder.',
+      canTurnOff: true,
+      sample: {
+        template: 'assignment-graded',
+        to: 'ada@example.edu',
+        data: {
+          firstName: 'Ada',
+          assignmentTitle: 'Lab 3: REST APIs',
+          courseTitle: 'CS 101: Web Services',
+          grade: 27,
+          points: 30,
+          steps: [
+            { title: 'Plan the routes', grade: 10, points: 10 },
+            { title: 'Write the endpoints', grade: 8, points: 10 },
+            { title: 'Write tests', grade: 9, points: 10 },
+          ],
           link: `${site}/student/courses/1/assignments/3`,
           settingsLink,
         },

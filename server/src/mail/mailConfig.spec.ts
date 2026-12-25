@@ -4,10 +4,13 @@ import {
   getAppUrl,
   isTimeZone,
   serverTimeZone,
-  type SmtpSettings,
+  type MailTransportSettings,
 } from './mailConfig';
 
-const settings = (overrides: Partial<SmtpSettings> = {}): SmtpSettings => ({
+const settings = (
+  overrides: Partial<MailTransportSettings> = {},
+): MailTransportSettings => ({
+  graph: null,
   host: null,
   port: 587,
   secure: false,

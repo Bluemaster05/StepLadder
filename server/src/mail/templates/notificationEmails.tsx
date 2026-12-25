@@ -87,6 +87,43 @@ export function gradePosted({
   };
 }
 
+export function assignmentGraded({
+  firstName,
+  assignmentTitle,
+  courseTitle,
+  grade,
+  points,
+  steps,
+  link,
+  settingsLink,
+}: EmailTemplateData['assignment-graded']): EmailContent {
+  const total = `${grade} / ${points}`;
+  return {
+    subject: `Graded: ${assignmentTitle}`,
+    element: (
+      <EmailLayout
+        preview={`All steps graded: ${total}`}
+        heading={`${assignmentTitle} is fully graded`}
+        settingsLink={settingsLink}
+      >
+        <Text style={textStyle}>Hi {firstName},</Text>
+        <Text style={textStyle}>
+          Every step of <strong>{assignmentTitle}</strong> in {courseTitle} has
+          been graded. Your total grade is <strong>{total}</strong>.
+        </Text>
+        <Section style={{ margin: '0 0 16px' }}>
+          {steps.map((step, i) => (
+            <Text key={i} style={{ ...textStyle, margin: '0 0 8px' }}>
+              {step.title}: {step.grade ?? '-'} / {step.points}
+            </Text>
+          ))}
+        </Section>
+        <ActionButton href={link}>View grades and feedback</ActionButton>
+      </EmailLayout>
+    ),
+  };
+}
+
 export function gradingDigest({
   firstName,
   courses,
