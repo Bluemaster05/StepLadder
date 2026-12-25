@@ -31,6 +31,13 @@ function toNullableNumber({ value }: { value: unknown }) {
   return Number(value);
 }
 
+/** Multipart sends booleans as text. Anything else is left out, so the field keeps its value. */
+function toBoolean({ value }: { value: unknown }) {
+  if (value === 'true' || value === true) return true;
+  if (value === 'false' || value === false) return false;
+  return undefined;
+}
+
 export class CreateStepDto {
   @ApiPropertyOptional({
     description: 'The title of the step',
@@ -45,11 +52,7 @@ export class CreateStepDto {
     description: 'Whether this step is saved as a draft',
     example: false,
   })
-  @Transform(({ value }: { value: unknown }) => {
-    if (value === 'true' || value === true) return true;
-    if (value === 'false' || value === false) return false;
-    return undefined;
-  })
+  @Transform(toBoolean)
   @IsBoolean()
   @IsOptional()
   is_draft?: boolean;
@@ -224,6 +227,46 @@ export class CreateStepDto {
   @Min(1)
   @IsOptional()
   max_upload_mb?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Compare students' submissions on this step and flag ones that look alike (default true)",
+    example: true,
+  })
+  @Transform(toBoolean)
+  @IsBoolean()
+  @IsOptional()
+  similarity_check_enabled?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Work shared by more than this share of the class counts as starter code and is not compared, in percent. Null, empty or omitted means the default (30).',
+    type: Number,
+    nullable: true,
+    minimum: 5,
+    maximum: 100,
+  })
+  @Transform(toNullableNumber)
+  @IsInt()
+  @Min(5)
+  @Max(100)
+  @IsOptional()
+  similarity_boilerplate_percent?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'How much two submissions must share to be flagged, in percent. Null, empty or omitted means the default (70).',
+    type: Number,
+    nullable: true,
+    minimum: 30,
+    maximum: 100,
+  })
+  @Transform(toNullableNumber)
+  @IsInt()
+  @Min(30)
+  @Max(100)
+  @IsOptional()
+  similarity_threshold_percent?: number | null;
 
   @ApiPropertyOptional({
     description: 'The ID of the submission type for the step',

@@ -82,4 +82,13 @@ export class CreateAssignmentDto {
   @IsEnum(ContentFormatEnum)
   @IsOptional()
   instructions_format?: ContentFormatEnum;
+
+  @ApiPropertyOptional({
+    description:
+      'Let TAs confirm and dismiss similarity flags (default false). They can always see and add them.',
+    example: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  allow_ta_similarity_resolution?: boolean;
 }

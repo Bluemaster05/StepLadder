@@ -299,6 +299,7 @@ export class TransferImportService {
         ),
         instructionsFormat: item.instructionsFormat,
         stepProgressionMode: item.stepProgressionMode,
+        allowTaSimilarityResolution: item.allowTaSimilarityResolution ?? false,
         course,
       });
       // Stored files are named after the assignment's id
@@ -384,6 +385,9 @@ export class TransferImportService {
       min_score: values.minScore ?? null,
       completionCriterion: values.completionCriterion,
       gradePolicy: values.gradePolicy ?? StepGradePolicyEnum.HIGHEST,
+      similarityCheckEnabled: values.similarityCheckEnabled ?? true,
+      similarityBoilerplatePercent: values.similarityBoilerplatePercent ?? null,
+      similarityThresholdPercent: values.similarityThresholdPercent ?? null,
       unlockedAttempts: values.unlockedAttempts ?? undefined,
       maxUploadMb: Math.min(values.maxUploadMb, settings.maxUploadMb),
       buildCommand: values.buildCommand?.trim() || null,

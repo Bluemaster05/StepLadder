@@ -15,6 +15,7 @@ import { LabRunQueueService } from '../../src/labs/lab-run-queue.service';
 import { liveOutputKey } from '../../src/labs/liveOutput';
 import { getRedisConnection } from '../../src/submissions/redisConnection';
 import { applyAgentBodyLimits } from '../../src/agent-access/bodyLimits';
+import { SimilarityQueueService } from '../../src/similarity/similarity-queue.service';
 import { MailService } from '../../src/mail/mail.service';
 import { createValidationPipe } from '../../src/common/validation/validationExceptionFactory';
 
@@ -64,6 +65,7 @@ export async function createTestApp(
     // No worker runs in tests, so clear any grading jobs the file queued
     await app.get(GradingQueueService).queue.obliterate({ force: true });
     await app.get(GraderImageQueueService).queue.obliterate({ force: true });
+    await app.get(SimilarityQueueService).queue.obliterate({ force: true });
     await app.get(LabRunQueueService).queue.obliterate({ force: true });
     await app.get(MailService).queue.obliterate({ force: true });
     // Save pending logs while the database is still open

@@ -19,6 +19,7 @@ import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { StepCompletionService } from './step-completion.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 import { Submission } from './entities/submission.entity';
 import { Solution } from './entities/solution.entity';
 import { Step } from '../steps/entities/step.entity';
@@ -89,6 +90,7 @@ describe('SubmissionsService', () => {
   let saveFile: ReturnType<typeof vi.fn>;
   let evaluateStepCompletion: ReturnType<typeof vi.fn>;
   let notifyGradePosted: ReturnType<typeof vi.fn>;
+  let queueScan: ReturnType<typeof vi.fn>;
   let service: SubmissionsService;
   let run: GradingRun;
 
@@ -137,6 +139,7 @@ describe('SubmissionsService', () => {
     // The service reloads the submission at the end; tests of create() stub that out
     run = Object.assign(new GradingRun(), { id: 99 });
     vi.mocked(createQueuedRun).mockResolvedValue(run);
+    queueScan = vi.fn();
     queueAdd = vi.fn().mockResolvedValue({ id: 'job-1' });
     queueAddBulk = vi.fn((jobs: unknown[]) =>
       Promise.resolve(jobs.map((_, i) => ({ id: `job-${i}` }))),
@@ -177,6 +180,7 @@ describe('SubmissionsService', () => {
       }),
       stub<StepCompletionService>({ evaluateStepCompletion }),
       stub<NotificationsService>({ notifyGradePosted }),
+      stub<SimilarityQueueService>({ queueScan }),
     );
   });
 

@@ -331,6 +331,7 @@ export class TransferExportService {
           instructions: assignment.instructions ?? null,
           instructionsFormat: assignment.instructionsFormat,
           stepProgressionMode: assignment.stepProgressionMode,
+          allowTaSimilarityResolution: assignment.allowTaSimilarityResolution,
           attachments: await this.attachments(
             own.filter((a) => !a.step),
             where,
@@ -376,6 +377,9 @@ export class TransferExportService {
       minScore: step.min_score ?? null,
       completionCriterion: step.completionCriterion,
       gradePolicy: step.gradePolicy,
+      similarityCheckEnabled: step.similarityCheckEnabled,
+      similarityBoilerplatePercent: step.similarityBoilerplatePercent ?? null,
+      similarityThresholdPercent: step.similarityThresholdPercent ?? null,
       unlockedAttempts: step.unlockedAttempts ?? null,
       maxUploadMb: step.maxUploadMb,
       submissionType: step.submissionType.type,

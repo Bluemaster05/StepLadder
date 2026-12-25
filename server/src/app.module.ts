@@ -34,6 +34,7 @@ import { HealthController } from './health/health.controller';
 import { NotificationsModule } from './notifications/notifications.module';
 import { TransferModule } from './transfer/transfer.module';
 import { UserFeedbackModule } from './user-feedback/user-feedback.module';
+import { SimilarityModule } from './similarity/similarity.module';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { UserFeedbackModule } from './user-feedback/user-feedback.module';
     NotificationsModule,
     TransferModule,
     UserFeedbackModule,
+    SimilarityModule,
   ],
   controllers: [AppController, HealthController],
   providers: [

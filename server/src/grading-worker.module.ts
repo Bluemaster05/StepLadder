@@ -10,6 +10,9 @@ import { GraderImageBuilder } from './grader-images/graderImageBuilder';
 import { GraderImageQueueService } from './grader-images/graderImageQueue';
 import { GraderImageWorker } from './grader-images/graderImageWorker';
 import { DockerStorageService } from './grader-images/dockerStorage.service';
+import { SimilarityQueueModule } from './similarity/similarity-queue.module';
+import { SimilarityScanner } from './similarity/similarity-scanner.service';
+import { SimilarityWorker } from './similarity/similarity.worker';
 
 /**
  * Everything the grading worker process needs, and nothing else: no HTTP server,
@@ -20,6 +23,7 @@ import { DockerStorageService } from './grader-images/dockerStorage.service';
     ConfigModule.forRoot({ isGlobal: true }),
     MikroOrmModule.forRoot(mikroOrmConfig),
     LogStorageModule,
+    SimilarityQueueModule,
   ],
   providers: [
     GradingWorker,
@@ -33,6 +37,9 @@ import { DockerStorageService } from './grader-images/dockerStorage.service';
     GraderImageWorker,
     // Docker's disk use for the storage page, and dangling image cleanup
     DockerStorageService,
+    // Compares students' work on each step
+    SimilarityScanner,
+    SimilarityWorker,
   ],
 })
 export class GradingWorkerModule {}

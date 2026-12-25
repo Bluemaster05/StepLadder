@@ -167,6 +167,23 @@ export class TransferStep {
   @IsOptional()
   gradePolicy?: StepGradePolicyEnum | null;
 
+  /** The similarity settings are missing from files made before steps had them. */
+  @IsBoolean()
+  @IsOptional()
+  similarityCheckEnabled?: boolean | null;
+
+  @IsInt()
+  @Min(5)
+  @Max(100)
+  @IsOptional()
+  similarityBoilerplatePercent?: number | null;
+
+  @IsInt()
+  @Min(30)
+  @Max(100)
+  @IsOptional()
+  similarityThresholdPercent?: number | null;
+
   @IsDbInt()
   @IsOptional()
   unlockedAttempts?: number | null;
@@ -219,6 +236,10 @@ export class TransferAssignment {
 
   @IsEnum(StepProgressionModeEnum)
   stepProgressionMode!: StepProgressionModeEnum;
+
+  @IsBoolean()
+  @IsOptional()
+  allowTaSimilarityResolution?: boolean | null;
 
   /** The assignment's own; each step has its own list. */
   @IsListOf(() => TransferAttachment)

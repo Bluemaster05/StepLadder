@@ -58,4 +58,9 @@ export class AssignmentResponseDto {
     example: ContentFormatEnum.RICH_TEXT,
   })
   instructionsFormat!: ContentFormatEnum;
+  @ApiPropertyOptional({
+    description:
+      'Whether TAs may confirm and dismiss similarity flags. Only sent to course staff.',
+  })
+  allowTaSimilarityResolution?: boolean;
 }
