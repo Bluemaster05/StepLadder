@@ -231,7 +231,12 @@ export function TeacherCourseView({
                     </span>
 
                     <span className={panelStyles.statusColumn}>
-                      {assignment.visableToStudents ? (
+                      {assignment.visableToStudents && assignment.isClosed ? (
+                        <span className={`${panelStyles.statusInline} ${panelStyles.statusInlineMuted}`}>
+                          <i className={panelStyles.statusDot} aria-hidden="true" />
+                          Closed
+                        </span>
+                      ) : assignment.visableToStudents ? (
                         <span className={panelStyles.statusInline}>
                           <i className={`${panelStyles.statusDot} ${panelStyles.statusDotOk}`} aria-hidden="true" />
                           Published

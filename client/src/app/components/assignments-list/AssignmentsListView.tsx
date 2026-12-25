@@ -208,7 +208,9 @@ export function AssignmentsListView({
                     )}
                     <StepStatusPill
                       status={
-                        item.published
+                        item.published && item.isClosed
+                          ? { label: "Closed", variant: "plain" }
+                          : item.published
                           ? { label: "Published", variant: "done" }
                           : { label: "Not published", variant: "plain" }
                       }

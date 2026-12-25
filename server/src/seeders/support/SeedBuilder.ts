@@ -73,6 +73,8 @@ export interface AssignmentInput {
   title: string;
   /** Days from now; negative is in the past. Omit for no due date. */
   dueInDays?: number;
+  /** Still takes work after the due date. */
+  allowLate?: boolean;
   visible?: boolean;
   mode?: StepProgressionModeEnum;
 }
@@ -266,6 +268,7 @@ export class SeedBuilder {
           ? undefined
           : this.daysAgo(-input.dueInDays),
       visableToStudents: input.visible ?? true,
+      allowLateSubmissions: input.allowLate ?? false,
       stepProgressionMode: input.mode ?? StepProgressionModeEnum.FREE,
     });
   }

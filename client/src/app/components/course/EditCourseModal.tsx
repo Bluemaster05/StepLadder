@@ -95,7 +95,8 @@ export function EditCourseModal({ isOpen, onClose, form }: EditCourseModalProps)
               <p className={styles.archiveText}>
                 {archived
                   ? 'Read-only and hidden from course lists. Unarchive to make changes.'
-                  : 'Hides this course from course lists and makes it read-only without deleting any data.'}
+                  : // COPY-AUDIT: claude-opus
+                    'Makes this course read-only and hides it from course lists.'}
               </p>
             </div>
             <button type="button" className={styles.archiveButton} onClick={handleToggleArchived} disabled={busy}>

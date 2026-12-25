@@ -23,6 +23,7 @@ function StudentAssignmentPageContent() {
     assignment,
     steps,
     gradeOverride,
+    dueDateOverride,
     setSteps,
     loading,
     loadError,
@@ -88,6 +89,7 @@ function StudentAssignmentPageContent() {
       assignment={assignment}
       steps={steps}
       gradeOverride={gradeOverride}
+      dueDateOverride={dueDateOverride}
       loading={loading}
       loadError={loadError}
       onRetry={() => void reload()}

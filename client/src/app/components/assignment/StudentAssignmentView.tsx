@@ -1,6 +1,7 @@
 'use client';
 
 import type { GradeOverride } from '@/app/components/grade-override';
+import type { DueDateOverride } from '@/app/components/student-override';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions } from './AssignmentInstructions';
@@ -13,6 +14,7 @@ import {
   assignmentCourseLabels,
   calculateTotalPoints,
   getStudentStepStatus,
+  isAssignmentClosed,
   isStepLocked,
   nextStepToDo,
   stepTypeLabel,
@@ -26,6 +28,8 @@ import { LoadError } from '@/app/components/load-error';
 export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
   /** Set when the teacher replaced the assignment's grade. */
   gradeOverride: GradeOverride | null;
+  /** Set when the teacher gave this student a custom due date. */
+  dueDateOverride?: DueDateOverride | null;
   onCompleteStep?: (step: StepDisplayItem) => void;
   completingStepId?: number | null;
 }
@@ -49,9 +53,11 @@ export function StudentAssignmentView({
   attachments,
   stepAttachments,
   gradeOverride,
+  dueDateOverride = null,
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
+  const isClosed = isAssignmentClosed(assignment);
   const { earned, total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
   const archived = Boolean(assignment?.course?.archivedAt);
@@ -112,9 +118,9 @@ export function StudentAssignmentView({
                   allowExpandWhenLocked={false}
                   onToggle={() => onToggleStep(step)}
                   meta={stepMeta(step)}
-                  lockReason={locked && idx > 0 ? unlockRule(steps[idx - 1]) : undefined}
+                  lockReason={locked && idx > 0 && !isClosed ? unlockRule(steps[idx - 1]) : undefined}
                   isDone={step.isComplete}
-                  status={<StepStatusPill status={getStudentStepStatus(step, locked, submission)} />}
+                  status={<StepStatusPill status={getStudentStepStatus(step, locked, submission, isClosed)} />}
                 >
                   <StepInstructions step={step} />
                   {stepAttachments(step.id).items.length > 0 && (
@@ -128,6 +134,7 @@ export function StudentAssignmentView({
                   <StepSubmissionArea
                     step={step}
                     submission={submission}
+                    isClosed={isClosed}
                     readOnly={archived}
                     onCompleteStep={archived ? undefined : onCompleteStep}
                     isCompleting={completingStepId === step.id}
@@ -146,7 +153,7 @@ export function StudentAssignmentView({
       <aside className={styles.rail}>
         <StudentProgressPanel
           steps={steps}
-          next={nextStepToDo(assignment, steps)}
+          next={isClosed ? null : nextStepToDo(assignment, steps)}
           onSelectStep={handleSelectNextStep}
         />
         <StudentDetailsPanel
@@ -154,6 +161,7 @@ export function StudentAssignmentView({
           today={today}
           pointsEarned={earned}
           gradeOverride={gradeOverride}
+          dueDateOverride={dueDateOverride}
           totalPoints={total}
           courseText={[label, title].filter(Boolean).join(' · ')}
         />

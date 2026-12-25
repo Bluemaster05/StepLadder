@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CreateAssignmentModal } from './CreateAssignmentModal';
 import { parseCourseForm } from './types';
 import { useAssignmentForm } from '@/lib/hooks/useAssignmentForm';
-import { createAssignment, getAssignmentById } from '@/lib/api/assignments.api';
+import { createAssignment, getAssignmentById, type AssignmentResponseDto } from '@/lib/api/assignments.api';
+import { ok } from '@/test/api';
 
 vi.mock('@/lib/api/assignments.api', () => ({
   createAssignment: vi.fn(),
@@ -50,6 +51,23 @@ describe('CreateAssignmentModal and useAssignmentForm', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Assignment title must be 50 characters or fewer.'
     );
+  });
+
+  it('says when the due date closed the assignment, until late work is allowed or it moves', async () => {
+    const user = userEvent.setup();
+    const note = 'Closed because the due date has passed';
+    vi.mocked(getAssignmentById).mockResolvedValue(
+      ok<AssignmentResponseDto>({ id: 42, title: 'Lab', due_date: '2020-01-01T12:00:00.000Z' })
+    );
+
+    render(<TestHarness assignmentId={42} />);
+
+    expect(await screen.findByText(note)).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /Allow late submissions/ }));
+    expect(screen.queryByText(note)).toBeNull();
+    await user.click(screen.getByRole('checkbox', { name: /Allow late submissions/ }));
+    await user.click(screen.getByRole('button', { name: 'Clear due date' }));
+    expect(screen.queryByText(note)).toBeNull();
   });
 
   it('displays formatted server errors in an alert when loading an assignment to edit fails', async () => {

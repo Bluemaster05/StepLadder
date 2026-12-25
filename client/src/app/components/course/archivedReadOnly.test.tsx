@@ -47,6 +47,9 @@ function archivedAssignment(): AssignmentResponseDto {
     id: 10,
     title: 'Lab 1',
     visableToStudents: true,
+    isClosed: false,
+    allowLateSubmissions: false,
+    acceptsSubmissions: true,
     createdAt: '2026-09-01T00:00:00.000Z',
     updatedAt: '2026-09-01T00:00:00.000Z',
     instructionsFormat: 'RICH_TEXT',
@@ -98,6 +101,7 @@ describe('Archived course read-only views', () => {
             isStarted: true,
             statusLabel: 'In progress',
             isUpcoming: false,
+            isClosed: false,
             visableToStudents: true,
           },
         ]}

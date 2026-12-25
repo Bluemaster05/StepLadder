@@ -50,6 +50,25 @@ export class Solution {
   @Property({ type: 'datetime', nullable: true })
   gradeOverriddenAt?: Date | null;
 
+  /**
+   * Additional attempts granted to this student on top of the step's max_attempts.
+   * Null means the student uses the step's default limit.
+   */
+  @Property({ type: 'integer', nullable: true })
+  extraAttempts?: number | null;
+
+  @Index()
+  // Hidden: solutions go out with submissions, and this could be the teacher's whole account
+  @ManyToOne(() => User, {
+    nullable: true,
+    deleteRule: 'set null',
+    hidden: true,
+  })
+  extraAttemptsBy?: Rel<User> | null;
+
+  @Property({ type: 'datetime', nullable: true })
+  extraAttemptsAt?: Date | null;
+
   @OneToMany(() => Submission, (submission) => submission.solution, {
     cascade: [Cascade.ALL],
     orphanRemoval: true,

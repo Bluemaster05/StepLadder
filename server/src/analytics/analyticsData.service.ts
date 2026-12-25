@@ -6,6 +6,7 @@ import { CourseMembershipRole } from '../courses/enums/course-membership-role.en
 import { AssignmentGradeOverride } from '../grade-overrides/entities/assignment-grade-override.entity';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Step } from '../steps/entities/step.entity';
+import { AssignmentDueDateOverride } from '../student-overrides/entities/assignment-due-date-override.entity';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import {
   GradingStatusEnum,
@@ -79,18 +80,24 @@ export class AnalyticsDataService {
         solutions: [],
         activity: [],
         overrides: new Map(),
+        ownDueDates: new Map(),
         dueAt,
       };
     }
-    const [attempts, solutions, activity, overrides] = await Promise.all([
-      this.attempts(stepIds, studentIds),
-      this.solutions(stepIds, studentIds),
-      this.activity(stepIds, studentIds),
-      this.em.fork().find(AssignmentGradeOverride, {
-        assignment: assignment.id,
-        user: { $in: studentIds },
-      }),
-    ]);
+    const [attempts, solutions, activity, overrides, dueDates] =
+      await Promise.all([
+        this.attempts(stepIds, studentIds),
+        this.solutions(stepIds, studentIds),
+        this.activity(stepIds, studentIds),
+        this.em.fork().find(AssignmentGradeOverride, {
+          assignment: assignment.id,
+          user: { $in: studentIds },
+        }),
+        this.em.fork().find(AssignmentDueDateOverride, {
+          assignment: assignment.id,
+          user: { $in: studentIds },
+        }),
+      ]);
     return {
       steps,
       students,
@@ -98,6 +105,9 @@ export class AnalyticsDataService {
       solutions,
       activity,
       overrides: new Map(overrides.map((o) => [o.user.id, o.grade])),
+      ownDueDates: new Map(
+        dueDates.map((o) => [o.user.id, o.dueDate.getTime()]),
+      ),
       dueAt,
     };
   }
@@ -158,6 +168,7 @@ export class AnalyticsDataService {
     return this.em.execute<SolutionRow[]>(
       `select user_id as "userId", step_id as "stepId", is_complete as "isComplete",
               grade_override as "gradeOverride",
+              coalesce(extra_attempts, 0) as "extraAttempts",
               ${milliseconds('completed_at')} as "completedAt"
          from solution where step_id in (?) and user_id in (?)`,
       [stepIds, studentIds],

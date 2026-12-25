@@ -35,6 +35,22 @@ export class AssignmentResponseDto {
   })
   visableToStudents!: boolean;
   @ApiProperty({
+    description: 'Whether the teacher closed the assignment',
+    example: false,
+  })
+  isClosed!: boolean;
+  @ApiProperty({
+    description: 'Whether students may still hand in work after the due date',
+    example: false,
+  })
+  allowLateSubmissions!: boolean;
+  @ApiProperty({
+    description:
+      'Whether students can hand in work right now: not closed, and not past a due date that is enforced',
+    example: true,
+  })
+  acceptsSubmissions!: boolean;
+  @ApiProperty({
     description: 'The course associated with the assignment',
     type: CourseResponseDto,
   })

@@ -6,6 +6,7 @@ import type {
 } from "@/lib/api/assignments.api";
 import type { GradingRunGroupDto } from "@/lib/api/grading-runs.api";
 import type { GraderConfigResponseDto } from "@/lib/api/grader-configs.api";
+import { isAssignmentClosed } from "@/app/components/assignment/types";
 import { feedbackToPlainText } from "@/lib/sanitizeFeedback";
 import { formatUserName } from "@/lib/userName";
 
@@ -134,13 +135,13 @@ export function toStudentCourse(course: CourseResponseDto, needsGrading = 0): St
   };
 }
 
-/** Finished assignments return null: the dashboard only lists remaining work. */
+/** Finished and closed assignments return null: the dashboard only lists work left to hand in. */
 export function toStudentAssignment(
   assignment: AssignmentResponseDto,
   course: StudentCourse,
   progress: AssignmentProgressDto | null
 ): StudentAssignment | null {
-  if (progress?.isComplete) return null;
+  if (progress?.isComplete || isAssignmentClosed(assignment)) return null;
 
   let status: StudentAssignmentStatus | null = null;
   if (progress) status = progress.isStarted ? "in-progress" : "not-started";
@@ -151,7 +152,7 @@ export function toStudentAssignment(
     courseId: course.id,
     courseTitle: course.title,
     courseRole: course.role,
-    dueDate: assignment.due_date ?? null,
+    dueDate: progress?.dueDateOverride?.dueDate ?? assignment.due_date ?? null,
     status,
   };
 }

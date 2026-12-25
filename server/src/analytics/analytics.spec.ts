@@ -102,6 +102,7 @@ const work = (overrides: Partial<AssignmentWork>): AssignmentWork => ({
   solutions: [],
   activity: [],
   overrides: new Map(),
+  ownDueDates: new Map(),
   dueAt: null,
   ...overrides,
 });
@@ -232,7 +233,11 @@ describe('studentSteps', () => {
   const only = (
     s: AnalyticsStep,
     attempts: AttemptRow[],
-    solution: { isComplete?: boolean; gradeOverride?: number } | null = null,
+    solution: {
+      isComplete?: boolean;
+      gradeOverride?: number;
+      extraAttempts?: number;
+    } | null = null,
   ) =>
     studentSteps(
       1,
@@ -245,6 +250,7 @@ describe('studentSteps', () => {
               stepId: s.id,
               isComplete: solution.isComplete ?? false,
               gradeOverride: solution.gradeOverride ?? null,
+              extraAttempts: solution.extraAttempts ?? 0,
               completedAt: START,
             },
           ]
@@ -280,6 +286,18 @@ describe('studentSteps', () => {
       state: StepStateEnum.COMPLETED,
       attemptsToComplete: null,
     });
+  });
+
+  it('is not out of attempts while the student has extra ones', () => {
+    const limited = step(1, { max_attempts: 2 });
+    const attempts = [
+      attempt(1, 1, 3, START),
+      attempt(1, 1, 4, START + MINUTE),
+    ];
+    expect(only(limited, attempts).state).toBe(StepStateEnum.COMPLETED);
+    expect(only(limited, attempts, { extraAttempts: 1 }).state).toBe(
+      StepStateEnum.IN_PROGRESS,
+    );
   });
 
   it('knows a step that is marked done, waiting, or untouched', () => {
@@ -373,6 +391,28 @@ describe('analyzeAssignment', () => {
       percent: 40,
       flags: [StudentFlagEnum.LOW_GRADE],
     });
+  });
+
+  it("goes by a student's own due date", () => {
+    const result = analyzeAssignment(
+      work({
+        students: people(2),
+        dueAt: START,
+        ownDueDates: new Map([[2, START + 3 * DAY]]),
+        attempts: [
+          attempt(1, 1, 10, START + DAY),
+          attempt(2, 1, 10, START + DAY),
+        ],
+      }),
+      utc,
+      START + 5 * DAY,
+    );
+    expect(result.onTimeCount).toBe(1);
+    expect(result.students.map((s) => s.flags)).toEqual([
+      [StudentFlagEnum.LATE],
+      [],
+    ]);
+    expect(result.students[1].leadHours).toBe(48);
   });
 
   it('has nothing to say about an empty class', () => {

@@ -38,6 +38,8 @@ export interface SolutionRow {
   stepId: number;
   isComplete: boolean;
   gradeOverride: number | null;
+  /** Attempts the teacher granted on top of the step's limit. */
+  extraAttempts: number;
   /** When a step with nothing to hand in was marked done. */
   completedAt: number | null;
 }
@@ -98,11 +100,12 @@ export const toPercent = (points: number, total: number): number =>
 function finishingAttempt(
   step: AnalyticsStep,
   attempts: readonly AttemptRow[],
+  extraAttempts: number,
 ): number {
   const grades: number[] = [];
   return attempts.findIndex((attempt, index) => {
     if (attempt.grade !== null) grades.push(attempt.grade);
-    return meetsStepRequirement(step, index + 1, grades);
+    return meetsStepRequirement(step, index + 1, grades, extraAttempts);
   });
 }
 
@@ -154,12 +157,13 @@ function completionOf(
       finishedBy: -1,
     };
   }
-  const finishedBy = finishingAttempt(step, attempts);
+  const extraAttempts = solution?.extraAttempts ?? 0;
+  const finishedBy = finishingAttempt(step, attempts, extraAttempts);
   const override = solution?.gradeOverride ?? null;
   const isComplete =
     override === null
       ? finishedBy >= 0
-      : meetsStepRequirement(step, attempts.length, [override]);
+      : meetsStepRequirement(step, attempts.length, [override], extraAttempts);
   const last = attempts.length - 1;
   return {
     isComplete,

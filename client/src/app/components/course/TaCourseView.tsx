@@ -167,6 +167,7 @@ export function TaCourseView({
                       {assignment.visableToStudents === false && (
                         <span className={panelStyles.badge}>Draft</span>
                       )}
+                      {assignment.isClosed && <span className={panelStyles.badge}>Closed</span>}
                     </span>
 
                     <span className={panelStyles.dueCell}>

@@ -50,6 +50,8 @@ export interface AssignmentWork {
   activity: ActivityRow[];
   /** Grades the teacher set for the whole assignment, by student. */
   overrides: Map<number, number>;
+  /** Due dates of the students who have their own, by student. */
+  ownDueDates: Map<number, number>;
   dueAt: number | null;
 }
 
@@ -227,7 +229,7 @@ function studentRow(
   const finishedAt =
     isFinished && doneTimes.length > 0 ? Math.max(...doneTimes) : null;
 
-  const { dueAt } = work;
+  const dueAt = work.ownDueDates.get(student.id) ?? work.dueAt;
   const isLate =
     dueAt !== null &&
     hasStarted &&
@@ -536,12 +538,8 @@ export function analyzeAssignment(
     studentCount: students.length,
     startedCount,
     finishedCount: finished.length,
-    onTimeCount: finished.filter(
-      (s) =>
-        dueAt === null ||
-        s.finishedAt === null ||
-        s.finishedAt.getTime() <= dueAt,
-    ).length,
+    onTimeCount: finished.filter((s) => !s.flags.includes(StudentFlagEnum.LATE))
+      .length,
     totalAttempts: handedIn.length,
     grades: percentDistribution(
       students.map((s) => s.percent).filter(isPresent),

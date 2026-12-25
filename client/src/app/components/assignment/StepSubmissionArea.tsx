@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { RichTextEditor } from '@/app/components/rich-text';
 import { PlainTextEditor } from '@/app/components/plain-text';
 import {
+  effectiveStepMaxAttempts,
   formatFileSize,
   getKeptAttempt,
   getLatestAttempt,
@@ -38,6 +39,8 @@ import {
 export interface StepSubmissionAreaProps {
   step: StepDisplayItem;
   submission: StepSubmissionState;
+  /** The assignment takes no more work: attempts stay readable, but nothing can be handed in. */
+  isClosed?: boolean;
   /** The course is archived: show past work and grades without submission controls. */
   readOnly?: boolean;
   onCompleteStep?: (step: StepDisplayItem) => void;
@@ -122,6 +125,7 @@ function withFullStop(text: string): string {
 export function StepSubmissionArea({
   step,
   submission,
+  isClosed = false,
   readOnly = false,
   onCompleteStep,
   isCompleting = false,
@@ -161,7 +165,7 @@ export function StepSubmissionArea({
   const isCodeUpload = subType === 'FileUpload';
 
   const statusFromProgress = step.submissionStatus ?? 'IN_PROGRESS';
-  const activeReattempt = statusFromProgress === 'GRADED' && isReattempting;
+  const activeReattempt = statusFromProgress === 'GRADED' && isReattempting && !isClosed;
   const isAwaitingGrading = statusFromProgress === 'SUBMITTED_FOR_REVIEW';
   const activeStatus = isAwaitingGrading
     ? 'SUBMITTED_FOR_REVIEW'
@@ -169,7 +173,8 @@ export function StepSubmissionArea({
       ? 'IN_PROGRESS'
       : statusFromProgress;
 
-  const maxAttempts = step.max_attempts;
+  const maxAttempts = effectiveStepMaxAttempts(step);
+  const extraAttempts = step.attemptOverride?.extraAttempts ?? 0;
   const attemptsCount = step.attempts?.length ?? step.attemptsMade ?? 0;
   const canReattempt = maxAttempts == null || attemptsCount < maxAttempts;
   const attemptsLeft =
@@ -183,8 +188,9 @@ export function StepSubmissionArea({
   const isAutograding = isAutogradeActive(latestTimeline?.status);
   const latestFailed = latestTimeline?.status === 'ERROR' && !activeReattempt;
 
-  // A failed attempt reopens the step, unless that was the last attempt or the course is read-only
-  const showEditor = !readOnly && activeStatus === 'IN_PROGRESS' && !(latestFailed && !canReattempt);
+  // A failed attempt reopens the step, unless that was the last attempt or no more work is taken
+  const showEditor =
+    !readOnly && !isClosed && activeStatus === 'IN_PROGRESS' && !(latestFailed && !canReattempt);
 
   const badgeVariant = latestFailed
     ? 'error'
@@ -201,7 +207,9 @@ export function StepSubmissionArea({
         ? isAutograding && latestTimeline
           ? GRADING_STATUS_LABELS[latestTimeline.status]
           : 'Submitted for grading'
-        : 'In progress';
+        : isClosed
+          ? 'Closed'
+          : 'In progress';
 
   // Live timer in the pill, plus one line of detail underneath when there's something to explain
   const now = useNow(isAutograding || latestTimeline?.status === 'AWAITING_REVIEW');
@@ -220,9 +228,11 @@ export function StepSubmissionArea({
         </span>{' '}
         {readOnly
           ? 'This attempt was not scored.'
-          : canReattempt
-            ? 'This attempt was not scored. You can submit again, or ask your instructor to re-run grading.'
-            : 'This attempt was not scored and you have no attempts left. Ask your instructor to re-run grading.'}
+          : isClosed
+            ? 'This attempt was not scored. Ask your instructor to re-run grading.'
+            : canReattempt
+              ? 'This attempt was not scored. You can submit again, or ask your instructor to re-run grading.'
+              : 'This attempt was not scored and you have no attempts left. Ask your instructor to re-run grading.'}
       </>
     );
   } else if (isAutograding && latestTimeline) {
@@ -254,14 +264,23 @@ export function StepSubmissionArea({
 
   if (isReadOnlyStep(step)) {
     // Once it's complete, the button only leads on to the next step
-    const canAct = !readOnly && Boolean(onCompleteStep) && (!step.isComplete || isNextStepOpen);
-    if (!feedback && !canAct) {
+    const canAct =
+      !readOnly && Boolean(onCompleteStep) && (step.isComplete ? isNextStepOpen : !isClosed);
+    const showClosed = isClosed && !readOnly && !step.isComplete;
+    if (!feedback && !canAct && !showClosed) {
       return null;
     }
 
     return (
       <div className={styles.area}>
         {feedbackAlert}
+        {showClosed && (
+          <div className={styles.panel}>
+            <div className={styles.panelFooter}>
+              <span className={styles.footerNote}>Closed · Not completed</span>
+            </div>
+          </div>
+        )}
         {canAct && onCompleteStep && (
           <div className={styles.panel}>
             <div className={styles.panelFooter}>
@@ -294,7 +313,9 @@ export function StepSubmissionArea({
   const isCheckoff = step.gradingType?.type === 'CHECKOFF';
   const isSubmitting = submittingStepId === step.id;
   const attemptsText =
-    attemptsLeft != null ? `${attemptsLeft} of ${maxAttempts} attempts left` : 'Unlimited attempts';
+    attemptsLeft != null
+      ? `${attemptsLeft} of ${maxAttempts} attempts left${extraAttempts > 0 ? ` (+${extraAttempts} extra)` : ''}`
+      : 'Unlimited attempts';
   const keepsLatest = step.gradePolicy === 'LATEST';
   const gradeKept = getKeptAttempt(step);
   const keptLabel = keepsLatest ? 'Latest grade' : 'Highest grade';
@@ -326,6 +347,8 @@ export function StepSubmissionArea({
       : `Working on attempt ${attemptsCount + 1}. Your earlier score stays until you submit.`;
   } else if (latestFailed) {
     panelSub = null;
+  } else if (isClosed && !readOnly) {
+    panelSub = attemptsCount > 0 ? null : 'Not submitted';
   } else {
     panelSub = readOnly
       ? 'Submissions are closed.'
@@ -335,11 +358,17 @@ export function StepSubmissionArea({
   }
 
   const neededScore = scoreToFinish(step);
-  const showMinScoreNote = !readOnly && isGraded && hasNextStep && !canContinue && neededScore !== null;
+  const showMinScoreNote =
+    !readOnly && !isClosed && isGraded && hasNextStep && !canContinue && neededScore !== null;
   const showReattempt = !readOnly && isGraded && canReattempt;
   const showContinue = !readOnly && Boolean(onCompleteStep) && canContinue;
   const showPanel =
-    readOnly || attemptsCount > 0 || activeStatus !== 'IN_PROGRESS' || Boolean(feedback) || showContinue;
+    readOnly ||
+    isClosed ||
+    attemptsCount > 0 ||
+    activeStatus !== 'IN_PROGRESS' ||
+    Boolean(feedback) ||
+    showContinue;
   const showPanelFooter = (!readOnly && isGraded) || showContinue;
 
   const submitDisabled =
@@ -415,11 +444,16 @@ export function StepSubmissionArea({
           {showPanelFooter && (
             <div className={styles.panelFooter}>
               {/* The answer box below shows the attempts while it's open */}
-              <span className={styles.footerNote}>{showEditor ? '' : attemptsText}</span>
+              <span className={styles.footerNote}>{showEditor || isClosed ? '' : attemptsText}</span>
               <div className={styles.actions}>
                 {showReattempt && (
-                  <button type="button" className={styles.button} onClick={() => setIsReattempting(true)}>
-                    Re-attempt step
+                  <button
+                    type="button"
+                    className={styles.button}
+                    onClick={() => setIsReattempting(true)}
+                    disabled={isClosed}
+                  >
+                    {isClosed ? 'Closed' : 'Re-attempt step'}
                   </button>
                 )}
                 {showContinue && onCompleteStep && (

@@ -59,7 +59,7 @@ describe('AssignmentsService', () => {
     leftJoin: vi.fn(),
     where: vi.fn(),
     andWhere: vi.fn(),
-    getResult: vi.fn(),
+    getResult: vi.fn().mockResolvedValue([]),
     getSingleResult: vi.fn(),
   };
 

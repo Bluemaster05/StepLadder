@@ -60,15 +60,16 @@ export function StudentCourseView({
   const currentHeading = past.length > 0 ? 'Current assignments' : 'Assignments';
 
   // The same pick as the dashboard: work that is still on time comes before overdue work
-  const open = remaining.filter((assignment) => !assignment.isUpcoming);
+  const workable = remaining.filter((assignment) => !assignment.isClosed);
+  const open = workable.filter((assignment) => !assignment.isUpcoming);
   const nextAssignment =
-    open.find((assignment) => !isOverdue(assignment)) ?? open[0] ?? remaining[0] ?? null;
+    open.find((assignment) => !isOverdue(assignment)) ?? open[0] ?? workable[0] ?? null;
   const nextDue = nextAssignment ? formatDueCell(nextAssignment.dueDate, todayStart) : null;
 
   const eyebrow = [course.sequence, course.term].filter(Boolean).join(' · ');
 
   const ladder = toLadderEntries(
-    remaining,
+    workable,
     today,
     (_assignment, due, isToday) =>
       `${course.title} · ${isToday ? 'Today' : due.toLocaleDateString('en-US', { weekday: 'long' })}`,
@@ -178,7 +179,7 @@ export function StudentCourseView({
           next={archived ? null : nextAssignment}
           assignmentHref={href}
         />
-        <CourseSchedule today={today} loading={loading} assignments={remaining} assignmentHref={href} ladder={ladder} />
+        <CourseSchedule today={today} loading={loading} assignments={workable} assignmentHref={href} ladder={ladder} />
       </aside>
     </div>
   );

@@ -15,7 +15,8 @@ open **Scripting Lab**.
 ## What is counted
 
 - Students enrolled now, and published steps. Drafts, TAs and people who left don't count.
-- Grades follow the step's grade policy and the teacher's overrides, like everywhere else.
+- Grades follow the step's grade policy and the teacher's overrides, and a student's
+  extra attempts and own due date apply, like everywhere else.
 - A step's "completed" moment is when the attempt that finished it was handed in, not when it
   was graded.
 - On the course page, an assignment that isn't due yet only counts for students who finished it.
