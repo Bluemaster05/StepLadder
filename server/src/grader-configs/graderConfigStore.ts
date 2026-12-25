@@ -1,5 +1,8 @@
 // Core EntityManager: these only need find/create/flush, so both the API and tests can call them
-import { EntityManager } from '@mikro-orm/core';
+import {
+  EntityManager,
+  UniqueConstraintViolationException,
+} from '@mikro-orm/core';
 import { GraderConfig } from './entities/grader-config.entity';
 import {
   PLATFORM_SETTINGS_ID,
@@ -52,6 +55,23 @@ export interface ResolvedGraderConfig {
   buildCommand?: string | null;
 }
 
+/**
+ * Saves a row there can only be one of. On a new server, requests that arrive together all
+ * find it missing and add it; the ones that lose use the winner's. Saved on its own, so
+ * losing doesn't break a transaction the caller is in.
+ */
+async function insertOnce(
+  em: EntityManager,
+  create: (own: EntityManager) => object,
+): Promise<void> {
+  const own = em.fork();
+  try {
+    await own.persist(create(own)).flush();
+  } catch (err) {
+    if (!(err instanceof UniqueConstraintViolationException)) throw err;
+  }
+}
+
 /** The app-wide default config, created with the built-in values if it doesn't exist yet. */
 export async function getSystemDefaultConfig(
   em: EntityManager,
@@ -63,13 +83,14 @@ export async function getSystemDefaultConfig(
   );
   if (existing) return existing;
 
-  const created = em.create(GraderConfig, {
-    ...BUILT_IN_GRADER_CONFIG,
-    isSystemDefault: true,
-    owner: null,
-  });
-  await em.persist(created).flush();
-  return created;
+  await insertOnce(em, (own) =>
+    own.create(GraderConfig, {
+      ...BUILT_IN_GRADER_CONFIG,
+      isSystemDefault: true,
+      owner: null,
+    }),
+  );
+  return em.findOneOrFail(GraderConfig, { isSystemDefault: true });
 }
 
 /** Platform-wide caps, created with the built-in values if missing. */
@@ -81,12 +102,13 @@ export async function getPlatformSettings(
   });
   if (existing) return existing;
 
-  const created = em.create(PlatformSettings, {
-    id: PLATFORM_SETTINGS_ID,
-    ...DEFAULT_PLATFORM_LIMITS,
-  });
-  await em.persist(created).flush();
-  return created;
+  await insertOnce(em, (own) =>
+    own.create(PlatformSettings, {
+      id: PLATFORM_SETTINGS_ID,
+      ...DEFAULT_PLATFORM_LIMITS,
+    }),
+  );
+  return em.findOneOrFail(PlatformSettings, { id: PLATFORM_SETTINGS_ID });
 }
 
 /** A saved config, or a playground lab's settings with its name. */

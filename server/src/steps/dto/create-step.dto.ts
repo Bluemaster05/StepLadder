@@ -9,7 +9,6 @@ import {
   IsPositive,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -18,6 +17,7 @@ import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.en
 import { StepGradePolicyEnum } from '../enums/stepGradePolicy.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
+import { IsOmittable, MaxLength } from '../../common/validation/decorators';
 
 export const MAX_BUILD_COMMAND_LENGTH = 4000;
 export const MAX_STEP_TITLE_LENGTH = 255;
@@ -109,7 +109,7 @@ export class CreateStepDto {
   @IsInt()
   @Min(0)
   @Max(MAX_STEP_NUMBER)
-  @IsOptional()
+  @IsOmittable()
   points?: number;
 
   @ApiPropertyOptional({
@@ -149,7 +149,7 @@ export class CreateStepDto {
   @IsInt()
   @Min(0)
   @Max(MAX_STEP_NUMBER)
-  @IsOptional()
+  @IsOmittable()
   order?: number;
 
   @ApiPropertyOptional({
@@ -162,7 +162,7 @@ export class CreateStepDto {
     enum: StepCompletionCriterionEnum,
   })
   @IsEnum(StepCompletionCriterionEnum)
-  @IsOptional()
+  @IsOmittable()
   completion_criterion?: StepCompletionCriterionEnum;
 
   @ApiPropertyOptional({
@@ -173,7 +173,7 @@ export class CreateStepDto {
     enumName: 'StepGradePolicyEnum',
   })
   @IsEnum(StepGradePolicyEnum)
-  @IsOptional()
+  @IsOmittable()
   grade_policy?: StepGradePolicyEnum;
 
   @ApiPropertyOptional({
@@ -222,7 +222,7 @@ export class CreateStepDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @IsOptional()
+  @IsOmittable()
   max_upload_mb?: number;
 
   @ApiPropertyOptional({

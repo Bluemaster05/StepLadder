@@ -1,9 +1,12 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { stackOf } from '../logging/stackOf';
 import { promises as fs } from 'fs';
 import path from 'path';
 import dirExists from '../common/functions/dirExists';
-import { getGradingFilesDir } from '../common/functions/storagePaths';
+import {
+  getGradingFilesDir,
+  uniqueZipName,
+} from '../common/functions/storagePaths';
 import { moveUploadedFile } from '../common/uploads/moveUploadedFile';
 
 @Injectable()
@@ -24,43 +27,29 @@ export class StepsGradingStorageService {
     }
   }
 
+  /** Keeps an upload as a step's grading file. The one it replaces stays; see removeFile. */
   async saveFile(
     file: Pick<Express.Multer.File, 'path'>,
     stepId: number,
   ): Promise<string> {
     await this.createBasePathIfNotExists();
-    const filePath = path.join(this.basePath, `${stepId}_${Date.now()}.zip`);
-    if (await this.fileExists(stepId)) {
-      await this.deleteFile(stepId);
-    }
-    await moveUploadedFile(file, filePath);
-    const fileName = path.basename(filePath);
+    const fileName = uniqueZipName(String(stepId));
+    await moveUploadedFile(file, path.join(this.basePath, fileName));
     return fileName;
   }
 
-  async getPath(stepId: number): Promise<string> {
-    await this.createBasePathIfNotExists();
-    const files = await fs.readdir(this.basePath);
-    const file = files.find(
-      (f) => f.startsWith(`${stepId}_`) && f.endsWith('.zip'),
-    );
-
-    if (!file) {
-      throw new NotFoundException(`Grading file for step ${stepId} not found`);
-    }
-
-    return path.join(this.basePath, file);
-  }
-
-  async fileExists(stepId: number): Promise<boolean> {
-    await this.createBasePathIfNotExists();
-    const files = await fs.readdir(this.basePath);
-    return files.some((f) => f.startsWith(`${stepId}_`) && f.endsWith('.zip'));
-  }
-
-  async deleteFile(stepId: number): Promise<void> {
-    await this.createBasePathIfNotExists();
-    const filePath = await this.getPath(stepId);
-    await fs.unlink(filePath);
+  /**
+   * Deletes a grading file no step uses any more. Call once the step's new file is saved in
+   * the database, so a failed or simultaneous save can't leave a step without its grader.
+   */
+  async removeFile(fileName: string): Promise<void> {
+    await fs
+      .rm(path.join(this.basePath, path.basename(fileName)), { force: true })
+      .catch((err: unknown) =>
+        this.logger.warn(
+          `Could not delete grading file ${fileName}`,
+          stackOf(err),
+        ),
+      );
   }
 }

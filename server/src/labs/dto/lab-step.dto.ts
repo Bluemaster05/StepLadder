@@ -5,11 +5,11 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  MaxLength,
   Min,
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { MaxLength } from '../../common/validation/decorators';
 
 // ---------------- Request ----------------
 

@@ -221,3 +221,11 @@ describe('zipGraderFiles', () => {
     ).toHaveProperty('error');
   });
 });
+
+describe('htmlToText on repetitive input', () => {
+  it.each(['<', '<li', ' ', '<br ', '&'])('stays fast for %j', (piece) => {
+    const started = Date.now();
+    htmlToText(`<b>${piece.repeat(500_000)}x`);
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+});

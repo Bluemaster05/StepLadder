@@ -160,4 +160,18 @@ describe('checkpoints', () => {
     });
     expect(binary).toMatchObject({ patch: null, reason: 'Binary file' });
   });
+
+  it('gives up on big files with nothing in common', async () => {
+    const numbers = (prefix: string) =>
+      Array.from({ length: 50_000 }, (_, i) => `${prefix}${i}`).join('\n');
+    const [from, to] = [`${before}-big`, `${after}-big`];
+    await makeTarGz(from, [{ name: 'a', type: 'file', body: numbers('x') }]);
+    await makeTarGz(to, [{ name: 'a', type: 'file', body: numbers('y') }]);
+    await expect(
+      diffCheckpointFile(from, to, 'a', { from: 'before', to: 'after' }),
+    ).resolves.toMatchObject({
+      patch: null,
+      reason: 'Too many differences to compare',
+    });
+  });
 });

@@ -2,7 +2,6 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDate,
   IsEnum,
   IsIn,
   IsInt,
@@ -11,11 +10,11 @@ import {
   IsString,
   IsUUID,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import { LogLevelEnum } from '../enums/logLevel.enum';
 import { LogSourceEnum } from '../enums/logSource.enum';
+import { IsStorableDate, MaxLength } from '../../common/validation/decorators';
 
 export const STATUS_CLASSES = ['2xx', '3xx', '4xx', '5xx'] as const;
 export type StatusClass = (typeof STATUS_CLASSES)[number];
@@ -44,7 +43,7 @@ class LogsPageQueryDto {
     format: 'date-time',
   })
   @Type(() => Date)
-  @IsDate()
+  @IsStorableDate()
   @IsOptional()
   from?: Date;
 
@@ -54,7 +53,7 @@ class LogsPageQueryDto {
     format: 'date-time',
   })
   @Type(() => Date)
-  @IsDate()
+  @IsStorableDate()
   @IsOptional()
   to?: Date;
 

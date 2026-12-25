@@ -6,11 +6,11 @@ import {
   IsEnum,
   IsOptional,
   IsString,
-  MaxLength,
   MinLength,
 } from 'class-validator';
 import { Role } from '../enums/role.enum';
 import { UserNameDto } from './user-name.dto';
+import { MaxLength } from '../../common/validation/decorators';
 
 export class CreateUserDto extends UserNameDto {
   @ApiProperty({

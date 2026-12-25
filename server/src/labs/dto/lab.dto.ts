@@ -15,7 +15,6 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
   MinLength,
   ValidateNested,
@@ -30,6 +29,7 @@ import { GradingRunPhaseEnum } from '../../grading-runs/enums/gradingRunPhase.en
 import { ActivityStatusEnum } from '../../submissions/activityLog';
 import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
 import { LabSampleKindEnum } from '../enums/labSampleKind.enum';
+import { IsOmittable, MaxLength } from '../../common/validation/decorators';
 
 export const MAX_BUILD_COMMAND_LENGTH = 4000;
 export const MAX_SAMPLE_TEXT_LENGTH = 200_000;
@@ -42,7 +42,10 @@ export class LabSettingsDto extends OmitType(CreateGraderConfigDto, [
   'notes',
 ] as const) {}
 
-export class UpdateLabSettingsDto extends PartialType(LabSettingsDto) {}
+export class UpdateLabSettingsDto extends PartialType(LabSettingsDto, {
+  // Otherwise null passes for fields that can't be null
+  skipNullProperties: false,
+}) {}
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -71,7 +74,7 @@ export class UpdateLabDto {
   @IsString()
   @MinLength(1)
   @MaxLength(80)
-  @IsOptional()
+  @IsOmittable()
   name?: string;
 
   @ApiPropertyOptional({ type: UpdateLabSettingsDto })
@@ -96,7 +99,7 @@ export class UpdateLabDto {
   @IsInt()
   @Min(0)
   @Max(MAX_LAB_POINTS)
-  @IsOptional()
+  @IsOmittable()
   totalPoints?: number;
 }
 
@@ -137,7 +140,7 @@ export class UpdateLabSampleDto {
   @IsString()
   @MinLength(1)
   @MaxLength(80)
-  @IsOptional()
+  @IsOmittable()
   name?: string;
 
   @ApiPropertyOptional({ description: 'The answer, for a TEXT sample' })

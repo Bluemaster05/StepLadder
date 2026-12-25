@@ -8,10 +8,14 @@ import {
   IsNumber,
   IsOptional,
   IsString,
-  MaxLength,
 } from 'class-validator';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
+import {
+  IsOmittable,
+  IsStorableDate,
+  MaxLength,
+} from '../../common/validation/decorators';
 
 export class CreateAssignmentDto {
   @ApiProperty({
@@ -35,6 +39,7 @@ export class CreateAssignmentDto {
     format: 'date-time',
     nullable: true,
   })
+  @IsStorableDate()
   @IsISO8601()
   @IsOptional()
   due_date?: Date | null;
@@ -51,7 +56,7 @@ export class CreateAssignmentDto {
     example: true,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOmittable()
   visableToStudents?: boolean;
 
   @ApiPropertyOptional({
@@ -60,7 +65,7 @@ export class CreateAssignmentDto {
     enum: StepProgressionModeEnum,
   })
   @IsEnum(StepProgressionModeEnum)
-  @IsOptional()
+  @IsOmittable()
   step_progression_mode?: StepProgressionModeEnum;
 
   @ApiPropertyOptional({

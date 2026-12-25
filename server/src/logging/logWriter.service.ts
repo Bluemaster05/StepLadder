@@ -9,6 +9,7 @@ import { AppLog } from './entities/app-log.entity';
 import { RequestTiming } from '../performance/entities/request-timing.entity';
 import { runWithoutLogContext } from './logContext';
 import { RequestLog } from './entities/request-log.entity';
+import { storable } from '../common/validation/storableInput';
 
 // Rows are saved in batches, at most this long after they were logged
 const FLUSH_DELAY_MS = 1000;
@@ -115,25 +116,6 @@ export class LogWriter implements OnModuleInit, OnApplicationShutdown {
 }
 
 /**
- * Postgres rejects NUL characters in text and jsonb, and they can arrive in a request
- * body or a log message. Only rows retried one at a time are cleaned, since NULs are rare.
- */
-export function withoutNul<T>(value: T): T {
-  return stripNul(value) as T;
-}
-
-function stripNul(value: unknown): unknown {
-  if (typeof value === 'string') return value.replaceAll('\u0000', '');
-  if (Array.isArray(value)) return value.map(stripNul);
-  if (value === null || typeof value !== 'object' || value instanceof Date) {
-    return value;
-  }
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [stripNul(key), stripNul(item)]),
-  );
-}
-
-/**
  * Whether Postgres rejected a row's data: SQLSTATE class 22 (data exception, e.g. a NUL
  * in jsonb), 23 (integrity, e.g. its user was deleted before it was saved), or 08P01,
  * which is what a NUL in a text value gets ("invalid message format"). Anything else
@@ -160,7 +142,7 @@ function describe(err: unknown): string {
 
 /**
  * Insert rows in one statement. If the database rejected a row's data, insert them one
- * at a time (NULs removed), so a bad row only loses itself and not the rest of the batch.
+ * at a time (cleaned), so a bad row only loses itself and not the rest of the batch.
  * Other failures, like a lost connection, are reported once: retrying row by row would
  * fail the same way, and could save rows twice if the batch had in fact committed.
  */
@@ -184,7 +166,7 @@ async function insertAll<T extends object>(
   }
   for (const row of rows) {
     try {
-      await em.insert(entity, withoutNul(row));
+      await em.insert(entity, storable(row));
     } catch (err) {
       process.stderr.write(`Could not save a ${what} row: ${describe(err)}\n`);
     }

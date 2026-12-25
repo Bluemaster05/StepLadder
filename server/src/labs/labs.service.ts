@@ -26,6 +26,7 @@ import {
   getGradingFilesDir,
   getLabRunDir,
   getLabSamplesDir,
+  uniqueZipName,
 } from '../common/functions/storagePaths';
 import { moveUploadedFile } from '../common/uploads/moveUploadedFile';
 import { isZipUpload } from '../common/uploads/zip-file.pipe';
@@ -228,7 +229,7 @@ export class LabsService {
     const dir = getGradingFilesDir();
     await fs.mkdir(dir, { recursive: true });
     // A new name for every upload: image builds cache by file name
-    const fileName = `lab-${lab.id}_${Date.now()}.zip`;
+    const fileName = uniqueZipName(`lab-${lab.id}`);
     await moveUploadedFile(file, path.join(dir, fileName));
     const previous = lab.graderFileName;
     lab.graderFileName = fileName;
@@ -252,7 +253,7 @@ export class LabsService {
       throw new NotFoundException('This lab has no grader yet');
     }
     return {
-      path: path.join(getGradingFilesDir(), path.basename(lab.graderFileName)),
+      path: await storedFile(getGradingFilesDir(), lab.graderFileName),
       name: lab.graderOriginalName ?? 'grader.zip',
     };
   }
@@ -344,7 +345,7 @@ export class LabsService {
     }
     return {
       kind: 'path',
-      path: path.join(getLabSamplesDir(lab.id), path.basename(sample.fileName)),
+      path: await storedFile(getLabSamplesDir(lab.id), sample.fileName),
       name:
         sample.originalName ??
         (sample.kind === LabSampleKindEnum.ZIP ? 'sample.zip' : 'sample'),
@@ -758,4 +759,15 @@ export function safeFileName(name: string): string {
   const base = path.basename(name.replace(/\\/g, '/'));
   const cleaned = base.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
   return cleaned.slice(0, 120) || 'file';
+}
+
+/** Where an upload is kept. A 404 when it's gone from disk. */
+async function storedFile(dir: string, fileName: string): Promise<string> {
+  const filePath = path.join(dir, path.basename(fileName));
+  try {
+    await fs.access(filePath);
+  } catch {
+    throw new NotFoundException('The uploaded file is no longer stored');
+  }
+  return filePath;
 }

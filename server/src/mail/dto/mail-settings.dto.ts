@@ -7,10 +7,10 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import { MailProvider } from '../mailProvider.enum';
+import { MaxLength } from '../../common/validation/decorators';
 
 export class MailSettingsDto {
   @ApiProperty({ enum: MailProvider, enumName: 'MailProvider' })

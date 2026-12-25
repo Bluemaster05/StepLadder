@@ -1,14 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsEnum,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  MaxLength,
-} from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { PageInfoDto, PageQueryDto } from '../../common/dto/page.dto';
 import { FeedbackType } from '../enums/feedbackType.enum';
+import { MaxLength } from '../../common/validation/decorators';
 
 export const MAX_FEEDBACK_LENGTH = 5000;
 

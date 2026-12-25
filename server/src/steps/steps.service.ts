@@ -501,6 +501,7 @@ export class StepsService {
       }),
     });
 
+    const replacedFile = file ? step.gradingFileName : undefined;
     if (file) {
       const fileName = await this.stepsGradingStorageService.saveFile(
         file,
@@ -513,6 +514,13 @@ export class StepsService {
     }
 
     await this.em.flush();
+    if (
+      replacedFile &&
+      // Seeded steps share grading files
+      (await this.em.count(Step, { gradingFileName: replacedFile })) === 0
+    ) {
+      await this.stepsGradingStorageService.removeFile(replacedFile);
+    }
     // A new grader, config or build command may need a setup or grader image built
     if (file || grader_config_id !== undefined || build_command !== undefined) {
       await this.imageBuilds.queueForStep(step.id);

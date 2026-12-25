@@ -92,6 +92,7 @@ describe('StepsService', () => {
   let assignmentsFindOne: ReturnType<typeof vi.fn>;
   let isCourseStaff: ReturnType<typeof vi.fn>;
   let saveFile: ReturnType<typeof vi.fn>;
+  let removeFile: ReturnType<typeof vi.fn>;
   let resolveForStep: ReturnType<typeof vi.fn>;
   let queueForStep: ReturnType<typeof vi.fn>;
   let service: StepsService;
@@ -140,6 +141,7 @@ describe('StepsService', () => {
     gradingTypeFindOne = vi.fn().mockResolvedValue(gradingTypes.checkoff);
     assignmentsFindOne = vi.fn().mockResolvedValue(makeAssignment());
     isCourseStaff = vi.fn().mockResolvedValue(false);
+    removeFile = vi.fn().mockResolvedValue(undefined);
     saveFile = vi.fn().mockResolvedValue('30_123.zip');
     resolveForStep = vi.fn().mockResolvedValue({ id: 5 });
     queueForStep = vi.fn().mockResolvedValue(undefined);
@@ -155,7 +157,7 @@ describe('StepsService', () => {
         findOne: assignmentsFindOne,
         isCourseStaff,
       }),
-      stub<StepsGradingStorageService>({ saveFile }),
+      stub<StepsGradingStorageService>({ saveFile, removeFile }),
       stub<GraderConfigsService>({ resolveForStep }),
       stub<GraderImageBuildsService>({ queueForStep }),
     );
@@ -382,6 +384,17 @@ describe('StepsService', () => {
 
       expect(saveFile).toHaveBeenCalledWith(file, 30);
       expect(step.gradingFileName).toBe('30_123.zip');
+      expect(removeFile).toHaveBeenCalledWith('old.zip');
+    });
+
+    it('keeps the replaced grader file while another step uses it', async () => {
+      step.gradingType = gradingTypes.autograde;
+      step.gradingFileName = 'shared.zip';
+      em.count.mockResolvedValue(1);
+
+      await service.update(30, {}, teacher, file);
+
+      expect(removeFile).not.toHaveBeenCalled();
     });
   });
 

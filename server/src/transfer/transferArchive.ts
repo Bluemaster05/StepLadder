@@ -16,6 +16,7 @@ import {
   TRANSFER_VERSION,
   TransferManifest,
 } from './transferFormat';
+import { unstorableInputReason } from '../common/validation/storableInput';
 
 /** A stored file going into an export. */
 export interface ArchiveSource {
@@ -123,6 +124,8 @@ export async function parseManifest(json: string): Promise<TransferManifest> {
       'This export was created by a newer version of StepLadder. Update this server before importing this file.',
     );
   }
+  const reason = unstorableInputReason(raw);
+  if (reason) throw new BadRequestException(reason);
   const manifest = plainToInstance(TransferManifest, raw);
   const problems = problemsOf(
     await validate(manifest, { whitelist: true, forbidNonWhitelisted: true }),

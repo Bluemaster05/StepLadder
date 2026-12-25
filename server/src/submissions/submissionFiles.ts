@@ -22,20 +22,24 @@ export function isFileSubmissionType(type: SubmissionTypeEnum): boolean {
 export const SUBMISSION_FILE_TYPES = ATTACHMENT_TYPES;
 
 /** Whether a rich text answer has something to read: text, an image or a rule. */
-function hasRichTextContent(node: unknown): boolean {
-  if (typeof node !== 'object' || node === null) return false;
-  if (
-    'type' in node &&
-    (node.type === 'image' || node.type === 'horizontalRule')
-  )
-    return true;
-  if ('text' in node && typeof node.text === 'string' && node.text.trim())
-    return true;
-  return (
-    'content' in node &&
-    Array.isArray(node.content) &&
-    node.content.some(hasRichTextContent)
-  );
+function hasRichTextContent(doc: unknown): boolean {
+  // Not recursive: a student can send a doc nested deeper than the stack goes
+  const pending = [doc];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (typeof node !== 'object' || node === null) continue;
+    if (
+      'type' in node &&
+      (node.type === 'image' || node.type === 'horizontalRule')
+    )
+      return true;
+    if ('text' in node && typeof node.text === 'string' && node.text.trim())
+      return true;
+    if ('content' in node && Array.isArray(node.content)) {
+      for (const child of node.content as unknown[]) pending.push(child);
+    }
+  }
+  return false;
 }
 
 /** Refuses a written answer with nothing in it, which would only use up an attempt. */

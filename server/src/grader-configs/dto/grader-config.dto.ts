@@ -11,13 +11,17 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
 import { NetworkAccessEnum } from '../enums/networkAccess.enum';
 import { APPROVED_GRADER_IMAGES } from '../graderConfigDefaults';
+import {
+  IsOmittable,
+  IsWithinDbInt,
+  MaxLength,
+} from '../../common/validation/decorators';
 
 export const MAX_SETUP_COMMAND_LENGTH = 4000;
 export const MAX_NOTES_LENGTH = 10000;
@@ -211,7 +215,10 @@ export class CreateGraderConfigDto {
   dockerImages?: string | null;
 }
 
-export class UpdateGraderConfigDto extends PartialType(CreateGraderConfigDto) {}
+export class UpdateGraderConfigDto extends PartialType(CreateGraderConfigDto, {
+  // Otherwise null passes for fields that can't be null
+  skipNullProperties: false,
+}) {}
 
 export class GraderConfigResponseDto {
   @ApiProperty() id!: number;
@@ -435,24 +442,24 @@ export class UpdateGraderLimitsDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(2_147_483_647)
-  @IsOptional()
+  @IsWithinDbInt()
+  @IsOmittable()
   maxGraderTimeoutSeconds?: number;
 
   @ApiPropertyOptional({ example: 2048 })
   @Type(() => Number)
   @IsInt()
   @Min(64)
-  @Max(2_147_483_647)
-  @IsOptional()
+  @IsWithinDbInt()
+  @IsOmittable()
   maxGraderMemoryMb?: number;
 
   @ApiPropertyOptional({ example: 500 })
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(2_147_483_647)
-  @IsOptional()
+  @IsWithinDbInt()
+  @IsOmittable()
   maxUploadMb?: number;
 
   // Capped at a day: the worker's timer can't go past about 24 days, and no build should
@@ -461,7 +468,7 @@ export class UpdateGraderLimitsDto {
   @IsInt()
   @Min(30)
   @Max(86400)
-  @IsOptional()
+  @IsOmittable()
   maxBuildSeconds?: number;
 
   @ApiPropertyOptional({ example: 2048, minimum: 256, maximum: 65536 })
@@ -469,7 +476,7 @@ export class UpdateGraderLimitsDto {
   @IsInt()
   @Min(256)
   @Max(65536)
-  @IsOptional()
+  @IsOmittable()
   maxBuildMemoryMb?: number;
 
   @ApiPropertyOptional({ example: 4096, minimum: 256, maximum: 262144 })
@@ -477,17 +484,17 @@ export class UpdateGraderLimitsDto {
   @IsInt()
   @Min(256)
   @Max(262144)
-  @IsOptional()
+  @IsOmittable()
   maxImageMb?: number;
 
   @ApiPropertyOptional()
   @IsBoolean()
-  @IsOptional()
+  @IsOmittable()
   sandboxShellEnabled?: boolean;
 
   @ApiPropertyOptional()
   @IsBoolean()
-  @IsOptional()
+  @IsOmittable()
   agentAccessEnabled?: boolean;
 
   @ApiPropertyOptional({ example: 2, minimum: 0, maximum: 100 })
@@ -495,7 +502,7 @@ export class UpdateGraderLimitsDto {
   @IsInt()
   @Min(0)
   @Max(100)
-  @IsOptional()
+  @IsOmittable()
   maxSandboxSessions?: number;
 
   @ApiPropertyOptional({ example: 1, minimum: 1, maximum: 64 })
@@ -503,7 +510,7 @@ export class UpdateGraderLimitsDto {
   @IsInt()
   @Min(1)
   @Max(64)
-  @IsOptional()
+  @IsOmittable()
   gradingConcurrency?: number;
 
   @ApiPropertyOptional({ example: 1, minimum: 1, maximum: 32 })
@@ -511,7 +518,7 @@ export class UpdateGraderLimitsDto {
   @IsInt()
   @Min(1)
   @Max(32)
-  @IsOptional()
+  @IsOmittable()
   sandboxConcurrency?: number;
 
   @ApiPropertyOptional({ example: 1, minimum: 0.25, maximum: 64 })
@@ -519,7 +526,7 @@ export class UpdateGraderLimitsDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.25)
   @Max(64)
-  @IsOptional()
+  @IsOmittable()
   graderCpuLimit?: number;
 }
 

@@ -1,4 +1,7 @@
-import type { EntityManager } from '@mikro-orm/core';
+import {
+  type EntityManager,
+  UniqueConstraintViolationException,
+} from '@mikro-orm/core';
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   getPlatformSettings,
@@ -107,6 +110,24 @@ describe('graderConfigStore', () => {
         id: PLATFORM_SETTINGS_ID,
       });
       expect(em.create).not.toHaveBeenCalled();
+    });
+
+    it("uses another request's row when both add it at once", async () => {
+      const theirs = makeLimits({ maxGraderMemoryMb: 4096 });
+      em.findOne.mockResolvedValue(null);
+      em.flush.mockRejectedValue(
+        new UniqueConstraintViolationException(new Error('duplicate key')),
+      );
+      em.findOneOrFail.mockResolvedValue(theirs);
+
+      await expect(getPlatformSettings(coreEm)).resolves.toBe(theirs);
+    });
+
+    it('passes on any other failure to save the row', async () => {
+      em.findOne.mockResolvedValue(null);
+      em.flush.mockRejectedValue(new Error('db down'));
+
+      await expect(getPlatformSettings(coreEm)).rejects.toThrow('db down');
     });
 
     it('creates the settings row with default caps when missing', async () => {
@@ -300,7 +321,7 @@ describe('graderConfigStore', () => {
     );
 
     it('creates both the app default and platform settings when neither exists', async () => {
-      em.findOneOrFail.mockResolvedValue({ id: 3, graderConfig: null });
+      em.findOneOrFail.mockResolvedValueOnce({ id: 3, graderConfig: null });
       em.findOne.mockResolvedValue(null);
 
       const resolved = await resolveConfigForStep(coreEm, 3);

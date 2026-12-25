@@ -2,18 +2,17 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDate,
   IsEnum,
   IsInt,
   IsOptional,
   IsPositive,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
+import { IsStorableDate, MaxLength } from '../../common/validation/decorators';
 
 /** Where runs come from. Shared by the list, summary and health endpoints. */
 export class GradingRunsScopeQueryDto {
@@ -93,7 +92,7 @@ export class GradingRunsFilterQueryDto extends GradingRunsScopeQueryDto {
     format: 'date-time',
   })
   @Type(() => Date)
-  @IsDate()
+  @IsStorableDate()
   @IsOptional()
   from?: Date;
 
@@ -103,7 +102,7 @@ export class GradingRunsFilterQueryDto extends GradingRunsScopeQueryDto {
     format: 'date-time',
   })
   @Type(() => Date)
-  @IsDate()
+  @IsStorableDate()
   @IsOptional()
   to?: Date;
 

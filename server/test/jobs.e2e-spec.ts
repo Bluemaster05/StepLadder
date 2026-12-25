@@ -443,10 +443,8 @@ describe('Platform jobs (e2e)', () => {
     });
   });
 
-  it('adds the job rows on first use when startup could not', async () => {
+  it('adds the job rows again when they are missing', async () => {
     await ctx.orm.em.fork().nativeDelete(PlatformJob, {});
-    // As if the startup sync had failed
-    Object.assign(runner, { synced: false });
 
     const res = await admin.get('/api/admin/jobs').expect(200);
     expect((res.body as PlatformJobDto[]).map((job) => job.key)).toEqual(

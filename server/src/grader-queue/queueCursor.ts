@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { GraderQueueSortEnum } from './dto/grader-queue-query.dto';
+import { unstorableInputReason } from '../common/validation/storableInput';
 
 interface SortKey {
   sql: string;
@@ -42,6 +43,13 @@ export function encodeCursor(
   return Buffer.from(JSON.stringify([sort, ...keys])).toString('base64url');
 }
 
+/** Whether Postgres can cast a cursor's value, since a cursor can be edited. */
+const CAN_CAST: Record<SortKey['cast'], (value: string) => boolean> = {
+  text: (value) => unstorableInputReason(value) === null,
+  bigint: (value) => /^-?\d{1,18}$/.test(value),
+  numeric: (value) => /^-?\d{1,20}(\.\d{1,20})?$/.test(value),
+};
+
 /** The key values in a cursor. A 400 for one that is malformed or from another sort. */
 export function decodeCursor(
   sort: GraderQueueSortEnum,
@@ -61,7 +69,7 @@ export function decodeCursor(
     keys.every((key, i) => {
       const value: unknown = (parsed as unknown[])[i + 1];
       if (typeof value !== 'string') return false;
-      return key.cast === 'text' || /^-?\d+(\.\d+)?$/.test(value);
+      return CAN_CAST[key.cast](value);
     });
   if (!valid) {
     throw new BadRequestException('cursor is not valid for this sort');

@@ -7,9 +7,9 @@ import {
   IsPositive,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
+import { MaxLength } from '../../common/validation/decorators';
 
 /** Whether a student's latest attempt on a step has a grade. */
 export enum GraderQueueStateEnum {

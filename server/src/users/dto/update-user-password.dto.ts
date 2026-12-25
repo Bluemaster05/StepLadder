@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { IsString, MinLength } from 'class-validator';
+import { MaxLength } from '../../common/validation/decorators';
 
 export class UpdateUserPasswordDto {
   // Named `password` so the request log redacts it

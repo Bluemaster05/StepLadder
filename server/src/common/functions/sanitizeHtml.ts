@@ -1,5 +1,7 @@
+import { BadRequestException } from '@nestjs/common';
 import createDOMPurify, { type Config, type DOMPurify } from 'dompurify';
 import { JSDOM } from 'jsdom';
+import { isTooComplexHtml } from './htmlCost';
 
 const DOCTYPE_PATTERN = /^\s*<!doctype html[^>]*>/i;
 const DOCUMENT_PATTERN = /<(?:!doctype|html|head|body)[\s>]/i;
@@ -43,8 +45,14 @@ function getPurifier(): DOMPurify {
  * Cleans a teacher's HTML step page. Styles, stylesheets and markup stay;
  * scripts, event handlers, javascript: URLs, frames and forms are removed.
  * A full document keeps its <html>, <head> and doctype, a fragment stays a fragment.
+ * A page too complex to clean is refused.
  */
 export function sanitizeStepHtml(html: string): string {
+  if (isTooComplexHtml(html)) {
+    throw new BadRequestException(
+      'This HTML is too complex to save. Use fewer elements or shallower nesting and try again.',
+    );
+  }
   const wholeDocument = DOCUMENT_PATTERN.test(html);
   const clean = getPurifier().sanitize(html, {
     WHOLE_DOCUMENT: wholeDocument,
@@ -62,10 +70,12 @@ export function sanitizeStepHtml(html: string): string {
 /**
  * Cleans grading feedback, which may be HTML, plain text or a TipTap JSON doc.
  * TipTap JSON and plain text are returned as written, so text like
- * "Expected List<Integer>" or "a & b" isn't stripped or escaped.
+ * "Expected List<Integer>" or "a & b" isn't stripped or escaped. HTML too complex to clean
+ * is kept as its text, so a grade is never lost over it.
  */
 export function sanitizeFeedbackHtml(feedback: string): string {
   if (isRichTextDoc(feedback) || !TAG_PATTERN.test(feedback)) return feedback;
+  if (isTooComplexHtml(feedback)) return withoutTags(feedback);
   const purifier = getPurifier();
   const fragment = purifier.sanitize(feedback, {
     ...FEEDBACK_CONFIG,
@@ -79,6 +89,14 @@ export function sanitizeFeedbackHtml(feedback: string): string {
     return feedback;
   }
   return purifier.sanitize(feedback, FEEDBACK_CONFIG);
+}
+
+/** The text between the tags, with nothing left that a browser would read as a tag. */
+function withoutTags(html: string): string {
+  return html
+    .replace(/<[^<>]*>/g, ' ')
+    .replace(/<(?=[a-z!/?])/gi, '< ')
+    .trim();
 }
 
 /**

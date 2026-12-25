@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import path from 'path';
 
 /**
@@ -74,4 +75,12 @@ export function getLabRunDir(runId: number): string {
 /** Images saved for grading runs that allow Docker, one tarball each (see dockerImageCache). */
 export function getDockerImagesDir(): string {
   return path.join(getStorageRoot(), 'docker-images');
+}
+
+/**
+ * A new name for a stored zip. The time alone isn't enough: two uploads in the same
+ * millisecond would share a file.
+ */
+export function uniqueZipName(prefix: string): string {
+  return `${prefix}_${Date.now()}-${randomUUID().slice(0, 8)}.zip`;
 }

@@ -28,6 +28,8 @@ export const MAX_CHECKPOINT_ENTRIES = 20_000;
 const MAX_HASHED_BYTES = 8 * 1024 * 1024;
 /** Most of one file shown in the viewer. */
 export const MAX_VIEWED_BYTES = 1024 * 1024;
+/** Comparing two files with little in common takes far longer the bigger they are. */
+const DIFF_TIMEOUT_MS = 1000;
 
 /** What a lab run records about each checkpoint it took. */
 export interface CheckpointRecord {
@@ -300,8 +302,15 @@ export async function diffCheckpointFile(
     b?.content ?? '',
     undefined,
     undefined,
-    { context: 3 },
+    { context: 3, timeout: DIFF_TIMEOUT_MS },
   );
+  if (patch === undefined) {
+    return {
+      path: target,
+      patch: null,
+      reason: 'Too many differences to compare',
+    };
+  }
   return { path: target, patch, reason: null };
 }
 

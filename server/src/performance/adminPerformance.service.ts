@@ -16,6 +16,7 @@ import {
 import { GradingQueueService } from '../submissions/grading-queue.service';
 import { RouteControllers } from './routeControllers.service';
 import { bucketSecondsFor, bucketStarts, MAX_RANGE_DAYS } from './timeBuckets';
+import { MIN_DATE } from '../common/validation/decorators';
 
 // Redis usually answers in a millisecond, and the page waits for this
 const REDIS_CHECK_MS = 1000;
@@ -158,7 +159,8 @@ interface Range {
 
 function rangeOf(query: PerformanceRangeQueryDto): Range {
   const to = query.to ?? new Date();
-  const from = query.from ?? new Date(to.getTime() - DAY_MS);
+  const from =
+    query.from ?? new Date(Math.max(to.getTime() - DAY_MS, MIN_DATE.getTime()));
   if (from >= to) throw new BadRequestException('from must be before to');
   if (to.getTime() - from.getTime() > MAX_RANGE_DAYS * DAY_MS) {
     throw new BadRequestException(

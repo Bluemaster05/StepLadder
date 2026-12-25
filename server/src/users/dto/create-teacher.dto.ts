@@ -3,11 +3,11 @@ import {
   IsEmail,
   IsOptional,
   IsString,
-  MaxLength,
   MinLength,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { UserNameDto } from './user-name.dto';
+import { MaxLength } from '../../common/validation/decorators';
 
 export class CreateTeacherDto extends UserNameDto {
   @ApiProperty({

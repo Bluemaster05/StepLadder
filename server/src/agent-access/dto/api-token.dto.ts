@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsString, MinLength } from 'class-validator';
 import { TOKEN_LIFETIMES_DAYS } from '../agentTokens';
+import { MaxLength } from '../../common/validation/decorators';
 
 export class CreateApiTokenDto {
   @ApiProperty({ example: 'Claude Code on my laptop' })

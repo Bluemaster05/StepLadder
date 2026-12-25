@@ -6,13 +6,14 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import { JobRunStatusEnum } from '../enums/jobRunStatus.enum';
 import { JobRunTriggerEnum } from '../enums/jobRunTrigger.enum';
 
 import { MAX_EVERY_MINUTES, MIN_EVERY_MINUTES } from '../schedule';
+import { IsOmittable, MaxLength } from '../../common/validation/decorators';
+import { MAX_PAGE } from '../../common/dto/page.dto';
 
 export class JobRunDto {
   @ApiProperty() id!: number;
@@ -115,7 +116,7 @@ export class PlatformJobDto {
 export class UpdatePlatformJobDto {
   @ApiPropertyOptional({ description: 'Whether it runs on its schedule' })
   @IsBoolean()
-  @IsOptional()
+  @IsOmittable()
   enabled?: boolean;
 
   @ApiPropertyOptional({
@@ -126,7 +127,7 @@ export class UpdatePlatformJobDto {
   @IsInt()
   @Min(MIN_EVERY_MINUTES)
   @Max(MAX_EVERY_MINUTES)
-  @IsOptional()
+  @IsOmittable()
   everyMinutes?: number;
 
   @ApiPropertyOptional({
@@ -136,7 +137,7 @@ export class UpdatePlatformJobDto {
   })
   @IsString()
   @MaxLength(100)
-  @IsOptional()
+  @IsOmittable()
   cron?: string;
 
   @ApiPropertyOptional({
@@ -145,7 +146,7 @@ export class UpdatePlatformJobDto {
   })
   @IsString()
   @MaxLength(64)
-  @IsOptional()
+  @IsOmittable()
   timezone?: string;
 }
 
@@ -154,6 +155,7 @@ export class JobRunsQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_PAGE)
   @IsOptional()
   page?: number;
 

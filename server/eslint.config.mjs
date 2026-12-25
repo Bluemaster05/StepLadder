@@ -35,6 +35,24 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'class-validator',
+              importNames: ['MaxLength'],
+              message:
+                'Use MaxLength from common/validation/decorators, which counts characters like Postgres does.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // supertest bodies and vitest matchers are typed `any`, so these only add noise in tests
     files: ['test/**/*.ts', 'src/**/*.spec.ts', 'src/test-utils/**/*.ts'],
     rules: {

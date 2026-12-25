@@ -4,10 +4,12 @@ import { createTestApp, type TestApp } from './helpers/app';
 import { csrf, guest, loginAs, type Agent } from './helpers/auth';
 import { seedUser } from './helpers/factories';
 import { Role } from '../src/users/enums/role.enum';
+import { Lab } from '../src/labs/entities/lab.entity';
 import { LabRun } from '../src/labs/entities/lab-run.entity';
 import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
 import { LabRunQueueService } from '../src/labs/lab-run-queue.service';
 import {
+  getGradingFilesDir,
   getLabRunDir,
   getLabSamplesDir,
 } from '../src/common/functions/storagePaths';
@@ -273,6 +275,23 @@ describe('LabsController (e2e)', () => {
         .buffer(true)
         .expect(200);
       expect(download.headers['content-type']).toBe('application/zip');
+    });
+
+    it('answers 404 for a grader that is gone from disk', async () => {
+      const lab = await createLab(teacher);
+      await teacher
+        .put(`/api/labs/${lab.id}/grader`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .attach('file', GRADER_ZIP)
+        .expect(200);
+      const { graderFileName } = await t.orm.em
+        .fork()
+        .findOneOrFail(Lab, { id: lab.id });
+      await fs.rm(path.join(getGradingFilesDir(), graderFileName ?? ''));
+      const res = await teacher.get(`/api/labs/${lab.id}/grader`).expect(404);
+      expect(res.body).toMatchObject({
+        message: 'The uploaded file is no longer stored',
+      });
     });
 
     it('refuses a grader that is not a zip', async () => {

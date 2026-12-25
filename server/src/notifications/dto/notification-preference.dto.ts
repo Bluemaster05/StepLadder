@@ -5,6 +5,7 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsObject,
   ValidateNested,
 } from 'class-validator';
 import { NotificationType } from '../notificationTypes';
@@ -59,6 +60,7 @@ export class UpdateNotificationPreferencesDto {
   })
   @IsArray()
   @ArrayMaxSize(20)
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => NotificationPreferenceUpdateDto)
   preferences!: NotificationPreferenceUpdateDto[];

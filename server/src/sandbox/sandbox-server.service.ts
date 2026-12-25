@@ -81,6 +81,9 @@ export class SandboxServer implements OnApplicationBootstrap, OnModuleDestroy {
     const { host, port } = sandboxBindAddress();
     this.server = http.createServer((req, res) => void this.handle(req, res));
     this.server.on('upgrade', (req, socket, head) => {
+      // Node drops its own listener before 'upgrade'; a caller hanging up would crash us
+      const onSocketError = () => socket.destroy();
+      socket.on('error', onSocketError);
       const route = this.route(req);
       if (!route || route.action !== 'shell') {
         socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
@@ -93,6 +96,8 @@ export class SandboxServer implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const cols = Number(url.searchParams.get('cols')) || 80;
       const rows = Number(url.searchParams.get('rows')) || 24;
+      // handleUpgrade adds its own error listener
+      socket.off('error', onSocketError);
       this.sockets.handleUpgrade(req, socket, head, (ws) => {
         this.sessions
           .attachShell(route.sessionId, ws, cols, rows)
@@ -120,7 +125,9 @@ export class SandboxServer implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private route(req: http.IncomingMessage) {
-    const { pathname } = new URL(req.url ?? '', 'http://sandbox');
+    // Null for a request target that isn't a URL, such as "//"
+    const pathname = URL.parse(req.url ?? '', 'http://sandbox')?.pathname;
+    if (!pathname) return null;
     const match = ROUTE.exec(pathname);
     if (!match) return null;
     const stage = isStage(match[3]) ? match[3] : null;

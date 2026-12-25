@@ -15,7 +15,6 @@ import {
   IsUrl,
   Matches,
   Max,
-  MaxLength,
   Min,
   MinLength,
   ValidateIf,
@@ -38,6 +37,11 @@ import { StepContentTypeEnum } from '../steps/enums/stepContentType.enum';
 import { StepGradePolicyEnum } from '../steps/enums/stepGradePolicy.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import {
+  IsStorableDate,
+  MAX_DB_INT,
+  MaxLength,
+} from '../common/validation/decorators';
 
 /**
  * What's in an export file (docs/CourseTransfer.md): a gzipped tar with manifest.json first,
@@ -56,19 +60,17 @@ export const MANIFEST_NAME = 'manifest.json';
 export const MAX_MANIFEST_BYTES = 64 * 1024 * 1024;
 
 const FILE_NAME = /^files\/\d{1,9}$/;
-/** The largest number a Postgres integer column holds. */
-const MAX_INT = 2_147_483_647;
 const MAX_ROWS = 10_000;
 
 const IsFileName = () =>
   Matches(FILE_NAME, { message: '$property must name a file in the export' });
 
 /** An integer the database can hold. */
-function IsDbInt(min = -MAX_INT): PropertyDecorator {
+function IsDbInt(min = -MAX_DB_INT): PropertyDecorator {
   return (target, property) => {
     IsInt()(target, property);
     Min(min)(target, property);
-    Max(MAX_INT)(target, property);
+    Max(MAX_DB_INT)(target, property);
   };
 }
 
@@ -77,6 +79,8 @@ function IsListOf(type: () => new () => object): PropertyDecorator {
   return (target, property) => {
     IsArray()(target, property);
     ArrayMaxSize(MAX_ROWS)(target, property);
+    // ValidateNested accepts a list in place of an object, and only checks what's in it
+    IsObject({ each: true })(target, property);
     ValidateNested({ each: true })(target, property);
     Type(type)(target, property);
   };
@@ -203,6 +207,7 @@ export class TransferAssignment {
   @MaxLength(50)
   title!: string;
 
+  @IsStorableDate()
   @IsISO8601({ strict: true })
   @IsOptional()
   dueDate?: string | null;

@@ -19,6 +19,7 @@ import {
   getGradingFilesDir,
   getLabSamplesDir,
   getUploadTempDir,
+  uniqueZipName,
 } from '../common/functions/storagePaths';
 import type { JwtPayload } from '../common/types/JwtPayload.interface';
 import { moveUploadedFile } from '../common/uploads/moveUploadedFile';
@@ -496,7 +497,7 @@ export class TransferImportService {
 
     const grader = this.file(context, values.graderFile);
     if (grader) {
-      const fileName = `lab-${lab.id}_${Date.now()}.zip`;
+      const fileName = uniqueZipName(`lab-${lab.id}`);
       const target = path.join(getGradingFilesDir(), fileName);
       stored.push(target);
       await fs.mkdir(getGradingFilesDir(), { recursive: true });

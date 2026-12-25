@@ -6,11 +6,11 @@ import {
   IsOptional,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Semester } from '../enums/semester.enum';
+import { IsOmittable, MaxLength } from '../../common/validation/decorators';
 
 /** Changes to a course. Send null to clear the sequence number, semester or year. */
 export class UpdateCourseDto {
@@ -25,7 +25,7 @@ export class UpdateCourseDto {
   @IsNotEmpty()
   @MaxLength(50)
   @IsString()
-  @IsOptional()
+  @IsOmittable()
   title?: string;
 
   @ApiPropertyOptional({

@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import type { DoubleCsrfConfigOptions } from 'csrf-csrf';
 import { vi, describe, it, expect, afterEach } from 'vitest';
 import * as exported from './csrf.config';
@@ -39,9 +39,28 @@ describe('csrf.config', () => {
     vi.unstubAllEnvs();
   });
 
-  it('re-exports the middleware and token generator from doubleCsrf', () => {
-    expect(exported.doubleCsrfProtection).toBe(doubleCsrfProtection);
-    expect(exported.generateCsrfToken).toBe(generateCsrfToken);
+  it('passes requests on to doubleCsrf', () => {
+    const req = makeRequest({ cookies: { __csrf: 'token' } });
+    const res = {} as Response;
+    const next = vi.fn();
+    generateCsrfToken.mockReturnValue('new token');
+
+    exported.doubleCsrfProtection(req, res, next);
+
+    expect(doubleCsrfProtection).toHaveBeenCalledWith(req, res, next);
+    expect(exported.generateCsrfToken(req, res)).toBe('new token');
+    expect(req.cookies).toEqual({ __csrf: 'token' });
+  });
+
+  it('drops a CSRF cookie that cookie-parser turned into an object', () => {
+    const req = {
+      cookies: { __csrf: { a: 1 }, access_token: 'x' },
+      headers: {},
+    } as unknown as Request;
+
+    exported.generateCsrfToken(req, {} as Response);
+
+    expect(req.cookies).toEqual({ access_token: 'x' });
   });
 
   it('uses the __csrf cookie with strict, non-httpOnly options on /', () => {

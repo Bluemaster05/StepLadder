@@ -6,6 +6,7 @@ import {
 } from '../../submissions/dto/submission-response.dto';
 import type { Solution } from '../../submissions/entities/solution.entity';
 import type { AssignmentGradeOverride } from '../entities/assignment-grade-override.entity';
+import { IsWithinDbInt } from '../../common/validation/decorators';
 
 export class SetGradeOverrideDto {
   @ApiProperty({
@@ -15,6 +16,7 @@ export class SetGradeOverrideDto {
   })
   @IsInt()
   @Min(0)
+  @IsWithinDbInt()
   grade!: number;
 }
 

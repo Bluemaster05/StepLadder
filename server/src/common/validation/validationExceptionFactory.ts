@@ -1,5 +1,11 @@
-import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import {
+  type ArgumentMetadata,
+  BadRequestException,
+  Logger,
+  ValidationPipe,
+} from '@nestjs/common';
 import type { ValidationError } from 'class-validator';
+import { unstorableInputReason } from './storableInput';
 
 const FIELD_LABELS: Record<string, string> = {
   title: 'Title',
@@ -209,9 +215,34 @@ export function formatValidationErrors(errors: ValidationError[]): string[] {
   return messages.length > 0 ? messages : ['Invalid request data.'];
 }
 
+/** Answers 400 to input that would otherwise make validation, or a query later on, throw. */
+class SafeValidationPipe extends ValidationPipe {
+  private readonly pipeLogger = new Logger('ValidationPipe');
+
+  override async transform(
+    value: unknown,
+    metadata: ArgumentMetadata,
+  ): Promise<unknown> {
+    // "custom" values, such as the current user or an uploaded file, are the server's own
+    if (metadata.type !== 'custom') {
+      const reason = unstorableInputReason(value);
+      if (reason) throw new BadRequestException([reason]);
+    }
+    try {
+      return (await super.transform(value, metadata)) as unknown;
+    } catch (err) {
+      if (!(err instanceof TypeError)) throw err;
+      // Converting input can throw, e.g. Number({ toString: 1 }). Logged in case the
+      // mistake is in a DTO rather than in the request
+      this.pipeLogger.warn(`Could not convert request data: ${err.stack}`);
+      throw new BadRequestException(formatValidationErrors([]));
+    }
+  }
+}
+
 /** Shared global ValidationPipe used by main.ts and e2e tests. */
 export function createValidationPipe(): ValidationPipe {
-  return new ValidationPipe({
+  return new SafeValidationPipe({
     whitelist: true,
     forbidNonWhitelisted: true,
     transform: true,
