@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpStatus,
   UnauthorizedException,
@@ -30,6 +31,7 @@ describe('AccountService', () => {
     findOne: vi.fn(),
     findByEmail: vi.fn(),
     setVerifiedEmail: vi.fn(),
+    updatePassword: vi.fn(),
   };
   const auth = { validateUser: vi.fn() };
   const emails = {
@@ -146,6 +148,30 @@ describe('AccountService', () => {
       'ada@example.com',
     );
     expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith(7);
+  });
+
+  describe('changePassword', () => {
+    const me = { id: 7, email: 'ada@example.com', roles: [Role.STUDENT] };
+
+    it('sets the new password, keeping the session it came from', async () => {
+      vi.mocked(argon2.verify).mockResolvedValue(true);
+      await service.changePassword(me, 'old-pw', 'brand-new-pw', 'refresh');
+      expect(argon2.verify).toHaveBeenCalledWith('old-hash', 'old-pw');
+      expect(users.updatePassword).toHaveBeenCalledWith(
+        7,
+        'brand-new-pw',
+        me,
+        'refresh',
+      );
+    });
+
+    it('refuses a wrong current password', async () => {
+      vi.mocked(argon2.verify).mockResolvedValue(false);
+      await expect(
+        service.changePassword(me, 'wrong', 'brand-new-pw'),
+      ).rejects.toThrow(BadRequestException);
+      expect(users.updatePassword).not.toHaveBeenCalled();
+    });
   });
 
   describe('requestEmailChange', () => {
