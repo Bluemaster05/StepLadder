@@ -44,6 +44,19 @@ export function relativeDay(date: Date, today: Date): string {
   return shortDate(date);
 }
 
+/** Whole days from today to the due date: 0 today, negative when past. */
+export function daysUntil(dueDate: string, today: Date): number {
+  return Math.round((startOfDay(new Date(dueDate)) - startOfDay(today)) / DAY_MS);
+}
+
+/** "Due in 5 days". Null for today and overdue work, which have their own labels. */
+export function dueCountdown(dueDate: string | null, today: Date | null): string | null {
+  if (!dueDate || !today) return null;
+  const days = daysUntil(dueDate, today);
+  if (days < 1) return null;
+  return days === 1 ? "Due tomorrow" : `Due in ${days} days`;
+}
+
 /** "Sequence 465" when the course has one, otherwise its term. */
 function courseLabels(course: CourseResponseDto): { label: string; term: string } {
   const term = course.semester && course.year ? `${course.semester} ${course.year}` : "";
