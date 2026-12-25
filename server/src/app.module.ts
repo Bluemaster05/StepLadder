@@ -30,6 +30,8 @@ import { LabsModule } from './labs/labs.module';
 import { StorageModule } from './storage/storage.module';
 import { AgentAccessModule } from './agent-access/agent-access.module';
 import { HealthController } from './health/health.controller';
+import { AppShellModule } from './app-shell/app-shell.module';
+import { TeacherOverviewModule } from './teacher-overview/teacher-overview.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { TransferModule } from './transfer/transfer.module';
 import { UserFeedbackModule } from './user-feedback/user-feedback.module';
@@ -60,6 +62,8 @@ import { UserFeedbackModule } from './user-feedback/user-feedback.module';
     NotificationsModule,
     TransferModule,
     UserFeedbackModule,
+    TeacherOverviewModule,
+    AppShellModule,
   ],
   controllers: [AppController, HealthController],
   providers: [

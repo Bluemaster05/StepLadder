@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import { getApiErrorMessage } from './errorMessage';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
+import { sharedRequest } from './sharedRequest';
 import { apiFailure } from './apiFailure';
 
 type AssignmentResponseDto = components['schemas']['AssignmentResponseDto'];
@@ -79,7 +80,7 @@ export async function getAssignments(courseId?: number): Promise<ApiResponse<Ass
   };
 }
 
-export async function getAssignmentById(id: number): Promise<ApiResponse<AssignmentResponseDto | null>> {
+export const getAssignmentById = sharedRequest(async (id: number): Promise<ApiResponse<AssignmentResponseDto | null>> => {
   const { data, error } = await client.GET('/api/assignments/{id}', {
     params: { path: { id } },
   });
@@ -98,7 +99,7 @@ export async function getAssignmentById(id: number): Promise<ApiResponse<Assignm
     data,
     error: null,
   };
-}
+});
 
 export async function updateAssignment(id: number, data: UpdateAssignmentDto): Promise<ApiResponse<AssignmentResponseDto>> {
   const { data: res, error } = await client.PATCH('/api/assignments/{id}', {

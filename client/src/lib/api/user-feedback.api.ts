@@ -1,6 +1,7 @@
 import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
+import { appShellPart } from './app-shell.api';
 import { apiFailure } from './apiFailure';
 
 export type FeedbackType = components['schemas']['FeedbackType'];
@@ -13,10 +14,8 @@ type UserFeedbackQuery = NonNullable<
 >;
 
 /** Whether this server collects feedback about StepLadder. */
-export async function getUserFeedbackStatus(): Promise<ApiResponse<UserFeedbackStatusDto>> {
-  const { data, error } = await client.GET('/api/user-feedback/status');
-  if (error || !data) return apiFailure(error, 'Could not check whether feedback is enabled');
-  return { success: true, data, error: null };
+export function getUserFeedbackStatus(): Promise<ApiResponse<UserFeedbackStatusDto>> {
+  return appShellPart((shell) => ({ enabled: shell.feedbackEnabled }));
 }
 
 export async function sendUserFeedback(body: CreateUserFeedbackDto): Promise<ApiResponse<true>> {

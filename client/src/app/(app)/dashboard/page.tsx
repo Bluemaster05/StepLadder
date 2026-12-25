@@ -1,27 +1,11 @@
-"use client";
+import { redirect } from 'next/navigation';
+import { dashboardPathFor } from '@/lib/routeAccess';
+import { serverRoles } from '@/lib/server/serverLookup';
+import { DashboardRedirect } from '../RedirectContainers';
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { getProfile } from "@/lib/api/auth.api";
-import { dashboardPathFor } from "@/lib/routeAccess";
-
-export default function DashboardRedirectPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    async function determineRoleAndRedirect() {
-      try {
-        const res = await getProfile();
-        if (res.success && res.data) {
-          router.replace(dashboardPathFor(res.data.roles));
-          return;
-        }
-      } catch { }
-      router.replace("/student/dashboard");
-    }
-
-    determineRoleAndRedirect();
-  }, [router]);
-
-  return null;
+/** /dashboard: the dashboard for the account's role. */
+export default async function DashboardRedirectPage() {
+  const roles = await serverRoles();
+  if (roles) redirect(dashboardPathFor(roles));
+  return <DashboardRedirect />;
 }

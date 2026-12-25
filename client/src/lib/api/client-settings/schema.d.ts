@@ -316,6 +316,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/{id}/member/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many students and TAs a course has */
+        get: operations["CoursesController_countMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses/{id}/invites": {
         parameters: {
             query?: never;
@@ -2624,6 +2641,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teacher-overview/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The teacher dashboard's numbers, over their current courses */
+        get: operations["TeacherOverviewController_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher-overview/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everyone in the teacher's current courses */
+        get: operations["TeacherOverviewController_people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app-shell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user's profile, courses and what to link to */
+        get: operations["AppShellController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3031,6 +3099,10 @@ export interface components {
              * @example 2023-01-01T00:00:00.000Z
              */
             updatedAt: string;
+        };
+        CourseMemberCountsDto: {
+            students: number;
+            teachingAssistants: number;
         };
         CreateCourseMemberDto: {
             /**
@@ -5090,12 +5162,29 @@ export interface components {
             needsGrading: number;
             graded: number;
         };
+        GraderQueueStudentStepDto: {
+            stepId: number;
+            stepOrder: number;
+            stepTitle: string | null;
+            /** @description Null when the student has handed in nothing for the step */
+            item: components["schemas"]["GraderQueueItemDto"] | null;
+        };
+        GraderQueueDetailDto: {
+            item: components["schemas"]["GraderQueueItemDto"];
+            step: components["schemas"]["StepResponseDto"];
+            /** @description The student's attempts on the step, newest first */
+            attempts: components["schemas"]["SubmissionResponseDto"][];
+            /** @description Every step of the assignment, with this student's work on it */
+            studentSteps: components["schemas"]["GraderQueueStudentStepDto"][];
+        };
         GraderQueueResponseDto: {
             items: components["schemas"]["GraderQueueItemDto"][];
             /** @description Pass as cursor for the next page; null on the last page */
             nextCursor: string | null;
             /** @description Rows matching every filter but the state, for the tabs */
             totals: components["schemas"]["GraderQueueTotalsDto"];
+            /** @description The first row opened, when asked for with openFirst */
+            first?: components["schemas"]["GraderQueueDetailDto"] | null;
         };
         GraderQueueStepCountDto: {
             courseId: number;
@@ -5113,21 +5202,6 @@ export interface components {
             steps: components["schemas"]["GraderQueueStepCountDto"][];
             /** @description Sum over the steps */
             needsGrading: number;
-        };
-        GraderQueueStudentStepDto: {
-            stepId: number;
-            stepOrder: number;
-            stepTitle: string | null;
-            /** @description Null when the student has handed in nothing for the step */
-            item: components["schemas"]["GraderQueueItemDto"] | null;
-        };
-        GraderQueueDetailDto: {
-            item: components["schemas"]["GraderQueueItemDto"];
-            step: components["schemas"]["StepResponseDto"];
-            /** @description The student's attempts on the step, newest first */
-            attempts: components["schemas"]["SubmissionResponseDto"][];
-            /** @description Every step of the assignment, with this student's work on it */
-            studentSteps: components["schemas"]["GraderQueueStudentStepDto"][];
         };
         RegisterDto: {
             /**
@@ -6482,6 +6556,84 @@ export interface components {
             items: components["schemas"]["UserFeedbackDto"][];
             counts: components["schemas"]["UserFeedbackCountsDto"];
         };
+        DashboardCourseDto: {
+            courseId: number;
+            studentCount: number;
+        };
+        DashboardAssignmentDto: {
+            id: number;
+            title: string;
+            courseId: number;
+            courseTitle: string;
+            /** Format: date-time */
+            dueDate: string | null;
+        };
+        AssignmentCompletionDto: {
+            assignmentId: number;
+            /** @description Students who finished every step */
+            completedCount: number;
+        };
+        DashboardGraderConfigDto: {
+            id: number;
+            name: string;
+            description: string | null;
+            usageCount: number;
+        };
+        TeacherDashboardDto: {
+            courses: components["schemas"]["DashboardCourseDto"][];
+            /** @description Published assignments, earliest due first and undated last */
+            assignments: components["schemas"]["DashboardAssignmentDto"][];
+            /** @description For the next few upcoming assignments only */
+            completion: components["schemas"]["AssignmentCompletionDto"][];
+            /** @description Submissions to grade in published assignments */
+            needsGrading: number;
+            /** @description The assignments with the newest grading runs */
+            runGroups: components["schemas"]["GradingRunGroupDto"][];
+            /** @description Grading runs of the last 7 days */
+            runCounts: components["schemas"]["GradingRunStatusCountsDto"];
+            /** @description The most used grader configs */
+            graderConfigs: components["schemas"]["DashboardGraderConfigDto"][];
+            graderConfigCount: number;
+        };
+        PersonEnrollmentDto: {
+            membershipId: number;
+            courseId: number;
+            /** @enum {string} */
+            role: "STUDENT" | "TEACHING_ASSISTANT";
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        TeacherPersonDto: {
+            userId: number;
+            email: string;
+            firstName: string;
+            lastName: string;
+            roles: components["schemas"]["Role"][];
+            /**
+             * Format: date-time
+             * @description When their account was created
+             */
+            createdAt: string | null;
+            enrollments: components["schemas"]["PersonEnrollmentDto"][];
+        };
+        CourseInviteCountDto: {
+            courseId: number;
+            count: number;
+        };
+        TeacherPeopleDto: {
+            /** @description Everyone in the teacher's courses, once each */
+            people: components["schemas"]["TeacherPersonDto"][];
+            /** @description Pending invites, for courses that have any */
+            invites: components["schemas"]["CourseInviteCountDto"][];
+        };
+        AppShellDto: {
+            user: components["schemas"]["UserResponseDto"];
+            /** @description Current courses, most recently opened first */
+            courses: components["schemas"]["CourseResponseDto"][];
+            archivedCourseCount: number;
+            /** @description Whether this server collects feedback */
+            feedbackEnabled: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -7517,6 +7669,46 @@ export interface operations {
             };
             /** @description Conflict. The user is already a member of the course. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_countMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseMemberCountsDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers and teaching assistants of this course can count its members. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified course does not exist. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10658,6 +10850,8 @@ export interface operations {
                 cursor?: string;
                 /** @description Page size (1-100, default 50) */
                 limit?: number;
+                /** @description Also return the first row opened, as from GET /grader-queue/:solutionId, for a page that opens it right away */
+                openFirst?: boolean;
             };
             header?: never;
             path?: never;
@@ -13113,6 +13307,107 @@ export interface operations {
                 };
             };
             /** @description It was already deleted, or feedback is not turned on for this server. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeacherOverviewController_dashboard: {
+        parameters: {
+            query: {
+                /** @description When today started in the teacher's time zone. Assignments due before it aren't upcoming. */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherDashboardDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeacherOverviewController_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherPeopleDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AppShellController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppShellDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The account was deleted */
             404: {
                 headers: {
                     [name: string]: unknown;

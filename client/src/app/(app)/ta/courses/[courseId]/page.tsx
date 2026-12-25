@@ -5,13 +5,10 @@ import { useParams } from 'next/navigation';
 import {
   getCourseById,
   getCourses,
-  getCourseMembers,
+  getCourseMemberCounts,
   type CourseResponseDto,
 } from '@/lib/api/courses.api';
-import {
-  getAssignments,
-  type AssignmentResponseDto,
-} from '@/lib/api/assignments.api';
+import { getAssignments } from '@/lib/api/assignments.api';
 import { getGraderQueueCounts } from '@/lib/api/grader-queue.api';
 import { sortByDueDate } from '@/app/components/dashboard';
 import { useToday } from '@/lib/hooks/useToday';
@@ -47,47 +44,28 @@ async function loadTaCourse(courseId: number): Promise<TaCourse | null> {
 }
 
 async function loadTaCourseData(courseId: number): Promise<TaCourseData> {
-  // Fetch Course Members (students & TAs enrolled)
-  let enrolledCount = 0;
-  let taCount = 0;
-  try {
-    const membersRes = await getCourseMembers(courseId);
-    if (membersRes.success && membersRes.data) {
-      enrolledCount = membersRes.data.filter((m) => m.role === 'STUDENT').length;
-      taCount = membersRes.data.filter((m) => m.role === 'TEACHING_ASSISTANT').length;
-    }
-  } catch {
-    // Leave counts at 0 on error
-  }
-
-  // Fetch Assignments for course
-  let mappedAssignments: TaAssignmentItem[] = [];
-  try {
-    const assignRes = await getAssignments(courseId);
-    if (assignRes.success && assignRes.data) {
-      mappedAssignments = assignRes.data.map(
-        (assignment: AssignmentResponseDto) => ({
-          id: assignment.id,
-          title: assignment.title,
-          dueDateText: formatDueDate(assignment.due_date),
-          dueDate: assignment.due_date ?? null,
-          visableToStudents: assignment.visableToStudents ?? false,
-        })
-      );
-    }
-  } catch {
-    mappedAssignments = [];
-  }
-
-  // How much of the course's work needs grading
-  const countsRes = await getGraderQueueCounts({ courseId }).catch(() => null);
+  // One that fails leaves its part of the page empty
+  const [membersRes, assignmentsRes, gradingRes] = await Promise.all([
+    getCourseMemberCounts(courseId).catch(() => null),
+    getAssignments(courseId).catch(() => null),
+    getGraderQueueCounts({ courseId }).catch(() => null),
+  ]);
+  const assignments = (assignmentsRes?.success ? assignmentsRes.data : []).map(
+    (assignment): TaAssignmentItem => ({
+      id: assignment.id,
+      title: assignment.title,
+      dueDateText: formatDueDate(assignment.due_date),
+      dueDate: assignment.due_date ?? null,
+      visableToStudents: assignment.visableToStudents ?? false,
+    })
+  );
 
   return {
-    assignments: sortByDueDate(mappedAssignments),
+    assignments: sortByDueDate(assignments),
     stats: {
-      enrolledStudentsCount: enrolledCount,
-      taCount,
-      needsGradingCount: countsRes?.success ? countsRes.data.needsGrading : 0,
+      enrolledStudentsCount: membersRes?.success ? membersRes.data.students : 0,
+      taCount: membersRes?.success ? membersRes.data.teachingAssistants : 0,
+      needsGradingCount: gradingRes?.success ? gradingRes.data.needsGrading : 0,
     },
   };
 }
@@ -108,18 +86,17 @@ export default function TaCoursePage() {
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
-      const loadedCourse = await loadTaCourse(courseId);
-      if (cancelled) return;
-      if (loadedCourse) {
-        setCourse(loadedCourse.labels);
-      }
-      const loaded = await loadTaCourseData(courseId);
-      if (cancelled) return;
-      setAssignments(loaded.assignments);
-      setStats(loaded.stats);
-    }
-    load()
+    // Separate, so the header shows without waiting for the counts
+    loadTaCourse(courseId).then((loaded) => {
+      if (cancelled || !loaded) return;
+      setCourse(loaded.labels);
+    });
+    loadTaCourseData(courseId)
+      .then((loaded) => {
+        if (cancelled) return;
+        setAssignments(loaded.assignments);
+        setStats(loaded.stats);
+      })
       .catch(() => undefined)
       .finally(() => {
         if (!cancelled) setLoading(false);

@@ -1,20 +1,11 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import TeacherProgressOverviewPage from '../progress-overview/page';
-
-export default function TeacherGradeOverviewRedirect() {
-  const router = useRouter();
-  const params = useParams();
-
-  useEffect(() => {
-    if (params?.courseId && params?.assignmentId) {
-      router.replace(
-        `/teacher/courses/${params.courseId}/assignments/${params.assignmentId}/progress-overview`
-      );
-    }
-  }, [router, params]);
-
-  return <TeacherProgressOverviewPage />;
+/** The progress overview's old address. */
+export default async function TeacherGradeOverviewRedirect({
+  params,
+}: {
+  params: Promise<{ courseId: string; assignmentId: string }>;
+}) {
+  const { courseId, assignmentId } = await params;
+  redirect(`/teacher/courses/${courseId}/assignments/${assignmentId}/progress-overview`);
 }

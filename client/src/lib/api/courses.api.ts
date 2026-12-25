@@ -2,6 +2,8 @@ import { client } from './client-settings/client';
 import { getApiErrorMessage } from './errorMessage';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
+import { appShellPart, getAppShell } from './app-shell.api';
+import { sharedRequest } from './sharedRequest';
 import { apiFailure } from './apiFailure';
 
 type CourseResponseDto = components['schemas']['CourseResponseDto'];
@@ -12,6 +14,7 @@ type CreateCourseMemberDto = components['schemas']['CreateCourseMemberDto'];
 type UpdateCourseMemberDto = components['schemas']['UpdateCourseMemberDto'];
 type CourseInviteResponseDto = components['schemas']['CourseInviteResponseDto'];
 type CourseInviteResultDto = components['schemas']['CourseInviteResultDto'];
+type CourseMemberCountsDto = components['schemas']['CourseMemberCountsDto'];
 type StudentCandidatesDto = components['schemas']['StudentCandidatesDto'];
 
 type CourseListResponse = CourseResponseDto[];
@@ -53,10 +56,8 @@ export async function createCourse(data: CreateCourseDto): Promise<ApiResponse<C
 }
 
 /** How many archived courses the user has, for showing a link to them. */
-export async function getArchivedCourseCount(): Promise<ApiResponse<number>> {
-  const { data, error } = await client.GET('/api/courses/archived/count');
-  if (error || !data) return apiFailure(error, 'Failed to count archived courses');
-  return { success: true, data: data.count, error: null };
+export function getArchivedCourseCount(): Promise<ApiResponse<number>> {
+  return appShellPart((shell) => shell.archivedCourseCount);
 }
 
 /** The first students matching `search` (2+ characters) who aren't in the course yet. */
@@ -73,12 +74,11 @@ export async function searchStudentCandidates(
 
 /**
  * The user's courses, most recently opened first. Archived courses are left out unless
- * `archived` is true, which lists only those.
+ * `archived` is true, which lists only those. The current ones come with the app shell's data.
  */
 export async function getCourses(options: { archived?: boolean } = {}): Promise<ApiResponse<CourseListResponse>> {
-  const { data, error } = await client.GET('/api/courses', {
-    params: { query: options.archived ? { archived: true } : {} },
-  });
+  if (!options.archived) return appShellPart((shell) => shell.courses);
+  const { data, error } = await client.GET('/api/courses', { params: { query: { archived: true } } });
   if (error || !data) {
     return {
       success: false,
@@ -115,6 +115,15 @@ export async function getCourseMembers(courseId: number): Promise<ApiResponse<Me
     data,
     error: null,
   };
+}
+
+/** How many students and TAs a course has, without loading them. */
+export async function getCourseMemberCounts(courseId: number): Promise<ApiResponse<CourseMemberCountsDto>> {
+  const { data, error } = await client.GET('/api/courses/{id}/member/count', {
+    params: { path: { id: courseId } },
+  });
+  if (error || !data) return apiFailure(error, 'Failed to count course members');
+  return { success: true, data, error: null };
 }
 
 export async function addMemberToCourse(courseId: number, data: CreateCourseMemberDto): Promise<ApiResponse<MembershipResponseDto>> {
@@ -268,7 +277,7 @@ export async function getMember(membershipId: number): Promise<ApiResponse<Membe
   };
 }
 
-export async function getCourseById(id: number): Promise<ApiResponse<CourseResponseDto | null>> {
+export const getCourseById = sharedRequest(async (id: number): Promise<ApiResponse<CourseResponseDto | null>> => {
   const { data, error } = await client.GET('/api/courses/{id}', {
     params: { path: { id } },
   });
@@ -287,12 +296,14 @@ export async function getCourseById(id: number): Promise<ApiResponse<CourseRespo
     data,
     error: null,
   };
-}
+});
 
 /** Notes that the user opened the course, which puts it first in their course lists. */
 export async function recordCourseVisit(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.POST('/api/courses/{id}/visit', { params: { path: { id } } });
   if (error) return apiFailure(error, 'Failed to record the visit');
+  // The course list is in a new order
+  getAppShell.clear();
   return { success: true, data: undefined, error: null };
 }
 

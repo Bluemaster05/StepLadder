@@ -51,6 +51,23 @@ const PROGRESS_FIELDS = [
   'isComplete',
   'submissions.grade',
 ] as const;
+// What isSolutionComplete reads from a step, and the assignment it belongs to
+const STEP_RULE_FIELDS = [
+  'assignment',
+  'points',
+  'min_score',
+  'max_attempts',
+  'completionCriterion',
+  'unlockedAttempts',
+] as const;
+/** One student's work on one step. */
+interface StudentStepRow {
+  step_id: number;
+  user_id: number;
+  attempts: number;
+  is_complete: boolean;
+  grades: (number | null)[];
+}
 type ProgressSolution = Loaded<
   Solution,
   'submissions',
@@ -430,6 +447,61 @@ export class AssignmentsService {
   }
 
   /**
+   * How many of the course's students finished every step, per assignment: the count from
+   * getStudentBreakdown without its rows. The caller checks access.
+   */
+  async completedCounts(assignmentIds: number[]): Promise<Map<number, number>> {
+    if (assignmentIds.length === 0) return new Map();
+    const [steps, rows] = await Promise.all([
+      this.em.find(
+        Step,
+        { assignment: { $in: assignmentIds } },
+        { fields: STEP_RULE_FIELDS },
+      ),
+      this.em.execute<StudentStepRow[]>(
+        `select sol."step_id", sol."user_id", sol."attempts", sol."is_complete",
+          coalesce((select json_agg(s."grade") from "submission" s
+            where s."solution_id" = sol."id"), '[]'::json) as "grades"
+        from "solution" sol
+        join "step" st on st."id" = sol."step_id"
+        join "assignment" a on a."id" = st."assignment_id"
+        join "course_membership" m on m."course_id" = a."course_id"
+          and m."user_id" = sol."user_id" and m."role" = '${CourseMembershipRole.STUDENT}'
+        where a."id" in (${assignmentIds.map(() => '?').join(', ')})`,
+        assignmentIds,
+      ),
+    ]);
+
+    const rowByStudentStep = new Map(
+      rows.map((row) => [`${row.user_id}:${row.step_id}`, row]),
+    );
+    const studentIds = [...new Set(rows.map((row) => row.user_id))];
+    const hasFinished = (studentId: number, step: (typeof steps)[number]) => {
+      const row = rowByStudentStep.get(`${studentId}:${step.id}`);
+      return isSolutionComplete(
+        step,
+        row && {
+          attempts: row.attempts,
+          isComplete: row.is_complete,
+          submissions: row.grades.map((grade) => ({ grade })),
+        },
+      );
+    };
+    return new Map(
+      assignmentIds.map((id) => {
+        const own = steps.filter((step) => step.assignment.id === id);
+        const completed =
+          own.length === 0
+            ? []
+            : studentIds.filter((studentId) =>
+                own.every((step) => hasFinished(studentId, step)),
+              );
+        return [id, completed.length];
+      }),
+    );
+  }
+
+  /**
    * The signed-in user's progress on the published assignments of the courses they take as a
    * student (archived ones only when asked for by id), and the newest feedback they got.
    */
@@ -513,14 +585,7 @@ export class AssignmentsService {
       { assignment: { $in: assignments.map((a) => a.id) }, ...stepFilter },
       {
         orderBy: { order: 'ASC' },
-        fields: [
-          'assignment',
-          'points',
-          'min_score',
-          'max_attempts',
-          'completionCriterion',
-          'unlockedAttempts',
-        ],
+        fields: STEP_RULE_FIELDS,
       },
     );
     const solutions = await this.em.find(

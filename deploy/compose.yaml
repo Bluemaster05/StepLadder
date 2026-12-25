@@ -73,6 +73,9 @@ services:
         SITE_URL: ${SITE_URL}
     restart: unless-stopped
     init: true
+    environment:
+      # Straight to the API, to look up where /courses and the like go before sending a page
+      API_INTERNAL_URL: http://api:4000
     networks: [edge]
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

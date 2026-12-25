@@ -1,41 +1,14 @@
-"use client";
+import { redirect } from 'next/navigation';
+import { routeId } from '@/lib/coursePaths';
+import { findCoursePath } from '@/lib/redirectPaths';
+import { serverLookup } from '@/lib/server/serverLookup';
+import { CourseRedirect } from '../../RedirectContainers';
 
-import { useEffect } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { getCourseById } from "@/lib/api/courses.api";
-import { getProfile } from "@/lib/api/auth.api";
-import { isStaffAccount } from "@/lib/routeAccess";
-
-export default function CourseIdRedirectPage() {
-  const params = useParams();
-  const router = useRouter();
-  const courseId = params?.id ? Number(params.id) : 1;
-
-  useEffect(() => {
-    async function determineRoleAndRedirect() {
-      let rolePrefix = "student";
-
-      try {
-        const [profileRes, courseRes] = await Promise.all([
-          getProfile().catch(() => ({ success: false, data: null })),
-          getCourseById(courseId).catch(() => ({ success: false, data: null })),
-        ]);
-
-        if (courseRes.success && courseRes.data?.role) {
-          const courseRole = courseRes.data.role.toUpperCase();
-          if (courseRole === "TEACHER") rolePrefix = "teacher";
-          else if (courseRole === "TEACHING_ASSISTANT") rolePrefix = "ta";
-          else if (courseRole === "STUDENT") rolePrefix = "student";
-        } else if (profileRes.success && profileRes.data && isStaffAccount(profileRes.data.roles)) {
-          rolePrefix = "teacher";
-        }
-      } catch {}
-
-      router.replace(`/${rolePrefix}/courses/${courseId}`);
-    }
-
-    determineRoleAndRedirect();
-  }, [courseId, router]);
-
-  return null;
+/** /courses/:id: opens the course in the section for the user's role in it. */
+export default async function CourseIdRedirectPage({ params }: { params: Promise<{ id: string }> }) {
+  const courseId = routeId((await params).id);
+  if (courseId === null) redirect('/not-found');
+  const path = await findCoursePath(serverLookup, courseId);
+  if (path) redirect(path);
+  return <CourseRedirect courseId={courseId} />;
 }

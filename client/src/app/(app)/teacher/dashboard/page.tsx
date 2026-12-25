@@ -1,18 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getCourseMembers, getCourses } from "@/lib/api/courses.api";
-import { getAssignments, getAssignmentStudentBreakdown } from "@/lib/api/assignments.api";
-import { getGraderQueueCounts } from "@/lib/api/grader-queue.api";
-import { getGradingRunsSummary, listGradingRunGroups } from "@/lib/api/grading-runs.api";
-import { listGraderConfigs } from "@/lib/api/grader-configs.api";
+import { getCourses } from "@/lib/api/courses.api";
+import { getTeacherDashboard } from "@/lib/api/teacher-overview.api";
 import { getProfile } from "@/lib/api/auth.api";
 import type { ApiResponse } from "@/lib/api/types/ApiResponse.type";
 import {
-  DAY_MS,
-  TEACHER_UPCOMING_LIMIT,
   TeacherDashboardView,
-  sortByDueDate,
   startOfDay,
   toGradeConfigSummary,
   toGradingRunGroup,
@@ -26,9 +20,6 @@ import {
 import { useGreetingName } from "@/lib/hooks/useGreetingName";
 import { useToday } from "@/lib/hooks/useToday";
 import { CreateCourseModalContainer } from "./CreateCourseModalContainer";
-
-const GRADING_RUN_ROWS = 3;
-const GRADE_CONFIG_ROWS = 3;
 
 interface TeacherDashboardData {
   courses: TeacherCourse[];
@@ -78,86 +69,56 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
   const now = new Date();
   const todayStart = startOfDay(now);
 
-  const [courses, allAssignments, profile] = await Promise.all([
-    attempt(getCourses).then((data) => data ?? []),
-    attempt(() => getAssignments()).then((data) => data ?? []),
+  const [courseList, overview, profile] = await Promise.all([
+    attempt(getCourses),
+    attempt(() => getTeacherDashboard(new Date(todayStart))),
     attempt(getProfile),
   ]);
-  const published = allAssignments.filter((assignment) => assignment.visableToStudents);
-
-  const upcoming = sortByDueDate(
-    published.flatMap((assignment) => {
-      const dueDate = assignment.due_date ?? null;
-      if (dueDate && startOfDay(new Date(dueDate)) < todayStart) return [];
-      return [{ assignment, dueDate }];
-    })
-  );
-
-  const [rosters, gradingCounts, breakdowns, runGroups, summary, configs] = await Promise.all([
-    Promise.all(courses.map((course) => attempt(() => getCourseMembers(course.id)))),
-    attempt(() => getGraderQueueCounts()),
-    Promise.all(
-      upcoming
-        .slice(0, TEACHER_UPCOMING_LIMIT)
-        .map(({ assignment }) => attempt(() => getAssignmentStudentBreakdown(assignment.id)))
-    ),
-    attempt(() => listGradingRunGroups({ by: "assignment", limit: GRADING_RUN_ROWS, mine: true })),
-    attempt(() =>
-      getGradingRunsSummary({ from: new Date(now.getTime() - 7 * DAY_MS).toISOString(), mine: true })
-    ),
-    attempt(listGraderConfigs),
-  ]);
-
-  const publishedIds = new Set(published.map((assignment) => assignment.id));
-  const needsGrading =
-    gradingCounts?.steps
-      .filter((step) => publishedIds.has(step.assignmentId))
-      .reduce((sum, step) => sum + step.needsGrading, 0) ?? null;
-  const studentCounts = rosters.map((members) =>
-    members ? members.filter((member) => member.role === "STUDENT").length : null
+  const courses = courseList ?? [];
+  const published = overview?.assignments ?? [];
+  const studentsByCourse = new Map(overview?.courses.map((course) => [course.courseId, course.studentCount]));
+  const completedByAssignment = new Map(
+    overview?.completion.map((row) => [row.assignmentId, row.completedCount])
   );
 
   return {
-    courses: courses.map((course, index) =>
+    courses: courses.map((course) =>
       toTeacherCourse(
         course,
-        studentCounts[index],
-        published.filter((assignment) => assignment.course?.id === course.id).length
+        overview ? (studentsByCourse.get(course.id) ?? 0) : null,
+        published.filter((assignment) => assignment.courseId === course.id).length
       )
     ),
-    upcoming: upcoming.map(({ assignment, dueDate }, index) => {
-      const students = breakdowns[index]?.filter((row) => (row.student.role ?? "STUDENT") === "STUDENT");
-      return {
-        id: assignment.id,
-        title: assignment.title,
-        courseId: assignment.course?.id ?? 0,
-        courseTitle: assignment.course?.title ?? "Course",
-        dueDate,
-        submitted: students ? students.filter((row) => row.isComplete).length : null,
-        totalStudents: students ? students.length : null,
-      };
-    }),
-    deadlines: published.flatMap((assignment) => (assignment.due_date ? [assignment.due_date] : [])),
-    gradingRuns: (runGroups ?? []).map((group) => toGradingRunGroup(group, now)),
-    configs: [...(configs ?? [])]
-      .sort((a, b) => b.usageCount - a.usageCount)
-      .slice(0, GRADE_CONFIG_ROWS)
-      .map(toGradeConfigSummary),
-    configCount: configs ? configs.length : null,
+    // Already in order of due date
+    upcoming: published
+      .filter(({ dueDate }) => !dueDate || new Date(dueDate).getTime() >= todayStart)
+      .map(({ id, title, courseId, courseTitle, dueDate }) => {
+        const submitted = completedByAssignment.get(id) ?? null;
+        return {
+          id,
+          title,
+          courseId,
+          courseTitle,
+          dueDate,
+          submitted,
+          totalStudents: submitted === null ? null : (studentsByCourse.get(courseId) ?? 0),
+        };
+      }),
+    deadlines: published.flatMap(({ dueDate }) => (dueDate ? [dueDate] : [])),
+    gradingRuns: (overview?.runGroups ?? []).map((group) => toGradingRunGroup(group, now)),
+    configs: (overview?.graderConfigs ?? []).map(toGradeConfigSummary),
+    configCount: overview?.graderConfigCount ?? null,
     platformHref: profile?.roles.includes("PLATFORM_ADMIN") ? "/admin/dashboard" : null,
     graderHref: courses.length > 0 ? "/teacher/grader" : null,
     stats: {
-      students: studentCounts.some((count) => count === null)
-        ? null
-        : studentCounts.reduce<number>((sum, count) => sum + (count ?? 0), 0),
-      needsGrading,
+      students: overview ? overview.courses.reduce((sum, course) => sum + course.studentCount, 0) : null,
+      needsGrading: overview?.needsGrading ?? null,
       activeAssignments: published.length,
-      deadlinesToday: published.filter(
-        (assignment) => assignment.due_date && startOfDay(new Date(assignment.due_date)) === todayStart
-      ).length,
-      runs: summary ? summary.counts.total : null,
-      running: summary ? summary.counts.running + summary.counts.queued : 0,
-      failed: summary ? summary.counts.error : 0,
+      deadlinesToday: published.filter(({ dueDate }) => dueDate && startOfDay(new Date(dueDate)) === todayStart)
+        .length,
+      runs: overview?.runCounts.total ?? null,
+      running: overview ? overview.runCounts.running + overview.runCounts.queued : 0,
+      failed: overview?.runCounts.error ?? 0,
     },
   };
 }

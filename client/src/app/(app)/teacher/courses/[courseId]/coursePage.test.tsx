@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAssignment, getAssignmentById, getAssignments } from '@/lib/api/assignments.api';
-import { getCourseById, getCourseMembers, getCourses, searchStudentCandidates } from '@/lib/api/courses.api';
+import { getCourseById, getCourseMemberCounts, getCourses, searchStudentCandidates } from '@/lib/api/courses.api';
 import { getGraderQueueCounts } from '@/lib/api/grader-queue.api';
 import { failed, ok } from '@/test/api';
 import { CreateAssignmentModalContainer } from './CreateAssignmentModalContainer';
@@ -26,7 +26,7 @@ describe('TeacherCoursePage', () => {
     vi.mocked(getCourseById).mockResolvedValue(
       ok({ id: 1, title: 'Algorithms', semester: 'Fall', year: 2026, sequence_number: 1, teacher_id: 5 })
     );
-    vi.mocked(getCourseMembers).mockResolvedValue(ok([]));
+    vi.mocked(getCourseMemberCounts).mockResolvedValue(ok({ students: 42, teachingAssistants: 2 }));
     vi.mocked(getAssignments).mockResolvedValue(ok([{ id: 3, title: 'Sorting', visableToStudents: true }]));
     vi.mocked(getGraderQueueCounts).mockResolvedValue(ok({ steps: [], needsGrading: 137 }));
   });
@@ -38,6 +38,7 @@ describe('TeacherCoursePage', () => {
     expect(getCourses).not.toHaveBeenCalled();
     expect(getGraderQueueCounts).toHaveBeenCalledWith({ courseId: 1 });
     expect(screen.getByText('137')).toBeTruthy();
+    expect(screen.getByText('42')).toBeTruthy();
   });
 
   it('falls back to the course list when the course itself cannot be read', async () => {

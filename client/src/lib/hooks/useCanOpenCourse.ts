@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getCourseById } from '@/lib/api/courses.api';
+import { getCourseById, getCourses } from '@/lib/api/courses.api';
 
 /**
  * Whether the user has the course's own pages. Platform admins can open any grading run, but
@@ -13,9 +13,12 @@ export function useCanOpenCourse(courseId: number | null): boolean {
   useEffect(() => {
     if (courseId === null) return;
     let cancelled = false;
-    getCourseById(courseId)
-      .then((res) => {
-        if (!cancelled && res.success) setOpenCourseId(courseId);
+    getCourses()
+      .then(async (listed) => {
+        const isListed = listed.success && listed.data.some((course) => course.id === courseId);
+        // Archived courses aren't in the list
+        const canOpen = isListed || (await getCourseById(courseId)).success;
+        if (!cancelled && canOpen) setOpenCourseId(courseId);
       })
       .catch(() => undefined);
     return () => {

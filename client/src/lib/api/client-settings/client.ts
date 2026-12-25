@@ -2,6 +2,7 @@ import createClient from 'openapi-fetch';
 import type { paths } from './schema';
 import { SERVER_UNREACHABLE_MESSAGE } from '../errorMessage';
 import { reportApiReachable, reportPossibleOutage } from '../connectivity';
+import { clearSharedRequests } from '../sharedRequest';
 import { baseUrl } from './baseUrl';
 
 export { apiUrl } from './baseUrl';
@@ -101,6 +102,11 @@ async function customFetch(input: Request): Promise<Response> {
     if (isAbortError(err)) throw err;
     reportPossibleOutage();
     return unreachableResponse();
+  }
+  // Whatever changed, don't answer the next read from before it. Visits only reorder lists, and
+  // the ones they affect are cleared where they're recorded
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(input.method) && !input.url.endsWith('/visit')) {
+    clearSharedRequests();
   }
   if (GATEWAY_DOWN_STATUSES.includes(response.status)) {
     reportPossibleOutage();

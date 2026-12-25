@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -93,4 +94,16 @@ export class GraderQueueQueryDto extends GraderQueueScopeQueryDto {
   @Max(100)
   @IsOptional()
   limit?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Also return the first row opened, as from GET /grader-queue/:solutionId, for a page that opens it right away',
+    type: Boolean,
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    value === undefined ? undefined : value === true || value === 'true',
+  )
+  @IsBoolean()
+  @IsOptional()
+  openFirst?: boolean;
 }

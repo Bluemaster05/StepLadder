@@ -95,7 +95,7 @@ Serve the client and API from one origin (e.g. nginx proxying `/api` to the API 
    yarn mikro-orm migration:up
    ```
 
-3. Build the client. `NEXT_PUBLIC_API_URL` is inlined at build time: leave it empty for a same-origin `/api`, or set the API's origin. `SITE_URL` is the site's public address, used for the links in `/llms.txt`; it is required when `NEXT_PUBLIC_API_URL` is empty.
+3. Build the client. `NEXT_PUBLIC_API_URL` is inlined at build time: leave it empty for a same-origin `/api`, or set the API's origin. `SITE_URL` is the site's public address, used for the links in `/llms.txt`; it is required when `NEXT_PUBLIC_API_URL` is empty. When running it, set `API_INTERNAL_URL` to where the client's server reaches the API (e.g. `http://127.0.0.1:4000`), so addresses like `/courses` redirect without loading a page first; without it, or `NEXT_PUBLIC_API_URL`, the browser does the redirect.
 
    ```bash
    cd client

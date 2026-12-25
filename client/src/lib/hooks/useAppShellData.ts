@@ -138,6 +138,8 @@ export function useAppShellData(pathname: string) {
     if (activeCourseId === null) return;
     const courseId = activeCourseId;
     async function recordVisit() {
+      // Nothing on the page waits for this, so the page's own requests go first
+      await getCourses().catch(() => undefined);
       try {
         const res = await recordCourseVisit(courseId);
         if (!res.success) return;

@@ -158,7 +158,21 @@ When several role pages need the **same** data loading or mutations, put that co
 
 ---
 
-## 5. Reference Examples
+## 5. Loading a Page Quickly
+
+What makes a page slow is mostly how many requests wait for another to finish: each one adds a full round trip, which localhost hides. To see it, load the page with network throttling on.
+
+- **Ask for everything at once.** Start independent requests together (`Promise.all`), and set state for the header separately if it's ready sooner.
+- **One request per page, not per row or course.** Pages over all of a teacher's courses read one summary from `server/src/teacher-overview/`. Add to it, or to a similar endpoint, instead of looping over courses.
+- **Watch the number of requests.** Without HTTP/2, browsers send six at a time to a server and the rest queue.
+- **Reads used all over the app are shared.** `getProfile` and `getCourses` read from one request for the whole sidebar (`client/src/lib/api/app-shell.api.ts`), and `getCourseById` and `getAssignmentById` are wrapped in `sharedRequest` (`sharedRequest.ts`). Call them wherever they're needed: calls made together share one request, and the answer is reused for 30 seconds. Any change sent through the API client clears it. Don't modify what they return.
+- **Access checks don't hold up the page.** Route guards return an `AccessStatus` for `GuardedContent`, which mounts the page while the check runs but keeps it hidden until it passes. The API is what protects the data.
+- **Pages that only redirect decide on the server** (`client/src/lib/server/serverLookup.ts`), and fall back to the browser when the access token has expired.
+- **Import rich text from `components/rich-text`**, not from `@tiptap/*`, so the editor library loads only when it's shown.
+
+---
+
+## 6. Reference Examples
 
 ### Course Views
 
@@ -189,7 +203,7 @@ See the Course Views implementation for the standard implementation:
 
 ---
 
-## 5. Long Lists and Select Boxes
+## 7. Long Lists and Select Boxes
 
 Decide how a list grows before rendering it with `.map()`:
 
