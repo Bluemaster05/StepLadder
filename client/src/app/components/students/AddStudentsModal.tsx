@@ -181,7 +181,7 @@ export function AddStudentsModal({
         ) : students.length === 0 && isLoading ? (
           <SkeletonRegion label="Searching...">
             <div className={styles.studentsList}>
-              {skeletonRows(4).map((row) => (
+              {skeletonRows(6).map((row) => (
                 <div key={row} className={styles.studentItem} style={skeletonOrder(row)}>
                   <div className={styles.studentDetails}>
                     <span className={styles.studentName}>

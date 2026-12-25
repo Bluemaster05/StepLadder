@@ -32,10 +32,28 @@ export function QueueSkeleton() {
   );
 }
 
-/** A submission's attempts, with the grading panel beside them. */
+/** A label with buttons under it: the student's steps, or their attempts. */
+function HistorySkeleton({ chips }: { chips: number }) {
+  return (
+    <div className={styles.historyBlock}>
+      <p className={styles.eyebrow}>
+        <Skeleton width="14ch" />
+      </p>
+      <div className={styles.chips}>
+        {skeletonRows(chips).map((chip) => (
+          <Skeleton key={chip} variant="block" width="96px" height="46px" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A submission's steps and attempts, with the grading panel beside the one shown. */
 export function AttemptSkeleton() {
   return (
     <SkeletonRegion label="Loading attempts...">
+      <HistorySkeleton chips={3} />
+      <HistorySkeleton chips={1} />
       <div className={styles.detailBody}>
         <div className={styles.attemptColumn}>
           <Skeleton width="24ch" />

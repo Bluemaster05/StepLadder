@@ -52,20 +52,6 @@
   color: var(--color-text);
 }
 
-.loadingContainer {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: 8px 0;
-  font-size: 14px;
-}
-
-.loadingField {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .form {
   display: flex;
   flex-direction: column;

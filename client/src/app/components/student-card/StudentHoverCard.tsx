@@ -39,7 +39,7 @@ export function StudentHoverCard({ courseId, studentId, name, email, courseTitle
             <div className={styles.fact}>
               <dt>Assignments completed</dt>
               <dd>
-                <LoadingText loading={!summary} width="6ch">
+                <LoadingText loading={!summary} width="5ch">
                   {summary && `${summary.completedAssignments} of ${summary.totalAssignments}`}
                 </LoadingText>
               </dd>
@@ -47,7 +47,7 @@ export function StudentHoverCard({ courseId, studentId, name, email, courseTitle
             <div className={styles.fact}>
               <dt>Points</dt>
               <dd>
-                <LoadingText loading={!summary} width="7ch">
+                <LoadingText loading={!summary} width="6ch">
                   {summary && `${summary.pointsEarned} / ${summary.totalPoints}`}
                 </LoadingText>
               </dd>

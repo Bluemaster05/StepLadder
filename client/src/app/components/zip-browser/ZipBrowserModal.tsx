@@ -82,7 +82,7 @@ export function ZipBrowserModal({ title, browser }: ZipBrowserModalProps) {
               <FileListSkeleton />
             </div>
             <div className={styles.viewer}>
-              <FileSkeleton label="Loading..." />
+              <FileViewer browser={browser} />
             </div>
           </div>
         ) : (

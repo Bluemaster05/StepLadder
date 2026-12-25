@@ -39,9 +39,11 @@ The full guide is section 8 of [docs/FrontendArchitecture.md](docs/FrontendArchi
 
 # Loading State Rules
 The full guide is section 9 of [docs/FrontendArchitecture.md](docs/FrontendArchitecture.md).
+- **Every new view that loads data ships with its skeleton**: pages, tabs, panels, dialogs, hover cards and rows that open. When you change a view's layout, change its skeleton to match.
 - **While loading**, show the view's own layout with skeletons from `client/src/app/components/skeleton/`, the same size as what replaces them. Never "Loading..." text, a dash, `0` or the empty state.
-- **Numbers and single lines** use `LoadingText`. **Tables** keep their headings and use `SkeletonTableRows`.
+- **Numbers and single lines** use `LoadingText`. **Tables** keep their headings and use `SkeletonTableRows`. For cards, lists and panels, reuse a `...Skeleton` component that already fits before writing one.
 - **Loading again** with data already on screen keeps the data.
+- **Check it** by holding the API's answers back (in Playwright, `page.route`) and comparing the page before and after they arrive. Nothing should jump.
 
 # Lists, Pagination and Select Box Rules
 Before you add or change an endpoint that returns a list, a view that renders one, or a select box, decide **how many rows it could have in a few years** (a class of 200, a teacher with 5 years of courses, thousands of submissions) and handle it. Test data is small, so an unpaged list always looks fine at first. The full guide is section 7 of [docs/FrontendArchitecture.md](docs/FrontendArchitecture.md).
@@ -62,7 +64,7 @@ When you add a view, or noticeably change how one looks, check it in the running
 1. **Run the app** (setup is in [README.md](README.md)) and open the view with real data. [docs/SeedData.md](docs/SeedData.md) lists which account to log in as for each case.
    - If a dev server is already running, make sure it serves **your** checkout, not another worktree. If it doesn't, start yours on a free port, and set the API's `CORS_ORIGIN` to that client's address.
    - Don't wipe or reseed the user's dev database (`yarn db:seed:fresh*`, `yarn db:schema:fresh`) without asking. Use a separate database if you need different data.
-2. **Look at it at both sizes**: desktop (1440x900) and mobile (390x844). Open every screenshot and look at it. Scroll through the whole view, and open any menu, modal or tab you added. If roles see different layouts, check each one you changed.
+2. **Look at it at both sizes**: desktop (1440x900) and mobile (390x844). Open every screenshot and look at it. Scroll through the whole view, and open any menu, modal or tab you added. If roles see different layouts, check each one you changed. If it loads data, look at it while loading too.
 3. **Fix what looks wrong**, then take new screenshots at both sizes. Repeat until both are good. Look for:
    - sideways page scrolling, and content that is cut off or overlapping
    - text that is squashed, badly wrapped or hard to read

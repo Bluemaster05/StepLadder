@@ -1,10 +1,11 @@
 import { Skeleton, SkeletonRegion, skeletonOrder, skeletonRows } from '@/app/components/skeleton';
 import styles from './playground.module.css';
 
-/** The names in a file tree. */
+/** The search box and names in a file tree. */
 export function FileListSkeleton() {
   return (
     <SkeletonRegion label="Loading...">
+      <Skeleton variant="block" width="100%" height="36px" />
       {skeletonRows(6).map((row) => (
         <p key={row} className={styles.fileSkeletonRow} style={skeletonOrder(row)}>
           <Skeleton variant="block" width="14px" />

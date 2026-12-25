@@ -1,7 +1,6 @@
 'use client';
 
-import { FieldPanelSkeleton } from '@/app/components/grader-configs/ConfigSkeletons';
-import { SkeletonRegion } from '@/app/components/skeleton';
+import { SaveToStepSkeleton } from './SaveToStepSkeleton';
 import { useEffect } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import modalStyles from '@/app/components/assignment/ConfirmPublishModal.module.css';
@@ -152,10 +151,7 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
         {form.saved ? (
           <SavedBody saved={form.saved} assignmentHref={assignmentHref} onClose={onClose} />
         ) : form.loading ? (
-          <SkeletonRegion label="Loading your courses and configs...">
-            <FieldPanelSkeleton fields={2} />
-            <FieldPanelSkeleton fields={2} />
-          </SkeletonRegion>
+          <SaveToStepSkeleton />
         ) : form.loadError ? (
           <p className={`${modalStyles.modalSubtext} ${styles.resultError}`} role="alert">
             {form.loadError}
