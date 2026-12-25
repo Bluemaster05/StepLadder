@@ -47,12 +47,10 @@ export function CodeTabsEditor({ tabs, onChange, onRemove }: CodeTabsEditorProps
             onClick={() => setSelected(index)}
             className={`${styles.tab} ${index === active ? styles.tabActive : ''}`}
           >
-            {/* COPY-AUDIT: claude-opus */}
             {tab.label || 'Untitled'}
           </button>
         ))}
         <button type="button" onClick={addTab} className={`${styles.tab} ${styles.addTab}`}>
-          {/* COPY-AUDIT: claude-opus */}
           + Add file
         </button>
       </div>
@@ -68,8 +66,7 @@ export function CodeTabsEditor({ tabs, onChange, onRemove }: CodeTabsEditorProps
       )}
       <div className={styles.footer}>
         <button type="button" onClick={removeTab} className={styles.removeBtn}>
-          {/* COPY-AUDIT: claude-opus */}
-          {tabs.length <= 1 ? 'Remove code' : 'Remove file'}
+          {tabs.length <= 1 ? 'Remove code block' : 'Remove file'}
         </button>
       </div>
     </>
@@ -88,7 +85,6 @@ function TabFields({
     <>
       <div className={styles.fields}>
         <label className={styles.field}>
-          {/* COPY-AUDIT: claude-opus */}
           File name
           <input
             type="text"
@@ -106,7 +102,6 @@ function TabFields({
       <CodeTextarea
         value={tab.code}
         language={tab.language}
-        // COPY-AUDIT: claude-opus
         label={`Code for ${label || 'untitled file'}`}
         onChange={(code) => onChange({ code })}
       />

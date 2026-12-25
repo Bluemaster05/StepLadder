@@ -24,7 +24,6 @@ export function CodeTabsView({ tabs }: { tabs: CodeTab[] }) {
 
   return (
     <>
-      {/* COPY-AUDIT: claude-opus */}
       <div role="tablist" aria-label="Code files" className={styles.tabRow}>
         {tabs.map((tab, index) => (
           <button
@@ -39,7 +38,6 @@ export function CodeTabsView({ tabs }: { tabs: CodeTab[] }) {
             onKeyDown={handleKeyDown}
             className={`${styles.tab} ${index === active ? styles.tabActive : ''}`}
           >
-            {/* COPY-AUDIT: claude-opus */}
             {tab.label || 'Untitled'}
           </button>
         ))}

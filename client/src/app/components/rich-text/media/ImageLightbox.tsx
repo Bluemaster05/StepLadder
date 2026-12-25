@@ -24,7 +24,6 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps) {
       onClick={(event) => {
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}
-      // COPY-AUDIT: claude-opus
       aria-label={alt || 'Image'}
       className={styles.lightbox}
     >
@@ -37,7 +36,6 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps) {
           onClick={() => dialogRef.current?.close()}
           className={styles.lightboxClose}
         >
-          {/* COPY-AUDIT: claude-opus */}
           Close
         </button>
       </div>

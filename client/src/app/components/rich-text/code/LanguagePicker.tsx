@@ -99,7 +99,6 @@ export function LanguagePicker({
 
   return (
     <div className={styles.picker}>
-      {/* COPY-AUDIT: claude-opus */}
       <label htmlFor={`${id}-input`}>Language</label>
       <input
         ref={inputRef}
@@ -132,13 +131,11 @@ export function LanguagePicker({
           id={id}
           popover="manual"
           role="listbox"
-          // COPY-AUDIT: claude-opus
           aria-label="Languages"
           className={styles.languageList}
           // Keeps focus in the input, so a click on a language lands before the list closes
           onMouseDown={(event) => event.preventDefault()}
         >
-          {/* COPY-AUDIT: claude-opus */}
           {matches.length === 0 && <li className={styles.noLanguage}>No matching languages</li>}
           {matches.map((language, index) => (
             <li

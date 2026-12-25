@@ -63,8 +63,7 @@ export function CodeTextarea({ value, language, label, onChange }: CodeTextareaP
         className={`${styles.layer} ${styles.textarea}`}
       />
       <span id={hintId} className={styles.srOnly}>
-        {/* COPY-AUDIT: claude-opus */}
-        Tab indents. Press Escape, then Tab, to leave the code.
+        Tab indents. Press Escape, then Tab to leave this field.
       </span>
     </div>
   );
