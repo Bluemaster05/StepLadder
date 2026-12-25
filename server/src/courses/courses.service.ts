@@ -32,6 +32,7 @@ import { containing } from '../common/functions/containing';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
 import { orderByLastVisit } from './orderByLastVisit';
 import { StudentCandidatesDto } from './dto/student-candidates.dto';
+import { assertCourseNotArchived } from './archivedCourse';
 
 const MAX_STUDENT_CANDIDATES = 20;
 
@@ -281,6 +282,7 @@ export class CoursesService {
     user: JwtPayload,
   ) {
     const { course } = await this.findCourseEntity(courseId, user);
+    assertCourseNotArchived(course);
     const UserEntity = await this.UsersService.findOne(
       createCourseMember.userId,
     );
@@ -325,6 +327,7 @@ export class CoursesService {
     user: JwtPayload,
   ) {
     const membership = await this.findOneMember(membershipId, user);
+    assertCourseNotArchived(membership.course);
     wrap(membership).assign({ role });
     await this.em.flush();
     return membership;
@@ -332,6 +335,7 @@ export class CoursesService {
 
   async removeMember(membershipId: number, user: JwtPayload) {
     const membership = await this.findOneMember(membershipId, user);
+    assertCourseNotArchived(membership.course);
     await this.em.remove(membership).flush();
     return membership;
   }
@@ -361,6 +365,7 @@ export class CoursesService {
     user: JwtPayload,
   ): Promise<CourseInviteResultDto[]> {
     const { course } = await this.findCourseEntity(courseId, user);
+    assertCourseNotArchived(course);
 
     // The first time each email appears, normalized; repeats in the same list are dropped
     const entries = new Map<string, string>();
@@ -434,7 +439,8 @@ export class CoursesService {
       throw new NotFoundException('Invite not found');
     }
     // 404s unless this is the teacher's own course
-    await this.findCourseEntity(invite.course.id, user);
+    const { course } = await this.findCourseEntity(invite.course.id, user);
+    assertCourseNotArchived(course);
     await this.em.remove(invite).flush();
     return invite;
   }
@@ -445,6 +451,7 @@ export class CoursesService {
     user: JwtPayload,
   ): Promise<CourseResponseDto> {
     const { course, role } = await this.findCourseEntity(id, user);
+    assertCourseNotArchived(course);
     // Only the fields that were sent: the DTO also holds the others, as undefined
     const changes: EntityData<Course> = {};
     const { title, sequence_number, semester, year } = updateCourseDto;
@@ -481,6 +488,7 @@ export class CoursesService {
 
   async remove(id: number, user: JwtPayload): Promise<CourseResponseDto> {
     const { course, role } = await this.findCourseEntity(id, user);
+    assertCourseNotArchived(course);
     try {
       this.em.remove(course);
       await this.em.flush();

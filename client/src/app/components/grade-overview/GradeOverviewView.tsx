@@ -31,6 +31,7 @@ export interface GradeOverviewViewProps {
   courseId: number;
   assignmentId: number;
   assignment: AssignmentResponseDto | null;
+  archived?: boolean;
   stepCount: number;
   today: Date | null;
   totalPossiblePoints: number;
@@ -59,6 +60,7 @@ export function GradeOverviewView({
   courseId,
   assignmentId,
   assignment,
+  archived = false,
   stepCount,
   today,
   totalPossiblePoints,
@@ -132,7 +134,16 @@ export function GradeOverviewView({
           ]
             .filter(Boolean)
             .join(' · ')}
+          actions={archived ? <span className={assignmentStyles.heroBadge}>Archived</span> : undefined}
         />
+
+        {archived && (
+          <p className={assignmentStyles.archivedNotice} role="status">
+            {rolePrefix === 'teacher'
+              ? 'This course is archived and read-only. Grade overrides are disabled.'
+              : 'This course is archived and read-only.'}
+          </p>
+        )}
 
         <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
           {stats.map((stat) => (

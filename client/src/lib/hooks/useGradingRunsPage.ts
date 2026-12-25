@@ -67,6 +67,7 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
   const [courses, setCourses] = useState<RunFilterOption[]>([]);
   const [assignments, setAssignments] = useState<OptionsFor>({ parentId: null, items: [] });
   const [steps, setSteps] = useState<OptionsFor>({ parentId: null, items: [] });
+  const [archivedCourse, setArchivedCourse] = useState<{ courseId: number; archived: boolean } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,13 +88,18 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
     const courseId = filters.courseId;
     if (courseId === null) return;
     let cancelled = false;
-    getAssignments(courseId)
-      .then((res) => {
-        if (cancelled || !res.success) return;
-        setAssignments({
-          parentId: courseId,
-          items: res.data.map((a) => ({ id: a.id, label: a.title })),
-        });
+    Promise.all([getAssignments(courseId), getCourseById(courseId)])
+      .then(([assignmentsRes, courseRes]) => {
+        if (cancelled) return;
+        if (assignmentsRes.success) {
+          setAssignments({
+            parentId: courseId,
+            items: assignmentsRes.data.map((a) => ({ id: a.id, label: a.title })),
+          });
+        }
+        if (courseRes.success && courseRes.data) {
+          setArchivedCourse({ courseId, archived: Boolean(courseRes.data.archivedAt) });
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -178,14 +184,20 @@ export function useGradingRunsPage(role: GradingRunsRole, fixed: FixedRunScope =
 
   const runHref = useCallback((runId: number) => `/${role}/grading-runs/${runId}`, [role]);
 
+  const courseArchived =
+    filters.courseId !== null && archivedCourse?.courseId === filters.courseId
+      ? archivedCourse.archived
+      : false;
+
   return {
     ...data,
     filters,
     onFiltersChange,
     filterOptions,
     scopeTitles,
+    courseArchived,
     rerunningStepId,
-    onRerunLatest,
+    onRerunLatest: courseArchived ? undefined : onRerunLatest,
     runHref,
   };
 }

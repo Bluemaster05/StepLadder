@@ -23,6 +23,7 @@ function TeacherAssignmentGradingRunsPageContent() {
         label: `Back to ${titles?.assignment ?? 'assignment'}`,
       }}
       fixedScope
+      archived={page.courseArchived}
       filters={page.filters}
       filterOptions={page.filterOptions}
       onFiltersChange={page.onFiltersChange}

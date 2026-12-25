@@ -27,6 +27,7 @@ export interface TeacherStudentsViewProps {
   courseId: number;
   courseTitle: string;
   sequenceSubtitle: string;
+  archived?: boolean;
   students: StudentMemberItem[];
   loading: boolean;
   /** Why what the page is about couldn't be loaded */
@@ -49,6 +50,7 @@ export function TeacherStudentsView({
   courseId,
   courseTitle,
   sequenceSubtitle,
+  archived = false,
   students,
   loading,
   loadError,
@@ -184,13 +186,26 @@ export function TeacherStudentsView({
                   .join(" · ")
           }
           actions={
-            isTeacher && onOpenAddStudents ? (
-              <button type="button" className={styles.heroButton} onClick={onOpenAddStudents}>
-                + Add students
-              </button>
+            archived || (isTeacher && onOpenAddStudents) ? (
+              <>
+                {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
+                {isTeacher && onOpenAddStudents && (
+                  <button type="button" className={styles.heroButton} onClick={onOpenAddStudents}>
+                    + Add students
+                  </button>
+                )}
+              </>
             ) : undefined
           }
         />
+
+        {archived && (
+          <p className={assignmentStyles.archivedNotice} role="status">
+            {isTeacher
+              ? "This course is archived and read-only. Unarchive the course to change the roster."
+              : "This course is archived and read-only."}
+          </p>
+        )}
 
         <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
           <div className={panelStyles.statCard}>

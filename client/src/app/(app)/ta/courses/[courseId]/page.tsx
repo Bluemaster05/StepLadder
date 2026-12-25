@@ -77,6 +77,7 @@ export default function TaCoursePage() {
   const today = useToday();
 
   const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
+  const [archived, setArchived] = useState(false);
   const [stats, setStats] = useState<TaCourseStats>({
     enrolledStudentsCount: null,
     taCount: null,
@@ -95,6 +96,7 @@ export default function TaCoursePage() {
       if (cancelled) return;
       if (loadedCourse) {
         setCourse(loadedCourse.labels);
+        setArchived(Boolean(loadedCourse.details?.archivedAt));
       }
       const loaded = await loadTaCourseData(courseId);
       if (cancelled) return;
@@ -125,6 +127,7 @@ export default function TaCoursePage() {
       course={course}
       stats={stats}
       today={today}
+      archived={archived}
       assignments={assignments}
       loading={loading}
       loadError={loadError}
