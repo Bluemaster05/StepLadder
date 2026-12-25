@@ -235,6 +235,42 @@ describe('AssignmentsService', () => {
     await expect(service.remove(4, teacher)).rejects.toThrow(ConflictException);
   });
 
+  describe('archived course read-only', () => {
+    const archivedAt = new Date('2026-12-01T00:00:00.000Z');
+
+    it('rejects creating an assignment in an archived course', async () => {
+      coursesFindOne.mockResolvedValue({ id: 9, archivedAt });
+      await expect(
+        service.create({ title: 'HW', course_id: 9 }, teacher),
+      ).rejects.toThrow(ConflictException);
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('rejects updating or deleting an assignment in an archived course', async () => {
+      const assignment = assignmentIn(teacher.id);
+      assignment.course.archivedAt = archivedAt;
+      qb.getSingleResult.mockResolvedValue(assignment);
+
+      await expect(
+        service.update(4, { title: 'Edited' }, teacher),
+      ).rejects.toThrow(ConflictException);
+      await expect(service.remove(4, teacher)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('rejects moving an assignment into an archived course', async () => {
+      qb.getSingleResult.mockResolvedValue(assignmentIn(teacher.id));
+      coursesFindOne.mockResolvedValue({ id: 12, archivedAt });
+
+      await expect(
+        service.update(4, { course_id: 12 }, teacher),
+      ).rejects.toThrow(ConflictException);
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+  });
+
   // The route guard rejects these first, so the service's own checks are only reachable here
   describe('student progress access', () => {
     it('hides it from platform admins', async () => {

@@ -21,6 +21,7 @@ export default function TaCourseStudentsPage() {
 
   const [courseTitle, setCourseTitle] = useState<string>('');
   const [sequenceSubtitle, setSequenceSubtitle] = useState<string>('');
+  const [archived, setArchived] = useState<boolean>(false);
   const [students, setStudents] = useState<StudentMemberItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -34,6 +35,7 @@ export default function TaCourseStudentsPage() {
         if (cancelled || !res.success || !res.data) return;
         setCourseTitle(res.data.title);
         setSequenceSubtitle(formatStudentsSequence(res.data));
+        setArchived(Boolean(res.data.archivedAt));
       })
       .catch(() => undefined);
     loadTaStudentsData(courseId)
@@ -63,6 +65,7 @@ export default function TaCourseStudentsPage() {
       courseId={courseId}
       courseTitle={courseTitle}
       sequenceSubtitle={sequenceSubtitle}
+      archived={archived}
       students={students}
       loading={loading}
       loadError={loadError}

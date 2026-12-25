@@ -19,6 +19,7 @@ import { Submission } from '../submissions/entities/submission.entity';
 import { SubmissionsService } from '../submissions/submissions.service';
 import { GradingQueueService } from '../submissions/grading-queue.service';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
+import { ActivityStatusEnum } from '../submissions/activityLog';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
@@ -1064,6 +1065,49 @@ describe('GradingRunsService', () => {
         skipped: [],
       });
       expect(em.find).not.toHaveBeenCalled();
+    });
+
+    it('rejects rerunning a step in an archived course', async () => {
+      em.execute.mockResolvedValueOnce([
+        { id: 3, archived_at: '2026-12-01T00:00:00.000Z' },
+      ]);
+
+      await expect(service.rerunLatest(teacher, 3)).rejects.toThrow(
+        'This course is archived and read-only.',
+      );
+      expect(requeueSubmissions).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('archived course canRerun flags', () => {
+    it('sets canRerun to false on run detail when the course is archived', async () => {
+      em.execute.mockResolvedValueOnce([
+        makeRow({ course_archived_at: '2026-12-01T00:00:00.000Z' }),
+      ]);
+      const submission = Object.assign(new Submission(), {
+        id: 30,
+        status: GradingStatusEnum.GRADED,
+        solution: {
+          step: {
+            submissionType: { type: SubmissionTypeEnum.PlainText },
+            gradingType: { type: GradingTypeEnum.AUTOGRADE },
+          },
+        },
+      });
+      em.findOneOrFail.mockResolvedValue(
+        Object.assign(new GradingRun(), {
+          id: 10,
+          submission,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+          reportTruncated: false,
+          activityStatus: ActivityStatusEnum.NOT_REQUESTED,
+        }),
+      );
+      em.find.mockResolvedValue([]);
+
+      const detail = await service.detail(teacher, 10);
+      expect(detail.canRerun).toBe(false);
     });
   });
 });

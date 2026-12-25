@@ -777,4 +777,32 @@ describe('StepsService', () => {
       ConflictException,
     );
   });
+
+  describe('archived course read-only', () => {
+    const archivedAt = new Date('2026-12-01T00:00:00.000Z');
+
+    it('rejects creating, updating, completing, or deleting a step in an archived course', async () => {
+      const archivedAssignment = makeAssignment();
+      archivedAssignment.course.archivedAt = archivedAt;
+      assignmentsFindOne.mockResolvedValue(archivedAssignment);
+
+      await expect(
+        service.create({ assignment_id: 4, title: 'Step' }, teacher),
+      ).rejects.toThrow(ConflictException);
+
+      const step = makeStep({ assignment: archivedAssignment });
+      vi.spyOn(service, 'findOne').mockResolvedValue(step);
+
+      await expect(
+        service.update(30, { title: 'Edited' }, teacher),
+      ).rejects.toThrow(ConflictException);
+      await expect(service.completeStep(30, student)).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(service.remove(30, teacher)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+  });
 });
