@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { AssignmentsService } from '../assignments.service';
+import { assertCourseNotArchived } from '../../courses/archivedCourse';
 import {
   AssignmentAttachment,
   AttachmentKindEnum,
@@ -167,11 +168,12 @@ export class AssignmentAttachmentsService {
     attachmentId: number,
     user: JwtPayload,
   ): Promise<void> {
-    const attachment = await this.findAttachment(
+    const { assignment, attachment } = await this.findAttachmentWithAssignment(
       assignmentId,
       attachmentId,
       user,
     );
+    assertCourseNotArchived(assignment.course);
     const storedName = attachment.storedName;
     await this.em.remove(attachment).flush();
     if (!storedName) return;
@@ -197,6 +199,7 @@ export class AssignmentAttachmentsService {
       assignmentId,
       user,
     );
+    assertCourseNotArchived(assignment.course);
     if (stepId === undefined) return { assignment, step: null };
     const step = await this.em.findOne(Step, {
       id: stepId,
@@ -215,6 +218,19 @@ export class AssignmentAttachmentsService {
     attachmentId: number,
     user: JwtPayload,
   ): Promise<AssignmentAttachment> {
+    const { attachment } = await this.findAttachmentWithAssignment(
+      assignmentId,
+      attachmentId,
+      user,
+    );
+    return attachment;
+  }
+
+  private async findAttachmentWithAssignment(
+    assignmentId: number,
+    attachmentId: number,
+    user: JwtPayload,
+  ): Promise<{ assignment: Assignment; attachment: AssignmentAttachment }> {
     const assignment = await this.assignmentsService.findOne(
       assignmentId,
       user,
@@ -233,6 +249,6 @@ export class AssignmentAttachmentsService {
         `Attachment ${attachmentId} not found on assignment ${assignmentId}`,
       );
     }
-    return attachment;
+    return { assignment, attachment };
   }
 }

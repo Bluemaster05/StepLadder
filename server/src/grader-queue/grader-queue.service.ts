@@ -53,7 +53,7 @@ const ITEM_COLUMNS = `
   st."title" as "step_title", st."points" as "step_points",
   (select gt."type" from "grading_type" gt where gt."id" = st."grading_type_id") as "grading_type",
   a."id" as "assignment_id", a."title" as "assignment_title",
-  c."id" as "course_id", c."title" as "course_title",
+  c."id" as "course_id", c."title" as "course_title", c."archived_at" as "course_archived_at",
   u."id" as "student_id", ${STUDENT_NAME} as "student_name", u."email" as "student_email",
   (select count(*)::int from "submission" s where s."solution_id" = sol."id") as "attempt_count",
   sol."grade_override",
@@ -112,6 +112,7 @@ interface ItemRow {
   assignment_title: string;
   course_id: number;
   course_title: string;
+  course_archived_at?: Timestamp | null;
   student_id: number;
   student_name: string;
   student_email: string;
@@ -366,7 +367,7 @@ export class GraderQueueService {
 
     return {
       item: toItem(row),
-      canOverrideGrade: hasRole(user, Role.TEACHER),
+      canOverrideGrade: hasRole(user, Role.TEACHER) && !row.course_archived_at,
       step,
       attempts,
       studentSteps: steps.map((s) => ({

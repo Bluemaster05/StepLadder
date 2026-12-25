@@ -23,6 +23,7 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import { StepsGradingStorageService } from './steps-grading-storage.service';
 import { AssignmentsService } from '../assignments/assignments.service';
+import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { gradedBySummary } from '../submissions/dto/submission-response.dto';
@@ -181,6 +182,7 @@ export class StepsService {
       createStepDto.assignment_id,
       user,
     );
+    assertCourseNotArchived(assignment.course);
 
     let gradingType: GradingType;
     if (createStepDto.grading_type_id) {
@@ -398,6 +400,8 @@ export class StepsService {
     file?: Express.Multer.File,
   ) {
     const step = await this.findOne(id, user);
+    await this.em.populate(step, ['assignment.course']);
+    assertCourseNotArchived(step.assignment?.course);
 
     const willBeDraft =
       updateStepDto.is_draft !== undefined
@@ -437,6 +441,7 @@ export class StepsService {
         updateStepDto.assignment_id,
         user,
       );
+      assertCourseNotArchived(assignment.course);
       wrap(step).assign({ assignment });
     }
 
@@ -766,6 +771,7 @@ export class StepsService {
       'gradingType',
       'submissionType',
     ]);
+    assertCourseNotArchived(step.assignment?.course);
 
     const isNoSubmission =
       step.submissionType?.type === SubmissionTypeEnum.None ||
@@ -851,6 +857,8 @@ export class StepsService {
 
   async remove(id: number, user: JwtPayload) {
     const step = await this.findOne(id, user);
+    await this.em.populate(step, ['assignment.course']);
+    assertCourseNotArchived(step.assignment?.course);
     const assignmentId = step.assignment.id;
     // The rows go with the step (on delete cascade); their files are removed after
     const files = await this.em.find(AssignmentAttachment, {

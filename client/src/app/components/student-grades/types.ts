@@ -38,6 +38,7 @@ export interface StudentGradesViewProps {
   courseTitle?: string;
   /** "Sequence 465" or the term */
   courseLabel?: string;
+  archived?: boolean;
   studentId: number;
   studentName: string;
   studentEmail: string;

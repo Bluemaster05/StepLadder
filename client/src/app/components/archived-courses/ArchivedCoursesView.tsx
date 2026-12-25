@@ -41,7 +41,7 @@ export function ArchivedCoursesView({ courses, loading, error, onRetry, busyCour
           courseLabel="My courses"
           courseTitle=""
           title="Archived courses"
-          meta="Hidden from active course lists; all course data is preserved."
+          meta="Read-only and hidden from active course lists. All course data is preserved."
         />
 
         {courses.length > SEARCH_FROM && (

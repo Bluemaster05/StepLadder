@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Assignment } from '../assignments/entities/assignment.entity';
+import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
@@ -32,8 +33,9 @@ export class StudentOverridesService {
     user: JwtPayload,
   ): Promise<void> {
     const step = await this.em.findOneOrFail(Step, stepId, {
-      populate: ['assignment'],
+      populate: ['assignment.course'],
     });
+    assertCourseNotArchived(step.assignment.course);
     await this.assertEnrolledStudent(step.assignment.course.id, studentId);
 
     if (step.max_attempts == null) {
@@ -66,6 +68,10 @@ export class StudentOverridesService {
   }
 
   async clearExtraAttempts(stepId: number, studentId: number): Promise<void> {
+    const step = await this.em.findOne(Step, stepId, {
+      populate: ['assignment.course'],
+    });
+    assertCourseNotArchived(step?.assignment?.course);
     const solution = await this.em.findOne(Solution, {
       step: stepId,
       user: studentId,
@@ -87,7 +93,10 @@ export class StudentOverridesService {
     dueDateIso: string,
     user: JwtPayload,
   ): Promise<void> {
-    const assignment = await this.em.findOneOrFail(Assignment, assignmentId);
+    const assignment = await this.em.findOneOrFail(Assignment, assignmentId, {
+      populate: ['course'],
+    });
+    assertCourseNotArchived(assignment.course);
     await this.assertEnrolledStudent(assignment.course.id, studentId);
 
     const dueDate = new Date(dueDateIso);
@@ -109,6 +118,10 @@ export class StudentOverridesService {
   }
 
   async clearDueDate(assignmentId: number, studentId: number): Promise<void> {
+    const assignment = await this.em.findOne(Assignment, assignmentId, {
+      populate: ['course'],
+    });
+    assertCourseNotArchived(assignment?.course);
     await this.em.nativeDelete(AssignmentDueDateOverride, {
       assignment: assignmentId,
       user: studentId,

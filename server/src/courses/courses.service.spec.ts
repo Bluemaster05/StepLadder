@@ -771,4 +771,60 @@ describe('CoursesService', () => {
       expect(em.remove).not.toHaveBeenCalled();
     });
   });
+
+  describe('archived course read-only', () => {
+    const archived = () =>
+      makeCourse({ archivedAt: new Date('2026-12-01T00:00:00.000Z') });
+
+    it('rejects editing or deleting an archived course', async () => {
+      em.findOne.mockResolvedValue(archived());
+      await expect(
+        service.update(3, { title: 'Renamed' }, teacher),
+      ).rejects.toThrow(ConflictException);
+      await expect(service.remove(3, teacher)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+
+    it('rejects roster and invite changes on an archived course', async () => {
+      const course = archived();
+      em.findOne.mockResolvedValue(course);
+      await expect(
+        service.addMember(
+          3,
+          { userId: 7, role: CourseMembershipRole.STUDENT },
+          teacher,
+        ),
+      ).rejects.toThrow(ConflictException);
+      await expect(
+        service.inviteByEmail(3, ['new@test.local'], teacher),
+      ).rejects.toThrow(ConflictException);
+
+      const membership = makeMembership(CourseMembershipRole.STUDENT);
+      membership.course = course;
+      em.findOne
+        .mockResolvedValueOnce(membership)
+        .mockResolvedValueOnce(course)
+        .mockResolvedValueOnce(membership)
+        .mockResolvedValueOnce(course);
+      await expect(
+        service.updateMember(
+          10,
+          CourseMembershipRole.TEACHING_ASSISTANT,
+          teacher,
+        ),
+      ).rejects.toThrow(ConflictException);
+      await expect(service.removeMember(10, teacher)).rejects.toThrow(
+        ConflictException,
+      );
+
+      const invite = Object.assign(new CourseInvite(), { id: 12, course });
+      em.findOne.mockResolvedValueOnce(invite).mockResolvedValueOnce(course);
+      await expect(service.removeInvite(12, teacher)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(em.flush).not.toHaveBeenCalled();
+    });
+  });
 });
