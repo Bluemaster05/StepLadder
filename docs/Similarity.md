@@ -84,10 +84,10 @@ Measured on a development machine, in the worker, from reading the uploads to sa
 
 | Step | First scan | Again |
 |---|---|---|
-| 250 students, 300 lines of starter code each | 2.6 s | 0.09 s |
-| 250 students, all different | 2.3 s | 0.05 s |
-| 80 students, 8,000 lines each | 2.7 s | 0.4 s |
-| 12 students, 12 MB of code each (5 MB read) | 2.4 s | 0.1 s |
+| 250 students, 300 lines of starter code each | 2.4 s | 0.06 s |
+| 250 students, all different | 2.1 s | 0.04 s |
+| 80 students, 8,000 lines each | 2.5 s | 0.7 s |
+| 12 students, 12 MB of code each (5 MB read) | 2.0 s | 0.1 s |
 
 Comparing alone took 0.4 s for 3,000 different programs and 2.8 s for 3,000 identical ones
 with the starter code filter off, which is the worst case.
