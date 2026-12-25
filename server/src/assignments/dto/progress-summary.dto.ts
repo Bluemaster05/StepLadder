@@ -1,14 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { GradeOverrideDto } from '../../grade-overrides/dto/grade-override.dto';
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional } from 'class-validator';
+import { Transform } from 'class-transformer';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 import { GradedByUserSummaryDto } from '../../submissions/dto/submission-response.dto';
 import { StudentSummaryDto } from './assignment-student-breakdown.dto';
 
 export class CourseIdQueryDto {
   @ApiProperty({ description: 'The course', example: 1 })
-  @Type(() => Number)
-  @IsInt()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
   courseId!: number;
 }
 
@@ -17,9 +21,9 @@ export class MyProgressQueryDto {
     description: "Only this course's assignments",
     example: 1,
   })
-  @Type(() => Number)
-  @IsInt()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   courseId?: number;
 }
 

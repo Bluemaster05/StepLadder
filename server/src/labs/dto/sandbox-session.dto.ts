@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsInt, IsOptional } from 'class-validator';
+import { IsEnum } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+} from '../../common/validation/validationDecorators';
 import {
   SandboxSessionEndReasonEnum,
   SandboxSessionStatusEnum,
@@ -10,7 +14,7 @@ import { GraderImageBuildStatusEnum } from '../../grader-images/enums/graderImag
 
 export class StartSandboxSessionDto {
   @ApiProperty({ description: 'The sample whose workspace the shell opens on' })
-  @IsInt()
+  @IsPositiveId()
   sampleId!: number;
 
   @ApiPropertyOptional({
@@ -19,7 +23,7 @@ export class StartSandboxSessionDto {
     description: 'The step to start at; the workspace laid out when left out',
   })
   @IsEnum(SandboxStageEnum)
-  @IsOptional()
+  @IsOptionalNotNull()
   stage?: SandboxStageEnum;
 }
 

@@ -115,7 +115,7 @@ export function stepContent(
   if (contentType === StepContentTypeEnum.HTML) {
     if (sentRichText) {
       throw new BadRequestException(
-        'step_rich_text cannot be sent for an HTML step',
+        'Step instructions cannot be sent as rich text for an HTML step.',
       );
     }
     return {
@@ -129,13 +129,15 @@ export function stepContent(
 
   if (sentHtml) {
     throw new BadRequestException(
-      'step_html cannot be sent for a rich text step',
+      'Step instructions cannot be sent as HTML for a rich text step.',
     );
   }
   // An empty string clears the instructions
   const richText = dto.step_rich_text || null;
   if (richText !== null && !isRichTextDoc(richText)) {
-    throw new BadRequestException('step_rich_text must be a TipTap document');
+    throw new BadRequestException(
+      'Step instructions must be a valid rich text document.',
+    );
   }
   return {
     contentType,

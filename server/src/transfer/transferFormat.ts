@@ -63,6 +63,17 @@ const MAX_ROWS = 10_000;
 const IsFileName = () =>
   Matches(FILE_NAME, { message: '$property must name a file in the export' });
 
+/** A date and time `Date` can read. ISO 8601 also allows week dates like 2026-W01, which it can't. */
+function IsDateTime(): PropertyDecorator {
+  return (target, property) => {
+    IsISO8601({ strict: true })(target, property);
+    Matches(/^\d{4}-\d{2}-\d{2}(T|$)/, {
+      // COPY-AUDIT: claude-opus
+      message: '$property must be a valid date',
+    })(target, property);
+  };
+}
+
 /** An integer the database can hold. */
 function IsDbInt(min = -MAX_INT): PropertyDecorator {
   return (target, property) => {
@@ -203,7 +214,7 @@ export class TransferAssignment {
   @MaxLength(50)
   title!: string;
 
-  @IsISO8601({ strict: true })
+  @IsDateTime()
   @IsOptional()
   dueDate?: string | null;
 
@@ -326,7 +337,7 @@ export class TransferManifest {
   @IsInt()
   version!: number;
 
-  @IsISO8601({ strict: true })
+  @IsDateTime()
   exportedAt!: string;
 
   /**

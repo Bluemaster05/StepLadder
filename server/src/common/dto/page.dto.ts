@@ -1,23 +1,29 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsInt, Max, Min } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  MAX_PAGE,
+  toStrictNumber,
+} from '../validation/validationDecorators';
 
 const DEFAULT_PAGE_SIZE = 25;
 
 export class PageQueryDto {
   @ApiPropertyOptional({ description: 'Page number, from 1 (default 1)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
-  @IsOptional()
+  @Max(MAX_PAGE)
+  @IsOptionalNotNull()
   page?: number;
 
   @ApiPropertyOptional({ description: 'Rows per page (1-100, default 25)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(100)
-  @IsOptional()
+  @IsOptionalNotNull()
   pageSize?: number;
 }
 

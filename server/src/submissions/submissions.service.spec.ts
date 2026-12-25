@@ -950,7 +950,9 @@ describe('SubmissionsService', () => {
           id: 5,
           status: GradingStatusEnum.AWAITING_REVIEW,
           feedback_html: '<p>Earlier note</p>',
-          solution: makeSolution(),
+          solution: makeSolution({
+            step: Object.assign(new Step(), { points: 10 }),
+          }),
         }),
       );
     });
@@ -976,6 +978,13 @@ describe('SubmissionsService', () => {
         admin,
       );
       expect(graded.feedback_html).toBe('');
+    });
+
+    it("refuses a grade above the step's points", async () => {
+      await expect(service.update(5, { grade: 11 }, admin)).rejects.toThrow(
+        "Grade can't be more than 10.",
+      );
+      expect(evaluateStepCompletion).not.toHaveBeenCalled();
     });
   });
 

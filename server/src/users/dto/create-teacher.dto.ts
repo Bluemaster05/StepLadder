@@ -1,12 +1,12 @@
 import {
   IsBoolean,
   IsEmail,
-  IsOptional,
   IsString,
   MaxLength,
   MinLength,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { IsOptionalNotNull } from '../../common/validation/validationDecorators';
 import { UserNameDto } from './user-name.dto';
 
 export class CreateTeacherDto extends UserNameDto {
@@ -24,7 +24,7 @@ export class CreateTeacherDto extends UserNameDto {
     example: 'password123',
     required: false,
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @MaxLength(128)
   @MinLength(6)
   @IsString()
@@ -35,7 +35,7 @@ export class CreateTeacherDto extends UserNameDto {
     required: false,
     default: false,
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsBoolean()
   platformAdmin?: boolean;
 }

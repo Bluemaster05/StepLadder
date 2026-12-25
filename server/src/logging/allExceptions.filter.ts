@@ -14,10 +14,15 @@ interface ErrorResponse {
   body: object;
 }
 
-// Errors from "http-errors" (e.g. csrf-csrf's 403) carry their own status
-function isHttpError(
-  err: unknown,
-): err is Error & { statusCode: number; expose: boolean } {
+interface HttpErrorLike extends Error {
+  statusCode: number;
+  expose: boolean;
+  type?: unknown;
+  limit?: unknown;
+}
+
+// Errors from "http-errors" (e.g. csrf-csrf's 403 or body-parser's 400/413) carry their own status
+function isHttpError(err: unknown): err is HttpErrorLike {
   return (
     err instanceof Error &&
     'statusCode' in err &&
@@ -27,23 +32,115 @@ function isHttpError(
   );
 }
 
-/** The same status and body Nest's default filter sends. */
+function formatByteLimit(bytes: number): string {
+  if (bytes >= 1024 * 1024 && bytes % (1024 * 1024) === 0) {
+    return `${bytes / (1024 * 1024)} MB`;
+  }
+  if (bytes >= 1024 && bytes % 1024 === 0) {
+    return `${bytes / 1024} KB`;
+  }
+  return `${bytes} bytes`;
+}
+
+/** Extracts a PostgreSQL SQLSTATE code from a driver error or its cause chain. */
+function postgresErrorCode(err: unknown): string | undefined {
+  let current: unknown = err;
+  for (
+    let depth = 0;
+    depth < 4 && current && typeof current === 'object';
+    depth++
+  ) {
+    const record = current as {
+      code?: unknown;
+      cause?: unknown;
+      previous?: unknown;
+    };
+    if (typeof record.code === 'string' && /^[0-9A-Z]{5}$/.test(record.code)) {
+      return record.code;
+    }
+    current = record.cause ?? record.previous;
+  }
+  return undefined;
+}
+
+function messageForSqlstate22(code: string): string {
+  if (code === '22021') return 'Input contains an unsupported character.';
+  if (code === '22003') return 'Number is out of range.';
+  if (code === '22007' || code === '22008')
+    return 'Invalid date or time value.';
+  return 'Invalid input value.';
+}
+
+const PARSE_INT_PIPE_MESSAGE = 'Validation failed (numeric string is expected)';
+
+function rewriteHttpExceptionBody(status: number, body: unknown): object {
+  if (typeof body === 'object' && body !== null) {
+    const record = body as Record<string, unknown>;
+    if (status === 400 && record.message === PARSE_INT_PIPE_MESSAGE) {
+      return { ...record, message: 'ID must be a whole number.' };
+    }
+    return body;
+  }
+  if (status === 400 && body === PARSE_INT_PIPE_MESSAGE) {
+    return {
+      statusCode: status,
+      error: 'Bad Request',
+      message: 'ID must be a whole number.',
+    };
+  }
+  return { statusCode: status, message: body };
+}
+
+/** The same status and body Nest's default filter sends, with clearer client errors. */
 export function toErrorResponse(exception: unknown): ErrorResponse {
   if (exception instanceof HttpException) {
     const res = exception.getResponse();
     const status = exception.getStatus();
     return {
       status,
-      body:
-        typeof res === 'object' && res !== null
-          ? res
-          : { statusCode: status, message: res },
+      body: rewriteHttpExceptionBody(status, res),
     };
   }
   if (isHttpError(exception)) {
+    if (exception.type === 'entity.parse.failed') {
+      return {
+        status: HttpStatus.BAD_REQUEST,
+        body: {
+          statusCode: HttpStatus.BAD_REQUEST,
+          error: 'Bad Request',
+          message: 'Invalid JSON in request body.',
+        },
+      };
+    }
+    if (exception.type === 'entity.too.large') {
+      const limitText =
+        typeof exception.limit === 'number' && exception.limit > 0
+          ? ` (maximum is ${formatByteLimit(exception.limit)})`
+          : '';
+      return {
+        status: HttpStatus.PAYLOAD_TOO_LARGE,
+        body: {
+          statusCode: HttpStatus.PAYLOAD_TOO_LARGE,
+          error: 'Payload Too Large',
+          message: `Request body is too large${limitText}.`,
+        },
+      };
+    }
     return {
       status: exception.statusCode,
       body: { statusCode: exception.statusCode, message: exception.message },
+    };
+  }
+  // Safety net: PostgreSQL class 22 (Data Exception) means malformed or out-of-range input
+  const pgCode = postgresErrorCode(exception);
+  if (pgCode?.startsWith('22')) {
+    return {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        statusCode: HttpStatus.BAD_REQUEST,
+        error: 'Bad Request',
+        message: messageForSqlstate22(pgCode),
+      },
     };
   }
   return {
