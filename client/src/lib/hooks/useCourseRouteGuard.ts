@@ -4,15 +4,11 @@ import { useEffect, useState } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { getAssignmentById } from '@/lib/api/assignments.api';
 import { getCourseById } from '@/lib/api/courses.api';
+import { isRefused } from '@/lib/api/errorMessage';
 import type { AccessStatus } from '@/app/components/guarded-content';
 import { courseSection, routeId, type CourseSection } from '@/lib/coursePaths';
 
 const NOT_FOUND = '/not-found';
-
-/** The API answered that this isn't here for the user, rather than failing to answer. */
-function isRefused(code: string): boolean {
-  return ['400', '403', '404'].includes(code);
-}
 
 /**
  * Where to send someone who opened a course page in `section`, or null to show it. Someone

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import { RunStatusPill } from '@/app/components/grading-runs/RunStatusPill';
+import { DisabledReason, TIPS } from '@/app/components/tooltip';
 import { ShellTerminalView } from './ShellTerminalView';
 import {
   MAX_SHELL_TERMINALS,
@@ -38,7 +39,6 @@ export interface LabShellPanelProps {
   /** For the time left. */
   now: number;
   busy: 'start' | 'stage' | 'reset' | 'end' | 'restart' | null;
-  error: string | null;
   /** Whether the shell is on the lab's current settings (SettingsStatus). */
   settingsStatus: ReactNode;
 
@@ -93,6 +93,7 @@ export function LabShellPanel(props: LabShellPanelProps) {
   const ready = session?.status === 'READY';
   const changing = session?.status === 'CHANGING';
   const locked = props.busy !== null || !ready;
+  const atTerminalLimit = props.terminals.length >= MAX_SHELL_TERMINALS;
 
   if (!props.shellEnabled && !open) {
     return (
@@ -124,11 +125,6 @@ export function LabShellPanel(props: LabShellPanelProps) {
           <p className={configStyles.hint} role="status">
             {sessionEndMessage(session)}
           </p>
-        )}
-        {props.error && props.error !== session?.error && (
-          <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-            {props.error}
-          </div>
         )}
         <div className={styles.shellStartForm}>
           <label className={styles.shellSampleField}>
@@ -207,11 +203,6 @@ export function LabShellPanel(props: LabShellPanelProps) {
 
       {props.settingsStatus}
 
-      {props.error && (
-        <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-          {props.error}
-        </div>
-      )}
       {session.error && ready && (
         <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
           {session.error}
@@ -338,14 +329,16 @@ export function LabShellPanel(props: LabShellPanelProps) {
             </button>
           </span>
         ))}
-        <button
-          type="button"
-          className={`${configStyles.button} ${styles.smallButton}`}
-          onClick={props.onNewTerminal}
-          disabled={!ready || props.terminals.length >= MAX_SHELL_TERMINALS}
-        >
-          New terminal
-        </button>
+        <DisabledReason reason={ready && atTerminalLimit ? TIPS.terminalLimit(MAX_SHELL_TERMINALS) : null}>
+          <button
+            type="button"
+            className={`${configStyles.button} ${styles.smallButton}`}
+            onClick={props.onNewTerminal}
+            disabled={!ready || atTerminalLimit}
+          >
+            New terminal
+          </button>
+        </DisabledReason>
       </div>
 
       {props.terminals.length === 0 ? (

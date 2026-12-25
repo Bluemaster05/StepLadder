@@ -197,6 +197,7 @@ function AddLinkForm({
             type="url"
             inputMode="url"
             placeholder="https://..."
+            maxLength={2000}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             autoFocus

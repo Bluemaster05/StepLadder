@@ -21,6 +21,7 @@ import {
   type TaAssignmentItem,
   type TaCourseStats,
 } from '@/app/components/course';
+import { loadErrorMessage, required } from '@/lib/api/required';
 
 interface TaCourse {
   labels: CourseHeaderLabels;
@@ -44,28 +45,26 @@ async function loadTaCourse(courseId: number): Promise<TaCourse | null> {
 }
 
 async function loadTaCourseData(courseId: number): Promise<TaCourseData> {
-  // One that fails leaves its part of the page empty
-  const [membersRes, assignmentsRes, gradingRes] = await Promise.all([
-    getCourseMemberCounts(courseId).catch(() => null),
-    getAssignments(courseId).catch(() => null),
-    getGraderQueueCounts({ courseId }).catch(() => null),
+  const [assignmentsRes, membersRes, countsRes] = await Promise.all([
+    getAssignments(courseId),
+    getCourseMemberCounts(courseId),
+    getGraderQueueCounts({ courseId }),
   ]);
-  const assignments = (assignmentsRes?.success ? assignmentsRes.data : []).map(
-    (assignment): TaAssignmentItem => ({
-      id: assignment.id,
-      title: assignment.title,
-      dueDateText: formatDueDate(assignment.due_date),
-      dueDate: assignment.due_date ?? null,
-      visableToStudents: assignment.visableToStudents ?? false,
-    })
-  );
+  const assignments = required(assignmentsRes).map((assignment): TaAssignmentItem => ({
+    id: assignment.id,
+    title: assignment.title,
+    dueDateText: formatDueDate(assignment.due_date),
+    dueDate: assignment.due_date ?? null,
+    visableToStudents: assignment.visableToStudents ?? false,
+  }));
 
   return {
     assignments: sortByDueDate(assignments),
     stats: {
-      enrolledStudentsCount: membersRes?.success ? membersRes.data.students : 0,
-      taCount: membersRes?.success ? membersRes.data.teachingAssistants : 0,
-      needsGradingCount: gradingRes?.success ? gradingRes.data.needsGrading : 0,
+      // Without these the page still works; their numbers show as a dash
+      enrolledStudentsCount: membersRes.success ? membersRes.data.students : null,
+      taCount: membersRes.success ? membersRes.data.teachingAssistants : null,
+      needsGradingCount: countsRes.success ? countsRes.data.needsGrading : null,
     },
   };
 }
@@ -77,12 +76,15 @@ export default function TaCoursePage() {
 
   const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
   const [stats, setStats] = useState<TaCourseStats>({
-    enrolledStudentsCount: 0,
-    taCount: 0,
-    needsGradingCount: 0,
+    enrolledStudentsCount: null,
+    taCount: null,
+    needsGradingCount: null,
   });
   const [assignments, setAssignments] = useState<TaAssignmentItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Changing it loads the page again
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,15 +98,24 @@ export default function TaCoursePage() {
         if (cancelled) return;
         setAssignments(loaded.assignments);
         setStats(loaded.stats);
+        setLoadError(null);
       })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [courseId]);
+  }, [courseId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   return (
     <TaCourseView
@@ -114,6 +125,8 @@ export default function TaCoursePage() {
       today={today}
       assignments={assignments}
       loading={loading}
+      loadError={loadError}
+      onRetry={handleRetry}
     />
   );
 }

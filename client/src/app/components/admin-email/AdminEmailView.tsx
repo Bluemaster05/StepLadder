@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadError } from '@/app/components/load-error';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { MailServerPanel } from './MailServerPanel';
 import { TestEmailPanel } from './TestEmailPanel';
@@ -14,6 +15,8 @@ import type {
 export interface AdminEmailViewProps {
   loading: boolean;
   loadError: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   settings: MailSettingsDto | null;
   form: MailServerFormState;
   test: TestEmailState;
@@ -21,7 +24,7 @@ export interface AdminEmailViewProps {
 }
 
 /** The platform admin Email page. */
-export function AdminEmailView({ loading, loadError, settings, form, test, templates }: AdminEmailViewProps) {
+export function AdminEmailView({ loading, loadError, onRetry, settings, form, test, templates }: AdminEmailViewProps) {
   return (
     <div className={configStyles.container}>
       <div className={configStyles.titleWrapper}>
@@ -32,9 +35,7 @@ export function AdminEmailView({ loading, loadError, settings, form, test, templ
       </div>
 
       {loadError && (
-        <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-          {loadError}
-        </div>
+        <LoadError message={loadError} onRetry={onRetry} />
       )}
 
       {loading ? (

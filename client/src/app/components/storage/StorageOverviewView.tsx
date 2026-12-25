@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
 import { Pager, usePagedList } from '@/app/components/pager';
+import { InfoTip, TIPS, TipText } from '@/app/components/tooltip';
 import storageStyles from './storage.module.css';
 import { ImagesTable } from './ImagesTable';
 import { LabsTable } from './LabsTable';
@@ -26,7 +28,8 @@ export interface StorageOverviewViewProps {
   overview: StorageOverviewDto | null;
   loading: boolean;
   error: string | null;
-  notice: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   /** The action being sent: "refresh", "dangling", "image:<id>" or "lab:<id>" */
   pendingAction: string | null;
   onRefresh: () => void;
@@ -44,7 +47,7 @@ export function StorageOverviewView({
   overview,
   loading,
   error,
-  notice,
+  onRetry,
   pendingAction,
   onRefresh,
   onPruneDangling,
@@ -78,8 +81,8 @@ export function StorageOverviewView({
   );
   const { pageItems: peopleRows, pager: peoplePager, listRef: peopleRef } = usePagedList(people, { pageSize: STORAGE_PAGE_SIZE, resetKey: `${sort} ${personQuery}` });
 
-  const sortHeader = (key: OwnerSort, label: string, numeric = true) => (
-    <th scope="col" className={numeric ? storageStyles.numeric : undefined} aria-sort={sort === key ? 'descending' : 'none'}>
+  const sortHeader = (key: OwnerSort, label: string, info?: string) => (
+    <th scope="col" className={key === 'name' ? undefined : storageStyles.numeric} aria-sort={sort === key ? 'descending' : 'none'}>
       <button
         type="button"
         className={`${storageStyles.sortButton} ${sort === key ? storageStyles.sortActive : ''}`}
@@ -87,6 +90,12 @@ export function StorageOverviewView({
       >
         {label}
       </button>
+      {info && (
+        <>
+          {' '}
+          <InfoTip label={label}>{info}</InfoTip>
+        </>
+      )}
     </th>
   );
 
@@ -123,16 +132,6 @@ export function StorageOverviewView({
         </div>
       </div>
 
-      {error && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
-      {notice && !error && (
-        <div className={styles.callout} role="status">
-          {notice}
-        </div>
-      )}
       {docker?.error && (
         <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
           {docker.error}
@@ -141,7 +140,9 @@ export function StorageOverviewView({
 
       {loading && !overview ? (
         <div className={styles.loadingState}>Loading storage...</div>
-      ) : !overview || !files || !docker ? null : (
+      ) : !overview || !files || !docker ? (
+        error && <LoadError message={error} onRetry={onRetry} />
+      ) : (
         <>
           <div className={storageStyles.meters}>
             <UsageMeter
@@ -193,13 +194,16 @@ export function StorageOverviewView({
               Docker image cache
             </h2>
             <p className={storageStyles.sectionNote}>
-              Removing an image is safe; the next run rebuilds it if needed. &apos;Frees&apos; excludes layers shared
-              with other images.
+              Removing an image is safe; the next run rebuilds it if needed.
+              <span className={storageStyles.phoneOnly}>
+                {' '}
+                &apos;Frees&apos; excludes layers shared with other images.
+              </span>
             </p>
             <div className={`${styles.panel} ${storageStyles.cleanupPanel}`}>
               <div className={storageStyles.cleanupFacts}>
                 <span>
-                  <strong>{docker.danglingImages}</strong> dangling images ({formatBytes(docker.danglingBytes)})
+                  <strong>{docker.danglingImages}</strong> <TipText tip={TIPS.dangling}>dangling</TipText> images ({formatBytes(docker.danglingBytes)})
                 </span>
                 <span>
                   Build cache <strong>{formatBytes(docker.buildCacheBytes)}</strong> (
@@ -320,8 +324,10 @@ export function StorageOverviewView({
               By person
             </h2>
             <p className={storageStyles.sectionNote}>
-              Owned includes course materials, labs, and student submissions; Uploads counts direct uploads. Shared
-              images are counted per user.
+              <span className={storageStyles.phoneOnly}>
+                Owned includes course materials, labs, and student submissions; Uploads counts direct uploads.{' '}
+              </span>
+              Shared images are counted per user.
             </p>
             {overview.owners.length === 0 ? (
               <div className={styles.emptyState}>Nothing measured yet.</div>
@@ -339,9 +345,9 @@ export function StorageOverviewView({
                   <table className={styles.table}>
                     <thead>
                       <tr>
-                        {sortHeader('name', 'Person', false)}
-                        {sortHeader('files', 'Owned files')}
-                        {sortHeader('own', 'Uploads')}
+                        {sortHeader('name', 'Person')}
+                        {sortHeader('files', 'Owned files', TIPS.ownedFiles)}
+                        {sortHeader('own', 'Uploads', TIPS.uploads)}
                         {sortHeader('images', 'Images')}
                         {sortHeader('total', 'Total')}
                       </tr>

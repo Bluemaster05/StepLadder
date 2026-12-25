@@ -29,7 +29,7 @@ function toQuery(selection: TransferSelection): Record<keyof TransferSelection, 
 /** The teacher's courses, labs and grader configs they can export. */
 export async function getTransferOptions(): Promise<ApiResponse<TransferOptionsDto>> {
   const { data, error } = await client.GET('/api/transfer/options');
-  if (error || !data) return apiFailure(error, 'Could not load exportable items. Reload the page and try again.');
+  if (error || !data) return apiFailure(error, 'Could not load exportable items');
   return { success: true, data, error: null };
 }
 
@@ -40,7 +40,7 @@ export async function getExportSummary(
   const { data, error } = await client.GET('/api/transfer/export/summary', {
     params: { query: toQuery(selection) },
   });
-  if (error || !data) return apiFailure(error, 'Could not prepare the export. Try again.');
+  if (error || !data) return apiFailure(error, 'Could not prepare export');
   return { success: true, data, error: null };
 }
 
@@ -57,6 +57,6 @@ export async function importTransferFile(file: File): Promise<ApiResponse<Transf
     // openapi-fetch sends FormData as is; the schema types the binary field as a string
     body: formData as unknown as ImportBody,
   });
-  if (error || !data) return apiFailure(error, `Could not import ${file.name}. Try again.`);
+  if (error || !data) return apiFailure(error, `Could not import ${file.name}`);
   return { success: true, data, error: null };
 }

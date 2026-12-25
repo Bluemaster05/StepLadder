@@ -2,6 +2,7 @@
 
 import type { StepResponseDto } from '@/lib/api/steps.api';
 import type { SubmissionResponseDto } from '@/lib/api/submissions.api';
+import { GradeOverrideControl, type SaveGradeOverride } from '@/app/components/grade-override';
 import { GradingNotes } from '@/app/components/grading-notes';
 import { feedbackDraftOf, isSubmissionGraded, type GradeDraft } from './types';
 import styles from './GraderWorkspace.module.css';
@@ -20,6 +21,11 @@ export interface GradingPanelProps {
   onDraftChange: (subId: number, field: 'grade' | 'feedback', value: string) => void;
   onSaveGrade: (subId: number) => void;
   onBackToLatest: () => void;
+  /** What the step keeps from the student's attempts; null when none is graded */
+  earnedGrade: number | null;
+  gradeOverride: number | null;
+  /** Left out for people who can't override grades */
+  onOverrideGrade?: SaveGradeOverride;
 }
 
 function validateScore(score: string, maxPoints: number): string | null {
@@ -49,6 +55,9 @@ export function GradingPanel({
   onDraftChange,
   onSaveGrade,
   onBackToLatest,
+  earnedGrade,
+  gradeOverride,
+  onOverrideGrade,
 }: GradingPanelProps) {
   const stepPoints = step.points ?? 0;
   const isGraded = isSubmissionGraded(latest);
@@ -154,6 +163,19 @@ export function GradingPanel({
             </p>
           )}
         </>
+      )}
+
+      {(earnedGrade !== null || gradeOverride !== null) && (
+        <div className={styles.stepGrade}>
+          <GradeOverrideControl
+            label="Step grade"
+            points={stepPoints}
+            grade={gradeOverride ?? earnedGrade}
+            isOverridden={gradeOverride !== null}
+            originalGrade={earnedGrade}
+            onSave={onOverrideGrade}
+          />
+        </div>
       )}
     </aside>
   );

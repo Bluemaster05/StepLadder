@@ -3,9 +3,11 @@
 import { Suspense } from 'react';
 import { GradingRunsView } from '@/app/components/grading-runs';
 import { useGradingRunsPage } from '@/lib/hooks/useGradingRunsPage';
+import { useStudentCards } from '@/lib/hooks/useStudentCards';
 
 function TeacherGradingRunsPageContent() {
   const page = useGradingRunsPage('teacher');
+  const studentCards = useStudentCards('teacher');
 
   return (
     <GradingRunsView
@@ -19,14 +21,15 @@ function TeacherGradingRunsPageContent() {
       runs={page.runs}
       loading={page.loading}
       error={page.error}
+      onRetry={page.onRetry}
       hasMore={page.hasMore}
       loadingMore={page.loadingMore}
       onLoadMore={page.loadMore}
       lastUpdatedAt={page.lastUpdatedAt}
       runHref={page.runHref}
+      studentCards={studentCards}
       onRerunLatest={page.onRerunLatest}
       rerunningStepId={page.rerunningStepId}
-      rerunMessage={page.rerunMessage}
     />
   );
 }

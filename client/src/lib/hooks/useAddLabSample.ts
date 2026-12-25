@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { addLabSample, type LabSampleKind } from '@/lib/api/labs.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import type { AddLabSampleForm } from '@/app/components/playground/AddLabSampleModal';
 
 /** Form state for adding a sample to a lab. Calls onAdded, then clears, after a sample is added. */
@@ -48,7 +49,7 @@ export function useAddLabSample(labId: number, onAdded: () => void): AddLabSampl
       reset();
       onAdded();
     } catch {
-      setError('Could not reach the server. Try again in a moment.');
+      setError(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setSaving(false);
     }

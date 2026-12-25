@@ -1,7 +1,9 @@
 "use client";
 
+import { LoadError } from '@/app/components/load-error';
 import pageWidth from "@/app/components/page-width/page-width.module.css";
 import configStyles from "@/app/components/grader-configs/grader-configs.module.css";
+import { ACCENT_COLORS, type AccentColor } from "@/lib/accentColors";
 import type {
   ChangeEmailFormState,
   NotificationSettingsState,
@@ -13,21 +15,28 @@ import styles from "./settings.module.css";
 export interface SettingsViewProps {
   loading: boolean;
   loadError: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   account: SettingsAccount | null;
   resend: ResendVerificationState;
   changeEmail: ChangeEmailFormState;
   notifications: NotificationSettingsState;
+  accent: AccentColor;
+  onAccentChange: (color: AccentColor) => void;
   onEditName: () => void;
 }
 
-/** The signed-in user's settings: their account and which emails they get. */
+/** The signed-in user's settings: their account, accent color and which emails they get. */
 export function SettingsView({
   loading,
   loadError,
+  onRetry,
   account,
   resend,
   changeEmail,
   notifications,
+  accent,
+  onAccentChange,
   onEditName,
 }: SettingsViewProps) {
   return (
@@ -40,9 +49,7 @@ export function SettingsView({
       </div>
 
       {loadError && (
-        <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-          {loadError}
-        </div>
+        <LoadError message={loadError} onRetry={onRetry} />
       )}
 
       {loading ? (
@@ -123,6 +130,7 @@ export function SettingsView({
                       value={changeEmail.password}
                       onChange={(e) => changeEmail.setPassword(e.target.value)}
                       autoComplete="current-password"
+                      maxLength={128}
                       required
                     />
                   </label>
@@ -140,6 +148,32 @@ export function SettingsView({
                   {changeEmail.error}
                 </p>
               )}
+            </section>
+
+            <section className={`${configStyles.panel} ${configStyles.section}`} aria-labelledby="appearance-title">
+              <h2 id="appearance-title" className={configStyles.sectionTitle}>
+                Appearance
+              </h2>
+              <fieldset className={styles.colors} aria-describedby="accent-color-note">
+                <legend className={styles.colorsLegend}>Accent color</legend>
+                {ACCENT_COLORS.map((color) => (
+                  <label key={color.id} className={styles.color}>
+                    <input
+                      type="radio"
+                      name="accent-color"
+                      className={styles.colorInput}
+                      value={color.id}
+                      checked={accent === color.id}
+                      onChange={() => onAccentChange(color.id)}
+                    />
+                    <span className={styles.swatch} data-accent={color.id} aria-hidden="true" />
+                    {color.label}
+                  </label>
+                ))}
+              </fieldset>
+              <p id="accent-color-note" className={styles.colorsNote}>
+                Saved in this browser only.
+              </p>
             </section>
 
             <section
@@ -182,11 +216,6 @@ export function SettingsView({
                     );
                   })}
                 </ul>
-              )}
-              {notifications.error && (
-                <p className={styles.error} role="alert">
-                  {notifications.error}
-                </p>
               )}
             </section>
           </>

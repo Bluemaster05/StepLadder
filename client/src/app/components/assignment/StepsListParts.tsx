@@ -38,7 +38,7 @@ export function StepsSectionHeader({ subtitle, onAddStep, rightContent }: StepsS
       <div className={styles.sectionHead}>
         <h2 className={styles.sectionTitle}>Assignment steps</h2>
         {onAddStep ? (
-          <button type="button" className={styles.secondaryButton} onClick={onAddStep} title="Add a new step">
+          <button type="button" className={styles.secondaryButton} onClick={onAddStep}>
             <PlusIcon />
             Create step
           </button>
@@ -87,7 +87,7 @@ export interface AddStepCardProps {
 
 export function AddStepCard({ onAddStep }: AddStepCardProps) {
   return (
-    <button type="button" className={styles.addStepCard} onClick={onAddStep} title="Add a new step">
+    <button type="button" className={styles.addStepCard} onClick={onAddStep}>
       <PlusIcon />
       Create a new step
     </button>

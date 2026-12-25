@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { dmSans, hammersmithOne, ibmPlexMono, poppins } from "./fonts";
 import { ThemeScript } from "./ThemeScript";
 import ServerConnectionGate from "./ServerConnectionGate";
+import SnackbarHost from "./SnackbarHost";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,6 +27,7 @@ export default function RootLayout({
       </head>
       <body>
         <ServerConnectionGate>{children}</ServerConnectionGate>
+        <SnackbarHost />
       </body>
     </html>
   );

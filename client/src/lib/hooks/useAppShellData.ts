@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getProfile, logout, resendVerificationEmail } from "@/lib/api/auth.api";
+import { getProfile, resendVerificationEmail } from "@/lib/api/auth.api";
 import type { components } from "@/lib/api/client-settings/schema";
 import { announceProfileUpdated, PROFILE_UPDATED_EVENT } from "@/lib/hooks/useGreetingName";
 import { getArchivedCourseCount, getCourses, recordCourseVisit } from "@/lib/api/courses.api";
 import { getAssignmentById } from "@/lib/api/assignments.api";
+import { useLogout } from "@/lib/hooks/useLogout";
+import { actionErrors } from "@/lib/notifications";
 import { rolesForRoute } from "@/lib/routeAccess";
 import { getUserFeedbackStatus } from "@/lib/api/user-feedback.api";
 import {
@@ -21,6 +23,8 @@ import {
   type ShellUser,
 } from "@/app/components/app-shell/types";
 import type { VerifyEmailBannerState } from "@/app/components/app-shell/VerifyEmailBanner";
+
+const actionError = actionErrors("verify-email");
 
 /**
  * Data for the signed-in app shell: the user's profile, their courses (sidebar), whether to link
@@ -60,15 +64,13 @@ export function useAppShellData(pathname: string) {
     async function loadUserCourses() {
       try {
         const coursesRes = await getCourses();
-        if (coursesRes.success && coursesRes.data && coursesRes.data.length > 0) {
-          const loaded = coursesRes.data.map(toShellCourse);
-          const visitedId = lastVisitedCourseId.current;
-          setUserCourses(visitedId === null ? loaded : moveCourseToFront(loaded, visitedId));
-        } else {
-          setUserCourses([]);
-        }
+        // After a failed reload the list from before is still right, or close to it
+        if (!coursesRes.success) return;
+        const loaded = coursesRes.data.map(toShellCourse);
+        const visitedId = lastVisitedCourseId.current;
+        setUserCourses(visitedId === null ? loaded : moveCourseToFront(loaded, visitedId));
       } catch {
-        setUserCourses([]);
+        // Same as a failed reload
       }
     }
 
@@ -125,12 +127,7 @@ export function useAppShellData(pathname: string) {
     if (isWrongSection) router.replace("/not-found");
   }, [isWrongSection, router]);
 
-  async function handleLogout() {
-    try {
-      await logout();
-    } catch { }
-    window.location.href = "/";
-  }
+  const onLogout = useLogout();
 
   // Runs when the course changes, not on every page inside it
   const activeCourseId = getActiveCourseId(pathname);
@@ -196,10 +193,12 @@ export function useAppShellData(pathname: string) {
   );
 
   const onResendVerification = useCallback(async () => {
+    actionError.clear();
     setResending(true);
     const res = await resendVerificationEmail();
     setResending(false);
-    setResendMessage(res.success && res.data ? res.data.message : (res.error?.message ?? "Could not send a new link"));
+    if (res.success && res.data) setResendMessage(res.data.message);
+    else actionError.show(res.error?.message ?? "Could not send a new link");
   }, []);
 
   // Only once the profile has loaded and says the email isn't verified
@@ -216,7 +215,7 @@ export function useAppShellData(pathname: string) {
     hasArchivedCourses,
     feedbackEnabled,
     currentAssignmentInfo,
-    onLogout: handleLogout,
+    onLogout,
     editingProfile,
     onEditProfile,
     onCloseEditProfile,

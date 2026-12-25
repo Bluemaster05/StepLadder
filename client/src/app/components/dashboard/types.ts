@@ -57,6 +57,16 @@ export function sortByDueDate<T extends { dueDate: string | null }>(items: T[]):
   return [...items].sort((a, b) => dueTime(a) - dueTime(b));
 }
 
+/** An assignment to mark on the calendar. */
+export interface CalendarDeadline {
+  id: number;
+  title: string;
+  /** Left out where the whole page is one course */
+  courseTitle?: string;
+  dueDate: string;
+  href: string;
+}
+
 // --- Student dashboard ---
 
 export type StudentAssignmentStatus = "in-progress" | "not-started";
@@ -169,7 +179,7 @@ export interface TeacherAssignment {
   courseTitle: string;
   dueDate: string | null;
   /** Students who finished every step; null when not loaded */
-  submitted: number | null;
+  completed: number | null;
   totalStudents: number | null;
 }
 

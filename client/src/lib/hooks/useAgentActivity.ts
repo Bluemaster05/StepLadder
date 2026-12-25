@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { getLabAgentActivity, type AgentToolCallDto } from '@/lib/api/agent-access.api';
+import { actionErrors } from '@/lib/notifications';
+import { useErrorSnackbar } from './useErrorSnackbar';
+
+const actionError = actionErrors('agent-activity');
 
 /** How often the lab page checks for new agent calls. */
 const POLL_MS = 3000;
@@ -47,6 +51,7 @@ export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCal
           setGone(true);
         }
         setError(res.error.message);
+        setLoading(false);
         return;
       }
       setError(null);
@@ -83,11 +88,12 @@ export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCal
   const onLoadOlder = async () => {
     const oldest = callsRef.current[callsRef.current.length - 1]?.id;
     if (oldest === undefined) return;
+    actionError.clear();
     setLoadingOlder(true);
     const res = await getLabAgentActivity(labId, { before: oldest });
     setLoadingOlder(false);
     if (!res.success) {
-      setError(res.error.message);
+      actionError.show(res.error.message);
       return;
     }
     // New calls may have come in at the front while this loaded
@@ -97,13 +103,17 @@ export function useAgentActivity(labId: number, onFinished: (calls: AgentToolCal
     setHasOlder(res.data.hasMore);
   };
 
+  // It asks again every few seconds; calls from before the failure stay on screen
+  const hasCalls = calls.length > 0;
+  useErrorSnackbar('agent-activity-refresh', hasCalls && !gone ? error : null);
+
   return {
     calls,
     hasOlder,
     loadingOlder,
     onLoadOlder: () => void onLoadOlder(),
     loading,
-    error,
+    error: hasCalls ? null : error,
     /** The lab no longer exists (an agent may have deleted it). */
     gone,
     /** An agent call is going right now. */

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
 import { Pager, usePagedList } from '@/app/components/pager';
+import { InfoTip, TIPS } from '@/app/components/tooltip';
 import storageStyles from './storage.module.css';
 import {
   filterImages,
@@ -73,7 +74,7 @@ export function ImagesTable({
                 <th scope="col">Image</th>
                 <th scope="col">Used by</th>
                 <th scope="col" className={storageStyles.numeric}>
-                  Frees
+                  Frees <InfoTip label="Frees">{TIPS.frees}</InfoTip>
                 </th>
                 <th scope="col" className={storageStyles.numeric}>
                   Full size

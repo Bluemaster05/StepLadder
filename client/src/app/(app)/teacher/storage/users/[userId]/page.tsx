@@ -17,7 +17,7 @@ function UserStorage({ userId }: { userId: number }) {
       storage={page.storage}
       loading={page.loading}
       error={page.error}
-      notice={page.notice}
+      onRetry={page.onRetry}
       pendingAction={page.pendingAction}
       onPruneLabRuns={page.onPruneLabRuns}
       labHref={labHref}

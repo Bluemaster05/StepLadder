@@ -16,11 +16,15 @@ export default function TeacherProgressOverviewPage() {
     steps,
     students,
     loading,
+    loadError,
+    onRetry,
     totalPossiblePoints,
     expandedStudentIds,
     expandedStepIds,
     onToggleStudent,
     onToggleStep,
+    onOverrideStepGrade,
+    onOverrideAssignmentGrade,
   } = useGradeOverview(courseId, assignmentId);
 
   return (
@@ -34,10 +38,14 @@ export default function TeacherProgressOverviewPage() {
       totalPossiblePoints={totalPossiblePoints}
       students={students}
       loading={loading}
+      loadError={loadError}
+      onRetry={onRetry}
       expandedStudentIds={expandedStudentIds}
       expandedStepIds={expandedStepIds}
       onToggleStudent={onToggleStudent}
       onToggleStep={onToggleStep}
+      onOverrideStepGrade={onOverrideStepGrade}
+      onOverrideAssignmentGrade={onOverrideAssignmentGrade}
     />
   );
 }

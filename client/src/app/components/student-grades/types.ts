@@ -1,3 +1,4 @@
+import type { GradeOverride } from '@/app/components/grade-override';
 import type {
   GradeOverviewRolePrefix,
   StudentOverviewItem,
@@ -10,6 +11,8 @@ export interface StudentAssignmentGradeItem {
   id: number;
   title: string;
   pointsEarned: number;
+  /** Set when the teacher replaced the assignment's grade; `pointsEarned` is then theirs */
+  gradeOverride: GradeOverride | null;
   totalPoints: number;
   completedSteps: number;
   totalSteps: number;
@@ -36,11 +39,15 @@ export interface StudentGradesViewProps {
   assignments: StudentAssignmentGradeItem[];
   loading: boolean;
   /** The student isn't in the course, or their grades couldn't be read */
-  loadFailed: boolean;
+  loadError: string | null;
+  onRetry: () => void;
   expandedAssignmentIds: Set<number>;
   expandedStepIds: Set<string>;
   onToggleAssignment: (assignmentId: number) => void;
   onToggleStep: (assignmentId: number, stepId: number) => void;
+  /** Both left out for TAs, who can't override grades. Null brings the earned grade back. */
+  onOverrideStepGrade?: (assignmentId: number, stepId: number, grade: number | null) => Promise<string | null>;
+  onOverrideAssignmentGrade?: (assignmentId: number, grade: number | null) => Promise<string | null>;
 }
 
 export type AssignmentGradeStatus = 'Completed' | 'In progress' | 'Not started';

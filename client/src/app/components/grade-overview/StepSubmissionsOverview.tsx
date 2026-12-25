@@ -6,6 +6,7 @@ import { isTipTapJson } from '@/app/components/assignment/types';
 import { RichTextViewer } from '@/app/components/rich-text';
 import { SubmissionContentDisplay } from '@/app/components/grading/SubmissionContentDisplay';
 import { GRADING_STATUS_LABELS } from '@/app/components/grading-status';
+import { GradeOverrideControl, type SaveGradeOverride } from '@/app/components/grade-override';
 import type {
   GradeOverviewRolePrefix,
   StudentOverviewItem,
@@ -23,6 +24,8 @@ export interface StepSubmissionsOverviewProps {
   rolePrefix: GradeOverviewRolePrefix;
   courseId: number;
   assignmentId: number;
+  /** Left out for people who can't override grades */
+  onOverrideGrade?: SaveGradeOverride;
 }
 
 function formatSubmittedDate(dateStr?: string | null): string {
@@ -73,6 +76,7 @@ export function FeedbackCommentsDisplay({ content }: { content: string }) {
 export function StepSubmissionsOverview({
   step,
   showNotGraded = false,
+  onOverrideGrade,
 }: StepSubmissionsOverviewProps) {
   // One attempt at a time, newest first: a step can have any number of them
   const [attemptIndex, setAttemptIndex] = useState(0);
@@ -80,9 +84,21 @@ export function StepSubmissionsOverview({
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() || b.id - a.id
   );
 
+  const gradeControl = (step.status !== 'Not started' || step.gradeOverride) && (
+    <GradeOverrideControl
+      label="Step grade"
+      points={step.points}
+      grade={step.score}
+      isOverridden={step.gradeOverride !== null}
+      originalGrade={step.gradeOverride?.originalGrade ?? null}
+      onSave={onOverrideGrade}
+    />
+  );
+
   if (submissions.length === 0) {
     return (
-      <div className={styles.stepSubmissionsArea}>
+      <div className={`${styles.stepSubmissionsArea} ${styles.withGrade}`}>
+        {gradeControl}
         <div className={styles.stepSubmissionsEmpty}>
           {step.status === 'Completed'
             ? 'Completed without a submission.'
@@ -120,7 +136,8 @@ export function StepSubmissionsOverview({
   const showAutograderOutput = isAutograde && hasFeedbackContent;
 
   return (
-    <div className={styles.stepSubmissionsArea}>
+    <div className={`${styles.stepSubmissionsArea} ${styles.withGrade}`}>
+      {gradeControl}
       <div className={styles.attemptsList}>
         <div key={sub.id} className={styles.attemptCard}>
           {/* Header: Attempt Number, Date, and Graded Score in grayish white */}

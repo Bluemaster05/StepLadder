@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { LoadError } from "@/app/components/load-error";
 import { Pager, scrollToStart } from "@/app/components/pager";
 import configStyles from "@/app/components/grader-configs/grader-configs.module.css";
 import runStyles from "@/app/components/grading-runs/grading-runs.module.css";
@@ -23,6 +24,8 @@ export interface AdminUserFeedbackViewProps {
   loading: boolean;
   /** Why loading failed */
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   typeFilter: FeedbackTypeFilter;
   onTypeFilterChange: (filter: FeedbackTypeFilter) => void;
   /** 1-based */
@@ -32,8 +35,6 @@ export interface AdminUserFeedbackViewProps {
   onPageChange: (page: number) => void;
   /** The feedback being deleted */
   deletingId: number | null;
-  /** Why the last delete failed */
-  deleteError: string | null;
   onDelete: (id: number) => void;
 }
 
@@ -48,6 +49,7 @@ export function AdminUserFeedbackView({
   counts,
   loading,
   error,
+  onRetry,
   typeFilter,
   onTypeFilterChange,
   page,
@@ -55,7 +57,6 @@ export function AdminUserFeedbackView({
   pageSize,
   onPageChange,
   deletingId,
-  deleteError,
   onDelete,
 }: AdminUserFeedbackViewProps) {
   const topRef = useRef<HTMLDivElement>(null);
@@ -88,16 +89,8 @@ export function AdminUserFeedbackView({
         </div>
       </div>
 
-      {deleteError && (
-        <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
-          {deleteError}
-        </div>
-      )}
-
       {error ? (
-        <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
-          {error}
-        </div>
+        <LoadError message={error} onRetry={onRetry} />
       ) : loading ? (
         <div className={runStyles.loadingState}>Loading feedback...</div>
       ) : items.length === 0 ? (

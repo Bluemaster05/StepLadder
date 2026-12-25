@@ -8,12 +8,15 @@ import {
   type StudentCourseProgressDto,
   type StudentStepDetailDto,
 } from '@/lib/api/assignments.api';
+import { overrideAssignmentGrade, overrideStepGrade } from '@/lib/api/grade-overrides.api';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   stepProgressStatus,
   type StudentStepProgressItem,
 } from '@/app/components/grade-overview';
 import type { StudentAssignmentGradeItem } from '@/app/components/student-grades/types';
 import { formatUserName } from '@/lib/userName';
+import { loadErrorMessage, required } from '@/lib/api/required';
 
 function mapStepDetail(st: StudentStepDetailDto): StudentStepProgressItem {
   return {
@@ -22,6 +25,7 @@ function mapStepDetail(st: StudentStepDetailDto): StudentStepProgressItem {
     title: st.title || `Step ${st.order}`,
     points: st.points,
     score: st.score ?? (st.isComplete ? st.points : 0),
+    gradeOverride: st.gradeOverride ?? null,
     status: stepProgressStatus(st),
     isComplete: st.isComplete,
     isUnlocked: st.isUnlocked,
@@ -52,6 +56,9 @@ export function useStudentGrades(courseId: number, studentId: number) {
   // Steps of the assignments opened so far; null when loading them failed
   const [stepsByAssignment, setStepsByAssignment] = useState<Record<number, StudentStepProgressItem[] | null>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Changing it loads the grades again
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [expandedAssignmentIds, setExpandedAssignmentIds] = useState<Set<number>>(new Set());
   const [expandedStepIds, setExpandedStepIds] = useState<Set<string>>(new Set());
@@ -60,17 +67,29 @@ export function useStudentGrades(courseId: number, studentId: number) {
     let cancelled = false;
     Promise.all([
       getCourseById(courseId).catch(() => null),
-      getStudentCourseProgress(courseId, studentId).catch(() => null),
-    ]).then(([courseRes, progressRes]) => {
-      if (cancelled) return;
-      if (courseRes?.success) setCourse(courseRes.data);
-      if (progressRes?.success) setProgress(progressRes.data);
-      setLoading(false);
-    });
+      getStudentCourseProgress(courseId, studentId),
+    ])
+      .then(([courseRes, progressRes]) => {
+        if (cancelled) return;
+        if (courseRes?.success) setCourse(courseRes.data);
+        setProgress(required(progressRes));
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [courseId, studentId]);
+  }, [courseId, studentId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   const loadSteps = useCallback(
     async (assignmentId: number) => {
@@ -83,10 +102,44 @@ export function useStudentGrades(courseId: number, studentId: number) {
     [studentId]
   );
 
+  // An override can change the points, the steps done and which are unlocked
+  const refreshAssignment = useCallback(
+    async (assignmentId: number) => {
+      const [progressRes] = await Promise.all([
+        getStudentCourseProgress(courseId, studentId).catch(() => null),
+        loadSteps(assignmentId),
+      ]);
+      if (progressRes?.success) setProgress(progressRes.data);
+    },
+    [courseId, studentId, loadSteps]
+  );
+
+  // Both resolve to what went wrong, or null
+  const handleOverrideStepGrade = useCallback(
+    async (assignmentId: number, stepId: number, grade: number | null) => {
+      const res = await overrideStepGrade(stepId, studentId, grade).catch(() => null);
+      if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
+      await refreshAssignment(assignmentId);
+      return null;
+    },
+    [studentId, refreshAssignment]
+  );
+
+  const handleOverrideAssignmentGrade = useCallback(
+    async (assignmentId: number, grade: number | null) => {
+      const res = await overrideAssignmentGrade(assignmentId, studentId, grade).catch(() => null);
+      if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
+      await refreshAssignment(assignmentId);
+      return null;
+    },
+    [studentId, refreshAssignment]
+  );
+
   const assignments: StudentAssignmentGradeItem[] = (progress?.items ?? []).map((item) => ({
     id: item.assignmentId,
     title: item.assignmentTitle,
     pointsEarned: item.pointsEarned,
+    gradeOverride: item.gradeOverride ?? null,
     totalPoints: item.totalPoints,
     completedSteps: item.completedSteps,
     totalSteps: item.totalSteps,
@@ -130,10 +183,13 @@ export function useStudentGrades(courseId: number, studentId: number) {
     studentEmail: progress?.student.email ?? '',
     assignments,
     loading,
-    loadFailed: !loading && progress === null,
+    loadError,
+    onRetry: handleRetry,
     expandedAssignmentIds,
     expandedStepIds,
     onToggleAssignment: handleToggleAssignment,
     onToggleStep: handleToggleStep,
+    onOverrideStepGrade: handleOverrideStepGrade,
+    onOverrideAssignmentGrade: handleOverrideAssignmentGrade,
   };
 }

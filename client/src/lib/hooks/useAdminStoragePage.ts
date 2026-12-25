@@ -10,6 +10,10 @@ import {
   type StorageOverviewDto,
 } from '@/lib/api/storage.api';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors, notifySuccess } from '@/lib/notifications';
+import { useErrorSnackbar } from './useErrorSnackbar';
+
+const actionError = actionErrors('storage');
 
 export const ADMIN_STORAGE_PATH = '/teacher/storage';
 // While something is being measured or removed, check often so the page shows the result
@@ -38,7 +42,6 @@ export function useAdminStoragePage() {
   const [overview, setOverview] = useState<StorageOverviewDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   // The action being sent, e.g. "refresh", "dangling", "image:<id>", "lab:<id>"
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -80,17 +83,17 @@ export function useAdminStoragePage() {
       send: () => Promise<{ success: boolean; error: { message: string } | null }>,
       done?: string
     ) => {
+      actionError.clear();
       setPendingAction(key);
       try {
         const res = await send();
         if (res.success) {
-          setError(null);
-          if (done) setNotice(done);
+          if (done) notifySuccess(done);
         } else {
-          setError(res.error?.message ?? 'Action failed.');
+          actionError.show(res.error?.message ?? 'Action failed.');
         }
       } catch {
-        setError(SERVER_UNREACHABLE_MESSAGE);
+        actionError.show(SERVER_UNREACHABLE_MESSAGE);
       } finally {
         setPendingAction(null);
         setReloadToken((t) => t + 1);
@@ -118,18 +121,26 @@ export function useAdminStoragePage() {
         `lab:${labId}`,
         async () => {
           const res = await pruneLabRuns(labId);
-          if (res.success) setNotice(`Deleted ${res.data.deletedRuns} old runs. Measuring again...`);
+          if (res.success) notifySuccess(`Deleted ${res.data.deletedRuns} old runs. Recalculating storage usage...`);
           return res;
         }
       ),
     [act]
   );
 
+  const onRetry = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setReloadToken((t) => t + 1);
+  }, []);
+
+  useErrorSnackbar('storage-refresh', overview ? error : null);
+
   return {
     overview,
     loading,
-    error,
-    notice,
+    error: overview ? null : error,
+    onRetry,
     pendingAction,
     busy,
     onRefresh,

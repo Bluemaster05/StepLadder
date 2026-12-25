@@ -23,6 +23,7 @@ import {
   type TeacherAssignmentItem,
   type TeacherCourseStats,
 } from '@/app/components/course';
+import { loadErrorMessage, required } from '@/lib/api/required';
 
 interface TeacherCourse {
   labels: CourseHeaderLabels;
@@ -46,28 +47,26 @@ async function loadTeacherCourse(courseId: number): Promise<TeacherCourse | null
 }
 
 async function loadTeacherCourseData(courseId: number): Promise<TeacherCourseData> {
-  // One that fails leaves its part of the page empty
-  const [membersRes, assignmentsRes, gradingRes] = await Promise.all([
-    getCourseMemberCounts(courseId).catch(() => null),
-    getAssignments(courseId).catch(() => null),
-    getGraderQueueCounts({ courseId }).catch(() => null),
+  const [assignmentsRes, membersRes, countsRes] = await Promise.all([
+    getAssignments(courseId),
+    getCourseMemberCounts(courseId),
+    getGraderQueueCounts({ courseId }),
   ]);
-  const assignments = (assignmentsRes?.success ? assignmentsRes.data : []).map(
-    (assignment): TeacherAssignmentItem => ({
-      id: assignment.id,
-      title: assignment.title,
-      dueDateText: formatDueDate(assignment.due_date),
-      dueDate: assignment.due_date ?? null,
-      visableToStudents: assignment.visableToStudents ?? false,
-    })
-  );
+  const assignments = required(assignmentsRes).map((assignment): TeacherAssignmentItem => ({
+    id: assignment.id,
+    title: assignment.title,
+    dueDateText: formatDueDate(assignment.due_date),
+    dueDate: assignment.due_date ?? null,
+    visableToStudents: assignment.visableToStudents ?? false,
+  }));
 
   return {
     assignments: sortByDueDate(assignments),
     stats: {
-      enrolledStudentsCount: membersRes?.success ? membersRes.data.students : 0,
-      taCount: membersRes?.success ? membersRes.data.teachingAssistants : 0,
-      needsGradingCount: gradingRes?.success ? gradingRes.data.needsGrading : 0,
+      // Without these the page still works; their numbers show as a dash
+      enrolledStudentsCount: membersRes.success ? membersRes.data.students : null,
+      taCount: membersRes.success ? membersRes.data.teachingAssistants : null,
+      needsGradingCount: countsRes.success ? countsRes.data.needsGrading : null,
     },
   };
 }
@@ -79,12 +78,13 @@ export default function TeacherCoursePage() {
 
   const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
   const [stats, setStats] = useState<TeacherCourseStats>({
-    enrolledStudentsCount: 0,
-    taCount: 0,
-    needsGradingCount: 0,
+    enrolledStudentsCount: null,
+    taCount: null,
+    needsGradingCount: null,
   });
   const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   // Changing it loads the course again
   const [reloadKey, setReloadKey] = useState(0);
   // The course as loaded, for the edit window; null until it loads
@@ -107,8 +107,11 @@ export default function TeacherCoursePage() {
         if (cancelled) return;
         setAssignments(loaded.assignments);
         setStats(loaded.stats);
+        setLoadError(null);
       })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -116,6 +119,12 @@ export default function TeacherCoursePage() {
       cancelled = true;
     };
   }, [courseId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   const handleAssignmentCreated = () => {
     setLoading(true);
@@ -136,6 +145,8 @@ export default function TeacherCoursePage() {
         today={today}
         assignments={assignments}
         loading={loading}
+        loadError={loadError}
+        onRetry={handleRetry}
         archived={Boolean(courseDetails?.archivedAt)}
         onOpenCreate={() => setIsCreateModalOpen(true)}
         onOpenEdit={() => setIsEditModalOpen(true)}

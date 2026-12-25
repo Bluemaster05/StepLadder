@@ -26,7 +26,11 @@ export function ForgotPasswordView({ form }: ForgotPasswordViewProps) {
             <p className={styles.intro}>
               Enter your account email to receive a password reset link.
             </p>
-            {error && <div className={styles.errorBox}>{error}</div>}
+            {error && (
+              <div className={styles.errorBox} role="alert">
+                {error}
+              </div>
+            )}
             <div className={styles.field}>
               <label htmlFor="email" className={styles.label}>
                 Email:
@@ -38,6 +42,7 @@ export function ForgotPasswordView({ form }: ForgotPasswordViewProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
+                maxLength={255}
                 disabled={loading}
                 className={styles.input}
               />

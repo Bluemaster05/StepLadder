@@ -1,5 +1,4 @@
 import { client } from './client-settings/client';
-import { getApiErrorMessage } from './errorMessage';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { appShellPart, getAppShell } from './app-shell.api';
@@ -38,16 +37,7 @@ export async function createCourse(data: CreateCourseDto): Promise<ApiResponse<C
   const { data: res, error } = await client.POST('/api/courses', {
     body: data,
   });
-  if (error || !res) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to create course'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !res) return apiFailure(error, 'Could not create course');
   return {
     success: true,
     data: res,
@@ -68,7 +58,7 @@ export async function searchStudentCandidates(
   const { data, error } = await client.GET('/api/courses/{id}/student-candidates', {
     params: { path: { id: courseId }, query: { search } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to search students');
+  if (error || !data) return apiFailure(error, 'Could not search students');
   return { success: true, data, error: null };
 }
 
@@ -79,16 +69,7 @@ export async function searchStudentCandidates(
 export async function getCourses(options: { archived?: boolean } = {}): Promise<ApiResponse<CourseListResponse>> {
   if (!options.archived) return appShellPart((shell) => shell.courses);
   const { data, error } = await client.GET('/api/courses', { params: { query: { archived: true } } });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to fetch courses'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load courses');
   return {
     success: true,
     data,
@@ -100,16 +81,7 @@ export async function getCourseMembers(courseId: number): Promise<ApiResponse<Me
   const { data, error } = await client.GET('/api/courses/{id}/member', {
     params: { path: { id: courseId } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to fetch course members'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load course members');
   return {
     success: true,
     data,
@@ -122,7 +94,7 @@ export async function getCourseMemberCounts(courseId: number): Promise<ApiRespon
   const { data, error } = await client.GET('/api/courses/{id}/member/count', {
     params: { path: { id: courseId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to count course members');
+  if (error || !data) return apiFailure(error, 'Could not count course members');
   return { success: true, data, error: null };
 }
 
@@ -131,16 +103,7 @@ export async function addMemberToCourse(courseId: number, data: CreateCourseMemb
     params: { path: { id: courseId } },
     body: data,
   });
-  if (error || !res) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to add member to course'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !res) return apiFailure(error, 'Could not add member to course');
   return {
     success: true,
     data: res,
@@ -152,16 +115,7 @@ export async function getCourseInvites(courseId: number): Promise<ApiResponse<Co
   const { data, error } = await client.GET('/api/courses/{id}/invites', {
     params: { path: { id: courseId } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to fetch course invites'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load course invites');
   return {
     success: true,
     data,
@@ -175,16 +129,7 @@ export async function inviteStudentsByEmail(courseId: number, emails: string[]):
     params: { path: { id: courseId } },
     body: { emails },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to invite students'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not invite students');
   return {
     success: true,
     data,
@@ -196,16 +141,7 @@ export async function cancelCourseInvite(inviteId: number): Promise<ApiResponse<
   const { error } = await client.DELETE('/api/courses/invites/{inviteId}', {
     params: { path: { inviteId } },
   });
-  if (error) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to cancel invite'),
-        code: error.statusCode.toString(),
-      },
-    };
-  }
+  if (error) return apiFailure(error, 'Could not cancel invite');
   return {
     success: true,
     data: void 0,
@@ -218,16 +154,7 @@ export async function updateMember(membershipId: number, data: UpdateCourseMembe
     params: { path: { memberId: membershipId } },
     body: data,
   });
-  if (error || !res) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to update member'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !res) return apiFailure(error, 'Could not update member');
   return {
     success: true,
     data: res,
@@ -239,16 +166,7 @@ export async function removeMemberFromCourse(membershipId: number): Promise<ApiR
   const { error } = await client.DELETE('/api/courses/member/{memberId}', {
     params: { path: { memberId: membershipId } },
   });
-  if (error) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to remove member from course'),
-        code: (error as { statusCode?: number })?.statusCode?.toString() ?? '0',
-      },
-    };
-  }
+  if (error) return apiFailure(error, 'Could not remove member from course');
   return {
     success: true,
     data: void 0,
@@ -260,16 +178,7 @@ export async function getMember(membershipId: number): Promise<ApiResponse<Membe
   const { data, error } = await client.GET('/api/courses/member/{membershipId}', {
     params: { path: { membershipId } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to fetch member'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load member');
   return {
     success: true,
     data,
@@ -281,16 +190,7 @@ export const getCourseById = sharedRequest(async (id: number): Promise<ApiRespon
   const { data, error } = await client.GET('/api/courses/{id}', {
     params: { path: { id } },
   });
-  if (error || !data) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to fetch course'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !data) return apiFailure(error, 'Could not load course');
   return {
     success: true,
     data,
@@ -301,7 +201,7 @@ export const getCourseById = sharedRequest(async (id: number): Promise<ApiRespon
 /** Notes that the user opened the course, which puts it first in their course lists. */
 export async function recordCourseVisit(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.POST('/api/courses/{id}/visit', { params: { path: { id } } });
-  if (error) return apiFailure(error, 'Failed to record the visit');
+  if (error) return apiFailure(error, 'Could not record course visit');
   // The course list is in a new order
   getAppShell.clear();
   return { success: true, data: undefined, error: null };
@@ -312,16 +212,7 @@ export async function updateCourse(id: number, data: UpdateCourseDto): Promise<A
     params: { path: { id } },
     body: data,
   });
-  if (error || !res) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to update course'),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
-  }
+  if (error || !res) return apiFailure(error, 'Could not update course');
   return {
     success: true,
     data: res,
@@ -336,14 +227,7 @@ export async function setCourseArchived(id: number, archived: boolean): Promise<
     params: { path: { id } },
   });
   if (error || !res) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, `Failed to ${archived ? 'archive' : 'unarchive'} course`),
-        code: error?.statusCode.toString() ?? '0',
-      },
-    };
+    return apiFailure(error, `Could not ${archived ? 'archive' : 'unarchive'} course`);
   }
   return {
     success: true,
@@ -356,16 +240,7 @@ export async function deleteCourse(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.DELETE('/api/courses/{id}', {
     params: { path: { id } },
   });
-  if (error) {
-    return {
-      success: false,
-      data: null,
-      error: {
-        message: getApiErrorMessage(error, 'Failed to delete course'),
-        code: error.statusCode.toString(),
-      },
-    };
-  }
+  if (error) return apiFailure(error, 'Could not delete course');
   return {
     success: true,
     data: void 0,

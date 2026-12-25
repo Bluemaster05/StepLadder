@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { AccessStatus } from '@/app/components/guarded-content';
 import { getProfile } from '@/lib/api/auth.api';
+import { isRefused } from '@/lib/api/errorMessage';
 
 /**
  * For pages only platform admins may open. Allowed once the signed-in user is
@@ -18,8 +19,11 @@ export function useRequirePlatformAdmin(): AccessStatus {
   useEffect(() => {
     let cancelled = false;
     getProfile()
-      .then((res) => res.success && Boolean(res.data?.roles.includes('PLATFORM_ADMIN')))
-      .catch(() => false)
+      // An outage isn't a "no": the page opens and says what it couldn't load
+      .then((res) =>
+        res.success ? Boolean(res.data?.roles.includes('PLATFORM_ADMIN')) : !isRefused(res.error.code)
+      )
+      .catch(() => true)
       .then((isAdmin) => {
         if (cancelled) return;
         setStatus(isAdmin ? 'allowed' : 'denied');

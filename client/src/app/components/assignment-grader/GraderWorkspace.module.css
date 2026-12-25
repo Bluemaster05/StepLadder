@@ -73,7 +73,14 @@
   border-bottom: 1px solid var(--border);
 }
 
+.tabsRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .tabs {
+  flex: 1;
   display: grid;
   /* "Needs grading" is the longer label; both fit on one line with three-digit counts */
   grid-template-columns: 6fr 5fr;
@@ -559,6 +566,16 @@
 .submitButton:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* The panel is inset already, so the grade is set apart by a line instead of a fill */
+.stepGrade:not(:empty) {
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.stepGrade > * {
+  padding: 8px 0 0;
 }
 
 .readOnlyScore {

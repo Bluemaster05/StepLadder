@@ -9,6 +9,10 @@ import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
 import { StudentAssignmentView } from '@/app/components/assignment';
 import { completeStep } from '@/lib/api/steps.api';
 import { isReadOnlyStep, type StepDisplayItem } from '@/app/components/assignment/types';
+import { actionErrors } from '@/lib/notifications';
+import { loadErrorMessage } from '@/lib/api/required';
+
+const actionError = actionErrors('complete-step');
 
 function StudentAssignmentPageContent() {
   const params = useParams();
@@ -17,8 +21,10 @@ function StudentAssignmentPageContent() {
   const {
     assignment,
     steps,
+    gradeOverride,
     setSteps,
     loading,
+    loadError,
     expandedStepIds,
     toggleStep,
     expandOnlyStep,
@@ -31,6 +37,7 @@ function StudentAssignmentPageContent() {
 
   const handleCompleteStep = async (step: StepDisplayItem) => {
     try {
+      actionError.clear();
       setCompletingStepId(step.id);
       const currentIndex = steps.findIndex((s) => s.id === step.id);
       const nextStep =
@@ -54,7 +61,7 @@ function StudentAssignmentPageContent() {
         );
         const res = await completeStep(step.id);
         if (!res.success) {
-          console.error('Failed to complete step:', res.error);
+          actionError.show(res.error.message);
           await reload();
           return;
         }
@@ -67,7 +74,8 @@ function StudentAssignmentPageContent() {
         expandOnlyStep(step.id);
       }
     } catch (err) {
-      console.error('Failed to complete step:', err);
+      actionError.show(loadErrorMessage(err));
+      await reload();
     } finally {
       setCompletingStepId(null);
     }
@@ -77,7 +85,10 @@ function StudentAssignmentPageContent() {
     <StudentAssignmentView
       assignment={assignment}
       steps={steps}
+      gradeOverride={gradeOverride}
       loading={loading}
+      loadError={loadError}
+      onRetry={() => void reload()}
       expandedStepIds={expandedStepIds}
       onToggleStep={(step) => toggleStep(step)}
       submission={submission}

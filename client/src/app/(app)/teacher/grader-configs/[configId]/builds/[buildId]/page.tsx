@@ -13,6 +13,7 @@ export default function TeacherGraderImageBuildPage() {
       backHref={page.backHref}
       loading={page.loading}
       loadError={page.loadError}
+      onRetry={page.onRetry}
       build={page.build}
     />
   );

@@ -15,6 +15,7 @@ import {
 
 import { type Express } from 'express';
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
+import { StepGradePolicyEnum } from '../enums/stepGradePolicy.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
 
@@ -121,6 +122,7 @@ export class CreateStepDto {
   // Sent as a multipart field, so "" and "null" mean unlimited
   @Transform(toNullableNumber)
   @IsInt()
+  @Min(0)
   @Max(MAX_STEP_NUMBER)
   @IsOptional()
   max_attempts?: number | null;
@@ -133,6 +135,7 @@ export class CreateStepDto {
   })
   @Type(() => Number)
   @IsInt()
+  @Min(0)
   @Max(MAX_STEP_NUMBER)
   @IsOptional()
   min_score?: number | null;
@@ -144,6 +147,8 @@ export class CreateStepDto {
   })
   @Type(() => Number)
   @IsInt()
+  @Min(0)
+  @Max(MAX_STEP_NUMBER)
   @IsOptional()
   order?: number;
 
@@ -159,6 +164,17 @@ export class CreateStepDto {
   @IsEnum(StepCompletionCriterionEnum)
   @IsOptional()
   completion_criterion?: StepCompletionCriterionEnum;
+
+  @ApiPropertyOptional({
+    description:
+      'Which grade counts when a student submits more than once: the highest (default) or the latest graded attempt',
+    example: StepGradePolicyEnum.HIGHEST,
+    enum: StepGradePolicyEnum,
+    enumName: 'StepGradePolicyEnum',
+  })
+  @IsEnum(StepGradePolicyEnum)
+  @IsOptional()
+  grade_policy?: StepGradePolicyEnum;
 
   @ApiPropertyOptional({
     description:
@@ -193,6 +209,7 @@ export class CreateStepDto {
   })
   @Type(() => Number)
   @IsInt()
+  @Min(0)
   @Max(MAX_STEP_NUMBER)
   @IsOptional()
   unlocked_attempts?: number;

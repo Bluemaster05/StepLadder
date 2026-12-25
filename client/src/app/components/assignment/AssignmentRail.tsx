@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
+import type { GradeOverride } from '@/app/components/grade-override';
+import { InfoTip, TIPS } from '@/app/components/tooltip';
 import { StepStatusPill } from './StepCard';
 import {
   countCompletedSteps,
@@ -77,7 +79,9 @@ export function StaffProgressPanel({ overview, href }: StaffProgressPanelProps) 
         </p>
         <p className={styles.legendRow}>
           <i className={`${styles.legendDot} ${styles.dotActive}`} aria-hidden="true" />
-          In progress <span className={styles.legendValue}>{inProgress}</span>
+          In progress
+          <InfoTip label="In progress">{TIPS.inProgress}</InfoTip>
+          <span className={styles.legendValue}>{inProgress}</span>
         </p>
         <p className={styles.legendRow}>
           <i className={`${styles.legendDot} ${styles.dotIdle}`} aria-hidden="true" />
@@ -272,6 +276,8 @@ export interface StudentDetailsPanelProps {
   assignment: AssignmentResponseDto | null;
   today: Date | null;
   pointsEarned: number;
+  /** Set when the teacher replaced the assignment's grade. */
+  gradeOverride: GradeOverride | null;
   totalPoints: number;
   courseText: string;
 }
@@ -280,6 +286,7 @@ export function StudentDetailsPanel({
   assignment,
   today,
   pointsEarned,
+  gradeOverride,
   totalPoints,
   courseText,
 }: StudentDetailsPanelProps) {
@@ -304,8 +311,13 @@ export function StudentDetailsPanel({
       <div className={styles.detailGroup}>
         <p className={styles.detailEyebrow}>Total points</p>
         <p className={styles.detailValue}>
-          {pointsEarned} / {plural(totalPoints, 'point')}
+          {gradeOverride?.grade ?? pointsEarned} / {plural(totalPoints, 'point')}
         </p>
+        {gradeOverride && (
+          <p className={styles.detailSub}>
+            Set by your instructor · Originally {pointsEarned}
+          </p>
+        )}
       </div>
       {courseText && (
         <div className={styles.detailGroup}>

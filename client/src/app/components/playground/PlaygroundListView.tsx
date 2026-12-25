@@ -2,12 +2,15 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { GraderConfigFacts } from '@/app/components/grader-configs/GraderConfigFacts';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { Pager, usePagedList } from '@/app/components/pager';
 import { SearchableSelect } from '@/app/components/searchable-select';
+import { InfoTip } from '@/app/components/tooltip';
 import type { LabSummaryDto } from './types';
 import styles from './playground.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 const LABS_PAGE_SIZE = 20;
 /** Fewer than this are quicker to read than to search */
@@ -17,6 +20,8 @@ export interface PlaygroundListViewProps {
   labs: LabSummaryDto[];
   loading: boolean;
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   labHref: (id: number) => string;
   /** The Coding agents page. */
   agentsHref: string;
@@ -39,6 +44,7 @@ export function PlaygroundListView({
   labs,
   loading,
   error,
+  onRetry,
   labHref,
   agentsHref,
   configOptions,
@@ -55,6 +61,9 @@ export function PlaygroundListView({
   // UI-only: which lab is waiting for delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
+  const startingConfig = configOptions.find((option) =>
+    newFromConfigId === null ? option.isSystemDefault : option.id === newFromConfigId
+  );
   const query = search.trim().toLowerCase();
   const matching = labs.filter(
     (lab) => !query || lab.name.toLowerCase().includes(query) || lab.image.toLowerCase().includes(query)
@@ -103,9 +112,16 @@ export function PlaygroundListView({
             />
           </label>
           <div className={configStyles.field}>
-            <label htmlFor="new-lab-config" className={configStyles.label}>
-              Start from
-            </label>
+            <span className={configStyles.labelRow}>
+              <label htmlFor="new-lab-config" className={configStyles.label}>
+                Start from
+              </label>
+              {startingConfig && (
+                <InfoTip label={startingConfig.label}>
+                  <GraderConfigFacts config={startingConfig} />
+                </InfoTip>
+              )}
+            </span>
             <SearchableSelect
               id="new-lab-config"
               inputClassName={configStyles.input}
@@ -128,7 +144,7 @@ export function PlaygroundListView({
           </button>
         </form>
         {createError && (
-          <p className={configStyles.hint} role="alert">
+          <p className={`${configStyles.hint} ${styles.resultError}`} role="alert">
             {createError}
           </p>
         )}
@@ -138,13 +154,10 @@ export function PlaygroundListView({
         <h2 id="labs-title" className={configStyles.sectionTitle}>
           Your labs
         </h2>
-        {error && (
-          <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-            {error}
-          </div>
-        )}
         {loading ? (
           <div className={configStyles.emptyState}>Loading labs...</div>
+        ) : error ? (
+          <LoadError message={error} onRetry={onRetry} />
         ) : labs.length === 0 ? (
           <div className={configStyles.emptyState}>No labs yet.</div>
         ) : (

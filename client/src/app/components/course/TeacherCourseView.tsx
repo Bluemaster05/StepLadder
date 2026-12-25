@@ -3,12 +3,15 @@
 import Link from 'next/link';
 import EditIcon from '@mui/icons-material/Edit';
 import { ArrowUpRightIcon } from '../header/icons';
+import { LinkedStatCard } from '../dashboard/LinkedStatCard';
 import { startOfDay } from '../dashboard/types';
+import { TIPS } from '../tooltip';
 import { CourseSchedule, formatDueCell, toLadderEntries } from './CourseRail';
 import type { CourseHeaderLabels, TeacherAssignmentItem, TeacherCourseStats } from './types';
 import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
 import styles from './CoursePage.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface TeacherCourseViewProps {
   courseId: number;
@@ -16,6 +19,9 @@ export interface TeacherCourseViewProps {
   stats: TeacherCourseStats;
   assignments: TeacherAssignmentItem[];
   loading?: boolean;
+  /** Why the assignments couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
   today: Date | null;
   /** The course is archived: hidden from course lists for everyone in it */
   archived: boolean;
@@ -34,6 +40,8 @@ export function TeacherCourseView({
   stats,
   assignments,
   loading = false,
+  loadError,
+  onRetry,
   today,
   archived,
   onOpenCreate,
@@ -54,7 +62,7 @@ export function TeacherCourseView({
     (assignment) => href(assignment.id)
   );
 
-  const hasGradingQueue = stats.needsGradingCount > 0;
+  const hasGradingQueue = stats.needsGradingCount !== null && stats.needsGradingCount > 0;
 
   return (
     <div className={panelStyles.page}>
@@ -64,7 +72,12 @@ export function TeacherCourseView({
             {eyebrow && <p className={panelStyles.welcomeDate}>{eyebrow}</p>}
             <h1 className={panelStyles.welcomeTitle}>{course.title}</h1>
             <p className={panelStyles.welcomeNote}>
-              {plural(stats.enrolledStudentsCount, 'student')} · {plural(assignments.length, 'assignment')}
+              {[
+                stats.enrolledStudentsCount !== null && plural(stats.enrolledStudentsCount, 'student'),
+                !loadError && plural(assignments.length, 'assignment'),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
           </div>
           <div className={panelStyles.headerActions}>
@@ -83,7 +96,6 @@ export function TeacherCourseView({
                   type="button"
                   className={hasGradingQueue ? panelStyles.secondaryButton : panelStyles.primaryButton}
                   onClick={onOpenCreate}
-                  title="Add a new assignment"
                 >
                   Create assignment
                 </button>
@@ -91,8 +103,6 @@ export function TeacherCourseView({
                   type="button"
                   className={panelStyles.secondaryButton}
                   onClick={onOpenEdit}
-                  aria-label="Edit course"
-                  title="Edit course"
                 >
                   <EditIcon sx={{ fontSize: 18 }} />
                   Edit course
@@ -120,7 +130,7 @@ export function TeacherCourseView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={panelStyles.statValue}>{stats.enrolledStudentsCount}</p>
+            <p className={panelStyles.statValue}>{stats.enrolledStudentsCount ?? '—'}</p>
             <p className={panelStyles.statSub}>Manage roster</p>
           </Link>
 
@@ -131,30 +141,25 @@ export function TeacherCourseView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={panelStyles.statValue}>{stats.taCount}</p>
+            <p className={panelStyles.statValue}>{stats.taCount ?? '—'}</p>
             {stats.taCount === 0 && <p className={panelStyles.statSub}>None assigned</p>}
           </Link>
 
-          <Link href={graderHref} className={panelStyles.statCard}>
-            <div className={panelStyles.statTop}>
-              <span>Requires grading</span>
-              <span className={panelStyles.statCardArrow}>
-                <ArrowUpRightIcon size={14} />
-              </span>
-            </div>
-            <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
-              {stats.needsGradingCount}
-            </p>
-            {stats.needsGradingCount === 0 && <p className={panelStyles.statSub}>All caught up</p>}
-          </Link>
+          <LinkedStatCard
+            href={graderHref}
+            label="Requires grading"
+            info={TIPS.needsGrading}
+            value={stats.needsGradingCount ?? '—'}
+            sub={stats.needsGradingCount === 0 && 'All caught up'}
+          />
 
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>Published</span>
             </div>
-            <p className={panelStyles.statValue}>{published.length}</p>
+            <p className={panelStyles.statValue}>{loadError ? '—' : published.length}</p>
             <p className={panelStyles.statSub}>
-              {draftCount === 0 ? 'All published' : `${plural(draftCount, 'draft')}`}
+              {!loadError && (draftCount === 0 ? 'All published' : plural(draftCount, 'draft'))}
             </p>
           </div>
         </section>
@@ -167,7 +172,9 @@ export function TeacherCourseView({
             )}
           </div>
 
-          {!loading && assignments.length === 0 ? (
+          {loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
+          ) : !loading && assignments.length === 0 ? (
             <div className={panelStyles.emptyCard}>
               <p>No assignments yet</p>
               <button
@@ -233,7 +240,7 @@ export function TeacherCourseView({
       </div>
 
       <aside className={panelStyles.rail}>
-        <CourseSchedule today={today} loading={loading} assignments={published} ladder={ladder} />
+        <CourseSchedule today={today} loading={loading} assignments={published} assignmentHref={href} ladder={ladder} />
       </aside>
     </div>
   );

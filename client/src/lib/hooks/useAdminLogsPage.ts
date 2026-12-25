@@ -21,6 +21,10 @@ import {
   type ExpandedLog,
   type LoggingSettingsDraft,
 } from '@/app/components/admin-logs/types';
+import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors } from '@/lib/notifications';
+
+const actionError = actionErrors('logs');
 
 export const ADMIN_LOGS_PATH = '/teacher/logs';
 const PAGE_SIZE = 50;
@@ -129,7 +133,7 @@ export function useAdminLogsPage() {
             requests: [],
             logs: [],
             nextCursor: null,
-            error: 'Could not reach the server. Try again in a moment.',
+            error: SERVER_UNREACHABLE_MESSAGE,
             loadedAt: Date.now(),
           });
         }
@@ -148,6 +152,7 @@ export function useAdminLogsPage() {
     if (nextCursor === null) return;
     const current: AdminLogsFilters = JSON.parse(filtersKey);
     const now = Date.now();
+    actionError.clear();
     setLoadingMore(true);
     try {
       if (current.tab === 'requests') {
@@ -162,6 +167,8 @@ export function useAdminLogsPage() {
               ? { ...prev, requests: [...prev.requests, ...res.data.items], nextCursor: res.data.nextCursor }
               : prev
           );
+        } else {
+          actionError.show(res.error.message);
         }
       } else {
         const res = await listAppLogs({ ...toAppLogsQuery(current, now), cursor: nextCursor, limit: PAGE_SIZE });
@@ -171,16 +178,24 @@ export function useAdminLogsPage() {
               ? { ...prev, logs: [...prev.logs, ...res.data.items], nextCursor: res.data.nextCursor }
               : prev
           );
+        } else {
+          actionError.show(res.error.message);
         }
       }
     } catch {
-      // Leave the button in place so it can be tried again
+      // The button stays in place, so it can be tried again
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setLoadingMore(false);
     }
   }, [filtersKey, nextCursor]);
 
   const refresh = useCallback(() => setRefreshToken((t) => t + 1), []);
+  // Unlike a refresh, there are no rows to keep showing meanwhile
+  const onRetry = useCallback(() => {
+    setData(null);
+    refresh();
+  }, [refresh]);
 
   // --- Live mode ---
   const [live, setLive] = useState(false);
@@ -277,7 +292,7 @@ export function useAdminLogsPage() {
         )
         .catch(() =>
           setExpandedLog((prev) =>
-            prev?.id === id ? { id, detail: null, error: 'Could not reach the server.' } : prev
+            prev?.id === id ? { id, detail: null, error: SERVER_UNREACHABLE_MESSAGE } : prev
           )
         );
     },
@@ -342,7 +357,7 @@ export function useAdminLogsPage() {
         setSettingsMessage(res.error.message);
       }
     } catch {
-      setSettingsMessage('Could not reach the server. Try again in a moment.');
+      setSettingsMessage(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setSavingSettings(false);
     }
@@ -357,7 +372,8 @@ export function useAdminLogsPage() {
     requests: isCurrent ? data.requests : [],
     logs: isCurrent ? data.logs : [],
     loading: !isCurrent,
-    error: data?.error ?? null,
+    error: isCurrent ? data.error : null,
+    onRetry,
     hasMore: nextCursor !== null,
     loadingMore,
     loadMore,

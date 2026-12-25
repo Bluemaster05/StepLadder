@@ -9,13 +9,22 @@ import {
 } from '@/lib/api/grading-runs.api';
 import { isRunActive, type GradingRunsRole } from '@/app/components/grading-runs/types';
 import { useCanOpenCourse } from './useCanOpenCourse';
+import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE, SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors } from '@/lib/notifications';
+import { useErrorSnackbar } from './useErrorSnackbar';
+
+const actionError = actionErrors('grading-rerun');
 
 const ACTIVE_POLL_MS = 2000;
+// After a failed load that may work the next time
+const RETRY_MS = 5000;
 
 interface DetailState {
   submissionId: number;
   submission: SubmissionDetailDto | null;
   error: string | null;
+  /** The load failed in a way that can pass, so it's tried again */
+  willRetry: boolean;
 }
 
 function isBeingGraded(submission: SubmissionDetailDto): boolean {
@@ -31,7 +40,6 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
   // Bumped after a re-run to load the new run right away
   const [reloadKey, setReloadKey] = useState(0);
   const [isRerunning, setIsRerunning] = useState(false);
-  const [rerunError, setRerunError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,11 +47,12 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
 
     const load = async () => {
       let active = false;
+      let failed = false;
       try {
         const res = await getSubmissionDetail(submissionId);
         if (cancelled) return;
         if (res.success) {
-          setState({ submissionId, submission: res.data, error: null });
+          setState({ submissionId, submission: res.data, error: null, willRetry: false });
           active = isBeingGraded(res.data);
         } else {
           setState((prev) => ({
@@ -51,19 +60,24 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
             submission: prev?.submissionId === submissionId ? prev.submission : null,
             // The API's own message for a bad id is about its format
             error: res.error.code === '400' ? 'Submission not found.' : res.error.message,
+            willRetry: isTemporaryFailure(res.error.code),
           }));
+          active = isTemporaryFailure(res.error.code);
+          failed = true;
         }
       } catch {
         if (cancelled) return;
         setState((prev) => ({
           submissionId,
           submission: prev?.submissionId === submissionId ? prev.submission : null,
-          error: 'Could not reach the server. Retrying...',
+          error: SERVER_UNREACHABLE_RETRYING_MESSAGE,
+          willRetry: true,
         }));
         active = true;
+        failed = true;
       }
       if (active && !cancelled) {
-        timer = setTimeout(() => void load(), ACTIVE_POLL_MS);
+        timer = setTimeout(() => void load(), failed ? RETRY_MS : ACTIVE_POLL_MS);
       }
     };
 
@@ -80,20 +94,27 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
   const canOpenCourse = useCanOpenCourse(submission?.courseId ?? null);
   const latestRunId = submission?.runs[0]?.id ?? null;
 
+  const onRetry = useCallback(() => {
+    setState(null);
+    setReloadKey((key) => key + 1);
+  }, []);
+
+  useErrorSnackbar('submission-refresh', submission ? (current?.error ?? null) : null);
+
   const onRerun = useCallback(async () => {
     if (latestRunId === null) return;
+    actionError.clear();
     setIsRerunning(true);
-    setRerunError(null);
     try {
       // Re-running any run of a submission grades the submission again
       const res = await rerunGradingRun(latestRunId);
       if (!res.success) {
-        setRerunError(res.error.message);
+        actionError.show(res.error.message);
         return;
       }
       setReloadKey((key) => key + 1);
     } catch {
-      setRerunError('Could not reach the server. Try again in a moment.');
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setIsRerunning(false);
     }
@@ -102,10 +123,10 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
   return {
     submission,
     loading: current === null,
-    error: current?.error ?? null,
+    error: submission ? null : (current?.error ?? null),
+    onRetry: current?.willRetry ? onRetry : undefined,
     canRerun: submission !== null && submission.canRerun && latestRunId !== null,
     isRerunning,
-    rerunError,
     onRerun,
     submissionFileUrl: submission?.submissionFileAvailable
       ? submissionUploadFileUrl(submission.id)

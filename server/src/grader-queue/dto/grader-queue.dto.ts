@@ -58,6 +58,13 @@ export class GraderQueueItemDto {
 
   @ApiProperty() attemptCount!: number;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: "The grade the teacher set in place of the attempts' own",
+  })
+  gradeOverride!: number | null;
+
   @ApiProperty({ type: GraderQueueLatestDto })
   latest!: GraderQueueLatestDto;
 }
@@ -84,6 +91,9 @@ export class GraderQueueStudentStepDto {
 export class GraderQueueDetailDto {
   @ApiProperty({ type: GraderQueueItemDto })
   item!: GraderQueueItemDto;
+
+  @ApiProperty({ description: "Only the course's teacher can" })
+  canOverrideGrade!: boolean;
 
   @ApiProperty({ type: StepResponseDto })
   step!: unknown;

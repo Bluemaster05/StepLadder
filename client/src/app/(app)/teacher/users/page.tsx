@@ -21,7 +21,8 @@ export default function AdminUsersPage() {
       onSearchChange={page.onSearchChange}
       roleFilter={page.roleFilter}
       onRoleFilterChange={page.onRoleFilterChange}
-      message={page.message}
+      error={page.error}
+      onRetry={page.onRetry}
       onOpenCreate={page.onOpenCreate}
       userHref={page.userHref}
       createUserModal={

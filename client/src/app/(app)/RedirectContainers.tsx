@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { RedirectError } from '@/app/components/load-error';
 import { getAssignmentById } from '@/lib/api/assignments.api';
 import { getProfile } from '@/lib/api/auth.api';
 import { getCourseById, getCourses } from '@/lib/api/courses.api';
+import { isRefused } from '@/lib/api/errorMessage';
+import { required } from '@/lib/api/required';
 import type { ApiResponse } from '@/lib/api/types/ApiResponse.type';
 import type { CourseSection } from '@/lib/coursePaths';
+import { useRedirect } from '@/lib/hooks/useRedirect';
 import {
   findAssignmentPath,
   findCoursePath,
@@ -18,9 +20,10 @@ import { dashboardPathFor, isStaffAccount } from '@/lib/routeAccess';
 // What the redirect pages fall back to when the server couldn't tell where to send someone,
 // usually because their access token has expired: requests from the browser renew it.
 
+/** Null when the API says it isn't there for the user. Throws when it didn't answer. */
 async function dataOf<T>(request: Promise<ApiResponse<T>>): Promise<T | null> {
-  const res = await request.catch(() => null);
-  return res?.success ? res.data : null;
+  const res = await request;
+  return !res.success && isRefused(res.error.code) ? null : required(res);
 }
 
 const browserLookup: RedirectLookup = {
@@ -29,47 +32,31 @@ const browserLookup: RedirectLookup = {
   assignment: (id) => dataOf(getAssignmentById(id)),
 };
 
-const accountRoles = async () => (await dataOf(getProfile()))?.roles ?? [];
-
-/** Goes to where `find` says. `key` names what it looks for. */
-function useRedirect(key: string, find: () => Promise<string>) {
-  const router = useRouter();
-  useEffect(() => {
-    let cancelled = false;
-    void find().then((path) => {
-      if (!cancelled) router.replace(path);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // `find` is new on every render; `key` changes when its answer would
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, router]);
-}
+const accountRoles = async () => required(await getProfile())?.roles ?? [];
 
 export function DashboardRedirect() {
-  useRedirect('dashboard', async () => dashboardPathFor(await accountRoles()));
-  return null;
+  const redirect = useRedirect('dashboard', async () => dashboardPathFor(await accountRoles()));
+  return <RedirectError {...redirect} />;
 }
 
 export function CoursesRedirect({ section }: { section?: CourseSection }) {
-  useRedirect(`courses:${section}`, async () => (await findCoursesPath(browserLookup, section)) ?? '/dashboard');
-  return null;
+  const redirect = useRedirect(`courses:${section}`, async () => (await findCoursesPath(browserLookup, section)) ?? '/dashboard');
+  return <RedirectError {...redirect} />;
 }
 
 export function CourseRedirect({ courseId }: { courseId: number }) {
-  useRedirect(`course:${courseId}`, async () => {
+  const redirect = useRedirect(`course:${courseId}`, async () => {
     const path = await findCoursePath(browserLookup, courseId);
-    // The page itself tells a missing course from an API that's down
+    // Refused: that section's own check sends them to not-found
     return path ?? `/${isStaffAccount(await accountRoles()) ? 'teacher' : 'student'}/courses/${courseId}`;
   });
-  return null;
+  return <RedirectError {...redirect} />;
 }
 
 export function AssignmentRedirect({ assignmentId }: { assignmentId: number }) {
-  useRedirect(
+  const redirect = useRedirect(
     `assignment:${assignmentId}`,
     async () => (await findAssignmentPath(browserLookup, assignmentId)) ?? '/not-found'
   );
-  return null;
+  return <RedirectError {...redirect} />;
 }

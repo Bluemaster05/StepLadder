@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useCourseGrader } from '@/lib/hooks/useCourseGrader';
+import { useStudentCards } from '@/lib/hooks/useStudentCards';
 import { CourseGraderView } from '@/app/components/course-grader';
 
 export default function CourseGraderPage() {
@@ -11,6 +12,7 @@ export default function CourseGraderPage() {
   const courseId = params?.id ? Number(params.id) : 1;
   const { course, isMissing, assignments, queue } = useCourseGrader(courseId);
   const role = course?.role?.toUpperCase();
+  const studentCards = useStudentCards(role === 'TEACHING_ASSISTANT' ? 'ta' : 'teacher');
 
   // Only teachers and TAs can use the course grader
   useEffect(() => {
@@ -25,6 +27,7 @@ export default function CourseGraderPage() {
       course={course}
       assignments={assignments}
       queue={queue}
+      studentCards={role === undefined ? undefined : studentCards}
       gradingRunsHref={
         role === undefined
           ? undefined

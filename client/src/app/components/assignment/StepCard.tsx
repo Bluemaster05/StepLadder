@@ -120,6 +120,8 @@ export interface StepCardProps {
   onToggle: () => void;
   /** The line under the step title. */
   meta: string;
+  /** Shown under `meta`: what opens this step, while it is locked. */
+  lockReason?: string;
   /** Status pill shown before any actions. */
   status?: ReactNode;
   /** Shows a check mark instead of the step number. */
@@ -142,6 +144,7 @@ export function StepCard({
   isLocked,
   onToggle,
   meta,
+  lockReason,
   status,
   isDone = false,
   headerActions,
@@ -187,6 +190,7 @@ export function StepCard({
         <div className={styles.stepHeading}>
           <p className={styles.stepTitle}>{step.title || `Step ${step.order}`}</p>
           <p className={styles.stepMeta}>{meta}</p>
+          {lockReason && <p className={styles.stepLockReason}>{lockReason}</p>}
         </div>
 
         <div className={styles.stepRight}>

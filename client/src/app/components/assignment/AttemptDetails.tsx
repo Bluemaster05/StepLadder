@@ -2,6 +2,7 @@
 
 import { RichTextViewer } from '@/app/components/rich-text';
 import { HtmlViewer } from '@/app/components/html-viewer';
+import { TruncatedText } from '@/app/components/tooltip';
 import {
   isTipTapJson,
   getStepSubmissionTypeName,
@@ -89,7 +90,6 @@ export function AttemptDetails({ attempt, step }: AttemptDetailsProps) {
               href={submissionFileUrl(attempt.id)}
               target="_blank"
               rel="noopener noreferrer"
-              title="Open the submitted file"
             >
               <span className={styles.fileIconBox} aria-hidden="true">
                 <svg
@@ -107,10 +107,10 @@ export function AttemptDetails({ attempt, step }: AttemptDetailsProps) {
                 </svg>
               </span>
               <span className={styles.fileDetails}>
-                <span className={styles.fileName}>
+                <TruncatedText className={styles.fileName} focusable={false}>
                   {submittedFileName(attempt.content) ??
                     (subType === 'FileUpload' ? 'Uploaded archive' : 'Uploaded file')}
-                </span>
+                </TruncatedText>
                 <span className={styles.fileHint}>
                   {subType === 'FileUpload' ? 'Code upload (.zip)' : 'Uploaded file'} · click to open
                 </span>

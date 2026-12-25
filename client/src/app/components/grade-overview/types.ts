@@ -1,3 +1,5 @@
+import type { GradeOverride } from '@/app/components/grade-override';
+
 export type StepProgressStatus = 'Completed' | 'In progress' | 'Not started';
 
 export type GradeOverviewRolePrefix = 'teacher' | 'ta';
@@ -26,6 +28,8 @@ export interface StudentStepProgressItem {
   title: string;
   points: number;
   score: number;
+  /** Set when the teacher replaced the step's grade; `score` is then theirs */
+  gradeOverride: GradeOverride | null;
   status: StepProgressStatus;
   isComplete: boolean;
   isUnlocked: boolean;
@@ -49,9 +53,13 @@ export interface StudentOverviewItem {
   /** Whether they have completed or attempted any step */
   isStarted: boolean;
   pointsEarned: number;
+  /** Set when the teacher replaced the assignment's grade; `pointsEarned` is then theirs */
+  gradeOverride: GradeOverride | null;
   totalPoints: number;
   steps?: StudentStepProgressItem[];
   isLoadingSteps?: boolean;
+  /** Loading the steps failed; opening the student again tries again */
+  stepsFailed?: boolean;
 }
 
 export function studentProgressStatus(student: StudentOverviewItem): StepProgressStatus {

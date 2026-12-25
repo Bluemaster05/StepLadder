@@ -9,6 +9,7 @@ import { CourseInvite } from './courses/entities/course-invite.entity';
 import { CourseVisit } from './courses/entities/course-visit.entity';
 import { Assignment } from './assignments/entities/assignment.entity';
 import { AssignmentAttachment } from './assignments/entities/assignment-attachment.entity';
+import { AssignmentGradeOverride } from './grade-overrides/entities/assignment-grade-override.entity';
 import { Step } from './steps/entities/step.entity';
 import { SubmissionType } from './submission-type/entities/submission-type.entity';
 import { GradingType } from './grading-type/entities/grading-type.entity';
@@ -55,6 +56,7 @@ export default defineConfig({
     CourseVisit,
     Assignment,
     AssignmentAttachment,
+    AssignmentGradeOverride,
     Step,
     SubmissionType,
     GradingType,

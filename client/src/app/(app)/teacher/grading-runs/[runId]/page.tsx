@@ -14,13 +14,13 @@ export default function TeacherGradingRunPage() {
       run={detail.run}
       loading={detail.loading}
       error={detail.error}
+      onRetry={detail.onRetry}
       backLinks={detail.backLinks}
       runHref={detail.runHref}
       submissionHref={detail.submissionHref}
       gradingPageHref={detail.gradingPageHref}
       onRerun={detail.onRerun}
       isRerunning={detail.isRerunning}
-      rerunError={detail.rerunError}
       submissionFileUrl={detail.submissionFileUrl}
       graderFileUrl={detail.graderFileUrl}
       activityFileUrl={detail.activityFileUrl}

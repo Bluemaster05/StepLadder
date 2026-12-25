@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listJobs, runJobNow, type PlatformJobDto } from '@/lib/api/admin-jobs.api';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { actionErrors } from '@/lib/notifications';
+import { useErrorSnackbar } from './useErrorSnackbar';
+
+const actionError = actionErrors('jobs');
 
 export const ADMIN_JOBS_PATH = '/teacher/jobs';
 // While a job runs, check often so the page shows when it finishes
@@ -57,17 +61,27 @@ export function useAdminJobsPage() {
   }, [anyRunning, reloadToken]);
 
   const onRunNow = useCallback(async (key: string) => {
+    actionError.clear();
     setStartingKey(key);
     try {
       const res = await runJobNow(key);
-      setError(res.success ? null : res.error.message);
+      if (!res.success) actionError.show(res.error.message);
     } catch {
-      setError(SERVER_UNREACHABLE_MESSAGE);
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
     } finally {
       setStartingKey(null);
       setReloadToken((t) => t + 1);
     }
   }, []);
 
-  return { jobs, loading, error, startingKey, onRunNow, jobHref };
+  const onRetry = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setReloadToken((t) => t + 1);
+  }, []);
+
+  const hasJobs = jobs.length > 0;
+  useErrorSnackbar('jobs-refresh', hasJobs ? error : null);
+
+  return { jobs, loading, error: hasJobs ? null : error, onRetry, startingKey, onRunNow, jobHref };
 }

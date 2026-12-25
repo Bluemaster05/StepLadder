@@ -37,14 +37,14 @@ export type {
 /** One page of work to grade, in courses you teach or TA: a row per student and step. */
 export async function listGraderQueue(query: GraderQueueQuery): Promise<ApiResponse<GraderQueueResponseDto>> {
   const { data, error } = await client.GET('/api/grader-queue', { params: { query } });
-  if (error || !data) return apiFailure(error, 'Failed to load submissions');
+  if (error || !data) return apiFailure(error, 'Could not load submissions');
   return { success: true, data, error: null };
 }
 
 /** How many students need grading and have submitted, per step. */
 export async function getGraderQueueCounts(scope: GraderQueueScope = {}): Promise<ApiResponse<GraderQueueCountsDto>> {
   const { data, error } = await client.GET('/api/grader-queue/counts', { params: { query: scope } });
-  if (error || !data) return apiFailure(error, 'Failed to load grading counts');
+  if (error || !data) return apiFailure(error, 'Could not load grading counts');
   return { success: true, data, error: null };
 }
 
@@ -53,6 +53,6 @@ export async function getGraderQueueItem(solutionId: number): Promise<ApiRespons
   const { data, error } = await client.GET('/api/grader-queue/{solutionId}', {
     params: { path: { solutionId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load the submission');
+  if (error || !data) return apiFailure(error, 'Could not load submission');
   return { success: true, data, error: null };
 }

@@ -72,7 +72,11 @@ export function CreateCourseModal({ isOpen, onClose, form }: CreateCourseModalPr
           <CourseFormFields idPrefix="modal-course" fields={form} />
 
           {/* Error Message */}
-          {errorMessage && <div className={styles.errorMessage}>{errorMessage}</div>}
+          {errorMessage && (
+            <div className={styles.errorMessage} role="alert">
+              {errorMessage}
+            </div>
+          )}
 
           {/* Modal Actions */}
           <div className={styles.modalActions}>

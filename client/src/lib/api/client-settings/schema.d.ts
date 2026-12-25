@@ -1371,6 +1371,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/steps/{id}/students/{studentId}/grade-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a student's grade on a step, whatever their attempts earned */
+        put: operations["GradeOverridesController_setForStep"];
+        post?: never;
+        /** Go back to the grade the student's work earned */
+        delete: operations["GradeOverridesController_clearForStep"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/students/{studentId}/grade-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a student's grade on an assignment, whatever its steps add up to */
+        put: operations["GradeOverridesController_setForAssignment"];
+        post?: never;
+        /** Go back to the sum of the step grades */
+        delete: operations["GradeOverridesController_clearForAssignment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grader-queue": {
         parameters: {
             query?: never;
@@ -3280,20 +3316,6 @@ export interface components {
              */
             instructionsFormat: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
         };
-        AssignmentProgressDto: {
-            assignmentId: number;
-            assignmentTitle: string;
-            completedSteps: number;
-            totalSteps: number;
-            /** @description Completion percentage (0 - 100) */
-            progressPercent: number;
-            /** @description Every step is done (true with no steps) */
-            isComplete: boolean;
-            /** @description A step is done or has an attempt */
-            isStarted: boolean;
-            pointsEarned: number;
-            totalPoints: number;
-        };
         GradedByUserSummaryDto: {
             /**
              * @description The unique identifier of the grader
@@ -3315,6 +3337,30 @@ export interface components {
              * @example Lovelace
              */
             lastName: string;
+        };
+        GradeOverrideDto: {
+            /** @description The grade that counts */
+            grade: number;
+            /** @description The grade without the override; null when nothing is graded */
+            originalGrade: number | null;
+            overriddenBy: components["schemas"]["GradedByUserSummaryDto"] | null;
+            overriddenAt: string | null;
+        };
+        AssignmentProgressDto: {
+            assignmentId: number;
+            assignmentTitle: string;
+            completedSteps: number;
+            totalSteps: number;
+            /** @description Completion percentage (0 - 100) */
+            progressPercent: number;
+            /** @description Every step is done (true with no steps) */
+            isComplete: boolean;
+            /** @description A step is done or has an attempt */
+            isStarted: boolean;
+            pointsEarned: number;
+            /** @description Set when the teacher replaced the assignment's grade */
+            gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            totalPoints: number;
         };
         LatestFeedbackDto: {
             assignmentId: number;
@@ -3412,6 +3458,8 @@ export interface components {
              * @example 40
              */
             pointsEarned?: number;
+            /** @description Set when the teacher replaced the assignment's grade */
+            gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
             /**
              * @description Total points possible for this assignment
              * @example 40
@@ -3561,6 +3609,8 @@ export interface components {
              * @example 10
              */
             score?: number;
+            /** @description Set when the teacher replaced the step's grade */
+            gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
             /** @description Submissions made by the student for this step */
             submissions: components["schemas"]["StudentStepSubmissionDto"][];
         };
@@ -3602,6 +3652,8 @@ export interface components {
              * @example 40
              */
             pointsEarned?: number;
+            /** @description Set when the teacher replaced the assignment's grade */
+            gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
             /**
              * @description Total points possible for this assignment
              * @example 40
@@ -3720,6 +3772,11 @@ export interface components {
              */
             title?: string;
         };
+        /**
+         * @description Which grade counts when a student submits more than once: the highest (default) or the latest graded attempt
+         * @enum {string}
+         */
+        StepGradePolicyEnum: "HIGHEST" | "LATEST";
         CreateStepDto: {
             /**
              * @description The title of the step
@@ -3781,6 +3838,11 @@ export interface components {
              * @enum {string}
              */
             completion_criterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
+            /**
+             * @description Which grade counts when a student submits more than once: the highest (default) or the latest graded attempt
+             * @example HIGHEST
+             */
+            grade_policy?: components["schemas"]["StepGradePolicyEnum"];
             /**
              * @description Grader config for autograded steps: one of the course teacher's configs. Null, empty or omitted means the app default.
              * @example 3
@@ -3899,6 +3961,8 @@ export interface components {
              * @enum {string}
              */
             completionCriterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
+            /** @description Which grade counts when a student submits more than once */
+            gradePolicy: components["schemas"]["StepGradePolicyEnum"];
             /**
              * @description Number of attempts required before unlocking next step
              * @example 3
@@ -3978,6 +4042,11 @@ export interface components {
              * @enum {string}
              */
             completion_criterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
+            /**
+             * @description Which grade counts when a student submits more than once: the highest (default) or the latest graded attempt
+             * @example HIGHEST
+             */
+            grade_policy?: components["schemas"]["StepGradePolicyEnum"];
             /**
              * @description Grader config for autograded steps: one of the course teacher's configs. Null, empty or omitted means the app default.
              * @example 3
@@ -4068,8 +4137,10 @@ export interface components {
             submissionStatus: "IN_PROGRESS" | "SUBMITTED_FOR_REVIEW" | "GRADED";
             /** @description Grading status of the latest attempt, or null if nothing has been submitted */
             gradingStatus?: components["schemas"]["GradingStatusEnum"] | null;
-            /** @description Latest score/grade for this step */
+            /** @description The grade that counts for this step: the teacher's override, or the one the step's grade policy keeps */
             grade?: number | null;
+            /** @description Set when the teacher replaced the step's grade */
+            gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
             /** @description List of past attempts for this step */
             attempts: components["schemas"]["StepAttemptDto"][];
         };
@@ -4084,6 +4155,8 @@ export interface components {
             progressPercent: number;
             /** @description Next step ID after the current step, or null if on last step */
             nextStepId?: number | null;
+            /** @description Set when the teacher replaced the assignment's grade */
+            gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
             /** @description Per-step completion status */
             steps: components["schemas"]["StepProgressEntryDto"][];
         };
@@ -5121,6 +5194,13 @@ export interface components {
             /** @description All of the student's submissions on this step, this one included, oldest first */
             attempts: components["schemas"]["SubmissionAttemptDto"][];
         };
+        SetGradeOverrideDto: {
+            /**
+             * @description The grade that counts, at most the points the step or assignment is worth
+             * @example 8
+             */
+            grade: number;
+        };
         /** @enum {string} */
         GraderQueueStateEnum: "needs-grading" | "graded";
         /** @enum {string} */
@@ -5156,6 +5236,8 @@ export interface components {
             /** @description Made by the course's teacher or a TA, trying the step out */
             isStaffSubmission: boolean;
             attemptCount: number;
+            /** @description The grade the teacher set in place of the attempts' own */
+            gradeOverride: number | null;
             latest: components["schemas"]["GraderQueueLatestDto"];
         };
         GraderQueueTotalsDto: {
@@ -5171,6 +5253,8 @@ export interface components {
         };
         GraderQueueDetailDto: {
             item: components["schemas"]["GraderQueueItemDto"];
+            /** @description Only the course's teacher can */
+            canOverrideGrade: boolean;
             step: components["schemas"]["StepResponseDto"];
             /** @description The student's attempts on the step, newest first */
             attempts: components["schemas"]["SubmissionResponseDto"][];
@@ -10827,6 +10911,174 @@ export interface operations {
                 };
                 content: {
                     "application/zip": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradeOverridesController_setForStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGradeOverrideDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradeOverridesController_clearForStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradeOverridesController_setForAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGradeOverrideDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradeOverridesController_clearForAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

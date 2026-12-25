@@ -11,13 +11,13 @@ export async function getTeacherDashboard(today: Date): Promise<ApiResponse<Teac
   const { data, error } = await client.GET('/api/teacher-overview/dashboard', {
     params: { query: { today: today.toISOString() } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load the dashboard');
+  if (error || !data) return apiFailure(error, 'Could not load the dashboard');
   return { success: true, data, error: null };
 }
 
 /** Everyone in the teacher's current courses, and how many invites each course has. */
 export async function getTeacherPeople(): Promise<ApiResponse<TeacherPeopleDto>> {
   const { data, error } = await client.GET('/api/teacher-overview/people');
-  if (error || !data) return apiFailure(error, 'Failed to load your students');
+  if (error || !data) return apiFailure(error, 'Could not load your students');
   return { success: true, data, error: null };
 }

@@ -15,12 +15,14 @@ export default function TeacherGraderConfigPage() {
       editHref={detail.editHref}
       loading={detail.loading}
       loadError={detail.loadError}
+      onRetry={detail.onRetry}
       config={detail.config}
       limits={detail.limits}
       usage={detail.usage}
+      usageError={detail.usageError}
+      onRetryUsage={detail.onRetryUsage}
       onUsagePageChange={detail.onUsagePageChange}
       usageHref={detail.usageHref}
-      actionError={detail.actionError}
       onDuplicate={detail.onDuplicate}
       isDuplicating={detail.isDuplicating}
       onExport={detail.onExport}
@@ -30,7 +32,6 @@ export default function TeacherGraderConfigPage() {
       buildHref={detail.buildHref}
       onRebuild={detail.onRebuild}
       rebuilding={detail.rebuilding}
-      rebuildMessage={detail.rebuildMessage}
     />
   );
 }

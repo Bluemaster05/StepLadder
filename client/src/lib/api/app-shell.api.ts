@@ -12,7 +12,7 @@ type AppShellDto = components['schemas']['AppShellDto'];
  */
 export const getAppShell = sharedRequest(async (): Promise<ApiResponse<AppShellDto>> => {
   const { data, error } = await client.GET('/api/app-shell');
-  if (error || !data) return apiFailure(error, 'Failed to load your account');
+  if (error || !data) return apiFailure(error, 'Could not load your account');
   return { success: true, data, error: null };
 });
 

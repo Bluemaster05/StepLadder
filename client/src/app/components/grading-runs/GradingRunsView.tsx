@@ -5,6 +5,8 @@ import Link from 'next/link';
 import type { GradingHealthDto, GradingRunsSummaryDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
 import { SearchableSelect } from '@/app/components/searchable-select';
+import { StudentHoverCard, type StudentCards } from '@/app/components/student-card';
+import { DisabledReason, TIPS, TipText } from '@/app/components/tooltip';
 import { RunStatusPill } from './RunStatusPill';
 import {
   DEFAULT_RUN_FILTERS,
@@ -26,6 +28,7 @@ import {
   type RunTimeRange,
 } from './types';
 import styles from './grading-runs.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
@@ -43,14 +46,16 @@ export interface GradingRunsViewProps {
   runs: GradingRunListItemDto[];
   loading: boolean;
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
   lastUpdatedAt: number | null;
   runHref: (runId: number) => string;
+  studentCards: StudentCards;
   onRerunLatest: (stepId: number) => void;
   rerunningStepId: number | null;
-  rerunMessage: string | null;
 }
 
 function HealthStrip({
@@ -108,14 +113,15 @@ export function GradingRunsView({
   runs,
   loading,
   error,
+  onRetry,
   hasMore,
   loadingMore,
   onLoadMore,
   lastUpdatedAt,
   runHref,
+  studentCards,
   onRerunLatest,
   rerunningStepId,
-  rerunMessage,
 }: GradingRunsViewProps) {
   // UI-only: the search box draft and which step's bulk re-run is awaiting confirmation
   const [studentDraft, setStudentDraft] = useState(filters.student);
@@ -146,6 +152,10 @@ export function GradingRunsView({
   const set = (patch: Partial<GradingRunsFilters>) => onFiltersChange({ ...filters, ...patch });
   const toggleStatus = (status: GradingStatus) =>
     set({ status: filters.status === status ? null : status });
+
+  // Platform admins see every course's runs, but can only open their own courses
+  const ownCourseIds = new Set(filterOptions.courses.map((course) => course.id));
+  const hasGradesPage = (run: GradingRunListItemDto) => !run.isStaffSubmission && ownCourseIds.has(run.courseId);
 
   const isFiltered =
     filters.stepId !== null ||
@@ -194,12 +204,6 @@ export function GradingRunsView({
       </div>
 
       <HealthStrip health={health} lastUpdatedAt={lastUpdatedAt} nowMs={now} />
-
-      {error && (
-        <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
 
       <div className={styles.counters}>
         {counters.map((c) => (
@@ -301,34 +305,38 @@ export function GradingRunsView({
               </label>
               <label className={styles.field}>
                 Assignment
-                <SearchableSelect
-                  inputClassName={styles.select}
-                  placeholder="Search assignments"
-                  value={filters.assignmentId === null ? '' : String(filters.assignmentId)}
-                  disabled={filters.courseId === null}
-                  allOption={{ value: '', label: 'All assignments' }}
-                  options={filterOptions.assignments.map((o) => ({ value: String(o.id), label: o.label }))}
-                  emptyText="No assignments match"
-                  onChange={(next) => set({ assignmentId: next ? Number(next) : null, stepId: null })}
-                />
+                <DisabledReason reason={filters.courseId === null ? TIPS.chooseCourseFirst : null} block>
+                  <SearchableSelect
+                    inputClassName={styles.select}
+                    placeholder="Search assignments"
+                    value={filters.assignmentId === null ? '' : String(filters.assignmentId)}
+                    disabled={filters.courseId === null}
+                    allOption={{ value: '', label: 'All assignments' }}
+                    options={filterOptions.assignments.map((o) => ({ value: String(o.id), label: o.label }))}
+                    emptyText="No assignments match"
+                    onChange={(next) => set({ assignmentId: next ? Number(next) : null, stepId: null })}
+                  />
+                </DisabledReason>
               </label>
             </>
           )}
           <label className={styles.field}>
             Step
-            <select
-              className={styles.select}
-              value={filters.stepId ?? ''}
-              disabled={filters.assignmentId === null}
-              onChange={(e) => set({ stepId: e.target.value ? Number(e.target.value) : null })}
-            >
-              <option value="">All steps</option>
-              {filterOptions.steps.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <DisabledReason reason={filters.assignmentId === null ? TIPS.chooseAssignmentFirst : null} block>
+              <select
+                className={styles.select}
+                value={filters.stepId ?? ''}
+                disabled={filters.assignmentId === null}
+                onChange={(e) => set({ stepId: e.target.value ? Number(e.target.value) : null })}
+              >
+                <option value="">All steps</option>
+                {filterOptions.steps.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </DisabledReason>
           </label>
           <label className={styles.field}>
             Status
@@ -460,16 +468,13 @@ export function GradingRunsView({
                 )}
               </div>
             </div>
-            {rerunMessage && (
-              <p className={styles.notice} role="status">
-                {rerunMessage}
-              </p>
-            )}
           </div>
         )}
 
         {loading && runs.length === 0 ? (
           <div className={styles.loadingState}>Loading grading runs...</div>
+        ) : error ? (
+          <LoadError message={error} onRetry={onRetry} />
         ) : runs.length === 0 ? (
           <div className={styles.emptyState}>
             {isFiltered ? 'No runs match these filters.' : 'No grading runs in this time range yet.'}
@@ -500,7 +505,11 @@ export function GradingRunsView({
                           <span className={styles.cellMain}>#{run.id}</span>
                         </Link>
                         <span className={styles.cellSub}>
-                          {RUN_TRIGGER_LABELS[run.trigger]}
+                          {run.trigger === 'RETRY_AFTER_CRASH' ? (
+                            <TipText tip={TIPS.retryAfterCrash}>{RUN_TRIGGER_LABELS[run.trigger]}</TipText>
+                          ) : (
+                            RUN_TRIGGER_LABELS[run.trigger]
+                          )}
                           {run.runNumber > 1 ? ` · run ${run.runNumber}` : ''}
                         </span>
                       </td>
@@ -509,8 +518,23 @@ export function GradingRunsView({
                       </td>
                       <td data-label="Student">
                         <span className={styles.cellMain}>
-                          {run.studentName || run.studentEmail}
-                          {run.isStaffSubmission && <span className={styles.staffTag}>staff</span>}
+                          {hasGradesPage(run) ? (
+                            <StudentHoverCard
+                              courseId={run.courseId}
+                              studentId={run.studentId}
+                              name={run.studentName || run.studentEmail}
+                              email={run.studentEmail}
+                              courseTitle={run.courseTitle}
+                              cards={studentCards}
+                            />
+                          ) : (
+                            run.studentName || run.studentEmail
+                          )}
+                          {run.isStaffSubmission && (
+                            <TipText tip={TIPS.staffSubmission} className={styles.staffTag}>
+                              staff
+                            </TipText>
+                          )}
                         </span>
                         {run.studentName && <span className={styles.cellSub}>{run.studentEmail}</span>}
                       </td>
@@ -521,7 +545,11 @@ export function GradingRunsView({
                             {run.courseTitle} › {run.assignmentTitle}
                           </span>
                         )}
-                        {run.graderChanged && <span className={styles.cellSub}>older grader</span>}
+                        {run.graderChanged && (
+                          <span className={styles.cellSub}>
+                            <TipText tip={TIPS.olderGrader}>older grader</TipText>
+                          </span>
+                        )}
                       </td>
                       <td data-label="Queued">
                         <span className={styles.cellMain}>{formatRelativeTime(run.queuedAt, now)}</span>

@@ -13,6 +13,7 @@ export default function TeacherNewGraderConfigPage() {
       backLabel={form.backLabel}
       loading={form.loading}
       loadError={form.loadError}
+      onRetry={form.onRetry}
       config={form.config}
       draft={form.draft}
       onChange={form.onChange}
@@ -21,7 +22,6 @@ export default function TeacherNewGraderConfigPage() {
       onSave={form.onSave}
       onCancel={form.onCancel}
       saving={form.saving}
-      saveErrors={form.saveErrors}
       isDirty={form.isDirty}
       limits={form.limits}
       usageCount={form.usageCount}

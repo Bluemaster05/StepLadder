@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { LoadError } from '@/app/components/load-error';
 import { ImageBuildStatusPill } from '@/app/components/grading-runs/ImageBuildStatusPill';
 import { RunLogViewer } from '@/app/components/grading-runs/RunLogViewer';
 import type { GraderImageBuildDto } from './types';
@@ -10,6 +11,8 @@ export interface GraderImageBuildViewProps {
   backHref: string;
   loading: boolean;
   loadError: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   build: GraderImageBuildDto | null;
 }
 
@@ -33,7 +36,7 @@ function formatSize(bytes: number | null): string {
 }
 
 /** One setup or grader image build: its status, Docker's output and the Dockerfile. */
-export function GraderImageBuildView({ backHref, loading, loadError, build }: GraderImageBuildViewProps) {
+export function GraderImageBuildView({ backHref, loading, loadError, onRetry, build }: GraderImageBuildViewProps) {
   const back = (
     <Link href={backHref} className={styles.backLink}>
       <span aria-hidden="true">←</span> Back to the grader config
@@ -47,9 +50,7 @@ export function GraderImageBuildView({ backHref, loading, loadError, build }: Gr
         {loading ? (
           <div className={styles.emptyState}>Loading image build...</div>
         ) : (
-          <div className={`${styles.callout} ${styles.calloutWarning}`} role="alert">
-            {loadError ?? 'This image build was not found.'}
-          </div>
+          <LoadError message={loadError ?? 'This image build was not found.'} onRetry={onRetry} />
         )}
       </div>
     );

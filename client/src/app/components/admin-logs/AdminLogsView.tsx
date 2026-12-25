@@ -32,6 +32,7 @@ import {
 } from './types';
 import { LoggingSettingsModal } from './LoggingSettingsModal';
 import styles from './admin-logs.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
@@ -42,6 +43,8 @@ export interface AdminLogsViewProps {
   logs: AppLogListItemDto[];
   loading: boolean;
   error: string | null;
+  /** Loads it again; undefined when that would not help. */
+  onRetry: (() => void) | undefined;
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
@@ -412,6 +415,7 @@ export function AdminLogsView({
   logs,
   loading,
   error,
+  onRetry,
   hasMore,
   loadingMore,
   onLoadMore,
@@ -502,12 +506,6 @@ export function AdminLogsView({
         ))}
       </div>
 
-      {error && (
-        <div className={`${runStyles.callout} ${runStyles.calloutWarning}`} role="alert">
-          {error}
-        </div>
-      )}
-
       <div className={runStyles.filters}>
         {/* Keyed by tab so each tab's text boxes start from its own filters */}
         {isRequests ? (
@@ -572,6 +570,8 @@ export function AdminLogsView({
 
       {loading && rows === 0 ? (
         <div className={runStyles.loadingState}>Loading...</div>
+      ) : error ? (
+        <LoadError message={error} onRetry={onRetry} />
       ) : rows === 0 ? (
         <div className={runStyles.emptyState}>
           {filters.requestId && isRequests

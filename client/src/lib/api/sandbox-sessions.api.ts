@@ -23,7 +23,7 @@ export type {
 /** My latest shell session on a lab (ended ones too, to show why), and whether shells are on. */
 export async function getActiveSession(labId: number): Promise<ApiResponse<ActiveSandboxSessionDto>> {
   const { data, error } = await client.GET('/api/labs/{id}/session', { params: { path: { id: labId } } });
-  if (error || !data) return apiFailure(error, 'Failed to load the shell');
+  if (error || !data) return apiFailure(error, 'Could not load shell session');
   return { success: true, data, error: null };
 }
 
@@ -36,7 +36,7 @@ export async function startSession(
     params: { path: { id: labId } },
     body: stage ? { sampleId, stage } : { sampleId },
   });
-  if (error || !data) return apiFailure(error, 'Failed to open a shell');
+  if (error || !data) return apiFailure(error, 'Could not start shell session');
   return { success: true, data, error: null };
 }
 
@@ -44,7 +44,7 @@ export async function getSession(sessionId: number): Promise<ApiResponse<Sandbox
   const { data, error } = await client.GET('/api/sandbox-sessions/{sessionId}', {
     params: { path: { sessionId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load the shell');
+  if (error || !data) return apiFailure(error, 'Could not load shell session');
   return { success: true, data, error: null };
 }
 
@@ -57,7 +57,7 @@ export async function changeSessionStage(
     params: { path: { sessionId } },
     body: { stage },
   });
-  if (error || !data) return apiFailure(error, stage === 'RUN' ? 'Failed to run the grader' : 'Failed to change step');
+  if (error || !data) return apiFailure(error, stage === 'RUN' ? 'Could not run grader' : 'Could not change step');
   return { success: true, data, error: null };
 }
 
@@ -65,7 +65,7 @@ export async function getSessionImageLogs(sessionId: number): Promise<ApiRespons
   const { data, error } = await client.GET('/api/sandbox-sessions/{sessionId}/image-logs', {
     params: { path: { sessionId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to load the image logs');
+  if (error || !data) return apiFailure(error, 'Could not load image logs');
   return { success: true, data, error: null };
 }
 
@@ -73,7 +73,7 @@ export async function resetSession(sessionId: number): Promise<ApiResponse<Sandb
   const { data, error } = await client.POST('/api/sandbox-sessions/{sessionId}/reset', {
     params: { path: { sessionId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to reset the workspace');
+  if (error || !data) return apiFailure(error, 'Could not reset workspace');
   return { success: true, data, error: null };
 }
 
@@ -81,7 +81,7 @@ export async function endSession(sessionId: number): Promise<ApiResponse<Sandbox
   const { data, error } = await client.DELETE('/api/sandbox-sessions/{sessionId}', {
     params: { path: { sessionId } },
   });
-  if (error || !data) return apiFailure(error, 'Failed to end the shell');
+  if (error || !data) return apiFailure(error, 'Could not end shell session');
   return { success: true, data, error: null };
 }
 

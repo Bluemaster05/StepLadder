@@ -481,6 +481,7 @@ a.row:hover {
 }
 
 .feedbackLine {
+  display: block;
   margin-top: 2px;
   overflow: hidden;
   font-size: 12px;
@@ -599,6 +600,45 @@ a.row:hover {
   border-radius: 8px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+button.day {
+  padding: 0;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.day:hover {
+  outline: 1px solid var(--accent);
+}
+
+button.day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dueCardDate {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dueCardList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+}
+
+.dueCardLink {
+  display: block;
+  font-weight: 500;
+}
+
+.dueCardLink:hover {
+  color: var(--accent);
+  text-decoration: underline;
 }
 
 .dayOutside {
@@ -756,7 +796,8 @@ a.row:hover {
   transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-a.statCard:hover {
+a.statCard:hover,
+.statCardLinked:hover {
   background: var(--inset);
 }
 
@@ -766,8 +807,42 @@ a.statCard:hover {
   transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-a.statCard:hover .statCardArrow {
+a.statCard:hover .statCardArrow,
+.statCardLinked:hover .statCardArrow {
   color: var(--text);
+}
+
+/* A card whose link covers it from behind, leaving its info button clickable */
+.statCardLinked {
+  position: relative;
+}
+
+.statCardLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.statCardLink:focus-visible {
+  outline: none;
+}
+
+.statCardLink:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+  border-radius: 10px;
+}
+
+.statLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.statLabel > button {
+  position: relative;
+  z-index: 1;
 }
 
 .statTop {

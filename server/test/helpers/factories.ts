@@ -153,7 +153,9 @@ export async function seedSolution(
   em: EntityManager,
   user: User,
   step: Step,
-  overrides: Partial<Pick<Solution, 'attempts' | 'isComplete'>> = {},
+  overrides: Partial<
+    Pick<Solution, 'attempts' | 'isComplete' | 'gradeOverride'>
+  > = {},
 ) {
   const solution = em.create(Solution, {
     user,

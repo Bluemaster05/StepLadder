@@ -7,9 +7,11 @@ import {
   getAssignmentById,
 } from '@/lib/api/assignments.api';
 import {
+  MAX_ASSIGNMENT_TITLE_LENGTH,
   toDatetimeLocalString,
   type AssignmentFormState,
 } from '@/app/components/course/types';
+import { loadErrorMessage, required } from '@/lib/api/required';
 
 interface UseAssignmentFormOptions {
   onClose: () => void;
@@ -36,6 +38,9 @@ export function useAssignmentForm({
   const [isSequential, setIsSequential] = useState(false);
 
   const [isLoadingDetails, setIsLoadingDetails] = useState(isEditMode);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Changing it loads the assignment again
+  const [reloadKey, setReloadKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -46,14 +51,16 @@ export function useAssignmentForm({
     let cancelled = false;
     getAssignmentById(assignmentId)
       .then((res) => {
-        if (cancelled || !res.success || !res.data) return;
-        setTitle(res.data.title || '');
-        setDueDate(toDatetimeLocalString(res.data.due_date));
-        setVisableToStudents(res.data.visableToStudents ?? false);
-        setIsSequential(res.data.stepProgressionMode === 'SEQUENTIAL');
+        if (cancelled) return;
+        const saved = required(res);
+        if (!saved) return;
+        setTitle(saved.title || '');
+        setDueDate(toDatetimeLocalString(saved.due_date));
+        setVisableToStudents(saved.visableToStudents ?? false);
+        setIsSequential(saved.stepProgressionMode === 'SEQUENTIAL');
       })
-      .catch(() => {
-        if (!cancelled) setErrorMessage('Failed to load assignment details for editing.');
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
       })
       .finally(() => {
         if (!cancelled) setIsLoadingDetails(false);
@@ -61,7 +68,13 @@ export function useAssignmentForm({
     return () => {
       cancelled = true;
     };
-  }, [assignmentId]);
+  }, [assignmentId, reloadKey]);
+
+  const onRetryLoad = () => {
+    setIsLoadingDetails(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -69,7 +82,13 @@ export function useAssignmentForm({
 
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setErrorMessage('Assignment Name is required.');
+      setErrorMessage('Assignment title is required.');
+      return;
+    }
+    if (trimmedTitle.length > MAX_ASSIGNMENT_TITLE_LENGTH) {
+      setErrorMessage(
+        `Assignment title must be ${MAX_ASSIGNMENT_TITLE_LENGTH} characters or fewer.`
+      );
       return;
     }
 
@@ -134,6 +153,8 @@ export function useAssignmentForm({
     isSequential,
     setIsSequential,
     isLoadingDetails,
+    loadError,
+    onRetryLoad,
     isSubmitting,
     errorMessage,
     handleSubmit,

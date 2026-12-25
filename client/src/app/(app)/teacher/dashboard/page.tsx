@@ -11,6 +11,7 @@ import {
   toGradeConfigSummary,
   toGradingRunGroup,
   toTeacherCourse,
+  type CalendarDeadline,
   type GradeConfigSummary,
   type GradingRunGroup,
   type TeacherAssignment,
@@ -20,11 +21,12 @@ import {
 import { useGreetingName } from "@/lib/hooks/useGreetingName";
 import { useToday } from "@/lib/hooks/useToday";
 import { CreateCourseModalContainer } from "./CreateCourseModalContainer";
+import { loadErrorMessage, required } from "@/lib/api/required";
 
 interface TeacherDashboardData {
   courses: TeacherCourse[];
   upcoming: TeacherAssignment[];
-  deadlines: string[];
+  deadlines: CalendarDeadline[];
   gradingRuns: GradingRunGroup[];
   configs: GradeConfigSummary[];
   configCount: number | null;
@@ -69,23 +71,24 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
   const now = new Date();
   const todayStart = startOfDay(now);
 
-  const [courseList, overview, profile] = await Promise.all([
-    attempt(getCourses),
-    attempt(() => getTeacherDashboard(new Date(todayStart))),
+  const [coursesRes, overviewRes, profile] = await Promise.all([
+    getCourses(),
+    getTeacherDashboard(new Date(todayStart)),
     attempt(getProfile),
   ]);
-  const courses = courseList ?? [];
-  const published = overview?.assignments ?? [];
-  const studentsByCourse = new Map(overview?.courses.map((course) => [course.courseId, course.studentCount]));
+  const courses = required(coursesRes);
+  const overview = required(overviewRes);
+  const published = overview.assignments;
+  const studentsByCourse = new Map(overview.courses.map((course) => [course.courseId, course.studentCount]));
   const completedByAssignment = new Map(
-    overview?.completion.map((row) => [row.assignmentId, row.completedCount])
+    overview.completion.map((row) => [row.assignmentId, row.completedCount])
   );
 
   return {
     courses: courses.map((course) =>
       toTeacherCourse(
         course,
-        overview ? (studentsByCourse.get(course.id) ?? 0) : null,
+        studentsByCourse.get(course.id) ?? 0,
         published.filter((assignment) => assignment.courseId === course.id).length
       )
     ),
@@ -93,32 +96,36 @@ async function loadTeacherDashboardData(): Promise<TeacherDashboardData> {
     upcoming: published
       .filter(({ dueDate }) => !dueDate || new Date(dueDate).getTime() >= todayStart)
       .map(({ id, title, courseId, courseTitle, dueDate }) => {
-        const submitted = completedByAssignment.get(id) ?? null;
+        const completed = completedByAssignment.get(id) ?? null;
         return {
           id,
           title,
           courseId,
           courseTitle,
           dueDate,
-          submitted,
-          totalStudents: submitted === null ? null : (studentsByCourse.get(courseId) ?? 0),
+          completed,
+          totalStudents: completed === null ? null : (studentsByCourse.get(courseId) ?? 0),
         };
       }),
-    deadlines: published.flatMap(({ dueDate }) => (dueDate ? [dueDate] : [])),
-    gradingRuns: (overview?.runGroups ?? []).map((group) => toGradingRunGroup(group, now)),
-    configs: (overview?.graderConfigs ?? []).map(toGradeConfigSummary),
-    configCount: overview?.graderConfigCount ?? null,
+    deadlines: published.flatMap(({ id, title, courseId, courseTitle, dueDate }) =>
+      dueDate
+        ? [{ id, title, courseTitle, dueDate, href: `/teacher/courses/${courseId}/assignments/${id}` }]
+        : []
+    ),
+    gradingRuns: overview.runGroups.map((group) => toGradingRunGroup(group, now)),
+    configs: overview.graderConfigs.map(toGradeConfigSummary),
+    configCount: overview.graderConfigCount,
     platformHref: profile?.roles.includes("PLATFORM_ADMIN") ? "/admin/dashboard" : null,
     graderHref: courses.length > 0 ? "/teacher/grader" : null,
     stats: {
-      students: overview ? overview.courses.reduce((sum, course) => sum + course.studentCount, 0) : null,
-      needsGrading: overview?.needsGrading ?? null,
+      students: overview.courses.reduce((sum, course) => sum + course.studentCount, 0),
+      needsGrading: overview.needsGrading,
       activeAssignments: published.length,
       deadlinesToday: published.filter(({ dueDate }) => dueDate && startOfDay(new Date(dueDate)) === todayStart)
         .length,
-      runs: overview?.runCounts.total ?? null,
-      running: overview ? overview.runCounts.running + overview.runCounts.queued : 0,
-      failed: overview?.runCounts.error ?? 0,
+      runs: overview.runCounts.total,
+      running: overview.runCounts.running + overview.runCounts.queued,
+      failed: overview.runCounts.error,
     },
   };
 }
@@ -128,6 +135,7 @@ export default function TeacherDashboardPage() {
   const today = useToday();
   const [data, setData] = useState<TeacherDashboardData>(EMPTY_DATA);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -135,9 +143,13 @@ export default function TeacherDashboardPage() {
     let cancelled = false;
     loadTeacherDashboardData()
       .then((loaded) => {
-        if (!cancelled) setData(loaded);
+        if (cancelled) return;
+        setData(loaded);
+        setLoadError(null);
       })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -146,11 +158,19 @@ export default function TeacherDashboardPage() {
     };
   }, [reloadKey]);
 
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
+
   return (
     <TeacherDashboardView
       userName={userName}
       today={today}
       loading={loading}
+      loadError={loadError}
+      onRetry={handleRetry}
       {...data}
       onAddCourse={() => setIsCreateModalOpen(true)}
       createCourseModal={

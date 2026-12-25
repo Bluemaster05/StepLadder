@@ -72,6 +72,7 @@
 .error {
   margin: 0;
   font-size: 13px;
+  white-space: pre-line;
   color: var(--color-grading-error);
 }
 

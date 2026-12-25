@@ -1,6 +1,7 @@
 'use client';
 
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
+import { GradeOverrideControl, OverriddenTag, type SaveGradeOverride } from '@/app/components/grade-override';
 import { OverviewStepRow, toStatusDisplay } from './OverviewStepRow';
 import { studentProgressStatus } from './types';
 import type {
@@ -17,6 +18,9 @@ export interface StudentGradeRowProps {
   onToggle: () => void;
   expandedStepIds: Set<string>;
   onToggleStep: (stepId: number) => void;
+  /** Left out for people who can't override grades */
+  onOverrideStepGrade?: (stepId: number, grade: number | null) => Promise<string | null>;
+  onOverrideAssignmentGrade?: SaveGradeOverride;
   rolePrefix: GradeOverviewRolePrefix;
   courseId: number;
   assignmentId: number;
@@ -37,6 +41,8 @@ export function StudentGradeRow({
   onToggle,
   expandedStepIds,
   onToggleStep,
+  onOverrideStepGrade,
+  onOverrideAssignmentGrade,
   rolePrefix,
   courseId,
   assignmentId,
@@ -73,6 +79,7 @@ export function StudentGradeRow({
             </span>
           </span>
           <StepStatusPill status={toStatusDisplay(studentProgressStatus(student))} />
+          {student.gradeOverride && <OverriddenTag />}
           <span className={styles.points}>
             {student.pointsEarned}/{student.totalPoints}
           </span>
@@ -95,8 +102,20 @@ export function StudentGradeRow({
 
       {isExpanded && (
         <div className={`${styles.expanded} ${legacyStyles.redesignedSteps}`}>
+          <GradeOverrideControl
+            label="Assignment grade"
+            points={student.totalPoints}
+            grade={student.pointsEarned}
+            isOverridden={student.gradeOverride !== null}
+            originalGrade={student.gradeOverride?.originalGrade ?? null}
+            onSave={onOverrideAssignmentGrade}
+          />
           {student.isLoadingSteps ? (
             <p className={styles.expandedNote}>Loading steps...</p>
+          ) : student.stepsFailed ? (
+            <p className={styles.expandedNote} role="alert">
+              Could not load steps. Close and reopen this student to try again.
+            </p>
           ) : !student.steps || student.steps.length === 0 ? (
             <p className={styles.expandedNote}>No steps found for this assignment.</p>
           ) : (
@@ -107,6 +126,7 @@ export function StudentGradeRow({
                 student={student}
                 isExpanded={expandedStepIds.has(`${student.id}_${step.id}`)}
                 onToggle={() => onToggleStep(step.id)}
+                onOverrideGrade={onOverrideStepGrade && ((grade) => onOverrideStepGrade(step.id, grade))}
                 rolePrefix={rolePrefix}
                 courseId={courseId}
                 assignmentId={assignmentId}

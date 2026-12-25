@@ -12,6 +12,7 @@ export default function TeacherPlaygroundPage() {
       labs={page.labs}
       loading={page.loading}
       error={page.error}
+      onRetry={page.onRetry}
       labHref={page.labHref}
       agentsHref={agentAccessHref()}
       configOptions={page.configOptions}

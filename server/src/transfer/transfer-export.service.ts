@@ -375,6 +375,7 @@ export class TransferExportService {
       maxAttempts: step.max_attempts ?? null,
       minScore: step.min_score ?? null,
       completionCriterion: step.completionCriterion,
+      gradePolicy: step.gradePolicy,
       unlockedAttempts: step.unlockedAttempts ?? null,
       maxUploadMb: step.maxUploadMb,
       submissionType: step.submissionType.type,

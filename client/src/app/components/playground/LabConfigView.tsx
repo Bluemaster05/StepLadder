@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import Link from 'next/link';
 import { GraderConfigFields } from '@/app/components/grader-configs/GraderConfigFields';
 import { ContractPreview } from '@/app/components/grader-configs/GraderConfigParts';
 import type {
@@ -25,13 +24,11 @@ export interface LabConfigViewProps {
   onTabChange: (tab: GraderConfigTab) => void;
   isDirty: boolean;
   saving: boolean;
-  saveErrors: string[];
   onSave: () => void;
   onDiscard: () => void;
 
   onUploadGrader: (file: File) => void;
   uploadingGrader: boolean;
-  graderError: string | null;
   graderUrl: string | null;
 
   /** Save the settings as a new config. */
@@ -39,8 +36,6 @@ export interface LabConfigViewProps {
   /** Save the settings onto the config the lab started from. */
   onUpdateSourceConfig: () => void;
   savingConfig: boolean;
-  configMessage: string | null;
-  savedConfigHref: string | null;
 
   /** Open "Save config and grader to a step". */
   onSaveToStep: () => void;
@@ -62,16 +57,6 @@ export function LabConfigView(props: LabConfigViewProps) {
 
   return (
     <div className={styles.configTab}>
-      {props.saveErrors.length > 0 && (
-        <div className={`${configStyles.callout} ${configStyles.calloutWarning}`} role="alert">
-          <span className={configStyles.calloutTitle}>The settings weren&apos;t saved:</span>
-          <ul className={configStyles.errorList}>
-            {props.saveErrors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
-        </div>
-      )}
       <div className={styles.labLayout}>
         <div className={styles.labMain}>
           <section className={`${configStyles.panel} ${configStyles.formPanel}`} aria-label="Settings">
@@ -91,6 +76,7 @@ export function LabConfigView(props: LabConfigViewProps) {
                   className={configStyles.input}
                   type="number"
                   min={0}
+                  max={10000}
                   value={draft.totalPoints}
                   onChange={(e) => props.onPointsChange(e.target.value)}
                 />
@@ -113,6 +99,7 @@ export function LabConfigView(props: LabConfigViewProps) {
                     <textarea
                       className={`${configStyles.textarea} ${configStyles.mono}`}
                       value={draft.buildCommand}
+                      maxLength={4000}
                       onChange={(e) => props.onBuildCommandChange(e.target.value)}
                       placeholder="e.g. npm ci && npm run build"
                       spellCheck={false}
@@ -192,11 +179,6 @@ export function LabConfigView(props: LabConfigViewProps) {
                 {props.uploadingGrader ? 'Uploading...' : lab.hasGrader ? 'Replace zip' : 'Upload zip'}
               </button>
             </div>
-            {props.graderError && (
-              <p className={`${configStyles.hint} ${styles.resultError}`} role="alert">
-                {props.graderError}
-              </p>
-            )}
           </section>
 
           <section className={configStyles.panel} aria-labelledby="save-config-title">
@@ -258,19 +240,6 @@ export function LabConfigView(props: LabConfigViewProps) {
                   Update {lab.sourceConfigName}
                 </button>
               </div>
-            )}
-            {props.configMessage && (
-              <p className={configStyles.hint} role="status">
-                {props.configMessage}
-                {props.savedConfigHref && (
-                  <>
-                    {' '}
-                    <Link href={props.savedConfigHref} className={styles.resultLink}>
-                      Open it
-                    </Link>
-                  </>
-                )}
-              </p>
             )}
           </section>
         </aside>

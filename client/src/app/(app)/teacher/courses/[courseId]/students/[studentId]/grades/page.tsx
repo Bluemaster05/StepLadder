@@ -15,11 +15,14 @@ export default function TeacherStudentGradesPage() {
     studentEmail,
     assignments,
     loading,
-    loadFailed,
+    loadError,
+    onRetry,
     expandedAssignmentIds,
     expandedStepIds,
     onToggleAssignment,
     onToggleStep,
+    onOverrideStepGrade,
+    onOverrideAssignmentGrade,
   } = useStudentGrades(courseId, studentId);
 
   return (
@@ -33,11 +36,14 @@ export default function TeacherStudentGradesPage() {
       studentEmail={studentEmail}
       assignments={assignments}
       loading={loading}
-      loadFailed={loadFailed}
+      loadError={loadError}
+      onRetry={onRetry}
       expandedAssignmentIds={expandedAssignmentIds}
       expandedStepIds={expandedStepIds}
       onToggleAssignment={onToggleAssignment}
       onToggleStep={onToggleStep}
+      onOverrideStepGrade={onOverrideStepGrade}
+      onOverrideAssignmentGrade={onOverrideAssignmentGrade}
     />
   );
 }

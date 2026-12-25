@@ -1,5 +1,6 @@
 'use client';
 
+import type { GradeOverride } from '@/app/components/grade-override';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions } from './AssignmentInstructions';
@@ -15,12 +16,16 @@ import {
   isStepLocked,
   nextStepToDo,
   stepTypeLabel,
+  unlockRule,
   type BaseAssignmentViewProps,
   type StepDisplayItem,
 } from './types';
 import styles from './AssignmentPage.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
+  /** Set when the teacher replaced the assignment's grade. */
+  gradeOverride: GradeOverride | null;
   onCompleteStep?: (step: StepDisplayItem) => void;
   completingStepId?: number | null;
 }
@@ -35,12 +40,15 @@ export function StudentAssignmentView({
   assignment,
   steps,
   loading,
+  loadError,
+  onRetry,
   expandedStepIds,
   onToggleStep,
   submission,
   today,
   attachments,
   stepAttachments,
+  gradeOverride,
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
@@ -75,9 +83,12 @@ export function StudentAssignmentView({
           }
         />
 
+
         <div className={styles.stepsList}>
           {loading ? (
             <StepsLoadingState />
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
           ) : steps.length === 0 ? (
             <StepsEmptyState />
           ) : (
@@ -93,6 +104,7 @@ export function StudentAssignmentView({
                   allowExpandWhenLocked={false}
                   onToggle={() => onToggleStep(step)}
                   meta={stepMeta(step)}
+                  lockReason={locked && idx > 0 ? unlockRule(steps[idx - 1]) : undefined}
                   isDone={step.isComplete}
                   status={<StepStatusPill status={getStudentStepStatus(step, locked, submission)} />}
                 >
@@ -132,6 +144,7 @@ export function StudentAssignmentView({
           assignment={assignment}
           today={today}
           pointsEarned={earned}
+          gradeOverride={gradeOverride}
           totalPoints={total}
           courseText={[label, title].filter(Boolean).join(' · ')}
         />

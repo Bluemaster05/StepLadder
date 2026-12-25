@@ -30,6 +30,7 @@ function TeacherAssignmentPageContent() {
     steps,
     setSteps,
     loading,
+    loadError,
     expandedStepIds,
     toggleStep,
     expandStep,
@@ -81,6 +82,8 @@ function TeacherAssignmentPageContent() {
       assignment={assignment}
       steps={steps}
       loading={loading}
+      loadError={loadError}
+      onRetry={() => void reload()}
       expandedStepIds={expandedStepIds}
       onToggleStep={(step) => toggleStep(step, true)}
       submission={submission}

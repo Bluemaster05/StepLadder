@@ -3,6 +3,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import { ContentEditor } from '@/app/components/content-editor';
+import { GraderConfigFacts } from '@/app/components/grader-configs/GraderConfigFacts';
 import { GraderConfigSelect } from '@/app/components/grader-configs/GraderConfigSelect';
 import { NumberSpinner } from '@/app/components/number-spinner';
 import { ImageBuildStatusPill } from '@/app/components/grading-runs/ImageBuildStatusPill';
@@ -16,6 +17,7 @@ import {
   type StepEditorTab,
 } from './types';
 import { ScrollableTabList } from '@/app/components/scrollable-tabs';
+import { InfoTip, TruncatedText } from '@/app/components/tooltip';
 import styles from './StepEditorModal.module.css';
 
 export interface StepEditorModalProps {
@@ -104,6 +106,8 @@ export function StepEditorModal({
     setLimitAttempts,
     maxAttempts,
     setMaxAttempts,
+    gradePolicy,
+    setGradePolicy,
     instructions,
     setInstructions,
     gradingNotes,
@@ -140,8 +144,10 @@ export function StepEditorModal({
 
   const isNew = stepId === null;
   const defaultConfigId = graderConfigOptions.find((option) => option.isSystemDefault)?.id ?? null;
+  const chosenConfig = graderConfigOptions.find((option) => option.id === (graderConfigId ?? defaultConfigId));
   const isReady = missing.length === 0;
   const missingByTab = (tab: StepEditorTab) => missing.filter((m) => m.tab === tab).length;
+  const allowsManyAttempts = !isUngraded && !(limitAttempts && maxAttempts === 1);
   const publishLabel = isNew ? 'Create step' : isDraft ? 'Publish step' : 'Save step';
   const passPercent =
     !isUngraded && points > 0 && minScore != null && minScore > 0 ? Math.min(100, (minScore / points) * 100) : 0;
@@ -366,18 +372,25 @@ export function StepEditorModal({
                             </svg>
                             <span>{autogradeFile || savedGradingFileName ? 'Replace file' : 'Choose file'}</span>
                           </button>
-                          <span className={styles.fileNameDisplay}>
+                          <TruncatedText className={styles.fileNameDisplay}>
                             {autogradeFile
                               ? `${autogradeFile.name} (uploads when you save)`
                               : (savedGradingFileName ?? 'No file chosen')}
-                          </span>
+                          </TruncatedText>
                         </div>
                       </div>
 
                       <div className={styles.fieldGroup}>
-                        <label className={styles.label} htmlFor="step-grader-config">
-                          Grader config
-                        </label>
+                        <span className={styles.labelRow}>
+                          <label className={styles.label} htmlFor="step-grader-config">
+                            Grader config
+                          </label>
+                          {chosenConfig && (
+                            <InfoTip label={chosenConfig.label}>
+                              <GraderConfigFacts config={chosenConfig} />
+                            </InfoTip>
+                          )}
+                        </span>
                         <GraderConfigSelect
                           id="step-grader-config"
                           value={graderConfigId}
@@ -412,6 +425,7 @@ export function StepEditorModal({
                           id="step-build-command"
                           className={styles.textarea}
                           rows={2}
+                          maxLength={4000}
                           value={buildCommand}
                           onChange={(e) => setBuildCommand(e.target.value)}
                           placeholder="e.g. npm ci"
@@ -443,6 +457,7 @@ export function StepEditorModal({
                           <NumberSpinner
                             id="step-points-input"
                             min={0}
+                            max={100000}
                             value={points}
                             onChange={(val) => setPoints(val ?? 0)}
                             aria-label="Step points"
@@ -459,6 +474,7 @@ export function StepEditorModal({
                           <NumberSpinner
                             id="step-min-score-input"
                             min={0}
+                            max={100000}
                             placeholder="0"
                             allowNull
                             disabled={isUngraded}
@@ -515,6 +531,7 @@ export function StepEditorModal({
                             className={`${styles.input} ${styles.inputShort}`}
                             type="number"
                             min="1"
+                            max="100000"
                             aria-label="Maximum attempts"
                             value={maxAttempts}
                             onChange={(e) => setMaxAttempts(Number(e.target.value))}
@@ -540,6 +557,23 @@ export function StepEditorModal({
                       </ul>
                       <span className={styles.hint}>Applies when the assignment&apos;s steps are sequential.</span>
                     </div>
+
+                    {allowsManyAttempts && (
+                      <div className={styles.fieldGroup}>
+                        <label className={styles.label} htmlFor="step-grade-policy">
+                          Grade to keep
+                        </label>
+                        <select
+                          id="step-grade-policy"
+                          className={styles.select}
+                          value={gradePolicy}
+                          onChange={(e) => setGradePolicy(e.target.value === 'LATEST' ? 'LATEST' : 'HIGHEST')}
+                        >
+                          <option value="HIGHEST">Highest graded attempt</option>
+                          <option value="LATEST">Latest graded attempt</option>
+                        </select>
+                      </div>
+                    )}
                   </div>
                 </section>
               </>
@@ -651,7 +685,6 @@ export function StepEditorModal({
                       className={styles.deleteButton}
                       onClick={onDelete}
                       disabled={isSaving}
-                      title="Delete this step"
                     >
                       Delete
                     </button>

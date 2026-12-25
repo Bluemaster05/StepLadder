@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { rosterInitials } from '@/app/components/students/types';
+import { InfoTip, TIPS } from '@/app/components/tooltip';
 import { AssignmentGradeRow } from './AssignmentGradeRow';
 import {
   summarizeGrades,
@@ -11,7 +12,9 @@ import {
   type StudentOverviewItem,
 } from './types';
 import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
+import panelStyles from '@/app/components/dashboard/DashboardPanels.module.css';
 import styles from './StudentGradesView.module.css';
+import { LoadError } from '@/app/components/load-error';
 
 /** One student's grades in one course: every assignment, opening to its steps and attempts. */
 export function StudentGradesView({
@@ -24,11 +27,14 @@ export function StudentGradesView({
   studentEmail,
   assignments,
   loading,
-  loadFailed,
+  loadError,
+  onRetry,
   expandedAssignmentIds,
   expandedStepIds,
   onToggleAssignment,
   onToggleStep,
+  onOverrideStepGrade,
+  onOverrideAssignmentGrade,
 }: StudentGradesViewProps) {
   const studentItem: StudentOverviewItem = useMemo(
     () => ({
@@ -41,6 +47,7 @@ export function StudentGradesView({
       isComplete: false,
       isStarted: false,
       pointsEarned: 0,
+      gradeOverride: null,
       totalPoints: 0,
     }),
     [studentId, studentName, studentEmail]
@@ -67,7 +74,10 @@ export function StudentGradesView({
         />
 
         <div className={`${assignmentStyles.sectionHead} ${styles.sectionHead}`}>
-          <h2 className={assignmentStyles.sectionTitle}>Assignments</h2>
+          <span className={panelStyles.statLabel}>
+            <h2 className={assignmentStyles.sectionTitle}>Assignments</h2>
+            <InfoTip label="Scores">{TIPS.keptGrade}</InfoTip>
+          </span>
           {!loading && assignments.length > 0 && (
             <span className={assignmentStyles.sectionCount}>
               {summary.completed} of {assignments.length} complete
@@ -78,10 +88,8 @@ export function StudentGradesView({
         <div className={assignmentStyles.stepsList}>
           {loading ? (
             <div className={assignmentStyles.notice}>Loading grades…</div>
-          ) : loadFailed ? (
-            <div className={assignmentStyles.notice} role="alert">
-              Could not find grades for this student in this course.
-            </div>
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={onRetry} />
           ) : assignments.length === 0 ? (
             <div className={assignmentStyles.notice}>This course has no assignments yet.</div>
           ) : (
@@ -94,6 +102,12 @@ export function StudentGradesView({
                 onToggle={() => onToggleAssignment(assignment.id)}
                 expandedStepIds={expandedStepIds}
                 onToggleStep={(stepId) => onToggleStep(assignment.id, stepId)}
+                onOverrideStepGrade={
+                  onOverrideStepGrade && ((stepId, grade) => onOverrideStepGrade(assignment.id, stepId, grade))
+                }
+                onOverrideAssignmentGrade={
+                  onOverrideAssignmentGrade && ((grade) => onOverrideAssignmentGrade(assignment.id, grade))
+                }
                 rolePrefix={rolePrefix}
                 courseId={courseId}
               />
@@ -144,6 +158,7 @@ export function StudentGradesView({
             <p className={assignmentStyles.legendRow}>
               <span className={`${assignmentStyles.legendDot} ${assignmentStyles.dotActive}`} aria-hidden="true" />
               In progress
+              <InfoTip label="In progress">{TIPS.inProgress}</InfoTip>
               <span className={assignmentStyles.legendValue}>{summary.inProgress}</span>
             </p>
             <p className={assignmentStyles.legendRow}>

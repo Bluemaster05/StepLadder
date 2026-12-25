@@ -170,7 +170,7 @@ export class NotificationsService {
           assignmentTitle: assignment.title,
           stepTitle: step.title || `Step ${step.order}`,
           courseTitle: course.title,
-          grade: submission.grade ?? null,
+          grade: submission.solution.gradeOverride ?? submission.grade ?? null,
           points: step.points ?? null,
           hasFeedback: stripTags(submission.feedback_html ?? '') !== '',
           link: appLink(

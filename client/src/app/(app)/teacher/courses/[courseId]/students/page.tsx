@@ -19,6 +19,10 @@ import {
   type PendingInviteItem,
   type StudentMemberItem,
 } from "@/app/components/students";
+import { loadErrorMessage, required } from "@/lib/api/required";
+import { actionErrors } from "@/lib/notifications";
+
+const actionError = actionErrors("roster");
 
 interface TeacherStudentsData {
   students: StudentMemberItem[];
@@ -32,8 +36,8 @@ async function loadTeacherStudentsData(courseId: number): Promise<TeacherStudent
     getCourseInvites(courseId),
   ]);
   return {
-    students: membersRes.success && membersRes.data ? membersRes.data.map(toStudentMemberItem) : [],
-    invites: invitesRes.success && invitesRes.data ? invitesRes.data.map(toPendingInviteItem) : [],
+    students: required(membersRes).map(toStudentMemberItem),
+    invites: required(invitesRes).map(toPendingInviteItem),
   };
 }
 
@@ -45,8 +49,8 @@ export default function TeacherCourseStudentsPage() {
   const [sequenceSubtitle, setSequenceSubtitle] = useState<string>("");
   const [students, setStudents] = useState<StudentMemberItem[]>([]);
   const [invites, setInvites] = useState<PendingInviteItem[]>([]);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -76,11 +80,10 @@ export default function TeacherCourseStudentsPage() {
         if (cancelled) return;
         setStudents(loaded.students);
         setInvites(loaded.invites);
+        setLoadError(null);
       })
-      .catch(() => {
-        if (cancelled) return;
-        setStudents([]);
-        setInvites([]);
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -90,11 +93,18 @@ export default function TeacherCourseStudentsPage() {
     };
   }, [courseId, reloadKey]);
 
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    reloadStudents();
+  };
+
   // Handle role edit (Student <-> TA)
   async function handleToggleTaRole(student: StudentMemberItem) {
     const nextRole: "STUDENT" | "TEACHING_ASSISTANT" =
       student.role === "ta" ? "STUDENT" : "TEACHING_ASSISTANT";
 
+    actionError.clear();
     // Optimistic update
     setStudents((prev) =>
       prev.map((s) =>
@@ -111,33 +121,29 @@ export default function TeacherCourseStudentsPage() {
         setStudents((prev) =>
           prev.map((s) => (s.id === student.id ? student : s))
         );
+        actionError.show(`Could not change ${student.name}'s role.`, { details: [res.error.message] });
       }
     } catch {
       // Rollback on failure
       setStudents((prev) =>
         prev.map((s) => (s.id === student.id ? student : s))
       );
+      actionError.show(`Could not change ${student.name}'s role.`);
     }
   }
 
   async function handleCancelInvite(invite: PendingInviteItem) {
+    actionError.clear();
     // Optimistic update; on failure say why and reload to bring the row back
-    setErrorMessage(null);
     setInvites((prev) => prev.filter((i) => i.id !== invite.id));
     try {
       const res = await cancelCourseInvite(invite.id);
       if (!res.success) {
-        setErrorMessage(
-          `Could not cancel the invite for ${invite.email}: ${
-            res.error?.message || "Failed to cancel invite"
-          }`
-        );
+        actionError.show(`Could not cancel the invite for ${invite.email}.`, { details: [res.error.message] });
         reloadStudents();
       }
     } catch {
-      setErrorMessage(
-        `Could not cancel the invite for ${invite.email}. Please try again.`
-      );
+      actionError.show(`Could not cancel the invite for ${invite.email}. Please try again.`);
       reloadStudents();
     }
   }
@@ -172,6 +178,8 @@ export default function TeacherCourseStudentsPage() {
       sequenceSubtitle={sequenceSubtitle}
       students={students}
       loading={loading}
+      loadError={loadError}
+      onRetry={handleRetry}
       onOpenAddStudents={() => setIsAddModalOpen(true)}
       onToggleTaRole={handleToggleTaRole}
       onRemoveStudent={handleRemoveStudent}
@@ -179,7 +187,6 @@ export default function TeacherCourseStudentsPage() {
       removeError={removeError}
       invites={invites}
       onCancelInvite={handleCancelInvite}
-      errorMessage={errorMessage}
       addStudentsModal={
         <AddStudentsModalContainer
           isOpen={isAddModalOpen}

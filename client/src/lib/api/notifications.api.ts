@@ -10,7 +10,7 @@ export type NotificationType = components['schemas']['NotificationType'];
 /** The signed-in user's notification emails, and which are on. */
 export async function getNotificationSettings(): Promise<ApiResponse<NotificationSettingsDto>> {
   const { data, error } = await client.GET('/api/notifications/preferences');
-  if (error || !data) return apiFailure(error, 'Could not load your notification settings');
+  if (error || !data) return apiFailure(error, 'Could not load notification settings');
   return { success: true, data, error: null };
 }
 
@@ -21,6 +21,6 @@ export async function updateNotificationPreferences(
   const { data, error } = await client.PATCH('/api/notifications/preferences', {
     body: { preferences },
   });
-  if (error || !data) return apiFailure(error, 'Could not save your notification settings');
+  if (error || !data) return apiFailure(error, 'Could not save notification settings');
   return { success: true, data, error: null };
 }

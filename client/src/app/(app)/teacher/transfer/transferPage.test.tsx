@@ -8,6 +8,7 @@ import {
   importTransferFile,
 } from '@/lib/api/transfer.api';
 import { deferred, failed, ok } from '@/test/api';
+import { renderWithSnackbars } from '@/test/snackbars';
 import TeacherTransferPage from './page';
 
 vi.mock('@/lib/api/transfer.api');
@@ -70,7 +71,7 @@ describe('TeacherTransferPage', () => {
 
   it('downloads nothing when the export is refused', async () => {
     vi.mocked(getExportSummary).mockResolvedValue(failed('Something you chose no longer exists.'));
-    render(<TeacherTransferPage />);
+    renderWithSnackbars(<TeacherTransferPage />);
     await userEvent.click(await screen.findByRole('button', { name: 'Select all courses' }));
     await userEvent.click(screen.getByRole('button', { name: 'Export' }));
     expect(await screen.findByText('Something you chose no longer exists.')).toBeTruthy();
@@ -108,7 +109,7 @@ describe('TeacherTransferPage', () => {
 
   it('lists every reason an import was refused', async () => {
     vi.mocked(importTransferFile).mockResolvedValue(failed('First problem\nSecond problem'));
-    render(<TeacherTransferPage />);
+    renderWithSnackbars(<TeacherTransferPage />);
     await screen.findByText('Algorithms');
     await userEvent.upload(picker(), file());
     expect(await screen.findByText('First problem')).toBeTruthy();
@@ -117,7 +118,7 @@ describe('TeacherTransferPage', () => {
   });
 
   it('refuses a file over the limit without uploading it', async () => {
-    render(<TeacherTransferPage />);
+    renderWithSnackbars(<TeacherTransferPage />);
     await screen.findByText('Algorithms');
     await userEvent.upload(picker(), file(1024 * 1024 + 1));
     expect(await screen.findByText(/exceeds this server's 1 MB import limit/)).toBeTruthy();

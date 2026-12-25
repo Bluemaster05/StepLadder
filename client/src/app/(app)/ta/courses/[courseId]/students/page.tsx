@@ -9,10 +9,10 @@ import {
   toStudentMemberItem,
   type StudentMemberItem,
 } from '@/app/components/students';
+import { loadErrorMessage, required } from '@/lib/api/required';
 
 async function loadTaStudentsData(courseId: number): Promise<StudentMemberItem[]> {
-  const res = await getCourseMembers(courseId);
-  return res.success && res.data ? res.data.map(toStudentMemberItem) : [];
+  return required(await getCourseMembers(courseId)).map(toStudentMemberItem);
 }
 
 export default function TaCourseStudentsPage() {
@@ -23,6 +23,9 @@ export default function TaCourseStudentsPage() {
   const [sequenceSubtitle, setSequenceSubtitle] = useState<string>('');
   const [students, setStudents] = useState<StudentMemberItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Changing it loads the page again
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,8 +40,8 @@ export default function TaCourseStudentsPage() {
       .then((loaded) => {
         if (!cancelled) setStudents(loaded);
       })
-      .catch(() => {
-        if (!cancelled) setStudents([]);
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(loadErrorMessage(err));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -46,7 +49,13 @@ export default function TaCourseStudentsPage() {
     return () => {
       cancelled = true;
     };
-  }, [courseId]);
+  }, [courseId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   return (
     <TeacherStudentsView
@@ -56,6 +65,8 @@ export default function TaCourseStudentsPage() {
       sequenceSubtitle={sequenceSubtitle}
       students={students}
       loading={loading}
+      loadError={loadError}
+      onRetry={handleRetry}
     />
   );
 }

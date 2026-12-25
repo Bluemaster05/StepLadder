@@ -39,6 +39,7 @@ export function TextField({
   mono = true,
   wide = false,
   placeholder,
+  maxLength,
 }: {
   label: string;
   hint?: string;
@@ -47,6 +48,7 @@ export function TextField({
   mono?: boolean;
   wide?: boolean;
   placeholder?: string;
+  maxLength?: number;
 }) {
   return (
     <label className={`${styles.field} ${wide ? styles.fieldWide : ''}`}>
@@ -55,6 +57,7 @@ export function TextField({
         className={`${styles.input} ${mono ? styles.mono : ''}`}
         value={value}
         placeholder={placeholder}
+        maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)}
         spellCheck={false}
       />
@@ -133,12 +136,13 @@ export function GraderConfigFields({
     >
       {activeTab === 'basics' && (
         <div className={styles.fieldGrid}>
-          <TextField label="Name" value={draft.name} onChange={set('name')} mono={false} wide />
+          <TextField label="Name" value={draft.name} onChange={set('name')} mono={false} wide maxLength={80} />
           <label className={`${styles.field} ${styles.fieldWide}`}>
             <span className={styles.label}>Description (optional)</span>
             <textarea
               className={styles.textarea}
               value={draft.description}
+              maxLength={500}
               onChange={(e) => onChange({ description: e.target.value })}
             />
           </label>
@@ -147,6 +151,7 @@ export function GraderConfigFields({
             <textarea
               className={`${styles.textarea} ${styles.notesTextarea}`}
               value={draft.notes}
+              maxLength={10000}
               onChange={(e) => onChange({ notes: e.target.value })}
               placeholder={'e.g. Step build command: npm ci && npm run build\nUpload grader.zip with tests/ at the top level'}
             />
@@ -224,6 +229,7 @@ export function GraderConfigFields({
               <textarea
                 className={`${styles.textarea} ${styles.mono}`}
                 value={draft.setupCommand}
+                maxLength={4000}
                 onChange={(e) => onChange({ setupCommand: e.target.value })}
                 placeholder="e.g. apt-get update && apt-get install -y python3-pip"
                 spellCheck={false}
@@ -265,6 +271,7 @@ export function GraderConfigFields({
                   <textarea
                     className={`${styles.textarea} ${styles.mono}`}
                     value={draft.dockerImages}
+                    maxLength={2000}
                     onChange={(e) => onChange({ dockerImages: e.target.value })}
                     placeholder="e.g. postgres:17"
                     spellCheck={false}
@@ -295,20 +302,20 @@ export function GraderConfigFields({
             grader reads and writes can&apos;t be inside the student folder.
           </p>
           <div className={styles.fieldGrid}>
-            <TextField label="Grader folder" hint="Where your grader zip is unpacked." value={draft.graderDir} onChange={set('graderDir')} />
-            <TextField label="Student folder" hint="Where the student's work is placed." value={draft.studentDir} onChange={set('studentDir')} />
-            <TextField label="Input file" hint="JSON the app writes for your grader." value={draft.inputFilePath} onChange={set('inputFilePath')} />
-            <TextField label="Output file" hint='JSON your grader writes: {"score", "feedbackHtml"}.' value={draft.outputFilePath} onChange={set('outputFilePath')} />
-            <TextField label="Report file (optional)" hint="Optional report file saved with each run." value={draft.reportFilePath} onChange={set('reportFilePath')} placeholder="e.g. out/report.txt" />
-            <TextField label="Text answer file" hint="File name for a text step's answer, in the student folder." value={draft.textAnswerFileName} onChange={set('textAnswerFileName')} />
+            <TextField label="Grader folder" hint="Where your grader zip is unpacked." value={draft.graderDir} onChange={set('graderDir')} maxLength={200} />
+            <TextField label="Student folder" hint="Where the student's work is placed." value={draft.studentDir} onChange={set('studentDir')} maxLength={200} />
+            <TextField label="Input file" hint="JSON the app writes for your grader." value={draft.inputFilePath} onChange={set('inputFilePath')} maxLength={200} />
+            <TextField label="Output file" hint='JSON your grader writes: {"score", "feedbackHtml"}.' value={draft.outputFilePath} onChange={set('outputFilePath')} maxLength={200} />
+            <TextField label="Report file (optional)" hint="Optional report file saved with each run." value={draft.reportFilePath} onChange={set('reportFilePath')} placeholder="e.g. out/report.txt" maxLength={200} />
+            <TextField label="Text answer file" hint="File name for a text step's answer, in the student folder." value={draft.textAnswerFileName} onChange={set('textAnswerFileName')} maxLength={100} />
           </div>
         </>
       )}
 
       {activeTab === 'run' && (
         <div className={styles.fieldGrid}>
-          <TextField label="Command" hint="Run with bash -c." value={draft.command} onChange={set('command')} wide />
-          <TextField label="Working directory" hint='"." means /workspace.' value={draft.workingDir} onChange={set('workingDir')} />
+          <TextField label="Command" hint="Run with bash -c." value={draft.command} onChange={set('command')} wide maxLength={500} />
+          <TextField label="Working directory" hint='"." means /workspace.' value={draft.workingDir} onChange={set('workingDir')} maxLength={200} />
           <label className={`${styles.checkboxOption} ${styles.fieldWide}`}>
             <input
               type="checkbox"

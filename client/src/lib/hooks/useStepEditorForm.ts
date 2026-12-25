@@ -9,6 +9,7 @@ import {
   type StepContentType,
   type StepResponseDto,
 } from '@/lib/api/steps.api';
+import type { StepGradePolicy } from '@/lib/gradePolicy';
 import { getSubmissionTypes, type SubmissionTypeResponseDto } from '@/lib/api/submission-type.api';
 import { getGradingTypes, type GradingTypeResponseDto } from '@/lib/api/grading-type.api';
 import { getGraderLimits, listGraderConfigs } from '@/lib/api/grader-configs.api';
@@ -91,6 +92,7 @@ export function useStepEditorForm({
   const [minScore, setMinScore] = useState<number | null>(step?.min_score ?? 0);
   const [limitAttempts, setLimitAttempts] = useState(step?.max_attempts != null);
   const [maxAttempts, setMaxAttempts] = useState(step?.max_attempts ?? 3);
+  const [gradePolicy, setGradePolicy] = useState<StepGradePolicy>(step?.gradePolicy ?? 'HIGHEST');
 
   const [instructions, setInstructions] = useState<ContentDraft>(() => instructionsOf(step));
   const [gradingNotes, setGradingNotes] = useState<ContentDraft>(() =>
@@ -115,6 +117,7 @@ export function useStepEditorForm({
   // The choices to pick from, and a new step's defaults
   const loadStepId = step?.id ?? null;
   const loadIsAutograde = step?.gradingType?.type === 'AUTOGRADE';
+  const [isBuildCommandKnown, setIsBuildCommandKnown] = useState(loadStepId === null || !loadIsAutograde);
   useEffect(() => {
     let cancelled = false;
     Promise.all([
@@ -130,11 +133,18 @@ export function useStepEditorForm({
     ])
       .then(([subRes, gradRes, configsRes, limitsRes, buildRes]) => {
         if (cancelled) return;
+        const firstFailure = [subRes, gradRes, configsRes].find((r) => !r.success);
+        if (firstFailure && !firstFailure.success) {
+          setErrorMessage(
+            firstFailure.error?.message ?? 'Could not load the step options. Close and try again.'
+          );
+        }
         if (configsRes.success) setGraderConfigOptions(toConfigOptions(configsRes.data));
         setPlatformMaxUploadMb(limitsRes?.success ? limitsRes.data.maxUploadMb : null);
         if (buildRes?.success) {
           setGraderBuild(buildRes.data);
           setBuildCommand(buildRes.data.buildCommand ?? '');
+          setIsBuildCommandKnown(true);
         }
 
         if (subRes.success) {
@@ -216,6 +226,7 @@ export function useStepEditorForm({
         points: Number.isFinite(points) ? points : 0,
         min_score: isUngraded || minScore === null || Number.isNaN(minScore) ? null : minScore,
         max_attempts: limitAttempts ? maxAttempts : null,
+        grade_policy: gradePolicy,
         max_upload_mb: isFileUpload ? maxUploadMb : undefined,
         submission_type_id: submissionTypeId ?? undefined,
         grading_type_id: gradingTypeId ?? undefined,
@@ -246,7 +257,12 @@ export function useStepEditorForm({
             : await updateStep(
                 stepId,
                 // An empty build command clears a saved one
-                { ...fields, build_command: isAutograde ? buildCommand.trim() : undefined },
+                // When it couldn't be loaded, an empty box doesn't mean there's none
+                {
+                  ...fields,
+                  build_command:
+                    isAutograde && (isBuildCommandKnown || buildCommand.trim()) ? buildCommand.trim() : undefined,
+                },
                 testSuite
               );
         if (!res.success) {
@@ -289,11 +305,13 @@ export function useStepEditorForm({
       assignmentId,
       autogradeFile,
       buildCommand,
+      gradePolicy,
       gradingNotes,
       gradingTypeId,
       graderConfigId,
       instructions,
       isAutograde,
+      isBuildCommandKnown,
       isFileUpload,
       isUngraded,
       limitAttempts,
@@ -371,6 +389,8 @@ export function useStepEditorForm({
     setLimitAttempts: edited(setLimitAttempts),
     maxAttempts,
     setMaxAttempts: edited(setMaxAttempts),
+    gradePolicy,
+    setGradePolicy: edited(setGradePolicy),
     instructions,
     setInstructions: edited(setInstructions),
     gradingNotes,

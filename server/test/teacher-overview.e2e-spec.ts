@@ -71,7 +71,7 @@ describe('Teacher overview (e2e)', () => {
     const adminUser = await seedUser(em, Role.PLATFORM_ADMIN);
     taUser = await seedUser(em, Role.STUDENT, 'ta');
     students = [];
-    for (const label of ['done', 'partly', 'waiting', 'none']) {
+    for (const label of ['done', 'partly', 'waiting', 'overridden']) {
       students.push(await seedUser(em, Role.STUDENT, label));
     }
 
@@ -127,22 +127,27 @@ describe('Teacher overview (e2e)', () => {
       step: (typeof steps)[number],
       grades: (number | null)[],
       isComplete = false,
+      gradeOverride: number | null = null,
     ) => {
       const solution = await seedSolution(em, user, step, {
         attempts: grades.length,
         isComplete,
+        gradeOverride,
       });
       for (const grade of grades) {
         await seedSubmission(em, solution, { grade });
       }
     };
-    const [done, partly, waiting] = students;
+    const [done, partly, waiting, overridden] = students;
     await submit(done, steps[0], [4, 10]);
     await submit(done, steps[1], [1]);
     await submit(partly, steps[0], [10]);
     await submit(partly, steps[1], [null], true);
     await submit(waiting, steps[0], [null]);
     await submit(waiting, hiddenStep, [null]);
+    // A teacher's override counts instead of the grade
+    await submit(overridden, steps[0], [4], false, 10);
+    await submit(overridden, steps[1], [1]);
     // Staff work isn't a student finishing
     await submit(taUser, steps[0], [10]);
     await submit(taUser, steps[1], [10]);
@@ -186,7 +191,7 @@ describe('Teacher overview (e2e)', () => {
       const body = await get<TeacherDashboardDto>(teacher, DASHBOARD);
       // Nothing was asked of students in Undated, so nobody has finished it
       expect(body.completion).toEqual([
-        { assignmentId: work.id, completedCount: 1 },
+        { assignmentId: work.id, completedCount: 2 },
         { assignmentId: undated.id, completedCount: 0 },
       ]);
       expect(body.completion.map((row) => row.assignmentId)).not.toContain(
@@ -196,7 +201,7 @@ describe('Teacher overview (e2e)', () => {
         teacher,
         `/api/assignments/${work.id}/students`,
       );
-      expect(breakdown.filter((row) => row.isComplete)).toHaveLength(1);
+      expect(breakdown.filter((row) => row.isComplete)).toHaveLength(2);
     });
 
     it('counts only published work as needing grading', async () => {

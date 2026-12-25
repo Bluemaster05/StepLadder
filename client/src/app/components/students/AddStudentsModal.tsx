@@ -113,6 +113,7 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
             type="text"
             className={styles.searchInput}
             placeholder="Search students by email or name..."
+            maxLength={100}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             autoFocus
