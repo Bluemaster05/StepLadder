@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import ThemeToggle from "../ThemeToggle";
+import HeaderMenu from "./HeaderMenu";
 import PrimaryArrowLink from "./PrimaryArrowLink";
 import Wordmark from "./Wordmark";
 import styles from "./header.module.css";
@@ -32,7 +33,7 @@ export default function Header({
               <ThemeToggle />
             </nav>
           ) : (
-            <nav className={styles.nav}>
+            <HeaderMenu>
               <ThemeToggle />
               {signedInNav ?? (
                 <>
@@ -42,7 +43,7 @@ export default function Header({
                   <PrimaryArrowLink href="/register">Get started</PrimaryArrowLink>
                 </>
               )}
-            </nav>
+            </HeaderMenu>
           )}
         </div>
       </div>

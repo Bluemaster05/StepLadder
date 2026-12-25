@@ -15,7 +15,7 @@
 - ✅ check the behavior of ui of a MULTI (like 20) step assignments for a grader page => add pagignation to view attempts rather than scrolling through attempts (grader, student view and the per-step grading overview all page through attempts)
 - ✅ student roster page & grader/progress overview page redesign
 - 🔄 fix student/ta/teacher dashboard for mobile (12/14: dashboards have breakpoints and the app shell gets a hamburger menu under 768px)
--- > hamburger menu for landing page for (log in, theme change, etc) (still none; the landing header just spaces out on small screens)
+--> ✅ hamburger menu for landing page for (log in, theme change, etc)
 --> ✅ next step component cut off (the Up next card wraps now)
 - if something is marked complete, i want that button to change so that you don't continously click the "mark complete" button wo any UI change (still says "Mark complete and continue" after it's complete)
 - the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho (All Students page has a course filter and Manage roster links, no invite yet)
