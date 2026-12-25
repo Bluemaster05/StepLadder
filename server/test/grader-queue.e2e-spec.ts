@@ -39,6 +39,7 @@ interface Page {
   items: Row[];
   nextCursor: string | null;
   totals: { needsGrading: number; graded: number };
+  first?: unknown;
 }
 
 // The lists that replaced loading every submission and account: the grading queue and its
@@ -284,6 +285,21 @@ describe('Paged staff lists (e2e)', () => {
     ]);
     await student.get(`/api/grader-queue/${retried.id}`).expect(404);
     await otherTeacher.get(`/api/grader-queue/${retried.id}`).expect(404);
+  });
+
+  it('opens the first row with the list when asked to', async () => {
+    const [plain, opened, nothing] = await Promise.all([
+      page(teacher),
+      page(teacher, '?openFirst=true'),
+      page(teacher, '?openFirst=true&search=nobody'),
+    ]);
+    expect(plain).not.toHaveProperty('first');
+    expect(opened.items).toEqual(plain.items);
+    const detail = await teacher
+      .get(`/api/grader-queue/${plain.items[0].solutionId}`)
+      .expect(200);
+    expect(opened.first).toEqual(detail.body);
+    expect(nothing.first).toBeNull();
   });
 
   it('GET /api/grader-queue/counts counts per step', async () => {

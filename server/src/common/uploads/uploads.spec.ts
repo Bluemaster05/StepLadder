@@ -83,6 +83,16 @@ describe('toUploadException', () => {
     expect(err).toBeInstanceOf(BadRequestException);
   });
 
+  it.each([
+    'Multipart: Boundary not found',
+    'Malformed part header',
+    'Unexpected end of form',
+  ])('turns a malformed upload into a 400: %s', (message) => {
+    expect(toUploadException(new Error(message), 500)).toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
   it('passes on errors that are not from multer', () => {
     const original = new Error('disk full');
     expect(toUploadException(original, 500)).toBe(original);

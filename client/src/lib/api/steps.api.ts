@@ -2,11 +2,13 @@ import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 // Multipart can't carry null, so these send an empty value for "none" (the server reads it as null)
 const NULLABLE_FORM_FIELDS = new Set([
   'grader_config_id',
   'max_attempts',
+  'min_score',
   'similarity_boilerplate_percent',
   'similarity_threshold_percent',
 ]);
@@ -79,7 +81,7 @@ export async function createStep(data: CreateStepDto, file?: File): Promise<ApiR
   };
 }
 
-export async function getSteps(assignmentId: number): Promise<ApiResponse<StepListResponse>> {
+export const getSteps = prefetchable(async (assignmentId: number): Promise<ApiResponse<StepListResponse>> => {
   const { data, error } = await client.GET('/api/steps', {
     params: { query: { assignmentId } },
   });
@@ -89,9 +91,9 @@ export async function getSteps(assignmentId: number): Promise<ApiResponse<StepLi
     data,
     error: null,
   };
-}
+});
 
-export async function getStepProgress(assignmentId: number): Promise<ApiResponse<StepProgressInfoDto>> {
+export const getStepProgress = prefetchable(async (assignmentId: number): Promise<ApiResponse<StepProgressInfoDto>> => {
   const { data, error } = await client.GET('/api/steps/progress/{assignmentId}', {
     params: { path: { assignmentId } },
   });
@@ -101,7 +103,7 @@ export async function getStepProgress(assignmentId: number): Promise<ApiResponse
     data,
     error: null,
   };
-}
+});
 
 export async function getStepById(id: number): Promise<ApiResponse<StepResponseDto | null>> {
   const { data, error } = await client.GET('/api/steps/{id}', {

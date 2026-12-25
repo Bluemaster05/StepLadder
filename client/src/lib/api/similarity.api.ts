@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 export type SimilaritySummaryDto = components['schemas']['SimilaritySummaryDto'];
 export type SimilarityStepSummaryDto = components['schemas']['SimilarityStepSummaryDto'];
@@ -24,13 +25,13 @@ export type SimilarityGroupsQuery = NonNullable<
 >;
 
 /** Open flags and the last scan per step, for the assignment's teacher and TAs. */
-export async function getSimilaritySummary(assignmentId: number): Promise<ApiResponse<SimilaritySummaryDto>> {
+export const getSimilaritySummary = prefetchable(async (assignmentId: number): Promise<ApiResponse<SimilaritySummaryDto>> => {
   const { data, error } = await client.GET('/api/similarity/assignments/{assignmentId}/summary', {
     params: { path: { assignmentId } },
   });
   if (error || !data) return apiFailure(error, 'Could not load similarity checks');
   return { success: true, data, error: null };
-}
+});
 
 export async function listSimilarityGroups(
   assignmentId: number,

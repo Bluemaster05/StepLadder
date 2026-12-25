@@ -34,10 +34,12 @@ export function ArchiveCourseConfirm({ courseTitle, busy, onConfirm, onCancel }:
         </h2>
 
         <div id="archive-confirm-text" className={styles.confirmBody}>
+          {/* COPY-AUDIT: claude-opus */}
           <p>
-            This hides the course and its assignments from course lists and dashboards for all members.
-            Assignments, submissions, grades, and the roster are preserved, and you can unarchive it
-            anytime.
+            This hides the course from course lists and dashboards and makes it read-only for all
+            members. You can unarchive it anytime, and grades, feedback, and written answers are
+            always kept. Uploaded submission files may be permanently deleted after a retention
+            period.
           </p>
         </div>
 

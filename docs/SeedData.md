@@ -29,8 +29,8 @@ adds reference rows that are missing, so it is safe to run on a database with re
 | --- | --- | --- |
 | `base` | Only the reference data the app needs to work: one row per submission type and grading type, the app-default grader config and the platform limits. No users or courses. | A new or production database; register accounts yourself |
 | `small` | `base`, plus Dakota's **Web Services** course with 6 students and a TA, plus an empty and a minimal course. Every grading case appears at least once. | Quick resets, demos of one feature |
-| `medium` | `small`, plus three more teachers (Rivera, Chen, Okafor), a teacher with no courses, a past semester, a future semester, about 36 users and 9 courses. | Everyday development (default) |
-| `large` | `medium`, plus 150 generated students (`student001@` to `student150@`) spread across every current course, and 9 extra past-semester courses with randomized work. About 186 users, 18 courses and 1,700 submissions. | Long lists, rosters, dashboards, performance |
+| `medium` | `small`, plus three more teachers (Rivera, Chen, Okafor), a teacher with no courses, a past semester, a future semester, a 44-student class with analytics, about 80 users and 10 courses. | Everyday development (default) |
+| `large` | `medium`, plus 150 generated students (`student001@` to `student150@`) spread across every current course, and 9 extra past-semester courses with randomized work. About 230 users, 19 courses and 2,600 submissions. | Long lists, rosters, dashboards, performance |
 
 The large profile's random work is the same every time you seed: it uses a fixed seed.
 
@@ -69,7 +69,7 @@ the worker and Docker, as usual).
 | Account | Name | Role | Courses |
 | --- | --- | --- | --- |
 | `platformadmin@example.com` | Pat Admin | Platform admin | None. Sees everything and edits the app-default grader config and platform limits. |
-| `dakota@example.com` | Dakota Reyes | Teacher and platform admin | Web Services (Fall 2026), Web Services (Fall 2025, past), Empty Course, Minimal Course |
+| `dakota@example.com` | Dakota Reyes | Teacher and platform admin | Web Services (Fall 2026), Web Services (Fall 2025, past), Scripting Lab *(medium+)*, Empty Course, Minimal Course |
 | `rivera@example.com` | Maria Rivera | Teacher *(medium+)* | Intro to Programming, Data Structures |
 | `chen@example.com` | Wei Chen | Teacher *(medium+)* | Software Engineering, Senior Project (Winter 2027, future) |
 | `okafor@example.com` | Chidi Okafor | Teacher and platform admin *(medium+)* | Database Systems (set up, nothing published yet). Has the teacher view of their own course plus the admin pages (logs, all grading runs, app-default grader config). |
@@ -108,6 +108,7 @@ another.
 | `uma@example.com` | Uma Usman | medium | Software Engineering, Senior Project | Design doc graded **14/20**, resubmitted and awaiting review |
 | `victor@example.com` | Victor Vega | medium | Software Engineering | Check-off waiting; wrong file graded **0** with "please resubmit" |
 | `xavier@`, `yara@`, `zane@example.com` | Xavier Xu, Yara Yilmaz, Zane Zimmerman | medium | Database Systems | Enrolled in a course with only hidden drafts and an assignment with no steps |
+| `lab001@` … `lab044@example.com` | Generated | medium | Scripting Lab | Work that follows from how able and early each student is, for the analytics pages |
 | `student001@` … `student150@example.com` | Generated | large | Spread across courses | Random but realistic work, for volume |
 
 ### Pending invites
@@ -178,7 +179,10 @@ From the `medium` profile, Dakota's **Web Services** course has invited two emai
 | Case | Log in as | Where |
 | --- | --- | --- |
 | Hidden (draft) assignment: teacher sees it, students don't | `dakota` vs `student` | Web Services → Final Project (draft) |
+| Published but not open yet, listed without its steps until then | `student` vs `dakota` | Web Services → Authentication Lab (opens in 3 days) |
+| Published but not open yet, hidden from students until then | `student` vs `dakota` | Web Services → Caching Lab (opens in 10 days) |
 | Past due vs due soon vs no due date | anyone in Web Services | Warm-up (3 weeks ago), REST API Basics (in 5 days), Database Systems → Course Overview |
+| Past due but still takes late work vs closed by its due date | anyone in Web Services; `nora` | Warm-up; Data Structures → Stacks Lab |
 | Course with no members | `dakota` | Empty Course |
 | Course with only a title (no semester, year or number) | `dakota` | Minimal Course |
 | Past semester | `dakota`, `olivia` | Web Services, Fall 2025 |
@@ -188,6 +192,19 @@ From the `medium` profile, Dakota's **Web Services** course has invited two emai
 | Cross-teacher student (two teachers' courses) | `alice`, `ben`, `sam` | n/a |
 | Grader configs owned by a teacher | `dakota` (Web API grader, Python + pytest), `rivera` (Python grader) | Grader config settings |
 | Config with setup and build commands (not used by a step yet) | `dakota` | Python + pytest (setup image) |
+
+### Analytics
+
+Log in as `dakota` and open **Scripting Lab** (44 students). [Analytics.md](Analytics.md) says what the numbers mean.
+
+| Case | Where |
+| --- | --- |
+| Times estimated from submissions, since nothing was tracked | Shell Basics |
+| A finished assignment with one step that is much harder and slower than the rest, and one with grading errors | Text Processing |
+| An assignment under way: students stopped at a step, some not started, due in 2 days | Automation Project |
+| Grades and trend across assignments | The course's Analytics page |
+
+These attempts have made-up results and no grading runs behind them.
 
 ## Try it live
 
@@ -254,4 +271,4 @@ extra field.
    fails if a recording is missing or was made from older files.
 
 Who gets what lives in `server/src/seeders/scenarios/`: `webServices.ts` (small and up),
-`otherTeachers.ts` (medium and up) and `filler.ts` (large).
+`otherTeachers.ts` and `analyticsLab.ts` (medium and up), and `filler.ts` (large).

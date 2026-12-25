@@ -1,15 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
   IsInt,
-  IsNumber,
   IsOptional,
-  IsPositive,
   IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -18,25 +15,20 @@ import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.en
 import { StepGradePolicyEnum } from '../enums/stepGradePolicy.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  MAX_PG_INT,
+  MaxLength,
+  toNullableNumber,
+  toStrictBoolean,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 
 export const MAX_BUILD_COMMAND_LENGTH = 4000;
 export const MAX_STEP_TITLE_LENGTH = 255;
 /** Largest points, scores and attempt counts a step takes; well inside the integer columns. */
 export const MAX_STEP_NUMBER = 100_000;
-
-/** Multipart can't carry null, so an empty or "null" field means null. */
-function toNullableNumber({ value }: { value: unknown }) {
-  if (value === undefined) return undefined;
-  if (value === null || value === '' || value === 'null') return null;
-  return Number(value);
-}
-
-/** Multipart sends booleans as text. Anything else is left out, so the field keeps its value. */
-function toBoolean({ value }: { value: unknown }) {
-  if (value === 'true' || value === true) return true;
-  if (value === 'false' || value === false) return false;
-  return undefined;
-}
 
 export class CreateStepDto {
   @ApiPropertyOptional({
@@ -45,16 +37,16 @@ export class CreateStepDto {
   })
   @IsString()
   @MaxLength(MAX_STEP_TITLE_LENGTH)
-  @IsOptional()
+  @IsOptionalNotNull()
   title?: string;
 
   @ApiPropertyOptional({
     description: 'Whether this step is saved as a draft',
     example: false,
   })
-  @Transform(toBoolean)
+  @Transform(toStrictBoolean)
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   is_draft?: boolean;
 
   @ApiPropertyOptional({
@@ -63,7 +55,7 @@ export class CreateStepDto {
     example: '<p>This is the introduction step.</p>',
   })
   @IsString()
-  @IsOptional()
+  @IsOptionalNotNull()
   step_html?: string;
 
   @ApiPropertyOptional({
@@ -72,7 +64,7 @@ export class CreateStepDto {
     example: '{"type":"doc","content":[]}',
   })
   @IsString()
-  @IsOptional()
+  @IsOptionalNotNull()
   step_rich_text?: string;
 
   @ApiPropertyOptional({
@@ -81,7 +73,7 @@ export class CreateStepDto {
     enum: StepContentTypeEnum,
   })
   @IsEnum(StepContentTypeEnum)
-  @IsOptional()
+  @IsOptionalNotNull()
   content_type?: StepContentTypeEnum;
 
   @ApiPropertyOptional({
@@ -101,18 +93,18 @@ export class CreateStepDto {
     example: ContentFormatEnum.RICH_TEXT,
   })
   @IsEnum(ContentFormatEnum)
-  @IsOptional()
+  @IsOptionalNotNull()
   grading_notes_format?: ContentFormatEnum;
 
   @ApiPropertyOptional({
     description: 'The points for the step',
     example: 10,
   })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(0)
   @Max(MAX_STEP_NUMBER)
-  @IsOptional()
+  @IsOptionalNotNull()
   points?: number;
 
   @ApiPropertyOptional({
@@ -136,7 +128,8 @@ export class CreateStepDto {
     type: Number,
     nullable: true,
   })
-  @Type(() => Number)
+  // Sent as a multipart field, so "" and "null" clear the passing score
+  @Transform(toNullableNumber)
   @IsInt()
   @Min(0)
   @Max(MAX_STEP_NUMBER)
@@ -148,24 +141,20 @@ export class CreateStepDto {
       'The order of the step in the assignment (defaults to next order)',
     example: 1,
   })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(0)
   @Max(MAX_STEP_NUMBER)
-  @IsOptional()
+  @IsOptionalNotNull()
   order?: number;
 
-  @ApiPropertyOptional({
-    description: 'The name of the grading file',
-    example: 'grading.zip',
-  })
   @ApiPropertyOptional({
     description: 'How step completion is determined',
     example: 'MANUAL_CHECKOFF',
     enum: StepCompletionCriterionEnum,
   })
   @IsEnum(StepCompletionCriterionEnum)
-  @IsOptional()
+  @IsOptionalNotNull()
   completion_criterion?: StepCompletionCriterionEnum;
 
   @ApiPropertyOptional({
@@ -176,7 +165,7 @@ export class CreateStepDto {
     enumName: 'StepGradePolicyEnum',
   })
   @IsEnum(StepGradePolicyEnum)
-  @IsOptional()
+  @IsOptionalNotNull()
   grade_policy?: StepGradePolicyEnum;
 
   @ApiPropertyOptional({
@@ -188,8 +177,7 @@ export class CreateStepDto {
   })
   // Sent as a multipart field, so "" and "null" also mean "use the default"
   @Transform(toNullableNumber)
-  @IsInt()
-  @IsPositive()
+  @IsPositiveId()
   @IsOptional()
   grader_config_id?: number | null;
 
@@ -210,11 +198,11 @@ export class CreateStepDto {
       'Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)',
     example: 3,
   })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(0)
   @Max(MAX_STEP_NUMBER)
-  @IsOptional()
+  @IsOptionalNotNull()
   unlocked_attempts?: number;
 
   @ApiPropertyOptional({
@@ -222,10 +210,11 @@ export class CreateStepDto {
       'Largest file a student may upload for this step, in MB (default 50). Can be at most the platform maximum.',
     example: 50,
   })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
-  @IsOptional()
+  @Max(MAX_PG_INT)
+  @IsOptionalNotNull()
   max_upload_mb?: number;
 
   @ApiPropertyOptional({
@@ -233,9 +222,9 @@ export class CreateStepDto {
       "Compare students' submissions on this step and flag ones that look alike (default true)",
     example: true,
   })
-  @Transform(toBoolean)
+  @Transform(toStrictBoolean)
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   similarity_check_enabled?: boolean;
 
   @ApiPropertyOptional({
@@ -272,29 +261,26 @@ export class CreateStepDto {
     description: 'The ID of the submission type for the step',
     example: 1,
   })
-  @Type(() => Number)
-  @IsPositive()
-  @IsNumber()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   submission_type_id?: number;
 
   @ApiPropertyOptional({
     description: 'The ID of the grading type for the step',
     example: 1,
   })
-  @Type(() => Number)
-  @IsPositive()
-  @IsNumber()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   grading_type_id?: number;
 
   @ApiProperty({
     description: 'The ID of the assignment for the step',
     example: 1,
   })
-  @Type(() => Number)
-  @IsPositive()
-  @IsNumber()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
   assignment_id!: number;
 
   @ApiPropertyOptional({

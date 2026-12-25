@@ -338,6 +338,20 @@ export function useStepEditorForm({
     ]
   );
 
+  // The rest of the form may hold unsaved edits, so only the test suite is taken from it
+  const onTestSuiteChanged = useCallback(
+    (saved: StepResponseDto) => {
+      setSavedGradingFileName(saved.gradingFileName ?? null);
+      getStepGraderBuild(saved.id)
+        .then((res) => {
+          if (res.success) setGraderBuild(res.data);
+        })
+        .catch(() => undefined);
+      onSaved(saved);
+    },
+    [onSaved]
+  );
+
   const saveDraft = useCallback(async () => (await save(true))?.id ?? null, [save]);
 
   const publish = useCallback(async () => {
@@ -383,6 +397,7 @@ export function useStepEditorForm({
     autogradeFile,
     setAutogradeFile: edited(setAutogradeFile),
     savedGradingFileName,
+    onTestSuiteChanged,
     graderConfigId,
     setGraderConfigId: edited(setGraderConfigId),
     graderConfigOptions,

@@ -45,6 +45,9 @@ import {
 import { LogSourceEnum } from '../logging/enums/logSource.enum';
 import { type LogContext, runWithLogContext } from '../logging/logContext';
 import { stackOf } from '../logging/stackOf';
+import { waitForDatabase } from '../submissions/waitForDatabase';
+import { SandboxSession } from '../labs/entities/sandbox-session.entity';
+import { SandboxSessionStatusEnum } from '../labs/enums/sandboxSession.enum';
 import {
   type CheckpointName,
   type CheckpointRecord,
@@ -69,6 +72,8 @@ const IMAGE_WAIT_MARGIN_SECONDS = 600;
 export const RUNS_KEPT_PER_SAMPLE = 20;
 // Runs queued this recently may not have their job yet
 const ORPHAN_GRACE_MS = 60_000;
+// How often to look for runs whose job is gone while the sandbox keeps running
+const ORPHAN_CHECK_MS = 5 * 60_000;
 // Periodic DB check so concurrency stays in sync even if a Redis pub/sub message is missed
 const CONCURRENCY_POLL_MS = 60_000;
 
@@ -84,6 +89,7 @@ export class LabRunWorker
   private worker?: Worker<LabRunJobData>;
   private concurrencySub?: ConcurrencySubscription;
   private concurrencyTimer?: NodeJS.Timeout;
+  private orphanTimer?: NodeJS.Timeout;
   private readonly logger = new Logger(LabRunWorker.name);
 
   constructor(
@@ -96,7 +102,9 @@ export class LabRunWorker
     this.worker = new Worker<LabRunJobData>(
       LAB_RUNS_QUEUE,
       async (job, token) =>
-        runWithLogContext(logContextOf(job), () => this.process(job, token)),
+        runWithLogContext(logContextOf(job), () =>
+          waitForDatabase(job, token, () => this.process(job, token)),
+        ),
       {
         connection: getRedisConnection(),
         prefix: getQueuePrefix(),
@@ -114,11 +122,12 @@ export class LabRunWorker
   }
 
   async onApplicationBootstrap() {
-    try {
-      await this.recoverOrphanedRuns();
-    } catch (err) {
-      this.logger.error('Failed to recover orphaned lab runs', stackOf(err));
-    }
+    await this.recoverOrphanedRuns();
+    this.orphanTimer = setInterval(
+      () => void this.recoverOrphanedRuns(),
+      ORPHAN_CHECK_MS,
+    );
+    this.orphanTimer.unref();
     await this.syncConcurrency();
     this.concurrencySub = subscribeConcurrencyUpdates(
       ({ sandboxConcurrency }) => this.applyConcurrency(sandboxConcurrency),
@@ -154,6 +163,7 @@ export class LabRunWorker
   }
 
   async onModuleDestroy() {
+    clearInterval(this.orphanTimer);
     if (this.concurrencyTimer) {
       clearInterval(this.concurrencyTimer);
       this.concurrencyTimer = undefined;
@@ -167,7 +177,15 @@ export class LabRunWorker
   }
 
   /** Runs left waiting or running with no job will never finish; close them. */
-  private async recoverOrphanedRuns() {
+  async recoverOrphanedRuns() {
+    try {
+      await this.closeOrphanedRuns();
+    } catch (err) {
+      this.logger.error('Failed to recover orphaned lab runs', stackOf(err));
+    }
+  }
+
+  private async closeOrphanedRuns() {
     const em = this.entityManager.fork();
     const unfinished = await em.find(LabRun, {
       status: { $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING] },
@@ -184,17 +202,31 @@ export class LabRunWorker
     const queued = new Set(
       jobs.filter((j) => j?.data).map((j) => j.data.runId),
     );
-    for (const run of unfinished) {
-      if (!queued.has(run.id)) {
-        wrap(run).assign({
-          status: GradingStatusEnum.ERROR,
-          finishedAt: new Date(),
-          errorReason: 'The run was interrupted before it finished',
-          errorDetail: 'No job for this run was left in the queue.',
-        });
-      }
-    }
-    await em.flush();
+    // Runs started from an open shell session never have a job
+    const open = await em.find(
+      SandboxSession,
+      { status: { $ne: SandboxSessionStatusEnum.ENDED } },
+      { fields: ['lastRun'] },
+    );
+    const inSession = new Set(open.map((session) => session.lastRun?.id));
+    const orphans = unfinished
+      .map((run) => run.id)
+      .filter((id) => !queued.has(id) && !inSession.has(id));
+    if (orphans.length === 0) return;
+    await em.nativeUpdate(
+      LabRun,
+      {
+        id: { $in: orphans },
+        // Not ones that finished between the lookups above
+        status: { $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING] },
+      },
+      {
+        status: GradingStatusEnum.ERROR,
+        finishedAt: new Date(),
+        errorReason: 'The run was interrupted before it finished',
+        errorDetail: 'No job for this run was left in the queue.',
+      },
+    );
   }
 
   async process(job: Job<LabRunJobData>, token?: string): Promise<void> {

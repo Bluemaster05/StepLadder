@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { promises as fs } from 'fs';
@@ -176,7 +177,19 @@ export class StorageService {
   /** Ask the worker to measure Docker. */
   async measureDocker(): Promise<void> {
     await markRequested(this.em.fork(), StorageSnapshotKind.DOCKER);
-    await this.queue.enqueueInventory();
+    await this.askWorker(() => this.queue.enqueueInventory());
+  }
+
+  /** Queue work for the grading worker, which has Docker. A 503 while Redis is down. */
+  private async askWorker(enqueue: () => Promise<void>): Promise<void> {
+    try {
+      await enqueue();
+    } catch (err) {
+      this.logger.error('Could not queue Docker work', stackOf(err));
+      throw new ServiceUnavailableException(
+        'Could not queue this action for the grading worker. Try again in a moment.',
+      );
+    }
   }
 
   /** Measure files and Docker again, without waiting for either. */
@@ -219,13 +232,13 @@ export class StorageService {
         requestedAt: new Date(),
       },
     );
-    await this.queue.enqueuePrune(refs);
+    await this.askWorker(() => this.queue.enqueuePrune(refs));
   }
 
   /** Remove dangling images and unused build cache. */
   async pruneDangling(): Promise<void> {
     await markRequested(this.em.fork(), StorageSnapshotKind.DOCKER);
-    await this.queue.enqueuePruneDangling();
+    await this.askWorker(() => this.queue.enqueuePruneDangling());
   }
 
   /**

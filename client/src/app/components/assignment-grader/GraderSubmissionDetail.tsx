@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import type { SaveGradeOverride } from '@/app/components/grade-override';
+import type { SaveAttemptOverride } from '@/app/components/student-override';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
 import { formatStepNumber } from '@/app/components/assignment/types';
 import { FeedbackCommentsDisplay } from '@/app/components/grade-overview/StepSubmissionsOverview';
@@ -16,6 +17,7 @@ import {
 import { keptAttempt } from '@/lib/gradePolicy';
 import { StudentHoverCard, type StudentCards } from '@/app/components/student-card';
 import { TIPS, TipText } from '@/app/components/tooltip';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { GradingPanel } from './GradingPanel';
 import {
   formatShortDate,
@@ -42,6 +44,8 @@ const RECENT_ATTEMPTS = 6;
 
 export interface GraderSubmissionDetailProps {
   item: GraderQueueItemDto;
+  /** Archived courses are read-only, so grading and regrading are disabled. */
+  readOnly?: boolean;
   studentCards?: StudentCards;
   similarity?: ReactNode;
   /** Null while it loads */
@@ -64,15 +68,18 @@ export interface GraderSubmissionDetailProps {
   onSaveGrade: (subId: number) => void;
   onRegrade: (subId: number) => void;
   onOverrideGrade: SaveGradeOverride;
+  onOverrideAttempts: SaveAttemptOverride;
   onPrevious: () => void;
   onNext: () => void;
   onBackToQueue: () => void;
   onOpenStep: (item: GraderQueueItemDto) => void;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 /** The open row: who it is, their steps and attempts, and the grading panel. */
 export function GraderSubmissionDetail({
   item,
+  readOnly = false,
   studentCards,
   similarity,
   detail,
@@ -92,10 +99,12 @@ export function GraderSubmissionDetail({
   onSaveGrade,
   onRegrade,
   onOverrideGrade,
+  onOverrideAttempts,
   onPrevious,
   onNext,
   onBackToQueue,
   onOpenStep,
+  onBrowseFiles,
 }: GraderSubmissionDetailProps) {
   return (
     <div className={styles.detail}>
@@ -165,6 +174,7 @@ export function GraderSubmissionDetail({
       {detail ? (
         <AttemptsAndGrade
           item={item}
+          readOnly={readOnly}
           detail={detail}
           draft={draft}
           isSaving={isSaving}
@@ -177,7 +187,9 @@ export function GraderSubmissionDetail({
           onSaveGrade={onSaveGrade}
           onRegrade={onRegrade}
           onOverrideGrade={onOverrideGrade}
+          onOverrideAttempts={onOverrideAttempts}
           onOpenStep={onOpenStep}
+          onBrowseFiles={onBrowseFiles}
         />
       ) : (
         <p className={styles.detailEmpty} role={error ? 'alert' : undefined}>
@@ -195,6 +207,7 @@ type AttemptsAndGradeProps = Omit<
 
 function AttemptsAndGrade({
   item,
+  readOnly = false,
   detail,
   draft,
   isSaving,
@@ -207,7 +220,9 @@ function AttemptsAndGrade({
   onSaveGrade,
   onRegrade,
   onOverrideGrade,
+  onOverrideAttempts,
   onOpenStep,
+  onBrowseFiles,
 }: AttemptsAndGradeProps) {
   const [viewedAttemptId, setViewedAttemptId] = useState<number | null>(null);
   const [showOlder, setShowOlder] = useState(false);
@@ -266,7 +281,12 @@ function AttemptsAndGrade({
 
       <div className={styles.historyBlock}>
         <p className={styles.eyebrow}>
-          Attempts{step.max_attempts ? ` · ${attempts.length} of ${step.max_attempts} allowed` : ''}
+          Attempts
+          {step.max_attempts != null
+            ? ` · ${attempts.length} of ${step.max_attempts + (item.extraAttempts ?? 0)} allowed${
+                item.extraAttempts ? ` (+${item.extraAttempts} extra)` : ''
+              }`
+            : ''}
         </p>
         <div className={styles.chips} role="group" aria-label="Attempts">
           {shownAttempts.map((attempt, index) => {
@@ -327,7 +347,7 @@ function AttemptsAndGrade({
               timeline={timeline}
               clockOffsetMs={clockOffsetMs}
               audience="staff"
-              onRegrade={timeline.status === 'ERROR' ? () => onRegrade(latest.id) : undefined}
+              onRegrade={!readOnly && timeline.status === 'ERROR' ? () => onRegrade(latest.id) : undefined}
               isRegrading={isRegrading}
               regradeError={regradeError ?? null}
             />
@@ -335,7 +355,11 @@ function AttemptsAndGrade({
 
           <section className={styles.attemptSection}>
             <p className={styles.eyebrow}>Submitted content</p>
-            <SubmissionContentDisplay content={viewed.content} submissionId={viewed.id} />
+            <SubmissionContentDisplay
+              content={viewed.content}
+              submissionId={viewed.id}
+              onBrowseFiles={onBrowseFiles}
+            />
           </section>
 
           {showAttemptFeedback && (
@@ -357,6 +381,7 @@ function AttemptsAndGrade({
         <GradingPanel
           latest={latest}
           step={step}
+          readOnly={readOnly}
           isScoredAutomatically={isAutomatic}
           latestAttemptNumber={attempts.length}
           viewedAttemptNumber={numberOf(viewedIndex)}
@@ -370,7 +395,11 @@ function AttemptsAndGrade({
           onBackToLatest={() => setViewedAttemptId(null)}
           earnedGrade={keptAttempt([...attempts].reverse(), step.gradePolicy)?.grade ?? null}
           gradeOverride={item.gradeOverride}
-          onOverrideGrade={canOverrideGrade ? onOverrideGrade : undefined}
+          onOverrideGrade={!readOnly && canOverrideGrade ? onOverrideGrade : undefined}
+          extraAttempts={item.extraAttempts}
+          onOverrideAttempts={
+            !readOnly && canOverrideGrade && !item.isStaffSubmission ? onOverrideAttempts : undefined
+          }
         />
       </div>
     </>

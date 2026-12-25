@@ -1,3 +1,4 @@
+import { BeforeOpenEnum } from '../../assignments/enums/beforeOpen.enum';
 import { Course } from '../../courses/entities/course.entity';
 import { CourseMembershipRole } from '../../courses/enums/course-membership-role.enum';
 import { Semester } from '../../courses/enums/semester.enum';
@@ -67,6 +68,7 @@ export async function seedWebServices(
   const warmup = b.assignment(course, {
     title: 'JavaScript Warm-up',
     dueInDays: -21,
+    allowLate: true,
   });
   const warmupRead = await b.step(warmup, {
     points: 0,
@@ -202,6 +204,40 @@ export async function seedWebServices(
     html: '<p>Wrap-up reading: <a href="https://nodejs.org/en/learn">Node.js Learn</a>.</p>',
     submission: None,
     grading: NONE,
+  });
+
+  // --- A6 and A7: not open yet -------------------------------------------------------
+  const auth = b.assignment(course, {
+    title: 'Authentication Lab',
+    opensInDays: 3,
+    beforeOpen: BeforeOpenEnum.HIDE_STEPS,
+    dueInDays: 17,
+  });
+  await b.step(auth, {
+    points: 10,
+    html: '<p>Explain the difference between a session cookie and a bearer token.</p>',
+    submission: RichText,
+    grading: CHECKOFF,
+    criterion: MANUAL_CHECKOFF,
+  });
+  await b.step(auth, {
+    points: 20,
+    html: '<p>Add a login endpoint to your API and upload the project as a zip.</p>',
+    submission: FileUpload,
+    grading: CHECKOFF,
+    criterion: MANUAL_CHECKOFF,
+  });
+  const caching = b.assignment(course, {
+    title: 'Caching Lab',
+    opensInDays: 10,
+    dueInDays: 24,
+  });
+  await b.step(caching, {
+    points: 10,
+    html: '<p>Add an <code>ETag</code> header to one endpoint and upload the project as a zip.</p>',
+    submission: FileUpload,
+    grading: CHECKOFF,
+    criterion: MANUAL_CHECKOFF,
   });
 
   // --- Personas ------------------------------------------------------------------

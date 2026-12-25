@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsString } from 'class-validator';
+import { IsOptionalNotNull } from '../../common/validation/validationDecorators';
 
 export class CheckoffStepDto {
   @ApiProperty({
@@ -14,6 +15,6 @@ export class CheckoffStepDto {
     example: 'Good work, you can move on.',
   })
   @IsString()
-  @IsOptional()
+  @IsOptionalNotNull()
   feedback_html?: string;
 }

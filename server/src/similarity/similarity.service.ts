@@ -11,6 +11,7 @@ import { EntityManager } from '@mikro-orm/postgresql';
 import { pageOf } from '../common/dto/page.dto';
 import { containing } from '../common/functions/containing';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
+import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { stackOf } from '../logging/stackOf';
 import { Step } from '../steps/entities/step.entity';
@@ -73,7 +74,9 @@ const marks = (values: readonly unknown[]) => values.map(() => '?').join(', ');
 /** What the user may do in the course a step or assignment belongs to. */
 interface StaffAccess {
   assignmentId: number;
+  /** False for everyone once the course is archived. */
   canResolve: boolean;
+  isArchived: boolean;
 }
 
 interface MemberRow {
@@ -130,11 +133,12 @@ export class SimilarityService {
       {
         assignment_id: number;
         teacher_id: number;
+        archived_at: Timestamp | null;
         allow_ta: boolean;
         is_ta: boolean;
       }[]
     >(
-      `select a."id" as "assignment_id", c."teacher_id",
+      `select a."id" as "assignment_id", c."teacher_id", c."archived_at",
         a."allow_ta_similarity_resolution" as "allow_ta",
         exists (select 1 from "course_membership" m where m."course_id" = c."id"
           and m."user_id" = ? and m."role" = ?) as "is_ta"
@@ -153,12 +157,23 @@ export class SimilarityService {
     }
     return {
       assignmentId: row.assignment_id,
-      canResolve: isTeacher || row.allow_ta,
+      canResolve: row.archived_at === null && (isTeacher || row.allow_ta),
+      isArchived: row.archived_at !== null,
     };
   }
 
+  /** The same for a change to a step's flags, which an archived course doesn't take. */
+  private async staffWriteAccess(
+    user: JwtPayload,
+    stepId: number,
+  ): Promise<StaffAccess> {
+    const access = await this.staffAccess(user, 'st."id" = ?', stepId);
+    if (access.isArchived) assertCourseNotArchived({ archivedAt: new Date() });
+    return access;
+  }
+
   private async assertCanResolve(user: JwtPayload, stepId: number) {
-    const { canResolve } = await this.staffAccess(user, 'st."id" = ?', stepId);
+    const { canResolve } = await this.staffWriteAccess(user, stepId);
     if (!canResolve) {
       throw new ForbiddenException(
         'Only the instructor can confirm or dismiss flags on this assignment.',
@@ -173,7 +188,7 @@ export class SimilarityService {
     user: JwtPayload,
     assignmentId: number,
   ): Promise<SimilaritySummaryDto> {
-    const { canResolve } = await this.staffAccess(
+    const { canResolve, isArchived } = await this.staffAccess(
       user,
       'a."id" = ?',
       assignmentId,
@@ -239,6 +254,7 @@ export class SimilarityService {
     return {
       openCount: steps.reduce((sum, step) => sum + step.openCount, 0),
       canResolve,
+      isArchived,
       steps,
     };
   }
@@ -249,11 +265,7 @@ export class SimilarityService {
     assignmentId: number,
     query: SimilarityGroupsQueryDto,
   ): Promise<SimilarityGroupsDto> {
-    const { canResolve } = await this.staffAccess(
-      user,
-      'a."id" = ?',
-      assignmentId,
-    );
+    const access = await this.staffAccess(user, 'a."id" = ?', assignmentId);
     const status = query.status ?? SimilarityFlagStatusEnum.OPEN;
     const clauses = ['st."assignment_id" = ?', 'f."status" = ?'];
     const params: unknown[] = [assignmentId, status];
@@ -312,7 +324,7 @@ export class SimilarityService {
     );
     return {
       ...info,
-      items: await this.toGroups(page, status, user, canResolve),
+      items: await this.toGroups(page, status, user, access),
     };
   }
 
@@ -320,7 +332,7 @@ export class SimilarityService {
     page: { step_id: number; group_key: number }[],
     status: SimilarityFlagStatusEnum,
     user: JwtPayload,
-    canResolve: boolean,
+    { canResolve, isArchived }: StaffAccess,
   ): Promise<SimilarityGroupDto[]> {
     if (page.length === 0) return [];
     const flags = await this.em.execute<FlagRow[]>(
@@ -417,7 +429,8 @@ export class SimilarityService {
                 nameOf(flag.submission_b_id),
               ].filter((name) => name !== undefined),
               createdAt: toIso(flag.created_at),
-              canRemove: canResolve || flag.flagged_by_id === user.id,
+              canRemove:
+                canResolve || (!isArchived && flag.flagged_by_id === user.id),
             })),
           reviewedByName: reviewed?.reviewed_by_name || null,
           reviewedAt: reviewed?.reviewed_at
@@ -645,7 +658,7 @@ export class SimilarityService {
     stepId: number,
     dto: CreateSimilarityFlagDto,
   ): Promise<SimilarityUpdateResultDto> {
-    const { canResolve } = await this.staffAccess(user, 'st."id" = ?', stepId);
+    const { canResolve } = await this.staffWriteAccess(user, stepId);
     const note = dto.note?.trim() || null;
     const { solutionAId, solutionBId } = dto;
     if (solutionBId === undefined && !note) {
@@ -736,7 +749,7 @@ export class SimilarityService {
   ): Promise<SimilarityUpdateResultDto> {
     const flag = await this.findFlag(flagId);
     const stepId = flag.step.id;
-    const { canResolve } = await this.staffAccess(user, 'st."id" = ?', stepId);
+    const { canResolve } = await this.staffWriteAccess(user, stepId);
     if (!canResolve && flag.flaggedBy?.id !== user.id) {
       throw new ForbiddenException('You can only remove flags you added.');
     }
@@ -842,7 +855,7 @@ export class SimilarityService {
   }
 
   async requestScan(user: JwtPayload, stepId: number): Promise<void> {
-    await this.staffAccess(user, 'st."id" = ?', stepId);
+    await this.staffWriteAccess(user, stepId);
     const isChecked = await this.em.count(Step, {
       id: stepId,
       similarityCheckEnabled: true,

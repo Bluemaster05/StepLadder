@@ -8,6 +8,7 @@ import { GraderWorkspace, type GraderWorkspaceProps } from "@/app/components/ass
 import { stepLabel } from "@/app/components/assignment-grader/graderDisplay";
 import type { GraderQueue } from "@/app/components/assignment-grader/types";
 import type { StudentCards } from "@/app/components/student-card";
+import type { BrowseSubmissionFiles } from "@/app/components/zip-browser";
 
 export type GradingRolePrefix = "teacher" | "ta";
 
@@ -24,6 +25,7 @@ export interface StepGradingViewProps {
   studentCards?: StudentCards;
   /** See GraderWorkspace */
   similarity?: GraderWorkspaceProps["similarity"];
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 export function StepGradingView({
@@ -46,6 +48,7 @@ export function StepGradingView({
       courseLabel={label}
       courseTitle={title || course?.title || ""}
       meta={meta}
+      archived={Boolean(course?.archivedAt ?? assignment?.course?.archivedAt)}
       backLink={{
         href: `/${rolePrefix}/courses/${courseId}/assignments/${assignmentId}`,
         label: `Back to ${assignment?.title ?? "assignment"}`,

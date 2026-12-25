@@ -54,6 +54,7 @@ const ring = {
 const summary = (canResolve: boolean, scan: object = {}) => ({
   openCount: 1,
   canResolve,
+  isArchived: false,
   steps: [
     {
       stepId: 5,
@@ -254,7 +255,7 @@ describe('Similarity in the grader', () => {
 
   it('shows who the work is similar to', async () => {
     const user = userEvent.setup();
-    render(<>{taGraderSimilarity(item)}</>);
+    render(<>{taGraderSimilarity(item, false)}</>);
     expect(await screen.findByText('92% similar to Ben')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Compare with Ben' }));
     expect(compareSubmissions).toHaveBeenCalledWith(10, 20);
@@ -269,7 +270,7 @@ describe('Similarity in the grader', () => {
       ])
     );
     vi.mocked(flagSimilarity).mockResolvedValue(ok(true));
-    render(<>{taGraderSimilarity(item)}</>);
+    render(<>{taGraderSimilarity(item, false)}</>);
     await user.click(screen.getByRole('button', { name: 'Flag similarity' }));
 
     const submit = () => screen.getByRole('button', { name: 'Flag submission' });
@@ -285,7 +286,17 @@ describe('Similarity in the grader', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('adds no flags in an archived course, and shows nothing without any', async () => {
+    const { container } = render(<>{taGraderSimilarity(item, true)}</>);
+    expect(await screen.findByText('92% similar to Ben')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Flag similarity' })).toBeNull();
+    cleanup();
+    vi.mocked(getSolutionSimilarity).mockResolvedValue(ok({ total: 0, flags: [] }));
+    render(<>{taGraderSimilarity(item, true)}</>);
+    expect(container.textContent).toBe('');
+  });
+
   it('leaves out work by course staff', () => {
-    expect(taGraderSimilarity({ ...item, isStaffSubmission: true })).toBeNull();
+    expect(taGraderSimilarity({ ...item, isStaffSubmission: true }, false)).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { AppLink } from '@/app/components/app-link';
 import type { SolutionSimilarityDto, SubmissionPair } from './types';
 import styles from './Similarity.module.css';
 
@@ -11,12 +12,14 @@ export interface SubmissionSimilarityProps {
   /** The assignment's similarity page */
   similarityHref: string;
   onCompare: (pair: SubmissionPair) => void;
-  onFlag: () => void;
+  /** Left out when flags can't be added, in an archived course */
+  onFlag?: () => void;
 }
 
 /** In the grader: who this student's work is similar to, and flagging it by hand. */
 export function SubmissionSimilarity({ similarity, similarityHref, onCompare, onFlag }: SubmissionSimilarityProps) {
   const flags = similarity?.flags ?? [];
+  if (flags.length === 0 && !onFlag) return null;
   const hidden = (similarity?.total ?? 0) - Math.min(flags.length, FIRST_FLAGS);
 
   return (
@@ -50,16 +53,18 @@ export function SubmissionSimilarity({ similarity, similarityHref, onCompare, on
           ))}
           {hidden > 0 && (
             <li>
-              <a href={similarityHref} className={styles.linkButton}>
+              <AppLink href={similarityHref} className={styles.linkButton}>
                 View {hidden} more
-              </a>
+              </AppLink>
             </li>
           )}
         </ul>
       )}
-      <button type="button" className={styles.linkButton} onClick={onFlag}>
-        Flag similarity
-      </button>
+      {onFlag && (
+        <button type="button" className={styles.linkButton} onClick={onFlag}>
+          Flag similarity
+        </button>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsString, MaxLength } from 'class-validator';
+import { IsEmail, IsString } from 'class-validator';
+import { MaxLength } from '../../common/validation/validationDecorators';
 
 export class LoginDto {
   @ApiProperty({

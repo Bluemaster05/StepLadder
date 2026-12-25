@@ -1,14 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import {
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsPositive,
-  IsString,
-  MaxLength,
-} from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsEnum, IsOptional, IsString } from 'class-validator';
 import { PageQueryDto } from '../../common/dto/page.dto';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  MaxLength,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 import { SimilarityFlagSourceEnum } from '../enums/similarityFlagSource.enum';
 import { SimilarityFlagStatusEnum } from '../enums/similarityFlagStatus.enum';
 
@@ -17,10 +16,9 @@ const MAX_FILE_PATH_LENGTH = 2000;
 
 export class SimilarityGroupsQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ description: 'Only this step of the assignment' })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   stepId?: number;
 
   @ApiPropertyOptional({
@@ -50,15 +48,13 @@ export class SimilarityGroupsQueryDto extends PageQueryDto {
 
 export class SimilarityCompareQueryDto {
   @ApiProperty()
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
   submissionAId!: number;
 
   @ApiProperty()
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
   submissionBId!: number;
 }
 
@@ -79,17 +75,15 @@ export class SimilarityCompareFileQueryDto extends SimilarityCompareQueryDto {
 
 export class CreateSimilarityFlagDto {
   @ApiProperty({ description: "The student's solution to flag" })
-  @IsInt()
-  @IsPositive()
+  @IsPositiveId()
   solutionAId!: number;
 
   @ApiPropertyOptional({
     description:
       "Another student's solution it looks like. Leave out to flag the first by itself, which needs a note.",
   })
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @IsPositiveId()
+  @IsOptionalNotNull()
   solutionBId?: number;
 
   @ApiPropertyOptional({ maxLength: MAX_NOTE_LENGTH })
@@ -121,8 +115,7 @@ export class UpdateSimilarityGroupStatusDto extends UpdateSimilarityFlagStatusDt
     description:
       "Only this student's matches, e.g. to clear one student and keep the rest of the group",
   })
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @IsPositiveId()
+  @IsOptionalNotNull()
   solutionId?: number;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { rosterInitials } from '@/app/components/students/types';
 import { InfoTip, TIPS } from '@/app/components/tooltip';
@@ -22,6 +22,7 @@ export function StudentGradesView({
   courseId,
   courseTitle = '',
   courseLabel = '',
+  archived = false,
   studentId,
   studentName,
   studentEmail,
@@ -35,6 +36,9 @@ export function StudentGradesView({
   onToggleStep,
   onOverrideStepGrade,
   onOverrideAssignmentGrade,
+  onOverrideStepAttempts,
+  onOverrideAssignmentDueDate,
+  onBrowseFiles,
 }: StudentGradesViewProps) {
   const studentItem: StudentOverviewItem = useMemo(
     () => ({
@@ -48,6 +52,7 @@ export function StudentGradesView({
       isStarted: false,
       pointsEarned: 0,
       gradeOverride: null,
+      dueDateOverride: null,
       totalPoints: 0,
     }),
     [studentId, studentName, studentEmail]
@@ -71,7 +76,16 @@ export function StudentGradesView({
               ? undefined
               : [studentEmail, courseLabel].filter(Boolean).join(' · ') || undefined
           }
+          actions={archived ? <span className={assignmentStyles.heroBadge}>Archived</span> : undefined}
         />
+
+        {archived && (
+          <p className={assignmentStyles.archivedNotice} role="status">
+            {rolePrefix === 'teacher'
+              ? 'This course is archived and read-only. Grade overrides are disabled.'
+              : 'This course is archived and read-only.'}
+          </p>
+        )}
 
         <div className={`${assignmentStyles.sectionHead} ${styles.sectionHead}`}>
           <span className={panelStyles.statLabel}>
@@ -108,8 +122,16 @@ export function StudentGradesView({
                 onOverrideAssignmentGrade={
                   onOverrideAssignmentGrade && ((grade) => onOverrideAssignmentGrade(assignment.id, grade))
                 }
+                onOverrideStepAttempts={
+                  onOverrideStepAttempts &&
+                  ((stepId, extraAttempts) => onOverrideStepAttempts(assignment.id, stepId, extraAttempts))
+                }
+                onOverrideAssignmentDueDate={
+                  onOverrideAssignmentDueDate && ((dueDate) => onOverrideAssignmentDueDate(assignment.id, dueDate))
+                }
                 rolePrefix={rolePrefix}
                 courseId={courseId}
+                onBrowseFiles={onBrowseFiles}
               />
             ))
           )}
@@ -128,12 +150,12 @@ export function StudentGradesView({
             </div>
           </div>
           <div className={styles.linkList}>
-            <Link href={rosterHref} className={styles.railLink}>
+            <AppLink href={rosterHref} className={styles.railLink}>
               Back to roster →
-            </Link>
-            <Link href={`/${rolePrefix}/courses/${courseId}`} className={styles.railLink}>
+            </AppLink>
+            <AppLink href={`/${rolePrefix}/courses/${courseId}`} className={styles.railLink}>
               Course page →
-            </Link>
+            </AppLink>
           </div>
         </section>
 

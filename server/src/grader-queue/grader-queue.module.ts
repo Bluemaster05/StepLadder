@@ -7,5 +7,6 @@ import { GraderQueueService } from './grader-queue.service';
   imports: [StepsModule],
   controllers: [GraderQueueController],
   providers: [GraderQueueService],
+  exports: [GraderQueueService],
 })
 export class GraderQueueModule {}

@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { AppLink } from '@/app/components/app-link';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { assignmentCourseLabels } from '@/app/components/assignment/types';
 import { stepLabel } from '@/app/components/assignment-grader/graderDisplay';
@@ -90,9 +90,9 @@ export function AssignmentSimilarityView({
   return (
     <div className={assignmentStyles.page}>
       <div className={assignmentStyles.mainColumn}>
-        <Link href={assignmentHref} className={styles.backLink}>
+        <AppLink href={assignmentHref} className={styles.backLink}>
           <span aria-hidden="true">←</span> {assignment?.title ?? 'Assignment'}
-        </Link>
+        </AppLink>
         <AssignmentHeader courseLabel={label} courseTitle={title} title="Similarity" />
 
         <div className={styles.controls}>
@@ -189,7 +189,7 @@ export function AssignmentSimilarityView({
           error={summaryError}
           onRetry={onRetry}
           scanningStepIds={scanningStepIds}
-          onCheckNow={onCheckNow}
+          onCheckNow={summary?.isArchived ? undefined : onCheckNow}
         />
       </aside>
       {compareModal}

@@ -14,6 +14,8 @@ import { SubmissionsModule } from './submissions/submissions.module';
 import { AuthModule } from './auth/auth.module';
 import { GradingRunsModule } from './grading-runs/grading-runs.module';
 import { GradeOverridesModule } from './grade-overrides/grade-overrides.module';
+import { StudentOverridesModule } from './student-overrides/student-overrides.module';
+import { GradeExportModule } from './grade-export/grade-export.module';
 import { GraderQueueModule } from './grader-queue/grader-queue.module';
 import { GraderConfigsModule } from './grader-configs/grader-configs.module';
 import { GraderImagesModule } from './grader-images/grader-images.module';
@@ -31,8 +33,11 @@ import { LabsModule } from './labs/labs.module';
 import { StorageModule } from './storage/storage.module';
 import { AgentAccessModule } from './agent-access/agent-access.module';
 import { HealthController } from './health/health.controller';
+import { AppShellModule } from './app-shell/app-shell.module';
+import { TeacherOverviewModule } from './teacher-overview/teacher-overview.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { TransferModule } from './transfer/transfer.module';
+import { AnalyticsModule } from './analytics/analytics.module';
 import { UserFeedbackModule } from './user-feedback/user-feedback.module';
 import { SimilarityModule } from './similarity/similarity.module';
 
@@ -50,6 +55,8 @@ import { SimilarityModule } from './similarity/similarity.module';
     SubmissionsModule,
     GradingRunsModule,
     GradeOverridesModule,
+    StudentOverridesModule,
+    GradeExportModule,
     GraderQueueModule,
     GraderConfigsModule,
     GraderImagesModule,
@@ -64,6 +71,9 @@ import { SimilarityModule } from './similarity/similarity.module';
     TransferModule,
     UserFeedbackModule,
     SimilarityModule,
+    AnalyticsModule,
+    TeacherOverviewModule,
+    AppShellModule,
   ],
   controllers: [AppController, HealthController],
   providers: [

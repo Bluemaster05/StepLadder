@@ -23,6 +23,9 @@ import type { GradingQueueService } from './grading-queue.service';
 import type { GradingJobData } from './types/GradingJobData';
 import { Submission } from './entities/submission.entity';
 import { Solution } from './entities/solution.entity';
+import { Assignment } from '../assignments/entities/assignment.entity';
+import { User } from '../users/entities/user.entity';
+import type { NotificationsService } from '../notifications/notifications.service';
 import { Step } from '../steps/entities/step.entity';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GradingStatusEnum } from './enums/gradingStatus.enum';
@@ -254,8 +257,13 @@ function makeConfig(
 }
 
 function makeSubmission(overrides: Partial<Submission> = {}): Submission {
-  const step = Object.assign(new Step(), { id: STEP_ID, points: 10 });
-  const solution = Object.assign(new Solution(), { id: 21, step });
+  const step = Object.assign(new Step(), {
+    id: STEP_ID,
+    points: 10,
+    assignment: Object.assign(new Assignment(), { id: 31 }),
+  });
+  const user = Object.assign(new User(), { id: 41 });
+  const solution = Object.assign(new Solution(), { id: 21, step, user });
   return Object.assign(new Submission(), {
     id: SUBMISSION_ID,
     content: 'upload-abc.zip',
@@ -339,6 +347,7 @@ class FakeEntityManager {
   runs: GradingRun[] = [];
 
   fork = vi.fn(() => this);
+  refresh = vi.fn((entity: object) => Promise.resolve(entity));
   flush = vi.fn(() => Promise.resolve());
 
   find = vi.fn((entity: unknown, where: Where) => {
@@ -413,6 +422,7 @@ async function flushPromises() {
 describe('GradingWorker', () => {
   let em: FakeEntityManager;
   let stepCompletion: { evaluateStepCompletion: ReturnType<typeof vi.fn> };
+  const notifyAssignmentGraded = vi.fn(() => Promise.resolve(false));
   const queueScan = vi.fn();
   let queue: { getJobs: ReturnType<typeof vi.fn> };
   let worker: GradingWorker;
@@ -443,6 +453,7 @@ describe('GradingWorker', () => {
         imageForRun: h.imageForRun,
         isImagePending: h.isImagePending,
       }),
+      stub<NotificationsService>({ notifyAssignmentGraded }),
       stub<SimilarityQueueService>({ queueScan }),
     );
   }
@@ -2070,7 +2081,7 @@ describe('GradingWorker', () => {
       );
       expect(orphanRun.status).toBe(GradingStatusEnum.ERROR);
       expect(orphanRun.errorDetail).toBe(
-        'No job for this run was left in the queue when a worker started (the job was removed or Redis was cleared).',
+        'No job for this run was left in the queue (the job was removed or Redis was cleared).',
       );
       expect(queued.status).toBe(GradingStatusEnum.RUNNING);
       expect(queuedRun.status).toBe(GradingStatusEnum.RUNNING);
@@ -2078,6 +2089,20 @@ describe('GradingWorker', () => {
         'Submission 1 was QUEUED with no grading job; marking it as errored',
       );
       expect(loggerWarn).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a submission whose job finished meanwhile', async () => {
+      const submission = em.addSubmission(makeSubmission({ id: 1 }));
+      em.refresh.mockImplementationOnce((entity) => {
+        submission.status = GradingStatusEnum.GRADED;
+        return Promise.resolve(entity);
+      });
+      queue.getJobs.mockResolvedValue([]);
+
+      await worker.recoverOrphanedSubmissions();
+
+      expect(submission.status).toBe(GradingStatusEnum.GRADED);
+      expect(loggerWarn).not.toHaveBeenCalled();
     });
 
     it('logs instead of failing startup when recovery fails', async () => {
@@ -2113,6 +2138,14 @@ describe('GradingWorker', () => {
       expect(run.status).toBe(GradingStatusEnum.QUEUED);
       expect(em.fork).not.toHaveBeenCalled();
       expect(em.flush).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks whether the grade was the last one of the assignment', async () => {
+      notifyAssignmentGraded.mockClear();
+      em.addSubmission(makeSubmission());
+
+      await worker.applyGrade(SUBMISSION_ID, 7, '');
+      expect(notifyAssignmentGraded).toHaveBeenCalledExactlyOnceWith(31, 41);
     });
   });
 

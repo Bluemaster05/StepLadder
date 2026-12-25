@@ -12,6 +12,9 @@ import { Course } from '../../courses/entities/course.entity';
 import { Step } from '../../steps/entities/step.entity';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
+import { closedReason } from '../assignment-closing.rule';
+import { isOpen } from '../assignment-opening.rule';
+import { BeforeOpenEnum } from '../enums/beforeOpen.enum';
 
 @Entity()
 export class Assignment {
@@ -24,6 +27,17 @@ export class Assignment {
   @Property({ nullable: true })
   due_date?: Date;
 
+  /** When a published assignment opens to students. Null means as soon as it is published. */
+  @Property({ type: 'datetime', nullable: true })
+  open_date?: Date | null;
+
+  /** What students see until the open date. */
+  @Enum({
+    items: () => BeforeOpenEnum,
+    default: BeforeOpenEnum.HIDE_ASSIGNMENT,
+  })
+  beforeOpen: BeforeOpenEnum & Opt = BeforeOpenEnum.HIDE_ASSIGNMENT;
+
   @Property({ onCreate: () => new Date() })
   createdAt?: Date = new Date();
 
@@ -32,6 +46,30 @@ export class Assignment {
 
   @Property()
   visableToStudents: boolean = false;
+
+  /** Closed by the teacher: students can read it but not hand anything in. */
+  @Property({ default: false })
+  isClosed: boolean & Opt = false;
+
+  /** Whether students may still hand in work after the due date. */
+  @Property({ default: false })
+  allowLateSubmissions: boolean & Opt = false;
+
+  /** The signed-in student's own due date, when they have one; see loadOwnDueDates. */
+  @Property({ persist: false, hidden: true })
+  ownDueDate?: Date;
+
+  /** Whether the open date has come, by the server's clock. Not stored. */
+  @Property({ persist: false })
+  get isOpen(): boolean & Opt {
+    return isOpen(this);
+  }
+
+  /** Whether students can hand in work right now, by the server's clock. Not stored. */
+  @Property({ persist: false })
+  get acceptsSubmissions(): boolean & Opt {
+    return isOpen(this) && closedReason(this) === null;
+  }
 
   /** Overview shown above the steps, in `instructionsFormat`. */
   @Property({ type: 'text', nullable: true })

@@ -190,6 +190,20 @@ describe('richTextToPlain', () => {
     ).toBe('One line\nnext\nitem');
   });
 
+  it('reads the code in code tabs, which is kept in attributes', () => {
+    expect(
+      richTextToPlain(
+        doc([
+          {
+            type: 'codeTabs',
+            attrs: { tabs: [{ code: 'let a;' }, { code: 'let b;' }, null] },
+          },
+          { type: 'codeTabs', attrs: {} },
+        ]),
+      ),
+    ).toBe('let a;\nlet b;');
+  });
+
   it('copes with old HTML answers and very deep documents', () => {
     expect(richTextToPlain('<p>Hello</p>').trim()).toBe('Hello');
     const depth = 5000;
@@ -309,12 +323,16 @@ describe('extractContent', () => {
     expect(isPartial).toBe(true);
   });
 
-  it('gives nothing for damaged zips', async () => {
+  it('refuses damaged zips', async () => {
     const zip = buildZip([{ name: 'a.js', data: 'hello' }]);
-    expect((await read(Buffer.from('not a zip'))).files).toEqual([]);
-    expect((await read(Buffer.alloc(0))).files).toEqual([]);
-    // Cut short: the directory points past the start
-    expect((await read(zip.subarray(10))).files).toEqual([]);
+    for (const damaged of [
+      Buffer.from('not a zip'),
+      Buffer.alloc(0),
+      // Cut short: the directory points past the start
+      zip.subarray(10),
+    ]) {
+      await expect(read(damaged)).rejects.toThrow();
+    }
   });
 
   it('compares zips without text by what is in them', async () => {

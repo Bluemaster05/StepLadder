@@ -12,13 +12,16 @@ import { removeOldJobFiles } from './jobTempCleanup';
 import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
 import { getQueuePrefix, getRedisConnection } from './redisConnection';
 import { cleanupWorkspace } from './cleanupWorkspace';
+import { waitForDatabase } from './waitForDatabase';
 import { Submission } from './entities/submission.entity';
 import { warmGraderImages } from './dockerRunner';
 import { removeOrphanedActivityLogs } from './activityLogFiles';
 import { getActivityLogsDir } from '../common/functions/storagePaths';
 import * as os from 'os';
+import { storable } from '../common/validation/storableInput';
 import { errorDetailOf, runGrader, type RunOutcome } from './runGrader';
 import { StepCompletionService } from './step-completion.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { GradingQueueService } from './grading-queue.service';
 import {
   FINAL_GRADING_STATUSES,
@@ -50,12 +53,15 @@ import {
 } from '../logging/logContext';
 import { LogSourceEnum } from '../logging/enums/logSource.enum';
 import { stackOf } from '../logging/stackOf';
+import { isDatabaseUnavailable } from '../common/functions/isUnavailable';
 import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
 import { GraderImageBuilder } from '../grader-images/graderImageBuilder';
 import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 
 // Skip submissions queued this recently: create() saves the submission just before adding its job
 const ORPHAN_GRACE_MS = 60_000;
+// How often to look for submissions whose job is gone while the worker keeps running
+const ORPHAN_CHECK_MS = 5 * 60_000;
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 // A job whose grader image is still building checks again this often
 const IMAGE_WAIT_POLL_MS = 15_000;
@@ -83,6 +89,7 @@ export class GradingWorker
   private worker?: Worker<GradingJobData>;
   private concurrencySub?: ConcurrencySubscription;
   private concurrencyTimer?: NodeJS.Timeout;
+  private orphanTimer?: NodeJS.Timeout;
   private readonly logger = new Logger(GradingWorker.name);
 
   constructor(
@@ -90,6 +97,7 @@ export class GradingWorker
     private readonly stepCompletionService: StepCompletionService,
     private readonly gradingQueueService: GradingQueueService,
     private readonly imageBuilder: GraderImageBuilder,
+    private readonly notificationsService: NotificationsService,
     private readonly similarityQueue: SimilarityQueueService,
   ) {}
 
@@ -105,14 +113,12 @@ export class GradingWorker
     void removeOldJobFiles().catch((err: unknown) =>
       this.logger.error('Failed to clean up old job files', stackOf(err)),
     );
-    try {
-      await this.recoverOrphanedSubmissions();
-    } catch (err) {
-      this.logger.error(
-        'Failed to recover orphaned grading submissions',
-        stackOf(err),
-      );
-    }
+    await this.recoverOrphanedSubmissions();
+    this.orphanTimer = setInterval(
+      () => void this.recoverOrphanedSubmissions(),
+      ORPHAN_CHECK_MS,
+    );
+    this.orphanTimer.unref();
     await this.syncConcurrency();
     this.concurrencySub = subscribeConcurrencyUpdates(
       ({ gradingConcurrency }) => this.applyConcurrency(gradingConcurrency),
@@ -153,7 +159,18 @@ export class GradingWorker
    * re-run or grade them. Jobs that stalled when the process died are still in the queue,
    * and BullMQ retries those itself.
    */
-  private async recoverOrphanedSubmissions() {
+  async recoverOrphanedSubmissions() {
+    try {
+      await this.closeOrphanedSubmissions();
+    } catch (err) {
+      this.logger.error(
+        'Failed to recover orphaned grading submissions',
+        stackOf(err),
+      );
+    }
+  }
+
+  private async closeOrphanedSubmissions() {
     const em = this.entityManager.fork();
     const unfinished = await em.find(Submission, {
       status: { $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING] },
@@ -175,7 +192,13 @@ export class GradingWorker
     );
 
     for (const submission of unfinished) {
-      if (!queuedIds.has(submission.id)) {
+      if (queuedIds.has(submission.id)) continue;
+      // Its job may have finished between the two lookups
+      await em.refresh(submission);
+      if (
+        submission.status === GradingStatusEnum.QUEUED ||
+        submission.status === GradingStatusEnum.RUNNING
+      ) {
         this.logger.warn(
           `Submission ${submission.id} was ${submission.status} with no grading job; marking it as errored`,
         );
@@ -185,7 +208,7 @@ export class GradingWorker
           em,
           {
             detail:
-              'No job for this run was left in the queue when a worker started (the job was removed or Redis was cleared).',
+              'No job for this run was left in the queue (the job was removed or Redis was cleared).',
           },
         );
       }
@@ -197,134 +220,143 @@ export class GradingWorker
       this.worker = new Worker<GradingJobData>(
         'grading',
         async (job, token) =>
-          runWithLogContext(jobLogContext(job), async () => {
-            const { type, content, instructorCodeName, submissionId } =
-              job.data;
+          runWithLogContext(jobLogContext(job), () =>
+            waitForDatabase(job, token, async () => {
+              const { type, content, instructorCodeName, submissionId } =
+                job.data;
 
-            // Fork the EntityManager for this worker context
-            const em = this.entityManager.fork();
+              // Fork the EntityManager for this worker context
+              const em = this.entityManager.fork();
 
-            const submission = await em.findOne(
-              Submission,
-              { id: submissionId },
-              { populate: ['solution.step'] },
-            );
-            if (!submission) {
-              throw new StaleGradingJobError(
-                `Submission with id ${submissionId} not found`,
+              const submission = await em.findOne(
+                Submission,
+                { id: submissionId },
+                { populate: ['solution.step'] },
               );
-            }
-            // RUNNING is allowed so a job that stalled when the process died can be picked up again
-            const isAwaitingGrade =
-              submission.status === GradingStatusEnum.QUEUED ||
-              submission.status === GradingStatusEnum.RUNNING;
-            if (!isAwaitingGrade || (submission.content ?? '') !== content) {
-              throw new StaleGradingJobError(
-                `Job does not match submission ${submissionId} (status ${submission.status}); skipping it`,
-              );
-            }
-
-            // A setup or grader image that still needs building is built on the
-            // grader-images queue; this job waits for it rather than building it here,
-            // which would hold the only grading slot for the whole build
-            if (await this.waitForImage(em, job, submission, token)) {
-              throw new DelayedError();
-            }
-
-            const run = await this.startRun(em, job, submission);
-            // A retry after a crash records into a new run
-            const logContext = currentLogContext();
-            if (logContext) logContext.gradingRunId = run.id;
-            wrap(submission).assign({
-              status: GradingStatusEnum.RUNNING,
-              gradingStartedAt: run.startedAt,
-              gradingFinishedAt: null,
-              gradingError: null,
-            });
-            await em.flush();
-
-            const totalPoints = submission.solution.step.points;
-            const jobDir = getJobDir(submissionId, run.id);
-            const outcome: RunOutcome = { phase: GradingRunPhaseEnum.PREPARE };
-
-            try {
-              // The step's config as it is now, so a re-run picks up config fixes
-              const config = await resolveConfigForStep(
-                em,
-                submission.solution.step.id,
-              );
-              wrap(run).assign({ configSnapshot: config, image: config.image });
-              await em.flush();
-
-              outcome.phase = GradingRunPhaseEnum.SETUP;
-              // The platform image, or the config's setup/grader image (built if missing)
-              const runImage = await this.imageBuilder.imageForRun(
-                em,
-                config,
-                instructorCodeName,
-              );
-              wrap(run).assign({
-                imageTag: runImage.tag,
-                imageBuild: runImage.build,
-              });
-              await em.flush();
-              outcome.phase = GradingRunPhaseEnum.PREPARE;
-
-              let files: JobFiles;
-              try {
-                files = await prepareWorkspace({
-                  submissionId,
-                  runId: run.id,
-                  type,
-                  content,
-                  graderFileName: instructorCodeName,
-                  totalPoints,
-                  config,
-                });
-              } catch (err) {
-                throw new GradingError(
-                  'Could not prepare the grading workspace (the submission or grading file is missing or unreadable)',
-                  { cause: err },
+              if (!submission) {
+                throw new StaleGradingJobError(
+                  `Submission with id ${submissionId} not found`,
+                );
+              }
+              // RUNNING is allowed so a job that stalled when the process died can be picked up again
+              const isAwaitingGrade =
+                submission.status === GradingStatusEnum.QUEUED ||
+                submission.status === GradingStatusEnum.RUNNING;
+              if (!isAwaitingGrade || (submission.content ?? '') !== content) {
+                throw new StaleGradingJobError(
+                  `Job does not match submission ${submissionId} (status ${submission.status}); skipping it`,
                 );
               }
 
-              const parsed = await runGrader({
-                config,
-                runImage,
-                files,
-                outcome,
-                activityLog: {
-                  dir: getActivityLogsDir(),
-                  fileName: `run-${run.id}.log.gz`,
-                },
-                label: `run ${run.id}`,
-              });
+              // A setup or grader image that still needs building is built on the
+              // grader-images queue; this job waits for it rather than building it here,
+              // which would hold the only grading slot for the whole build
+              if (await this.waitForImage(em, job, submission, token)) {
+                throw new DelayedError();
+              }
 
-              // Cap score at total points if it exceeds
-              const finalScore = Math.min(parsed.score, totalPoints);
-              await this.applyGrade(
-                submissionId,
-                finalScore,
-                parsed.feedbackHtml,
-                em,
-                { run, outcome },
-              );
-            } catch (err) {
-              await this.applyError(
-                submissionId,
-                toGradingErrorReason(err),
-                em,
-                {
-                  run,
+              const run = await this.startRun(em, job, submission);
+              // A retry after a crash records into a new run
+              const logContext = currentLogContext();
+              if (logContext) logContext.gradingRunId = run.id;
+              wrap(submission).assign({
+                status: GradingStatusEnum.RUNNING,
+                gradingStartedAt: run.startedAt,
+                gradingFinishedAt: null,
+                gradingError: null,
+              });
+              await em.flush();
+
+              const totalPoints = submission.solution.step.points;
+              const jobDir = getJobDir(submissionId, run.id);
+              const outcome: RunOutcome = {
+                phase: GradingRunPhaseEnum.PREPARE,
+              };
+
+              try {
+                // The step's config as it is now, so a re-run picks up config fixes
+                const config = await resolveConfigForStep(
+                  em,
+                  submission.solution.step.id,
+                );
+                wrap(run).assign({
+                  configSnapshot: config,
+                  image: config.image,
+                });
+                await em.flush();
+
+                outcome.phase = GradingRunPhaseEnum.SETUP;
+                // The platform image, or the config's setup/grader image (built if missing)
+                const runImage = await this.imageBuilder.imageForRun(
+                  em,
+                  config,
+                  instructorCodeName,
+                );
+                wrap(run).assign({
+                  imageTag: runImage.tag,
+                  imageBuild: runImage.build,
+                });
+                await em.flush();
+                outcome.phase = GradingRunPhaseEnum.PREPARE;
+
+                let files: JobFiles;
+                try {
+                  files = await prepareWorkspace({
+                    submissionId,
+                    runId: run.id,
+                    type,
+                    content,
+                    graderFileName: instructorCodeName,
+                    totalPoints,
+                    config,
+                  });
+                } catch (err) {
+                  throw new GradingError(
+                    'Could not prepare the grading workspace (the submission or grading file is missing or unreadable)',
+                    { cause: err },
+                  );
+                }
+
+                const parsed = await runGrader({
+                  config,
+                  runImage,
+                  files,
                   outcome,
-                  detail: errorDetailOf(err),
-                },
-              );
-              throw err;
-            } finally {
-              await cleanupWorkspace(jobDir);
-            }
-          }),
+                  activityLog: {
+                    dir: getActivityLogsDir(),
+                    fileName: `run-${run.id}.log.gz`,
+                  },
+                  label: `run ${run.id}`,
+                });
+
+                // Cap score at total points if it exceeds
+                const finalScore = Math.min(parsed.score, totalPoints);
+                await this.applyGrade(
+                  submissionId,
+                  finalScore,
+                  parsed.feedbackHtml,
+                  em,
+                  { run, outcome },
+                );
+              } catch (err) {
+                // Graded again once the database is back
+                if (isDatabaseUnavailable(err)) throw err;
+                await this.applyError(
+                  submissionId,
+                  toGradingErrorReason(err),
+                  em,
+                  {
+                    run,
+                    outcome,
+                    detail: errorDetailOf(err),
+                  },
+                );
+                throw err;
+              } finally {
+                await cleanupWorkspace(jobDir);
+              }
+            }),
+          ),
         {
           connection: getRedisConnection(),
           prefix: getQueuePrefix(),
@@ -376,6 +408,7 @@ export class GradingWorker
   }
 
   async onModuleDestroy() {
+    clearInterval(this.orphanTimer);
     if (this.concurrencyTimer) {
       clearInterval(this.concurrencyTimer);
       this.concurrencyTimer = undefined;
@@ -500,7 +533,9 @@ export class GradingWorker
   }
 
   /** Save what the run found, whether it succeeded or failed. */
-  private recordOutcome(run: GradingRun, outcome: RunOutcome) {
+  private recordOutcome(run: GradingRun, found: RunOutcome) {
+    // Programs can print anything, and one NUL would fail the save and lose the grade
+    const outcome = storable(found);
     wrap(run).assign({
       phase: outcome.phase ?? null,
       exitCode: outcome.exitCode ?? null,
@@ -540,7 +575,7 @@ export class GradingWorker
       throw new Error(`Submission with id ${submissionId} not found`);
     }
     // Grader scripts are written by teachers, so their feedback is cleaned like any other
-    const feedback = sanitizeFeedbackHtml(feedbackHtml);
+    const feedback = storable(sanitizeFeedbackHtml(feedbackHtml));
     wrap(submission).assign({
       grade: score,
       feedback_html: feedback,
@@ -574,6 +609,11 @@ export class GradingWorker
         stackOf(err),
       );
     }
+    const { step, user } = submission.solution;
+    await this.notificationsService.notifyAssignmentGraded(
+      step.assignment.id,
+      user.id,
+    );
   }
 
   /**
@@ -620,7 +660,7 @@ export class GradingWorker
       wrap(run).assign({
         status: GradingStatusEnum.ERROR,
         errorReason: reason,
-        errorDetail: record.detail ?? null,
+        errorDetail: storable(record.detail ?? null),
       });
     }
     await entityManager.flush();

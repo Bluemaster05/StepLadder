@@ -38,16 +38,20 @@ const ENTITIES: Record<string, string> = {
   nbsp: ' ',
 };
 
+// Far more than an agent is sent, and little enough that no pattern below takes long
+const MAX_HTML_CHARS = 256 * 1024;
+
 /** Feedback HTML as plain text: what a student would read, without the markup. */
 export function htmlToText(html: string): string {
   return html
-    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .slice(-MAX_HTML_CHARS)
+    .replace(/<(script|style)[^<>]*>[\s\S]*?<\/\1>/gi, '')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|li|h[1-6]|tr|pre)>/gi, '\n')
-    .replace(/<li[^>]*>/gi, '- ')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<li[^<>]*>/gi, '- ')
+    .replace(/<[^<>]+>/g, '')
     .replace(/&(#?\w+);/g, (match, name: string) => ENTITIES[name] ?? match)
-    .replace(/[ \t]+\n/g, '\n')
+    .replace(/(?<![ \t])[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

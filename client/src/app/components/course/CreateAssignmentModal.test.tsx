@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CreateAssignmentModal } from './CreateAssignmentModal';
 import { parseCourseForm } from './types';
 import { useAssignmentForm } from '@/lib/hooks/useAssignmentForm';
-import { createAssignment, getAssignmentById } from '@/lib/api/assignments.api';
+import { createAssignment, getAssignmentById, updateAssignment, type AssignmentResponseDto } from '@/lib/api/assignments.api';
+import { ok } from '@/test/api';
 
 vi.mock('@/lib/api/assignments.api', () => ({
   createAssignment: vi.fn(),
@@ -50,6 +51,69 @@ describe('CreateAssignmentModal and useAssignmentForm', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Assignment title must be 50 characters or fewer.'
     );
+  });
+
+  it('says when the due date closed the assignment, until late work is allowed or it moves', async () => {
+    const user = userEvent.setup();
+    const note = 'Closed because the due date has passed';
+    vi.mocked(getAssignmentById).mockResolvedValue(
+      ok<AssignmentResponseDto>({ id: 42, title: 'Lab', due_date: '2020-01-01T12:00:00.000Z' })
+    );
+
+    render(<TestHarness assignmentId={42} />);
+
+    expect(await screen.findByText(note)).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /Allow late submissions/ }));
+    expect(screen.queryByText(note)).toBeNull();
+    await user.click(screen.getByRole('checkbox', { name: /Allow late submissions/ }));
+    await user.click(screen.getByRole('button', { name: 'Clear due date' }));
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it('asks what students see before the open date once there is one, and saves both', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createAssignment).mockResolvedValue(ok<AssignmentResponseDto>({ id: 1 }));
+    render(<TestHarness />);
+
+    await user.type(screen.getByPlaceholderText('Assignment Name'), 'Lab');
+    expect(screen.queryByRole('radio')).toBeNull();
+    // Midnight is kept, unlike in a due date
+    fireEvent.change(screen.getByLabelText('Open Date:'), { target: { value: '2030-01-08T00:00' } });
+    const [hideAssignment, hideSteps] = screen.getAllByRole<HTMLInputElement>('radio');
+    expect(hideAssignment.checked).toBe(true);
+    await user.click(hideSteps);
+    await user.click(screen.getByRole('button', { name: 'Create Assignment' }));
+
+    expect(createAssignment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        open_date: new Date(2030, 0, 8).toISOString(),
+        beforeOpen: 'HIDE_STEPS',
+        due_date: null,
+      })
+    );
+  });
+
+  it('fills in a saved open date exactly, and can clear it', async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateAssignment).mockResolvedValue(ok<AssignmentResponseDto>({ id: 42 }));
+    vi.mocked(getAssignmentById).mockResolvedValue(
+      // Midnight UTC, which a due date would read as a date without a time
+      ok<AssignmentResponseDto>({
+        id: 42,
+        title: 'Lab',
+        open_date: '2030-01-08T00:00:00.000Z',
+        beforeOpen: 'HIDE_STEPS',
+      })
+    );
+    render(<TestHarness assignmentId={42} />);
+
+    const input = await screen.findByLabelText<HTMLInputElement>('Open Date:');
+    expect(new Date(input.value).toISOString()).toBe('2030-01-08T00:00:00.000Z');
+    expect(screen.getAllByRole<HTMLInputElement>('radio')[1].checked).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Clear open date' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(updateAssignment).toHaveBeenCalledWith(42, expect.objectContaining({ open_date: null }));
   });
 
   it('displays formatted server errors in an alert when loading an assignment to edit fails', async () => {

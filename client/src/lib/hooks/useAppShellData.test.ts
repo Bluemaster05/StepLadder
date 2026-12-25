@@ -77,7 +77,7 @@ describe('useAppShellData course order', () => {
       })
     );
     const shell = render('/teacher/courses/3');
-    // The visit is saved first
+    // Opened before the list arrived
     await act(async () => {});
     await act(async () => deliver());
     expect(shell.ids()).toEqual([3, 1, 2]);

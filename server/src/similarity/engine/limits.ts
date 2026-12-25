@@ -14,9 +14,6 @@ export const MAX_FILES = 300;
 export const MAX_FILE_BYTES = 1024 * 1024;
 /** Text read from one submission in total. */
 export const MAX_TOTAL_BYTES = 5 * 1024 * 1024;
-/** Entries looked at in a zip's directory, which can list far more than it holds. */
-export const MAX_ZIP_ENTRIES = 20_000;
-export const MAX_ZIP_DIRECTORY_BYTES = 8 * 1024 * 1024;
 
 // --- Fingerprints ---
 

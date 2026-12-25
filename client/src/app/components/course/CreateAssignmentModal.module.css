@@ -23,6 +23,7 @@
   width: 100%;
   max-width: 580px;
   max-height: 90vh;
+  overflow-y: auto;
   position: relative;
   padding: 40px 44px;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
@@ -136,9 +137,30 @@
   font-weight: 500;
 }
 
-/* Due Date section */
+/* Open and due dates */
 .dueDateSection {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
   margin-bottom: 28px;
+}
+
+.dateSection {
+  position: relative;
+}
+
+.beforeOpen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.beforeOpen .sectionLabel {
+  padding: 0;
 }
 
 .sectionLabel {

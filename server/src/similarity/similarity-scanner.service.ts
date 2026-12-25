@@ -24,7 +24,8 @@ import { lockStepFlags, removeOpenMatches, saveScan } from './flagStore';
 
 const LOAD_CHUNK = 100;
 
-export type ScanResult = 'scanned' | 'unchanged' | 'off' | 'missing';
+export type ScanResult =
+  'scanned' | 'unchanged' | 'off' | 'archived' | 'missing';
 
 interface FingerprintRow {
   solution_id: number;
@@ -51,9 +52,11 @@ export class SimilarityScanner {
     const step = await em.findOne(
       Step,
       { id: stepId },
-      { populate: ['submissionType'] },
+      { populate: ['submissionType', 'assignment.course'] },
     );
     if (!step) return 'missing';
+    // Read-only, and its uploads may be gone, which would look like everyone's work changed
+    if (step.assignment.course.archivedAt) return 'archived';
     const type = step.submissionType.type;
     if (!step.similarityCheckEnabled || type === SubmissionTypeEnum.None) {
       await em.transactional(async (tx) => {

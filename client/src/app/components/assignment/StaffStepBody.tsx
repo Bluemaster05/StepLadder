@@ -2,6 +2,7 @@
 
 import { GradingNotes } from '@/app/components/grading-notes';
 import { isFileSubmissionType } from '@/lib/submissionFiles';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { AssignmentResources } from './AssignmentResources';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
@@ -20,13 +21,22 @@ export interface StaffStepBodyProps {
   submission: StepSubmissionState;
   /** The step's files and links. */
   attachments: AttachmentsState;
+  /** Archived courses are read-only, so test submissions are hidden. */
+  readOnly?: boolean;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 /** The read-only view of a step for teachers and TAs, with their test submission tucked away. */
-export function StaffStepBody({ step, submission, attachments }: StaffStepBodyProps) {
+export function StaffStepBody({
+  step,
+  submission,
+  attachments,
+  readOnly = false,
+  onBrowseFiles,
+}: StaffStepBodyProps) {
   // An ungraded step takes no submissions, so there is nothing to test
   const showTestArea =
-    getStepSubmissionTypeName(step) !== 'None' && step.gradingType?.type !== 'NONE';
+    !readOnly && getStepSubmissionTypeName(step) !== 'None' && step.gradingType?.type !== 'NONE';
 
   return (
     <>
@@ -74,7 +84,7 @@ export function StaffStepBody({ step, submission, attachments }: StaffStepBodyPr
             </svg>
           </summary>
           <div className={styles.testStepBody}>
-            <StepSubmissionArea step={step} submission={submission} />
+            <StepSubmissionArea step={step} submission={submission} onBrowseFiles={onBrowseFiles} />
           </div>
         </details>
       )}

@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { IsString, MinLength } from 'class-validator';
+import { MaxLength } from '../../common/validation/validationDecorators';
 
 export class StudentCandidatesQueryDto {
   @ApiProperty({

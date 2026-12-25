@@ -54,6 +54,7 @@ import {
   zipGraderFiles,
 } from './agentResults';
 import { createUploadCode, UPLOAD_LINK_TTL_MS } from './uploadLinks';
+import { unstorableInputReason } from '../common/validation/storableInput';
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 
@@ -81,11 +82,18 @@ function validationMessages(errors: ValidationError[], prefix = ''): string[] {
   });
 }
 
+/** Refuse text the database can't store, as the web API's validation does. */
+function assertStorable(input: unknown): void {
+  const reason = unstorableInputReason(input);
+  if (reason) throw new ToolError(reason);
+}
+
 /** Validate tool input with the same DTO (and rules) as the web API. */
 async function checkedDto<T extends object>(
   cls: new () => T,
   input: object,
 ): Promise<T> {
+  assertStorable(input);
   const dto = plainToInstance(cls, input);
   const errors = await validate(dto, {
     whitelist: true,
@@ -467,6 +475,7 @@ export class AgentMcpService {
       },
       (args) =>
         this.tool(async () => {
+          assertStorable(args);
           // 404 for a lab this teacher doesn't own
           await this.labs.findOne(args.labId, user);
           if (args.kind === 'sample' && !args.sampleName) {

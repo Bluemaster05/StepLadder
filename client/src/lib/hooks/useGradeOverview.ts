@@ -9,6 +9,10 @@ import {
   type AssignmentResponseDto,
 } from '@/lib/api/assignments.api';
 import { overrideAssignmentGrade, overrideStepGrade } from '@/lib/api/grade-overrides.api';
+import {
+  overrideAssignmentDueDate,
+  overrideStepAttempts,
+} from '@/lib/api/student-overrides.api';
 import { getSteps, type StepResponseDto } from '@/lib/api/steps.api';
 import {
   stepProgressStatus,
@@ -54,6 +58,7 @@ async function loadGradeOverview(courseId: number, assignmentId: number): Promis
       isStarted: b.isStarted,
       pointsEarned: b.pointsEarned ?? 0,
       gradeOverride: b.gradeOverride ?? null,
+      dueDateOverride: b.dueDateOverride ?? null,
       totalPoints: b.totalPoints ?? totalPoints,
     })),
   };
@@ -137,6 +142,7 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
                     ? st.points
                     : 0),
                 gradeOverride: st.gradeOverride ?? null,
+                attemptOverride: st.attemptOverride ?? null,
                 status: stepProgressStatus(st),
                 isComplete: st.isComplete,
                 isUnlocked: st.isUnlocked,
@@ -172,6 +178,7 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
                     isComplete: res.data.isComplete,
                     pointsEarned: res.data.pointsEarned ?? s.pointsEarned,
                     gradeOverride: res.data.gradeOverride ?? null,
+                    dueDateOverride: res.data.dueDateOverride ?? null,
                     totalPoints: res.data.totalPoints ?? s.totalPoints,
                     isLoadingSteps: false,
                   }
@@ -211,6 +218,26 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
   const handleOverrideAssignmentGrade = useCallback(
     async (studentId: number, grade: number | null) => {
       const res = await overrideAssignmentGrade(assignmentId, studentId, grade).catch(() => null);
+      if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
+      await loadStudentSteps(studentId, true);
+      return null;
+    },
+    [assignmentId, loadStudentSteps]
+  );
+
+  const handleOverrideStepAttempts = useCallback(
+    async (studentId: number, stepId: number, extraAttempts: number | null) => {
+      const res = await overrideStepAttempts(stepId, studentId, extraAttempts).catch(() => null);
+      if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
+      await loadStudentSteps(studentId, true);
+      return null;
+    },
+    [loadStudentSteps]
+  );
+
+  const handleOverrideAssignmentDueDate = useCallback(
+    async (studentId: number, dueDate: string | null) => {
+      const res = await overrideAssignmentDueDate(assignmentId, studentId, dueDate).catch(() => null);
       if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
       await loadStudentSteps(studentId, true);
       return null;
@@ -273,6 +300,8 @@ export function useGradeOverview(courseId: number, assignmentId: number) {
     onToggleStep: handleToggleStep,
     onOverrideStepGrade: handleOverrideStepGrade,
     onOverrideAssignmentGrade: handleOverrideAssignmentGrade,
+    onOverrideStepAttempts: handleOverrideStepAttempts,
+    onOverrideAssignmentDueDate: handleOverrideAssignmentDueDate,
   };
 }
 

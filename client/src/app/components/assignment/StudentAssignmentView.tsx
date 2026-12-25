@@ -1,11 +1,13 @@
 'use client';
 
 import type { GradeOverride } from '@/app/components/grade-override';
+import type { DueDateOverride } from '@/app/components/student-override';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions } from './AssignmentInstructions';
 import { StudentDetailsPanel, StudentProgressPanel } from './AssignmentRail';
 import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsListParts';
+import { openDateText } from '@/app/components/dashboard/types';
 import { StepCard, StepStatusPill } from './StepCard';
 import { StepInstructions } from './StepInstructions';
 import { StepSubmissionArea } from './StepSubmissionArea';
@@ -13,8 +15,10 @@ import {
   assignmentCourseLabels,
   calculateTotalPoints,
   getStudentStepStatus,
+  isAssignmentClosed,
   isStepLocked,
   nextStepToDo,
+  opensAt,
   stepTypeLabel,
   unlockRule,
   type BaseAssignmentViewProps,
@@ -26,6 +30,8 @@ import { LoadError } from '@/app/components/load-error';
 export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
   /** Set when the teacher replaced the assignment's grade. */
   gradeOverride: GradeOverride | null;
+  /** Set when the teacher gave this student a custom due date. */
+  dueDateOverride?: DueDateOverride | null;
   onCompleteStep?: (step: StepDisplayItem) => void;
   completingStepId?: number | null;
 }
@@ -48,12 +54,17 @@ export function StudentAssignmentView({
   today,
   attachments,
   stepAttachments,
+  onBrowseFiles,
   gradeOverride,
+  dueDateOverride = null,
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
+  const isClosed = isAssignmentClosed(assignment);
+  const openDate = opensAt(assignment);
   const { earned, total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
+  const archived = Boolean(assignment?.course?.archivedAt);
   const submittedCount = steps.filter((step) => step.isComplete || step.attemptsMade > 0).length;
   const handleSelectNextStep = (step: StepDisplayItem) => {
     if (!expandedStepIds.has(step.id)) onToggleStep(step);
@@ -66,7 +77,14 @@ export function StudentAssignmentView({
           courseLabel={label}
           courseTitle={title}
           title={assignment?.title ?? 'Assignment'}
+          actions={archived ? <span className={styles.heroBadge}>Archived</span> : undefined}
         />
+
+        {archived && (
+          <p className={styles.archivedNotice} role="status">
+            This course is archived and read-only. Submissions are closed.
+          </p>
+        )}
 
         <AssignmentInstructions
           format={assignment?.instructionsFormat}
@@ -77,9 +95,11 @@ export function StudentAssignmentView({
 
         <StepsSectionHeader
           rightContent={
-            <span className={styles.sectionCount}>
-              {submittedCount} of {steps.length} submitted
-            </span>
+            !openDate && (
+              <span className={styles.sectionCount}>
+                {submittedCount} of {steps.length} submitted
+              </span>
+            )
           }
         />
 
@@ -89,6 +109,10 @@ export function StudentAssignmentView({
             <StepsLoadingState />
           ) : loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
+          ) : openDate ? (
+            <div className={styles.notice}>
+              Steps open {openDateText(openDate)}
+            </div>
           ) : steps.length === 0 ? (
             <StepsEmptyState />
           ) : (
@@ -104,9 +128,9 @@ export function StudentAssignmentView({
                   allowExpandWhenLocked={false}
                   onToggle={() => onToggleStep(step)}
                   meta={stepMeta(step)}
-                  lockReason={locked && idx > 0 ? unlockRule(steps[idx - 1]) : undefined}
+                  lockReason={locked && idx > 0 && !isClosed ? unlockRule(steps[idx - 1]) : undefined}
                   isDone={step.isComplete}
-                  status={<StepStatusPill status={getStudentStepStatus(step, locked, submission)} />}
+                  status={<StepStatusPill status={getStudentStepStatus(step, locked, submission, isClosed)} />}
                 >
                   <StepInstructions step={step} />
                   {stepAttachments(step.id).items.length > 0 && (
@@ -118,9 +142,12 @@ export function StudentAssignmentView({
                     />
                   )}
                   <StepSubmissionArea
+                    onBrowseFiles={onBrowseFiles}
                     step={step}
                     submission={submission}
-                    onCompleteStep={onCompleteStep}
+                    isClosed={isClosed}
+                    readOnly={archived}
+                    onCompleteStep={archived ? undefined : onCompleteStep}
                     isCompleting={completingStepId === step.id}
                     hasNextStep={idx < steps.length - 1}
                     isNextStepOpen={
@@ -135,16 +162,19 @@ export function StudentAssignmentView({
       </div>
 
       <aside className={styles.rail}>
-        <StudentProgressPanel
-          steps={steps}
-          next={nextStepToDo(assignment, steps)}
-          onSelectStep={handleSelectNextStep}
-        />
+        {!openDate && (
+          <StudentProgressPanel
+            steps={steps}
+            next={isClosed ? null : nextStepToDo(assignment, steps)}
+            onSelectStep={handleSelectNextStep}
+          />
+        )}
         <StudentDetailsPanel
           assignment={assignment}
           today={today}
           pointsEarned={earned}
           gradeOverride={gradeOverride}
+          dueDateOverride={dueDateOverride}
           totalPoints={total}
           courseText={[label, title].filter(Boolean).join(' · ')}
         />

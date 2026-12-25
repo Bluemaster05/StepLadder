@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import { ArrowUpRightIcon } from "../header/icons";
 import { courseIconFor } from "./courseIcons";
 import { DashboardCalendar } from "./DashboardCalendar";
@@ -187,16 +187,16 @@ export function TeacherDashboardView({
               Create course
             </button>
             {graderHref && (
-              <Link href={graderHref} className={styles.primaryButton}>
+              <AppLink href={graderHref} className={styles.primaryButton}>
                 Open grader
                 <ArrowUpRightIcon size={14} />
-              </Link>
+              </AppLink>
             )}
           </div>
         </header>
 
         <section className={styles.stats} aria-label="Summary">
-          <Link href={STUDENTS_HREF} className={styles.statCard}>
+          <AppLink href={STUDENTS_HREF} className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Enrolled students</span>
               <span className={styles.statCardArrow}>
@@ -207,7 +207,7 @@ export function TeacherDashboardView({
             <p className={styles.statSub}>
               {courses.length > 0 ? `Across ${plural(courses.length, "course")}` : "No courses yet"}
             </p>
-          </Link>
+          </AppLink>
 
           <LinkedStatCard
             href={graderHref ?? ASSIGNMENTS_HREF}
@@ -228,7 +228,7 @@ export function TeacherDashboardView({
             <p className={styles.statSub}>{plural(stats.deadlinesToday, "deadline")} today</p>
           </div>
 
-          <Link href={GRADING_RUNS_HREF} className={styles.statCard}>
+          <AppLink href={GRADING_RUNS_HREF} className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Grading runs (7d)</span>
               <span className={styles.statCardArrow}>
@@ -239,7 +239,7 @@ export function TeacherDashboardView({
             <p className={styles.statSub}>
               {stats.running} running · {stats.failed} {stats.failed === 1 ? "needs" : "need"} retry
             </p>
-          </Link>
+          </AppLink>
         </section>
 
         <section aria-label="My courses">
@@ -253,7 +253,7 @@ export function TeacherDashboardView({
             <>
               <div className={styles.courses}>
                 {shownCourses.map((course) => (
-                  <Link key={course.id} href={`/teacher/courses/${course.id}`} className={styles.courseCard}>
+                  <AppLink key={course.id} href={`/teacher/courses/${course.id}`} className={styles.courseCard}>
                     <span className={styles.courseTop}>
                       <svg
                         className={styles.courseIcon}
@@ -274,7 +274,7 @@ export function TeacherDashboardView({
                       {course.studentCount === null ? "" : `${plural(course.studentCount, "student")} · `}
                       {plural(course.activeAssignments, "active assignment")}
                     </span>
-                  </Link>
+                  </AppLink>
                 ))}
               </div>
               {toggle && <ShowMore onClick={toggle.onClick}>{toggle.label}</ShowMore>}
@@ -286,9 +286,9 @@ export function TeacherDashboardView({
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>Upcoming assignments</h2>
             {upcoming.length > 0 && (
-              <Link href={ASSIGNMENTS_HREF} className={styles.textLink}>
+              <AppLink href={ASSIGNMENTS_HREF} className={styles.textLink}>
                 View all {upcoming.length} →
-              </Link>
+              </AppLink>
             )}
           </div>
           {upcoming.length === 0 ? (
@@ -311,7 +311,7 @@ export function TeacherDashboardView({
                     ? Math.min(100, Math.round((assignment.completed / total) * 100))
                     : 0;
                 return (
-                  <Link key={assignment.id} href={assignmentHref(assignment)} className={styles.row}>
+                  <AppLink key={assignment.id} href={assignmentHref(assignment)} className={styles.row}>
                     <span className={styles.rowMain}>
                       <span className={styles.rowTitle}>{assignment.title}</span>
                       <span className={styles.rowSub}>{assignment.courseTitle}</span>
@@ -347,7 +347,7 @@ export function TeacherDashboardView({
                         <span className={styles.rowSub}>No due date</span>
                       )}
                     </span>
-                  </Link>
+                  </AppLink>
                 );
               })}
             </div>
@@ -357,9 +357,9 @@ export function TeacherDashboardView({
         <section aria-label="Grading runs">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>Grading runs</h2>
-            <Link href={GRADING_RUNS_HREF} className={styles.textLink}>
+            <AppLink href={GRADING_RUNS_HREF} className={styles.textLink}>
               View all runs →
-            </Link>
+            </AppLink>
           </div>
           {gradingRuns.length === 0 && totalRuns === 0 ? (
             <p className={styles.emptyCard}>{loading
@@ -408,7 +408,7 @@ export function TeacherDashboardView({
                   {gradingRuns.map((group) => {
                     const runPct = group.total > 0 ? Math.min(100, Math.round((group.graded / group.total) * 100)) : 0;
                     return (
-                      <Link
+                      <AppLink
                         key={group.assignmentId}
                         href={`/teacher/courses/${group.courseId}/assignments/${group.assignmentId}/grading-runs`}
                         className={`${styles.row} ${styles.runsRow}`}
@@ -443,7 +443,7 @@ export function TeacherDashboardView({
                           )}
                           <span className={styles.rowSub}>{group.detail}</span>
                         </span>
-                      </Link>
+                      </AppLink>
                     );
                   })}
                 </>
@@ -467,9 +467,9 @@ export function TeacherDashboardView({
               <h2 className={styles.railTitle}>Platform overview</h2>
             </div>
             <p className={styles.railMeta}>Users, grading workers, errors, and jobs</p>
-            <Link href={platformHref} className={`${styles.textLink} ${styles.manageLink}`}>
+            <AppLink href={platformHref} className={`${styles.textLink} ${styles.manageLink}`}>
               Open admin dashboard →
-            </Link>
+            </AppLink>
           </section>
         )}
 
@@ -479,7 +479,7 @@ export function TeacherDashboardView({
           </div>
           {configCount !== null && <p className={styles.railMeta}>{plural(configCount, "config")}</p>}
           {configs.map((config) => (
-            <Link key={config.id} href={`${GRADE_CONFIGS_HREF}/${config.id}`} className={styles.configRow}>
+            <AppLink key={config.id} href={`${GRADE_CONFIGS_HREF}/${config.id}`} className={styles.configRow}>
               <span className={styles.rowMain}>
                 <span className={styles.ladderTitle}>{config.name}</span>
                 <span className={styles.rowSub}>{config.detail}</span>
@@ -487,11 +487,11 @@ export function TeacherDashboardView({
               <span className={styles.configChevron}>
                 <ChevronRightIcon />
               </span>
-            </Link>
+            </AppLink>
           ))}
-          <Link href={GRADE_CONFIGS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
+          <AppLink href={GRADE_CONFIGS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
             Manage grader configs →
-          </Link>
+          </AppLink>
         </section>
       </div>
       {createCourseModal}

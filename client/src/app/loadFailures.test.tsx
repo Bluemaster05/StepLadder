@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listJobs, runJobNow } from '@/lib/api/admin-jobs.api';
 import { getAssignmentById, getAssignments, updateAssignment } from '@/lib/api/assignments.api';
 import { getProfile, logout } from '@/lib/api/auth.api';
-import { getCourseById, getCourseMembers } from '@/lib/api/courses.api';
+import { getCourseById, getCourseMemberCounts } from '@/lib/api/courses.api';
 import { getGraderQueueCounts } from '@/lib/api/grader-queue.api';
 import { useLogout } from '@/lib/hooks/useLogout';
 import { failed, ok } from '@/test/api';
 import { renderWithSnackbars } from '@/test/snackbars';
-import DashboardRedirectPage from './(app)/dashboard/page';
+import { DashboardRedirect } from './(app)/RedirectContainers';
 import { CreateAssignmentModalContainer } from './(app)/teacher/courses/[courseId]/CreateAssignmentModalContainer';
 import TeacherCoursePage from './(app)/teacher/courses/[courseId]/page';
 import AdminJobsPage from './(app)/teacher/jobs/page';
@@ -34,7 +34,7 @@ describe('when the server fails', () => {
 
   it("a course page doesn't claim there are no assignments, and can try again", async () => {
     vi.mocked(getCourseById).mockResolvedValue(ok({ id: 1, title: 'Algorithms' }));
-    vi.mocked(getCourseMembers).mockResolvedValue(failed('Down'));
+    vi.mocked(getCourseMemberCounts).mockResolvedValue(failed('Down'));
     vi.mocked(getGraderQueueCounts).mockResolvedValue(failed('Down'));
     vi.mocked(getAssignments).mockResolvedValue(failed('Failed to fetch assignments'));
     renderWithSnackbars(<TeacherCoursePage />);
@@ -64,7 +64,7 @@ describe('when the server fails', () => {
 
   it('/dashboard says so instead of guessing the role', async () => {
     vi.mocked(getProfile).mockResolvedValue(failed('Failed to fetch profile'));
-    renderWithSnackbars(<DashboardRedirectPage />);
+    renderWithSnackbars(<DashboardRedirect />);
     expect(await screen.findByText('Failed to fetch profile')).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();
 

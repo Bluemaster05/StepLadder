@@ -157,6 +157,8 @@ export function StepCard({
 
   return (
     <div
+      // Read by useStepActivity to tell which step is being worked on
+      data-step-id={step.id}
       className={`${styles.stepCard} ${isExpanded ? styles.stepCardExpanded : ''} ${
         isLocked && isDimmed ? styles.stepCardDimmed : ''
       } ${isDraft ? styles.stepCardDraft : ''}`}

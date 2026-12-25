@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, Max, Min } from 'class-validator';
+import { IsOptionalNotNull } from '../../common/validation/validationDecorators';
 import { RequestLogModeEnum } from '../enums/requestLogMode.enum';
 
 export const MIN_LOG_RETENTION_DAYS = 1;
@@ -36,7 +37,7 @@ export class UpdateLoggingSettingsDto {
     enumName: 'RequestLogModeEnum',
   })
   @IsEnum(RequestLogModeEnum)
-  @IsOptional()
+  @IsOptionalNotNull()
   requestLogMode?: RequestLogModeEnum;
 
   @ApiPropertyOptional({
@@ -47,7 +48,7 @@ export class UpdateLoggingSettingsDto {
   @IsInt()
   @Min(MIN_LOG_RETENTION_DAYS)
   @Max(MAX_LOG_RETENTION_DAYS)
-  @IsOptional()
+  @IsOptionalNotNull()
   logRetentionDays?: number;
 
   @ApiPropertyOptional({
@@ -58,6 +59,6 @@ export class UpdateLoggingSettingsDto {
   @IsInt()
   @Min(MIN_SLOW_REQUEST_MS)
   @Max(MAX_SLOW_REQUEST_MS)
-  @IsOptional()
+  @IsOptionalNotNull()
   slowRequestMs?: number;
 }

@@ -36,7 +36,8 @@ export type MockEntityManager = {
  * Builds a fresh EntityManager mock. Defaults:
  * - persist / remove return the mock itself so `em.persist(x).flush()` chains work
  * - flush resolves to undefined
- * - create returns the data object it was given
+ * - create returns the data object it was given, and findOneOrFail the last one created of
+ *   that entity
  * - fork returns the same mock
  * - nativeUpdate resolves to 1 (one row changed), nativeDelete to 0
  * - populate resolves to the entity it was given
@@ -47,8 +48,14 @@ export function createMockEntityManager(): MockEntityManager {
   em.findOne = vi.fn().mockResolvedValue(null);
   em.find = vi.fn().mockResolvedValue([]);
   em.findAll = vi.fn().mockResolvedValue([]);
-  em.findOneOrFail = vi.fn();
-  em.create = vi.fn((_entity: unknown, data: unknown) => data);
+  const created = new Map<unknown, unknown>();
+  em.findOneOrFail = vi.fn((entity: unknown) =>
+    Promise.resolve(created.get(entity)),
+  );
+  em.create = vi.fn((entity: unknown, data: unknown) => {
+    created.set(entity, data);
+    return data;
+  });
   em.persist = vi.fn(() => em);
   em.flush = vi.fn().mockResolvedValue(undefined);
   em.remove = vi.fn(() => em);

@@ -14,6 +14,11 @@ import { stackOf } from '../logging/stackOf';
 
 const SHELL_PATH = /^\/api\/sandbox-sessions\/(\d+)\/shell$/;
 
+/** Answers an upgrade with an error instead, and hangs up. */
+function refuse(socket: Duplex, status: string) {
+  socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
+}
+
 /** The value of one cookie in a Cookie header. */
 export function cookieValue(
   header: string | undefined,
@@ -70,11 +75,28 @@ export class SandboxShellProxy implements OnApplicationBootstrap {
     server.on(
       'upgrade',
       (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-        const { pathname, searchParams } = new URL(req.url ?? '', 'http://api');
-        const match = SHELL_PATH.exec(pathname);
-        // Other upgrades aren't ours; leave them for whoever else listens
-        if (!match) return;
-        void this.upgrade(req, socket, head, Number(match[1]), searchParams);
+        // Node drops its own socket error listener before 'upgrade', so a client that hangs
+        // up before handleUpgrade adds one would otherwise crash the process
+        const onSocketError = () => socket.destroy();
+        socket.on('error', onSocketError);
+        // Not every request target is a URL ("//" isn't)
+        const url = URL.parse(req.url ?? '', 'http://api');
+        const match = SHELL_PATH.exec(url?.pathname ?? '');
+        if (!url || !match) {
+          refuse(socket, '404 Not Found');
+          return;
+        }
+        this.upgrade(
+          req,
+          socket,
+          head,
+          Number(match[1]),
+          url.searchParams,
+          onSocketError,
+        ).catch((err: unknown) => {
+          this.logger.error('Failed to open a shell', stackOf(err));
+          socket.destroy();
+        });
       },
     );
   }
@@ -85,28 +107,23 @@ export class SandboxShellProxy implements OnApplicationBootstrap {
     head: Buffer,
     sessionId: number,
     params: URLSearchParams,
+    onSocketError: () => void,
   ) {
-    // Node drops its own socket error listener before 'upgrade', so a browser that hangs up
-    // while we check who it is would otherwise crash the process
-    const onSocketError = () => socket.destroy();
-    socket.on('error', onSocketError);
-    const refuse = (status: string) => {
-      socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
-    };
-    if (!isAllowedOrigin(req.headers.origin)) return refuse('403 Forbidden');
+    if (!isAllowedOrigin(req.headers.origin))
+      return refuse(socket, '403 Forbidden');
 
     const userId = await this.teacherId(req);
-    if (userId === null) return refuse('401 Unauthorized');
+    if (userId === null) return refuse(socket, '401 Unauthorized');
     let status: SandboxSessionStatusEnum | null;
     try {
       status = await this.sessions.statusFor(sessionId, userId);
     } catch (err) {
       this.logger.error('Failed to look up a shell session', stackOf(err));
-      return refuse('500 Internal Server Error');
+      return refuse(socket, '500 Internal Server Error');
     }
-    if (status === null) return refuse('404 Not Found');
+    if (status === null) return refuse(socket, '404 Not Found');
     if (status !== SandboxSessionStatusEnum.READY)
-      return refuse('409 Conflict');
+      return refuse(socket, '409 Conflict');
 
     const cols = Number(params.get('cols')) || 80;
     const rows = Number(params.get('rows')) || 24;

@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction, SubmitEvent } from 'react';
+import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type { CourseResponseDto } from '@/lib/api/courses.api';
 
 export interface BaseAssignmentItem {
@@ -6,6 +7,10 @@ export interface BaseAssignmentItem {
   title: string;
   dueDateText: string;
   dueDate: string | null;
+  /** Students can't hand in work any more */
+  isClosed: boolean;
+  /** When it opens to students; null once it has */
+  opensAt: string | null;
 }
 
 export interface StudentAssignmentItem extends BaseAssignmentItem {
@@ -13,7 +18,6 @@ export interface StudentAssignmentItem extends BaseAssignmentItem {
   /** Whether the student has completed or attempted any step. */
   isStarted: boolean;
   statusLabel: string;
-  isUpcoming: boolean;
   visableToStudents?: boolean;
 }
 
@@ -137,13 +141,20 @@ export function toDatetimeLocalString(dateStr?: string | null): string {
     }
 
     const d = new Date(trimmed);
-    if (isNaN(d.getTime())) return '';
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return isNaN(d.getTime()) ? '' : toDatetimeLocal(d);
   } catch {
     return '';
   }
 }
+
+/** A date in the value format a datetime-local input expects. */
+export function toDatetimeLocal(d: Date): string {
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** What students see of a published assignment until it opens. */
+export type BeforeOpen = AssignmentResponseDto['beforeOpen'];
 
 /** State and actions the Create / Edit Assignment modal renders from (see useAssignmentForm). */
 export interface AssignmentFormState {
@@ -152,8 +163,20 @@ export interface AssignmentFormState {
   setTitle: Dispatch<SetStateAction<string>>;
   dueDate: string;
   setDueDate: Dispatch<SetStateAction<string>>;
+  /** Empty when it opens as soon as it is published */
+  openDate: string;
+  setOpenDate: Dispatch<SetStateAction<string>>;
+  beforeOpen: BeforeOpen;
+  setBeforeOpen: Dispatch<SetStateAction<BeforeOpen>>;
   visableToStudents: boolean;
   setVisableToStudents: Dispatch<SetStateAction<boolean>>;
+  /** Closed by hand, whatever the due date */
+  isClosed: boolean;
+  setIsClosed: Dispatch<SetStateAction<boolean>>;
+  allowLateSubmissions: boolean;
+  setAllowLateSubmissions: Dispatch<SetStateAction<boolean>>;
+  /** With the form as it stands, the due date is what closes the assignment */
+  isClosedByDueDate: boolean;
   isSequential: boolean;
   setIsSequential: Dispatch<SetStateAction<boolean>>;
   /** TAs may confirm and dismiss similarity flags */

@@ -3,15 +3,20 @@ import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
-  IsISO8601,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
-  MaxLength,
 } from 'class-validator';
 import { StepProgressionModeEnum } from '../../steps/enums/stepProgressionMode.enum';
+import { BeforeOpenEnum } from '../enums/beforeOpen.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  IsValidIsoDate,
+  MaxLength,
+  trimString,
+} from '../../common/validation/validationDecorators';
 
 export class CreateAssignmentDto {
   @ApiProperty({
@@ -19,9 +24,7 @@ export class CreateAssignmentDto {
     example: 'Assignment 1',
     maxLength: 50,
   })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(trimString)
   @IsNotEmpty()
   @MaxLength(50)
   @IsString()
@@ -35,15 +38,37 @@ export class CreateAssignmentDto {
     format: 'date-time',
     nullable: true,
   })
-  @IsISO8601()
+  @IsValidIsoDate()
   @IsOptional()
   due_date?: Date | null;
+
+  @ApiPropertyOptional({
+    description:
+      'When a published assignment opens to students. Must be in ISO 8601 format and before the due date. Null means it opens as soon as it is published.',
+    example: '2023-01-01T00:00:00.000Z',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  @IsValidIsoDate()
+  @IsOptional()
+  open_date?: Date | null;
+
+  @ApiPropertyOptional({
+    description:
+      'What students see until the open date: nothing, or the assignment without its steps',
+    enum: BeforeOpenEnum,
+    example: BeforeOpenEnum.HIDE_ASSIGNMENT,
+  })
+  @IsEnum(BeforeOpenEnum)
+  @IsOptionalNotNull()
+  beforeOpen?: BeforeOpenEnum;
 
   @ApiProperty({
     description: 'The ID of the course the assignment belongs to',
     example: 1,
   })
-  @IsNumber()
+  @IsPositiveId()
   course_id!: number;
 
   @ApiProperty({
@@ -51,8 +76,25 @@ export class CreateAssignmentDto {
     example: true,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   visableToStudents?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Closes the assignment: students can read it but not hand anything in, whatever its due date',
+    example: false,
+  })
+  @IsBoolean()
+  @IsOptionalNotNull()
+  isClosed?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Whether students may still hand in work after the due date',
+    example: false,
+  })
+  @IsBoolean()
+  @IsOptionalNotNull()
+  allowLateSubmissions?: boolean;
 
   @ApiPropertyOptional({
     description: 'How steps are presented to students',
@@ -60,7 +102,7 @@ export class CreateAssignmentDto {
     enum: StepProgressionModeEnum,
   })
   @IsEnum(StepProgressionModeEnum)
-  @IsOptional()
+  @IsOptionalNotNull()
   step_progression_mode?: StepProgressionModeEnum;
 
   @ApiPropertyOptional({
@@ -80,7 +122,7 @@ export class CreateAssignmentDto {
     example: ContentFormatEnum.RICH_TEXT,
   })
   @IsEnum(ContentFormatEnum)
-  @IsOptional()
+  @IsOptionalNotNull()
   instructions_format?: ContentFormatEnum;
 
   @ApiPropertyOptional({
@@ -89,6 +131,6 @@ export class CreateAssignmentDto {
     example: false,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   allow_ta_similarity_resolution?: boolean;
 }

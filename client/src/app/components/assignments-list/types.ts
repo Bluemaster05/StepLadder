@@ -1,4 +1,4 @@
-import { DAY_MS, formatTime, startOfDay } from "@/app/components/dashboard/types";
+import { daysUntil, formatTime, openDateText } from "@/app/components/dashboard/types";
 
 export type AssignmentListRole = "teacher" | "ta";
 export type AssignmentStatusFilter = "all" | "upcoming" | "past" | "draft";
@@ -11,6 +11,10 @@ export interface AssignmentListItem {
   role: AssignmentListRole;
   dueDate: string | null;
   published: boolean;
+  /** Students can't hand in work any more */
+  isClosed: boolean;
+  /** When it opens to students; null once it has */
+  opensAt: string | null;
   /** Submissions waiting for a grade; null when they couldn't be counted */
   toGrade: number | null;
 }
@@ -29,11 +33,6 @@ export function assignmentHref(item: Pick<AssignmentListItem, "role" | "courseId
   return `/${item.role}/courses/${item.courseId}/assignments/${item.id}`;
 }
 
-/** Whole days from today to the due date: 0 today, negative when past. */
-function daysUntil(dueDate: string, today: Date): number {
-  return Math.round((startOfDay(new Date(dueDate)) - startOfDay(today)) / DAY_MS);
-}
-
 export function isPastDue(item: AssignmentListItem, today: Date): boolean {
   return item.dueDate !== null && daysUntil(item.dueDate, today) < 0;
 }
@@ -42,6 +41,11 @@ export function isDueWithinWeek(item: AssignmentListItem, today: Date): boolean 
   if (!item.dueDate || !item.published) return false;
   const days = daysUntil(item.dueDate, today);
   return days >= 0 && days < 7;
+}
+
+/** "Opens Jan 8 at 9:00 AM" for a published assignment that hasn't opened yet. */
+export function opensLabel(item: AssignmentListItem): string | null {
+  return item.published && item.opensAt ? `Opens ${openDateText(item.opensAt)}` : null;
 }
 
 export function dueLabel(item: AssignmentListItem, today: Date | null): string {

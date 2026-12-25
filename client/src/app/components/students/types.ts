@@ -80,8 +80,22 @@ export interface PlatformStudent {
   name: string;
 }
 
+export interface AddStudentsCourseOption {
+  id: number;
+  label: string;
+}
+
+/** Course selector shown when adding or inviting from All Students. */
+export interface AddStudentsCoursePicker {
+  courses: AddStudentsCourseOption[];
+  selectedCourseId: number | null;
+  onSelectCourse: (courseId: number) => void;
+}
+
 /** State and actions the Add Students modal renders from (see useAddStudents). */
 export interface AddStudentsState {
+  /** False when a course must be chosen before searching or inviting */
+  hasCourse: boolean;
   searchQuery: string;
   setSearchQuery: Dispatch<SetStateAction<string>>;
   /** Enough has been typed to search on */
@@ -130,6 +144,11 @@ export interface RosterCourse {
   taCount: number | null;
   /** Emails invited but not signed up yet; null when not loaded (TAs can't see invites) */
   pendingCount: number | null;
+}
+
+/** "Web Services · Fall 2026": the same course is often taught again */
+export function courseOptionLabel(course: Pick<RosterCourse, "title" | "label">): string {
+  return [course.title, course.label].filter(Boolean).join(" · ");
 }
 
 /** One course a person is in, and their role there. */

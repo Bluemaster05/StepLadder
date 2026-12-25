@@ -2,6 +2,7 @@ import createClient from 'openapi-fetch';
 import type { paths } from './schema';
 import { SERVER_UNREACHABLE_MESSAGE } from '../errorMessage';
 import { reportApiReachable, reportPossibleOutage } from '../connectivity';
+import { clearSharedRequests } from '../sharedRequest';
 import { unreachableResponse, withErrorBody } from '../errorResponse';
 import { reportSessionActive, reportSessionExpired } from '../session';
 import { baseUrl } from './baseUrl';
@@ -109,6 +110,12 @@ export async function customFetch(input: Request): Promise<Response> {
     if (isAbortError(err)) throw err;
     reportPossibleOutage();
     return unreachableResponse(SERVER_UNREACHABLE_MESSAGE);
+  }
+  // Whatever changed, don't answer the next read from before it. Visits only reorder lists, and
+  // the ones they affect are cleared where they're recorded. Time spent on a
+  // step only shows in analytics, which isn't shared
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(input.method) && !/\/(visit|activity)$/.test(input.url)) {
+    clearSharedRequests();
   }
   if (GATEWAY_DOWN_STATUSES.includes(response.status)) {
     reportPossibleOutage();

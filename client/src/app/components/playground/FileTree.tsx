@@ -3,8 +3,7 @@
 import { useMemo, useState } from 'react';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { formatBytes } from '@/app/components/grading-runs/types';
-import { buildFileTree, type TreeNode } from './buildFileTree';
-import type { CheckpointEntryDto } from './types';
+import { buildFileTree, isFolder, type FileTreeEntry, type TreeNode } from './buildFileTree';
 import styles from './playground.module.css';
 
 /** With this few files, every folder starts open */
@@ -12,13 +11,16 @@ const OPEN_ALL_UP_TO = 100;
 /** Rows drawn at once in one folder, or as search matches; a workspace can hold 20,000 files */
 export const ROWS_SHOWN = 200;
 
+/** A folder's arrow (14px) and the gap after it (6px) */
+const ARROW_SPACE = 20;
+
 /** "Show 200 more of 250", or "Show 50 more" when that is the rest */
 export function showMoreLabel(left: number): string {
   return left > ROWS_SHOWN ? `Show ${ROWS_SHOWN} more of ${left}` : `Show ${left} more`;
 }
 
 export interface FileTreeProps {
-  entries: CheckpointEntryDto[];
+  entries: FileTreeEntry[];
   selectedPath: string | null;
   onSelect: (path: string) => void;
 }
@@ -109,17 +111,18 @@ interface FolderContentsProps {
 
 function FolderContents({ nodes, depth, isOpen, onToggle, selectedPath, onSelect }: FolderContentsProps) {
   const [shown, setShown] = useState(ROWS_SHOWN);
+  const hasFolders = depth > 0 || nodes.some(isFolder);
   return (
     <ul className={styles.fileItems}>
       {nodes.slice(0, shown).map((node) => {
-        const isFolder = node.children.length > 0 || node.entry === null || node.entry.type === 'dir';
-        if (!isFolder && node.entry) {
+        if (!isFolder(node) && node.entry) {
           return (
             <li key={node.path}>
               <FileRow
                 entry={node.entry}
                 label={node.name}
                 depth={depth}
+                inTree={hasFolders}
                 selectedPath={selectedPath}
                 onSelect={onSelect}
               />
@@ -137,9 +140,7 @@ function FolderContents({ nodes, depth, isOpen, onToggle, selectedPath, onSelect
               aria-expanded={open}
               title={node.path}
             >
-              <span className={`${styles.folderArrow} ${open ? styles.folderArrowOpen : ''}`} aria-hidden="true">
-                ›
-              </span>
+              <FolderIcons open={open} />
               <span className={styles.fileName}>{node.name}/</span>
               <span className={styles.fileSize}>{node.children.length}</span>
             </button>
@@ -172,16 +173,45 @@ function FolderContents({ nodes, depth, isOpen, onToggle, selectedPath, onSelect
   );
 }
 
+function FolderIcons({ open }: { open: boolean }) {
+  const line = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': true,
+  } as const;
+  return (
+    <>
+      <svg
+        {...line}
+        className={`${styles.folderArrow} ${open ? styles.folderArrowOpen : ''}`}
+        width="14"
+        height="14"
+        strokeWidth="2.5"
+      >
+        <polyline points="9 18 15 12 9 6" />
+      </svg>
+      <svg {...line} className={styles.folderIcon} width="16" height="16" strokeWidth="1.75">
+        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+      </svg>
+    </>
+  );
+}
+
 interface FileRowProps {
-  entry: CheckpointEntryDto;
+  entry: FileTreeEntry;
   label: string;
   depth: number;
+  /** Listed among folders, so its name lines up with their icons. */
+  inTree?: boolean;
   selectedPath: string | null;
   onSelect: (path: string) => void;
 }
 
-function FileRow({ entry, label, depth, selectedPath, onSelect }: FileRowProps) {
-  const style = { paddingLeft: 8 + depth * 14 };
+function FileRow({ entry, label, depth, inTree = false, selectedPath, onSelect }: FileRowProps) {
+  const style = { paddingLeft: 8 + depth * 14 + (inTree ? ARROW_SPACE : 0) };
   if (entry.type !== 'file') {
     return (
       <span

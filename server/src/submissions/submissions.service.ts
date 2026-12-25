@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -10,6 +11,7 @@ import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { UpdateSubmissionDto } from './dto/update-submission.dto';
 import { CheckoffStepDto } from './dto/checkoff-step.dto';
+import { Solution } from './entities/solution.entity';
 import { Submission } from './entities/submission.entity';
 import { UsersService } from '../users/users.service';
 import { StepsService } from '../steps/steps.service';
@@ -18,13 +20,23 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionStorageService } from './submission-storage.service';
 import { SolutionService } from './solution.service';
 import { CoursesService } from '../courses/courses.service';
+import {
+  ARCHIVED_COURSE_MESSAGE,
+  assertCourseNotArchived,
+} from '../courses/archivedCourse';
 import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { stackOf } from '../logging/stackOf';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsService } from '../assignments/assignments.service';
+import { closedMessage } from '../assignments/assignment-closing.rule';
+import {
+  onAlias,
+  openToStudents,
+} from '../assignments/assignment-opening.rule';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
+import { effectiveMaxAttempts } from '../steps/step-completion.rule';
 import { StepCompletionService } from './step-completion.service';
 import {
   createQueuedRun,
@@ -60,6 +72,12 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
 import { queuePositions } from '../common/functions/queuePositions';
+import {
+  readZipFile,
+  readZipTree,
+  type ZipFileContent,
+  type ZipTree,
+} from '../common/zip/zipArchive';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 
@@ -67,8 +85,16 @@ export const MAX_STATUS_IDS_PER_REQUEST = 100;
 
 const ALREADY_CLAIMED =
   'This submission was just queued for grading again by someone else';
+const UPLOAD_GONE =
+  'This submission cannot be re-run because its uploaded file was deleted';
 const GRADING_UNAVAILABLE =
   'Grading is currently unavailable. Please try again later.';
+
+interface StoredUpload {
+  filePath: string;
+  fileName: string;
+  mimeType: string;
+}
 
 @Injectable()
 export class SubmissionsService {
@@ -98,23 +124,21 @@ export class SubmissionsService {
       createSubmissionDto.step_id,
       userPayload,
     );
-    let solution = await this.solutionService.findByStepIdAndUserId(
-      step.id,
-      user.id,
-    );
-
-    // Validate sequential progression if applicable
     const assignment = await this.assignmentsService.findOne(
       step.assignment.id,
       userPayload,
     );
+    assertCourseNotArchived(assignment.course);
+    const closed = closedMessage(assignment);
+    const isSequential =
+      assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL;
     if (
-      assignment &&
-      assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL &&
+      (closed || isSequential) &&
       !isAdminOnly(userPayload) &&
-      // Teachers and TAs test any step, whatever its order
+      // Teachers and TAs test any step, whatever its order, closed or not
       !(await this.assignmentsService.isCourseStaff(assignment, userPayload))
     ) {
+      if (closed) throw new ConflictException(closed);
       const isUnlocked = await this.stepsService.isStepUnlocked(
         userPayload,
         step,
@@ -127,100 +151,15 @@ export class SubmissionsService {
       }
     }
 
-    if (!isAdminOnly(userPayload) && step.max_attempts != null) {
-      const usedAttempts = solution?.attempts ?? 0;
-      if (usedAttempts >= step.max_attempts) {
-        // Shown to the student as-is
-        const maxAttempts = Number(step.max_attempts);
-        throw new ConflictException(
-          maxAttempts <= 0
-            ? 'This step does not accept submissions.'
-            : `You've used all ${maxAttempts} ${maxAttempts === 1 ? 'attempt' : 'attempts'} for this step.`,
-        );
-      }
-    }
+    const { solution, submission, run } = await this.saveSubmission(
+      step,
+      user,
+      userPayload,
+      createSubmissionDto,
+      file,
+    );
 
-    if (solution && !isAdminOnly(userPayload)) {
-      const pendingSubmission = await this.em.findOne(Submission, {
-        solution: solution.id,
-        status: { $in: IN_PROGRESS_GRADING_STATUSES },
-      });
-
-      if (pendingSubmission) {
-        throw new ConflictException(
-          'Your last submission for this step has not been graded yet. Wait for it to finish before submitting again.',
-        );
-      }
-    }
-
-    if (step.gradingType.type === GradingTypeEnum.NONE) {
-      throw new ConflictException(
-        `Submissions cannot be created for steps with grading type NONE`,
-      );
-    }
-
-    assertFileFitsStep(step.submissionType.type, file);
-    assertAnswerNotEmpty(step.submissionType.type, createSubmissionDto.content);
-
-    if (file) {
-      // The upload was already cut off at the platform maximum; this is the step's own cap
-      const platform = await getPlatformSettings(this.em);
-      const limitMb = Math.min(step.maxUploadMb, platform.maxUploadMb);
-      if (file.size > limitMb * BYTES_PER_MB) {
-        throw new PayloadTooLargeException(
-          `This step accepts uploads of at most ${limitMb} MB`,
-        );
-      }
-    }
-
-    if (
-      step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
-      !step.gradingFileName
-    ) {
-      throw new ConflictException(
-        'This step has no grader yet. Contact your instructor.',
-      );
-    }
-
-    if (!solution) {
-      solution = await this.solutionService.create(step, user);
-    }
-
-    let content = createSubmissionDto.content ?? '';
-
-    if (file) {
-      //Save file, get path, and save path in content
-      content = await this.submissionStorageService.saveFile(
-        file,
-        createSubmissionDto.step_id,
-        userPayload.id,
-        step.submissionType.type,
-      );
-    }
-    solution.attempts = (solution.attempts ?? 0) + 1;
-
-    const isAutograde = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
-    const submission = this.em.create(Submission, {
-      content,
-      solution,
-      grade: null,
-      feedback_html: '',
-      status: isAutograde
-        ? GradingStatusEnum.QUEUED
-        : GradingStatusEnum.AWAITING_REVIEW,
-      gradingQueuedAt: isAutograde ? new Date() : null,
-    });
-    this.em.persist([solution, submission]);
-    await this.em.flush();
-
-    if (isAutograde) {
-      const run = await createQueuedRun(
-        this.em,
-        submission,
-        GradingRunTriggerEnum.SUBMISSION,
-        { graderFileName: step.gradingFileName },
-      );
-      await this.em.flush();
+    if (run) {
       try {
         await this.enqueueGrading(submission, step, run);
       } catch (err) {
@@ -241,6 +180,135 @@ export class SubmissionsService {
     await this.stepCompletionService.evaluateStepCompletion(solution);
 
     return await this.findOne(submission.id, userPayload);
+  }
+
+  /**
+   * Saves a submission, counting the attempt. One at a time per student and step: a double
+   * click, or requests sent together, would otherwise all pass the attempt and pending
+   * checks before any of them is saved.
+   */
+  private async saveSubmission(
+    step: Step,
+    user: User,
+    userPayload: JwtPayload,
+    createSubmissionDto: CreateSubmissionDto,
+    file: Express.Multer.File | undefined,
+  ): Promise<{
+    solution: Solution;
+    submission: Submission;
+    run: GradingRun | null;
+  }> {
+    return await this.em.transactional(async (em) => {
+      await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+        `submission:${step.id}:${user.id}`,
+      ]);
+      let solution = await this.solutionService.findByStepIdAndUserId(
+        step.id,
+        user.id,
+      );
+
+      const maxAttempts = effectiveMaxAttempts(step, solution);
+      if (!isAdminOnly(userPayload) && maxAttempts != null) {
+        const usedAttempts = solution?.attempts ?? 0;
+        if (usedAttempts >= maxAttempts) {
+          // Shown to the student as-is
+          const limit = Number(maxAttempts);
+          throw new ConflictException(
+            limit <= 0
+              ? 'This step does not accept submissions.'
+              : `You've used all ${limit} ${limit === 1 ? 'attempt' : 'attempts'} for this step.`,
+          );
+        }
+      }
+
+      if (solution && !isAdminOnly(userPayload)) {
+        const pendingSubmission = await em.findOne(Submission, {
+          solution: solution.id,
+          status: { $in: IN_PROGRESS_GRADING_STATUSES },
+        });
+
+        if (pendingSubmission) {
+          throw new ConflictException(
+            'Your last submission for this step has not been graded yet. Wait for it to finish before submitting again.',
+          );
+        }
+      }
+
+      if (step.gradingType.type === GradingTypeEnum.NONE) {
+        throw new ConflictException(
+          `Submissions cannot be created for steps with grading type NONE`,
+        );
+      }
+
+      assertFileFitsStep(step.submissionType.type, file);
+      assertAnswerNotEmpty(
+        step.submissionType.type,
+        createSubmissionDto.content,
+      );
+
+      if (file) {
+        // The upload was already cut off at the platform maximum; this is the step's own cap
+        const platform = await getPlatformSettings(em);
+        const limitMb = Math.min(step.maxUploadMb, platform.maxUploadMb);
+        if (file.size > limitMb * BYTES_PER_MB) {
+          throw new PayloadTooLargeException(
+            `This step accepts uploads of at most ${limitMb} MB`,
+          );
+        }
+      }
+
+      if (
+        step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
+        !step.gradingFileName
+      ) {
+        throw new ConflictException(
+          'This step has no grader yet. Contact your instructor.',
+        );
+      }
+
+      if (!solution) {
+        solution = await this.solutionService.create(step, user);
+      }
+
+      let content = createSubmissionDto.content ?? '';
+
+      if (file) {
+        //Save file, get path, and save path in content
+        content = await this.submissionStorageService.saveFile(
+          file,
+          createSubmissionDto.step_id,
+          userPayload.id,
+          step.submissionType.type,
+        );
+      }
+      solution.attempts = (solution.attempts ?? 0) + 1;
+
+      const isAutograde = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
+      const submission = em.create(Submission, {
+        content,
+        solution,
+        grade: null,
+        feedback_html: '',
+        status: isAutograde
+          ? GradingStatusEnum.QUEUED
+          : GradingStatusEnum.AWAITING_REVIEW,
+        gradingQueuedAt: isAutograde ? new Date() : null,
+      });
+      em.persist([solution, submission]);
+      await em.flush();
+
+      // Committed with the submission, and before its job is queued, so a worker finds both
+      const run = isAutograde
+        ? await createQueuedRun(
+            em,
+            submission,
+            GradingRunTriggerEnum.SUBMISSION,
+            { graderFileName: step.gradingFileName },
+          )
+        : null;
+      await em.flush();
+      return { solution, submission, run };
+    });
   }
 
   private async enqueueGrading(
@@ -278,16 +346,35 @@ export class SubmissionsService {
     };
   }
 
-  /** Why a submission can't be re-run, or null when it can. Needs solution.step.gradingType. */
-  private rerunRefusal(submission: Submission): string | null {
-    const { gradingType } = submission.solution.step;
+  /** Why a submission can't be re-run, or null when it can. Needs solution.step.gradingType and assignment.course. */
+  private async rerunRefusal(submission: Submission): Promise<string | null> {
+    const step = submission.solution.step;
+    if (step.assignment?.course?.archivedAt) {
+      return ARCHIVED_COURSE_MESSAGE;
+    }
+    const { gradingType } = step;
     if (gradingType.type !== GradingTypeEnum.AUTOGRADE) {
       return `Only submissions for autograded steps can be re-run`;
     }
     if (!FINAL_GRADING_STATUSES.includes(submission.status)) {
       return `Only graded or failed submissions can be re-run (current status: ${submission.status})`;
     }
+    // Grading it anyway would fail and replace the grade with an error
+    if (await this.isUploadGone(submission)) return UPLOAD_GONE;
     return null;
+  }
+
+  /** Whether the submission's uploaded file was deleted, e.g. by the archived course cleanup. */
+  private async isUploadGone(submission: Submission): Promise<boolean> {
+    const { type } = submission.solution.step.submissionType;
+    if (!isFileSubmissionType(type) || !submission.content) return false;
+    const fileName = path.basename(submission.content);
+    try {
+      await fs.access(path.join(getSubmissionsDir(), fileName));
+      return false;
+    } catch {
+      return true;
+    }
   }
 
   /**
@@ -313,10 +400,12 @@ export class SubmissionsService {
     await this.em.populate(submission, [
       'solution.step.gradingType',
       'solution.step.submissionType',
+      'solution.step.assignment.course',
     ]);
     const step = submission.solution.step;
+    assertCourseNotArchived(step.assignment?.course);
 
-    const refusal = this.rerunRefusal(submission);
+    const refusal = await this.rerunRefusal(submission);
     if (refusal) throw new ConflictException(refusal);
 
     const previous = {
@@ -385,12 +474,13 @@ export class SubmissionsService {
     await this.em.populate(submissions, [
       'solution.step.gradingType',
       'solution.step.submissionType',
+      'solution.step.assignment.course',
     ]);
     const reasons = new Map<number, string>();
     const eligible: { submission: Submission; gradingFileName: string }[] = [];
     for (const submission of submissions) {
       const { step } = submission.solution;
-      const refusal = this.rerunRefusal(submission);
+      const refusal = await this.rerunRefusal(submission);
       if (refusal) {
         reasons.set(submission.id, refusal);
       } else if (!step.gradingFileName) {
@@ -615,7 +705,7 @@ export class SubmissionsService {
 
   /**
    * Submissions the user may open: any in a course they teach or TA, and otherwise only
-   * their own, on assignments that are published.
+   * their own, on published assignments that have opened.
    */
   private visibleSubmissionsQuery(user: JwtPayload) {
     const qb = this.submissionsQuery();
@@ -626,7 +716,7 @@ export class SubmissionsService {
     return qb.join('c.memberships', 'cm', { user: user.id }).where({
       $or: [
         { 'cm.role': CourseMembershipRole.TEACHING_ASSISTANT },
-        { 'a.visableToStudents': true, 'sol.user': user.id },
+        { ...onAlias('a', openToStudents()), 'sol.user': user.id },
       ],
     });
   }
@@ -655,11 +745,11 @@ export class SubmissionsService {
    * The file a student handed in on a code upload or file step, for the student who sent
    * it and the course's staff.
    */
-  async submissionFile(
-    id: number,
-    user: JwtPayload,
-  ): Promise<{ filePath: string; fileName: string; mimeType: string }> {
-    const submission = await this.findOne(id, user);
+  async submissionFile(id: number, user: JwtPayload): Promise<StoredUpload> {
+    return this.storedUpload(await this.findOne(id, user));
+  }
+
+  private async storedUpload(submission: Submission): Promise<StoredUpload> {
     await this.em.populate(submission, ['solution.step.submissionType']);
     const type = submission.solution.step.submissionType.type;
     if (!isFileSubmissionType(type) || !submission.content) {
@@ -685,12 +775,53 @@ export class SubmissionsService {
     };
   }
 
+  /**
+   * The zip handed in with a submission, for looking inside it: for whoever may download it,
+   * which on the grading runs pages includes platform admins.
+   */
+  private async submissionZip(id: number, user: JwtPayload): Promise<string> {
+    const submission = await this.statusVisibleSubmissionsQuery(user)
+      .andWhere({ 's.id': id })
+      .getSingleResult();
+    if (!submission) {
+      throw new NotFoundException(`Submission with id ${id} not found`);
+    }
+    const { filePath, mimeType } = await this.storedUpload(submission);
+    if (mimeType !== 'application/zip') {
+      throw new BadRequestException('This submission is not a zip file.');
+    }
+    return filePath;
+  }
+
+  /** The files inside a submitted zip. */
+  async zipTree(id: number, user: JwtPayload): Promise<ZipTree> {
+    return readZipTree(await this.submissionZip(id, user));
+  }
+
+  /** One file from inside a submitted zip. */
+  async zipFile(
+    id: number,
+    filePath: string,
+    user: JwtPayload,
+  ): Promise<ZipFileContent> {
+    const file = await readZipFile(
+      await this.submissionZip(id, user),
+      filePath,
+    );
+    if (!file) {
+      throw new NotFoundException('File not found in the zip archive.');
+    }
+    return file;
+  }
+
   async update(
     id: number,
     updateSubmissionDto: UpdateSubmissionDto,
     user: JwtPayload,
   ) {
     const submission = await this.findOne(id, user);
+    await this.em.populate(submission, ['solution.step.assignment.course']);
+    assertCourseNotArchived(submission.solution?.step?.assignment?.course);
     if (
       submission.status === GradingStatusEnum.QUEUED ||
       submission.status === GradingStatusEnum.RUNNING
@@ -700,6 +831,11 @@ export class SubmissionsService {
       );
     }
     const { grade, feedback_html } = updateSubmissionDto;
+    await this.em.populate(submission, ['solution.step']);
+    const maxPoints = submission.solution.step.points;
+    if (grade > maxPoints) {
+      throw new BadRequestException(`Grade can't be more than ${maxPoints}.`);
+    }
     const grader = await this.em.findOne(User, { id: user.id });
     wrap(submission).assign({
       grade,
@@ -727,6 +863,8 @@ export class SubmissionsService {
 
   async remove(id: number, user: JwtPayload) {
     const submission = await this.findOne(id, user);
+    await this.em.populate(submission, ['solution.step.assignment.course']);
+    assertCourseNotArchived(submission.solution?.step?.assignment?.course);
     // Its runs go with it (database cascade), so their activity logs should too
     const activityLogs = await activityLogsOfSubmission(this.em, submission.id);
     try {
@@ -757,8 +895,10 @@ export class SubmissionsService {
     // Check the step's grading type or completion criterion
     const populatedSolution = await this.em.populate(solution, [
       'step.gradingType',
+      'step.assignment.course',
     ]);
     const stepEntity = populatedSolution.step;
+    assertCourseNotArchived(stepEntity.assignment?.course);
 
     const isCheckoffStep =
       stepEntity.completionCriterion ===

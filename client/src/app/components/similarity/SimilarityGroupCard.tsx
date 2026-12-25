@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { useState } from 'react';
 import { formatSubmittedDate, initialsFor, stepLabel } from '@/app/components/assignment-grader/graderDisplay';
 import { ShowMore } from '@/app/components/pager';
@@ -152,9 +152,9 @@ export function SimilarityGroupCard({
             Compare
           </button>
         ) : (
-          <Link href={graderHref} className={styles.button}>
+          <AppLink href={graderHref} className={styles.button}>
             Open grader
-          </Link>
+          </AppLink>
         )}
       </div>
     </li>

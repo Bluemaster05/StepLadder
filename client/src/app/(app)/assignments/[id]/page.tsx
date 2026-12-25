@@ -1,30 +1,14 @@
-"use client";
-
-import { useParams } from "next/navigation";
-import { RedirectError } from "@/app/components/load-error";
-import { getAssignmentById } from "@/lib/api/assignments.api";
-import { getCourseById } from "@/lib/api/courses.api";
-import { isRefused } from "@/lib/api/errorMessage";
-import { required } from "@/lib/api/required";
-import { routeId } from "@/lib/hooks/useCourseRouteGuard";
-import { useRedirect } from "@/lib/hooks/useRedirect";
+import { redirect } from 'next/navigation';
+import { routeId } from '@/lib/coursePaths';
+import { findAssignmentPath } from '@/lib/redirectPaths';
+import { serverLookup } from '@/lib/server/serverLookup';
+import { AssignmentRedirect } from '../../RedirectContainers';
 
 /** /assignments/:id: opens the assignment in the section for the user's role in its course. */
-export default function LegacyAssignmentRedirectPage() {
-  const params = useParams();
-  const assignmentId = routeId(params?.id);
-
-  const redirect = useRedirect(String(assignmentId), async () => {
-    if (assignmentId === null) return "/not-found";
-    const assignment = await getAssignmentById(assignmentId);
-    if (!assignment.success && !isRefused(assignment.error.code)) required(assignment);
-    const courseId = assignment.data?.course?.id;
-    if (courseId === undefined) return "/not-found";
-    const course = required(await getCourseById(courseId));
-    const role = (course?.role ?? "").toUpperCase();
-    const section = role === "TEACHER" ? "teacher" : role === "TEACHING_ASSISTANT" ? "ta" : "student";
-    return `/${section}/courses/${courseId}/assignments/${assignmentId}`;
-  });
-
-  return <RedirectError {...redirect} />;
+export default async function LegacyAssignmentRedirectPage({ params }: { params: Promise<{ id: string }> }) {
+  const assignmentId = routeId((await params).id);
+  if (assignmentId === null) redirect('/not-found');
+  const path = await findAssignmentPath(serverLookup, assignmentId);
+  if (path) redirect(path);
+  return <AssignmentRedirect assignmentId={assignmentId} />;
 }

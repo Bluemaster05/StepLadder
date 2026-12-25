@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import { AppLink } from "@/app/components/app-link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
 import {
+  courseOptionLabel,
   plural,
   type AllStudentsRoleFilter,
   type RosterCourse,
@@ -27,11 +28,6 @@ const ROLE_FILTERS: { value: AllStudentsRoleFilter; label: string }[] = [
 
 const PEOPLE_PAGE_SIZE = 25;
 
-/** "Web Services · Fall 2026": the same course is often taught again */
-function courseOptionLabel(course: RosterCourse): string {
-  return [course.title, course.label].filter(Boolean).join(" · ");
-}
-
 export interface AllStudentsViewProps {
   loading: boolean;
   /** Why what the page is about couldn't be loaded */
@@ -39,6 +35,9 @@ export interface AllStudentsViewProps {
   onRetry: () => void;
   people: RosterPerson[];
   courses: RosterCourse[];
+  /** Opens the add/invite modal; passes the active course filter if it is a course you teach */
+  onOpenAddStudents?: (courseId?: number) => void;
+  addStudentsModal?: ReactNode;
   /** Student <-> TA in one course you teach */
   onToggleTaRole?: (person: RosterPerson, enrollment: RosterEnrollment) => void;
   /** Removes them from one course you teach; resolves false when it failed */
@@ -64,6 +63,8 @@ export function AllStudentsView({
   onRetry,
   people,
   courses,
+  onOpenAddStudents,
+  addStudentsModal,
   onToggleTaRole,
   onRemoveMember,
   isRemoving,
@@ -108,6 +109,10 @@ export function AllStudentsView({
   const studentPeople = people.filter((p) => p.enrollments.some((e) => e.role === "student")).length;
   const taPeople = people.filter((p) => p.enrollments.some((e) => e.role === "ta")).length;
   const teacherCourses = courses.filter((course) => course.role === "teacher");
+  const selectedTeacherCourseId =
+    courseFilter !== "all"
+      ? teacherCourses.find((course) => String(course.id) === courseFilter)?.id
+      : undefined;
   const pending = sumCounts(teacherCourses, (course) => course.pendingCount);
   const dash = loading ? "…" : "—";
 
@@ -125,6 +130,17 @@ export function AllStudentsView({
             loading || loadError
               ? undefined
               : `${people.length} ${people.length === 1 ? "person" : "people"} across ${plural(courses.length, "course")}`
+          }
+          actions={
+            !loading && !loadError && teacherCourses.length > 0 && onOpenAddStudents ? (
+              <button
+                type="button"
+                className={styles.heroButton}
+                onClick={() => onOpenAddStudents(selectedTeacherCourseId)}
+              >
+                + Add or invite students
+              </button>
+            ) : undefined
           }
         />
 
@@ -253,9 +269,9 @@ export function AllStudentsView({
           )}
           {courses.map((course) => (
             <div key={course.id} className={styles.courseRow}>
-              <Link href={`/${course.role}/courses/${course.id}`} className={styles.courseTitle}>
+              <AppLink href={`/${course.role}/courses/${course.id}`} className={styles.courseTitle}>
                 {course.title}
-              </Link>
+              </AppLink>
               <p className={styles.courseMeta}>
                 {[
                   course.label,
@@ -266,15 +282,16 @@ export function AllStudentsView({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              <Link href={`/${course.role}/courses/${course.id}/students`} className={styles.railLink}>
+              <AppLink href={`/${course.role}/courses/${course.id}/students`} className={styles.railLink}>
                 {course.role === "teacher" ? "Manage roster →" : "View roster →"}
-              </Link>
+              </AppLink>
             </div>
           ))}
         </section>
       </aside>
 
       {confirmations.dialogs}
+      {addStudentsModal}
     </div>
   );
 }

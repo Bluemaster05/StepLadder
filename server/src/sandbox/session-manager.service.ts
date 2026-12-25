@@ -81,6 +81,8 @@ interface LiveSession {
   layers: LayerImages;
   stage: SandboxStageEnum;
   shells: Set<ContainerShell>;
+  /** Terminals still opening, which count towards the limit too. */
+  opening: number;
   /** A step change or grader run is in progress. */
   busy: boolean;
   lastTouch: number;
@@ -242,6 +244,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
         layers,
         stage: session.stage,
         shells: new Set(),
+        opening: 0,
         busy: false,
         lastTouch: Date.now(),
       });
@@ -612,7 +615,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     if (!container) {
       throw new SessionStateError('The container is being replaced');
     }
-    if (live.shells.size >= MAX_SHELLS_PER_SESSION) {
+    if (live.shells.size + live.opening >= MAX_SHELLS_PER_SESSION) {
       throw new SessionStateError(
         `At most ${MAX_SHELLS_PER_SESSION} terminals per session`,
       );
@@ -644,6 +647,8 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
           );
       handle(buffer, isBinary);
     });
+    // A bad frame closes the socket too; without a listener it would end the process
+    socket.on('error', () => socket.terminate());
     socket.on('close', () => {
       socketClosed = true;
       if (shell) {
@@ -652,7 +657,10 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       }
     });
 
-    const opened = await container.openShell(cols, rows, shellDir(live.stage));
+    live.opening++;
+    const opened = await container
+      .openShell(cols, rows, shellDir(live.stage))
+      .finally(() => live.opening--);
     if (socketClosed) {
       opened.stream.end();
       return;

@@ -10,9 +10,11 @@ import { SimilarityCompareModalContainer } from './SimilarityCompareModalContain
 interface GraderSimilarityProps {
   item: GraderQueueItemDto;
   role: 'teacher' | 'ta';
+  /** The course is archived: flags can be looked at but not added */
+  readOnly: boolean;
 }
 
-function GraderSimilarityContainer({ item, role }: GraderSimilarityProps) {
+function GraderSimilarityContainer({ item, role, readOnly }: GraderSimilarityProps) {
   const { similarity, reload } = useSolutionSimilarity(item.solutionId);
   const [compared, setCompared] = useState<SubmissionPair | null>(null);
   const [isFlagging, setIsFlagging] = useState(false);
@@ -25,7 +27,7 @@ function GraderSimilarityContainer({ item, role }: GraderSimilarityProps) {
         similarity={similarity}
         similarityHref={`/${role}/courses/${item.courseId}/assignments/${item.assignmentId}/similarity`}
         onCompare={setCompared}
-        onFlag={() => setIsFlagging(true)}
+        onFlag={readOnly ? undefined : () => setIsFlagging(true)}
       />
       {compared && (
         <SimilarityCompareModalContainer pair={compared} onChanged={reload} onClose={onCloseCompare} />
@@ -55,9 +57,9 @@ function FlagModal({
 
 /** For the grader's `similarity` slot. Work by course staff is never compared or flagged. */
 const slotFor = (role: 'teacher' | 'ta') =>
-  function GraderSimilaritySlot(item: GraderQueueItemDto) {
+  function GraderSimilaritySlot(item: GraderQueueItemDto, readOnly: boolean) {
     if (item.isStaffSubmission) return null;
-    return <GraderSimilarityContainer key={item.solutionId} item={item} role={role} />;
+    return <GraderSimilarityContainer key={item.solutionId} item={item} role={role} readOnly={readOnly} />;
   };
 
 export const teacherGraderSimilarity = slotFor('teacher');

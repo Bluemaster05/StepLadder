@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import { formatTime, startOfDay } from "./types";
 import styles from "./DashboardPanels.module.css";
 
@@ -31,7 +31,7 @@ export function DashboardLadder({ today, loading, entries }: DashboardLadderProp
             const due = new Date(entry.dueDate);
             const dueToday = startOfDay(due) === todayStart;
             return (
-              <Link key={entry.id} href={entry.href} className={styles.ladderItem}>
+              <AppLink key={entry.id} href={entry.href} className={styles.ladderItem}>
                 <span className={`${styles.ladderDate} ${dueToday ? styles.ladderDateToday : ""}`}>
                   <small>{due.toLocaleDateString("en-US", { month: "short" })}</small>
                   {due.getDate()}
@@ -44,7 +44,7 @@ export function DashboardLadder({ today, loading, entries }: DashboardLadderProp
                     {dueToday && " · Due today"}
                   </span>
                 </span>
-              </Link>
+              </AppLink>
             );
           })}
         </div>

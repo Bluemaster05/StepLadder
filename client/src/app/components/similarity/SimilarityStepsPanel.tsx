@@ -15,7 +15,8 @@ export interface SimilarityStepsPanelProps {
   error: string | null;
   onRetry: () => void;
   scanningStepIds: number[];
-  onCheckNow: (stepId: number) => void;
+  /** Left out when steps can't be checked, in an archived course */
+  onCheckNow?: (stepId: number) => void;
 }
 
 /** Each step's last check: how much was compared, and anything a teacher should know about it. */
@@ -54,7 +55,7 @@ export function SimilarityStepsPanel({
               key={step.stepId}
               step={step}
               isScanning={scanningStepIds.includes(step.stepId)}
-              onCheckNow={() => onCheckNow(step.stepId)}
+              onCheckNow={onCheckNow && (() => onCheckNow(step.stepId))}
             />
           ))}
         </ul>
@@ -75,7 +76,7 @@ function StepRow({
 }: {
   step: SimilarityStepSummaryDto;
   isScanning: boolean;
-  onCheckNow: () => void;
+  onCheckNow?: () => void;
 }) {
   const { scan } = step;
   return (
@@ -94,7 +95,7 @@ function StepRow({
           : scan
             ? `${scan.studentCount} ${scan.studentCount === 1 ? 'student' : 'students'} · ${formatSubmittedDate(scan.scannedAt)}`
             : 'Not checked yet'}
-        {step.isChecked && (
+        {step.isChecked && onCheckNow && (
           <button type="button" className={styles.linkButton} onClick={onCheckNow} disabled={isScanning}>
             {isScanning ? 'Checking...' : 'Check now'}
           </button>

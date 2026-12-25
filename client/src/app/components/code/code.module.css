@@ -1,0 +1,77 @@
+.box,
+textarea.plain {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+}
+
+/* Everything that decides where a character lands, shared by the code and the text box over it */
+pre.code,
+textarea.code {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  font-family: var(--font-code);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-ligatures: none;
+  letter-spacing: normal;
+  line-height: 1.5;
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.stack {
+  display: grid;
+  min-height: 100%;
+}
+
+.stack > * {
+  grid-area: 1 / 1;
+}
+
+textarea.overlay {
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: transparent;
+  caret-color: var(--text);
+  resize: none;
+}
+
+textarea.overlay::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+textarea.overlay:focus-visible {
+  outline: none;
+}
+
+.box:focus-visible,
+.editing:focus-within,
+textarea.plain:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+textarea.plain {
+  resize: none;
+}
+
+@media (max-width: 600px) {
+  /* iOS zooms the page in on smaller text fields */
+  .editing pre.code,
+  textarea.code {
+    font-size: 16px;
+  }
+}

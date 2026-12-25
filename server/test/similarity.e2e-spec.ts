@@ -667,6 +667,47 @@ describe('Similarity (e2e)', () => {
     });
   });
 
+  describe('archived courses', () => {
+    it('keeps flags to look at, and changes nothing', async () => {
+      const { assignment, step } = await makeRing();
+      const [group] = await groups(assignment);
+      await em.nativeUpdate(
+        Course,
+        { id: course.id },
+        { archivedAt: new Date() },
+      );
+      try {
+        // The uploads may be deleted by now
+        expect(await scan(step, true)).toBe('archived');
+        expect(await groups(assignment)).toHaveLength(1);
+        const summary = await get<SimilaritySummaryDto>(
+          teacher,
+          `assignments/${assignment.id}/summary`,
+        );
+        expect(summary).toMatchObject({ canResolve: false, isArchived: true });
+        const { solutionId } = group.members[0];
+        for (const [method, url, body] of [
+          ['post', `steps/${step.id}/scan`, {}],
+          [
+            'post',
+            `steps/${step.id}/flags`,
+            { solutionAId: solutionId, note: 'x' },
+          ],
+          [
+            'patch',
+            `flags/${group.topPair!.flagId}/status`,
+            { status: 'DISMISSED' },
+          ],
+          ['delete', `flags/${group.topPair!.flagId}`, {}],
+        ] as const) {
+          expect((await send(teacher, method, url, body)).status).toBe(409);
+        }
+      } finally {
+        await em.nativeUpdate(Course, { id: course.id }, { archivedAt: null });
+      }
+    });
+  });
+
   describe('lists', () => {
     it('pages, filters and searches groups', async () => {
       const { assignment, step } = await makeStep(SubmissionTypeEnum.PlainText);

@@ -14,6 +14,7 @@ import {
   submissionFileUrl,
   submittedFileName,
 } from '@/lib/submissionFiles';
+import { isZipName, type BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { formatUserName } from '@/lib/userName';
 import styles from './StepSubmission.module.css';
 
@@ -35,15 +36,19 @@ export function formatSubmissionDate(dateStr?: string | null): string {
 export interface AttemptDetailsProps {
   attempt: StepAttemptItem;
   step: StepDisplayItem;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 /** What a student submitted for one attempt, its grade, and any feedback; shown inline under the attempt. */
-export function AttemptDetails({ attempt, step }: AttemptDetailsProps) {
+export function AttemptDetails({ attempt, step, onBrowseFiles }: AttemptDetailsProps) {
   const subType = getStepSubmissionTypeName(step);
   const hasGrade = attempt.grade !== null && attempt.grade !== undefined;
   const isGraded = attempt.status === 'GRADED' || hasGrade;
   const isNoManualGrading =
     step.gradingType?.type === 'AUTOGRADE' || step.gradingType?.type === 'NONE';
+  const fileName =
+    submittedFileName(attempt.content) ?? (subType === 'FileUpload' ? 'Uploaded archive' : 'Uploaded file');
+  const isZip = subType === 'FileUpload' || (subType === 'File' && isZipName(fileName));
   const showGrader = !isNoManualGrading && isGraded;
 
   return (
@@ -108,14 +113,22 @@ export function AttemptDetails({ attempt, step }: AttemptDetailsProps) {
               </span>
               <span className={styles.fileDetails}>
                 <TruncatedText className={styles.fileName} focusable={false}>
-                  {submittedFileName(attempt.content) ??
-                    (subType === 'FileUpload' ? 'Uploaded archive' : 'Uploaded file')}
+                  {fileName}
                 </TruncatedText>
                 <span className={styles.fileHint}>
                   {subType === 'FileUpload' ? 'Code upload (.zip)' : 'Uploaded file'} · click to open
                 </span>
               </span>
             </a>
+          )}
+          {isZip && onBrowseFiles && (
+            <button
+              type="button"
+              className={styles.browseFiles}
+              onClick={() => onBrowseFiles(attempt.id, fileName)}
+            >
+              Browse files
+            </button>
           )}
         </div>
       </section>

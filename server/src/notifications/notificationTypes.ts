@@ -6,6 +6,8 @@ export enum NotificationType {
   DUE_REMINDER = 'DUE_REMINDER',
   /** Students: a teacher or TA graded, checked off or left feedback on their work */
   GRADE_POSTED = 'GRADE_POSTED',
+  /** Students: every step of an assignment has a grade */
+  ASSIGNMENT_GRADED = 'ASSIGNMENT_GRADED',
   /** Teachers and TAs: a daily count of submissions waiting to be graded */
   GRADING_DIGEST = 'GRADING_DIGEST',
   /** Platform admins: a platform job failed */
@@ -44,6 +46,13 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     label: 'Grades and feedback',
     description:
       'Sent when an instructor or TA grades, checks off, or leaves feedback on your work.',
+    defaultEnabled: true,
+    appliesTo: isStudent,
+  },
+  {
+    type: NotificationType.ASSIGNMENT_GRADED,
+    label: 'Assignment fully graded',
+    description: 'Sent once when every step of an assignment has been graded.',
     defaultEnabled: true,
     appliesTo: isStudent,
   },

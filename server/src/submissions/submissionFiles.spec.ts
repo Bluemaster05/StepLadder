@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, it, expect } from 'vitest';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import {
+  assertAnswerNotEmpty,
   assertFileFitsStep,
   originalSubmissionFileName,
   storedSubmissionFileName,
@@ -58,6 +59,38 @@ describe('assertFileFitsStep', () => {
   });
 });
 
+describe('assertAnswerNotEmpty', () => {
+  const submit = (type: string, attrs: object) => () =>
+    assertAnswerNotEmpty(
+      SubmissionTypeEnum.RichText,
+      JSON.stringify({ type: 'doc', content: [{ type, attrs }] }),
+    );
+
+  it('takes an answer that is only a filled-in block', () => {
+    expect(
+      submit('codeTabs', { tabs: [{ label: 'a.py', code: 'pass' }] }),
+    ).not.toThrow();
+    expect(
+      submit('imageCarousel', { images: [{ src: 'https://x.test/a.png' }] }),
+    ).not.toThrow();
+    expect(submit('video', { src: 'https://x.test/a.mp4' })).not.toThrow();
+    expect(submit('image', { src: 'https://x.test/a.png' })).not.toThrow();
+  });
+
+  it('refuses blocks that were never filled in, or are malformed', () => {
+    expect(
+      submit('codeTabs', { tabs: [{ label: 'a.py', code: ' ' }] }),
+    ).toThrow(BadRequestException);
+    expect(submit('codeTabs', { tabs: [null, 3] })).toThrow(
+      BadRequestException,
+    );
+    expect(submit('imageCarousel', { images: [] })).toThrow(
+      BadRequestException,
+    );
+    expect(submit('video', { src: '' })).toThrow(BadRequestException);
+  });
+});
+
 describe('stored submission file names', () => {
   it('keeps the original name for file steps and reads it back', () => {
     const stored = storedSubmissionFileName(
@@ -82,5 +115,19 @@ describe('stored submission file names', () => {
     );
     expect(stored).toBe('3_7_1234.zip');
     expect(originalSubmissionFileName(stored)).toBe('3_7_1234.zip');
+  });
+});
+
+describe('a rich text answer nested deeper than the stack goes', () => {
+  const nest = (inner: string) =>
+    '{"type":"doc","content":['.repeat(30_000) + inner + ']}'.repeat(30_000);
+
+  it('is still read', () => {
+    expect(() =>
+      assertAnswerNotEmpty(SubmissionTypeEnum.RichText, nest('')),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      assertAnswerNotEmpty(SubmissionTypeEnum.RichText, nest('{"text":"a"}')),
+    ).not.toThrow();
   });
 });

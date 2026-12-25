@@ -61,6 +61,12 @@ export class SimilaritySummaryDto {
   @ApiProperty({ description: 'Whether the user may confirm and dismiss' })
   canResolve!: boolean;
 
+  @ApiProperty({
+    description:
+      'The course is archived: flags can be looked at but not changed',
+  })
+  isArchived!: boolean;
+
   @ApiProperty({ type: [SimilarityStepSummaryDto] })
   steps!: SimilarityStepSummaryDto[];
 }

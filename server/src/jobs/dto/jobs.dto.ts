@@ -1,14 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsInt, IsString, Max, Min } from 'class-validator';
 import {
-  IsBoolean,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
+  IsOptionalNotNull,
+  MAX_PAGE,
   MaxLength,
-  Min,
-} from 'class-validator';
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 import { JobRunStatusEnum } from '../enums/jobRunStatus.enum';
 import { JobRunTriggerEnum } from '../enums/jobRunTrigger.enum';
 
@@ -115,7 +113,7 @@ export class PlatformJobDto {
 export class UpdatePlatformJobDto {
   @ApiPropertyOptional({ description: 'Whether it runs on its schedule' })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   enabled?: boolean;
 
   @ApiPropertyOptional({
@@ -126,7 +124,7 @@ export class UpdatePlatformJobDto {
   @IsInt()
   @Min(MIN_EVERY_MINUTES)
   @Max(MAX_EVERY_MINUTES)
-  @IsOptional()
+  @IsOptionalNotNull()
   everyMinutes?: number;
 
   @ApiPropertyOptional({
@@ -136,7 +134,7 @@ export class UpdatePlatformJobDto {
   })
   @IsString()
   @MaxLength(100)
-  @IsOptional()
+  @IsOptionalNotNull()
   cron?: string;
 
   @ApiPropertyOptional({
@@ -145,24 +143,25 @@ export class UpdatePlatformJobDto {
   })
   @IsString()
   @MaxLength(64)
-  @IsOptional()
+  @IsOptionalNotNull()
   timezone?: string;
 }
 
 export class JobRunsQueryDto {
   @ApiPropertyOptional({ description: 'Page number, from 1 (default 1)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
-  @IsOptional()
+  @Max(MAX_PAGE)
+  @IsOptionalNotNull()
   page?: number;
 
   @ApiPropertyOptional({ description: 'Runs per page (1-100, default 20)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(100)
-  @IsOptional()
+  @IsOptionalNotNull()
   pageSize?: number;
 }
 

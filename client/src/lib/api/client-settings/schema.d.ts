@@ -281,6 +281,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/platform-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Course, assignment and enrollment counts across the platform */
+        get: operations["CoursesController_platformTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses/{id}/student-candidates": {
         parameters: {
             query?: never;
@@ -310,6 +327,23 @@ export interface paths {
         put?: never;
         /** Add a member to a course */
         post: operations["CoursesController_addMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{id}/member/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many students and TAs a course has */
+        get: operations["CoursesController_countMembers"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -692,6 +726,41 @@ export interface paths {
         patch: operations["StepsController_update"];
         trace?: never;
     };
+    "/api/steps/{id}/grader/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the files in a step's grader zip */
+        get: operations["StepsController_graderFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{id}/grader/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One file from a step's grader zip (first 1 MB) */
+        get: operations["StepsController_graderFile"];
+        /** Replace the contents of one file in a step's grader zip */
+        put: operations["StepsController_updateGraderFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/steps/progress/{assignmentId}": {
         parameters: {
             query?: never;
@@ -1031,6 +1100,40 @@ export interface paths {
         };
         /** Open or download the file handed in with a submission. Images and PDFs open in place unless download=true. */
         get: operations["SubmissionsController_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions/{id}/zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the files inside a submitted zip */
+        get: operations["SubmissionsController_zipTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions/{id}/zip/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One file from a submitted zip (first 1 MB) */
+        get: operations["SubmissionsController_zipFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1390,6 +1493,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/steps/{id}/students/{studentId}/attempt-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Grant a student extra attempts on a step with an attempt limit */
+        put: operations["StudentOverridesController_setExtraAttempts"];
+        post?: never;
+        /** Remove a student's extra attempts on a step */
+        delete: operations["StudentOverridesController_clearExtraAttempts"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/students/{studentId}/due-date-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a custom or extended due date for a student on an assignment */
+        put: operations["StudentOverridesController_setDueDate"];
+        post?: never;
+        /** Remove a student's custom due date on an assignment */
+        delete: operations["StudentOverridesController_clearDueDate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{id}/grades/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a course's students and grades as a CSV file
+         * @description One row per student and one column per published assignment, without draft steps. An assignment with nothing graded yet is blank.
+         */
+        get: operations["GradeExportController_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grader-queue": {
         parameters: {
             query?: never;
@@ -1595,6 +1754,23 @@ export interface paths {
         put?: never;
         /** Set a new password with the token from a reset or welcome email. Signs out every session. */
         post: operations["AuthController_resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change the current user's password. Signs out every session but this one. */
+        post: operations["AuthController_changePassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2847,6 +3023,168 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/{id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How a course's published assignments and students are doing */
+        get: operations["AnalyticsController_course"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Grades, attempts, time and progress of an assignment
+         * @description For the students enrolled now, without draft steps. Time on a step is what the browser measured, or the time from opening it to handing in when that is longer (students often work in another program). Gaps of over an hour count as time away.
+         */
+        get: operations["AnalyticsController_assignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/analytics/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When each student handed in each attempt, a page at a time */
+        get: operations["AnalyticsController_timeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{id}/analytics/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an assignment's analytics as a CSV file
+         * @description One row per student, with the grade, attempts and minutes of each step.
+         */
+        get: operations["AnalyticsController_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How students did on one step: attempts, time and feedback */
+        get: operations["AnalyticsController_step"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add active time to your total for a step
+         * @description Sent by the student's assignment page. Does nothing for anyone who isn't a student of the course.
+         */
+        post: operations["AnalyticsController_recordActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher-overview/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The teacher dashboard's numbers, over their current courses */
+        get: operations["TeacherOverviewController_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher-overview/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everyone in the teacher's current courses */
+        get: operations["TeacherOverviewController_people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app-shell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user's profile, courses and what to link to */
+        get: operations["AppShellController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3049,7 +3387,21 @@ export interface components {
              */
             password: string;
         };
+        /** @enum {string} */
+        MailProvider: "SMTP" | "MICROSOFT_GRAPH";
         MailSettingsDto: {
+            provider: components["schemas"]["MailProvider"];
+            /**
+             * @description Microsoft Graph: the Entra tenant, as an id or a domain
+             * @example example.edu
+             */
+            graphTenantId: string;
+            /** @description Microsoft Graph: the app registration's client id */
+            graphClientId: string;
+            /** @description Whether a client secret is saved. It is never sent back */
+            graphClientSecretSet: boolean;
+            /** @description A client secret is saved but can't be read, because JWT_SECRET changed since */
+            graphClientSecretUnreadable: boolean;
             /**
              * @description The SMTP server. Empty: emails are only written to the log
              * @example smtp.resend.com
@@ -3089,6 +3441,13 @@ export interface components {
             updatedAt: string;
         };
         UpdateMailSettingsDto: {
+            provider: components["schemas"]["MailProvider"];
+            /** @description Needed for Microsoft Graph */
+            graphTenantId: string;
+            /** @description Needed for Microsoft Graph */
+            graphClientId: string;
+            /** @description Left out keeps the saved secret; empty removes it */
+            graphClientSecret?: string;
             /** @description Empty to stop sending email */
             host: string;
             /** @example 587 */
@@ -3212,6 +3571,18 @@ export interface components {
         ArchivedCourseCountDto: {
             count: number;
         };
+        PlatformCourseTotalsDto: {
+            /** @description Courses that are not archived */
+            activeCourses: number;
+            archivedCourses: number;
+            /** @description Assignments students can see */
+            visibleAssignments: number;
+            /** @description Assignments hidden from students */
+            hiddenAssignments: number;
+            /** @description A student in two courses counts as two enrollments */
+            studentEnrollments: number;
+            teachingAssistantEnrollments: number;
+        };
         StudentCandidateDto: {
             id: number;
             email: string;
@@ -3254,6 +3625,10 @@ export interface components {
              * @example 2023-01-01T00:00:00.000Z
              */
             updatedAt: string;
+        };
+        CourseMemberCountsDto: {
+            students: number;
+            teachingAssistants: number;
         };
         CreateCourseMemberDto: {
             /**
@@ -3356,6 +3731,18 @@ export interface components {
              */
             due_date?: string | null;
             /**
+             * Format: date-time
+             * @description When a published assignment opens to students. Must be in ISO 8601 format and before the due date. Null means it opens as soon as it is published.
+             * @example 2023-01-01T00:00:00.000Z
+             */
+            open_date?: string | null;
+            /**
+             * @description What students see until the open date: nothing, or the assignment without its steps
+             * @example HIDE_ASSIGNMENT
+             * @enum {string}
+             */
+            beforeOpen?: "HIDE_ASSIGNMENT" | "HIDE_STEPS";
+            /**
              * @description The ID of the course the assignment belongs to
              * @example 1
              */
@@ -3365,6 +3752,16 @@ export interface components {
              * @example true
              */
             visableToStudents: boolean;
+            /**
+             * @description Closes the assignment: students can read it but not hand anything in, whatever its due date
+             * @example false
+             */
+            isClosed?: boolean;
+            /**
+             * @description Whether students may still hand in work after the due date
+             * @example false
+             */
+            allowLateSubmissions?: boolean;
             /**
              * @description How steps are presented to students
              * @example FREE
@@ -3404,6 +3801,23 @@ export interface components {
             due_date?: string;
             /**
              * Format: date-time
+             * @description When the assignment opens to students. Null means as soon as it is published.
+             * @example 2023-01-01T00:00:00.000Z
+             */
+            open_date?: string | null;
+            /**
+             * @description What students see until the open date: nothing, or the assignment without its steps
+             * @example HIDE_ASSIGNMENT
+             * @enum {string}
+             */
+            beforeOpen: "HIDE_ASSIGNMENT" | "HIDE_STEPS";
+            /**
+             * @description Whether the open date has come (always true without one). Students get no steps until then.
+             * @example true
+             */
+            isOpen: boolean;
+            /**
+             * Format: date-time
              * @description The date and time when the assignment was created
              * @example 2023-01-01T00:00:00.000Z
              */
@@ -3419,6 +3833,21 @@ export interface components {
              * @example true
              */
             visableToStudents: boolean;
+            /**
+             * @description Whether the teacher closed the assignment
+             * @example false
+             */
+            isClosed: boolean;
+            /**
+             * @description Whether students may still hand in work after the due date
+             * @example false
+             */
+            allowLateSubmissions: boolean;
+            /**
+             * @description Whether students can hand in work right now: open, not closed, and not past a due date that is enforced
+             * @example true
+             */
+            acceptsSubmissions: boolean;
             /** @description The course associated with the assignment */
             course: components["schemas"]["CourseResponseDto"];
             /**
@@ -3468,6 +3897,14 @@ export interface components {
             overriddenBy: components["schemas"]["GradedByUserSummaryDto"] | null;
             overriddenAt: string | null;
         };
+        DueDateOverrideDto: {
+            /** @description The due date that applies to this student */
+            dueDate: string;
+            /** @description The assignment's class due date, or null if none is set */
+            originalDueDate: string | null;
+            overriddenBy: components["schemas"]["GradedByUserSummaryDto"] | null;
+            overriddenAt: string | null;
+        };
         AssignmentProgressDto: {
             assignmentId: number;
             assignmentTitle: string;
@@ -3482,6 +3919,10 @@ export interface components {
             pointsEarned: number;
             /** @description Set when the teacher replaced the assignment's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description The assignment's class due date, or null if none is set */
+            dueDate?: string | null;
+            /** @description Set when the teacher granted this student a custom due date on the assignment */
+            dueDateOverride?: components["schemas"]["DueDateOverrideDto"] | null;
             totalPoints: number;
         };
         LatestFeedbackDto: {
@@ -3582,6 +4023,8 @@ export interface components {
             pointsEarned?: number;
             /** @description Set when the teacher replaced the assignment's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description Set when the teacher granted this student a custom due date on the assignment */
+            dueDateOverride?: components["schemas"]["DueDateOverrideDto"] | null;
             /**
              * @description Total points possible for this assignment
              * @example 40
@@ -3611,6 +4054,16 @@ export interface components {
              * @enum {string}
              */
             type: "RichText" | "PlainText" | "FileUpload" | "File" | "None";
+        };
+        AttemptOverrideDto: {
+            /** @description Extra attempts added on top of the step limit */
+            extraAttempts: number;
+            /** @description The step's default attempt limit */
+            baseMaxAttempts: number | null;
+            /** @description Total attempts allowed for this student (base + extra), or null if unlimited */
+            effectiveMaxAttempts: number | null;
+            overriddenBy: components["schemas"]["GradedByUserSummaryDto"] | null;
+            overriddenAt: string | null;
         };
         /**
          * @description Grading status of the submission
@@ -3733,6 +4186,8 @@ export interface components {
             score?: number;
             /** @description Set when the teacher replaced the step's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description Set when the teacher granted this student extra attempts */
+            attemptOverride?: components["schemas"]["AttemptOverrideDto"] | null;
             /** @description Submissions made by the student for this step */
             submissions: components["schemas"]["StudentStepSubmissionDto"][];
         };
@@ -3776,6 +4231,10 @@ export interface components {
             pointsEarned?: number;
             /** @description Set when the teacher replaced the assignment's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description The assignment's class due date, or null if none is set */
+            dueDate?: string | null;
+            /** @description Set when the teacher granted this student a custom due date on the assignment */
+            dueDateOverride?: components["schemas"]["DueDateOverrideDto"] | null;
             /**
              * @description Total points possible for this assignment
              * @example 40
@@ -3812,6 +4271,18 @@ export interface components {
              */
             due_date?: string | null;
             /**
+             * Format: date-time
+             * @description When a published assignment opens to students. Must be in ISO 8601 format and before the due date. Null means it opens as soon as it is published.
+             * @example 2023-01-01T00:00:00.000Z
+             */
+            open_date?: string | null;
+            /**
+             * @description What students see until the open date: nothing, or the assignment without its steps
+             * @example HIDE_ASSIGNMENT
+             * @enum {string}
+             */
+            beforeOpen?: "HIDE_ASSIGNMENT" | "HIDE_STEPS";
+            /**
              * @description The ID of the course the assignment belongs to
              * @example 1
              */
@@ -3821,6 +4292,16 @@ export interface components {
              * @example true
              */
             visableToStudents?: boolean;
+            /**
+             * @description Closes the assignment: students can read it but not hand anything in, whatever its due date
+             * @example false
+             */
+            isClosed?: boolean;
+            /**
+             * @description Whether students may still hand in work after the due date
+             * @example false
+             */
+            allowLateSubmissions?: boolean;
             /**
              * @description How steps are presented to students
              * @example FREE
@@ -3960,8 +4441,8 @@ export interface components {
              */
             order?: number;
             /**
-             * @description The name of the grading file
-             * @example grading.zip
+             * @description How step completion is determined
+             * @example MANUAL_CHECKOFF
              * @enum {string}
              */
             completion_criterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
@@ -4179,8 +4660,8 @@ export interface components {
              */
             order?: number;
             /**
-             * @description The name of the grading file
-             * @example grading.zip
+             * @description How step completion is determined
+             * @example MANUAL_CHECKOFF
              * @enum {string}
              */
             completion_criterion?: "MANUAL_CHECKOFF" | "FULL_POINTS" | "ATTEMPT_THRESHOLD";
@@ -4239,6 +4720,42 @@ export interface components {
              */
             file?: string;
         };
+        ZipEntryDto: {
+            /** @description Relative to the root of the zip */
+            path: string;
+            /** @enum {string} */
+            type: "file" | "dir";
+            /** @description Unpacked size in bytes */
+            size: number;
+        };
+        GraderFilesDto: {
+            entries: components["schemas"]["ZipEntryDto"][];
+            /** @description The zip has more entries than listed */
+            incomplete: boolean;
+            /** @description Which upload of the grader this is. Send it back when changing a file. */
+            version: string;
+        };
+        ZipFileDto: {
+            path: string;
+            size: number;
+            /** @description Only the first 1 MB is returned */
+            truncated: boolean;
+            binary: boolean;
+            /** @description The content is the whole file and is plain UTF-8 text */
+            editable: boolean;
+            content: string | null;
+        };
+        UpdateGraderFileDto: {
+            /** @description A file in the zip, as listed */
+            path: string;
+            /** @description The version the change was made to. Refused if the grader has changed since. */
+            version: string;
+            /**
+             * Format: binary
+             * @description The file's new contents, at most 1 MB
+             */
+            file: string;
+        };
         StepAttemptDto: {
             /** @description Submission ID */
             id: number;
@@ -4292,6 +4809,8 @@ export interface components {
             grade?: number | null;
             /** @description Set when the teacher replaced the step's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description Set when the teacher granted this student extra attempts */
+            attemptOverride?: components["schemas"]["AttemptOverrideDto"] | null;
             /** @description List of past attempts for this step */
             attempts: components["schemas"]["StepAttemptDto"][];
         };
@@ -4308,6 +4827,8 @@ export interface components {
             nextStepId?: number | null;
             /** @description Set when the teacher replaced the assignment's grade */
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
+            /** @description Set when the teacher granted this student a custom due date on the assignment */
+            dueDateOverride?: components["schemas"]["DueDateOverrideDto"] | null;
             /** @description Per-step completion status */
             steps: components["schemas"]["StepProgressEntryDto"][];
         };
@@ -4934,6 +5455,11 @@ export interface components {
              */
             gradingDurationMs: number | null;
         };
+        ZipTreeDto: {
+            entries: components["schemas"]["ZipEntryDto"][];
+            /** @description The zip has more entries than listed */
+            incomplete: boolean;
+        };
         UpdateSubmissionDto: {
             /**
              * @description The grade for the submission
@@ -4959,7 +5485,7 @@ export interface components {
             feedback_html?: string;
         };
         /** @enum {string} */
-        NotificationType: "DUE_REMINDER" | "GRADE_POSTED" | "GRADING_DIGEST" | "JOB_FAILED";
+        NotificationType: "DUE_REMINDER" | "GRADE_POSTED" | "ASSIGNMENT_GRADED" | "GRADING_DIGEST" | "JOB_FAILED";
         NotificationPreferenceDto: {
             type: components["schemas"]["NotificationType"];
             /** @example Due date reminders */
@@ -5352,6 +5878,20 @@ export interface components {
              */
             grade: number;
         };
+        SetAttemptOverrideDto: {
+            /**
+             * @description Extra attempts granted to this student on top of the step limit
+             * @example 2
+             */
+            extraAttempts: number;
+        };
+        SetDueDateOverrideDto: {
+            /**
+             * @description The extended or custom due date for this student (ISO 8601)
+             * @example 2026-12-31T23:59:00.000Z
+             */
+            dueDate: string;
+        };
         /** @enum {string} */
         GraderQueueStateEnum: "needs-grading" | "graded";
         /** @enum {string} */
@@ -5389,35 +5929,13 @@ export interface components {
             attemptCount: number;
             /** @description The grade the teacher set in place of the attempts' own */
             gradeOverride: number | null;
+            /** @description Extra attempts granted to this student on top of the step limit */
+            extraAttempts: number | null;
             latest: components["schemas"]["GraderQueueLatestDto"];
         };
         GraderQueueTotalsDto: {
             needsGrading: number;
             graded: number;
-        };
-        GraderQueueResponseDto: {
-            items: components["schemas"]["GraderQueueItemDto"][];
-            /** @description Pass as cursor for the next page; null on the last page */
-            nextCursor: string | null;
-            /** @description Rows matching every filter but the state, for the tabs */
-            totals: components["schemas"]["GraderQueueTotalsDto"];
-        };
-        GraderQueueStepCountDto: {
-            courseId: number;
-            assignmentId: number;
-            stepId: number;
-            /** @description Students whose latest attempt has no grade */
-            needsGrading: number;
-            /** @description Students (not staff trying it out) with an attempt */
-            studentsSubmitted: number;
-            /** @description Latest attempts being autograded right now */
-            autograding: number;
-        };
-        GraderQueueCountsDto: {
-            /** @description One row per step that has any work */
-            steps: components["schemas"]["GraderQueueStepCountDto"][];
-            /** @description Sum over the steps */
-            needsGrading: number;
         };
         GraderQueueStudentStepDto: {
             stepId: number;
@@ -5435,6 +5953,32 @@ export interface components {
             attempts: components["schemas"]["SubmissionResponseDto"][];
             /** @description Every step of the assignment, with this student's work on it */
             studentSteps: components["schemas"]["GraderQueueStudentStepDto"][];
+        };
+        GraderQueueResponseDto: {
+            items: components["schemas"]["GraderQueueItemDto"][];
+            /** @description Pass as cursor for the next page; null on the last page */
+            nextCursor: string | null;
+            /** @description Rows matching every filter but the state, for the tabs */
+            totals: components["schemas"]["GraderQueueTotalsDto"];
+            /** @description The first row opened, when asked for with openFirst */
+            first?: components["schemas"]["GraderQueueDetailDto"] | null;
+        };
+        GraderQueueStepCountDto: {
+            courseId: number;
+            assignmentId: number;
+            stepId: number;
+            /** @description Students whose latest attempt has no grade */
+            needsGrading: number;
+            /** @description Students (not staff trying it out) with an attempt */
+            studentsSubmitted: number;
+            /** @description Latest attempts being autograded right now */
+            autograding: number;
+        };
+        GraderQueueCountsDto: {
+            /** @description One row per step that has any work */
+            steps: components["schemas"]["GraderQueueStepCountDto"][];
+            /** @description Sum over the steps */
+            needsGrading: number;
         };
         RegisterDto: {
             /**
@@ -5521,6 +6065,18 @@ export interface components {
             /**
              * @description The new password (6 to 128 characters)
              * @example password123
+             */
+            password: string;
+        };
+        ChangePasswordDto: {
+            /**
+             * @description The user's current password, so a borrowed session can't take the account
+             * @example password123
+             */
+            currentPassword: string;
+            /**
+             * @description The new password (6 to 128 characters)
+             * @example password456
              */
             password: string;
         };
@@ -6820,6 +7376,8 @@ export interface components {
             openCount: number;
             /** @description Whether the user may confirm and dismiss */
             canResolve: boolean;
+            /** @description The course is archived: flags can be looked at but not changed */
+            isArchived: boolean;
             steps: components["schemas"]["SimilarityStepSummaryDto"][];
         };
         /** @enum {string} */
@@ -6985,6 +7543,396 @@ export interface components {
         };
         UpdateSimilarityFlagStatusDto: {
             status: components["schemas"]["SimilarityFlagStatusEnum"];
+        };
+        NumberSummaryDto: {
+            count: number;
+            mean: number;
+            median: number;
+            stdDev: number;
+            min: number;
+            q1: number;
+            q3: number;
+            max: number;
+            skew: number | null;
+        };
+        DistributionDto: {
+            summary: components["schemas"]["NumberSummaryDto"] | null;
+            /** @description Ten bars: 0-9%, 10-19%, up to 90-100% and extra credit */
+            bins: number[];
+        };
+        CourseAssignmentStatsDto: {
+            id: number;
+            title: string;
+            /** Format: date-time */
+            dueDate: string | null;
+            totalPoints: number;
+            stepCount: number;
+            startedCount: number;
+            finishedCount: number;
+            onTimeCount: number;
+            totalAttempts: number;
+            /** @description Students with a flag other than LATE */
+            flaggedCount: number;
+            grades: components["schemas"]["NumberSummaryDto"] | null;
+            minutes: components["schemas"]["NumberSummaryDto"] | null;
+        };
+        /** @enum {string} */
+        StudentFlagEnum: "STUCK" | "INACTIVE" | "NOT_STARTED" | "LOW_GRADE" | "LATE";
+        /** @enum {string} */
+        StudentProgressEnum: "FINISHED" | "IN_PROGRESS" | "NOT_STARTED";
+        CourseCellDto: {
+            progress: components["schemas"]["StudentProgressEnum"];
+            percent: number | null;
+            minutes: number | null;
+        };
+        CourseStudentDto: {
+            id: number;
+            firstName: string;
+            lastName: string;
+            email: string;
+            /** @description Points earned over points possible, on graded assignments that are finished or due */
+            percent: number | null;
+            /** @description Their newest graded assignment against the average of the ones before, in percentage points */
+            trend: number | null;
+            minutes: number | null;
+            finishedCount: number;
+            /** Format: date-time */
+            lastActiveAt: string | null;
+            flags: components["schemas"]["StudentFlagEnum"][];
+            /** @description One per assignment, in order */
+            cells: components["schemas"]["CourseCellDto"][];
+        };
+        ActivityDayDto: {
+            /** @description YYYY-MM-DD: the day, or the first of the week */
+            date: string;
+            submissions: number;
+            students: number;
+            stepsCompleted: number;
+        };
+        ActivityDto: {
+            /** @description How many days each entry covers: 1 or 7 */
+            bucketDays: number;
+            days: components["schemas"]["ActivityDayDto"][];
+            /** @description Submissions by weekday (7 rows, Sunday first) and hour (24 columns) */
+            weekHours: number[][];
+        };
+        CorrelationDto: {
+            /** @description Pearson's r. Null with fewer than 8 students */
+            r: number | null;
+            count: number;
+        };
+        CourseAnalyticsDto: {
+            courseId: number;
+            courseTitle: string;
+            studentCount: number;
+            totalAttempts: number;
+            grades: components["schemas"]["DistributionDto"];
+            /** @description Published assignments, by due date */
+            assignments: components["schemas"]["CourseAssignmentStatsDto"][];
+            students: components["schemas"]["CourseStudentDto"][];
+            activity: components["schemas"]["ActivityDto"];
+            minutesVsGrade: components["schemas"]["CorrelationDto"];
+        };
+        AnalyticsAssignmentDto: {
+            id: number;
+            title: string;
+            courseId: number;
+            courseTitle: string;
+            /** Format: date-time */
+            dueDate: string | null;
+            isPublished: boolean;
+        };
+        StepStatsDto: {
+            stepId: number;
+            /** @description Its place among the published steps, from 1 */
+            number: number;
+            title: string | null;
+            points: number;
+            /** @description False for steps students only mark as done */
+            takesSubmission: boolean;
+            isAutograded: boolean;
+            /** @description Students who opened it or handed something in */
+            opened: number;
+            attempted: number;
+            /** @description Handed in and waiting to be graded */
+            waiting: number;
+            completed: number;
+            /** @description 3 or more attempts and not finished */
+            stuck: number;
+            /** @description Students who have not finished the assignment and worked on this step last */
+            stoppedHere: number;
+            /** @description Students who came back to it after finishing */
+            returned: number;
+            /** @description Kept grades, as percentages of its points */
+            score: components["schemas"]["NumberSummaryDto"] | null;
+            /** @description Attempts per student who tried it */
+            attempts: components["schemas"]["NumberSummaryDto"] | null;
+            totalAttempts: number;
+            /** @description Percentage of the students who tried it that finished it on their first attempt */
+            firstTryPercent: number | null;
+            minutes: components["schemas"]["NumberSummaryDto"] | null;
+            /** @description How many of those times were measured rather than estimated */
+            measuredTimes: number;
+            gradingErrors: number;
+            /** @description How well its grade agrees with the rest of the assignment, from -1 to 1 */
+            discrimination: number | null;
+        };
+        /** @enum {string} */
+        StepStateEnum: "COMPLETED" | "WAITING" | "IN_PROGRESS" | "OPENED" | "NOT_STARTED";
+        StudentCellDto: {
+            state: components["schemas"]["StepStateEnum"];
+            percent: number | null;
+            attempts: number;
+            minutes: number | null;
+        };
+        AssignmentStudentDto: {
+            id: number;
+            firstName: string;
+            lastName: string;
+            email: string;
+            progress: components["schemas"]["StudentProgressEnum"];
+            /** @description Share of the assignment's points. Null when nothing is graded */
+            percent: number | null;
+            points: number | null;
+            completedSteps: number;
+            attempts: number;
+            minutes: number | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            lastActiveAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Hours between starting and the due date. Negative when they started late */
+            leadHours: number | null;
+            flags: components["schemas"]["StudentFlagEnum"][];
+            /** @description One per step, in order */
+            cells: components["schemas"]["StudentCellDto"][];
+        };
+        /** @enum {string} */
+        InsightKindEnum: "BOTTLENECK" | "STUCK" | "HARDEST" | "TIME_SINK" | "MANY_ATTEMPTS" | "GRADING_ERRORS" | "WEAK_SIGNAL" | "LAST_DAY_RUSH" | "EARLY_START" | "REVISITED" | "EASY";
+        InsightDto: {
+            kind: components["schemas"]["InsightKindEnum"];
+            stepId: number | null;
+            /** @description What it is about: students, a percentage, attempts or a correlation, by kind */
+            value: number;
+            /** @description What to compare it with, for the kinds that have it */
+            compare: number | null;
+        };
+        AssignmentAnalyticsDto: {
+            assignment: components["schemas"]["AnalyticsAssignmentDto"];
+            totalPoints: number;
+            studentCount: number;
+            startedCount: number;
+            finishedCount: number;
+            /** @description Finished by the due date */
+            onTimeCount: number;
+            totalAttempts: number;
+            /** @description Everyone with a graded step, finished or not */
+            grades: components["schemas"]["DistributionDto"];
+            /** @description Only students who finished every step */
+            finishedGrades: components["schemas"]["DistributionDto"];
+            /** @description Minutes on the whole assignment, for those who finished */
+            minutes: components["schemas"]["NumberSummaryDto"] | null;
+            steps: components["schemas"]["StepStatsDto"][];
+            students: components["schemas"]["AssignmentStudentDto"][];
+            activity: components["schemas"]["ActivityDto"];
+            leadVsGrade: components["schemas"]["CorrelationDto"];
+            minutesVsGrade: components["schemas"]["CorrelationDto"];
+            attemptsVsGrade: components["schemas"]["CorrelationDto"];
+            /** @description Most pressing first */
+            insights: components["schemas"]["InsightDto"][];
+        };
+        TimelineEventDto: {
+            /** Format: date-time */
+            at: string;
+            stepId: number;
+            percent: number | null;
+            /** @description This is what finished the step */
+            completedStep: boolean;
+        };
+        TimelineRowDto: {
+            id: number;
+            firstName: string;
+            lastName: string;
+            email: string;
+            events: components["schemas"]["TimelineEventDto"][];
+        };
+        TimelineDto: {
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description At least 1, even with no rows */
+            totalPages: number;
+            /**
+             * Format: date-time
+             * @description The whole class's first event, so pages share one scale
+             */
+            from: string | null;
+            /** Format: date-time */
+            to: string | null;
+            items: components["schemas"]["TimelineRowDto"][];
+        };
+        AttemptBarDto: {
+            attempts: number;
+            /** @description Finished the step on this attempt */
+            completed: number;
+            /** @description Made this many attempts and has not finished */
+            notCompleted: number;
+        };
+        AttemptProgressDto: {
+            /** @description Which attempt, from 1 */
+            attempt: number;
+            /** @description Students who made it */
+            students: number;
+            meanPercent: number | null;
+            /** @description Percentage of everyone who tried the step that had finished by this attempt */
+            completedPercent: number;
+        };
+        RangeBinDto: {
+            from: number;
+            to: number | null;
+            count: number;
+        };
+        ErrorReasonDto: {
+            reason: string;
+            attempts: number;
+            students: number;
+        };
+        FeedbackThemeDto: {
+            text: string;
+            students: number;
+            attempts: number;
+            /** @description Students whose newest graded attempt still has it, so it was never fixed */
+            unresolved: number;
+        };
+        StepStudentDto: {
+            id: number;
+            firstName: string;
+            lastName: string;
+            email: string;
+            state: components["schemas"]["StepStateEnum"];
+            attempts: number;
+            isStuck: boolean;
+            firstPercent: number | null;
+            percent: number | null;
+            minutes: number | null;
+            isMeasured: boolean;
+            /** @description Grades of the newest 20 graded attempts, oldest first */
+            trail: number[];
+            /** Format: date-time */
+            lastActiveAt: string | null;
+        };
+        StepAnalyticsDto: {
+            assignment: components["schemas"]["AnalyticsAssignmentDto"];
+            studentCount: number;
+            stepCount: number;
+            previousStepId: number | null;
+            nextStepId: number | null;
+            step: components["schemas"]["StepStatsDto"];
+            firstGrades: components["schemas"]["DistributionDto"];
+            finalGrades: components["schemas"]["DistributionDto"];
+            /** @description The last entry also counts everyone who made more attempts */
+            attemptBars: components["schemas"]["AttemptBarDto"][];
+            attemptProgress: components["schemas"]["AttemptProgressDto"][];
+            minutesBins: components["schemas"]["RangeBinDto"][];
+            /** @description Minutes between a graded attempt and the next one */
+            retryGap: components["schemas"]["NumberSummaryDto"] | null;
+            /** @description Retries within two minutes of the last result */
+            quickRetries: number;
+            retries: number;
+            /** @description Minutes from handing in to getting a grade */
+            gradingWait: components["schemas"]["NumberSummaryDto"] | null;
+            minutesVsGrade: components["schemas"]["CorrelationDto"];
+            /** @description Most common first */
+            errors: components["schemas"]["ErrorReasonDto"][];
+            /** @description Feedback lines on attempts that lost points, by how many students got them */
+            feedback: components["schemas"]["FeedbackThemeDto"][];
+            activity: components["schemas"]["ActivityDto"];
+            students: components["schemas"]["StepStudentDto"][];
+        };
+        RecordStepActivityDto: {
+            /** @description Seconds of active time on the step since the last call. 0 when it was just opened. */
+            seconds: number;
+        };
+        DashboardCourseDto: {
+            courseId: number;
+            studentCount: number;
+        };
+        DashboardAssignmentDto: {
+            id: number;
+            title: string;
+            courseId: number;
+            courseTitle: string;
+            /** Format: date-time */
+            dueDate: string | null;
+        };
+        AssignmentCompletionDto: {
+            assignmentId: number;
+            /** @description Students who finished every step */
+            completedCount: number;
+        };
+        DashboardGraderConfigDto: {
+            id: number;
+            name: string;
+            description: string | null;
+            usageCount: number;
+        };
+        TeacherDashboardDto: {
+            courses: components["schemas"]["DashboardCourseDto"][];
+            /** @description Published assignments, earliest due first and undated last */
+            assignments: components["schemas"]["DashboardAssignmentDto"][];
+            /** @description For the next few upcoming assignments only */
+            completion: components["schemas"]["AssignmentCompletionDto"][];
+            /** @description Submissions to grade in published assignments */
+            needsGrading: number;
+            /** @description The assignments with the newest grading runs */
+            runGroups: components["schemas"]["GradingRunGroupDto"][];
+            /** @description Grading runs of the last 7 days */
+            runCounts: components["schemas"]["GradingRunStatusCountsDto"];
+            /** @description The most used grader configs */
+            graderConfigs: components["schemas"]["DashboardGraderConfigDto"][];
+            graderConfigCount: number;
+        };
+        PersonEnrollmentDto: {
+            membershipId: number;
+            courseId: number;
+            /** @enum {string} */
+            role: "STUDENT" | "TEACHING_ASSISTANT";
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        TeacherPersonDto: {
+            userId: number;
+            email: string;
+            firstName: string;
+            lastName: string;
+            roles: components["schemas"]["Role"][];
+            /**
+             * Format: date-time
+             * @description When their account was created
+             */
+            createdAt: string | null;
+            enrollments: components["schemas"]["PersonEnrollmentDto"][];
+        };
+        CourseInviteCountDto: {
+            courseId: number;
+            count: number;
+        };
+        TeacherPeopleDto: {
+            /** @description Everyone in the teacher's courses, once each */
+            people: components["schemas"]["TeacherPersonDto"][];
+            /** @description Pending invites, for courses that have any */
+            invites: components["schemas"]["CourseInviteCountDto"][];
+        };
+        AppShellDto: {
+            user: components["schemas"]["UserResponseDto"];
+            /** @description Current courses, most recently opened first */
+            courses: components["schemas"]["CourseResponseDto"][];
+            archivedCourseCount: number;
+            /** @description Whether this server collects feedback */
+            feedbackEnabled: boolean;
         };
     };
     responses: never;
@@ -7882,6 +8830,34 @@ export interface operations {
             };
         };
     };
+    CoursesController_platformTotals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformCourseTotalsDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can see platform totals. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     CoursesController_studentCandidates: {
         parameters: {
             query: {
@@ -8021,6 +8997,46 @@ export interface operations {
             };
             /** @description Conflict. The user is already a member of the course. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_countMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseMemberCountsDto"];
+                };
+            };
+            /** @description Forbidden. Only teachers and teaching assistants of this course can count its members. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found. The specified course does not exist. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9495,6 +10511,179 @@ export interface operations {
             };
         };
     };
+    StepsController_graderFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderFilesDto"];
+                };
+            };
+            /** @description Forbidden. Only the course's teacher and TAs. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The zip is damaged. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StepsController_graderFile: {
+        parameters: {
+            query: {
+                /** @description A file in the zip, as listed */
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZipFileDto"];
+                };
+            };
+            /** @description Forbidden. Only the course's teacher and TAs. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The file is damaged or password protected. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StepsController_updateGraderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UpdateGraderFileDto"];
+            };
+        };
+        responses: {
+            /** @description The step, with its new grader file name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepResponseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. The grader changed since it was read, or is grading submissions. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description This zip cannot be changed in place. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     StepsController_getProgress: {
         parameters: {
             query?: never;
@@ -9591,7 +10780,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Conflict. Step requires submission or previous steps are not complete. */
+            /** @description Conflict. Step requires submission, previous steps are not complete, or the assignment is closed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10302,6 +11491,103 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SubmissionsController_zipTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZipTreeDto"];
+                };
+            };
+            /** @description The submission is not a zip. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The zip is damaged. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SubmissionsController_zipFile: {
+        parameters: {
+            query: {
+                /** @description A file in the zip, as listed */
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZipFileDto"];
+                };
+            };
+            /** @description The submission is not a zip, or no path was given. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The file is damaged or password protected. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };
@@ -11311,6 +12597,213 @@ export interface operations {
             };
         };
     };
+    StudentOverridesController_setExtraAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAttemptOverrideDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentOverridesController_clearExtraAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentOverridesController_setDueDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDueDateOverrideDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentOverridesController_clearDueDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GradeExportController_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A CSV file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     GraderQueueController_list: {
         parameters: {
             query?: {
@@ -11330,6 +12823,8 @@ export interface operations {
                 cursor?: string;
                 /** @description Page size (1-100, default 50) */
                 limit?: number;
+                /** @description Also return the first row opened, as from GET /grader-queue/:solutionId, for a page that opens it right away */
+                openFirst?: boolean;
             };
             header?: never;
             path?: never;
@@ -11756,6 +13251,47 @@ export interface operations {
             };
             /** @description Bad Request. The link is invalid, used or expired. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description Bad Request. The current password is wrong, or the new one is not 6 to 128 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14272,6 +15808,376 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_course: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone for days and hours, e.g. America/New_York (default UTC) */
+                timeZone?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the course */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseAnalyticsDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_assignment: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone for days and hours, e.g. America/New_York (default UTC) */
+                timeZone?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the assignment */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentAnalyticsDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_timeline: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Rows per page (1-100, default 25) */
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the assignment */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the assignment */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A CSV file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_step: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone for days and hours, e.g. America/New_York (default UTC) */
+                timeZone?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the step */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepAnalyticsDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AnalyticsController_recordActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the step */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordStepActivityDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeacherOverviewController_dashboard: {
+        parameters: {
+            query: {
+                /** @description When today started in the teacher's time zone. Assignments due before it aren't upcoming. */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherDashboardDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeacherOverviewController_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherPeopleDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AppShellController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppShellDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The account was deleted */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

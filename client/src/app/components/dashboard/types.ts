@@ -6,6 +6,7 @@ import type {
 } from "@/lib/api/assignments.api";
 import type { GradingRunGroupDto } from "@/lib/api/grading-runs.api";
 import type { GraderConfigResponseDto } from "@/lib/api/grader-configs.api";
+import { isAssignmentClosed, opensAt } from "@/app/components/assignment/types";
 import { feedbackToPlainText } from "@/lib/sanitizeFeedback";
 import { formatUserName } from "@/lib/userName";
 
@@ -15,7 +16,7 @@ export const DEFAULT_USER_NAME = "User";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** How many rows the teacher's upcoming assignments table shows. */
+/** How many rows the teacher's upcoming assignments table shows. The API counts progress for as many. */
 export const TEACHER_UPCOMING_LIMIT = 4;
 
 export function startOfDay(date: Date): number {
@@ -36,11 +37,30 @@ export function shortDate(date: Date): string {
   });
 }
 
+/** "Jan 8 at 9:00 AM", for the date an assignment opens. */
+export function openDateText(openDate: string): string {
+  const date = new Date(openDate);
+  return `${shortDate(date)} at ${formatTime(date)}`;
+}
+
 export function relativeDay(date: Date, today: Date): string {
   const days = Math.round((startOfDay(today) - startOfDay(date)) / DAY_MS);
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
   return shortDate(date);
+}
+
+/** Whole days from today to the due date: 0 today, negative when past. */
+export function daysUntil(dueDate: string, today: Date): number {
+  return Math.round((startOfDay(new Date(dueDate)) - startOfDay(today)) / DAY_MS);
+}
+
+/** "Due in 5 days". Null for today and overdue work, which have their own labels. */
+export function dueCountdown(dueDate: string | null, today: Date | null): string | null {
+  if (!dueDate || !today) return null;
+  const days = daysUntil(dueDate, today);
+  if (days < 1) return null;
+  return days === 1 ? "Due tomorrow" : `Due in ${days} days`;
 }
 
 /** "Sequence 465" when the course has one, otherwise its term. */
@@ -121,13 +141,13 @@ export function toStudentCourse(course: CourseResponseDto, needsGrading = 0): St
   };
 }
 
-/** Finished assignments return null: the dashboard only lists remaining work. */
+/** Finished, closed and unopened assignments return null: the dashboard only lists work left to hand in. */
 export function toStudentAssignment(
   assignment: AssignmentResponseDto,
   course: StudentCourse,
   progress: AssignmentProgressDto | null
 ): StudentAssignment | null {
-  if (progress?.isComplete) return null;
+  if (progress?.isComplete || isAssignmentClosed(assignment) || opensAt(assignment)) return null;
 
   let status: StudentAssignmentStatus | null = null;
   if (progress) status = progress.isStarted ? "in-progress" : "not-started";
@@ -138,7 +158,7 @@ export function toStudentAssignment(
     courseId: course.id,
     courseTitle: course.title,
     courseRole: course.role,
-    dueDate: assignment.due_date ?? null,
+    dueDate: progress?.dueDateOverride?.dueDate ?? assignment.due_date ?? null,
     status,
   };
 }
@@ -257,7 +277,9 @@ export function toGradingRunGroup(group: GradingRunGroupDto, now: Date): Grading
   };
 }
 
-export function toGradeConfigSummary(config: GraderConfigResponseDto): GradeConfigSummary {
+export function toGradeConfigSummary(
+  config: Pick<GraderConfigResponseDto, "id" | "name" | "description" | "usageCount">
+): GradeConfigSummary {
   const usage = `Used by ${config.usageCount} ${config.usageCount === 1 ? "step" : "steps"}`;
   return { id: config.id, name: config.name, detail: config.description || usage };
 }

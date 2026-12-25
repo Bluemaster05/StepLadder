@@ -14,8 +14,24 @@ import multer, { MulterError } from 'multer';
 import { Observable, finalize } from 'rxjs';
 import { getPlatformSettings } from '../../grader-configs/graderConfigStore';
 import { getUploadTempDir } from '../functions/storagePaths';
+import { humanizeFieldName } from '../validation/validationExceptionFactory';
 
 export const BYTES_PER_MB = 1024 * 1024;
+export const MAX_FIELD_SIZE_MB = 1;
+
+/**
+ * What busboy, which multer reads uploads with, says about a malformed or cut-off body. They
+ * are plain Errors, so only the message tells them from the server's own failures.
+ */
+const MALFORMED_UPLOAD_ERRORS = [
+  'Multipart: Boundary not found',
+  // The client went away, so nobody reads the reply, but it isn't the server's failure
+  'Request aborted',
+  'Malformed part header',
+  'Unexpected end of form',
+  'Unexpected end of file',
+  'Unsupported content type',
+];
 
 /** The `file` field's error, in the words the client is shown. */
 export function toUploadException(err: unknown, maxUploadMb: number): Error {
@@ -25,10 +41,24 @@ export function toUploadException(err: unknown, maxUploadMb: number): Error {
         `Uploads can be at most ${maxUploadMb} MB`,
       );
     }
+    if (err.code === 'LIMIT_FIELD_VALUE') {
+      const label = err.field ? humanizeFieldName(err.field) : 'Field';
+      return new PayloadTooLargeException(
+        `${label} is too long (maximum is ${MAX_FIELD_SIZE_MB} MB).`,
+      );
+    }
     return new BadRequestException(
       err.code === 'LIMIT_UNEXPECTED_FILE'
         ? `Unexpected file field "${err.field}"; upload one file as "file"`
         : err.message,
+    );
+  }
+  if (
+    err instanceof Error &&
+    MALFORMED_UPLOAD_ERRORS.some((message) => err.message.startsWith(message))
+  ) {
+    return new BadRequestException(
+      'The upload was incomplete or invalid. Try uploading again.',
     );
   }
   return err instanceof Error ? err : new Error(String(err));
@@ -63,7 +93,11 @@ export class ZipUploadInterceptor implements NestInterceptor {
         destination: tempDir,
         filename: (_req, _file, cb) => cb(null, `${randomUUID()}.upload`),
       }),
-      limits: { fileSize: maxUploadMb * BYTES_PER_MB, files: 1 },
+      limits: {
+        fileSize: maxUploadMb * BYTES_PER_MB,
+        fieldSize: MAX_FIELD_SIZE_MB * BYTES_PER_MB,
+        files: 1,
+      },
     }).single('file');
 
     // On an error multer removes any partly written file itself

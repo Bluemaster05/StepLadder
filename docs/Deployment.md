@@ -152,6 +152,20 @@ Run these in `/srv/stepladder/app/deploy`:
 
 Everything starts again by itself after a reboot.
 
+## Deleting old submission files
+
+The **Delete archived submission files** job runs daily and covers courses archived more than 365
+days ago. Until you turn off its dry run it deletes nothing: its result on the Jobs page is how many
+files it would delete, and their size. To change either, edit `deploy/.env` and apply it:
+
+```sh
+ARCHIVED_SUBMISSION_RETENTION_DAYS=365
+ARCHIVED_SUBMISSION_DRY_RUN=false
+```
+
+Grades, feedback and written answers are kept, but a deleted file can't be downloaded or graded
+again, even if the course is unarchived. Only a backup has it.
+
 ## How it's kept separate from grading
 
 - Graders run in their own containers, next to the app rather than inside it. They share no network

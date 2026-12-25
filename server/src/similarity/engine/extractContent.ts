@@ -4,8 +4,8 @@ import path from 'path';
 import { getSubmissionsDir } from '../../common/functions/storagePaths';
 import { SubmissionTypeEnum } from '../../submission-type/enums/SubmissionType.enum';
 import { originalSubmissionFileName } from '../../submissions/submissionFiles';
-import { MAX_FILE_BYTES } from './limits';
-import { readZip } from './zipReader';
+import { readZipFiles } from '../../common/zip/zipArchive';
+import { MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES } from './limits';
 
 export type TextKind = 'CODE' | 'TEXT';
 
@@ -82,6 +82,16 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+/** A code tabs block keeps its code in attributes, one entry per tab. */
+function codeTabsText(attrs: unknown): string {
+  if (!isObject(attrs) || !Array.isArray(attrs.tabs)) return '';
+  return attrs.tabs
+    .map((tab: unknown) =>
+      isObject(tab) && typeof tab.code === 'string' ? `${tab.code}\n` : '',
+    )
+    .join('');
+}
+
 /** The words of a TipTap document, one line per block. */
 export function richTextToPlain(content: string): string {
   let doc: unknown;
@@ -103,6 +113,7 @@ export function richTextToPlain(content: string): string {
     if (!isObject(node)) continue;
     if (typeof node.text === 'string') text += node.text;
     if (node.type === 'hardBreak') text += '\n';
+    if (node.type === 'codeTabs') text += codeTabsText(node.attrs);
     if (Array.isArray(node.content)) {
       const children: unknown[] = node.content;
       stack.push('\n');
@@ -119,14 +130,17 @@ async function extractZip(
   zipPath: string,
   onlyFile?: string,
 ): Promise<ExtractedContent> {
-  const { entries, files, isPartial } = await readZip(
-    zipPath,
-    isStudentFile,
-    (name) => isTextName(name) && (onlyFile === undefined || name === onlyFile),
-  );
+  const { entries, files, incomplete } = await readZipFiles(zipPath, {
+    include: isStudentFile,
+    read: (name) =>
+      isTextName(name) && (onlyFile === undefined || name === onlyFile),
+    maxFiles: MAX_FILES,
+    maxFileBytes: MAX_FILE_BYTES,
+    maxTotalBytes: MAX_TOTAL_BYTES,
+  });
   const extracted: ExtractedFile[] = [];
-  for (const { name, data } of files) {
-    const text = decode(data);
+  for (const { path: name, content } of files) {
+    const text = decode(content);
     if (text !== null && text.trim() !== '') {
       extracted.push({ path: name, kind: kindOf(name), text });
     }
@@ -134,12 +148,12 @@ async function extractZip(
   // The zip's own bytes hold timestamps, so what's inside is compared instead
   const checksums = entries
     .filter((entry) => entry.size > 0)
-    .map((entry) => `${entry.crc}:${entry.size}`)
+    .map((entry) => `${entry.crc32}:${entry.size}`)
     .sort();
   return {
     files: extracted,
     binarySha256: checksums.length > 0 ? sha256(checksums.join('\n')) : null,
-    isPartial,
+    isPartial: incomplete,
   };
 }
 
@@ -163,7 +177,7 @@ async function extractUpload(
 
 /**
  * The parts of a submission that can be compared. `onlyFile` reads just that file of a zip.
- * Throws when the upload is no longer on disk.
+ * Throws when the upload is no longer on disk, or is a zip that can't be read.
  */
 export async function extractContent(
   type: SubmissionTypeEnum,

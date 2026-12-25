@@ -15,12 +15,12 @@ import {
   IsUrl,
   Matches,
   Max,
-  MaxLength,
   Min,
   MinLength,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { BeforeOpenEnum } from '../assignments/enums/beforeOpen.enum';
 import { AttachmentKindEnum } from '../assignments/entities/assignment-attachment.entity';
 import { MAX_LINK_URL_LENGTH } from '../assignments/attachments/create-attachment-link.dto';
 import { ContentFormatEnum } from '../common/content/contentFormat';
@@ -38,6 +38,10 @@ import { StepContentTypeEnum } from '../steps/enums/stepContentType.enum';
 import { StepGradePolicyEnum } from '../steps/enums/stepGradePolicy.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
+import {
+  MAX_PG_INT,
+  MaxLength,
+} from '../common/validation/validationDecorators';
 
 /**
  * What's in an export file (docs/CourseTransfer.md): a gzipped tar with manifest.json first,
@@ -56,19 +60,28 @@ export const MANIFEST_NAME = 'manifest.json';
 export const MAX_MANIFEST_BYTES = 64 * 1024 * 1024;
 
 const FILE_NAME = /^files\/\d{1,9}$/;
-/** The largest number a Postgres integer column holds. */
-const MAX_INT = 2_147_483_647;
 const MAX_ROWS = 10_000;
 
 const IsFileName = () =>
   Matches(FILE_NAME, { message: '$property must name a file in the export' });
 
+/** A date and time `Date` can read. ISO 8601 also allows week dates like 2026-W01, which it can't. */
+function IsDateTime(): PropertyDecorator {
+  return (target, property) => {
+    IsISO8601({ strict: true })(target, property);
+    Matches(/^(?!0000)\d{4}-\d{2}-\d{2}(T|$)/, {
+      // COPY-AUDIT: claude-opus
+      message: '$property must be a valid date',
+    })(target, property);
+  };
+}
+
 /** An integer the database can hold. */
-function IsDbInt(min = -MAX_INT): PropertyDecorator {
+function IsDbInt(min = -MAX_PG_INT): PropertyDecorator {
   return (target, property) => {
     IsInt()(target, property);
     Min(min)(target, property);
-    Max(MAX_INT)(target, property);
+    Max(MAX_PG_INT)(target, property);
   };
 }
 
@@ -77,6 +90,8 @@ function IsListOf(type: () => new () => object): PropertyDecorator {
   return (target, property) => {
     IsArray()(target, property);
     ArrayMaxSize(MAX_ROWS)(target, property);
+    // ValidateNested accepts a list in place of an object, and only checks what's in it
+    IsObject({ each: true })(target, property);
     ValidateNested({ each: true })(target, property);
     Type(type)(target, property);
   };
@@ -220,12 +235,30 @@ export class TransferAssignment {
   @MaxLength(50)
   title!: string;
 
-  @IsISO8601({ strict: true })
+  @IsDateTime()
   @IsOptional()
   dueDate?: string | null;
 
+  /** This and beforeOpen are missing from files made before they existed. */
+  @IsDateTime()
+  @IsOptional()
+  openDate?: string | null;
+
+  @IsEnum(BeforeOpenEnum)
+  @IsOptional()
+  beforeOpen?: BeforeOpenEnum;
+
   @IsBoolean()
   visibleToStudents!: boolean;
+
+  /** This and allowLateSubmissions are missing from files made before they existed. */
+  @IsBoolean()
+  @IsOptional()
+  isClosed?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  allowLateSubmissions?: boolean;
 
   @IsString()
   @IsOptional()
@@ -347,7 +380,7 @@ export class TransferManifest {
   @IsInt()
   version!: number;
 
-  @IsISO8601({ strict: true })
+  @IsDateTime()
   exportedAt!: string;
 
   /**
