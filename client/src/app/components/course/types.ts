@@ -6,6 +6,8 @@ export interface BaseAssignmentItem {
   title: string;
   dueDateText: string;
   dueDate: string | null;
+  /** Students can't hand in work any more */
+  isClosed: boolean;
 }
 
 export interface StudentAssignmentItem extends BaseAssignmentItem {
@@ -154,6 +156,11 @@ export interface AssignmentFormState {
   setDueDate: Dispatch<SetStateAction<string>>;
   visableToStudents: boolean;
   setVisableToStudents: Dispatch<SetStateAction<boolean>>;
+  /** Closed by hand, whatever the due date */
+  isClosed: boolean;
+  setIsClosed: Dispatch<SetStateAction<boolean>>;
+  allowLateSubmissions: boolean;
+  setAllowLateSubmissions: Dispatch<SetStateAction<boolean>>;
   isSequential: boolean;
   setIsSequential: Dispatch<SetStateAction<boolean>>;
   isLoadingDetails: boolean;

@@ -772,6 +772,23 @@
       "name": "assignment",
       "schema": "public",
       "columns": {
+        "allow_late_submissions": {
+          "name": "allow_late_submissions",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
         "course_id": {
           "name": "course_id",
           "type": "int",
@@ -877,6 +894,23 @@
             "PLAIN_TEXT"
           ],
           "mappedType": "enum"
+        },
+        "is_closed": {
+          "name": "is_closed",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
         },
         "step_progression_mode": {
           "name": "step_progression_mode",
@@ -2648,7 +2682,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -2956,13 +2990,15 @@
           "unique": true
         },
         {
-          "columnNames": [],
+          "columnNames": [
+            "is_system_default"
+          ],
           "composite": false,
           "constraint": false,
           "keyName": "grader_config_single_system_default",
           "primary": false,
-          "unique": false,
-          "expression": "create unique index \"grader_config_single_system_default\" on \"grader_config\" (\"is_system_default\") where is_system_default"
+          "unique": true,
+          "where": "is_system_default"
         }
       ],
       "checks": [
@@ -4066,13 +4102,32 @@
           "unique": false
         },
         {
-          "columnNames": [],
-          "composite": false,
+          "columnNames": [
+            "step_id",
+            "id"
+          ],
+          "composite": true,
           "constraint": false,
           "keyName": "grading_run_step_history_index",
           "primary": false,
           "unique": false,
-          "expression": "create index \"grading_run_step_history_index\" on \"grading_run\" (\"step_id\", \"id\" desc) include (\"submission_id\", \"status\", \"trigger\", \"queued_at\", \"started_at\", \"finished_at\")"
+          "columns": [
+            {
+              "name": "step_id"
+            },
+            {
+              "name": "id",
+              "sort": "DESC"
+            }
+          ],
+          "include": [
+            "submission_id",
+            "status",
+            "trigger",
+            "queued_at",
+            "started_at",
+            "finished_at"
+          ]
         },
         {
           "columnNames": [
@@ -7211,11 +7266,7 @@
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [
-            "STUDENT",
-            "TEACHER",
-            "PLATFORM_ADMIN"
-          ],
+          "enumItems": [],
           "mappedType": "array"
         },
         "warn_count": {
@@ -7291,8 +7342,8 @@
       "checks": [
         {
           "name": "request_log_user_roles_check",
-          "expression": "\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
-          "definition": "check (\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "expression": "user_roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
+          "definition": "CHECK ((user_roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]))",
           "columnName": "user_roles"
         }
       ],
@@ -9245,14 +9296,32 @@
         },
         {
           "columnNames": [
-            "solution_id"
+            "solution_id",
+            "created_at",
+            "id"
           ],
-          "composite": false,
+          "composite": true,
           "constraint": false,
           "keyName": "submission_solution_latest_index",
           "primary": false,
           "unique": false,
-          "expression": "create index \"submission_solution_latest_index\" on \"submission\" (\"solution_id\", \"created_at\" desc, \"id\" desc) include (\"grade\", \"status\")"
+          "columns": [
+            {
+              "name": "solution_id"
+            },
+            {
+              "name": "created_at",
+              "sort": "DESC"
+            },
+            {
+              "name": "id",
+              "sort": "DESC"
+            }
+          ],
+          "include": [
+            "grade",
+            "status"
+          ]
         }
       ],
       "checks": [
@@ -9497,11 +9566,7 @@
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [
-            "STUDENT",
-            "TEACHER",
-            "PLATFORM_ADMIN"
-          ],
+          "enumItems": [],
           "mappedType": "array"
         },
         "updated_at": {
@@ -9547,13 +9612,14 @@
       "checks": [
         {
           "name": "user_roles_allowed_check",
-          "expression": "\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[])",
-          "definition": "check (\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[]))"
+          "expression": "(((roles = ARRAY['STUDENT'::text]) OR (roles = ARRAY['TEACHER'::text])) OR (roles = ARRAY['PLATFORM_ADMIN'::text])) OR (roles = ARRAY['TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "definition": "CHECK (((((roles = ARRAY['STUDENT'::text]) OR (roles = ARRAY['TEACHER'::text])) OR (roles = ARRAY['PLATFORM_ADMIN'::text])) OR (roles = ARRAY['TEACHER'::text, 'PLATFORM_ADMIN'::text])))",
+          "columnName": "roles"
         },
         {
           "name": "user_roles_check",
-          "expression": "\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
-          "definition": "check (\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "expression": "roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
+          "definition": "CHECK ((roles <@ ARRAY['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]))",
           "columnName": "roles"
         }
       ],

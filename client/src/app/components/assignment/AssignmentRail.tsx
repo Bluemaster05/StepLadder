@@ -6,6 +6,7 @@ import type { GradeOverride } from '@/app/components/grade-override';
 import { InfoTip, TIPS } from '@/app/components/tooltip';
 import { StepStatusPill } from './StepCard';
 import {
+  closingNote,
   countCompletedSteps,
   formatStepNumber,
   type AssignmentOverview,
@@ -192,6 +193,7 @@ export function StaffDetailsPanel({
             ? `${due.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${formatDueTime(due)}`
             : 'No due date'}
         </p>
+        {closingNote(assignment) && <p className={styles.detailSub}>{closingNote(assignment)}</p>}
       </div>
       <div className={styles.detailGroup}>
         <p className={styles.detailEyebrow}>Total points</p>
@@ -307,6 +309,7 @@ export function StudentDetailsPanel({
             : 'No due date'}
         </p>
         {due && <p className={styles.detailSub}>{formatDueTime(due)}</p>}
+        {closingNote(assignment) && <p className={styles.detailSub}>{closingNote(assignment)}</p>}
       </div>
       <div className={styles.detailGroup}>
         <p className={styles.detailEyebrow}>Total points</p>

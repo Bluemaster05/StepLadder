@@ -35,6 +35,8 @@ export function useAssignmentForm({
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [visableToStudents, setVisableToStudents] = useState(false);
+  const [isClosed, setIsClosed] = useState(false);
+  const [allowLateSubmissions, setAllowLateSubmissions] = useState(false);
   const [isSequential, setIsSequential] = useState(false);
 
   const [isLoadingDetails, setIsLoadingDetails] = useState(isEditMode);
@@ -57,6 +59,8 @@ export function useAssignmentForm({
         setTitle(saved.title || '');
         setDueDate(toDatetimeLocalString(saved.due_date));
         setVisableToStudents(saved.visableToStudents ?? false);
+        setIsClosed(saved.isClosed ?? false);
+        setAllowLateSubmissions(saved.allowLateSubmissions ?? false);
         setIsSequential(saved.stepProgressionMode === 'SEQUENTIAL');
       })
       .catch((err: unknown) => {
@@ -107,6 +111,8 @@ export function useAssignmentForm({
           course_id: courseId,
           due_date: formattedDueDate,
           visableToStudents,
+          isClosed,
+          allowLateSubmissions,
           step_progression_mode: isSequential ? 'SEQUENTIAL' : 'FREE',
         });
 
@@ -121,6 +127,7 @@ export function useAssignmentForm({
           course_id: courseId,
           due_date: formattedDueDate,
           visableToStudents,
+          allowLateSubmissions,
           step_progression_mode: isSequential ? 'SEQUENTIAL' : 'FREE',
         });
 
@@ -150,6 +157,10 @@ export function useAssignmentForm({
     setDueDate,
     visableToStudents,
     setVisableToStudents,
+    isClosed,
+    setIsClosed,
+    allowLateSubmissions,
+    setAllowLateSubmissions,
     isSequential,
     setIsSequential,
     isLoadingDetails,

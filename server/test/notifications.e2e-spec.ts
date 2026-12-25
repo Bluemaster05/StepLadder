@@ -159,7 +159,7 @@ describe('Notifications (e2e)', () => {
         title: 'Due Soon',
         due_date: new Date(now.getTime() + 6 * HOUR_MS),
       });
-      // Too far off, and hidden: neither is reminded about
+      // Too far off, hidden, or closed: none is reminded about
       await seedAssignment(em, course, {
         title: 'Next Week',
         due_date: new Date(now.getTime() + 7 * 24 * HOUR_MS),
@@ -167,6 +167,11 @@ describe('Notifications (e2e)', () => {
       await seedAssignment(em, course, {
         title: 'Hidden',
         visableToStudents: false,
+        due_date: new Date(now.getTime() + 6 * HOUR_MS),
+      });
+      await seedAssignment(em, course, {
+        title: 'Closed Early',
+        isClosed: true,
         due_date: new Date(now.getTime() + 6 * HOUR_MS),
       });
       const step = await seedStep(em, assignment, stepTypes());

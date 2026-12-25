@@ -10,6 +10,7 @@ import { StaffStepBody } from './StaffStepBody';
 import {
   assignmentCourseLabels,
   calculateTotalPoints,
+  isAssignmentClosed,
   isStepLocked,
   staffAssignmentMeta,
   staffStepMeta,
@@ -60,6 +61,9 @@ export function TaAssignmentView({
           courseTitle={title}
           title={assignment?.title ?? 'Assignment'}
           meta={staffAssignmentMeta(steps.length, total, overview.studentCount)}
+          actions={
+            isAssignmentClosed(assignment) && <span className={styles.heroBadge}>Closed</span>
+          }
         />
 
         <AssignmentInstructions

@@ -15,6 +15,7 @@ import { StaffStepBody } from './StaffStepBody';
 import {
   assignmentCourseLabels,
   calculateTotalPoints,
+  isAssignmentClosed,
   isStepLocked,
   missingPartsOfStep,
   staffAssignmentMeta,
@@ -110,6 +111,7 @@ export function TeacherAssignmentView({
                 >
                   {assignment.visableToStudents ? 'Published' : 'Draft'}
                 </span>
+                {isAssignmentClosed(assignment) && <span className={styles.heroBadge}>Closed</span>}
                 <button
                   type="button"
                   className={styles.secondaryButton}

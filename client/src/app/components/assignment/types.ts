@@ -250,11 +250,24 @@ export interface StepStatusDisplay {
   variant: StepStatusVariant;
 }
 
+/** Whether students can no longer hand in work. The server decides, so its clock is the one that counts. */
+export function isAssignmentClosed(assignment: AssignmentResponseDto | null): boolean {
+  return assignment?.acceptsSubmissions === false;
+}
+
+/** The line under the due date about handing work in late, or null when there is nothing to say. */
+export function closingNote(assignment: AssignmentResponseDto | null): string | null {
+  if (!assignment) return null;
+  if (isAssignmentClosed(assignment)) return 'Closed to submissions';
+  return assignment.due_date && assignment.allowLateSubmissions ? 'Late submissions accepted' : null;
+}
+
 /** The status pill a student sees on a step. */
 export function getStudentStepStatus(
   step: StepDisplayItem,
   isLocked: boolean,
-  submission: StepSubmissionState
+  submission: StepSubmissionState,
+  isClosed = false
 ): StepStatusDisplay {
   if (isLocked) return { label: 'Locked', variant: 'plain' };
 
@@ -269,6 +282,8 @@ export function getStudentStepStatus(
   }
   if (step.submissionStatus === 'GRADED' || step.isComplete) return { label: 'Graded', variant: 'done' };
   if (step.submissionStatus === 'SUBMITTED_FOR_REVIEW') return { label: 'Submitted', variant: 'done' };
+
+  if (isClosed) return { label: 'Closed', variant: 'plain' };
 
   const richText = submission.richTextSubmissions[step.id];
   const hasDraft =

@@ -11,6 +11,8 @@ export interface AssignmentListItem {
   role: AssignmentListRole;
   dueDate: string | null;
   published: boolean;
+  /** Students can't hand in work any more */
+  isClosed: boolean;
   /** Submissions waiting for a grade; null when they couldn't be counted */
   toGrade: number | null;
 }

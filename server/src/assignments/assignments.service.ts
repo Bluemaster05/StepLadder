@@ -99,6 +99,8 @@ export class AssignmentsService {
       due_date: createAssignmentDto.due_date,
       course,
       visableToStudents: createAssignmentDto.visableToStudents ?? false,
+      isClosed: createAssignmentDto.isClosed ?? false,
+      allowLateSubmissions: createAssignmentDto.allowLateSubmissions ?? false,
       stepProgressionMode:
         createAssignmentDto.step_progression_mode ??
         StepProgressionModeEnum.FREE,

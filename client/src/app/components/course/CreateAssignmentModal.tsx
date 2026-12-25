@@ -20,6 +20,10 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
     setDueDate,
     visableToStudents,
     setVisableToStudents,
+    isClosed,
+    setIsClosed,
+    allowLateSubmissions,
+    setAllowLateSubmissions,
     isSequential,
     setIsSequential,
     isLoadingDetails,
@@ -309,6 +313,37 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
                   </span>
                 </div>
               </label>
+
+              {dueDate && (
+                <label className={styles.checkboxLabel}>
+                  <input
+                    type="checkbox"
+                    className={styles.checkboxInput}
+                    checked={allowLateSubmissions}
+                    onChange={(e) => setAllowLateSubmissions(e.target.checked)}
+                  />
+                  <div className={styles.checkboxContent}>
+                    <span className={styles.checkboxTitle}>Allow late submissions</span>
+                  </div>
+                </label>
+              )}
+
+              {isEditMode && (
+                <label className={styles.checkboxLabel}>
+                  <input
+                    type="checkbox"
+                    className={styles.checkboxInput}
+                    checked={isClosed}
+                    onChange={(e) => setIsClosed(e.target.checked)}
+                  />
+                  <div className={styles.checkboxContent}>
+                    <span className={styles.checkboxTitle}>Close assignment</span>
+                    <span className={styles.checkboxDescription}>
+                      Students can still view their work, but cannot submit
+                    </span>
+                  </div>
+                </label>
+              )}
             </div>
 
             {/* Error Message */}

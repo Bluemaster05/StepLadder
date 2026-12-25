@@ -328,6 +328,8 @@ export class TransferExportService {
           title: assignment.title,
           dueDate: assignment.due_date?.toISOString() ?? null,
           visibleToStudents: assignment.visableToStudents,
+          isClosed: assignment.isClosed,
+          allowLateSubmissions: assignment.allowLateSubmissions,
           instructions: assignment.instructions ?? null,
           instructionsFormat: assignment.instructionsFormat,
           stepProgressionMode: assignment.stepProgressionMode,

@@ -40,6 +40,7 @@ export class SendDueRemindersJob implements JobDefinition {
       Assignment,
       {
         visableToStudents: true,
+        isClosed: false,
         due_date: {
           $gt: now,
           $lte: new Date(now.getTime() + DUE_REMINDER_WINDOW_MS),

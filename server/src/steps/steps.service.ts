@@ -40,6 +40,7 @@ import {
   StepProgressEntryDto,
   StepAttemptDto,
 } from './dto/step-progression-response.dto';
+import { closedMessage } from '../assignments/assignment-closing.rule';
 import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from './enums/stepContentType.enum';
@@ -796,6 +797,17 @@ export class StepsService {
 
     if (!isStudent && !isAdminOnly(user)) {
       throw new ForbiddenException(`Only enrolled students can complete steps`);
+    }
+
+    // Marking a step complete can earn its points, so it stops when submissions do
+    const closed = closedMessage(step.assignment);
+    if (
+      closed &&
+      isNoSubmission &&
+      !solution?.isComplete &&
+      !isAdminOnly(user)
+    ) {
+      throw new ConflictException(closed);
     }
 
     // If sequential, verify step is unlocked
