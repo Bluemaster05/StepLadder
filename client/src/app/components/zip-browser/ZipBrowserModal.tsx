@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { CodeEditor, CodeView } from '@/app/components/code';
 import modalStyles from '@/app/components/assignment/ConfirmPublishModal.module.css';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import { formatBytes } from '@/app/components/grading-runs/types';
@@ -143,24 +144,14 @@ function FileViewer({ browser }: { browser: ZipBrowserState }) {
         )}
       </div>
       {draft !== null ? (
-        <textarea
-          className={styles.editor}
-          value={draft}
-          onChange={(e) => browser.onDraftChange(e.target.value)}
-          aria-label={file.path}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          readOnly={isSaving}
-          autoFocus
-        />
+        <CodeEditor code={draft} path={file.path} onChange={browser.onDraftChange} readOnly={isSaving} />
       ) : file.binary ? (
         <p className={modalStyles.modalSubtext}>This is a binary file. Download the zip archive to open it.</p>
       ) : file.content === '' ? (
         <p className={modalStyles.modalSubtext}>This file is empty.</p>
       ) : (
         <>
-          <pre className={`${runStyles.logPre} ${styles.text}`}>{file.content}</pre>
+          <CodeView code={file.content ?? ''} path={file.path} />
           {file.truncated && (
             <p className={modalStyles.modalSubtext}>Only the first 1 MB is shown.</p>
           )}

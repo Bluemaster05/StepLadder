@@ -26,12 +26,6 @@ div.files {
   overflow: auto;
 }
 
-pre.text {
-  flex: 1;
-  min-height: 0;
-  max-height: none;
-}
-
 .title {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -51,27 +45,6 @@ pre.text {
   gap: 8px;
 }
 
-textarea.editor {
-  display: block;
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-  padding: 12px;
-  background: var(--inset);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--text);
-  font-family: var(--font-mono), monospace;
-  font-size: 12px;
-  line-height: 1.5;
-  resize: none;
-}
-
-/* Inside the edge, as the scrolling column would cut it off outside */
-textarea.editor:focus-visible {
-  outline-offset: -2px;
-}
-
 @media (max-width: 700px) {
   .body {
     height: 70vh;
@@ -85,10 +58,5 @@ textarea.editor:focus-visible {
 @media (max-width: 600px) {
   div.container {
     padding: 20px 16px;
-  }
-
-  /* iOS zooms the page in on smaller text fields */
-  textarea.editor {
-    font-size: 16px;
   }
 }
