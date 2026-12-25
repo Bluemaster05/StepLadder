@@ -7,5 +7,6 @@ import { GradingRunsService } from './grading-runs.service';
   imports: [SubmissionsModule],
   controllers: [GradingRunsController],
   providers: [GradingRunsService],
+  exports: [GradingRunsService],
 })
 export class GradingRunsModule {}

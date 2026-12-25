@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsPositive } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
+import {
+  IsPositiveId,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
 import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
@@ -629,9 +632,8 @@ export class RerunLatestDto {
     description: "Step whose students' latest submissions to grade again",
     example: 2,
   })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
   stepId!: number;
 }
 

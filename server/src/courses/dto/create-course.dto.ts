@@ -10,7 +10,7 @@ import {
 } from 'class-validator';
 import { Semester } from '../enums/semester.enum';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { MaxLength } from '../../common/validation/decorators';
+import { MaxLength } from '../../common/validation/validationDecorators';
 
 export class CreateCourseDto {
   @ApiProperty({

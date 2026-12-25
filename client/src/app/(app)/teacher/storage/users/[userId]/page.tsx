@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react';
 import { useParams } from 'next/navigation';
+import { GuardedContent } from '@/app/components/guarded-content';
 import { StorageUserView } from '@/app/components/storage';
 import { getUserStorage } from '@/lib/api/storage.api';
 import { useRequirePlatformAdmin } from '@/lib/hooks/useRequirePlatformAdmin';
@@ -29,6 +30,9 @@ function UserStorage({ userId }: { userId: number }) {
 /** One person's storage, for platform admins. */
 export default function AdminUserStoragePage() {
   const params = useParams<{ userId: string }>();
-  const allowed = useRequirePlatformAdmin();
-  return allowed ? <UserStorage userId={Number(params.userId)} /> : null;
+  return (
+    <GuardedContent status={useRequirePlatformAdmin()}>
+      <UserStorage userId={Number(params.userId)} />
+    </GuardedContent>
+  );
 }

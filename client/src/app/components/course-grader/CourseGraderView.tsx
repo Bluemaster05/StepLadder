@@ -17,6 +17,7 @@ export function CourseGraderView({ course, assignments, ...shared }: CourseGrade
       courseLabel={label}
       courseTitle={course?.title ?? ''}
       meta={plural(assignments.length, 'assignment')}
+      archived={Boolean(course?.archivedAt)}
       assignments={assignments}
     />
   );

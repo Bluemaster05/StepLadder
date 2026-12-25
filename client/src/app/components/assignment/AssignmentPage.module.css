@@ -85,8 +85,10 @@
 
 .heroActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   flex-shrink: 0;
+  max-width: 100%;
   gap: 8px;
 }
 
@@ -115,6 +117,16 @@
 
 .heroBadgePublished {
   color: var(--text);
+}
+
+.archivedNotice {
+  margin: 16px 0 0;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 .heroBadgePublished::before {

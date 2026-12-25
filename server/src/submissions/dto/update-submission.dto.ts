@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsString, Min } from 'class-validator';
-import { IsOmittable, IsWithinDbInt } from '../../common/validation/decorators';
+import { IsInt, IsString, Max, Min } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  MAX_PG_INT,
+} from '../../common/validation/validationDecorators';
 
 export class UpdateSubmissionDto {
   @ApiProperty({
@@ -8,7 +11,7 @@ export class UpdateSubmissionDto {
     example: 85,
   })
   @Min(0)
-  @IsWithinDbInt()
+  @Max(MAX_PG_INT)
   @IsInt()
   grade!: number;
 
@@ -17,6 +20,6 @@ export class UpdateSubmissionDto {
     example: '<p>Good work!</p>',
   })
   @IsString()
-  @IsOmittable()
+  @IsOptionalNotNull()
   feedback_html?: string;
 }

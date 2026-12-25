@@ -1,5 +1,7 @@
 /** Deeper than anything the API takes; far deeper input overflows the validator's stack. */
 const MAX_DEPTH = 32;
+export const TOO_DEEP =
+  'Request data is nested too deeply. Reduce the nesting depth and try again.';
 
 // NUL, or half of a surrogate pair. Postgres can't store either in text or json.
 const UNSTORABLE = /\0|\p{Surrogate}/u;
@@ -22,7 +24,7 @@ export function unstorableInputReason(input: unknown): string | null {
     }
     if (typeof value !== 'object' || value === null) continue;
     if (depth >= MAX_DEPTH) {
-      return 'Request data is nested too deeply. Reduce the nesting depth and try again.';
+      return TOO_DEEP;
     }
     for (const [key, item] of Object.entries(value)) {
       pending.push({ value: key, depth }, { value: item, depth: depth + 1 });

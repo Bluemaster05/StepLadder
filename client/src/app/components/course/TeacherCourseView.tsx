@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import EditIcon from '@mui/icons-material/Edit';
 import { ArrowUpRightIcon } from '../header/icons';
 import { LinkedStatCard } from '../dashboard/LinkedStatCard';
@@ -23,8 +23,10 @@ export interface TeacherCourseViewProps {
   loadError: string | null;
   onRetry: () => void;
   today: Date | null;
-  /** The course is archived: hidden from course lists for everyone in it */
+  /** The course is archived: read-only and hidden from course lists for everyone in it */
   archived: boolean;
+  unarchiving?: boolean;
+  onUnarchive?: () => void;
   onOpenCreate: () => void;
   /** Opens the window for editing the course's details and archiving it */
   onOpenEdit: () => void;
@@ -44,6 +46,8 @@ export function TeacherCourseView({
   onRetry,
   today,
   archived,
+  unarchiving = false,
+  onUnarchive,
   onOpenCreate,
   onOpenEdit,
 }: TeacherCourseViewProps) {
@@ -84,29 +88,47 @@ export function TeacherCourseView({
             {!loading && (
               <>
                 {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
-                <Link
+                <AppLink
                   href={graderHref}
-                  className={hasGradingQueue ? panelStyles.primaryButton : panelStyles.secondaryButton}
+                  className={!archived && hasGradingQueue ? panelStyles.primaryButton : panelStyles.secondaryButton}
                   aria-label="View steps needing grading"
                 >
                   Open grader
                   <ArrowUpRightIcon size={14} />
-                </Link>
-                <button
-                  type="button"
-                  className={hasGradingQueue ? panelStyles.secondaryButton : panelStyles.primaryButton}
-                  onClick={onOpenCreate}
-                >
-                  Create assignment
-                </button>
-                <button
-                  type="button"
-                  className={panelStyles.secondaryButton}
-                  onClick={onOpenEdit}
-                >
-                  <EditIcon sx={{ fontSize: 18 }} />
-                  Edit course
-                </button>
+                </AppLink>
+                <AppLink href={`/teacher/courses/${courseId}/analytics`} className={panelStyles.secondaryButton}>
+                  Analytics
+                </AppLink>
+                {archived ? (
+                  onUnarchive && (
+                    <button
+                      type="button"
+                      className={panelStyles.primaryButton}
+                      onClick={onUnarchive}
+                      disabled={unarchiving}
+                    >
+                      {unarchiving ? 'Unarchiving…' : 'Unarchive course'}
+                    </button>
+                  )
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className={hasGradingQueue ? panelStyles.secondaryButton : panelStyles.primaryButton}
+                      onClick={onOpenCreate}
+                    >
+                      Create assignment
+                    </button>
+                    <button
+                      type="button"
+                      className={panelStyles.secondaryButton}
+                      onClick={onOpenEdit}
+                    >
+                      <EditIcon sx={{ fontSize: 18 }} />
+                      Edit course
+                    </button>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -114,12 +136,12 @@ export function TeacherCourseView({
 
         {archived && (
           <p className={styles.archivedNotice} role="status">
-            This course is archived and hidden from course lists. Use Edit course to unarchive it.
+            This course is archived and read-only. Unarchive it to make changes.
           </p>
         )}
 
         <section className={panelStyles.stats} aria-label="Summary">
-          <Link
+          <AppLink
             href={rosterHref}
             className={panelStyles.statCard}
             aria-label="View and manage enrolled students"
@@ -131,10 +153,10 @@ export function TeacherCourseView({
               </span>
             </div>
             <p className={panelStyles.statValue}>{stats.enrolledStudentsCount ?? '—'}</p>
-            <p className={panelStyles.statSub}>Manage roster</p>
-          </Link>
+            <p className={panelStyles.statSub}>{archived ? 'View roster' : 'Manage roster'}</p>
+          </AppLink>
 
-          <Link href={rosterHref} className={panelStyles.statCard}>
+          <AppLink href={rosterHref} className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>TAs assigned</span>
               <span className={panelStyles.statCardArrow}>
@@ -143,7 +165,7 @@ export function TeacherCourseView({
             </div>
             <p className={panelStyles.statValue}>{stats.taCount ?? '—'}</p>
             {stats.taCount === 0 && <p className={panelStyles.statSub}>None assigned</p>}
-          </Link>
+          </AppLink>
 
           <LinkedStatCard
             href={graderHref}
@@ -177,13 +199,15 @@ export function TeacherCourseView({
           ) : !loading && assignments.length === 0 ? (
             <div className={panelStyles.emptyCard}>
               <p>No assignments yet</p>
-              <button
-                type="button"
-                className={`${panelStyles.secondaryButton} ${styles.emptyAction}`}
-                onClick={onOpenCreate}
-              >
-                Create first assignment
-              </button>
+              {!archived && (
+                <button
+                  type="button"
+                  className={`${panelStyles.secondaryButton} ${styles.emptyAction}`}
+                  onClick={onOpenCreate}
+                >
+                  Create first assignment
+                </button>
+              )}
             </div>
           ) : (
             <div className={panelStyles.table}>
@@ -195,7 +219,7 @@ export function TeacherCourseView({
               {assignments.map((assignment, index) => {
                 const due = formatDueCell(assignment.dueDate, todayStart);
                 return (
-                  <Link
+                  <AppLink
                     key={assignment.id}
                     href={href(assignment.id)}
                     className={`${panelStyles.row} ${styles.teacherRow}`}
@@ -206,7 +230,12 @@ export function TeacherCourseView({
                     </span>
 
                     <span className={panelStyles.statusColumn}>
-                      {assignment.visableToStudents ? (
+                      {assignment.visableToStudents && assignment.isClosed ? (
+                        <span className={`${panelStyles.statusInline} ${panelStyles.statusInlineMuted}`}>
+                          <i className={panelStyles.statusDot} aria-hidden="true" />
+                          Closed
+                        </span>
+                      ) : assignment.visableToStudents ? (
                         <span className={panelStyles.statusInline}>
                           <i className={`${panelStyles.statusDot} ${panelStyles.statusDotOk}`} aria-hidden="true" />
                           Published
@@ -231,7 +260,7 @@ export function TeacherCourseView({
                         <span className={panelStyles.rowSub}>No due date</span>
                       )}
                     </span>
-                  </Link>
+                  </AppLink>
                 );
               })}
             </div>

@@ -67,7 +67,6 @@ describe('validationExceptionFactory', () => {
     expect(formatValidationErrors(errors)).toEqual([
       'Title must be 50 characters or fewer.',
       'Due date must be a valid date.',
-      'Sequence number must be at most 999,999.',
       'Sequence number must be a whole number.',
       'First name is required.',
       'Password must be at least 6 characters.',

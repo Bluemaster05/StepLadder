@@ -735,6 +735,31 @@ describe('StepsService', () => {
       expect(em.create).not.toHaveBeenCalled();
     });
 
+    describe('when the assignment is closed', () => {
+      beforeEach(() => {
+        const step = readOnly();
+        step.assignment = Object.assign(new Assignment(), { isClosed: true });
+        vi.spyOn(service, 'findOne').mockResolvedValue(step);
+        em.count.mockResolvedValue(1);
+      });
+
+      it('refuses to complete a step', async () => {
+        em.findOne.mockResolvedValue(null);
+        await expect(service.completeStep(30, student)).rejects.toThrow(
+          ConflictException,
+        );
+        expect(em.create).not.toHaveBeenCalled();
+      });
+
+      it('still confirms a step that was completed before', async () => {
+        em.findOne.mockResolvedValue(solution({ isComplete: true }));
+        await expect(service.completeStep(30, student)).resolves.toEqual({
+          success: true,
+          isComplete: true,
+        });
+      });
+    });
+
     describe('on a step that takes a submission', () => {
       const withGrades = (...grades: (number | null)[]) => {
         const submissions = grades.map((grade) => makeSubmission({ grade }));
@@ -789,5 +814,33 @@ describe('StepsService', () => {
     await expect(service.remove(30, teacher)).rejects.toThrow(
       ConflictException,
     );
+  });
+
+  describe('archived course read-only', () => {
+    const archivedAt = new Date('2026-12-01T00:00:00.000Z');
+
+    it('rejects creating, updating, completing, or deleting a step in an archived course', async () => {
+      const archivedAssignment = makeAssignment();
+      archivedAssignment.course.archivedAt = archivedAt;
+      assignmentsFindOne.mockResolvedValue(archivedAssignment);
+
+      await expect(
+        service.create({ assignment_id: 4, title: 'Step' }, teacher),
+      ).rejects.toThrow(ConflictException);
+
+      const step = makeStep({ assignment: archivedAssignment });
+      vi.spyOn(service, 'findOne').mockResolvedValue(step);
+
+      await expect(
+        service.update(30, { title: 'Edited' }, teacher),
+      ).rejects.toThrow(ConflictException);
+      await expect(service.completeStep(30, student)).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(service.remove(30, teacher)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(em.flush).not.toHaveBeenCalled();
+    });
   });
 });

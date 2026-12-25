@@ -4,13 +4,15 @@ import {
   IsArray,
   IsEmail,
   IsEnum,
-  IsOptional,
   IsString,
   MinLength,
 } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  MaxLength,
+} from '../../common/validation/validationDecorators';
 import { Role } from '../enums/role.enum';
 import { UserNameDto } from './user-name.dto';
-import { MaxLength } from '../../common/validation/decorators';
 
 export class CreateUserDto extends UserNameDto {
   @ApiProperty({
@@ -27,7 +29,7 @@ export class CreateUserDto extends UserNameDto {
     example: 'password123',
     required: false,
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @MaxLength(128)
   @MinLength(6)
   @IsString()

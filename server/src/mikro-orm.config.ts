@@ -10,6 +10,7 @@ import { CourseVisit } from './courses/entities/course-visit.entity';
 import { Assignment } from './assignments/entities/assignment.entity';
 import { AssignmentAttachment } from './assignments/entities/assignment-attachment.entity';
 import { AssignmentGradeOverride } from './grade-overrides/entities/assignment-grade-override.entity';
+import { AssignmentDueDateOverride } from './student-overrides/entities/assignment-due-date-override.entity';
 import { Step } from './steps/entities/step.entity';
 import { SubmissionType } from './submission-type/entities/submission-type.entity';
 import { GradingType } from './grading-type/entities/grading-type.entity';
@@ -39,6 +40,7 @@ import { EmailToken } from './auth/entities/email-token.entity';
 import { MailSettings } from './mail/entities/mail-settings.entity';
 import { NotificationPreference } from './notifications/entities/notification-preference.entity';
 import { NotificationSent } from './notifications/entities/notification-sent.entity';
+import { StepActivity } from './analytics/entities/step-activity.entity';
 import { UserFeedback } from './user-feedback/entities/user-feedback.entity';
 
 export default defineConfig({
@@ -57,6 +59,7 @@ export default defineConfig({
     Assignment,
     AssignmentAttachment,
     AssignmentGradeOverride,
+    AssignmentDueDateOverride,
     Step,
     SubmissionType,
     GradingType,
@@ -86,6 +89,7 @@ export default defineConfig({
     NotificationPreference,
     NotificationSent,
     UserFeedback,
+    StepActivity,
   ],
   migrations: {
     // Compiled migrations for `node dist/...`, sources when the CLI runs through ts-node

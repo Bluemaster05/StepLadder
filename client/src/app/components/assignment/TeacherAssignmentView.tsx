@@ -1,5 +1,6 @@
 'use client';
 
+import { AppLink } from '@/app/components/app-link';
 import type { ReactNode } from 'react';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
@@ -15,6 +16,7 @@ import { StaffStepBody } from './StaffStepBody';
 import {
   assignmentCourseLabels,
   calculateTotalPoints,
+  isAssignmentClosed,
   isStepLocked,
   missingPartsOfStep,
   staffAssignmentMeta,
@@ -58,7 +60,7 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   gradingRunsHref?: string;
   /** Link to this assignment's progress overview page. */
   progressOverviewHref?: string;
-
+  analyticsHref?: string;
 }
 
 export function TeacherAssignmentView({
@@ -73,6 +75,7 @@ export function TeacherAssignmentView({
   today,
   attachments,
   stepAttachments,
+  onBrowseFiles,
   attachmentAccept,
   onUploadAttachments,
   onAddAttachmentLink,
@@ -88,9 +91,11 @@ export function TeacherAssignmentView({
   needsGradingCount = 0,
   gradingRunsHref,
   progressOverviewHref,
+  analyticsHref,
 }: TeacherAssignmentViewProps) {
   const { total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
+  const archived = Boolean(assignment?.course?.archivedAt);
 
   return (
     <div className={styles.page}>
@@ -103,6 +108,7 @@ export function TeacherAssignmentView({
           actions={
             assignment && (
               <>
+                {archived && <span className={styles.heroBadge}>Archived</span>}
                 <span
                   className={`${styles.heroBadge} ${
                     assignment.visableToStudents ? styles.heroBadgePublished : ''
@@ -110,50 +116,70 @@ export function TeacherAssignmentView({
                 >
                   {assignment.visableToStudents ? 'Published' : 'Draft'}
                 </span>
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
-                  onClick={onEditSettings}
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+                {isAssignmentClosed(assignment) && <span className={styles.heroBadge}>Closed</span>}
+                {analyticsHref && (
+                  <AppLink href={analyticsHref} className={styles.secondaryButton}>
+                    Analytics
+                  </AppLink>
+                )}
+                {!archived && (
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    onClick={onEditSettings}
                   >
-                    <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                    <path d="m15 5 4 4" />
-                  </svg>
-                  Settings
-                </button>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                      <path d="m15 5 4 4" />
+                    </svg>
+                    Settings
+                  </button>
+                )}
               </>
             )
           }
         />
 
+        {archived && (
+          <p className={styles.archivedNotice} role="status">
+            This course is archived and read-only. Unarchive the course to edit this assignment.
+          </p>
+        )}
+
         <AssignmentInstructions
           format={assignment?.instructionsFormat}
           content={assignment?.instructions}
-          editing={instructionsEditing}
+          editing={archived ? undefined : instructionsEditing}
         />
 
-        <AssignmentResources
-          attachments={attachments}
-          subtitle="Visible to students and TAs."
-          manage={{
-            accept: attachmentAccept,
-            onUpload: onUploadAttachments,
-            onAddLink: onAddAttachmentLink,
-            onRemove: onRemoveAttachment,
-          }}
-        />
+        {(!archived || attachments.loading || attachments.items.length > 0 || attachments.error) && (
+          <AssignmentResources
+            attachments={attachments}
+            subtitle={archived ? undefined : 'Visible to students and TAs.'}
+            manage={
+              archived
+                ? undefined
+                : {
+                    accept: attachmentAccept,
+                    onUpload: onUploadAttachments,
+                    onAddLink: onAddAttachmentLink,
+                    onRemove: onRemoveAttachment,
+                  }
+            }
+          />
+        )}
 
-        <StepsSectionHeader onAddStep={onOpenCreateStep} />
+        <StepsSectionHeader onAddStep={archived ? undefined : onOpenCreateStep} />
 
         <div className={styles.stepsList}>
           {loading ? (
@@ -161,7 +187,7 @@ export function TeacherAssignmentView({
           ) : loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
           ) : steps.length === 0 ? (
-            <StepsEmptyState onCreateFirstStep={onOpenCreateStep} />
+            <StepsEmptyState onCreateFirstStep={archived ? undefined : onOpenCreateStep} />
           ) : (
             steps.map((step) => {
               const toFinish = step.isDraft ? missingPartsOfStep(step).length : 0;
@@ -186,9 +212,19 @@ export function TeacherAssignmentView({
                       />
                     ) : undefined
                   }
-                  headerActions={<StepEditButton step={step} onEdit={() => onOpenStepEditor(step)} />}
+                  headerActions={
+                    archived ? undefined : (
+                      <StepEditButton step={step} onEdit={() => onOpenStepEditor(step)} />
+                    )
+                  }
                 >
-                  <StaffStepBody step={step} submission={submission} attachments={stepAttachments(step.id)} />
+                  <StaffStepBody
+                    step={step}
+                    submission={submission}
+                    attachments={stepAttachments(step.id)}
+                    readOnly={archived}
+                    onBrowseFiles={onBrowseFiles}
+                  />
                 </StepCard>
               );
             })
@@ -213,8 +249,8 @@ export function TeacherAssignmentView({
         />
       </aside>
 
-      {createStepModal}
-      {settingsModal}
+      {!archived && createStepModal}
+      {!archived && settingsModal}
 
     </div>
   );

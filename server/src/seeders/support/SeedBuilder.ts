@@ -2,6 +2,7 @@ import { EntityManager } from '@mikro-orm/core';
 import { promises as fs } from 'fs';
 import path from 'path';
 import * as argon2 from 'argon2';
+import { StepActivity } from '../../analytics/entities/step-activity.entity';
 import { User } from '../../users/entities/user.entity';
 import { seedName } from './seedNames';
 import { Role } from '../../users/enums/role.enum';
@@ -72,6 +73,8 @@ export interface AssignmentInput {
   title: string;
   /** Days from now; negative is in the past. Omit for no due date. */
   dueInDays?: number;
+  /** Still takes work after the due date. */
+  allowLate?: boolean;
   visible?: boolean;
   mode?: StepProgressionModeEnum;
 }
@@ -265,6 +268,7 @@ export class SeedBuilder {
           ? undefined
           : this.daysAgo(-input.dueInDays),
       visableToStudents: input.visible ?? true,
+      allowLateSubmissions: input.allowLate ?? false,
       stepProgressionMode: input.mode ?? StepProgressionModeEnum.FREE,
     });
   }
@@ -604,6 +608,60 @@ export class SeedBuilder {
     });
     this.addSubmission(solution, submission);
     solution.isComplete = true;
+  }
+
+  /** A step with nothing to submit, marked done with the "mark as done" button. */
+  markDone(student: User, step: Step, at: Date) {
+    const solution = this.solution(student, step);
+    solution.attempts = 1;
+    solution.isComplete = true;
+    solution.completedAt = at;
+  }
+
+  /** An autograded text attempt with a made-up result, and no grading run behind it. */
+  async gradedAttempt(
+    student: User,
+    step: Step,
+    options: { at: Date; grade?: number; feedback?: string; error?: string },
+  ) {
+    const solution = this.solution(student, step);
+    const { at, error } = options;
+    const finishedAt = new Date(at.getTime() + 9_000);
+    const submission = this.em.create(Submission, {
+      solution,
+      content: await this.submissionContent('text-answer/correct', student),
+      grade: options.grade ?? null,
+      feedback_html: options.feedback ?? '',
+      status: error ? GradingStatusEnum.ERROR : GradingStatusEnum.GRADED,
+      gradingError: error ?? null,
+      gradingQueuedAt: at,
+      gradingStartedAt: new Date(at.getTime() + 2_000),
+      gradingFinishedAt: finishedAt,
+      createdAt: at,
+      updatedAt: finishedAt,
+    });
+    this.addSubmission(solution, submission);
+  }
+
+  /** The time a student spent on a step, as their browser would have reported it. */
+  trackTime(
+    student: User,
+    step: Step,
+    time: {
+      activeMinutes: number;
+      reviewMinutes: number;
+      openedAt: Date;
+      lastActiveAt: Date;
+    },
+  ) {
+    this.em.create(StepActivity, {
+      user: student,
+      step,
+      activeSeconds: Math.round(time.activeMinutes * 60),
+      reviewSeconds: Math.round(time.reviewMinutes * 60),
+      firstOpenedAt: time.openedAt,
+      lastActiveAt: time.lastActiveAt,
+    });
   }
 
   // --- Finishing -------------------------------------------------------------------

@@ -2,14 +2,15 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsIn,
-  IsInt,
-  IsOptional,
   IsString,
-  Min,
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { MaxLength } from '../../common/validation/decorators';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  MaxLength,
+} from '../../common/validation/validationDecorators';
 
 // ---------------- Request ----------------
 
@@ -26,20 +27,20 @@ export class SaveLabToStepDto {
 
   @ApiPropertyOptional({ description: 'The step to update (target: existing)' })
   @ValidateIf((dto: SaveLabToStepDto) => dto.target === 'existing')
-  @IsInt()
+  @IsPositiveId()
   stepId?: number;
 
   @ApiPropertyOptional({
     description: 'The assignment to add a draft step to (target: new)',
   })
   @ValidateIf((dto: SaveLabToStepDto) => dto.target === 'new')
-  @IsInt()
+  @IsPositiveId()
   assignmentId?: number;
 
   @ApiPropertyOptional({
     description: "The new step's title (target: new); the lab's name if empty",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsString()
   @MaxLength(255)
   stepTitle?: string;
@@ -57,15 +58,14 @@ export class SaveLabToStepDto {
 
   @ApiPropertyOptional({ description: 'The config to use (config: existing)' })
   @ValidateIf((dto: SaveLabToStepDto) => dto.config === 'existing')
-  @IsInt()
-  @Min(1)
+  @IsPositiveId()
   configId?: number;
 
   @ApiPropertyOptional({
     description:
       "Overwrite the existing config with the lab's settings first (config: existing). Every step using it grades with them after.",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsBoolean()
   updateConfig?: boolean;
 
@@ -73,7 +73,7 @@ export class SaveLabToStepDto {
     description:
       "Also set an existing step's points to the lab's. A new step always gets the lab's points.",
   })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsBoolean()
   usePoints?: boolean;
 }

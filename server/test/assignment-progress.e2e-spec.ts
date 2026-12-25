@@ -168,6 +168,7 @@ describe('Assignment student progress (e2e)', () => {
         progressPercent: 33,
         pointsEarned: 10,
         gradeOverride: null,
+        dueDateOverride: null,
         totalPoints: 30,
         isComplete: false,
         isStarted: true,

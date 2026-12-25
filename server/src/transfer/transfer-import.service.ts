@@ -291,6 +291,8 @@ export class TransferImportService {
         title: item.title,
         due_date: item.dueDate ? new Date(item.dueDate) : undefined,
         visableToStudents: item.visibleToStudents,
+        isClosed: item.isClosed ?? false,
+        allowLateSubmissions: item.allowLateSubmissions ?? false,
         instructions: at(where, () =>
           normalizeContent(
             item.instructionsFormat,

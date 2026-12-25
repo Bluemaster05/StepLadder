@@ -1,10 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  MAX_PAGE,
+  MaxLength,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 import { Role } from '../enums/role.enum';
 import { UserResponseDto } from './user-response.dto';
-import { MaxLength } from '../../common/validation/decorators';
-import { MAX_PAGE } from '../../common/dto/page.dto';
 
 export class UsersQueryDto {
   @ApiPropertyOptional({
@@ -26,19 +30,19 @@ export class UsersQueryDto {
   role?: Role;
 
   @ApiPropertyOptional({ description: 'Page number, from 1 (default 1)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(MAX_PAGE)
-  @IsOptional()
+  @IsOptionalNotNull()
   page?: number;
 
   @ApiPropertyOptional({ description: 'Users per page (1-100, default 25)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(100)
-  @IsOptional()
+  @IsOptionalNotNull()
   pageSize?: number;
 }
 

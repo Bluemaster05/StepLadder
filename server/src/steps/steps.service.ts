@@ -4,9 +4,11 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import {
   EntityManager,
+  LockMode,
   QueryOrder,
   wrap,
   type EntityDTO,
@@ -23,6 +25,7 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import { StepsGradingStorageService } from './steps-grading-storage.service';
 import { AssignmentsService } from '../assignments/assignments.service';
+import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { gradedBySummary } from '../submissions/dto/submission-response.dto';
@@ -40,6 +43,7 @@ import {
   StepProgressEntryDto,
   StepAttemptDto,
 } from './dto/step-progression-response.dto';
+import { closedMessage } from '../assignments/assignment-closing.rule';
 import { StepProgressionModeEnum } from './enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from './enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from './enums/stepContentType.enum';
@@ -65,13 +69,33 @@ import {
   assignmentOverrideDto,
   stepOverrideDto,
 } from '../grade-overrides/dto/grade-override.dto';
+import { loadOwnDueDates } from '../student-overrides/ownDueDates';
+import { AssignmentDueDateOverride } from '../student-overrides/entities/assignment-due-date-override.entity';
+import {
+  attemptOverrideDto,
+  dueDateOverrideDto,
+} from '../student-overrides/dto/student-override.dto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import {
   AssignmentAttachment,
   AttachmentKindEnum,
 } from '../assignments/entities/assignment-attachment.entity';
-import { getAssignmentAttachmentsFolder } from '../common/functions/storagePaths';
+import {
+  getAssignmentAttachmentsFolder,
+  getGradingFilesDir,
+  getUploadTempDir,
+} from '../common/functions/storagePaths';
+import { randomUUID } from 'crypto';
+import {
+  readZipFile,
+  readZipTree,
+  replaceZipFile,
+  type ZipFileContent,
+} from '../common/zip/zipArchive';
+import { MAX_VIEWED_BYTES } from '../common/functions/viewedFile';
+import { GradingRun } from '../grading-runs/entities/grading-run.entity';
+import { GraderFilesDto, UpdateGraderFileDto } from './dto/grader-files.dto';
 
 /** A step as sent to the course's teacher and TAs: with its grading notes. */
 export type StaffStep = EntityDTO<Step> & {
@@ -115,7 +139,7 @@ export function stepContent(
   if (contentType === StepContentTypeEnum.HTML) {
     if (sentRichText) {
       throw new BadRequestException(
-        'step_rich_text cannot be sent for an HTML step',
+        'Step instructions cannot be sent as rich text for an HTML step.',
       );
     }
     return {
@@ -129,13 +153,15 @@ export function stepContent(
 
   if (sentHtml) {
     throw new BadRequestException(
-      'step_html cannot be sent for a rich text step',
+      'Step instructions cannot be sent as HTML for a rich text step.',
     );
   }
   // An empty string clears the instructions
   const richText = dto.step_rich_text || null;
   if (richText !== null && !isRichTextDoc(richText)) {
-    throw new BadRequestException('step_rich_text must be a TipTap document');
+    throw new BadRequestException(
+      'Step instructions must be a valid rich text document.',
+    );
   }
   return {
     contentType,
@@ -176,6 +202,7 @@ export class StepsService {
       createStepDto.assignment_id,
       user,
     );
+    assertCourseNotArchived(assignment.course);
 
     let gradingType: GradingType;
     if (createStepDto.grading_type_id) {
@@ -393,6 +420,8 @@ export class StepsService {
     file?: Express.Multer.File,
   ) {
     const step = await this.findOne(id, user);
+    await this.em.populate(step, ['assignment.course']);
+    assertCourseNotArchived(step.assignment?.course);
 
     const willBeDraft =
       updateStepDto.is_draft !== undefined
@@ -432,6 +461,7 @@ export class StepsService {
         updateStepDto.assignment_id,
         user,
       );
+      assertCourseNotArchived(assignment.course);
       wrap(step).assign({ assignment });
     }
 
@@ -514,18 +544,145 @@ export class StepsService {
     }
 
     await this.em.flush();
-    if (
-      replacedFile &&
-      // Seeded steps share grading files
-      (await this.em.count(Step, { gradingFileName: replacedFile })) === 0
-    ) {
-      await this.stepsGradingStorageService.removeFile(replacedFile);
-    }
+    if (replacedFile) await this.removeUnusedGrader(replacedFile);
     // A new grader, config or build command may need a setup or grader image built
     if (file || grader_config_id !== undefined || build_command !== undefined) {
       await this.imageBuilds.queueForStep(step.id);
     }
     return withGradingNotes(await this.findOne(step.id, user));
+  }
+
+  /** A step's stored grader, for the course's teacher and TAs only. */
+  private async storedGrader(
+    id: number,
+    user: JwtPayload,
+  ): Promise<{ step: Step; version: string; filePath: string }> {
+    const step = await this.findOne(id, user);
+    await this.em.populate(step, ['assignment.course']);
+    // Students can open the step itself, but the grader holds the answers
+    if (!(await this.assignmentsService.isCourseStaff(step.assignment, user))) {
+      throw new ForbiddenException(
+        'You do not have permission to access this resource',
+      );
+    }
+    if (!step.gradingFileName) {
+      throw new NotFoundException('This step has no test suite.');
+    }
+    // Stored names are server-generated; basename keeps a bad value from escaping the folder
+    const filePath = path.join(
+      getGradingFilesDir(),
+      path.basename(step.gradingFileName),
+    );
+    try {
+      await fs.access(filePath);
+    } catch {
+      throw new NotFoundException(
+        'The test suite file is no longer available.',
+      );
+    }
+    return { step, version: step.gradingFileName, filePath };
+  }
+
+  /** The files inside a step's grader zip. */
+  async graderFiles(id: number, user: JwtPayload): Promise<GraderFilesDto> {
+    const { version, filePath } = await this.storedGrader(id, user);
+    return { ...(await readZipTree(filePath)), version };
+  }
+
+  /** One file from inside a step's grader zip. */
+  async graderFile(
+    id: number,
+    wanted: string,
+    user: JwtPayload,
+  ): Promise<ZipFileContent> {
+    const { filePath } = await this.storedGrader(id, user);
+    const file = await readZipFile(filePath, wanted);
+    if (!file) {
+      throw new NotFoundException('File not found in the test suite.');
+    }
+    return file;
+  }
+
+  /**
+   * Replace one file in the step's grader zip. It is stored as a new upload of the whole
+   * zip, so runs keep showing which grader they used and grader images are rebuilt.
+   */
+  async updateGraderFile(
+    id: number,
+    dto: UpdateGraderFileDto,
+    user: JwtPayload,
+    file?: Express.Multer.File,
+  ): Promise<StaffStep> {
+    if (!file) {
+      throw new BadRequestException('Send the new contents in "file"');
+    }
+    if (file.size > MAX_VIEWED_BYTES) {
+      throw new PayloadTooLargeException(
+        'Files larger than 1 MB cannot be edited in the browser.',
+      );
+    }
+    const { step, version, filePath } = await this.storedGrader(id, user);
+    assertCourseNotArchived(step.assignment.course);
+    this.checkGraderVersion(version, dto.version);
+
+    const tempPath = path.join(getUploadTempDir(), `${randomUUID()}.upload`);
+    try {
+      const content = await fs.readFile(file.path);
+      if (!(await replaceZipFile(filePath, tempPath, dto.path, content))) {
+        throw new NotFoundException('File not found in the test suite.');
+      }
+      await this.em.transactional(async (em) => {
+        // Locked, so when two people save at once the second is refused
+        const step = await em.findOneOrFail(
+          Step,
+          { id },
+          { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+        );
+        this.checkGraderVersion(step.gradingFileName, version);
+        // This one is deleted once the new zip is saved, and their jobs still need it
+        const unfinished = await em.count(GradingRun, {
+          graderFileName: version,
+          status: {
+            $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING],
+          },
+        });
+        if (unfinished > 0) {
+          throw new ConflictException(
+            'Submissions are currently being graded with this test suite. Try again once grading finishes.',
+          );
+        }
+        const fileName = await this.stepsGradingStorageService.saveFile(
+          { path: tempPath },
+          id,
+        );
+        wrap(step).assign({
+          gradingFileName: fileName,
+          gradingFileSha256: await this.gradingFileHash(fileName),
+        });
+      });
+    } finally {
+      await fs.rm(tempPath, { force: true });
+    }
+    await this.removeUnusedGrader(version);
+    await this.imageBuilds.queueForStep(id);
+    return withGradingNotes(await this.findOne(id, user));
+  }
+
+  /** Deletes a replaced grading file, unless another step has it: seeded steps share them. */
+  private async removeUnusedGrader(fileName: string): Promise<void> {
+    if ((await this.em.count(Step, { gradingFileName: fileName })) > 0) return;
+    await this.stepsGradingStorageService.removeFile(fileName);
+  }
+
+  private checkGraderVersion(
+    current: string | undefined,
+    expected: string,
+  ): void {
+    if (current !== expected) {
+      throw new ConflictException(
+        'The test suite was modified after you opened it. Reopen it and reapply your changes.',
+      );
+    }
   }
 
   /**
@@ -562,14 +719,22 @@ export class StepsService {
           'submissions',
           'submissions.gradedBy',
           'gradeOverriddenBy',
+          'extraAttemptsBy',
         ],
       },
     );
-    const assignmentOverride = await this.em.findOne(
-      AssignmentGradeOverride,
-      { assignment: assignmentId, user: user.id },
-      { populate: ['overriddenBy'] },
-    );
+    const [assignmentOverride, dueDateOverride] = await Promise.all([
+      this.em.findOne(
+        AssignmentGradeOverride,
+        { assignment: assignmentId, user: user.id },
+        { populate: ['overriddenBy'] },
+      ),
+      this.em.findOne(
+        AssignmentDueDateOverride,
+        { assignment: assignmentId, user: user.id },
+        { populate: ['overriddenBy'] },
+      ),
+    ]);
     const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
 
     const progressEntries: StepProgressEntryDto[] = [];
@@ -676,6 +841,7 @@ export class StepsService {
         gradingStatus: attempts.at(-1)?.gradingStatus ?? null,
         grade,
         gradeOverride: stepOverrideDto(solution, original),
+        attemptOverride: attemptOverrideDto(step, solution),
         attempts,
       });
     }
@@ -704,6 +870,7 @@ export class StepsService {
         assignmentOverride,
         progressEntries.reduce((sum, entry) => sum + (entry.grade ?? 0), 0),
       ),
+      dueDateOverride: dueDateOverrideDto(assignment, dueDateOverride),
       steps: progressEntries,
     };
   }
@@ -759,6 +926,7 @@ export class StepsService {
       'gradingType',
       'submissionType',
     ]);
+    assertCourseNotArchived(step.assignment?.course);
 
     const isNoSubmission =
       step.submissionType?.type === SubmissionTypeEnum.None ||
@@ -806,6 +974,18 @@ export class StepsService {
       throw new ForbiddenException(`Only enrolled students can complete steps`);
     }
 
+    // Marking a step complete can earn its points, so it stops when submissions do
+    await loadOwnDueDates(this.em, [step.assignment], user.id);
+    const closed = closedMessage(step.assignment);
+    if (
+      closed &&
+      isNoSubmission &&
+      !solution?.isComplete &&
+      !isAdminOnly(user)
+    ) {
+      throw new ConflictException(closed);
+    }
+
     // If sequential, verify step is unlocked
     if (
       step.assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL
@@ -825,9 +1005,13 @@ export class StepsService {
         user: userEntity,
         attempts: 1,
         isComplete: true,
+        completedAt: new Date(),
       });
       this.em.persist(solution);
     } else {
+      if (isNoSubmission && !solution.isComplete) {
+        solution.completedAt = new Date();
+      }
       solution.isComplete = true;
       if (solution.attempts === 0) {
         solution.attempts = 1;
@@ -844,6 +1028,8 @@ export class StepsService {
 
   async remove(id: number, user: JwtPayload) {
     const step = await this.findOne(id, user);
+    await this.em.populate(step, ['assignment.course']);
+    assertCourseNotArchived(step.assignment?.course);
     const assignmentId = step.assignment.id;
     // The rows go with the step (on delete cascade); their files are removed after
     const files = await this.em.find(AssignmentAttachment, {

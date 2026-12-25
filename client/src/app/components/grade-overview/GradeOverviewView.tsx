@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { StaffDetailsPanel } from '@/app/components/assignment/AssignmentRail';
 import { assignmentCourseLabels } from '@/app/components/assignment/types';
 import { Pager, usePagedList } from '@/app/components/pager';
 import { InfoTip, TIPS } from '@/app/components/tooltip';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { StudentGradeRow } from './StudentGradeRow';
 import {
   studentProgressStatus,
@@ -31,6 +32,7 @@ export interface GradeOverviewViewProps {
   courseId: number;
   assignmentId: number;
   assignment: AssignmentResponseDto | null;
+  archived?: boolean;
   stepCount: number;
   today: Date | null;
   totalPossiblePoints: number;
@@ -43,9 +45,12 @@ export interface GradeOverviewViewProps {
   expandedStepIds: Set<string>;
   onToggleStudent: (studentId: number) => void;
   onToggleStep: (studentId: number, stepId: number) => void;
-  /** Both left out for TAs, who can't override grades. Null brings the earned grade back. */
+  /** Left out for TAs, who can't override grades, attempts or due dates. Null removes the override. */
   onOverrideStepGrade?: (studentId: number, stepId: number, grade: number | null) => Promise<string | null>;
   onOverrideAssignmentGrade?: (studentId: number, grade: number | null) => Promise<string | null>;
+  onOverrideStepAttempts?: (studentId: number, stepId: number, extraAttempts: number | null) => Promise<string | null>;
+  onOverrideAssignmentDueDate?: (studentId: number, dueDate: string | null) => Promise<string | null>;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 export type ProgressOverviewViewProps = GradeOverviewViewProps;
@@ -59,6 +64,7 @@ export function GradeOverviewView({
   courseId,
   assignmentId,
   assignment,
+  archived = false,
   stepCount,
   today,
   totalPossiblePoints,
@@ -72,6 +78,9 @@ export function GradeOverviewView({
   onToggleStep,
   onOverrideStepGrade,
   onOverrideAssignmentGrade,
+  onOverrideStepAttempts,
+  onOverrideAssignmentDueDate,
+  onBrowseFiles,
 }: GradeOverviewViewProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
@@ -132,7 +141,16 @@ export function GradeOverviewView({
           ]
             .filter(Boolean)
             .join(' · ')}
+          actions={archived ? <span className={assignmentStyles.heroBadge}>Archived</span> : undefined}
         />
+
+        {archived && (
+          <p className={assignmentStyles.archivedNotice} role="status">
+            {rolePrefix === 'teacher'
+              ? 'This course is archived and read-only. Grade overrides are disabled.'
+              : 'This course is archived and read-only.'}
+          </p>
+        )}
 
         <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
           {stats.map((stat) => (
@@ -194,6 +212,7 @@ export function GradeOverviewView({
               <StudentGradeRow
                 key={student.id}
                 student={student}
+                baseDueDate={assignment?.due_date ?? null}
                 isExpanded={expandedStudentIds.has(student.id)}
                 onToggle={() => onToggleStudent(student.id)}
                 expandedStepIds={expandedStepIds}
@@ -204,9 +223,17 @@ export function GradeOverviewView({
                 onOverrideAssignmentGrade={
                   onOverrideAssignmentGrade && ((grade) => onOverrideAssignmentGrade(student.id, grade))
                 }
+                onOverrideStepAttempts={
+                  onOverrideStepAttempts &&
+                  ((stepId, extraAttempts) => onOverrideStepAttempts(student.id, stepId, extraAttempts))
+                }
+                onOverrideAssignmentDueDate={
+                  onOverrideAssignmentDueDate && ((dueDate) => onOverrideAssignmentDueDate(student.id, dueDate))
+                }
                 rolePrefix={rolePrefix}
                 courseId={courseId}
                 assignmentId={assignmentId}
+                onBrowseFiles={onBrowseFiles}
               />
             ))
           )}
@@ -246,12 +273,12 @@ export function GradeOverviewView({
           <div className={assignmentStyles.panelHead}>
             <h2 className={assignmentStyles.panelTitle}>Grading</h2>
           </div>
-          <Link href={`${baseHref}/grader`} className={assignmentStyles.primaryLink}>
+          <AppLink href={`${baseHref}/grader`} className={assignmentStyles.primaryLink}>
             Grade submissions
-          </Link>
-          <Link href={`${baseHref}/grading-runs`} className={assignmentStyles.panelLink}>
+          </AppLink>
+          <AppLink href={`${baseHref}/grading-runs`} className={assignmentStyles.panelLink}>
             View grading runs →
-          </Link>
+          </AppLink>
         </section>
 
         <StaffDetailsPanel

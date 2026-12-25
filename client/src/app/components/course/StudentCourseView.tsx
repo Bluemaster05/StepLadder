@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { ArrowUpRightIcon } from '../header/icons';
 import { startOfDay } from '../dashboard/types';
 import {
@@ -11,7 +11,9 @@ import {
 } from './CourseRail';
 import { StudentAssignmentTable, isPastDue } from './StudentAssignmentTable';
 import type { CourseHeaderLabels, StudentAssignmentItem } from './types';
+import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
+import styles from './CoursePage.module.css';
 import { LoadError } from '@/app/components/load-error';
 
 export interface StudentCourseViewProps {
@@ -24,6 +26,7 @@ export interface StudentCourseViewProps {
   loadError: string | null;
   onRetry: () => void;
   today: Date | null;
+  archived?: boolean;
   emptyMessage?: string;
 }
 
@@ -39,6 +42,7 @@ export function StudentCourseView({
   loadError,
   onRetry,
   today,
+  archived = false,
   emptyMessage = 'No assignments yet',
 }: StudentCourseViewProps) {
   const href = (assignmentId: number) => `/student/courses/${courseId}/assignments/${assignmentId}`;
@@ -56,15 +60,16 @@ export function StudentCourseView({
   const currentHeading = past.length > 0 ? 'Current assignments' : 'Assignments';
 
   // The same pick as the dashboard: work that is still on time comes before overdue work
-  const open = remaining.filter((assignment) => !assignment.isUpcoming);
+  const workable = remaining.filter((assignment) => !assignment.isClosed);
+  const open = workable.filter((assignment) => !assignment.isUpcoming);
   const nextAssignment =
-    open.find((assignment) => !isOverdue(assignment)) ?? open[0] ?? remaining[0] ?? null;
+    open.find((assignment) => !isOverdue(assignment)) ?? open[0] ?? workable[0] ?? null;
   const nextDue = nextAssignment ? formatDueCell(nextAssignment.dueDate, todayStart) : null;
 
   const eyebrow = [course.sequence, course.term].filter(Boolean).join(' · ');
 
   const ladder = toLadderEntries(
-    remaining,
+    workable,
     today,
     (_assignment, due, isToday) =>
       `${course.title} · ${isToday ? 'Today' : due.toLocaleDateString('en-US', { weekday: 'long' })}`,
@@ -88,9 +93,20 @@ export function StudentCourseView({
                   : `${completedCount} of ${plural(assignments.length, 'assignment')} complete`}
             </p>
           </div>
+          {!loading && archived && (
+            <div className={panelStyles.headerActions}>
+              <span className={assignmentStyles.heroBadge}>Archived</span>
+            </div>
+          )}
         </header>
 
-        {nextAssignment && (
+        {archived && (
+          <p className={styles.archivedNotice} role="status">
+            This course is archived and read-only. Submissions are closed.
+          </p>
+        )}
+
+        {!archived && nextAssignment && (
           <section className={panelStyles.nextStepCard} aria-label="Up next">
             <div className={panelStyles.nextStepCopy}>
               <div className={panelStyles.nextStepMeta}>
@@ -108,10 +124,10 @@ export function StudentCourseView({
                   : 'No due date'}
               </p>
             </div>
-            <Link href={href(nextAssignment.id)} className={panelStyles.primaryButton}>
+            <AppLink href={href(nextAssignment.id)} className={panelStyles.primaryButton}>
               {nextAssignment.isStarted ? 'Continue assignment' : 'Open assignment'}
               <ArrowUpRightIcon size={14} />
-            </Link>
+            </AppLink>
           </section>
         )}
 
@@ -160,10 +176,10 @@ export function StudentCourseView({
       <aside className={panelStyles.rail}>
         <StudentCourseProgressPanel
           assignments={assignments}
-          next={nextAssignment}
+          next={archived ? null : nextAssignment}
           assignmentHref={href}
         />
-        <CourseSchedule today={today} loading={loading} assignments={remaining} assignmentHref={href} ladder={ladder} />
+        <CourseSchedule today={today} loading={loading} assignments={workable} assignmentHref={href} ladder={ladder} />
       </aside>
     </div>
   );

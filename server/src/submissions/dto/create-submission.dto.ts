@@ -1,6 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, IsPositive, IsString } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsOptional, IsString } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 
 export class CreateSubmissionDto {
   @ApiPropertyOptional({
@@ -11,16 +16,15 @@ export class CreateSubmissionDto {
     example: 'This is the content of the submission.',
   })
   @IsString()
-  @IsOptional()
+  @IsOptionalNotNull()
   content?: string;
 
   @ApiProperty({
     description: 'The ID of the step that the submission is for',
     example: 1,
   })
-  @Type(() => Number)
-  @IsPositive()
-  @IsNumber()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
   step_id!: number;
 
   @ApiPropertyOptional({

@@ -2,6 +2,7 @@ import { apiUrl, client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type AssignmentAttachmentResponseDto = components['schemas']['AssignmentAttachmentResponseDto'];
 type AttachmentUploadBody = NonNullable<
@@ -24,15 +25,13 @@ export function attachmentFileUrl(
   return apiUrl(`/api/assignments/${assignmentId}/attachments/${attachmentId}/file${query}`);
 }
 
-export async function getAssignmentAttachments(
-  assignmentId: number
-): Promise<ApiResponse<AssignmentAttachmentResponseDto[]>> {
+export const getAssignmentAttachments = prefetchable(async (assignmentId: number): Promise<ApiResponse<AssignmentAttachmentResponseDto[]>> => {
   const { data, error } = await client.GET('/api/assignments/{id}/attachments', {
     params: { path: { id: assignmentId } },
   });
   if (error || !data) return apiFailure(error, 'Could not load attachments');
   return { success: true, data, error: null };
-}
+});
 
 /** Uploads a file to the assignment, or to one of its steps when `stepId` is given. */
 export async function uploadAssignmentAttachment(

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { Pager, usePagedList } from '../pager';
 import { startOfDay } from '../dashboard/types';
 import { formatDueCell } from './CourseRail';
@@ -54,7 +54,7 @@ export function StudentAssignmentTable({
           const isComplete = assignment.progressPercent === 100;
           const isActive = assignment.isStarted && !isComplete;
           return (
-            <Link
+            <AppLink
               key={assignment.id}
               href={assignmentHref(assignment.id)}
               className={`${panelStyles.row} ${styles.studentRow}`}
@@ -86,6 +86,8 @@ export function StudentAssignmentTable({
                     <i className={`${panelStyles.statusDot} ${panelStyles.statusDotOk}`} aria-hidden="true" />
                     Complete
                   </span>
+                ) : assignment.isClosed ? (
+                  <span className={panelStyles.badge}>Closed</span>
                 ) : isPastDue(assignment, todayStart) ? (
                   <span className={panelStyles.overdueBadge}>Overdue</span>
                 ) : isActive ? (
@@ -113,7 +115,7 @@ export function StudentAssignmentTable({
                   <span className={panelStyles.rowSub}>No due date</span>
                 )}
               </span>
-            </Link>
+            </AppLink>
           );
         })}
       </div>

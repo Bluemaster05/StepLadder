@@ -32,6 +32,7 @@ import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { PlatformCourseTotalsDto } from './dto/platform-course-totals.dto';
 import { MembershipResponseDto } from './dto/membership-response.dto';
+import { CourseMemberCountsDto } from './dto/course-member-counts.dto';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { CreateCourseInvitesDto } from './dto/create-course-invites.dto';
 import { CourseInviteResponseDto } from './dto/course-invite-response.dto';
@@ -186,6 +187,28 @@ export class CoursesController {
     @CurrentUser() user: JwtPayload,
   ) {
     return await this.coursesService.findAllMembers(id, user);
+  }
+
+  @Get(':id/member/count')
+  @ApiOperation({ summary: 'How many students and TAs a course has' })
+  @ApiParam({ name: 'id', description: 'The ID of the course', type: Number })
+  @ApiResponse({ status: 200, type: CourseMemberCountsDto })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Forbidden. Only teachers and teaching assistants of this course can count its members.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found. The specified course does not exist.',
+    type: ErrorResponseDto,
+  })
+  async countMembers(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<CourseMemberCountsDto> {
+    return await this.coursesService.countMembers(id, user);
   }
 
   @Post(':id/member')

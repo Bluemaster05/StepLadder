@@ -7,6 +7,7 @@ import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
 import { extract, pack, type Pack } from 'tar-stream';
 import { createGunzip, createGzip } from 'zlib';
+import { unusableInput } from '../common/validation/validationExceptionFactory';
 import {
   MANIFEST_NAME,
   manifestConfigRefs,
@@ -16,7 +17,6 @@ import {
   TRANSFER_VERSION,
   TransferManifest,
 } from './transferFormat';
-import { unstorableInputReason } from '../common/validation/storableInput';
 
 /** A stored file going into an export. */
 export interface ArchiveSource {
@@ -124,8 +124,10 @@ export async function parseManifest(json: string): Promise<TransferManifest> {
       'This export was created by a newer version of StepLadder. Update this server before importing this file.',
     );
   }
-  const reason = unstorableInputReason(raw);
-  if (reason) throw new BadRequestException(reason);
+  const refusals = unusableInput(raw);
+  if (refusals.length > 0) {
+    throw new BadRequestException(refusals.slice(0, MAX_LISTED_PROBLEMS));
+  }
   const manifest = plainToInstance(TransferManifest, raw);
   const problems = problemsOf(
     await validate(manifest, { whitelist: true, forbidNonWhitelisted: true }),

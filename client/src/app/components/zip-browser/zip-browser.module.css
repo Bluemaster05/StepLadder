@@ -1,0 +1,62 @@
+/* The extra element wins over the dialog's own narrower width, whichever file loads first */
+div.container {
+  max-width: 1080px;
+}
+
+/* One size whatever is open, so folders stay under the pointer as they open and close */
+.body {
+  height: min(540px, 65vh);
+}
+
+.columns {
+  display: flex;
+  gap: 12px;
+}
+
+div.files {
+  flex: 2 1 0;
+  max-height: none;
+}
+
+.viewer {
+  display: flex;
+  flex: 3 1 0;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+}
+
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fileHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+
+.fileActions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 700px) {
+  .body {
+    height: 70vh;
+  }
+
+  .columns {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 600px) {
+  div.container {
+    padding: 20px 16px;
+  }
+}

@@ -1,11 +1,13 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type { GradeOverride } from '@/app/components/grade-override';
+import type { DueDateOverride } from '@/app/components/student-override';
 import { InfoTip, TIPS } from '@/app/components/tooltip';
 import { StepStatusPill } from './StepCard';
 import {
+  closingNote,
   countCompletedSteps,
   formatStepNumber,
   type AssignmentOverview,
@@ -89,9 +91,9 @@ export function StaffProgressPanel({ overview, href }: StaffProgressPanelProps) 
         </p>
       </div>
       {href && (
-        <Link href={href} className={styles.panelLink}>
+        <AppLink href={href} className={styles.panelLink}>
           View student progress →
-        </Link>
+        </AppLink>
       )}
     </section>
   );
@@ -118,7 +120,7 @@ export function StaffGradingPanel({
         <h2 className={styles.panelTitle}>Grading runs</h2>
       </div>
       {graderHref && (
-        <Link
+        <AppLink
           href={graderHref}
           className={styles.primaryLink}
           aria-label={
@@ -129,7 +131,7 @@ export function StaffGradingPanel({
         >
           Grade submissions
           {needsGradingCount > 0 && <span className={styles.primaryCount}>{needsGradingCount}</span>}
-        </Link>
+        </AppLink>
       )}
       {runs.length === 0 && <p className={styles.panelNote}>No grading runs yet</p>}
       {runs.slice(0, VISIBLE_RUNS).map((run) => {
@@ -150,9 +152,9 @@ export function StaffGradingPanel({
         );
       })}
       {gradingRunsHref && (
-        <Link href={gradingRunsHref} className={styles.panelLink}>
+        <AppLink href={gradingRunsHref} className={styles.panelLink}>
           View all grading runs →
-        </Link>
+        </AppLink>
       )}
     </section>
   );
@@ -192,6 +194,7 @@ export function StaffDetailsPanel({
             ? `${due.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${formatDueTime(due)}`
             : 'No due date'}
         </p>
+        {closingNote(assignment) && <p className={styles.detailSub}>{closingNote(assignment)}</p>}
       </div>
       <div className={styles.detailGroup}>
         <p className={styles.detailEyebrow}>Total points</p>
@@ -205,9 +208,9 @@ export function StaffDetailsPanel({
         </button>
       )}
       {backHref && (
-        <Link href={backHref} className={styles.panelLink}>
+        <AppLink href={backHref} className={styles.panelLink}>
           Back to assignment →
-        </Link>
+        </AppLink>
       )}
     </section>
   );
@@ -278,6 +281,8 @@ export interface StudentDetailsPanelProps {
   pointsEarned: number;
   /** Set when the teacher replaced the assignment's grade. */
   gradeOverride: GradeOverride | null;
+  /** Set when the teacher gave this student a custom due date. */
+  dueDateOverride?: DueDateOverride | null;
   totalPoints: number;
   courseText: string;
 }
@@ -287,10 +292,15 @@ export function StudentDetailsPanel({
   today,
   pointsEarned,
   gradeOverride,
+  dueDateOverride = null,
   totalPoints,
   courseText,
 }: StudentDetailsPanelProps) {
-  const due = assignment?.due_date ? new Date(assignment.due_date) : null;
+  const effectiveDueStr = dueDateOverride?.dueDate ?? assignment?.due_date ?? null;
+  const due = effectiveDueStr ? new Date(effectiveDueStr) : null;
+  const originalDue = dueDateOverride?.originalDueDate
+    ? new Date(dueDateOverride.originalDueDate)
+    : null;
 
   return (
     <section className={styles.panel} aria-label="Assignment details">
@@ -307,6 +317,14 @@ export function StudentDetailsPanel({
             : 'No due date'}
         </p>
         {due && <p className={styles.detailSub}>{formatDueTime(due)}</p>}
+        {dueDateOverride && (
+          <p className={styles.detailSub}>
+            {originalDue
+              ? `Extended · Originally ${originalDue.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+              : 'Set by your instructor'}
+          </p>
+        )}
+        {closingNote(assignment) && <p className={styles.detailSub}>{closingNote(assignment)}</p>}
       </div>
       <div className={styles.detailGroup}>
         <p className={styles.detailEyebrow}>Total points</p>

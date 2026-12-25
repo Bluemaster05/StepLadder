@@ -7,11 +7,13 @@ import { RichTextViewer } from '@/app/components/rich-text';
 import { SubmissionContentDisplay } from '@/app/components/grading/SubmissionContentDisplay';
 import { GRADING_STATUS_LABELS } from '@/app/components/grading-status';
 import { GradeOverrideControl, type SaveGradeOverride } from '@/app/components/grade-override';
+import { AttemptOverrideControl, type SaveAttemptOverride } from '@/app/components/student-override';
 import type {
   GradeOverviewRolePrefix,
   StudentOverviewItem,
   StudentStepProgressItem,
 } from './types';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { AttemptPager } from '@/app/components/pager';
 import styles from './GradeOverviewView.module.css';
 import { formatUserName } from '@/lib/userName';
@@ -24,8 +26,10 @@ export interface StepSubmissionsOverviewProps {
   rolePrefix: GradeOverviewRolePrefix;
   courseId: number;
   assignmentId: number;
-  /** Left out for people who can't override grades */
+  /** Left out for people who can't manage overrides */
   onOverrideGrade?: SaveGradeOverride;
+  onOverrideAttempts?: SaveAttemptOverride;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 function formatSubmittedDate(dateStr?: string | null): string {
@@ -77,6 +81,8 @@ export function StepSubmissionsOverview({
   step,
   showNotGraded = false,
   onOverrideGrade,
+  onOverrideAttempts,
+  onBrowseFiles,
 }: StepSubmissionsOverviewProps) {
   // One attempt at a time, newest first: a step can have any number of them
   const [attemptIndex, setAttemptIndex] = useState(0);
@@ -95,10 +101,20 @@ export function StepSubmissionsOverview({
     />
   );
 
+  const attemptControl = (
+    <AttemptOverrideControl
+      attemptsUsed={step.attemptsCount}
+      baseMaxAttempts={step.maxAttempts ?? null}
+      extraAttempts={step.attemptOverride?.extraAttempts ?? null}
+      onSave={onOverrideAttempts}
+    />
+  );
+
   if (submissions.length === 0) {
     return (
       <div className={`${styles.stepSubmissionsArea} ${styles.withGrade}`}>
         {gradeControl}
+        {attemptControl}
         <div className={styles.stepSubmissionsEmpty}>
           {step.status === 'Completed'
             ? 'Completed without a submission.'
@@ -138,6 +154,7 @@ export function StepSubmissionsOverview({
   return (
     <div className={`${styles.stepSubmissionsArea} ${styles.withGrade}`}>
       {gradeControl}
+      {attemptControl}
       <div className={styles.attemptsList}>
         <div key={sub.id} className={styles.attemptCard}>
           {/* Header: Attempt Number, Date, and Graded Score in grayish white */}
@@ -178,6 +195,7 @@ export function StepSubmissionsOverview({
             <SubmissionContentDisplay
               content={sub.content}
               submissionId={sub.id}
+              onBrowseFiles={onBrowseFiles}
             />
           </div>
 

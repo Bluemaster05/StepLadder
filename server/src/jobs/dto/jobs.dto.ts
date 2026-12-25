@@ -1,19 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsInt, IsString, Max, Min } from 'class-validator';
 import {
-  IsBoolean,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  Min,
-} from 'class-validator';
+  IsOptionalNotNull,
+  MAX_PAGE,
+  MaxLength,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 import { JobRunStatusEnum } from '../enums/jobRunStatus.enum';
 import { JobRunTriggerEnum } from '../enums/jobRunTrigger.enum';
 
 import { MAX_EVERY_MINUTES, MIN_EVERY_MINUTES } from '../schedule';
-import { IsOmittable, MaxLength } from '../../common/validation/decorators';
-import { MAX_PAGE } from '../../common/dto/page.dto';
 
 export class JobRunDto {
   @ApiProperty() id!: number;
@@ -116,7 +113,7 @@ export class PlatformJobDto {
 export class UpdatePlatformJobDto {
   @ApiPropertyOptional({ description: 'Whether it runs on its schedule' })
   @IsBoolean()
-  @IsOmittable()
+  @IsOptionalNotNull()
   enabled?: boolean;
 
   @ApiPropertyOptional({
@@ -127,7 +124,7 @@ export class UpdatePlatformJobDto {
   @IsInt()
   @Min(MIN_EVERY_MINUTES)
   @Max(MAX_EVERY_MINUTES)
-  @IsOmittable()
+  @IsOptionalNotNull()
   everyMinutes?: number;
 
   @ApiPropertyOptional({
@@ -137,7 +134,7 @@ export class UpdatePlatformJobDto {
   })
   @IsString()
   @MaxLength(100)
-  @IsOmittable()
+  @IsOptionalNotNull()
   cron?: string;
 
   @ApiPropertyOptional({
@@ -146,25 +143,25 @@ export class UpdatePlatformJobDto {
   })
   @IsString()
   @MaxLength(64)
-  @IsOmittable()
+  @IsOptionalNotNull()
   timezone?: string;
 }
 
 export class JobRunsQueryDto {
   @ApiPropertyOptional({ description: 'Page number, from 1 (default 1)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(MAX_PAGE)
-  @IsOptional()
+  @IsOptionalNotNull()
   page?: number;
 
   @ApiPropertyOptional({ description: 'Runs per page (1-100, default 20)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(100)
-  @IsOptional()
+  @IsOptionalNotNull()
   pageSize?: number;
 }
 

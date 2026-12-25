@@ -1,10 +1,10 @@
 'use client';
 
+import { GuardedContent } from '@/app/components/guarded-content';
 import { useRequirePlatformAdmin } from '@/lib/hooks/useRequirePlatformAdmin';
 
-// For platform admins only, like the logs: nothing below mounts until the role is confirmed
+// For platform admins only, like the logs: nothing below shows until the role is confirmed
 
 export default function AdminPerformanceLayout({ children }: { children: React.ReactNode }) {
-  const allowed = useRequirePlatformAdmin();
-  return allowed ? children : null;
+  return <GuardedContent status={useRequirePlatformAdmin()}>{children}</GuardedContent>;
 }

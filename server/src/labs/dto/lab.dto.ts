@@ -12,6 +12,7 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -19,6 +20,15 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  MAX_PG_INT,
+  MaxLength,
+  toNullableNumber,
+  toStrictNumber,
+  trimString,
+} from '../../common/validation/validationDecorators';
 import { CreateGraderConfigDto } from '../../grader-configs/dto/grader-config.dto';
 import {
   ActivitySummaryDto,
@@ -29,7 +39,6 @@ import { GradingRunPhaseEnum } from '../../grading-runs/enums/gradingRunPhase.en
 import { ActivityStatusEnum } from '../../submissions/activityLog';
 import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
 import { LabSampleKindEnum } from '../enums/labSampleKind.enum';
-import { IsOmittable, MaxLength } from '../../common/validation/decorators';
 
 export const MAX_BUILD_COMMAND_LENGTH = 4000;
 export const MAX_SAMPLE_TEXT_LENGTH = 200_000;
@@ -43,12 +52,8 @@ export class LabSettingsDto extends OmitType(CreateGraderConfigDto, [
 ] as const) {}
 
 export class UpdateLabSettingsDto extends PartialType(LabSettingsDto, {
-  // Otherwise null passes for fields that can't be null
   skipNullProperties: false,
 }) {}
-
-const trimString = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
 
 export class CreateLabDto {
   @ApiProperty({ example: 'Python unit tests' })
@@ -62,9 +67,9 @@ export class CreateLabDto {
     description:
       'Start from this saved config (yours or the app default). Without it the lab starts from the app default.',
   })
-  @Type(() => Number)
-  @IsInt()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   fromConfigId?: number;
 }
 
@@ -74,13 +79,14 @@ export class UpdateLabDto {
   @IsString()
   @MinLength(1)
   @MaxLength(80)
-  @IsOmittable()
+  @IsOptionalNotNull()
   name?: string;
 
   @ApiPropertyOptional({ type: UpdateLabSettingsDto })
+  @IsObject()
   @ValidateNested()
   @Type(() => UpdateLabSettingsDto)
-  @IsOptional()
+  @IsOptionalNotNull()
   settings?: UpdateLabSettingsDto;
 
   @ApiPropertyOptional({
@@ -95,11 +101,11 @@ export class UpdateLabDto {
   buildCommand?: string | null;
 
   @ApiPropertyOptional({ description: 'Points handed to the grader' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(0)
   @Max(MAX_LAB_POINTS)
-  @IsOmittable()
+  @IsOptionalNotNull()
   totalPoints?: number;
 }
 
@@ -119,13 +125,14 @@ export class CreateLabSampleDto {
   @ApiPropertyOptional({ description: 'The answer, for a TEXT sample' })
   @IsString()
   @MaxLength(MAX_SAMPLE_TEXT_LENGTH)
-  @IsOptional()
+  @IsOptionalNotNull()
   textContent?: string;
 
   @ApiPropertyOptional({ description: 'The score you expect, if any' })
-  @Type(() => Number)
+  @Transform(toNullableNumber)
   @IsNumber()
   @Min(0)
+  @Max(MAX_PG_INT)
   @IsOptional()
   expectedScore?: number;
 
@@ -140,19 +147,20 @@ export class UpdateLabSampleDto {
   @IsString()
   @MinLength(1)
   @MaxLength(80)
-  @IsOmittable()
+  @IsOptionalNotNull()
   name?: string;
 
   @ApiPropertyOptional({ description: 'The answer, for a TEXT sample' })
   @IsString()
   @MaxLength(MAX_SAMPLE_TEXT_LENGTH)
-  @IsOptional()
+  @IsOptionalNotNull()
   textContent?: string;
 
   @ApiPropertyOptional({ type: Number, nullable: true })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsNumber()
   @Min(0)
+  @Max(MAX_PG_INT)
   @IsOptional()
   expectedScore?: number | null;
 }
@@ -164,9 +172,13 @@ export class RunLabDto {
   })
   @IsArray()
   @ArrayMaxSize(100)
-  @Type(() => Number)
-  @IsInt({ each: true })
-  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    Array.isArray(value)
+      ? value.map((item) => toStrictNumber({ value: item }))
+      : value,
+  )
+  @IsPositiveId({ each: true })
+  @IsOptionalNotNull()
   sampleIds?: number[];
 }
 
@@ -184,7 +196,7 @@ export class SaveLabConfigDto {
   @IsString()
   @MinLength(1)
   @MaxLength(80)
-  @IsOptional()
+  @IsOptionalNotNull()
   name?: string;
 }
 

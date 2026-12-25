@@ -11,7 +11,3 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 # Lists and select boxes
 
 Before rendering a list or a select box, decide how long it can get and page or search it to match. Follow "Lists, Pagination and Select Box Rules" in [the root AGENTS.md](../AGENTS.md).
-
-# Visual check
-
-When you add or visibly change a view, check it in the running app at desktop and mobile sizes, fix what looks wrong, and put the screenshots in your final summary. Follow "Visual Check and Screenshot Rules" in [the root AGENTS.md](../AGENTS.md).

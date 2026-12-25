@@ -78,7 +78,12 @@ export async function seedAssignment(
   overrides: Partial<
     Pick<
       Assignment,
-      'title' | 'visableToStudents' | 'stepProgressionMode' | 'due_date'
+      | 'title'
+      | 'visableToStudents'
+      | 'stepProgressionMode'
+      | 'due_date'
+      | 'isClosed'
+      | 'allowLateSubmissions'
     >
   > = {},
 ) {
@@ -153,7 +158,12 @@ export async function seedSolution(
   em: EntityManager,
   user: User,
   step: Step,
-  overrides: Partial<Pick<Solution, 'attempts' | 'isComplete'>> = {},
+  overrides: Partial<
+    Pick<
+      Solution,
+      'attempts' | 'isComplete' | 'gradeOverride' | 'extraAttempts'
+    >
+  > = {},
 ) {
   const solution = em.create(Solution, {
     user,

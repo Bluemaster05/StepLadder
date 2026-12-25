@@ -6,6 +6,7 @@ import type {
 } from "@/lib/api/assignments.api";
 import type { GradingRunGroupDto } from "@/lib/api/grading-runs.api";
 import type { GraderConfigResponseDto } from "@/lib/api/grader-configs.api";
+import { isAssignmentClosed } from "@/app/components/assignment/types";
 import { feedbackToPlainText } from "@/lib/sanitizeFeedback";
 import { formatUserName } from "@/lib/userName";
 
@@ -15,7 +16,7 @@ export const DEFAULT_USER_NAME = "User";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** How many rows the teacher's upcoming assignments table shows. */
+/** How many rows the teacher's upcoming assignments table shows. The API counts progress for as many. */
 export const TEACHER_UPCOMING_LIMIT = 4;
 
 export function startOfDay(date: Date): number {
@@ -134,13 +135,13 @@ export function toStudentCourse(course: CourseResponseDto, needsGrading = 0): St
   };
 }
 
-/** Finished assignments return null: the dashboard only lists remaining work. */
+/** Finished and closed assignments return null: the dashboard only lists work left to hand in. */
 export function toStudentAssignment(
   assignment: AssignmentResponseDto,
   course: StudentCourse,
   progress: AssignmentProgressDto | null
 ): StudentAssignment | null {
-  if (progress?.isComplete) return null;
+  if (progress?.isComplete || isAssignmentClosed(assignment)) return null;
 
   let status: StudentAssignmentStatus | null = null;
   if (progress) status = progress.isStarted ? "in-progress" : "not-started";
@@ -151,7 +152,7 @@ export function toStudentAssignment(
     courseId: course.id,
     courseTitle: course.title,
     courseRole: course.role,
-    dueDate: assignment.due_date ?? null,
+    dueDate: progress?.dueDateOverride?.dueDate ?? assignment.due_date ?? null,
     status,
   };
 }
@@ -270,7 +271,9 @@ export function toGradingRunGroup(group: GradingRunGroupDto, now: Date): Grading
   };
 }
 
-export function toGradeConfigSummary(config: GraderConfigResponseDto): GradeConfigSummary {
+export function toGradeConfigSummary(
+  config: Pick<GraderConfigResponseDto, "id" | "name" | "description" | "usageCount">
+): GradeConfigSummary {
   const usage = `Used by ${config.usageCount} ${config.usageCount === 1 ? "step" : "steps"}`;
   return { id: config.id, name: config.name, detail: config.description || usage };
 }

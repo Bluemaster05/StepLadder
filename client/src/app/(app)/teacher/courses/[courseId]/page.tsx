@@ -5,7 +5,8 @@ import { useParams } from 'next/navigation';
 import {
   getCourseById,
   getCourses,
-  getCourseMembers,
+  getCourseMemberCounts,
+  setCourseArchived,
   type CourseResponseDto,
 } from '@/lib/api/courses.api';
 import { getAssignments } from '@/lib/api/assignments.api';
@@ -23,7 +24,11 @@ import {
   type TeacherAssignmentItem,
   type TeacherCourseStats,
 } from '@/app/components/course';
+import { isAssignmentClosed } from '@/app/components/assignment/types';
 import { loadErrorMessage, required } from '@/lib/api/required';
+import { actionErrors } from '@/lib/notifications';
+
+const unarchiveError = actionErrors('course-unarchive');
 
 interface TeacherCourse {
   labels: CourseHeaderLabels;
@@ -49,7 +54,7 @@ async function loadTeacherCourse(courseId: number): Promise<TeacherCourse | null
 async function loadTeacherCourseData(courseId: number): Promise<TeacherCourseData> {
   const [assignmentsRes, membersRes, countsRes] = await Promise.all([
     getAssignments(courseId),
-    getCourseMembers(courseId),
+    getCourseMemberCounts(courseId),
     getGraderQueueCounts({ courseId }),
   ]);
   const assignments = required(assignmentsRes).map((assignment): TeacherAssignmentItem => ({
@@ -57,17 +62,16 @@ async function loadTeacherCourseData(courseId: number): Promise<TeacherCourseDat
     title: assignment.title,
     dueDateText: formatDueDate(assignment.due_date),
     dueDate: assignment.due_date ?? null,
+    isClosed: isAssignmentClosed(assignment),
     visableToStudents: assignment.visableToStudents ?? false,
   }));
-  // Without these the page still works; their numbers show as a dash
-  const countRole = (role: string) =>
-    membersRes.success ? membersRes.data.filter((member) => member.role === role).length : null;
 
   return {
     assignments: sortByDueDate(assignments),
     stats: {
-      enrolledStudentsCount: countRole('STUDENT'),
-      taCount: countRole('TEACHING_ASSISTANT'),
+      // Without these the page still works; their numbers show as a dash
+      enrolledStudentsCount: membersRes.success ? membersRes.data.students : null,
+      taCount: membersRes.success ? membersRes.data.teachingAssistants : null,
       needsGradingCount: countsRes.success ? countsRes.data.needsGrading : null,
     },
   };
@@ -92,26 +96,26 @@ export default function TeacherCoursePage() {
   // The course as loaded, for the edit window; null until it loads
   const [courseDetails, setCourseDetails] = useState<CourseResponseDto | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
+  const [unarchiving, setUnarchiving] = useState<boolean>(false);
 
   // Create assignment modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
-      const loadedCourse = await loadTeacherCourse(courseId);
-      if (cancelled) return;
-      if (loadedCourse) {
-        setCourse(loadedCourse.labels);
-        if (loadedCourse.details) setCourseDetails(loadedCourse.details);
-      }
-      const loaded = await loadTeacherCourseData(courseId);
-      if (cancelled) return;
-      setAssignments(loaded.assignments);
-      setStats(loaded.stats);
-      setLoadError(null);
-    }
-    load()
+    // Separate, so the header shows without waiting for the counts
+    loadTeacherCourse(courseId).then((loaded) => {
+      if (cancelled || !loaded) return;
+      setCourse(loaded.labels);
+      if (loaded.details) setCourseDetails(loaded.details);
+    });
+    loadTeacherCourseData(courseId)
+      .then((loaded) => {
+        if (cancelled) return;
+        setAssignments(loaded.assignments);
+        setStats(loaded.stats);
+        setLoadError(null);
+      })
       .catch((err: unknown) => {
         if (!cancelled) setLoadError(loadErrorMessage(err));
       })
@@ -139,6 +143,26 @@ export default function TeacherCoursePage() {
     setCourse(toCourseHeaderLabels(updated));
   };
 
+  const handleUnarchive = async () => {
+    unarchiveError.clear();
+    setUnarchiving(true);
+    try {
+      const res = await setCourseArchived(courseId, false);
+      if (!res.success || !res.data) {
+        unarchiveError.show(res.error?.message ?? 'Could not unarchive course.');
+        return;
+      }
+      window.dispatchEvent(new Event('courses-updated'));
+      handleCourseUpdated(res.data);
+    } catch (err) {
+      unarchiveError.show(loadErrorMessage(err));
+    } finally {
+      setUnarchiving(false);
+    }
+  };
+
+  const archived = Boolean(courseDetails?.archivedAt);
+
   return (
     <>
       <TeacherCourseView
@@ -150,8 +174,12 @@ export default function TeacherCoursePage() {
         loading={loading}
         loadError={loadError}
         onRetry={handleRetry}
-        archived={Boolean(courseDetails?.archivedAt)}
-        onOpenCreate={() => setIsCreateModalOpen(true)}
+        archived={archived}
+        unarchiving={unarchiving}
+        onUnarchive={() => void handleUnarchive()}
+        onOpenCreate={() => {
+          if (!archived) setIsCreateModalOpen(true);
+        }}
         onOpenEdit={() => setIsEditModalOpen(true)}
       />
 
@@ -162,13 +190,15 @@ export default function TeacherCoursePage() {
         onCourseUpdated={handleCourseUpdated}
       />
 
-      <CreateAssignmentModalContainer
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        courseId={courseId}
-        assignmentId={null}
-        onAssignmentCreated={handleAssignmentCreated}
-      />
+      {!archived && (
+        <CreateAssignmentModalContainer
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          courseId={courseId}
+          assignmentId={null}
+          onAssignmentCreated={handleAssignmentCreated}
+        />
+      )}
     </>
   );
 }

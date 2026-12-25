@@ -38,10 +38,9 @@ import { StepGradePolicyEnum } from '../steps/enums/stepGradePolicy.enum';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import {
-  IsStorableDate,
-  MAX_DB_INT,
+  MAX_PG_INT,
   MaxLength,
-} from '../common/validation/decorators';
+} from '../common/validation/validationDecorators';
 
 /**
  * What's in an export file (docs/CourseTransfer.md): a gzipped tar with manifest.json first,
@@ -65,12 +64,23 @@ const MAX_ROWS = 10_000;
 const IsFileName = () =>
   Matches(FILE_NAME, { message: '$property must name a file in the export' });
 
+/** A date and time `Date` can read. ISO 8601 also allows week dates like 2026-W01, which it can't. */
+function IsDateTime(): PropertyDecorator {
+  return (target, property) => {
+    IsISO8601({ strict: true })(target, property);
+    Matches(/^(?!0000)\d{4}-\d{2}-\d{2}(T|$)/, {
+      // COPY-AUDIT: claude-opus
+      message: '$property must be a valid date',
+    })(target, property);
+  };
+}
+
 /** An integer the database can hold. */
-function IsDbInt(min = -MAX_DB_INT): PropertyDecorator {
+function IsDbInt(min = -MAX_PG_INT): PropertyDecorator {
   return (target, property) => {
     IsInt()(target, property);
     Min(min)(target, property);
-    Max(MAX_DB_INT)(target, property);
+    Max(MAX_PG_INT)(target, property);
   };
 }
 
@@ -207,13 +217,21 @@ export class TransferAssignment {
   @MaxLength(50)
   title!: string;
 
-  @IsStorableDate()
-  @IsISO8601({ strict: true })
+  @IsDateTime()
   @IsOptional()
   dueDate?: string | null;
 
   @IsBoolean()
   visibleToStudents!: boolean;
+
+  /** This and allowLateSubmissions are missing from files made before they existed. */
+  @IsBoolean()
+  @IsOptional()
+  isClosed?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  allowLateSubmissions?: boolean;
 
   @IsString()
   @IsOptional()
@@ -331,7 +349,7 @@ export class TransferManifest {
   @IsInt()
   version!: number;
 
-  @IsISO8601({ strict: true })
+  @IsDateTime()
   exportedAt!: string;
 
   /**

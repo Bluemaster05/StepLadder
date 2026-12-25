@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString } from 'class-validator';
 import { FileCategory } from '../storageSnapshot';
-import { MaxLength } from '../../common/validation/decorators';
+import { MaxLength } from '../../common/validation/validationDecorators';
 
 export enum StorageImageKindEnum {
   /** A config's setup command, built on a platform image */

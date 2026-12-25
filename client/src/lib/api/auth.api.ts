@@ -1,6 +1,7 @@
 import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
+import { appShellPart } from './app-shell.api';
 import { apiFailure } from './apiFailure';
 type UserResponse = components['schemas']['UserResponseDto'];
 
@@ -26,14 +27,9 @@ export async function logout(): Promise<ApiResponse<void>> {
   };
 }
 
-export async function getProfile(): Promise<ApiResponse<UserResponse | null>> {
-  const { data, error } = await client.GET('/api/auth/profile');
-  if (error || !data) return apiFailure(error, 'Could not load your profile');
-  return {
-    success: true,
-    data,
-    error: null,
-  };
+/** The signed-in user. Read from the app shell's data, so it's rarely a request of its own. */
+export function getProfile(): Promise<ApiResponse<UserResponse | null>> {
+  return appShellPart((shell) => shell.user);
 }
 
 /** Changes the signed-in user's own name. */

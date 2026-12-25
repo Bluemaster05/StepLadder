@@ -1,15 +1,21 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
-  IsPositive,
   IsString,
   Max,
   Min,
 } from 'class-validator';
-import { MaxLength } from '../../common/validation/decorators';
+import {
+  IsOptionalNotNull,
+  IsPositiveId,
+  MaxLength,
+  toStrictBoolean,
+  toStrictNumber,
+} from '../../common/validation/validationDecorators';
 
 /** Whether a student's latest attempt on a step has a grade. */
 export enum GraderQueueStateEnum {
@@ -29,26 +35,23 @@ export enum GraderQueueSortEnum {
 /** Where submissions come from. Without any of these: every course that isn't archived. */
 export class GraderQueueScopeQueryDto {
   @ApiPropertyOptional({ description: 'Only this course', example: 1 })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   courseId?: number;
 
   @ApiPropertyOptional({ description: 'Only this assignment', example: 1 })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   assignmentId?: number;
 }
 
 export class GraderQueueQueryDto extends GraderQueueScopeQueryDto {
   @ApiPropertyOptional({ description: 'Only this step', example: 2 })
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  @IsOptional()
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
   stepId?: number;
 
   @ApiPropertyOptional({
@@ -87,10 +90,20 @@ export class GraderQueueQueryDto extends GraderQueueScopeQueryDto {
   cursor?: string;
 
   @ApiPropertyOptional({ description: 'Page size (1-100, default 50)' })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(100)
-  @IsOptional()
+  @IsOptionalNotNull()
   limit?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Also return the first row opened, as from GET /grader-queue/:solutionId, for a page that opens it right away',
+    type: Boolean,
+  })
+  @Transform(toStrictBoolean)
+  @IsBoolean()
+  @IsOptionalNotNull()
+  openFirst?: boolean;
 }

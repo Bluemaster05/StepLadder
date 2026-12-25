@@ -372,6 +372,20 @@ function ReadyToolbar({ editor, disabled }: { editor: Editor; disabled: boolean 
         </ToolbarButton>
 
         <ToolbarButton
+          label="Code Tabs"
+          title="Code Tabs"
+          disabled={disabled}
+          onClick={() => editor.chain().focus().insertContent({ type: 'codeTabs' }).run()}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M2 8V4h7v4M9 4h7v4" />
+            <rect x="2" y="8" width="20" height="13" rx="1" />
+            <polyline points="9 12 7 14.5 9 17" />
+            <polyline points="15 12 17 14.5 15 17" />
+          </svg>
+        </ToolbarButton>
+
+        <ToolbarButton
           label="Horizontal Rule"
           title="Horizontal Rule"
           disabled={disabled}
@@ -417,6 +431,30 @@ function ReadyToolbar({ editor, disabled }: { editor: Editor; disabled: boolean 
             <rect x="3" y="3" width="18" height="18" rx="1" />
             <circle cx="8.5" cy="8.5" r="1.5" />
             <polyline points="21 15 16 10 5 21" />
+          </svg>
+        </ToolbarButton>
+
+        <ToolbarButton
+          label="Image Carousel"
+          title="Image Carousel"
+          disabled={disabled}
+          onClick={() => editor.chain().focus().insertContent({ type: 'imageCarousel' }).run()}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="6" y="4" width="12" height="16" rx="1" />
+            <path d="M2 7v10M22 7v10" />
+          </svg>
+        </ToolbarButton>
+
+        <ToolbarButton
+          label="Video"
+          title="Video"
+          disabled={disabled}
+          onClick={() => editor.chain().focus().insertContent({ type: 'video' }).run()}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="2" y="4" width="20" height="16" rx="2" />
+            <path d="M10 9l5 3-5 3z" fill="currentColor" />
           </svg>
         </ToolbarButton>
       </div>

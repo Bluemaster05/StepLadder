@@ -1,5 +1,6 @@
 'use client';
 
+import { GuardedContent } from '@/app/components/guarded-content';
 import { StorageOverviewView } from '@/app/components/storage';
 import { useRequirePlatformAdmin } from '@/lib/hooks/useRequirePlatformAdmin';
 import { useAdminStoragePage } from '@/lib/hooks/useAdminStoragePage';
@@ -25,6 +26,9 @@ function AdminStorage() {
 
 // The whole platform's storage is for platform admins; teachers use /teacher/storage/mine
 export default function AdminStoragePage() {
-  const allowed = useRequirePlatformAdmin();
-  return allowed ? <AdminStorage /> : null;
+  return (
+    <GuardedContent status={useRequirePlatformAdmin()}>
+      <AdminStorage />
+    </GuardedContent>
+  );
 }

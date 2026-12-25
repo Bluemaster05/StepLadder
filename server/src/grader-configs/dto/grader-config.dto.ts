@@ -1,27 +1,29 @@
 import { PageInfoDto } from '../../common/dto/page.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
   IsString,
   Max,
   Min,
-  MinLength,
   ValidateNested,
 } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  MAX_PG_INT,
+  MaxLength,
+  toStrictNumber,
+  trimString,
+} from '../../common/validation/validationDecorators';
 import { NetworkAccessEnum } from '../enums/networkAccess.enum';
 import { APPROVED_GRADER_IMAGES } from '../graderConfigDefaults';
-import {
-  IsOmittable,
-  IsWithinDbInt,
-  MaxLength,
-} from '../../common/validation/decorators';
 
 export const MAX_SETUP_COMMAND_LENGTH = 4000;
 export const MAX_NOTES_LENGTH = 10000;
@@ -29,8 +31,9 @@ export const MAX_NOTES_LENGTH = 10000;
 /** Everything a teacher sets on a grader config. Paths are relative to /workspace. */
 export class CreateGraderConfigDto {
   @ApiProperty({ example: 'Node tests, 5 minutes' })
+  @Transform(trimString)
   @IsString()
-  @MinLength(1)
+  @IsNotEmpty()
   @MaxLength(80)
   name!: string;
 
@@ -72,18 +75,20 @@ export class CreateGraderConfigDto {
     description: 'Time limit in seconds, up to the platform maximum',
     example: 200,
   })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
+  @Max(MAX_PG_INT)
   timeoutSeconds!: number;
 
   @ApiProperty({
     description: 'Memory limit in MB, up to the platform maximum',
     example: 512,
   })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(64)
+  @Max(MAX_PG_INT)
   memoryMb!: number;
 
   @ApiProperty({
@@ -155,8 +160,9 @@ export class CreateGraderConfigDto {
     description: 'Command that starts the grader, run with bash -c',
     example: 'bash teachers/run.sh',
   })
+  @Transform(trimString)
   @IsString()
-  @MinLength(1)
+  @IsNotEmpty()
   @MaxLength(500)
   command!: string;
 
@@ -181,7 +187,7 @@ export class CreateGraderConfigDto {
     default: false,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   recordActivity?: boolean;
 
   @ApiPropertyOptional({
@@ -190,7 +196,7 @@ export class CreateGraderConfigDto {
     default: false,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   recordFileOpens?: boolean;
 
   @ApiPropertyOptional({
@@ -199,7 +205,7 @@ export class CreateGraderConfigDto {
     default: false,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   allowDocker?: boolean;
 
   @ApiPropertyOptional({
@@ -216,7 +222,6 @@ export class CreateGraderConfigDto {
 }
 
 export class UpdateGraderConfigDto extends PartialType(CreateGraderConfigDto, {
-  // Otherwise null passes for fields that can't be null
   skipNullProperties: false,
 }) {}
 
@@ -439,94 +444,94 @@ export class GraderLimitsDto {
 
 export class UpdateGraderLimitsDto {
   @ApiPropertyOptional({ example: 600 })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
-  @IsWithinDbInt()
-  @IsOmittable()
+  @Max(MAX_PG_INT)
+  @IsOptionalNotNull()
   maxGraderTimeoutSeconds?: number;
 
   @ApiPropertyOptional({ example: 2048 })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(64)
-  @IsWithinDbInt()
-  @IsOmittable()
+  @Max(MAX_PG_INT)
+  @IsOptionalNotNull()
   maxGraderMemoryMb?: number;
 
   @ApiPropertyOptional({ example: 500 })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
-  @IsWithinDbInt()
-  @IsOmittable()
+  @Max(MAX_PG_INT)
+  @IsOptionalNotNull()
   maxUploadMb?: number;
 
   // Capped at a day: the worker's timer can't go past about 24 days, and no build should
   @ApiPropertyOptional({ example: 900, minimum: 30, maximum: 86400 })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(30)
   @Max(86400)
-  @IsOmittable()
+  @IsOptionalNotNull()
   maxBuildSeconds?: number;
 
   @ApiPropertyOptional({ example: 2048, minimum: 256, maximum: 65536 })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(256)
   @Max(65536)
-  @IsOmittable()
+  @IsOptionalNotNull()
   maxBuildMemoryMb?: number;
 
   @ApiPropertyOptional({ example: 4096, minimum: 256, maximum: 262144 })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(256)
   @Max(262144)
-  @IsOmittable()
+  @IsOptionalNotNull()
   maxImageMb?: number;
 
   @ApiPropertyOptional()
   @IsBoolean()
-  @IsOmittable()
+  @IsOptionalNotNull()
   sandboxShellEnabled?: boolean;
 
   @ApiPropertyOptional()
   @IsBoolean()
-  @IsOmittable()
+  @IsOptionalNotNull()
   agentAccessEnabled?: boolean;
 
   @ApiPropertyOptional({ example: 2, minimum: 0, maximum: 100 })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(0)
   @Max(100)
-  @IsOmittable()
+  @IsOptionalNotNull()
   maxSandboxSessions?: number;
 
   @ApiPropertyOptional({ example: 1, minimum: 1, maximum: 64 })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(64)
-  @IsOmittable()
+  @IsOptionalNotNull()
   gradingConcurrency?: number;
 
   @ApiPropertyOptional({ example: 1, minimum: 1, maximum: 32 })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsInt()
   @Min(1)
   @Max(32)
-  @IsOmittable()
+  @IsOptionalNotNull()
   sandboxConcurrency?: number;
 
   @ApiPropertyOptional({ example: 1, minimum: 0.25, maximum: 64 })
-  @Type(() => Number)
+  @Transform(toStrictNumber)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.25)
   @Max(64)
-  @IsOmittable()
+  @IsOptionalNotNull()
   graderCpuLimit?: number;
 }
 
@@ -556,7 +561,7 @@ export class GraderConfigExportDto {
 
   @ApiPropertyOptional({ type: String, format: 'date-time' })
   @IsString()
-  @IsOptional()
+  @IsOptionalNotNull()
   exportedAt?: string;
 
   @ApiProperty({ type: CreateGraderConfigDto })

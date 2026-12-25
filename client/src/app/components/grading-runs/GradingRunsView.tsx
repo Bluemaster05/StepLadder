@@ -38,6 +38,7 @@ export interface GradingRunsViewProps {
   backLink?: { href: string; label: string } | null;
   /** Course and assignment come from the route, so their dropdowns are hidden. */
   fixedScope: boolean;
+  archived?: boolean;
   filters: GradingRunsFilters;
   filterOptions: RunFilterOptions;
   onFiltersChange: (next: GradingRunsFilters) => void;
@@ -54,7 +55,7 @@ export interface GradingRunsViewProps {
   lastUpdatedAt: number | null;
   runHref: (runId: number) => string;
   studentCards: StudentCards;
-  onRerunLatest: (stepId: number) => void;
+  onRerunLatest?: (stepId: number) => void;
   rerunningStepId: number | null;
 }
 
@@ -105,6 +106,7 @@ export function GradingRunsView({
   subtitle,
   backLink,
   fixedScope,
+  archived = false,
   filters,
   filterOptions,
   onFiltersChange,
@@ -202,6 +204,12 @@ export function GradingRunsView({
         </div>
         {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
       </div>
+
+      {archived && (
+        <div className={styles.callout} role="status">
+          This course is archived and read-only. Re-running grading is disabled.
+        </div>
+      )}
 
       <HealthStrip health={health} lastUpdatedAt={lastUpdatedAt} nowMs={now} />
 
@@ -428,7 +436,7 @@ export function GradingRunsView({
           )}
         </div>
 
-        {selectedStepId !== null && (
+        {selectedStepId !== null && onRerunLatest && !archived && (
           <div className={styles.stepRerun}>
             <div className={styles.failingRow}>
               <div className={styles.failingText}>

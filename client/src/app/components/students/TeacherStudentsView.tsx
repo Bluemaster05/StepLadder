@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
 import {
   memberToRosterPerson,
@@ -28,6 +28,7 @@ export interface TeacherStudentsViewProps {
   courseId: number;
   courseTitle: string;
   sequenceSubtitle: string;
+  archived?: boolean;
   students: StudentMemberItem[];
   loading: boolean;
   /** Why what the page is about couldn't be loaded */
@@ -53,6 +54,7 @@ export function TeacherStudentsView({
   courseId,
   courseTitle,
   sequenceSubtitle,
+  archived = false,
   students,
   loading,
   loadError,
@@ -190,9 +192,10 @@ export function TeacherStudentsView({
                   .join(" · ")
           }
           actions={
-            isTeacher ? (
+            archived || (isTeacher && (onExportGrades || onOpenAddStudents)) ? (
               <>
-                {onExportGrades && (
+                {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
+                {isTeacher && onExportGrades && (
                   <Tooltip content={TIPS.exportGrades}>
                     {/* The tooltip can't be on the button: it shows nothing while disabled */}
                     <span>
@@ -207,7 +210,7 @@ export function TeacherStudentsView({
                     </span>
                   </Tooltip>
                 )}
-                {onOpenAddStudents && (
+                {isTeacher && onOpenAddStudents && (
                   <button type="button" className={styles.heroButton} onClick={onOpenAddStudents}>
                     + Add students
                   </button>
@@ -216,6 +219,14 @@ export function TeacherStudentsView({
             ) : undefined
           }
         />
+
+        {archived && (
+          <p className={assignmentStyles.archivedNotice} role="status">
+            {isTeacher
+              ? "This course is archived and read-only. Unarchive the course to change the roster."
+              : "This course is archived and read-only."}
+          </p>
+        )}
 
         <section className={`${panelStyles.stats} ${styles.stats}`} aria-label="Summary">
           <div className={panelStyles.statCard}>
@@ -335,16 +346,16 @@ export function TeacherStudentsView({
                 Add or invite students →
               </button>
             )}
-            <Link href={courseHref} className={styles.railLink}>
+            <AppLink href={courseHref} className={styles.railLink}>
               Back to course →
-            </Link>
-            <Link href={`/courses/${courseId}/grader`} className={styles.railLink}>
+            </AppLink>
+            <AppLink href={`/courses/${courseId}/grader`} className={styles.railLink}>
               Open grader →
-            </Link>
+            </AppLink>
             {isTeacher && (
-              <Link href="/teacher/students" className={styles.railLink}>
+              <AppLink href="/teacher/students" className={styles.railLink}>
                 Students in all courses →
-              </Link>
+              </AppLink>
             )}
           </div>
         </section>

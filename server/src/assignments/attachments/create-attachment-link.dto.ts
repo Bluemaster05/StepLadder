@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUrl } from 'class-validator';
-import { MaxLength } from '../../common/validation/decorators';
+import { IsString, IsUrl } from 'class-validator';
+import {
+  IsOptionalNotNull,
+  MaxLength,
+} from '../../common/validation/validationDecorators';
 
 export const MAX_LINK_URL_LENGTH = 2000;
 
@@ -21,6 +24,6 @@ export class CreateAttachmentLinkDto {
   })
   @IsString()
   @MaxLength(255)
-  @IsOptional()
+  @IsOptionalNotNull()
   title?: string;
 }

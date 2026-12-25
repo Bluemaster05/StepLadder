@@ -2,25 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  getCourseInvites,
-  getCourseMembers,
   getCourses,
   removeMemberFromCourse,
   updateMember,
   type CourseResponseDto,
 } from "@/lib/api/courses.api";
-import type { ApiResponse } from "@/lib/api/types/ApiResponse.type";
+import { getTeacherPeople } from "@/lib/api/teacher-overview.api";
+import { formatUserName } from "@/lib/userName";
 import { AddStudentsToCourseModalContainer } from "./AddStudentsToCourseModalContainer";
 import {
   AllStudentsView,
-  toStudentMemberItem,
   type RosterCourse,
   type RosterEnrollment,
   type RosterPerson,
   type RosterViewerRole,
 } from "@/app/components/students";
 import { loadErrorMessage, required } from "@/lib/api/required";
-import { actionErrors, notifyError } from "@/lib/notifications";
+import { actionErrors } from "@/lib/notifications";
 
 const actionError = actionErrors("roster");
 const refreshError = actionErrors("roster-refresh");
@@ -28,16 +26,6 @@ const refreshError = actionErrors("roster-refresh");
 interface AllStudentsData {
   people: RosterPerson[];
   courses: RosterCourse[];
-}
-
-/** Runs one request; a failure leaves just that part of the page empty. */
-async function attempt<T>(load: () => Promise<ApiResponse<T>>): Promise<T | null> {
-  try {
-    const res = await load();
-    return res.success ? res.data : null;
-  } catch {
-    return null;
-  }
 }
 
 /** Courses the user teaches or TAs, and the route prefix for each. */
@@ -54,59 +42,58 @@ function courseLabel(course: CourseResponseDto): string {
 }
 
 async function loadTeacherStudentsOverviewData(): Promise<AllStudentsData> {
-  const courses = required(await getCourses()).flatMap((course) => {
+  const [coursesRes, overviewRes] = await Promise.all([getCourses(), getTeacherPeople()]);
+  const overview = required(overviewRes);
+  const courses = required(coursesRes).flatMap((course) => {
     const role = staffRole(course);
     return role ? [{ course, role }] : [];
   });
 
-  // Only teachers can see a course's invites
-  const [rosters, inviteLists] = await Promise.all([
-    Promise.all(courses.map(({ course }) => attempt(() => getCourseMembers(course.id)))),
-    Promise.all(
-      courses.map(({ course, role }) =>
-        role === "teacher" ? attempt(() => getCourseInvites(course.id)) : Promise.resolve(null)
-      )
-    ),
-  ]);
+  const courseOrder = new Map(courses.map(({ course }, index) => [course.id, index]));
 
-  const people = new Map<number, RosterPerson>();
-  courses.forEach(({ course, role }, index) => {
-    for (const member of (rosters[index] ?? []).map(toStudentMemberItem)) {
-      const person = people.get(member.userId) ?? {
-        userId: member.userId,
-        name: member.name,
-        email: member.email,
-        accountRoles: member.accountRoles,
-        accountCreatedAt: member.accountCreatedAt,
-        enrollments: [],
-      };
-      person.enrollments.push({
-        membershipId: member.id,
-        joinedAt: member.joinedAt,
-        courseId: course.id,
-        courseTitle: course.title,
-        viewerRole: role,
-        role: member.role,
-      });
-      people.set(member.userId, person);
-    }
+  const people = overview.people.flatMap((person): RosterPerson[] => {
+    const enrollments = person.enrollments
+      .flatMap(({ membershipId, courseId, role, joinedAt }): RosterEnrollment[] => {
+        const entry = courses[courseOrder.get(courseId) ?? -1];
+        if (!entry) return [];
+        return [
+          {
+            membershipId,
+            joinedAt,
+            courseId,
+            courseTitle: entry.course.title,
+            viewerRole: entry.role,
+            role: role === "TEACHING_ASSISTANT" ? "ta" : "student",
+          },
+        ];
+      })
+      .sort((a, b) => (courseOrder.get(a.courseId) ?? 0) - (courseOrder.get(b.courseId) ?? 0));
+    if (enrollments.length === 0) return [];
+    return [
+      {
+        userId: person.userId,
+        name: formatUserName(person, "Student"),
+        email: person.email,
+        accountRoles: person.roles,
+        accountCreatedAt: person.createdAt,
+        enrollments,
+      },
+    ];
   });
 
+  const invitesByCourse = new Map(overview.invites.map(({ courseId, count }) => [courseId, count]));
+  const rosterCourses = courses.map(({ course, role }): RosterCourse => ({
+    id: course.id,
+    title: course.title,
+    label: courseLabel(course),
+    role,
+    studentCount: 0,
+    taCount: 0,
+    pendingCount: invitesByCourse.get(course.id) ?? 0,
+  }));
   return {
-    people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    courses: courses.map(({ course, role }, index) => {
-      const members = rosters[index];
-      const tas = members ? members.filter((m) => m.role === "TEACHING_ASSISTANT").length : null;
-      return {
-        id: course.id,
-        title: course.title,
-        label: courseLabel(course),
-        role,
-        studentCount: members && tas !== null ? members.length - tas : null,
-        taCount: tas,
-        pendingCount: inviteLists[index]?.length ?? null,
-      };
-    }),
+    people: people.sort((a, b) => a.name.localeCompare(b.name)),
+    courses: recount(rosterCourses, people),
   };
 }
 
@@ -211,11 +198,6 @@ export default function TeacherStudentsOverviewPage() {
         refreshError.clear();
         setData(loaded);
         setLoadError(null);
-        // Everyone in such a course is missing from the list, which nothing else would say
-        const missing = loaded.courses.filter((course) => course.studentCount === null);
-        if (missing.length > 0) {
-          notifyError("Could not load rosters for some courses.", { details: missing.map((course) => course.title) });
-        }
       })
       .catch((err: unknown) => {
         if (cancelled) return;

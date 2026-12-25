@@ -1,0 +1,629 @@
+.page {
+  --on-tint: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: 32px;
+  color: var(--text);
+}
+
+[data-theme="dark"] .page {
+  --on-tint: var(--text);
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Numbers across the top ---------- */
+
+/* As many columns as there are tiles, unlike the dashboard's fixed four */
+.stats {
+  flex-shrink: 0;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+}
+
+.tileButton {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ---------- Tabs ---------- */
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  flex-shrink: 0;
+  margin-bottom: -1px;
+  padding: 10px 16px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.page .tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.tabActive {
+  color: var(--text);
+  border-bottom-color: var(--primary);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* ---------- A switch between views ---------- */
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.choiceButton {
+  min-height: 32px;
+  padding: 0 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.choiceButton:hover {
+  color: var(--text);
+}
+
+.choiceActive,
+.choiceActive:hover {
+  background: var(--tint);
+  border-color: var(--tint);
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* ---------- Findings ---------- */
+
+.sectionTitle,
+.cardTitle,
+.subTitle {
+  font-family: var(--font-heading), sans-serif;
+  font-weight: 500;
+}
+
+.sectionTitle {
+  margin-bottom: 12px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.findings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+}
+
+.finding {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.findingLink:hover {
+  border-color: var(--text-muted);
+}
+
+.findingMark {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.findingMarkProblem {
+  background: var(--color-grading-error);
+}
+
+.findingTitle {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.findingDetail {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.quietNote {
+  padding: 8px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ---------- Charts ---------- */
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.chartNote {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.withFacts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 32px;
+  align-items: center;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+}
+
+.facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.facts > div:last-child {
+  border-bottom: none;
+}
+
+.facts dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.subTitle {
+  margin: 14px 0 4px;
+  font-size: 14px;
+}
+
+.errors,
+.mistakes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.errors li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 8px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.mistakes {
+  gap: 14px;
+}
+
+.mistakes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+}
+
+.mistakeText {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.mistakeCount {
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* Everyone who got the feedback, with the ones who still have it on top */
+.mistakeBar {
+  position: relative;
+  height: 8px;
+  margin-top: 5px;
+}
+
+.mistakeBar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--accent) 35%, var(--surface));
+  border-radius: 4px;
+}
+
+.mistakeBar .mistakeOpen {
+  background: var(--accent);
+}
+
+/* ---------- Tables ---------- */
+
+.tableCard {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.tableHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  min-height: 32px;
+  padding: 18px 20px 14px;
+}
+
+.cardTitle {
+  font-size: 15px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 0 20px 16px;
+}
+
+.search {
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-height: 38px;
+  padding: 0 14px;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.tableEmpty {
+  padding: 28px 20px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.tableCard > nav {
+  padding-bottom: 16px;
+}
+
+.table,
+.matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td,
+.matrix th,
+.matrix td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th:first-child,
+.matrix th:first-child {
+  padding-left: 20px;
+}
+
+.table thead th,
+.matrix thead th {
+  background: var(--inset);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.nameLink {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.nameLink:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.rowSub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.table .problem {
+  font-weight: 500;
+  color: var(--color-grading-error);
+}
+
+.estimate {
+  color: var(--text-muted);
+}
+
+.sortButton {
+  display: inline-flex;
+  gap: 4px;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sortButton:hover,
+.sorted {
+  color: var(--text);
+}
+
+.sortButton span {
+  min-width: 10px;
+}
+
+.matrix td,
+.matrix tbody th {
+  padding-block: 5px;
+}
+
+/* Names stay put while the steps scroll */
+.matrix th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.matrix thead th:first-child {
+  background: var(--inset);
+}
+
+.matrix .matrixColumn {
+  text-align: center;
+}
+
+.matrixColumn a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.matrix .cell {
+  padding-inline: 2px;
+}
+
+.cell span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.cellHeat {
+  background: color-mix(in srgb, var(--primary) var(--heat), var(--surface));
+}
+
+.cellOpen {
+  background: var(--inset);
+  color: var(--text-muted);
+}
+
+.cellNone {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.flags {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.flag {
+  padding: 2px 8px;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.flagProblem {
+  background: color-mix(in srgb, var(--color-grading-error) 12%, transparent);
+  border-color: color-mix(in srgb, var(--color-grading-error) 32%, transparent);
+  color: var(--color-grading-error);
+}
+
+.trail {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 22px;
+}
+
+.trail i {
+  width: 6px;
+  background: color-mix(in srgb, var(--accent) 45%, var(--surface));
+  border-radius: 2px 2px 0 0;
+}
+
+.trail i:last-child {
+  background: var(--accent);
+}
+
+.stale {
+  opacity: 0.5;
+}
+
+@media (max-width: 1000px) {
+  .charts,
+  .withFacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .withFacts {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 700px) {
+  .page {
+    gap: 20px;
+    padding: 20px 16px;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .tab {
+    padding-inline: 11px;
+    font-size: 14px;
+  }
+
+  .tableHead,
+  .filters {
+    padding-inline: 14px;
+  }
+
+  /* The switch above the table shows these per step, so the steps get the room */
+  .matrix .wideOnly {
+    display: none;
+  }
+
+  .search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .choiceButton {
+    min-height: 36px;
+  }
+
+  /* Each row is a card: its name across the top, its numbers in a grid below */
+  .stepTable,
+  .stepTable tbody,
+  .stepTable tr {
+    display: block;
+  }
+
+  .stepTable thead {
+    display: none;
+  }
+
+  .stepTable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 12px;
+    padding: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .stepTable tbody th,
+  .stepTable tbody td {
+    padding: 0;
+    border: none;
+    white-space: normal;
+  }
+
+  .stepTable tbody th:first-child {
+    grid-column: 1 / -1;
+    padding-left: 0;
+    font-size: 14px;
+  }
+
+  .stepTable tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  .matrix th:first-child {
+    max-width: 128px;
+    padding-left: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

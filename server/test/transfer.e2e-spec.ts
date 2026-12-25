@@ -163,6 +163,8 @@ describe('Moving courses and labs between servers (e2e)', () => {
       course_id: courseId,
       due_date: '2027-01-15T12:00:00.000Z',
       visableToStudents: true,
+      isClosed: true,
+      allowLateSubmissions: true,
       step_progression_mode: 'SEQUENTIAL',
       instructions: '<p>Read <b>this</b> first</p>',
       instructions_format: 'HTML',
@@ -370,6 +372,8 @@ describe('Moving courses and labs between servers (e2e)', () => {
       { populate: ['graderConfig', 'assignment.course'] },
     );
     expect(step.assignment.course.teacher.id).toBe(user.id);
+    expect(step.assignment.isClosed).toBe(true);
+    expect(step.assignment.allowLateSubmissions).toBe(true);
     expect(step.graderConfig?.owner?.id).toBe(user.id);
     expect(step.gradePolicy).toBe('LATEST');
     expect(step.gradingFileName).toMatch(

@@ -5,6 +5,7 @@ import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type { StepResponseDto } from '@/lib/api/steps.api';
 import { assignmentCourseLabels } from '@/app/components/assignment/types';
 import type { StudentCards } from '@/app/components/student-card';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { GraderWorkspace } from './GraderWorkspace';
 import type { GraderQueue } from './types';
 
@@ -16,6 +17,7 @@ export interface AssignmentGraderViewProps {
   gradingRunsHref?: string;
   courseGraderHref?: string;
   studentCards?: StudentCards;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 function plural(count: number, noun: string): string {
@@ -29,5 +31,13 @@ export function AssignmentGraderView({ course, assignment, steps, ...shared }: A
     .filter(Boolean)
     .join(' · ');
 
-  return <GraderWorkspace {...shared} courseLabel={label} courseTitle={title || course?.title || ''} meta={meta} />;
+  return (
+    <GraderWorkspace
+      {...shared}
+      courseLabel={label}
+      courseTitle={title || course?.title || ''}
+      meta={meta}
+      archived={Boolean(course?.archivedAt ?? assignment?.course?.archivedAt)}
+    />
+  );
 }

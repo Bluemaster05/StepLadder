@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsString, MinLength } from 'class-validator';
-import { MaxLength } from '../../common/validation/decorators';
+import { MaxLength } from '../../common/validation/validationDecorators';
 
 /** The token from a link in an email */
 export class EmailTokenDto {

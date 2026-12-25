@@ -10,6 +10,7 @@ import { StaffStepBody } from './StaffStepBody';
 import {
   assignmentCourseLabels,
   calculateTotalPoints,
+  isAssignmentClosed,
   isStepLocked,
   staffAssignmentMeta,
   staffStepMeta,
@@ -43,6 +44,7 @@ export function TaAssignmentView({
   today,
   attachments,
   stepAttachments,
+  onBrowseFiles,
   overview,
   graderHref,
   needsGradingCount = 0,
@@ -51,6 +53,7 @@ export function TaAssignmentView({
 }: TaAssignmentViewProps) {
   const { total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
+  const archived = Boolean(assignment?.course?.archivedAt);
 
   return (
     <div className={styles.page}>
@@ -60,7 +63,21 @@ export function TaAssignmentView({
           courseTitle={title}
           title={assignment?.title ?? 'Assignment'}
           meta={staffAssignmentMeta(steps.length, total, overview.studentCount)}
+          actions={
+            (archived || isAssignmentClosed(assignment)) && (
+              <>
+                {archived && <span className={styles.heroBadge}>Archived</span>}
+                {isAssignmentClosed(assignment) && <span className={styles.heroBadge}>Closed</span>}
+              </>
+            )
+          }
         />
+
+        {archived && (
+          <p className={styles.archivedNotice} role="status">
+            This course is archived and read-only.
+          </p>
+        )}
 
         <AssignmentInstructions
           format={assignment?.instructionsFormat}
@@ -96,7 +113,13 @@ export function TaAssignmentView({
                   step.isDraft ? <StepStatusPill status={{ label: 'Draft', variant: 'plain' }} /> : undefined
                 }
               >
-                <StaffStepBody step={step} submission={submission} attachments={stepAttachments(step.id)} />
+                <StaffStepBody
+                  step={step}
+                  submission={submission}
+                  attachments={stepAttachments(step.id)}
+                  readOnly={archived}
+                  onBrowseFiles={onBrowseFiles}
+                />
               </StepCard>
             ))
           )}
