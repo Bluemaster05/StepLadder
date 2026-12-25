@@ -146,6 +146,8 @@ describe('Input validation (e2e)', () => {
     it.each([
       ['title', 'Title'],
       ['visableToStudents', 'Publish to students'],
+      ['isClosed', 'Is closed'],
+      ['allowLateSubmissions', 'Allow late submissions'],
       ['step_progression_mode', 'Step progression mode'],
     ])('assignment %s', async (field, label) => {
       await rejects(

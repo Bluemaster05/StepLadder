@@ -62,7 +62,7 @@ export class CreateAssignmentDto {
     example: false,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   isClosed?: boolean;
 
   @ApiPropertyOptional({
@@ -70,7 +70,7 @@ export class CreateAssignmentDto {
     example: false,
   })
   @IsBoolean()
-  @IsOptional()
+  @IsOptionalNotNull()
   allowLateSubmissions?: boolean;
 
   @ApiPropertyOptional({
