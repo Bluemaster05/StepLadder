@@ -77,6 +77,43 @@
   margin-left: 20px;
 }
 
+/* Course Picker (All Students modal) */
+.coursePickerField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.coursePickerLabel {
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.coursePickerInput {
+  width: 100%;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hover-border);
+  border-radius: 8px;
+  padding: 10px 30px 10px 14px;
+  font-family: var(--font-body), Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--color-text);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.coursePickerInput:focus {
+  border-color: var(--color-accent);
+}
+
+.coursePickerInput::placeholder {
+  color: var(--color-subtext);
+  opacity: 0.75;
+}
+
 /* Search Bar */
 .searchContainer {
   position: relative;
@@ -109,6 +146,11 @@
 
 .searchInput:focus {
   border-color: var(--color-hover-border);
+}
+
+.searchInput:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .searchInput::placeholder {
