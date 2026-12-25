@@ -5,6 +5,7 @@ import { createHash } from 'crypto';
 import { extract, type Header } from 'tar-stream';
 import { createTwoFilesPatch } from 'diff';
 import { getLabRunDir } from '../common/functions/storagePaths';
+import { looksBinary, MAX_VIEWED_BYTES } from '../common/functions/viewedFile';
 
 /**
  * Workspace checkpoints: a gzipped tar of /workspace taken during a playground run, so a
@@ -26,8 +27,6 @@ export const MAX_CHECKPOINT_BYTES = 50 * 1024 * 1024;
 export const MAX_CHECKPOINT_ENTRIES = 20_000;
 /** Files bigger than this aren't hashed or diffed. */
 const MAX_HASHED_BYTES = 8 * 1024 * 1024;
-/** Most of one file shown in the viewer. */
-export const MAX_VIEWED_BYTES = 1024 * 1024;
 
 /** What a lab run records about each checkpoint it took. */
 export interface CheckpointRecord {
@@ -182,10 +181,6 @@ export interface CheckpointFile {
   /** Looks like binary data (has a NUL byte), so no text is returned. */
   binary: boolean;
   content: string | null;
-}
-
-function looksBinary(content: Buffer): boolean {
-  return content.subarray(0, 8192).includes(0);
 }
 
 /** One file's contents from a checkpoint, or null when it has no such file. */

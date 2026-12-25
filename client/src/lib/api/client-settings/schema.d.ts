@@ -709,6 +709,41 @@ export interface paths {
         patch: operations["StepsController_update"];
         trace?: never;
     };
+    "/api/steps/{id}/grader/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the files in a step's grader zip */
+        get: operations["StepsController_graderFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{id}/grader/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One file from a step's grader zip (first 1 MB) */
+        get: operations["StepsController_graderFile"];
+        /** Replace the contents of one file in a step's grader zip */
+        put: operations["StepsController_updateGraderFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/steps/progress/{assignmentId}": {
         parameters: {
             query?: never;
@@ -1048,6 +1083,40 @@ export interface paths {
         };
         /** Open or download the file handed in with a submission. Images and PDFs open in place unless download=true. */
         get: operations["SubmissionsController_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions/{id}/zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the files inside a submitted zip */
+        get: operations["SubmissionsController_zipTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions/{id}/zip/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One file from a submitted zip (first 1 MB) */
+        get: operations["SubmissionsController_zipFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4204,6 +4273,42 @@ export interface components {
              */
             file?: string;
         };
+        ZipEntryDto: {
+            /** @description Relative to the root of the zip */
+            path: string;
+            /** @enum {string} */
+            type: "file" | "dir";
+            /** @description Unpacked size in bytes */
+            size: number;
+        };
+        GraderFilesDto: {
+            entries: components["schemas"]["ZipEntryDto"][];
+            /** @description The zip has more entries than listed */
+            incomplete: boolean;
+            /** @description Which upload of the grader this is. Send it back when changing a file. */
+            version: string;
+        };
+        ZipFileDto: {
+            path: string;
+            size: number;
+            /** @description Only the first 1 MB is returned */
+            truncated: boolean;
+            binary: boolean;
+            /** @description The content is the whole file and is plain UTF-8 text */
+            editable: boolean;
+            content: string | null;
+        };
+        UpdateGraderFileDto: {
+            /** @description A file in the zip, as listed */
+            path: string;
+            /** @description The version the change was made to. Refused if the grader has changed since. */
+            version: string;
+            /**
+             * Format: binary
+             * @description The file's new contents, at most 1 MB
+             */
+            file: string;
+        };
         StepAttemptDto: {
             /** @description Submission ID */
             id: number;
@@ -4902,6 +5007,11 @@ export interface components {
              * @example 25000
              */
             gradingDurationMs: number | null;
+        };
+        ZipTreeDto: {
+            entries: components["schemas"]["ZipEntryDto"][];
+            /** @description The zip has more entries than listed */
+            incomplete: boolean;
         };
         UpdateSubmissionDto: {
             /**
@@ -9323,6 +9433,179 @@ export interface operations {
             };
         };
     };
+    StepsController_graderFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderFilesDto"];
+                };
+            };
+            /** @description Forbidden. Only the course's teacher and TAs. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The zip is damaged. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StepsController_graderFile: {
+        parameters: {
+            query: {
+                /** @description A file in the zip, as listed */
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZipFileDto"];
+                };
+            };
+            /** @description Forbidden. Only the course's teacher and TAs. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The file is damaged or password protected. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StepsController_updateGraderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UpdateGraderFileDto"];
+            };
+        };
+        responses: {
+            /** @description The step, with its new grader file name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepResponseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Conflict. The grader changed since it was read, or is grading submissions. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description This zip cannot be changed in place. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     StepsController_getProgress: {
         parameters: {
             query?: never;
@@ -10130,6 +10413,103 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SubmissionsController_zipTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZipTreeDto"];
+                };
+            };
+            /** @description The submission is not a zip. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The zip is damaged. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SubmissionsController_zipFile: {
+        parameters: {
+            query: {
+                /** @description A file in the zip, as listed */
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZipFileDto"];
+                };
+            };
+            /** @description The submission is not a zip, or no path was given. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The file is damaged or password protected. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };

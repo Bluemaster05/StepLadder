@@ -45,6 +45,11 @@ import {
   SubmissionResponseDto,
   withGraderSummary,
 } from './dto/submission-response.dto';
+import {
+  ZipFileDto,
+  ZipFileQueryDto,
+  ZipTreeDto,
+} from '../common/zip/dto/zip.dto';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 
 @Controller('submissions')
@@ -173,6 +178,49 @@ export class SubmissionsController {
       type: file.mimeType,
       disposition: `${inline ? 'inline' : 'attachment'}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
     });
+  }
+
+  @Get(':id/zip')
+  @ApiOperation({ summary: 'List the files inside a submitted zip' })
+  @ApiResponse({ status: 200, type: ZipTreeDto })
+  @ApiResponse({
+    status: 400,
+    description: 'The submission is not a zip.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  @ApiResponse({
+    status: 422,
+    description: 'The zip is damaged.',
+    type: ErrorResponseDto,
+  })
+  zipTree(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ZipTreeDto> {
+    return this.submissionsService.zipTree(id, user);
+  }
+
+  @Get(':id/zip/file')
+  @ApiOperation({ summary: 'One file from a submitted zip (first 1 MB)' })
+  @ApiResponse({ status: 200, type: ZipFileDto })
+  @ApiResponse({
+    status: 400,
+    description: 'The submission is not a zip, or no path was given.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  @ApiResponse({
+    status: 422,
+    description: 'The file is damaged or password protected.',
+    type: ErrorResponseDto,
+  })
+  zipFile(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: ZipFileQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ZipFileDto> {
+    return this.submissionsService.zipFile(id, query.path, user);
   }
 
   @Get(':id/status')

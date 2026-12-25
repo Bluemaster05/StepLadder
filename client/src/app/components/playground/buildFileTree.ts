@@ -1,16 +1,31 @@
-import type { CheckpointEntryDto } from './types';
+/** A file or folder listed from a workspace snapshot or a zip. */
+export interface FileTreeEntry {
+  path: string;
+  type: 'file' | 'dir' | 'link' | 'other';
+  size: number;
+  linkTarget?: string | null;
+}
 
 export interface TreeNode {
   /** The last part of the path */
   name: string;
   path: string;
   /** Missing for a folder that is only known from the files in it */
-  entry: CheckpointEntryDto | null;
+  entry: FileTreeEntry | null;
   children: TreeNode[];
 }
 
-/** Nests a checkpoint's flat list of paths into folders, keeping its order. */
-export function buildFileTree(entries: CheckpointEntryDto[]): TreeNode[] {
+export function isFolder(node: TreeNode): boolean {
+  return node.children.length > 0 || node.entry === null || node.entry.type === 'dir';
+}
+
+/** Folders before files; otherwise the order stays. */
+function foldersFirst(nodes: TreeNode[]): TreeNode[] {
+  return [...nodes.filter(isFolder), ...nodes.filter((node) => !isFolder(node))];
+}
+
+/** Nests a flat list of paths into folders, each listing its folders first. */
+export function buildFileTree(entries: FileTreeEntry[]): TreeNode[] {
   const roots: TreeNode[] = [];
   const byPath = new Map<string, TreeNode>();
 
@@ -26,5 +41,6 @@ export function buildFileTree(entries: CheckpointEntryDto[]): TreeNode[] {
   };
 
   for (const entry of entries) nodeFor(entry.path.replace(/\/+$/, '')).entry = entry;
-  return roots;
+  for (const node of byPath.values()) node.children = foldersFirst(node.children);
+  return foldersFirst(roots);
 }

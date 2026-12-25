@@ -11,6 +11,7 @@ import { completeStep } from '@/lib/api/steps.api';
 import { isReadOnlyStep, type StepDisplayItem } from '@/app/components/assignment/types';
 import { actionErrors } from '@/lib/notifications';
 import { loadErrorMessage } from '@/lib/api/required';
+import { useSubmissionFilesModal } from '@/app/(app)/ZipBrowserModalContainer';
 
 const actionError = actionErrors('complete-step');
 
@@ -33,6 +34,7 @@ function StudentAssignmentPageContent() {
   } = useAssignmentSteps(assignmentId);
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
   const [completingStepId, setCompletingStepId] = useState<number | null>(null);
+  const { onBrowseFiles, filesModal } = useSubmissionFilesModal();
   const today = useToday();
   const attachments = useAssignmentAttachments(assignmentId);
 
@@ -83,23 +85,27 @@ function StudentAssignmentPageContent() {
   };
 
   return (
-    <StudentAssignmentView
-      assignment={assignment}
-      steps={steps}
-      gradeOverride={gradeOverride}
-      dueDateOverride={dueDateOverride}
-      loading={loading}
-      loadError={loadError}
-      onRetry={() => void reload()}
-      expandedStepIds={expandedStepIds}
-      onToggleStep={(step) => toggleStep(step)}
-      submission={submission}
-      today={today}
-      attachments={attachments.state}
-      stepAttachments={attachments.forPlace}
-      onCompleteStep={handleCompleteStep}
-      completingStepId={completingStepId}
-    />
+    <>
+      <StudentAssignmentView
+        assignment={assignment}
+        steps={steps}
+        gradeOverride={gradeOverride}
+        dueDateOverride={dueDateOverride}
+        loading={loading}
+        loadError={loadError}
+        onRetry={() => void reload()}
+        expandedStepIds={expandedStepIds}
+        onToggleStep={(step) => toggleStep(step)}
+        submission={submission}
+        today={today}
+        attachments={attachments.state}
+        stepAttachments={attachments.forPlace}
+        onCompleteStep={handleCompleteStep}
+        completingStepId={completingStepId}
+        onBrowseFiles={onBrowseFiles}
+      />
+      {filesModal}
+    </>
   );
 }
 

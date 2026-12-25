@@ -1,4 +1,5 @@
 import type { BundledLanguage, Highlighter } from 'shiki';
+import { COLOR_FIXES, THEMES } from '@/app/components/code/shikiTheme';
 
 /**
  * Syntax colors for code in the editor and viewer. Shiki and each language load on first use;
@@ -11,11 +12,6 @@ export interface CodeToken {
   /** A light-dark() pair, which follows the page's color-scheme */
   color?: string;
 }
-
-const THEMES = { light: 'github-light', dark: 'github-dark' } as const;
-
-/** The dark theme's comments are too faint to read on --code-bg */
-const COLOR_FIXES = { [THEMES.dark]: { '#6a737d': '#8b949e' } };
 
 /** Code is colored again on every keystroke, so very long code stays plain. */
 const MAX_COLORED_LENGTH = 50_000;

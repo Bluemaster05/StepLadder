@@ -67,6 +67,12 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
 import { queuePositions } from '../common/functions/queuePositions';
+import {
+  readZipFile,
+  readZipTree,
+  type ZipFileContent,
+  type ZipTree,
+} from '../common/zip/zipArchive';
 import { NotificationsService } from '../notifications/notifications.service';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
@@ -77,6 +83,12 @@ const UPLOAD_GONE =
   'This submission cannot be re-run because its uploaded file was deleted';
 const GRADING_UNAVAILABLE =
   'Grading is currently unavailable. Please try again later.';
+
+interface StoredUpload {
+  filePath: string;
+  fileName: string;
+  mimeType: string;
+}
 
 @Injectable()
 export class SubmissionsService {
@@ -686,11 +698,11 @@ export class SubmissionsService {
    * The file a student handed in on a code upload or file step, for the student who sent
    * it and the course's staff.
    */
-  async submissionFile(
-    id: number,
-    user: JwtPayload,
-  ): Promise<{ filePath: string; fileName: string; mimeType: string }> {
-    const submission = await this.findOne(id, user);
+  async submissionFile(id: number, user: JwtPayload): Promise<StoredUpload> {
+    return this.storedUpload(await this.findOne(id, user));
+  }
+
+  private async storedUpload(submission: Submission): Promise<StoredUpload> {
     await this.em.populate(submission, ['solution.step.submissionType']);
     const type = submission.solution.step.submissionType.type;
     if (!isFileSubmissionType(type) || !submission.content) {
@@ -714,6 +726,45 @@ export class SubmissionsService {
           ? submissionFileMimeType(submission.content)
           : 'application/zip',
     };
+  }
+
+  /**
+   * The zip handed in with a submission, for looking inside it: for whoever may download it,
+   * which on the grading runs pages includes platform admins.
+   */
+  private async submissionZip(id: number, user: JwtPayload): Promise<string> {
+    const submission = await this.statusVisibleSubmissionsQuery(user)
+      .andWhere({ 's.id': id })
+      .getSingleResult();
+    if (!submission) {
+      throw new NotFoundException(`Submission with id ${id} not found`);
+    }
+    const { filePath, mimeType } = await this.storedUpload(submission);
+    if (mimeType !== 'application/zip') {
+      throw new BadRequestException('This submission is not a zip file.');
+    }
+    return filePath;
+  }
+
+  /** The files inside a submitted zip. */
+  async zipTree(id: number, user: JwtPayload): Promise<ZipTree> {
+    return readZipTree(await this.submissionZip(id, user));
+  }
+
+  /** One file from inside a submitted zip. */
+  async zipFile(
+    id: number,
+    filePath: string,
+    user: JwtPayload,
+  ): Promise<ZipFileContent> {
+    const file = await readZipFile(
+      await this.submissionZip(id, user),
+      filePath,
+    );
+    if (!file) {
+      throw new NotFoundException('File not found in the zip archive.');
+    }
+    return file;
   }
 
   async update(
