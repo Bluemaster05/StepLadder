@@ -1,5 +1,6 @@
 'use client';
 
+import { CodeView } from '@/app/components/code';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { formatBytes } from '@/app/components/grading-runs/types';
@@ -166,7 +167,9 @@ export function CheckpointBrowser(props: CheckpointBrowserProps) {
                 <p className={configStyles.hint}>Binary file; download the checkpoint to open it.</p>
               ) : (
                 <>
-                  <pre className={`${runStyles.logPre} ${styles.viewerPre}`}>{props.file.content}</pre>
+                  <div className={styles.viewerCode}>
+                    <CodeView code={props.file.content ?? ''} path={props.file.path} />
+                  </div>
                   {props.file.truncated && (
                     <p className={configStyles.hint}>Only the first 1 MB is shown.</p>
                   )}

@@ -259,6 +259,16 @@
   transition: border-color 0.15s ease;
 }
 
+.fileRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button.fileDownloadBox {
+  cursor: pointer;
+}
+
 .fileDownloadBox:hover {
   border-color: var(--color-accent);
 }

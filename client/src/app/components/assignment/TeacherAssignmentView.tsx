@@ -74,6 +74,7 @@ export function TeacherAssignmentView({
   today,
   attachments,
   stepAttachments,
+  onBrowseFiles,
   attachmentAccept,
   onUploadAttachments,
   onAddAttachmentLink,
@@ -215,6 +216,7 @@ export function TeacherAssignmentView({
                     submission={submission}
                     attachments={stepAttachments(step.id)}
                     readOnly={archived}
+                    onBrowseFiles={onBrowseFiles}
                   />
                 </StepCard>
               );

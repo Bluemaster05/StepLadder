@@ -1,6 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsDate } from 'class-validator';
+import { Transform } from 'class-transformer';
+import {
+  IsValidDate,
+  toStrictDate,
+} from '../../common/validation/validationDecorators';
 import { CourseMembershipRole } from '../../courses/enums/course-membership-role.enum';
 import {
   GradingRunGroupDto,
@@ -15,8 +18,8 @@ export class TeacherDashboardQueryDto {
     type: String,
     format: 'date-time',
   })
-  @Type(() => Date)
-  @IsDate()
+  @Transform(toStrictDate)
+  @IsValidDate()
   today!: Date;
 }
 

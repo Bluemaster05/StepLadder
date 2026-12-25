@@ -131,6 +131,7 @@ export function useSubmissionDetail(submissionId: number, role: GradingRunsRole)
     submissionFileUrl: submission?.submissionFileAvailable
       ? submissionUploadFileUrl(submission.id)
       : null,
+    hasZip: submission?.submissionType === 'FileUpload' && submission.submissionFileAvailable,
     gradingPageHref: submission && canOpenCourse
       ? `/${role}/courses/${submission.courseId}/assignments/${submission.assignmentId}/grading/${submission.stepId}`
       : null,

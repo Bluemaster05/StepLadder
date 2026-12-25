@@ -4,6 +4,7 @@ import { StepStatusPill } from '@/app/components/assignment/StepCard';
 import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assignment/types';
 import { OverriddenTag, type SaveGradeOverride } from '@/app/components/grade-override';
 import { ExtraAttemptsTag, type SaveAttemptOverride } from '@/app/components/student-override';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { StepSubmissionsOverview } from './StepSubmissionsOverview';
 import type {
   GradeOverviewRolePrefix,
@@ -31,6 +32,7 @@ export interface OverviewStepRowProps {
   rolePrefix: GradeOverviewRolePrefix;
   courseId: number;
   assignmentId: number;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 export function OverviewStepRow({
@@ -43,6 +45,7 @@ export function OverviewStepRow({
   rolePrefix,
   courseId,
   assignmentId,
+  onBrowseFiles,
 }: OverviewStepRowProps) {
   return (
     <div className={`${assignmentStyles.stepCard} ${isExpanded ? assignmentStyles.stepCardExpanded : ''}`}>
@@ -90,6 +93,7 @@ export function OverviewStepRow({
           showNotGraded
           onOverrideGrade={onOverrideGrade}
           onOverrideAttempts={onOverrideAttempts}
+          onBrowseFiles={onBrowseFiles}
         />
       )}
     </div>

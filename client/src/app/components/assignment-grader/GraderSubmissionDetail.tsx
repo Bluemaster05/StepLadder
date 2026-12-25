@@ -17,6 +17,7 @@ import {
 import { keptAttempt } from '@/lib/gradePolicy';
 import { StudentHoverCard, type StudentCards } from '@/app/components/student-card';
 import { TIPS, TipText } from '@/app/components/tooltip';
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { GradingPanel } from './GradingPanel';
 import {
   formatShortDate,
@@ -71,6 +72,7 @@ export interface GraderSubmissionDetailProps {
   onNext: () => void;
   onBackToQueue: () => void;
   onOpenStep: (item: GraderQueueItemDto) => void;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 /** The open row: who it is, their steps and attempts, and the grading panel. */
@@ -100,6 +102,7 @@ export function GraderSubmissionDetail({
   onNext,
   onBackToQueue,
   onOpenStep,
+  onBrowseFiles,
 }: GraderSubmissionDetailProps) {
   return (
     <div className={styles.detail}>
@@ -182,6 +185,7 @@ export function GraderSubmissionDetail({
           onOverrideGrade={onOverrideGrade}
           onOverrideAttempts={onOverrideAttempts}
           onOpenStep={onOpenStep}
+          onBrowseFiles={onBrowseFiles}
         />
       ) : (
         <p className={styles.detailEmpty} role={error ? 'alert' : undefined}>
@@ -214,6 +218,7 @@ function AttemptsAndGrade({
   onOverrideGrade,
   onOverrideAttempts,
   onOpenStep,
+  onBrowseFiles,
 }: AttemptsAndGradeProps) {
   const [viewedAttemptId, setViewedAttemptId] = useState<number | null>(null);
   const [showOlder, setShowOlder] = useState(false);
@@ -346,7 +351,11 @@ function AttemptsAndGrade({
 
           <section className={styles.attemptSection}>
             <p className={styles.eyebrow}>Submitted content</p>
-            <SubmissionContentDisplay content={viewed.content} submissionId={viewed.id} />
+            <SubmissionContentDisplay
+              content={viewed.content}
+              submissionId={viewed.id}
+              onBrowseFiles={onBrowseFiles}
+            />
           </section>
 
           {showAttemptFeedback && (

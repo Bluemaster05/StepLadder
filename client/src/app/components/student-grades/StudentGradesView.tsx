@@ -38,6 +38,7 @@ export function StudentGradesView({
   onOverrideAssignmentGrade,
   onOverrideStepAttempts,
   onOverrideAssignmentDueDate,
+  onBrowseFiles,
 }: StudentGradesViewProps) {
   const studentItem: StudentOverviewItem = useMemo(
     () => ({
@@ -130,6 +131,7 @@ export function StudentGradesView({
                 }
                 rolePrefix={rolePrefix}
                 courseId={courseId}
+                onBrowseFiles={onBrowseFiles}
               />
             ))
           )}

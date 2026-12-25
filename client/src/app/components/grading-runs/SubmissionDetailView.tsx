@@ -36,6 +36,8 @@ export interface SubmissionDetailViewProps {
   onRerun: () => void;
   isRerunning: boolean;
   submissionFileUrl: string | null;
+  /** Opens the files inside the submitted zip. Left out when there are none to open. */
+  onBrowseFiles?: () => void;
 }
 
 /** One submission: its result, what was submitted, every grading run, and the student's other attempts. */
@@ -52,6 +54,7 @@ export function SubmissionDetailView({
   onRerun,
   isRerunning,
   submissionFileUrl,
+  onBrowseFiles,
 }: SubmissionDetailViewProps) {
   const ticking =
     submission !== null &&
@@ -273,11 +276,20 @@ export function SubmissionDetailView({
             {submission.submissionText !== null ? (
               <pre className={styles.logPre}>{submission.submissionText || '(empty)'}</pre>
             ) : isFileSubmissionType(submission.submissionType) ? (
-              <RunDownloads
-                submissionUrl={submissionFileUrl}
-                graderUrl={null}
-                graderUnavailableReason={null}
-              />
+              <>
+                {onBrowseFiles && (
+                  <div className={styles.downloadButtons}>
+                    <button type="button" className={styles.button} onClick={onBrowseFiles}>
+                      Browse files
+                    </button>
+                  </div>
+                )}
+                <RunDownloads
+                  submissionUrl={submissionFileUrl}
+                  graderUrl={null}
+                  graderUnavailableReason={null}
+                />
+              </>
             ) : (
               <p className={`${styles.notice} ${styles.noMargin}`}>
                 This step does not require file or text submission.

@@ -44,6 +44,7 @@ export function TaAssignmentView({
   today,
   attachments,
   stepAttachments,
+  onBrowseFiles,
   overview,
   graderHref,
   needsGradingCount = 0,
@@ -117,6 +118,7 @@ export function TaAssignmentView({
                   submission={submission}
                   attachments={stepAttachments(step.id)}
                   readOnly={archived}
+                  onBrowseFiles={onBrowseFiles}
                 />
               </StepCard>
             ))

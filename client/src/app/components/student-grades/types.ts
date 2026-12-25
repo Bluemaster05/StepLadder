@@ -1,3 +1,4 @@
+import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import type { GradeOverride } from '@/app/components/grade-override';
 import type { DueDateOverride } from '@/app/components/student-override';
 import type {
@@ -56,6 +57,7 @@ export interface StudentGradesViewProps {
   onOverrideAssignmentGrade?: (assignmentId: number, grade: number | null) => Promise<string | null>;
   onOverrideStepAttempts?: (assignmentId: number, stepId: number, extraAttempts: number | null) => Promise<string | null>;
   onOverrideAssignmentDueDate?: (assignmentId: number, dueDate: string | null) => Promise<string | null>;
+  onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 export type AssignmentGradeStatus = 'Completed' | 'In progress' | 'Not started';
