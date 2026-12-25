@@ -4,8 +4,10 @@ import { LoadError } from '@/app/components/load-error';
 import pageWidth from "@/app/components/page-width/page-width.module.css";
 import configStyles from "@/app/components/grader-configs/grader-configs.module.css";
 import { ACCENT_COLORS, type AccentColor } from "@/lib/accentColors";
+import { ChangePasswordForm } from "./ChangePasswordForm";
 import type {
   ChangeEmailFormState,
+  ChangePasswordFormState,
   NotificationSettingsState,
   ResendVerificationState,
   SettingsAccount,
@@ -20,6 +22,7 @@ export interface SettingsViewProps {
   account: SettingsAccount | null;
   resend: ResendVerificationState;
   changeEmail: ChangeEmailFormState;
+  changePassword: ChangePasswordFormState;
   notifications: NotificationSettingsState;
   accent: AccentColor;
   onAccentChange: (color: AccentColor) => void;
@@ -34,6 +37,7 @@ export function SettingsView({
   account,
   resend,
   changeEmail,
+  changePassword,
   notifications,
   accent,
   onAccentChange,
@@ -104,7 +108,7 @@ export function SettingsView({
                 </p>
               ) : (
                 <form
-                  className={styles.emailForm}
+                  className={styles.accountForm}
                   onSubmit={(e) => {
                     e.preventDefault();
                     changeEmail.onSubmit();
@@ -148,6 +152,8 @@ export function SettingsView({
                   {changeEmail.error}
                 </p>
               )}
+
+              <ChangePasswordForm form={changePassword} />
             </section>
 
             <section className={`${configStyles.panel} ${configStyles.section}`} aria-labelledby="appearance-title">

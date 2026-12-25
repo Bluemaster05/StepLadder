@@ -1,17 +1,30 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { describeInviteStatus, type AddStudentsState } from "./types";
+import { SearchableSelect } from "@/app/components/searchable-select";
+import {
+  describeInviteStatus,
+  type AddStudentsCoursePicker,
+  type AddStudentsState,
+} from "./types";
 import styles from "./AddStudentsModal.module.css";
 
 export interface AddStudentsModalProps {
   isOpen: boolean;
   onClose: () => void;
   state: AddStudentsState;
+  /** Required course selector when opened outside a single course roster. */
+  coursePicker?: AddStudentsCoursePicker;
 }
 
-export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalProps) {
+export function AddStudentsModal({
+  isOpen,
+  onClose,
+  state,
+  coursePicker,
+}: AddStudentsModalProps) {
   const {
+    hasCourse,
     searchQuery,
     setSearchQuery,
     canSearch,
@@ -28,11 +41,13 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
     onInvite,
   } = state;
 
-  // Handle ESC key to close modal
+  const isBusy = addingUserId !== null || isInviting;
+
+  // Handle ESC key to close modal (unless a nested dropdown already handled it)
   useEffect(() => {
     if (!isOpen) return;
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented) {
         onClose();
       }
     }
@@ -85,6 +100,38 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
 
+        {/* Course Picker (All Students page) */}
+        {coursePicker && (
+          <div className={styles.coursePickerField}>
+            <label htmlFor="add-students-course" className={styles.coursePickerLabel}>
+              Course
+            </label>
+            <SearchableSelect
+              id="add-students-course"
+              inputClassName={styles.coursePickerInput}
+              ariaLabel="Course"
+              placeholder="Select a course"
+              value={
+                coursePicker.selectedCourseId !== null
+                  ? String(coursePicker.selectedCourseId)
+                  : ""
+              }
+              options={coursePicker.courses.map((course) => ({
+                value: String(course.id),
+                label: course.label,
+              }))}
+              emptyText="No courses match"
+              disabled={isBusy}
+              onChange={(next) => {
+                const parsed = Number(next);
+                if (next !== "" && Number.isFinite(parsed)) {
+                  coursePicker.onSelectCourse(parsed);
+                }
+              }}
+            />
+          </div>
+        )}
+
         {/* Error message */}
         {errorMessage && (
           <div className={styles.errorMessage} role="alert">
@@ -116,12 +163,17 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
             maxLength={100}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            autoFocus
+            disabled={!hasCourse}
+            autoFocus={!coursePicker}
           />
         </div>
 
         {/* Students List */}
-        {!canSearch ? (
+        {!hasCourse ? (
+          <div className={styles.emptyState}>
+            Select a course to search for students or send invites.
+          </div>
+        ) : !canSearch ? (
           <div className={styles.emptyState}>
             Type at least 2 letters of a name or email to find students.
           </div>
@@ -177,8 +229,9 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
             Not signed up yet? Invite by email
           </label>
           <p className={styles.inviteHint}>
-            They join this course when they create an account. Separate emails
-            with commas or new lines.
+            {coursePicker
+              ? "They join the selected course when they create an account. Separate emails with commas or new lines."
+              : "They join this course when they create an account. Separate emails with commas or new lines."}
           </p>
           <div className={styles.inviteRow}>
             <textarea
@@ -192,7 +245,7 @@ export function AddStudentsModal({ isOpen, onClose, state }: AddStudentsModalPro
             <button
               type="submit"
               className={styles.addButton}
-              disabled={isInviting || !inviteText.trim()}
+              disabled={!hasCourse || isInviting || !inviteText.trim()}
             >
               {isInviting ? "Inviting..." : "Invite"}
             </button>

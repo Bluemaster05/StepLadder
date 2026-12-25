@@ -37,6 +37,7 @@ import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { AccountService } from './account.service';
 import {
   ChangeEmailDto,
+  ChangePasswordDto,
   EmailTokenDto,
   ForgotPasswordDto,
   MessageResponseDto,
@@ -358,6 +359,42 @@ export class AuthController {
   ): Promise<MessageResponseDto> {
     await this.accountService.resetPassword(dto.token, dto.password);
     return { message: 'Your password is set. Sign in with it.' };
+  }
+
+  @Post('change-password')
+  @HttpCode(200)
+  @ApiCookieAuth('access_token')
+  @ApiOperation({
+    summary:
+      "Change the current user's password. Signs out every session but this one.",
+  })
+  @ApiResponse({ status: 200, type: MessageResponseDto })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Bad Request. The current password is wrong, or the new one is not 6 to 128 characters.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized',
+    type: ErrorResponseDto,
+  })
+  async changePassword(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
+  ): Promise<MessageResponseDto> {
+    await this.accountService.changePassword(
+      user,
+      dto.currentPassword,
+      dto.password,
+      readCookie(req, 'refresh_token'),
+    );
+    return {
+      message:
+        'Your password has been changed. All other sessions have been signed out.',
+    };
   }
 
   @Post('email-change')
