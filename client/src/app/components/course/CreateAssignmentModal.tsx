@@ -22,6 +22,8 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
     setVisableToStudents,
     isSequential,
     setIsSequential,
+    allowTaSimilarityResolution,
+    setAllowTaSimilarityResolution,
     isLoadingDetails,
     loadError,
     onRetryLoad,
@@ -306,6 +308,22 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
                   <span className={styles.checkboxTitle}>Sequential steps</span>
                   <span className={styles.checkboxDescription}>
                     The next step only unlocks after the previous step is completed
+                  </span>
+                </div>
+              </label>
+
+              <label className={styles.checkboxLabel}>
+                <input
+                  type="checkbox"
+                  className={styles.checkboxInput}
+                  checked={allowTaSimilarityResolution}
+                  onChange={(e) => setAllowTaSimilarityResolution(e.target.checked)}
+                />
+                <div className={styles.checkboxContent}>
+                  {/* COPY-AUDIT: claude-opus */}
+                  <span className={styles.checkboxTitle}>TAs can review similarity flags</span>
+                  <span className={styles.checkboxDescription}>
+                    Let TAs confirm and dismiss flags. They can always view and add them.
                   </span>
                 </div>
               </label>

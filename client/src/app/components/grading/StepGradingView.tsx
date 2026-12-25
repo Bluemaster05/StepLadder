@@ -4,7 +4,7 @@ import type { CourseResponseDto } from "@/lib/api/courses.api";
 import type { AssignmentResponseDto } from "@/lib/api/assignments.api";
 import type { StepResponseDto } from "@/lib/api/steps.api";
 import { assignmentCourseLabels } from "@/app/components/assignment/types";
-import { GraderWorkspace } from "@/app/components/assignment-grader/GraderWorkspace";
+import { GraderWorkspace, type GraderWorkspaceProps } from "@/app/components/assignment-grader/GraderWorkspace";
 import { stepLabel } from "@/app/components/assignment-grader/graderDisplay";
 import type { GraderQueue } from "@/app/components/assignment-grader/types";
 import type { StudentCards } from "@/app/components/student-card";
@@ -22,6 +22,8 @@ export interface StepGradingViewProps {
   /** Link to this step's grading runs (autograded steps). */
   gradingRunsHref?: string;
   studentCards?: StudentCards;
+  /** See GraderWorkspace */
+  similarity?: GraderWorkspaceProps["similarity"];
 }
 
 export function StepGradingView({

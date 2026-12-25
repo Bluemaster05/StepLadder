@@ -566,6 +566,21 @@ export function AppShell({
                     <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>Progress overview</span>
                   </>
+                ) : pathname.includes("/similarity") ? (
+                  <>
+                    <Link
+                      href={
+                        effectiveCourseId
+                          ? `/${roleFromPath}/courses/${effectiveCourseId}/assignments/${activeAssignmentId}`
+                          : `/${roleFromPath}/assignments/${activeAssignmentId}`
+                      }
+                      className={styles.breadcrumbLink}
+                    >
+                      {currentAssignmentInfo?.title ?? "Assignment"}
+                    </Link>
+                    <span className={styles.breadcrumbSeparator}>/</span>
+                    <span className={styles.breadcrumbCurrent}>Similarity</span>
+                  </>
                 ) : pathname.includes("/grading") ? (
                   <>
                     <Link

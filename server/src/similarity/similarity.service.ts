@@ -43,6 +43,7 @@ import {
   compareFiles,
   pairFiles,
   scorePair,
+  wrapProse,
 } from './engine/compareSubmissions';
 import { extractContent } from './engine/extractContent';
 import { fingerprint } from './engine/fingerprint';
@@ -623,6 +624,9 @@ export class SimilarityService {
       (file) => file.path === query.fileB,
     );
     if (!fileA || !fileB) throw new NotFoundException('File not found');
+    for (const file of [fileA, fileB]) {
+      if (file.kind === 'TEXT') file.text = wrapProse(file.text);
+    }
     const ranges = await compareFiles(
       fileA,
       fileB,

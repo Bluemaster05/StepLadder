@@ -36,6 +36,7 @@ export function useAssignmentForm({
   const [dueDate, setDueDate] = useState('');
   const [visableToStudents, setVisableToStudents] = useState(false);
   const [isSequential, setIsSequential] = useState(false);
+  const [allowTaSimilarityResolution, setAllowTaSimilarityResolution] = useState(false);
 
   const [isLoadingDetails, setIsLoadingDetails] = useState(isEditMode);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -58,6 +59,7 @@ export function useAssignmentForm({
         setDueDate(toDatetimeLocalString(saved.due_date));
         setVisableToStudents(saved.visableToStudents ?? false);
         setIsSequential(saved.stepProgressionMode === 'SEQUENTIAL');
+        setAllowTaSimilarityResolution(saved.allowTaSimilarityResolution ?? false);
       })
       .catch((err: unknown) => {
         if (!cancelled) setLoadError(loadErrorMessage(err));
@@ -108,6 +110,7 @@ export function useAssignmentForm({
           due_date: formattedDueDate,
           visableToStudents,
           step_progression_mode: isSequential ? 'SEQUENTIAL' : 'FREE',
+          allow_ta_similarity_resolution: allowTaSimilarityResolution,
         });
 
         if (!updateRes.success) {
@@ -122,6 +125,7 @@ export function useAssignmentForm({
           due_date: formattedDueDate,
           visableToStudents,
           step_progression_mode: isSequential ? 'SEQUENTIAL' : 'FREE',
+          allow_ta_similarity_resolution: allowTaSimilarityResolution,
         });
 
         if (!createRes.success || !createRes.data) {
@@ -152,6 +156,8 @@ export function useAssignmentForm({
     setVisableToStudents,
     isSequential,
     setIsSequential,
+    allowTaSimilarityResolution,
+    setAllowTaSimilarityResolution,
     isLoadingDetails,
     loadError,
     onRetryLoad,

@@ -156,6 +156,9 @@ export interface AssignmentFormState {
   setVisableToStudents: Dispatch<SetStateAction<boolean>>;
   isSequential: boolean;
   setIsSequential: Dispatch<SetStateAction<boolean>>;
+  /** TAs may confirm and dismiss similarity flags */
+  allowTaSimilarityResolution: boolean;
+  setAllowTaSimilarityResolution: Dispatch<SetStateAction<boolean>>;
   isLoadingDetails: boolean;
   /** Why the saved assignment couldn't be loaded. There's no form then: saving it would clear the assignment */
   loadError: string | null;

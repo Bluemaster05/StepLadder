@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import type { SaveGradeOverride } from '@/app/components/grade-override';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
@@ -43,6 +43,7 @@ const RECENT_ATTEMPTS = 6;
 export interface GraderSubmissionDetailProps {
   item: GraderQueueItemDto;
   studentCards?: StudentCards;
+  similarity?: ReactNode;
   /** Null while it loads */
   detail: GraderDetail | null;
   error: string | null;
@@ -73,6 +74,7 @@ export interface GraderSubmissionDetailProps {
 export function GraderSubmissionDetail({
   item,
   studentCards,
+  similarity,
   detail,
   error,
   assignmentTitle,
@@ -158,6 +160,8 @@ export function GraderSubmissionDetail({
         </div>
       </header>
 
+      {similarity}
+
       {detail ? (
         <AttemptsAndGrade
           item={item}
@@ -186,7 +190,7 @@ export function GraderSubmissionDetail({
 
 type AttemptsAndGradeProps = Omit<
   GraderSubmissionDetailProps,
-  'studentCards' | 'detail' | 'error' | 'assignmentTitle' | 'position' | 'total' | 'hasNext' | 'onPrevious' | 'onNext' | 'onBackToQueue'
+  'studentCards' | 'similarity' | 'detail' | 'error' | 'assignmentTitle' | 'position' | 'total' | 'hasNext' | 'onPrevious' | 'onNext' | 'onBackToQueue'
 > & { detail: GraderDetail };
 
 function AttemptsAndGrade({

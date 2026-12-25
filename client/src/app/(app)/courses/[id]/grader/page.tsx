@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useCourseGrader } from '@/lib/hooks/useCourseGrader';
 import { useStudentCards } from '@/lib/hooks/useStudentCards';
+import { taGraderSimilarity, teacherGraderSimilarity } from '@/app/(app)/_similarity/GraderSimilarityContainer';
 import { CourseGraderView } from '@/app/components/course-grader';
 
 export default function CourseGraderPage() {
@@ -28,6 +29,13 @@ export default function CourseGraderPage() {
       assignments={assignments}
       queue={queue}
       studentCards={role === undefined ? undefined : studentCards}
+      similarity={
+        role === undefined
+          ? undefined
+          : role === 'TEACHING_ASSISTANT'
+            ? taGraderSimilarity
+            : teacherGraderSimilarity
+      }
       gradingRunsHref={
         role === undefined
           ? undefined

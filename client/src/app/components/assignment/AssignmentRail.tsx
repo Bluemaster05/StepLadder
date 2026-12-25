@@ -158,6 +158,29 @@ export function StaffGradingPanel({
   );
 }
 
+export interface StaffSimilarityPanelProps {
+  href: string;
+  /** Flags waiting for review; null until it's known */
+  openCount: number | null;
+}
+
+export function StaffSimilarityPanel({ href, openCount }: StaffSimilarityPanelProps) {
+  return (
+    <section className={styles.panel} aria-label="Similarity">
+      <div className={styles.panelHead}>
+        <h2 className={styles.panelTitle}>Similarity</h2>
+      </div>
+      <p className={styles.bigStat}>
+        <span className={styles.bigNumber}>{openCount ?? '—'}</span>
+        <span className={styles.bigLabel}>open {openCount === 1 ? 'flag' : 'flags'}</span>
+      </p>
+      <Link href={href} className={styles.panelLink}>
+        View similar submissions →
+      </Link>
+    </section>
+  );
+}
+
 export interface StaffDetailsPanelProps {
   assignment: AssignmentResponseDto | null;
   today: Date | null;

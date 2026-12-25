@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
@@ -37,6 +37,8 @@ export interface GraderWorkspaceProps {
   isSingleStep?: boolean;
   /** Left out until it's known which grades pages the user can open */
   studentCards?: StudentCards;
+  /** Similarity flags on the open work, shown under the student's name */
+  similarity?: (item: GraderQueueItemDto) => ReactNode;
 }
 
 const EMPTY_DRAFT: GradeDraft = { grade: '', feedback: '' };
@@ -59,6 +61,7 @@ export function GraderWorkspace({
   backLink,
   isSingleStep = false,
   studentCards,
+  similarity,
 }: GraderWorkspaceProps) {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -313,6 +316,7 @@ export function GraderWorkspace({
                   key={selected.solutionId}
                   item={selected}
                   studentCards={studentCards}
+                  similarity={similarity?.(selected)}
                   detail={queue.detail}
                   error={queue.detailError}
                   assignmentTitle={assignmentOf?.(selected) ?? null}

@@ -2660,6 +2660,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/similarity/assignments/{assignmentId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open similarity flags and the last scan, per step */
+        get: operations["SimilarityController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity/assignments/{assignmentId}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Groups of similar submissions, and students staff flagged */
+        get: operations["SimilarityController_groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity/solutions/{solutionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Flags on one student's work on a step */
+        get: operations["SimilarityController_forSolution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare two submissions on a step, file by file */
+        get: operations["SimilarityController_compare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity/compare/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Two files with the lines they share */
+        get: operations["SimilarityController_compareFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity/steps/{stepId}/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Students who submitted on the step */
+        get: operations["SimilarityController_students"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity/steps/{stepId}/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Flag one submission, or two as similar to each other */
+        post: operations["SimilarityController_createFlag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity/steps/{stepId}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare the submissions on a step now */
+        post: operations["SimilarityController_requestScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity/steps/{stepId}/groups/{groupKey}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Confirm, dismiss or reopen a group, or one student in it */
+        patch: operations["SimilarityController_setGroupStatus"];
+        trace?: never;
+    };
+    "/api/similarity/flags/{flagId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Confirm, dismiss or reopen one flag */
+        patch: operations["SimilarityController_setFlagStatus"];
+        trace?: never;
+    };
+    "/api/similarity/flags/{flagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back a flag staff added */
+        delete: operations["SimilarityController_removeFlag"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3192,6 +3379,11 @@ export interface components {
              * @enum {string}
              */
             instructions_format?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
+            /**
+             * @description Let TAs confirm and dismiss similarity flags (default false). They can always see and add them.
+             * @example false
+             */
+            allow_ta_similarity_resolution?: boolean;
         };
         AssignmentResponseDto: {
             /**
@@ -3243,6 +3435,8 @@ export interface components {
              * @enum {string}
              */
             instructionsFormat: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
+            /** @description Whether TAs may confirm and dismiss similarity flags. Only sent to course staff. */
+            allowTaSimilarityResolution?: boolean;
         };
         GradedByUserSummaryDto: {
             /**
@@ -3641,6 +3835,11 @@ export interface components {
              * @enum {string}
              */
             instructions_format?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
+            /**
+             * @description Let TAs confirm and dismiss similarity flags (default false). They can always see and add them.
+             * @example false
+             */
+            allow_ta_similarity_resolution?: boolean;
         };
         AssignmentAttachmentResponseDto: {
             /** @example 1 */
@@ -3792,6 +3991,15 @@ export interface components {
              */
             max_upload_mb?: number;
             /**
+             * @description Compare students' submissions on this step and flag ones that look alike (default true)
+             * @example true
+             */
+            similarity_check_enabled?: boolean;
+            /** @description Work shared by more than this share of the class counts as starter code and is not compared, in percent. Null, empty or omitted means the default (30). */
+            similarity_boilerplate_percent?: number | null;
+            /** @description How much two submissions must share to be flagged, in percent. Null, empty or omitted means the default (70). */
+            similarity_threshold_percent?: number | null;
+            /**
              * @description The ID of the submission type for the step
              * @example 1
              */
@@ -3908,6 +4116,12 @@ export interface components {
              * @enum {string}
              */
             gradingNotesFormat?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
+            /** @description Whether students' submissions are compared with each other. Only sent to course staff. */
+            similarityCheckEnabled?: boolean;
+            /** @description Share of the class above which shared work is starter code, in percent; null for the default. Only sent to course staff. */
+            similarityBoilerplatePercent?: number | null;
+            /** @description How much two submissions must share to be flagged, in percent; null for the default. Only sent to course staff. */
+            similarityThresholdPercent?: number | null;
         };
         UpdateStepDto: {
             /**
@@ -3995,6 +4209,15 @@ export interface components {
              * @example 50
              */
             max_upload_mb?: number;
+            /**
+             * @description Compare students' submissions on this step and flag ones that look alike (default true)
+             * @example true
+             */
+            similarity_check_enabled?: boolean;
+            /** @description Work shared by more than this share of the class counts as starter code and is not compared, in percent. Null, empty or omitted means the default (30). */
+            similarity_boilerplate_percent?: number | null;
+            /** @description How much two submissions must share to be flagged, in percent. Null, empty or omitted means the default (70). */
+            similarity_threshold_percent?: number | null;
             /**
              * @description The ID of the submission type for the step
              * @example 1
@@ -6565,6 +6788,203 @@ export interface components {
             totalPages: number;
             items: components["schemas"]["UserFeedbackDto"][];
             counts: components["schemas"]["UserFeedbackCountsDto"];
+        };
+        /** @enum {string} */
+        SimilarityWarningEnum: "THRESHOLD_RAISED" | "TOO_SIMILAR";
+        SimilarityScanDto: {
+            scannedAt: string;
+            /** @description Students whose work was compared */
+            studentCount: number;
+            /** @description Submissions with files left out for being too large or too many */
+            partialCount: number;
+            /** @description Submissions that are nearly all shared by much of the class, so nothing was left to compare. 0 unless there are enough of them to be a solution that went around. */
+            mostlySharedCount: number;
+            /** @description The starter code cutoff used, in percent */
+            boilerplatePercent: number;
+            /** @description The threshold used, in percent */
+            appliedThreshold: number;
+            warning: components["schemas"]["SimilarityWarningEnum"] | null;
+        };
+        SimilarityStepSummaryDto: {
+            stepId: number;
+            stepOrder: number;
+            stepTitle: string | null;
+            /** @description Whether submissions on the step are compared */
+            isChecked: boolean;
+            /** @description Groups and single flags waiting for review */
+            openCount: number;
+            /** @description Null until the step is scanned */
+            scan: components["schemas"]["SimilarityScanDto"] | null;
+        };
+        SimilaritySummaryDto: {
+            openCount: number;
+            /** @description Whether the user may confirm and dismiss */
+            canResolve: boolean;
+            steps: components["schemas"]["SimilarityStepSummaryDto"][];
+        };
+        /** @enum {string} */
+        SimilarityFlagStatusEnum: "OPEN" | "CONFIRMED" | "DISMISSED";
+        /** @enum {string} */
+        SimilarityFlagSourceEnum: "AUTO" | "MANUAL";
+        /**
+         * @description Of the strongest match
+         * @enum {string}
+         */
+        SimilarityMatchTypeEnum: "EXACT_MATCH" | "IDENTICAL_FILE" | "CODE_SIMILARITY" | "TEXT_SIMILARITY" | "MANUAL";
+        SimilarityGroupMemberDto: {
+            solutionId: number;
+            submissionId: number;
+            studentId: number;
+            studentName: string;
+            studentEmail: string;
+            submittedAt: string;
+            grade: number | null;
+            /** @description Their strongest match in the group, in percent */
+            topScore: number | null;
+        };
+        SimilarityPairRefDto: {
+            flagId: number;
+            submissionAId: number;
+            submissionBId: number;
+        };
+        SimilarityNoteDto: {
+            flagId: number;
+            note: string | null;
+            /** @description Who flagged it. Null if their account is gone. */
+            flaggedByName: string | null;
+            studentNames: string[];
+            createdAt: string;
+            /** @description Whether the user may take the flag back */
+            canRemove: boolean;
+        };
+        SimilarityGroupDto: {
+            stepId: number;
+            stepOrder: number;
+            stepTitle: string | null;
+            /** @description Names the group within its step and status. Changes when students are added or cleared. */
+            groupKey: number;
+            status: components["schemas"]["SimilarityFlagStatusEnum"];
+            /** @description Of the strongest match */
+            matchType: components["schemas"]["SimilarityMatchTypeEnum"];
+            topScore: number | null;
+            /** @description First submitted first */
+            members: components["schemas"]["SimilarityGroupMemberDto"][];
+            /** @description The strongest match; null for a flag on one student */
+            topPair: components["schemas"]["SimilarityPairRefDto"] | null;
+            /** @description Flags staff added themselves */
+            staffFlags: components["schemas"]["SimilarityNoteDto"][];
+            reviewedByName: string | null;
+            reviewedAt: string | null;
+        };
+        SimilarityGroupsDto: {
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description At least 1, even with no rows */
+            totalPages: number;
+            items: components["schemas"]["SimilarityGroupDto"][];
+        };
+        SolutionSimilarityFlagDto: {
+            flagId: number;
+            status: components["schemas"]["SimilarityFlagStatusEnum"];
+            matchType: components["schemas"]["SimilarityMatchTypeEnum"];
+            score: number | null;
+            note: string | null;
+            /** @description This solution's attempt that was compared */
+            submissionId: number;
+            /** @description The other student's attempt; null for a flag on one student */
+            otherSubmissionId: number | null;
+            otherStudentName: string | null;
+        };
+        SolutionSimilarityDto: {
+            /** @description Open and confirmed flags on this student */
+            total: number;
+            /** @description The strongest 10 */
+            flags: components["schemas"]["SolutionSimilarityFlagDto"][];
+        };
+        SimilarityMemberDto: {
+            solutionId: number;
+            submissionId: number;
+            studentId: number;
+            studentName: string;
+            studentEmail: string;
+            submittedAt: string;
+            grade: number | null;
+        };
+        SimilarityFilePairDto: {
+            fileA: string;
+            fileB: string;
+            /** @description How much of the shorter file is in the other, in percent */
+            score: number;
+            matchedTokens: number;
+            isIdentical: boolean;
+        };
+        SimilarityComparisonFlagDto: {
+            flagId: number;
+            status: components["schemas"]["SimilarityFlagStatusEnum"];
+            note: string | null;
+        };
+        SimilarityComparisonDto: {
+            a: components["schemas"]["SimilarityMemberDto"];
+            b: components["schemas"]["SimilarityMemberDto"];
+            /** @description How much of the shorter submission is in the other, in percent */
+            score: number;
+            /** @description How much of both is shared, in percent */
+            overlap: number;
+            /** @description False when there is no text to show, e.g. for PDFs and images, which are only the same or not */
+            hasText: boolean;
+            /** @description Some files were too large or too many */
+            isPartial: boolean;
+            /** @description Files that share something, most shared first */
+            files: components["schemas"]["SimilarityFilePairDto"][];
+            flag: components["schemas"]["SimilarityComparisonFlagDto"] | null;
+            canResolve: boolean;
+        };
+        SimilarityLineRangeDto: {
+            /** @description First line, from 1 */
+            start: number;
+            /** @description Last line, included */
+            end: number;
+            /** @description The same number in both files says which lines match */
+            block: number;
+            /** @description Shared by much of the class, so not counted as a match */
+            isCommon: boolean;
+        };
+        SimilarityFileSideDto: {
+            path: string;
+            text: string;
+            ranges: components["schemas"]["SimilarityLineRangeDto"][];
+        };
+        SimilarityFileComparisonDto: {
+            a: components["schemas"]["SimilarityFileSideDto"];
+            b: components["schemas"]["SimilarityFileSideDto"];
+        };
+        SimilarityStudentDto: {
+            solutionId: number;
+            studentName: string;
+            studentEmail: string;
+        };
+        CreateSimilarityFlagDto: {
+            /** @description The student's solution to flag */
+            solutionAId: number;
+            /** @description Another student's solution it looks like. Leave out to flag the first by itself, which needs a note. */
+            solutionBId?: number;
+            note?: string;
+        };
+        SimilarityUpdateResultDto: {
+            /** @description Flags changed */
+            updated: number;
+        };
+        UpdateSimilarityGroupStatusDto: {
+            status: components["schemas"]["SimilarityFlagStatusEnum"];
+            /** @description The status the group is listed under now */
+            from: components["schemas"]["SimilarityFlagStatusEnum"];
+            /** @description Only this student's matches, e.g. to clear one student and keep the rest of the group */
+            solutionId?: number;
+        };
+        UpdateSimilarityFlagStatusDto: {
+            status: components["schemas"]["SimilarityFlagStatusEnum"];
         };
     };
     responses: never;
@@ -13366,6 +13786,492 @@ export interface operations {
             };
             /** @description It was already deleted, or feedback is not turned on for this server. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilaritySummaryDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_groups: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Rows per page (1-100, default 25) */
+                pageSize?: number;
+                /** @description Only this step of the assignment */
+                stepId?: number;
+                /** @description Default OPEN */
+                status?: components["schemas"]["SimilarityFlagStatusEnum"];
+                /** @description Only groups found by a scan, or only ones staff flagged */
+                source?: components["schemas"]["SimilarityFlagSourceEnum"];
+                /** @description Part of a student's name or email */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                assignmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarityGroupsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_forSolution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                solutionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolutionSimilarityDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_compare: {
+        parameters: {
+            query: {
+                submissionAId: number;
+                submissionBId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarityComparisonDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_compareFile: {
+        parameters: {
+            query: {
+                submissionAId: number;
+                submissionBId: number;
+                /** @description A file of submission A as listed by the comparison ('' for a written answer) */
+                fileA: string;
+                /** @description A file of submission B */
+                fileB: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarityFileComparisonDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_students: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stepId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarityStudentDto"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_createFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stepId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSimilarityFlagDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarityUpdateResultDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_requestScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stepId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scan was queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_setGroupStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stepId: number;
+                groupKey: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSimilarityGroupStatusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarityUpdateResultDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_setFlagStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSimilarityFlagStatusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarityUpdateResultDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SimilarityController_removeFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarityUpdateResultDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

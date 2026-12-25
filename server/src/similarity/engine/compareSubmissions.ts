@@ -271,6 +271,30 @@ function rangesOf(
   return ranges;
 }
 
+/** Long enough to read, short enough for two side by side. */
+const PROSE_WIDTH = 80;
+
+/**
+ * Breaks paragraphs into lines, so a copied sentence is marked by itself and not with the
+ * whole paragraph around it.
+ */
+export function wrapProse(text: string): string {
+  const lines: string[] = [];
+  for (const paragraph of text.split('\n')) {
+    let line = '';
+    for (const word of paragraph.split(' ')) {
+      if (line !== '' && line.length + word.length >= PROSE_WIDTH) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = line === '' ? word : `${line} ${word}`;
+      }
+    }
+    lines.push(line);
+  }
+  return lines.join('\n');
+}
+
 /** Finds the lines two files share, whatever order they are in. */
 export async function compareFiles(
   a: ExtractedFile,
