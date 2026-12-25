@@ -1,5 +1,6 @@
 'use client';
 
+import { AnalyticsSkeleton } from './AnalyticsSkeleton';
 import { useState } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import type { StepAnalyticsDto, StepStudentDto } from '@/lib/api/analytics.api';
@@ -50,7 +51,7 @@ export function StepAnalyticsView({
       <AssignmentHeader
         courseLabel={data?.assignment.courseTitle ?? ''}
         courseTitle={data?.assignment.title ?? ''}
-        title={data ? stepName(data.step) : 'Step analytics'}
+        isLoading={loading && !loadError} title={data ? stepName(data.step) : loading ? '' : 'Step analytics'}
         meta={
           data ? `Step ${data.step.number} of ${data.stepCount} · ${plural(data.step.points, 'point')}` : undefined
         }
@@ -75,7 +76,7 @@ export function StepAnalyticsView({
       {loadError ? (
         <LoadError message={loadError} onRetry={onRetry} />
       ) : loading || !data ? (
-        <div className={assignmentStyles.notice}>Loading analytics…</div>
+        <AnalyticsSkeleton tiles={6} />
       ) : data.studentCount === 0 ? (
         <div className={assignmentStyles.notice}>{TEXT.noStudents}</div>
       ) : (

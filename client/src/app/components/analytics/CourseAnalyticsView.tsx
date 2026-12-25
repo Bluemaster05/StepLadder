@@ -1,5 +1,6 @@
 'use client';
 
+import { AnalyticsSkeleton } from './AnalyticsSkeleton';
 import { AppLink } from '@/app/components/app-link';
 import type { CourseAnalyticsDto } from '@/lib/api/analytics.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
@@ -37,6 +38,7 @@ export function CourseAnalyticsView({
       <AssignmentHeader
         courseLabel=""
         courseTitle={data?.courseTitle ?? ''}
+        isLoading={loading && !loadError}
         title="Course analytics"
         meta={
           data
@@ -47,7 +49,7 @@ export function CourseAnalyticsView({
       {loadError ? (
         <LoadError message={loadError} onRetry={onRetry} />
       ) : loading || !data ? (
-        <div className={assignmentStyles.notice}>Loading analytics…</div>
+        <AnalyticsSkeleton tiles={5} />
       ) : data.studentCount === 0 || data.assignments.length === 0 ? (
         <div className={assignmentStyles.notice}>
           {data.studentCount === 0 ? TEXT.noStudents : TEXT.noAssignments}

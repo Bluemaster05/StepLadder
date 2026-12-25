@@ -1,5 +1,7 @@
 'use client';
 
+import { StepCardSkeletons } from '@/app/components/assignment/AssignmentSkeletons';
+import { LoadingText, Skeleton, revealClass } from '@/app/components/skeleton';
 import { useMemo } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
@@ -59,7 +61,6 @@ export function StudentGradesView({
   );
 
   const summary = useMemo(() => summarizeGrades(assignments), [assignments]);
-  const dash = loading ? '…' : '—';
   const rosterHref = `/${rolePrefix}/courses/${courseId}/students`;
   const share = (count: number) =>
     assignments.length > 0 ? `${(count / assignments.length) * 100}%` : '0%';
@@ -70,7 +71,8 @@ export function StudentGradesView({
         <AssignmentHeader
           courseLabel="Grade overview"
           courseTitle={courseTitle}
-          title={studentName || 'Student'}
+          isLoading={loading}
+          title={studentName || (loading ? '' : 'Student')}
           meta={
             loading
               ? undefined
@@ -92,16 +94,18 @@ export function StudentGradesView({
             <h2 className={assignmentStyles.sectionTitle}>Assignments</h2>
             <InfoTip label="Scores">{TIPS.keptGrade}</InfoTip>
           </span>
-          {!loading && assignments.length > 0 && (
+          {(loading || assignments.length > 0) && (
             <span className={assignmentStyles.sectionCount}>
-              {summary.completed} of {assignments.length} complete
+              <LoadingText loading={loading} width="15ch">
+                {summary.completed} of {assignments.length} complete
+              </LoadingText>
             </span>
           )}
         </div>
 
-        <div className={assignmentStyles.stepsList}>
+        <div className={`${assignmentStyles.stepsList} ${revealClass(loading)}`}>
           {loading ? (
-            <div className={assignmentStyles.notice}>Loading grades…</div>
+            <StepCardSkeletons label="Loading grades…" count={6} marker="none" hasProgress />
           ) : loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
           ) : assignments.length === 0 ? (
@@ -141,12 +145,26 @@ export function StudentGradesView({
       <aside className={assignmentStyles.rail}>
         <section className={assignmentStyles.panel} aria-label="Student">
           <div className={styles.person}>
-            <span className={styles.avatar} aria-hidden="true">
-              {rosterInitials(studentName || studentEmail || '?')}
-            </span>
+            {loading ? (
+              <Skeleton variant="circle" width="44px" />
+            ) : (
+              <span className={styles.avatar} aria-hidden="true">
+                {rosterInitials(studentName || studentEmail || '?')}
+              </span>
+            )}
             <div>
-              <p className={styles.personName}>{studentName || 'Student'}</p>
-              {studentEmail && <p className={styles.personEmail}>{studentEmail}</p>}
+              <p className={styles.personName}>
+                <LoadingText loading={loading} width="14ch">
+                  {studentName || 'Student'}
+                </LoadingText>
+              </p>
+              {(loading || studentEmail) && (
+                <p className={styles.personEmail}>
+                  <LoadingText loading={loading} width="22ch">
+                    {studentEmail}
+                  </LoadingText>
+                </p>
+              )}
             </div>
           </div>
           <div className={styles.linkList}>
@@ -164,8 +182,16 @@ export function StudentGradesView({
             <h2 className={assignmentStyles.panelTitle}>Progress</h2>
           </div>
           <div className={assignmentStyles.bigStat}>
-            <span className={assignmentStyles.bigNumber}>{loading ? dash : summary.completed}</span>
-            <span className={assignmentStyles.bigLabel}>of {assignments.length} assignments complete</span>
+            <span className={assignmentStyles.bigNumber}>
+              <LoadingText loading={loading} width="2ch">
+                {summary.completed}
+              </LoadingText>
+            </span>
+            <span className={assignmentStyles.bigLabel}>
+              <LoadingText loading={loading} width="24ch">
+                of {assignments.length} assignments complete
+              </LoadingText>
+            </span>
           </div>
           <div className={assignmentStyles.progressBar} aria-hidden="true">
             <span className={assignmentStyles.progressDone} style={{ width: share(summary.completed) }} />
@@ -175,18 +201,18 @@ export function StudentGradesView({
             <p className={assignmentStyles.legendRow}>
               <span className={`${assignmentStyles.legendDot} ${assignmentStyles.dotDone}`} aria-hidden="true" />
               Completed
-              <span className={assignmentStyles.legendValue}>{summary.completed}</span>
+              <span className={assignmentStyles.legendValue}><LoadingText loading={loading}>{summary.completed}</LoadingText></span>
             </p>
             <p className={assignmentStyles.legendRow}>
               <span className={`${assignmentStyles.legendDot} ${assignmentStyles.dotActive}`} aria-hidden="true" />
               In progress
               <InfoTip label="In progress">{TIPS.inProgress}</InfoTip>
-              <span className={assignmentStyles.legendValue}>{summary.inProgress}</span>
+              <span className={assignmentStyles.legendValue}><LoadingText loading={loading}>{summary.inProgress}</LoadingText></span>
             </p>
             <p className={assignmentStyles.legendRow}>
               <span className={`${assignmentStyles.legendDot} ${assignmentStyles.dotIdle}`} aria-hidden="true" />
               Not started
-              <span className={assignmentStyles.legendValue}>{summary.notStarted}</span>
+              <span className={assignmentStyles.legendValue}><LoadingText loading={loading}>{summary.notStarted}</LoadingText></span>
             </p>
           </div>
         </section>

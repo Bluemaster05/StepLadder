@@ -10,7 +10,7 @@ export default function TaAssignmentGraderPage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
   const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
-  const { course, assignment, steps, queue } = useAssignmentGrader(courseId, assignmentId);
+  const { course, assignment, steps, headerLoading, queue } = useAssignmentGrader(courseId, assignmentId);
   const { onBrowseFiles, filesModal } = useSubmissionFilesModal();
   const studentCards = useStudentCards('ta');
   const hasAutogradedSteps = steps.some((step) => step.gradingType?.type === 'AUTOGRADE');
@@ -21,7 +21,7 @@ export default function TaAssignmentGraderPage() {
         course={course}
         assignment={assignment}
         steps={steps}
-        queue={queue}
+        headerLoading={headerLoading} queue={queue}
         studentCards={studentCards}
         courseGraderHref={`/courses/${courseId}/grader`}
         gradingRunsHref={

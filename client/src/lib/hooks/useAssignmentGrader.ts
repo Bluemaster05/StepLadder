@@ -13,6 +13,7 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
   const [course, setCourse] = useState<CourseResponseDto | null>(null);
   const [assignment, setAssignment] = useState<AssignmentResponseDto | null>(null);
   const [steps, setSteps] = useState<StepResponseDto[]>(NO_STEPS);
+  const [headerLoading, setHeaderLoading] = useState(true);
   const queue = useGraderQueue({ assignmentId }, steps);
 
   useEffect(() => {
@@ -24,11 +25,14 @@ export function useAssignmentGrader(courseId: number, assignmentId: number) {
         if (assignmentRes.success) setAssignment(assignmentRes.data);
         if (stepsRes.success) setSteps(stepsRes.data);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setHeaderLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, [courseId, assignmentId]);
 
-  return { course, assignment, steps, queue };
+  return { course, assignment, steps, headerLoading, queue };
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Skeleton, SkeletonRegion, skeletonLineWidth, skeletonOrder, skeletonRows } from '@/app/components/skeleton';
 import { useState } from 'react';
 import Link from 'next/link';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
@@ -73,7 +74,21 @@ export function AgentActivityView({
       </h2>
 
       {loading ? (
-        <div className={configStyles.emptyState}>Loading activity...</div>
+        <SkeletonRegion label="Loading activity...">
+          <div className={styles.activityList}>
+            {skeletonRows(5).map((row) => (
+              <div key={row} className={styles.activityItem} style={skeletonOrder(row)}>
+                <div className={styles.activityRow}>
+                  <Skeleton width="8ch" />
+                  <Skeleton width="12ch" />
+                  <Skeleton variant="pill" width="48px" height="20px" />
+                  <Skeleton width={skeletonLineWidth(row)} />
+                  <Skeleton width="14ch" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </SkeletonRegion>
       ) : error ? (
         <LoadError message={error} />
       ) : calls.length === 0 ? (

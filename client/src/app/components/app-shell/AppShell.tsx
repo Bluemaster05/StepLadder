@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText, Skeleton, SkeletonRegion, skeletonLineWidth, skeletonOrder, skeletonRows } from "@/app/components/skeleton";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { AppLink } from "@/app/components/app-link";
 import ThemeToggle from "@/app/components/ThemeToggle";
@@ -64,6 +65,10 @@ export interface AppShellProps {
   pathname: string;
   user: ShellUser;
   userCourses: ShellCourse[];
+  /** `userCourses` is empty because it hasn't loaded yet */
+  coursesLoading: boolean;
+  /** `currentAssignmentInfo` hasn't loaded yet */
+  assignmentLoading: boolean;
   /** The user has at least one archived course, so the sidebar links to Archived courses */
   hasArchivedCourses: boolean;
   /** This server collects feedback: everyone gets a link to send it, platform admins one to read it */
@@ -82,6 +87,8 @@ export function AppShell({
   pathname,
   user,
   userCourses,
+  coursesLoading,
+  assignmentLoading,
   hasArchivedCourses,
   feedbackEnabled,
   currentAssignmentInfo,
@@ -96,6 +103,8 @@ export function AppShell({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [showAllCourses, setShowAllCourses] = useState(false);
 
+  // Empty until the profile loads
+  const isUserLoading = user.email === "";
   const initials =
     `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() ||
     user.name.charAt(0).toUpperCase();
@@ -191,6 +200,9 @@ export function AppShell({
   const currentCourse = effectiveCourseId
     ? userCourses.find((c) => c.id === effectiveCourseId)
     : null;
+
+  const courseCrumb = currentCourse?.title ?? (coursesLoading ? <Skeleton width="14ch" /> : "Course");
+  const assignmentCrumb = assignmentLoading ? <Skeleton width="16ch" /> : (currentAssignmentInfo?.title ?? "Assignment");
 
   const isStaffAssignmentPage = /^\/(teacher|ta)\/courses\/\d+\/assignments\/\d+$/.test(pathname);
   const showWorkspaceMeta = isDashboard && pathname.startsWith("/teacher");
@@ -305,7 +317,17 @@ export function AppShell({
       : [{
           key: "no-courses",
           active: false,
-          node: <div className={styles.noCoursesItem}>No courses yet</div>,
+          node: coursesLoading ? (
+            <SkeletonRegion label="Loading courses…">
+              {skeletonRows(4).map((row) => (
+                <div key={row} className={styles.courseSubItem} style={skeletonOrder(row)}>
+                  <Skeleton width={skeletonLineWidth(row + 2)} />
+                </div>
+              ))}
+            </SkeletonRegion>
+          ) : (
+            <div className={styles.noCoursesItem}>No courses yet</div>
+          ),
         }]),
   ];
   if (isLongCourseList) {
@@ -516,10 +538,10 @@ export function AppShell({
                     href={`/${roleFromPath}/courses/${effectiveCourseId}`}
                     className={styles.breadcrumbLink}
                   >
-                    {currentCourse?.title ?? currentAssignmentInfo?.courseTitle ?? "Course"}
+                    {currentCourse?.title ?? currentAssignmentInfo?.courseTitle ?? courseCrumb}
                   </AppLink>
                 ) : (
-                  <span className={styles.breadcrumbLink}>Course</span>
+                  <span className={styles.breadcrumbLink}>{courseCrumb}</span>
                 )}
                 <span className={styles.breadcrumbSeparator}>/</span>
                 {pathname.includes("/grader") ? (
@@ -532,7 +554,7 @@ export function AppShell({
                       }
                       className={styles.breadcrumbLink}
                     >
-                      {currentAssignmentInfo?.title ?? "Assignment"}
+                      {assignmentCrumb}
                     </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>Grader</span>
@@ -547,7 +569,7 @@ export function AppShell({
                       }
                       className={styles.breadcrumbLink}
                     >
-                      {currentAssignmentInfo?.title ?? "Assignment"}
+                      {assignmentCrumb}
                     </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>
@@ -564,7 +586,7 @@ export function AppShell({
                       }
                       className={styles.breadcrumbLink}
                     >
-                      {currentAssignmentInfo?.title ?? "Assignment"}
+                      {assignmentCrumb}
                     </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>
@@ -573,7 +595,7 @@ export function AppShell({
                   </>
                 ) : (
                   <span className={styles.breadcrumbCurrent}>
-                    {currentAssignmentInfo?.title ?? "Assignment"}
+                    {assignmentCrumb}
                   </span>
                 )}
               </>
@@ -588,7 +610,7 @@ export function AppShell({
                         href={`/${roleFromPath}/courses/${activeCourseId}`}
                         className={styles.breadcrumbLink}
                       >
-                        {currentCourse?.title ?? "Course"}
+                        {courseCrumb}
                       </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <AppLink
@@ -606,7 +628,7 @@ export function AppShell({
                         href={`/${roleFromPath}/courses/${activeCourseId}`}
                         className={styles.breadcrumbLink}
                       >
-                        {currentCourse?.title ?? "Course"}
+                        {courseCrumb}
                       </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>Students</span>
@@ -618,7 +640,7 @@ export function AppShell({
                       href={`/${currentCourse?.role ?? roleFromPath}/courses/${activeCourseId}`}
                       className={styles.breadcrumbLink}
                     >
-                      {currentCourse?.title ?? "Course"}
+                      {courseCrumb}
                     </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
                     <span className={styles.breadcrumbCurrent}>
@@ -627,7 +649,7 @@ export function AppShell({
                   </>
                 ) : (
                   <span className={styles.breadcrumbCurrent}>
-                    {currentCourse?.title ?? "Course"}
+                    {courseCrumb}
                   </span>
                 )}
               </>
@@ -683,7 +705,7 @@ export function AppShell({
                       <span className={styles.breadcrumbCurrent}>Job</span>
                     </>
                   )
-                ) : isStorage && storageHref ? (
+                ) : isStorage && storageHref && !isUserLoading ? (
                   pathname === storageHref ? (
                     <span className={styles.breadcrumbCurrent}>Storage</span>
                   ) : (
@@ -745,7 +767,8 @@ export function AppShell({
                   )
                 ) : (
                   <span className={styles.breadcrumbCurrent}>
-                    {pathname.split("/").filter(Boolean).pop() ?? ""}
+                    {/* Which page this is can depend on the user's roles */}
+                    {isUserLoading ? <Skeleton width="10ch" /> : (pathname.split("/").filter(Boolean).pop() ?? "")}
                   </span>
                 )}
               </>
@@ -896,14 +919,26 @@ export function AppShell({
             className={styles.sidebarUserButton}
             onClick={() => setUserMenuOpen(!userMenuOpen)}
             aria-expanded={userMenuOpen}
-            aria-label={`Account menu for ${user.name}`}
+            aria-label={isUserLoading ? "Account menu" : `Account menu for ${user.name}`}
           >
-            <span className={styles.avatar} aria-hidden="true">
-              {initials}
-            </span>
+            {isUserLoading ? (
+              <Skeleton variant="block" width="32px" />
+            ) : (
+              <span className={styles.avatar} aria-hidden="true">
+                {initials}
+              </span>
+            )}
             <span className={styles.userMeta}>
-              <span className={styles.userName}>{user.name}</span>
-              <span className={styles.userRole}>{accountLabel}</span>
+              <span className={styles.userName}>
+                <LoadingText loading={isUserLoading} width="12ch">
+                  {user.name}
+                </LoadingText>
+              </span>
+              <span className={styles.userRole}>
+                <LoadingText loading={isUserLoading} width="9ch">
+                  {accountLabel}
+                </LoadingText>
+              </span>
             </span>
             <span className={styles.userChevron} aria-hidden="true">
               <svg

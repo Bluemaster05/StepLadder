@@ -1,5 +1,6 @@
 'use client';
 
+import { ConfigPageSkeleton } from './ConfigSkeletons';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
 import {
@@ -82,7 +83,7 @@ export function GraderConfigFormView({
       <div className={styles.container}>
         {back}
         {loading ? (
-          <div className={styles.emptyState}>Loading grader config...</div>
+          <ConfigPageSkeleton label="Loading grader config..." kind="fields" panels={[4]} hasSubtitle={mode === 'create'} />
         ) : (
           <LoadError message={loadError ?? 'This grader config could not be found.'} onRetry={onRetry} />
         )}

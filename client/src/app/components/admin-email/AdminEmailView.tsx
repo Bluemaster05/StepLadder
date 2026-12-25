@@ -1,5 +1,7 @@
 'use client';
 
+import { FieldPanelSkeleton } from '@/app/components/grader-configs/ConfigSkeletons';
+import { SkeletonRegion } from '@/app/components/skeleton';
 import { LoadError } from '@/app/components/load-error';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { MailServerPanel } from './MailServerPanel';
@@ -39,7 +41,11 @@ export function AdminEmailView({ loading, loadError, onRetry, settings, form, te
       )}
 
       {loading ? (
-        <div className={configStyles.emptyState}>Loading...</div>
+        <SkeletonRegion label="Loading...">
+          <FieldPanelSkeleton fields={12} columns={2} />
+          <FieldPanelSkeleton fields={2} columns={2} />
+          <FieldPanelSkeleton fields={6} columns={2} />
+        </SkeletonRegion>
       ) : (
         <>
           {settings && <MailServerPanel settings={settings} form={form} />}

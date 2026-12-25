@@ -37,6 +37,12 @@ The full guide is section 8 of [docs/FrontendArchitecture.md](docs/FrontendArchi
 - **A failed refresh** of data already on screen keeps the data and uses `useErrorSnackbar`.
 - **Form problems** stay next to the field or submit button.
 
+# Loading State Rules
+The full guide is section 9 of [docs/FrontendArchitecture.md](docs/FrontendArchitecture.md).
+- **While loading**, show the view's own layout with skeletons from `client/src/app/components/skeleton/`, the same size as what replaces them. Never "Loading..." text, a dash, `0` or the empty state.
+- **Numbers and single lines** use `LoadingText`. **Tables** keep their headings and use `SkeletonTableRows`.
+- **Loading again** with data already on screen keeps the data.
+
 # Lists, Pagination and Select Box Rules
 Before you add or change an endpoint that returns a list, a view that renders one, or a select box, decide **how many rows it could have in a few years** (a class of 200, a teacher with 5 years of courses, thousands of submissions) and handle it. Test data is small, so an unpaged list always looks fine at first. The full guide is section 7 of [docs/FrontendArchitecture.md](docs/FrontendArchitecture.md).
 - **Grows without limit** (submissions, runs, logs, users, anything platform-wide): page, filter, sort and search it **on the server**. Never return every row and filter in the browser. Use `PageQueryDto` / `pageOf` (`server/src/common/dto/page.dto.ts`) for page numbers, or a cursor with "Load more" for a feed (see `server/src/grader-queue/`).

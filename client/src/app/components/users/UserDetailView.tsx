@@ -1,5 +1,6 @@
 "use client";
 
+import { UserDetailSkeleton } from "./UserSkeletons";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { LoadError } from "@/app/components/load-error";
@@ -77,7 +78,7 @@ export function UserDetailView({
       <div className={runStyles.container}>
         {backLink}
         {loading ? (
-          <div className={runStyles.loadingState}>Loading user...</div>
+          <UserDetailSkeleton fieldLabels={FIELDS.map((field) => FIELD_LABELS[field])} />
         ) : (
           <LoadError message={error ?? "This user could not be found."} onRetry={onRetry} />
         )}

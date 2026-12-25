@@ -1,5 +1,7 @@
 "use client";
 
+import { RailListSkeleton } from "@/app/components/assignment/AssignmentSkeletons";
+import { LoadingText, Skeleton, SkeletonRegion, revealClass, skeletonLineWidth, skeletonOrder, skeletonRows } from "@/app/components/skeleton";
 import { useState } from "react";
 import { AppLink } from "@/app/components/app-link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
@@ -85,7 +87,6 @@ export function AssignmentsListView({
   const toGrade = counts.some((count) => count === null)
     ? null
     : counts.reduce<number>((sum, count) => sum + (count ?? 0), 0);
-  const dash = loading ? "…" : "—";
 
   return (
     <div className={assignmentStyles.page}>
@@ -94,6 +95,7 @@ export function AssignmentsListView({
           courseLabel="All courses"
           courseTitle=""
           title="Assignments"
+          isLoading={loading}
           meta={
             loading || loadError
               ? undefined
@@ -106,21 +108,35 @@ export function AssignmentsListView({
             <div className={panelStyles.statTop}>
               <span>Assignments</span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? dash : assignments.length}</p>
-            <p className={panelStyles.statSub}>{plural(courses.length, "course")}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={loading}>{assignments.length}</LoadingText>
+            </p>
+            <p className={panelStyles.statSub}>
+              <LoadingText loading={loading} width="9ch">
+                {plural(courses.length, "course")}
+              </LoadingText>
+            </p>
           </div>
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>Published</span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? dash : published.length}</p>
-            <p className={panelStyles.statSub}>{assignments.length - published.length} not published</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={loading}>{published.length}</LoadingText>
+            </p>
+            <p className={panelStyles.statSub}>
+              <LoadingText loading={loading} width="15ch">
+                {assignments.length - published.length} not published
+              </LoadingText>
+            </p>
           </div>
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>Due this week</span>
             </div>
-            <p className={panelStyles.statValue}>{loading || !today ? dash : dueThisWeek}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={loading || !today}>{dueThisWeek}</LoadingText>
+            </p>
             <p className={panelStyles.statSub}>Published, next 7 days</p>
           </div>
           <div className={panelStyles.statCard}>
@@ -130,8 +146,10 @@ export function AssignmentsListView({
                 <InfoTip label="To grade">{TIPS.needsGrading}</InfoTip>
               </span>
             </div>
-            <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>{toGrade ?? dash}</p>
-            {courses.length > 0 ? (
+            <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
+              <LoadingText loading={loading}>{toGrade ?? "—"}</LoadingText>
+            </p>
+            {loading || courses.length > 0 ? (
               <AppLink href="/teacher/grader" className={panelStyles.statLink}>
                 Open grader
               </AppLink>
@@ -180,9 +198,23 @@ export function AssignmentsListView({
           </div>
         </div>
 
-        <div className={assignmentStyles.stepsList} ref={listRef}>
+        <div className={`${assignmentStyles.stepsList} ${revealClass(loading)}`} ref={listRef}>
           {loading ? (
-            <div className={assignmentStyles.notice}>Loading assignments…</div>
+            <SkeletonRegion label="Loading assignments…">
+              {skeletonRows(8).map((row) => (
+                <div key={row} className={`${assignmentStyles.stepCard} ${styles.row}`} style={skeletonOrder(row)}>
+                  <div className={styles.rowMain}>
+                    <span className={styles.rowTitle}>
+                      <Skeleton width={skeletonLineWidth(row)} />
+                    </span>
+                    <span className={styles.rowMeta}>
+                      <Skeleton width={skeletonLineWidth(row + 2)} />
+                    </span>
+                  </div>
+                  <Skeleton variant="block" width="88px" height="24px" />
+                </div>
+              ))}
+            </SkeletonRegion>
           ) : loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
           ) : assignments.length === 0 ? (
@@ -232,8 +264,9 @@ export function AssignmentsListView({
           <div className={assignmentStyles.panelHead}>
             <h2 className={assignmentStyles.panelTitle}>Courses</h2>
           </div>
-          {courses.length === 0 && !loadError && (
-            <p className={assignmentStyles.panelNote}>{loading ? "Loading…" : "No courses yet."}</p>
+          {loading && <RailListSkeleton label="Loading…" rowClassName={styles.courseRow} />}
+          {!loading && courses.length === 0 && !loadError && (
+            <p className={assignmentStyles.panelNote}>No courses yet.</p>
           )}
           {courses.map((course) => (
             <div key={course.id} className={styles.courseRow}>

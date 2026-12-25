@@ -21,6 +21,8 @@ export default function AppLayout({
     isWrongSection,
     verifyEmailBanner,
     userCourses,
+    coursesLoading,
+    assignmentLoading,
     hasArchivedCourses,
     feedbackEnabled,
     currentAssignmentInfo,
@@ -45,6 +47,8 @@ export default function AppLayout({
         pathname={pathname}
         user={user}
         userCourses={userCourses}
+        coursesLoading={coursesLoading}
+        assignmentLoading={assignmentLoading}
         hasArchivedCourses={hasArchivedCourses}
         feedbackEnabled={feedbackEnabled}
         currentAssignmentInfo={currentAssignmentInfo}

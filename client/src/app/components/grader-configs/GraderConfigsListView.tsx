@@ -1,5 +1,7 @@
 'use client';
 
+import { ConfigCardSkeletons, FieldPanelSkeleton } from './ConfigSkeletons';
+import { revealClass } from '@/app/components/skeleton';
 import { useState } from 'react';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
@@ -107,7 +109,12 @@ export function GraderConfigsListView({
       <div className={isAdmin ? styles.formLayout : undefined}>
         <div>
           {loading && configs.length === 0 ? (
-            <div className={styles.emptyState}>Loading grader configs...</div>
+            <ConfigCardSkeletons
+              label="Loading grader configs..."
+              count={4}
+              metaLines={2}
+              buttons={['58px', '52px', '92px']}
+            />
           ) : error ? (
             <LoadError message={error} onRetry={onRetry} />
           ) : (
@@ -123,7 +130,7 @@ export function GraderConfigsListView({
                 />
               )}
               {matching.length === 0 && <div className={styles.emptyState}>No configs match your search.</div>}
-              <div className={styles.configList} ref={listRef}>
+              <div className={`${styles.configList} ${revealClass()}`} ref={listRef}>
                 {pageItems.map((config) => {
                   const busy = busyConfigId === config.id;
                   const canDelete = config.canEdit && !config.isSystemDefault;
@@ -206,6 +213,7 @@ export function GraderConfigsListView({
           )}
         </div>
 
+        {isAdmin && !limits && loading && <FieldPanelSkeleton fields={8} columns={1} />}
         {isAdmin && limits && (
           <section className={`${styles.section} ${styles.panel} ${styles.limitsSection}`} aria-labelledby="limits-title">
             <h2 id="limits-title" className={styles.sectionTitle}>

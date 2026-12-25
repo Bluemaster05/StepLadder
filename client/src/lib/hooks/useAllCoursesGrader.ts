@@ -17,6 +17,7 @@ export function useAllCoursesGrader() {
   const [courseCount, setCourseCount] = useState<number | null>(null);
   // Labeled "Course · Assignment", since names repeat across courses
   const [assignments, setAssignments] = useState<GraderFilterOption[]>([]);
+  const [headerLoading, setHeaderLoading] = useState(true);
   const queue = useGraderQueue({});
 
   useEffect(() => {
@@ -36,11 +37,14 @@ export function useAllCoursesGrader() {
             .sort((a, b) => a.title.localeCompare(b.title))
         );
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setHeaderLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  return { courseCount, assignments, queue };
+  return { courseCount, assignments, headerLoading, queue };
 }

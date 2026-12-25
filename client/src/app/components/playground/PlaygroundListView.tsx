@@ -1,5 +1,6 @@
 'use client';
 
+import { ConfigCardSkeletons } from '@/app/components/grader-configs/ConfigSkeletons';
 import { useState } from 'react';
 import Link from 'next/link';
 import { GraderConfigFacts } from '@/app/components/grader-configs/GraderConfigFacts';
@@ -155,7 +156,7 @@ export function PlaygroundListView({
           Your labs
         </h2>
         {loading ? (
-          <div className={configStyles.emptyState}>Loading labs...</div>
+          <ConfigCardSkeletons label="Loading labs..." />
         ) : error ? (
           <LoadError message={error} onRetry={onRetry} />
         ) : labs.length === 0 ? (

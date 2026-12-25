@@ -1,5 +1,7 @@
 'use client';
 
+import { Skeleton } from '@/app/components/skeleton';
+import { AnalyticsSkeleton, ChartSkeleton } from './AnalyticsSkeleton';
 import { useState } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import type { AssignmentAnalyticsDto, StepStatsDto, TimelineDto } from '@/lib/api/analytics.api';
@@ -84,11 +86,13 @@ export function AssignmentAnalyticsView(props: AssignmentAnalyticsViewProps) {
       <AssignmentHeader
         courseLabel={data?.assignment.courseTitle ?? ''}
         courseTitle=""
+        isLoading={loading && !loadError}
         title="Analytics"
         meta={data?.assignment.title}
         actions={
-          data &&
-          data.studentCount > 0 && (
+          loading && !loadError ? (
+            <Skeleton variant="block" width="96px" height="32px" />
+          ) : data && data.studentCount > 0 && (
             <button
               type="button"
               className={assignmentStyles.secondaryButton}
@@ -103,7 +107,7 @@ export function AssignmentAnalyticsView(props: AssignmentAnalyticsViewProps) {
       {loadError ? (
         <LoadError message={loadError} onRetry={onRetry} />
       ) : loading || !data ? (
-        <div className={assignmentStyles.notice}>Loading analytics…</div>
+        <AnalyticsSkeleton tiles={6} hasTabs />
       ) : data.studentCount === 0 || data.steps.length === 0 ? (
         <div className={assignmentStyles.notice}>
           {data.studentCount === 0 ? TEXT.noStudents : TEXT.noSteps}
@@ -591,7 +595,7 @@ function StudentsTab({ data, stepHref, studentHref, timeline, isFlaggedFirst }: 
               />
             </div>
           ) : (
-            <p className={styles.quietNote}>Loading timeline…</p>
+            <ChartSkeleton />
           )}
         </ChartCard>
       )}

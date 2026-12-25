@@ -1,5 +1,7 @@
 'use client';
 
+import { ConfigPageSkeleton } from './ConfigSkeletons';
+import { Skeleton } from '@/app/components/skeleton';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { LoadError } from '@/app/components/load-error';
@@ -98,7 +100,12 @@ export function GraderConfigDetailView({
       <div className={styles.container}>
         {back}
         {loading ? (
-          <div className={styles.emptyState}>Loading grader config...</div>
+          <ConfigPageSkeleton
+            label="Loading grader config..."
+            kind="facts"
+            panels={[2, 4, 1, 6, 5]}
+            buttons={['52px', '92px', '104px']}
+          />
         ) : (
           <LoadError message={loadError ?? 'This grader config could not be found.'} onRetry={onRetry} />
         )}
@@ -300,7 +307,13 @@ export function GraderConfigDetailView({
             {!usage && usageError ? (
               <LoadError message={usageError} onRetry={onRetryUsage} />
             ) : !usage ? (
-              <p className={styles.notice}>Loading...</p>
+              <ul className={styles.usageList}>
+                {['88%', '72%', '80%'].map((width) => (
+                  <li key={width}>
+                    <Skeleton width={width} />
+                  </li>
+                ))}
+              </ul>
             ) : usage.total === 0 ? (
               <p className={styles.notice}>None of your autograded steps use this config.</p>
             ) : (

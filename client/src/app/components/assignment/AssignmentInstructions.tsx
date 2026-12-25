@@ -1,5 +1,6 @@
 'use client';
 
+import { Skeleton } from '@/app/components/skeleton';
 import EditIcon from '@mui/icons-material/Edit';
 import SubjectIcon from '@mui/icons-material/Subject';
 import {
@@ -31,12 +32,14 @@ export interface AssignmentInstructionsProps {
   content: string | null | undefined;
   /** Teacher only. Without it the card only shows, and hides itself when empty. */
   editing?: AssignmentInstructionsEditing;
+  /** Whether there is an overview isn't known yet */
+  loading?: boolean;
 }
 
 /**
  * The assignment's overview, shown above the steps: rich text, plain text or a full HTML page.
  */
-export function AssignmentInstructions({ format, content, editing }: AssignmentInstructionsProps) {
+export function AssignmentInstructions({ format, content, editing, loading = false }: AssignmentInstructionsProps) {
   const isEmpty = !content || isContentDraftEmpty(contentDraftFrom(format, content));
   if (isEmpty && !editing) return null;
 
@@ -49,7 +52,7 @@ export function AssignmentInstructions({ format, content, editing }: AssignmentI
             Overview
           </h2>
         </div>
-        {editing && !editing.isEditing && (
+        {editing && !editing.isEditing && !loading && (
           <button type="button" className={styles.textButton} onClick={editing.onStart}>
             <EditIcon sx={{ fontSize: 16 }} aria-hidden="true" />
             {isEmpty ? 'Add overview' : 'Edit'}
@@ -94,7 +97,7 @@ export function AssignmentInstructions({ format, content, editing }: AssignmentI
           </div>
         </div>
       ) : isEmpty ? (
-        <p className={styles.resourcesSub}>No overview yet.</p>
+        <p className={styles.resourcesSub}>{loading ? <Skeleton width="min(48ch, 100%)" /> : 'No overview yet.'}</p>
       ) : (
         <div className={styles.overviewBody}>
           <ContentViewer format={format} content={content} />

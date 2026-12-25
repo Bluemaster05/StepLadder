@@ -1,5 +1,6 @@
 'use client';
 
+import { SkeletonTableRows, type SkeletonCell } from '@/app/components/skeleton';
 import { useState } from 'react';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
@@ -23,11 +24,20 @@ export interface JobsViewProps {
   jobHref: (key: string) => string;
 }
 
+const JOB_CELLS: SkeletonCell[] = [
+  { label: 'Job', width: '44ch', hasSub: true },
+  { label: 'Schedule', width: '14ch' },
+  { label: 'Last run', width: '30ch', hasSub: true },
+  { label: 'Next run', width: '12ch', hasSub: true },
+  { label: '', width: '84px', kind: 'button', className: jobStyles.actionCell },
+];
+
 /** Every platform job, for platform admins: when it runs, how its last run went, Run now. */
 export function JobsView({ jobs, loading, error, onRetry, startingKey, onRunNow, jobHref }: JobsViewProps) {
   const now = useNow(true);
   // UI-only: Run now starts real work, so it asks first
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
+  const isFirstLoad = loading && jobs.length === 0;
 
   return (
     <div className={styles.container}>
@@ -38,11 +48,9 @@ export function JobsView({ jobs, loading, error, onRetry, startingKey, onRunNow,
         </div>
       </div>
 
-      {loading && jobs.length === 0 ? (
-        <div className={styles.loadingState}>Loading jobs...</div>
-      ) : error ? (
+      {!isFirstLoad && error ? (
         <LoadError message={error} onRetry={onRetry} />
-      ) : jobs.length === 0 ? (
+      ) : !isFirstLoad && jobs.length === 0 ? (
         <div className={styles.emptyState}>No jobs.</div>
       ) : (
         <div className={styles.tableWrapper}>
@@ -59,6 +67,7 @@ export function JobsView({ jobs, loading, error, onRetry, startingKey, onRunNow,
               </tr>
             </thead>
             <tbody>
+              {isFirstLoad && <SkeletonTableRows cells={JOB_CELLS} rows={10} subClassName={styles.cellSub} />}
               {jobs.map((job) => {
                 const result = formatJobResult(job.lastRun?.result ?? null);
                 return (

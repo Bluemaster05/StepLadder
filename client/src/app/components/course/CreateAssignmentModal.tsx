@@ -1,5 +1,6 @@
 'use client';
 
+import { Skeleton, SkeletonRegion, skeletonOrder, skeletonRows } from '@/app/components/skeleton';
 import React, { useEffect } from 'react';
 import { DateTimeField } from './DateTimeField';
 import {
@@ -128,7 +129,15 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
 
         {isLoadingDetails ? (
           <div className={styles.loadingContainer}>
-            Loading assignment details...
+            <SkeletonRegion label="Loading assignment details...">
+              <Skeleton variant="block" width="70%" height="40px" />
+              {skeletonRows(4).map((row) => (
+                <div key={row} className={styles.loadingField} style={skeletonOrder(row + 1)}>
+                  <Skeleton width="16ch" />
+                  <Skeleton variant="block" width="100%" height="44px" />
+                </div>
+              ))}
+            </SkeletonRegion>
           </div>
         ) : loadError ? (
           <LoadError bare message={loadError} onRetry={onRetryLoad} />

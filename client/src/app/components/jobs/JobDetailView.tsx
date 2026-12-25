@@ -1,5 +1,7 @@
 'use client';
 
+import { DetailPageSkeleton } from '@/app/components/grading-runs/DetailSkeletons';
+import { SkeletonTableRows, type SkeletonCell } from '@/app/components/skeleton';
 import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
@@ -64,6 +66,14 @@ function runDuration(run: JobRunDto, nowMs: number): string {
   return formatDuration(Math.max(0, end - new Date(run.startedAt).getTime()));
 }
 
+const RUN_CELLS: SkeletonCell[] = [
+  { label: 'Run', width: '6ch', hasSub: true },
+  { label: 'Status', width: '86px', kind: 'pill' },
+  { label: 'Started', width: '14ch', hasSub: true },
+  { label: 'Took', width: '5ch' },
+  { label: 'Result', width: '18ch' },
+];
+
 /** One platform job: its schedule, Run now, and every run it has made. */
 export function JobDetailView({
   job,
@@ -106,7 +116,11 @@ export function JobDetailView({
       <div className={styles.container}>
         {backLink}
         {loading ? (
-          <div className={styles.loadingState}>Loading job...</div>
+          <DetailPageSkeleton
+            label="Loading job..."
+            main={[{ facts: 3 }, { boxHeight: '220px' }]}
+            rail={[{ facts: 4, boxHeight: '38px' }]}
+          />
         ) : (
           <LoadError message={error ?? 'This job could not be found.'} onRetry={onRetry} />
         )}
@@ -215,9 +229,7 @@ export function JobDetailView({
           <h2 id="runs-title" className={styles.sectionTitle}>
             Runs
           </h2>
-          {runsLoading && runs.length === 0 ? (
-            <div className={styles.loadingState}>Loading runs...</div>
-          ) : runs.length === 0 ? (
+          {!runsLoading && runs.length === 0 ? (
             <div className={styles.emptyState}>No runs yet.</div>
           ) : (
             <div className={styles.tableWrapper}>
@@ -232,6 +244,9 @@ export function JobDetailView({
                   </tr>
                 </thead>
                 <tbody>
+                  {runsLoading && runs.length === 0 && (
+                    <SkeletonTableRows cells={RUN_CELLS} rows={4} subClassName={styles.cellSub} />
+                  )}
                   {runs.map((run) => {
                     const result = formatJobResult(run.result);
                     const isOpen = openRunId === run.id;

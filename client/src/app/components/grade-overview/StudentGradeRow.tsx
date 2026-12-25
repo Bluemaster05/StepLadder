@@ -1,5 +1,6 @@
 'use client';
 
+import { StepCardSkeletons } from '@/app/components/assignment/AssignmentSkeletons';
 import { StepStatusPill } from '@/app/components/assignment/StepCard';
 import { GradeOverrideControl, OverriddenTag, type SaveGradeOverride } from '@/app/components/grade-override';
 import {
@@ -132,7 +133,7 @@ export function StudentGradeRow({
             onSave={onOverrideAssignmentDueDate}
           />
           {student.isLoadingSteps ? (
-            <p className={styles.expandedNote}>Loading steps...</p>
+            <StepCardSkeletons label="Loading steps..." count={Math.max(1, student.totalSteps)} />
           ) : student.stepsFailed ? (
             <p className={styles.expandedNote} role="alert">
               Could not load steps. Close and reopen this student to try again.

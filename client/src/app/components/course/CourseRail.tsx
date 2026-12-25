@@ -1,5 +1,7 @@
 'use client';
 
+import { CalendarSkeleton } from '../dashboard/DashboardSkeletons';
+import { LoadingText, Skeleton } from '@/app/components/skeleton';
 import { AppLink } from '@/app/components/app-link';
 import { DashboardCalendar } from '../dashboard/DashboardCalendar';
 import { DashboardLadder, type LadderEntry } from '../dashboard/DashboardLadder';
@@ -94,7 +96,7 @@ export function CourseSchedule({ today, loading, assignments, assignmentHref, la
           legend="Assignment due"
         />
       ) : (
-        <div className={panelStyles.railPlaceholder} />
+        <CalendarSkeleton />
       )}
       <DashboardLadder today={today} loading={loading} entries={ladder} />
     </>
@@ -106,6 +108,7 @@ function plural(count: number, noun: string): string {
 }
 
 export interface StudentCourseProgressPanelProps {
+  loading: boolean;
   assignments: StudentAssignmentItem[];
   /** The assignment the page suggests working on, if any */
   next: StudentAssignmentItem | null;
@@ -113,6 +116,7 @@ export interface StudentCourseProgressPanelProps {
 }
 
 export function StudentCourseProgressPanel({
+  loading,
   assignments,
   next,
   assignmentHref,
@@ -126,8 +130,10 @@ export function StudentCourseProgressPanel({
       <h2 className={panelStyles.railTitle}>Course progress</h2>
       <p className={styles.progressStat}>
         <span className={styles.progressFigure}>
-          {completed}
-          <span className={styles.progressTotal}>/{assignments.length}</span>
+          <LoadingText loading={loading}>
+            {completed}
+            <span className={styles.progressTotal}>/{assignments.length}</span>
+          </LoadingText>
         </span>
         <span className={styles.progressLabel}>complete</span>
       </p>
@@ -141,8 +147,21 @@ export function StudentCourseProgressPanel({
         <span className={styles.progressFill} style={{ width: `${percent}%` }} />
       </div>
       <p className={styles.progressMeta}>
-        {percent}% · {plural(remaining, 'assignment')} remaining
+        <LoadingText loading={loading} width="28ch">
+          {percent}% · {plural(remaining, 'assignment')} remaining
+        </LoadingText>
       </p>
+      {loading && (
+        <>
+          <div className={styles.progressDivider} />
+          <p className={styles.nextLinkLabel}>
+            <Skeleton width="8ch" />
+          </p>
+          <p className={styles.nextLinkTitle}>
+            <Skeleton width="16ch" />
+          </p>
+        </>
+      )}
       {next && (
         <>
           <div className={styles.progressDivider} />

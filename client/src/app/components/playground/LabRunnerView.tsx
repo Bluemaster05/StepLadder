@@ -1,5 +1,7 @@
 'use client';
 
+import { PanelSkeleton } from '@/app/components/grading-runs/DetailSkeletons';
+import { SkeletonRegion } from '@/app/components/skeleton';
 import type { ReactNode } from 'react';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { RUN_STATUS_LABELS } from '@/app/components/grading-runs/types';
@@ -78,7 +80,10 @@ export function LabRunnerView(props: LabRunnerViewProps) {
             ) : props.detail ? (
               props.detail
             ) : props.detailLoading ? (
-              <div className={configStyles.emptyState}>Loading run...</div>
+              <SkeletonRegion label="Loading run...">
+                <PanelSkeleton facts={4} />
+                <PanelSkeleton boxHeight="200px" />
+              </SkeletonRegion>
             ) : (
               <div className={configStyles.emptyState}>This sample hasn&apos;t been run yet.</div>
             )}

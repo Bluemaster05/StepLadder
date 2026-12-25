@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingText } from '@/app/components/skeleton';
 import { AppLink } from '@/app/components/app-link';
 import { HoverCard } from '@/app/components/tooltip';
 import type { StudentCards } from './types';
@@ -37,11 +38,19 @@ export function StudentHoverCard({ courseId, studentId, name, email, courseTitle
           <>
             <div className={styles.fact}>
               <dt>Assignments completed</dt>
-              <dd>{summary ? `${summary.completedAssignments} of ${summary.totalAssignments}` : '…'}</dd>
+              <dd>
+                <LoadingText loading={!summary} width="6ch">
+                  {summary && `${summary.completedAssignments} of ${summary.totalAssignments}`}
+                </LoadingText>
+              </dd>
             </div>
             <div className={styles.fact}>
               <dt>Points</dt>
-              <dd>{summary ? `${summary.pointsEarned} / ${summary.totalPoints}` : '…'}</dd>
+              <dd>
+                <LoadingText loading={!summary} width="7ch">
+                  {summary && `${summary.pointsEarned} / ${summary.totalPoints}`}
+                </LoadingText>
+              </dd>
             </div>
           </>
         )}

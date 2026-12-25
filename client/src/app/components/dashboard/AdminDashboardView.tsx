@@ -1,5 +1,8 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { DashboardTableSkeleton, PipelineSkeleton, RailRowSkeletons } from "./DashboardSkeletons";
+import { LoadingText, revealClass } from "@/app/components/skeleton";
 import Link from "next/link";
 import { useNow } from "@/app/components/grading-status";
 import type { GradingHealthDto, GradingRunsSummaryDto } from "@/lib/api/grading-runs.api";
@@ -131,7 +134,12 @@ export function AdminDashboardView({
   const nowMs = useNow(today !== null);
   const counts = summary?.counts;
   const failureRate = counts && counts.total > 0 ? Math.round(percent(counts.error, counts.total)) : null;
-  const dash = loading ? "…" : "—";
+  /** A platform setting's value, or a dash when it couldn't be loaded. */
+  const settingValue = (value: ReactNode) => (
+    <LoadingText loading={loading} width="7ch">
+      {value ?? "—"}
+    </LoadingText>
+  );
   const status = statusState(health, summary);
 
   const courseCards = [
@@ -188,10 +196,12 @@ export function AdminDashboardView({
               })}
             </p>
             <h1 className={styles.welcomeTitle}>Platform overview</h1>
-            {status && (
+            {(loading || status) && (
               <p className={styles.welcomeNote}>
-                {status.dotClass && <i className={`${styles.statusDot} ${status.dotClass}`} aria-hidden="true" />}
-                {status.label}
+                {status?.dotClass && <i className={`${styles.statusDot} ${status.dotClass}`} aria-hidden="true" />}
+                <LoadingText loading={loading} width="26ch">
+                  {status?.label}
+                </LoadingText>
               </p>
             )}
           </div>
@@ -210,10 +220,15 @@ export function AdminDashboardView({
             <div className={styles.statTop}>
               <span>Users</span>
             </div>
-            <p className={styles.statValue}>{userCounts?.all ?? dash}</p>
-            {userCounts && (
+            <p className={styles.statValue}>
+              <LoadingText loading={loading}>{userCounts?.all ?? "—"}</LoadingText>
+            </p>
+            {(loading || userCounts) && (
               <p className={styles.statSub}>
-                {`${plural(userCounts.STUDENT, "student")} · ${plural(userCounts.TEACHER, "teacher")} · ${plural(userCounts.PLATFORM_ADMIN, "admin")}`}
+                <LoadingText loading={loading} width="30ch">
+                  {userCounts &&
+                    `${plural(userCounts.STUDENT, "student")} · ${plural(userCounts.TEACHER, "teacher")} · ${plural(userCounts.PLATFORM_ADMIN, "admin")}`}
+                </LoadingText>
               </p>
             )}
           </div>
@@ -227,22 +242,28 @@ export function AdminDashboardView({
                 health && !health.workersOnline ? adminStyles.valueWarning : ""
               }`}
             >
-              {health ? (health.workersOnline ?? "Offline") : dash}
-            </p>
-            <p className={styles.statSub}>
-              {health ? `${health.queued} queued · ${health.running} running` : "Online now"}
-            </p>
+              <LoadingText loading={loading}>{health ? (health.workersOnline ?? "Offline") : "—"}</LoadingText>
+              </p>
+              <p className={styles.statSub}>
+                <LoadingText loading={loading} width="20ch">
+                  {health ? `${health.queued} queued · ${health.running} running` : "Online now"}
+                </LoadingText>
+              </p>
           </div>
 
           <div className={styles.statCard}>
             <div className={styles.statTop}>
               <span>Runs this week</span>
             </div>
-            <p className={styles.statValue}>{counts?.total ?? dash}</p>
+            <p className={styles.statValue}>
+              <LoadingText loading={loading}>{counts?.total ?? "—"}</LoadingText>
+            </p>
             <p className={styles.statSub}>
-              {counts
-                ? `${counts.error} failed${failureRate !== null ? ` · ${failureRate}% failure rate` : ""}`
-                : "Last 7 days"}
+              <LoadingText loading={loading} width="24ch">
+                {counts
+                  ? `${counts.error} failed${failureRate !== null ? ` · ${failureRate}% failure rate` : ""}`
+                  : "Last 7 days"}
+              </LoadingText>
             </p>
           </div>
 
@@ -253,13 +274,15 @@ export function AdminDashboardView({
             <p
               className={`${styles.statValue} ${errors && errors.count > 0 ? adminStyles.valueWarning : ""}`}
             >
-              {errors ? formatCapped(errors) : dash}
-            </p>
-            <p className={styles.statSub}>
-              {failedRequests
-                ? `${formatCapped(failedRequests)} failed ${failedRequests.count === 1 && !failedRequests.hasMore ? "request" : "requests"} · last 24 hours`
-                : "Last 24 hours"}
-            </p>
+              <LoadingText loading={loading}>{errors ? formatCapped(errors) : "—"}</LoadingText>
+              </p>
+              <p className={styles.statSub}>
+                <LoadingText loading={loading} width="30ch">
+                  {failedRequests
+                    ? `${formatCapped(failedRequests)} failed ${failedRequests.count === 1 && !failedRequests.hasMore ? "request" : "requests"} · last 24 hours`
+                    : "Last 24 hours"}
+                </LoadingText>
+              </p>
           </div>
         </section>
 
@@ -269,8 +292,16 @@ export function AdminDashboardView({
               <div className={styles.statTop}>
                 <span>{card.label}</span>
               </div>
-              <p className={styles.statValue}>{card.value ?? dash}</p>
-              {card.detail && <p className={styles.statSub}>{card.detail}</p>}
+              <p className={styles.statValue}>
+                <LoadingText loading={loading}>{card.value ?? "—"}</LoadingText>
+              </p>
+              {(loading || card.detail) && (
+                <p className={styles.statSub}>
+                  <LoadingText loading={loading} width="22ch">
+                    {card.detail}
+                  </LoadingText>
+                </p>
+              )}
             </div>
           ))}
         </section>
@@ -282,10 +313,12 @@ export function AdminDashboardView({
               View grading runs →
             </Link>
           </div>
-          {!counts ? (
-            <p className={styles.emptyCard}>{loading ? "Loading grading runs…" : "Grading runs could not be loaded"}</p>
+          {loading ? (
+            <PipelineSkeleton />
+          ) : !counts ? (
+            <p className={styles.emptyCard}>Grading runs could not be loaded</p>
           ) : (
-            <div className={adminStyles.card}>
+            <div className={`${adminStyles.card} ${revealClass()}`}>
               {counts.total === 0 ? (
                 <p className={adminStyles.muted}>No grading runs in the last 7 days</p>
               ) : (
@@ -339,12 +372,14 @@ export function AdminDashboardView({
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>Failing steps</h2>
           </div>
-          {!summary || summary.failingSteps.length === 0 ? (
+          {loading ? (
+            <DashboardTableSkeleton label="Loading…" rowClassName={adminStyles.failRow} />
+          ) : !summary || summary.failingSteps.length === 0 ? (
             <p className={styles.emptyCard}>
-              {loading ? "Loading…" : summary ? "No steps had failed runs this week" : "Failing steps could not be loaded"}
+              {summary ? "No steps had failed runs this week" : "Failing steps could not be loaded"}
             </p>
           ) : (
-            <div className={styles.table}>
+            <div className={`${styles.table} ${revealClass()}`}>
               <div className={`${styles.row} ${adminStyles.failRow} ${styles.rowHead}`}>
                 <span>Step</span>
                 <span>Failed</span>
@@ -382,10 +417,12 @@ export function AdminDashboardView({
               View logs →
             </Link>
           </div>
-          {!recentLogs || recentLogs.length === 0 ? (
-            <p className={styles.emptyCard}>{loading ? "Loading logs…" : recentLogs ? "Nothing logged recently" : "Logs could not be loaded"}</p>
+          {loading ? (
+            <DashboardTableSkeleton label="Loading logs…" rowClassName={adminStyles.logRow} leadingPill />
+          ) : !recentLogs || recentLogs.length === 0 ? (
+            <p className={styles.emptyCard}>{recentLogs ? "Nothing logged recently" : "Logs could not be loaded"}</p>
           ) : (
-            <div className={styles.table}>
+            <div className={`${styles.table} ${revealClass()}`}>
               {recentLogs.map((log) => (
                 <div key={log.id} className={`${styles.row} ${adminStyles.logRow}`}>
                   <span>
@@ -413,10 +450,9 @@ export function AdminDashboardView({
           <div className={styles.cardHead}>
             <h2 className={styles.railTitle}>Jobs</h2>
           </div>
-          {!jobs?.length && (
-            <p className={styles.railMeta}>
-              {loading ? "Loading jobs…" : jobs ? "No jobs" : "Jobs could not be loaded"}
-            </p>
+          {loading && <RailRowSkeletons label="Loading jobs…" count={9} subLines={2} hasPill />}
+          {!loading && !jobs?.length && (
+            <p className={styles.railMeta}>{jobs ? "No jobs" : "Jobs could not be loaded"}</p>
           )}
           {jobs?.map((job) => (
             <Link key={job.key} href={`${JOBS_HREF}/${job.key}`} className={styles.configRow}>
@@ -444,31 +480,31 @@ export function AdminDashboardView({
           </div>
           <dl className={adminStyles.settings}>
             <dt>Student grading slots</dt>
-            <dd>{limits ? String(limits.gradingConcurrency) : "—"}</dd>
+            <dd>{settingValue(limits?.gradingConcurrency)}</dd>
             <dt>Playground run slots</dt>
-            <dd>{limits ? String(limits.sandboxConcurrency) : "—"}</dd>
+            <dd>{settingValue(limits?.sandboxConcurrency)}</dd>
             <dt>Container CPU cap</dt>
-            <dd>{limits ? `${limits.graderCpuLimit} vCPU` : "—"}</dd>
+            <dd>{settingValue(limits && `${limits.graderCpuLimit} vCPU`)}</dd>
             <dt>Playground shells</dt>
-            <dd>{limits ? String(limits.maxSandboxSessions) : "—"}</dd>
+            <dd>{settingValue(limits?.maxSandboxSessions)}</dd>
             <dt>Max grading time</dt>
-            <dd>{limits ? `${limits.maxGraderTimeoutSeconds}s` : "—"}</dd>
+            <dd>{settingValue(limits && `${limits.maxGraderTimeoutSeconds}s`)}</dd>
             <dt>Max grader memory</dt>
-            <dd>{limits ? `${limits.maxGraderMemoryMb} MB` : "—"}</dd>
+            <dd>{settingValue(limits && `${limits.maxGraderMemoryMb} MB`)}</dd>
             <dt>Max upload size</dt>
-            <dd>{limits ? `${limits.maxUploadMb} MB` : "—"}</dd>
+            <dd>{settingValue(limits && `${limits.maxUploadMb} MB`)}</dd>
             <dt>Max image build time</dt>
-            <dd>{limits ? `${limits.maxBuildSeconds}s` : "—"}</dd>
+            <dd>{settingValue(limits && `${limits.maxBuildSeconds}s`)}</dd>
             <dt>Image build memory</dt>
-            <dd>{limits ? `${limits.maxBuildMemoryMb} MB` : "—"}</dd>
+            <dd>{settingValue(limits && `${limits.maxBuildMemoryMb} MB`)}</dd>
             <dt>Max grader image size</dt>
-            <dd>{limits ? `${limits.maxImageMb} MB` : "—"}</dd>
+            <dd>{settingValue(limits && `${limits.maxImageMb} MB`)}</dd>
             <dt>Requests recorded</dt>
             <dd title={settings ? REQUEST_LOG_MODE_LABELS[settings.requestLogMode] : undefined}>
-              {settings ? (settings.requestLogMode === "ALL" ? "Every request" : "Failed only") : "—"}
+              {settingValue(settings && (settings.requestLogMode === "ALL" ? "Every request" : "Failed only"))}
             </dd>
             <dt>Log retention</dt>
-            <dd>{settings ? plural(settings.logRetentionDays, "day") : "—"}</dd>
+            <dd>{settingValue(settings && plural(settings.logRetentionDays, "day"))}</dd>
           </dl>
           <Link href={CONFIGS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
             Change limits →
@@ -483,20 +519,25 @@ export function AdminDashboardView({
             <h2 className={styles.railTitle}>Shortcuts</h2>
           </div>
           {[
-            { href: USERS_HREF, title: "Users", detail: userCounts ? plural(userCounts.all, "account") : "Manage accounts" },
+            { href: USERS_HREF, title: "Users", detail: userCounts ? plural(userCounts.all, "account") : "Manage accounts", isCount: true },
             {
               href: CONFIGS_HREF,
               title: "Grader configs",
               detail: configCount !== null ? plural(configCount, "config") : "Autograder environments",
+              isCount: true,
             },
-            { href: LOGS_HREF, title: "Logs", detail: "Requests, errors, and warnings" },
-            { href: PERFORMANCE_HREF, title: "Performance", detail: "Response times and server load" },
-            { href: RUNS_HREF, title: "Grading runs", detail: "Autograding across all courses" },
+            { href: LOGS_HREF, title: "Logs", detail: "Requests, errors, and warnings", isCount: false },
+            { href: PERFORMANCE_HREF, title: "Performance", detail: "Response times and server load", isCount: false },
+            { href: RUNS_HREF, title: "Grading runs", detail: "Autograding across all courses", isCount: false },
           ].map((link) => (
             <Link key={link.href} href={link.href} className={styles.configRow}>
               <span className={styles.rowMain}>
                 <span className={adminStyles.railRowTitle}>{link.title}</span>
-                <span className={styles.rowSub}>{link.detail}</span>
+                <span className={styles.rowSub}>
+                  <LoadingText loading={loading && link.isCount} width="12ch">
+                    {link.detail}
+                  </LoadingText>
+                </span>
               </span>
               <span className={styles.configChevron}>
                 <svg

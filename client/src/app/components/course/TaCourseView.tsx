@@ -1,5 +1,7 @@
 'use client';
 
+import { AssignmentRowSkeletons } from './CourseSkeletons';
+import { LoadingText, Skeleton } from '@/app/components/skeleton';
 import { AppLink } from '@/app/components/app-link';
 import { ArrowUpRightIcon } from '../header/icons';
 import { LinkedStatCard } from '../dashboard/LinkedStatCard';
@@ -49,6 +51,7 @@ export function TaCourseView({
   const graderHref = `/courses/${courseId}/grader`;
   const drafts = assignments.filter((assignment) => assignment.visableToStudents === false).length;
   const eyebrow = [course.sequence, course.term].filter(Boolean).join(' · ');
+  const isTitleLoading = loading && !course.title;
 
   const ladder = toLadderEntries(
     assignments,
@@ -62,17 +65,23 @@ export function TaCourseView({
       <div className={panelStyles.mainColumn}>
         <header className={panelStyles.pageHeader}>
           <div className={panelStyles.pageHeaderText}>
-            {eyebrow && <p className={panelStyles.welcomeDate}>{eyebrow}</p>}
-            <h1 className={panelStyles.welcomeTitle}>{course.title}</h1>
+            {(eyebrow || isTitleLoading) && (
+              <p className={panelStyles.welcomeDate}>{eyebrow || <Skeleton width="24ch" />}</p>
+            )}
+            <h1 className={panelStyles.welcomeTitle}>
+              <LoadingText loading={isTitleLoading} width="min(12ch, 100%)">
+                {course.title}
+              </LoadingText>
+            </h1>
             <p className={panelStyles.welcomeNote}>
-              {loading
-                ? 'Loading course…'
-                : [
-                    enrolledStudentsCount !== null && plural(enrolledStudentsCount, 'student'),
-                    !loadError && plural(assignments.length, 'assignment'),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+              <LoadingText loading={loading} width="26ch">
+                {[
+                  enrolledStudentsCount !== null && plural(enrolledStudentsCount, 'student'),
+                  !loadError && plural(assignments.length, 'assignment'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </LoadingText>
             </p>
           </div>
           <div className={panelStyles.headerActions}>
@@ -104,7 +113,9 @@ export function TaCourseView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? '…' : (enrolledStudentsCount ?? '—')}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={loading}>{enrolledStudentsCount ?? '—'}</LoadingText>
+            </p>
             <p className={panelStyles.statSub}>Roster &amp; grades</p>
           </AppLink>
 
@@ -112,14 +123,16 @@ export function TaCourseView({
             <div className={panelStyles.statTop}>
               <span>TAs assigned</span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? '…' : (taCount ?? '—')}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={loading}>{taCount ?? '—'}</LoadingText>
+            </p>
           </div>
 
           <LinkedStatCard
             href={graderHref}
             label="Requires grading"
             info={TIPS.needsGrading}
-            value={loading ? '…' : (needsGradingCount ?? '—')}
+            value={<LoadingText loading={loading}>{needsGradingCount ?? '—'}</LoadingText>}
             sub={!loading && needsGradingCount === 0 && 'All caught up'}
           />
 
@@ -127,9 +140,13 @@ export function TaCourseView({
             <div className={panelStyles.statTop}>
               <span>Published</span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? '…' : loadError ? '—' : assignments.length - drafts}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={loading}>{loadError ? '—' : assignments.length - drafts}</LoadingText>
+            </p>
             <p className={panelStyles.statSub}>
-              {!loadError && (drafts > 0 ? plural(drafts, 'draft') : 'All published')}
+              <LoadingText loading={loading} width="12ch">
+                {!loadError && (drafts > 0 ? plural(drafts, 'draft') : 'All published')}
+              </LoadingText>
             </p>
           </div>
         </section>
@@ -137,8 +154,12 @@ export function TaCourseView({
         <section aria-label="Assignments">
           <div className={panelStyles.sectionHead}>
             <h2 className={panelStyles.sectionTitle}>Assignments</h2>
-            {assignments.length > 0 && (
-              <span className={panelStyles.sectionCount}>{assignments.length} total</span>
+            {(loading || assignments.length > 0) && (
+              <span className={panelStyles.sectionCount}>
+                <LoadingText loading={loading} width="7ch">
+                  {assignments.length} total
+                </LoadingText>
+              </span>
             )}
           </div>
 
@@ -153,6 +174,7 @@ export function TaCourseView({
                 <span className={panelStyles.dueCell}>Due</span>
                 <span />
               </div>
+              {loading && <AssignmentRowSkeletons role="ta" />}
               {assignments.map((assignment, index) => {
                 const due = formatDueCell(assignment.dueDate, todayStart);
                 return (

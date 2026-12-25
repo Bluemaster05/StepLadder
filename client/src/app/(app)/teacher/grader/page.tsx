@@ -11,7 +11,7 @@ function plural(count: number, noun: string): string {
 
 /** Every course's submissions in one grader, reached from the dashboard. */
 export default function AllCoursesGraderPage() {
-  const { courseCount, assignments, queue } = useAllCoursesGrader();
+  const { courseCount, assignments, headerLoading, queue } = useAllCoursesGrader();
   const { onBrowseFiles, filesModal } = useSubmissionFilesModal();
   const studentCards = useStudentCards('teacher');
 
@@ -25,7 +25,7 @@ export default function AllCoursesGraderPage() {
             ? ''
             : `${plural(assignments.length, 'assignment')} across ${plural(courseCount, 'course')}`
         }
-        queue={queue}
+        headerLoading={headerLoading} queue={queue}
         studentCards={studentCards}
         assignments={assignments}
         gradingRunsHref="/teacher/grading-runs"

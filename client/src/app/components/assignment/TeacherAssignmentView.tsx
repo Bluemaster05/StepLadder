@@ -1,5 +1,6 @@
 'use client';
 
+import { Skeleton, revealClass } from '@/app/components/skeleton';
 import { AppLink } from '@/app/components/app-link';
 import type { ReactNode } from 'react';
 import { AssignmentHeader } from './AssignmentHeader';
@@ -94,6 +95,8 @@ export function TeacherAssignmentView({
   progressOverviewHref,
   analyticsHref,
 }: TeacherAssignmentViewProps) {
+  // Loading again, e.g. after saving a step, keeps what is on screen
+  const isFirstLoad = loading && steps.length === 0;
   const { total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
   const archived = Boolean(assignment?.course?.archivedAt);
@@ -104,10 +107,17 @@ export function TeacherAssignmentView({
         <AssignmentHeader
           courseLabel={label}
           courseTitle={title}
-          title={assignment?.title ?? 'Assignment'}
-          meta={staffAssignmentMeta(steps.length, total, overview.studentCount)}
+          isLoading={isFirstLoad}
+          title={assignment?.title ?? (isFirstLoad ? '' : 'Assignment')}
+          meta={
+            isFirstLoad || overview.isLoading
+              ? undefined
+              : staffAssignmentMeta(steps.length, total, overview.studentCount)
+          }
           actions={
-            assignment && (
+            isFirstLoad ? (
+              ['86px', '88px', '96px'].map((width) => <Skeleton key={width} variant="block" width={width} height="32px" />)
+            ) : assignment && (
               <>
                 {archived && <span className={styles.heroBadge}>Archived</span>}
                 <span
@@ -161,6 +171,7 @@ export function TeacherAssignmentView({
           format={assignment?.instructionsFormat}
           content={assignment?.instructions}
           editing={archived ? undefined : instructionsEditing}
+          loading={isFirstLoad}
         />
 
         {(!archived || attachments.loading || attachments.items.length > 0 || attachments.error) && (
@@ -182,8 +193,8 @@ export function TeacherAssignmentView({
 
         <StepsSectionHeader onAddStep={archived ? undefined : onOpenCreateStep} />
 
-        <div className={styles.stepsList}>
-          {loading ? (
+        <div className={`${styles.stepsList} ${revealClass(isFirstLoad)}`}>
+          {isFirstLoad ? (
             <StepsLoadingState />
           ) : loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
@@ -236,6 +247,7 @@ export function TeacherAssignmentView({
       <aside className={styles.rail}>
         <StaffProgressPanel overview={overview} href={progressOverviewHref} />
         <StaffGradingPanel
+          loading={overview.isLoading}
           runs={overview.runs}
           steps={steps}
           graderHref={graderHref}
@@ -243,6 +255,7 @@ export function TeacherAssignmentView({
           needsGradingCount={needsGradingCount}
         />
         <StaffDetailsPanel
+          loading={isFirstLoad}
           assignment={assignment}
           today={today}
           totalPoints={total}
