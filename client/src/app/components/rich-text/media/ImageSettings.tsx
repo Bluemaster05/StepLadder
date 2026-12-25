@@ -25,10 +25,8 @@ export function ImageSettings({ editor }: { editor: Editor }) {
     editor.chain().updateAttributes('image', attributes).run();
 
   return (
-    // COPY-AUDIT: claude-opus
     <div role="group" aria-label="Image settings" className={styles.settings}>
       <div className={styles.alignGroup}>
-        {/* COPY-AUDIT: claude-opus */}
         <button
           type="button"
           aria-pressed={state.align === 'left'}
@@ -37,7 +35,6 @@ export function ImageSettings({ editor }: { editor: Editor }) {
         >
           Left
         </button>
-        {/* COPY-AUDIT: claude-opus */}
         <button
           type="button"
           aria-pressed={state.align === 'center'}
@@ -54,7 +51,6 @@ export function ImageSettings({ editor }: { editor: Editor }) {
           checked={state.showCaption}
           onChange={(event) => update({ showCaption: event.target.checked })}
         />
-        {/* COPY-AUDIT: claude-opus */}
         Show as caption
       </label>
       <label className={styles.check}>
@@ -63,7 +59,6 @@ export function ImageSettings({ editor }: { editor: Editor }) {
           checked={state.border}
           onChange={(event) => update({ border: event.target.checked })}
         />
-        {/* COPY-AUDIT: claude-opus */}
         Border
       </label>
     </div>
@@ -73,7 +68,6 @@ export function ImageSettings({ editor }: { editor: Editor }) {
 function AltInput({ value, onChange }: { value: string; onChange: (alt: string) => void }) {
   const [draft, setDraft] = useDraft(value, onChange);
   return (
-    // COPY-AUDIT: claude-opus
     <input
       type="text"
       aria-label="Image description"

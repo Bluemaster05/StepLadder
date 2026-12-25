@@ -51,7 +51,6 @@ export function ImageCarouselEditor({
   return (
     <>
       <div className={styles.panelHeader}>
-        {/* COPY-AUDIT: claude-opus */}
         <span className={styles.panelTitle}>Image carousel</span>
         <label className={styles.check}>
           <input
@@ -59,11 +58,9 @@ export function ImageCarouselEditor({
             checked={showCaptions}
             onChange={(event) => onShowCaptionsChange(event.target.checked)}
           />
-          {/* COPY-AUDIT: claude-opus */}
           Show captions
         </label>
         <button type="button" onClick={onRemove} className={styles.textBtn}>
-          {/* COPY-AUDIT: claude-opus */}
           Remove carousel
         </button>
       </div>
@@ -80,7 +77,6 @@ export function ImageCarouselEditor({
             }
           />
           <div className={styles.rowActions}>
-            {/* COPY-AUDIT: claude-opus */}
             <button
               type="button"
               aria-label={`Move image ${index + 1} up`}
@@ -90,7 +86,6 @@ export function ImageCarouselEditor({
             >
               ↑
             </button>
-            {/* COPY-AUDIT: claude-opus */}
             <button
               type="button"
               aria-label={`Move image ${index + 1} down`}
@@ -100,7 +95,6 @@ export function ImageCarouselEditor({
             >
               ↓
             </button>
-            {/* COPY-AUDIT: claude-opus */}
             <button
               type="button"
               aria-label={`Remove image ${index + 1}`}
@@ -123,14 +117,12 @@ export function ImageCarouselEditor({
           onChange={(event) => void handleFiles(event)}
         />
         <button type="button" onClick={() => fileInputRef.current?.click()} className={styles.btn}>
-          {/* COPY-AUDIT: claude-opus */}
           Upload images
         </button>
-        {/* COPY-AUDIT: claude-opus */}
         <input
           type="url"
           aria-label="Image URL"
-          placeholder="or paste an image URL"
+          placeholder="Paste an image URL"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           onKeyDown={(event) => {
@@ -147,7 +139,6 @@ export function ImageCarouselEditor({
           disabled={!isImageSrc(trimmedUrl)}
           className={styles.btn}
         >
-          {/* COPY-AUDIT: claude-opus */}
           Add
         </button>
       </div>
@@ -166,10 +157,9 @@ function DescriptionInput({
 }) {
   const [draft, setDraft] = useDraft(value, onChange);
   return (
-    // COPY-AUDIT: claude-opus
     <input
       type="text"
-      aria-label={`Description of image ${position}`}
+      aria-label={`Image ${position} description`}
       placeholder="Description"
       value={draft}
       onChange={(event) => setDraft(event.target.value)}

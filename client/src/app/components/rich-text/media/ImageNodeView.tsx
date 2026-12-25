@@ -37,7 +37,6 @@ export function ImageNodeView({ node, editor, selected }: ReactNodeViewProps) {
         <button
           type="button"
           onClick={() => setIsZoomed(true)}
-          // COPY-AUDIT: claude-opus
           aria-label={`View full size${alt ? `: ${alt}` : ''}`}
           className={`${styles.imageHolder} ${styles.zoomBtn}`}
         >

@@ -371,7 +371,6 @@ function ReadyToolbar({ editor, disabled }: { editor: Editor; disabled: boolean 
           </svg>
         </ToolbarButton>
 
-        {/* COPY-AUDIT: claude-opus */}
         <ToolbarButton
           label="Code Tabs"
           title="Code Tabs"
@@ -435,7 +434,6 @@ function ReadyToolbar({ editor, disabled }: { editor: Editor; disabled: boolean 
           </svg>
         </ToolbarButton>
 
-        {/* COPY-AUDIT: claude-opus */}
         <ToolbarButton
           label="Image Carousel"
           title="Image Carousel"
@@ -448,7 +446,6 @@ function ReadyToolbar({ editor, disabled }: { editor: Editor; disabled: boolean 
           </svg>
         </ToolbarButton>
 
-        {/* COPY-AUDIT: claude-opus */}
         <ToolbarButton
           label="Video"
           title="Video"

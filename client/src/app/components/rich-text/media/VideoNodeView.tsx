@@ -33,7 +33,6 @@ export function VideoNodeView({
       controls
       playsInline
       preload="metadata"
-      // COPY-AUDIT: claude-opus
       aria-label={title || 'Video'}
       className={styles.video}
     />
@@ -48,24 +47,20 @@ export function VideoNodeView({
       className={`${styles.panel} ${selected ? styles.panelSelected : ''}`}
     >
       <div className={styles.panelHeader}>
-        {/* COPY-AUDIT: claude-opus */}
         <span className={styles.panelTitle}>Video</span>
         <button type="button" onClick={deleteNode} className={styles.textBtn}>
-          {/* COPY-AUDIT: claude-opus */}
           Remove video
         </button>
       </div>
-      {/* COPY-AUDIT: claude-opus */}
       <input
         type="url"
         aria-label="Video URL"
-        placeholder="Link to an MP4 or WebM file"
+        placeholder="Video URL (MP4 or WebM)"
         value={srcDraft}
         onChange={(event) => setSrcDraft(event.target.value)}
         onKeyDown={ignoreEnter}
         className={styles.input}
       />
-      {/* COPY-AUDIT: claude-opus */}
       <input
         type="text"
         aria-label="Video description"

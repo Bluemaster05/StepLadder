@@ -24,7 +24,6 @@ function popularity(language: CodeLanguage): number {
 
 /** Every language Shiki bundles plus plain text, the popular ones first. */
 const LANGUAGES: CodeLanguage[] = [
-  // COPY-AUDIT: claude-opus
   { id: 'text', name: 'Plain text', aliases: ['plaintext', 'txt'] },
   ...bundledLanguagesInfo.map(({ id, name, aliases }) => ({ id, name, aliases: aliases ?? [] })),
 ].sort((a, b) => popularity(a) - popularity(b) || a.name.localeCompare(b.name));

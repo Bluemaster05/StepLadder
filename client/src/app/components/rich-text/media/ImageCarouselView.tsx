@@ -48,7 +48,6 @@ export function ImageCarouselView({
   };
 
   return (
-    // COPY-AUDIT: claude-opus
     <section
       aria-roledescription="carousel"
       aria-label="Images"
@@ -64,7 +63,6 @@ export function ImageCarouselView({
               key={index}
               type="button"
               aria-hidden={!isActive}
-              // COPY-AUDIT: claude-opus
               aria-label={`View full size${image.alt ? `: ${image.alt}` : ''}`}
               tabIndex={isActive ? 0 : -1}
               disabled={Math.abs(offset) > 1}
@@ -80,7 +78,6 @@ export function ImageCarouselView({
 
       {count > 1 && (
         <div className={styles.controls}>
-          {/* COPY-AUDIT: claude-opus */}
           <button
             type="button"
             aria-label="Previous image"
@@ -93,7 +90,6 @@ export function ImageCarouselView({
             {active + 1} / {count}
             <span className={styles.srOnly}>{current.alt && `: ${current.alt}`}</span>
           </span>
-          {/* COPY-AUDIT: claude-opus */}
           <button
             type="button"
             aria-label="Next image"
