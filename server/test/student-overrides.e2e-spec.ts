@@ -15,6 +15,9 @@ import {
 } from './helpers/factories';
 import { User } from '../src/users/entities/user.entity';
 import { Role } from '../src/users/enums/role.enum';
+import { Course } from '../src/courses/entities/course.entity';
+import { GradingType } from '../src/grading-type/entities/grading-type.entity';
+import { SubmissionType } from '../src/submission-type/entities/submission-type.entity';
 import { Step } from '../src/steps/entities/step.entity';
 import { Submission } from '../src/submissions/entities/submission.entity';
 import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
@@ -398,6 +401,78 @@ describe('Per-student attempt and due-date overrides (e2e)', () => {
     await clearDueDate(teacher, studentUser.id);
     expect((await staffView()).dueDateOverride).toBeNull();
     expect((await studentView()).dueDateOverride).toBeNull();
+  });
+
+  it('lets a student with an extension submit after the class due date, until it is closed', async () => {
+    const fork = ctx.orm.em.fork();
+    const past = await seedAssignment(
+      fork,
+      await fork.findOneOrFail(Course, courseId),
+      { title: 'Past due', due_date: new Date(Date.now() - 60_000) },
+    );
+    const submissionType = await fork.findOneOrFail(SubmissionType, {
+      type: SubmissionTypeEnum.PlainText,
+    });
+    const work = await seedStep(fork, past, {
+      submissionType,
+      gradingType: await fork.findOneOrFail(GradingType, {
+        type: GradingTypeEnum.CHECKOFF,
+      }),
+    });
+    const reading = await seedStep(fork, past, {
+      submissionType,
+      gradingType: await fork.findOneOrFail(GradingType, {
+        type: GradingTypeEnum.NONE,
+      }),
+    });
+    await teacher
+      .put(
+        `/api/assignments/${past.id}/students/${studentUser.id}/due-date-override`,
+      )
+      .set('X-CSRF-Token', await csrf(teacher))
+      .send({ dueDate: new Date(Date.now() + 3_600_000).toISOString() })
+      .expect(204);
+
+    const accepts = async (agent: Agent) => {
+      const one = await agent.get(`/api/assignments/${past.id}`).expect(200);
+      const list = await agent
+        .get(`/api/assignments?courseId=${courseId}`)
+        .expect(200);
+      const listed = (
+        list.body as { id: number; acceptsSubmissions: boolean }[]
+      ).find((a) => a.id === past.id);
+      expect(one.body).not.toHaveProperty('ownDueDate');
+      const body = one.body as { acceptsSubmissions: boolean };
+      expect(listed?.acceptsSubmissions).toBe(body.acceptsSubmissions);
+      return body.acceptsSubmissions;
+    };
+    const submit = async (agent: Agent, status: number) =>
+      agent
+        .post('/api/submissions')
+        .set('X-CSRF-Token', await csrf(agent))
+        .field('step_id', work.id)
+        .field('content', 'late work')
+        .expect(status);
+    const complete = async (agent: Agent, status: number) =>
+      agent
+        .post(`/api/steps/${reading.id}/complete`)
+        .set('X-CSRF-Token', await csrf(agent))
+        .expect(status);
+
+    expect(await accepts(student)).toBe(true);
+    expect(await accepts(student2)).toBe(false);
+    await submit(student2, 409);
+    await complete(student2, 409);
+    await submit(student, 201);
+    await complete(student, 201);
+
+    await teacher
+      .patch(`/api/assignments/${past.id}`)
+      .set('X-CSRF-Token', await csrf(teacher))
+      .send({ isClosed: true })
+      .expect(200);
+    expect(await accepts(student)).toBe(false);
+    await submit(student, 409);
   });
 
   it('respects due-date extensions in SendDueRemindersJob', async () => {

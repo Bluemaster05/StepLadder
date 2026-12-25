@@ -78,7 +78,12 @@ export async function seedAssignment(
   overrides: Partial<
     Pick<
       Assignment,
-      'title' | 'visableToStudents' | 'stepProgressionMode' | 'due_date'
+      | 'title'
+      | 'visableToStudents'
+      | 'stepProgressionMode'
+      | 'due_date'
+      | 'isClosed'
+      | 'allowLateSubmissions'
     >
   > = {},
 ) {

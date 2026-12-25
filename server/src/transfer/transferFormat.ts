@@ -221,6 +221,15 @@ export class TransferAssignment {
   @IsBoolean()
   visibleToStudents!: boolean;
 
+  /** This and allowLateSubmissions are missing from files made before they existed. */
+  @IsBoolean()
+  @IsOptional()
+  isClosed?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  allowLateSubmissions?: boolean;
+
   @IsString()
   @IsOptional()
   instructions?: string | null;

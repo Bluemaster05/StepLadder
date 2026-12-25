@@ -501,4 +501,109 @@ describe('SubmissionsController (e2e)', () => {
       .set('X-CSRF-Token', csrfToken)
       .expect(403);
   });
+
+  describe('closing an assignment', () => {
+    let assignmentId: number;
+    let textStep: number;
+    let readStep: number;
+    const past = new Date(Date.now() - 60_000).toISOString();
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+
+    const setAssignment = async (body: object) => {
+      const res = await teacherAgent
+        .patch(`/api/assignments/${assignmentId}`)
+        .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
+        .send(body)
+        .expect(200);
+      return res.body as { acceptsSubmissions: boolean };
+    };
+    const submit = async (from: ReturnType<typeof request.agent>) =>
+      from
+        .post('/api/submissions')
+        .set('X-CSRF-Token', await getCsrfToken(from))
+        .field('step_id', textStep)
+        .field('content', 'an answer');
+    const complete = async () =>
+      agent
+        .post(`/api/steps/${readStep}/complete`)
+        .set('X-CSRF-Token', await getCsrfToken(agent));
+
+    beforeAll(async () => {
+      const created = await teacherAgent
+        .post('/api/assignments')
+        .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
+        .send({
+          title: 'Closing',
+          course_id: courseId,
+          due_date: past,
+          visableToStudents: true,
+        })
+        .expect(201);
+      assignmentId = created.body.id;
+
+      const em = orm.em.fork();
+      const step = async (grading: GradingTypeEnum, type: SubmissionTypeEnum) =>
+        teacherAgent
+          .post('/api/steps')
+          .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
+          .field('assignment_id', assignmentId)
+          .field('title', type)
+          .field('points', '5')
+          .field(
+            'grading_type_id',
+            (await em.findOneOrFail(GradingType, { type: grading })).id,
+          )
+          .field(
+            'submission_type_id',
+            (await em.findOneOrFail(SubmissionType, { type })).id,
+          )
+          .expect(201);
+      textStep = (
+        await step(GradingTypeEnum.CHECKOFF, SubmissionTypeEnum.PlainText)
+      ).body.id;
+      readStep = (await step(GradingTypeEnum.NONE, SubmissionTypeEnum.None))
+        .body.id;
+    });
+
+    it('refuses students once the due date has passed, but not the teacher', async () => {
+      const list = await agent
+        .get(`/api/assignments?courseId=${courseId}`)
+        .expect(200);
+      expect(list.body).toContainEqual(
+        expect.objectContaining({
+          id: assignmentId,
+          isClosed: false,
+          acceptsSubmissions: false,
+        }),
+      );
+      expect((await submit(agent)).status).toBe(409);
+      expect((await complete()).status).toBe(409);
+      expect((await submit(teacherAgent)).status).toBe(201);
+    });
+
+    it('refuses students when closed by hand before the due date', async () => {
+      const saved = await setAssignment({ due_date: future, isClosed: true });
+      expect(saved.acceptsSubmissions).toBe(false);
+      expect((await submit(agent)).status).toBe(409);
+    });
+
+    it('takes late work when that is allowed', async () => {
+      const saved = await setAssignment({
+        due_date: past,
+        isClosed: false,
+        allowLateSubmissions: true,
+      });
+      expect(saved.acceptsSubmissions).toBe(true);
+      expect((await submit(agent)).status).toBe(201);
+      expect((await complete()).status).toBe(201);
+    });
+
+    it('does not let a student reopen it', async () => {
+      await agent
+        .patch(`/api/assignments/${assignmentId}`)
+        .set('X-CSRF-Token', await getCsrfToken(agent))
+        .send({ allowLateSubmissions: true })
+        .expect(403);
+    });
+  });
 });

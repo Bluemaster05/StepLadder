@@ -31,6 +31,7 @@ import {
   assignmentOverrideDto,
   stepOverrideDto,
 } from '../grade-overrides/dto/grade-override.dto';
+import { loadOwnDueDates } from '../student-overrides/ownDueDates';
 import { AssignmentDueDateOverride } from '../student-overrides/entities/assignment-due-date-override.entity';
 import {
   attemptOverrideDto,
@@ -107,6 +108,8 @@ export class AssignmentsService {
       due_date: createAssignmentDto.due_date,
       course,
       visableToStudents: createAssignmentDto.visableToStudents ?? false,
+      isClosed: createAssignmentDto.isClosed ?? false,
+      allowLateSubmissions: createAssignmentDto.allowLateSubmissions ?? false,
       stepProgressionMode:
         createAssignmentDto.step_progression_mode ??
         StepProgressionModeEnum.FREE,
@@ -153,7 +156,9 @@ export class AssignmentsService {
       qb.andWhere({ 'c.archivedAt': null });
     }
 
-    return qb.getResult();
+    const assignments = await qb.getResult();
+    await loadOwnDueDates(this.em, assignments, currentUser.id);
+    return assignments;
   }
 
   async findOne(id: number, currentUser: JwtPayload) {
@@ -189,6 +194,7 @@ export class AssignmentsService {
       throw new NotFoundException(`Assignment with id ${id} not found`);
     }
 
+    await loadOwnDueDates(this.em, [assignment], currentUser.id);
     return assignment;
   }
 

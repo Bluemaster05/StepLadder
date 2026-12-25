@@ -57,6 +57,23 @@ export class CreateAssignmentDto {
   visableToStudents?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'Closes the assignment: students can read it but not hand anything in, whatever its due date',
+    example: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  isClosed?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Whether students may still hand in work after the due date',
+    example: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  allowLateSubmissions?: boolean;
+
+  @ApiPropertyOptional({
     description: 'How steps are presented to students',
     example: 'FREE',
     enum: StepProgressionModeEnum,

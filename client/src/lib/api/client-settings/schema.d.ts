@@ -3302,6 +3302,16 @@ export interface components {
              */
             visableToStudents: boolean;
             /**
+             * @description Closes the assignment: students can read it but not hand anything in, whatever its due date
+             * @example false
+             */
+            isClosed?: boolean;
+            /**
+             * @description Whether students may still hand in work after the due date
+             * @example false
+             */
+            allowLateSubmissions?: boolean;
+            /**
              * @description How steps are presented to students
              * @example FREE
              * @enum {string}
@@ -3350,6 +3360,21 @@ export interface components {
              * @example true
              */
             visableToStudents: boolean;
+            /**
+             * @description Whether the teacher closed the assignment
+             * @example false
+             */
+            isClosed: boolean;
+            /**
+             * @description Whether students may still hand in work after the due date
+             * @example false
+             */
+            allowLateSubmissions: boolean;
+            /**
+             * @description Whether students can hand in work right now: not closed, and not past a due date that is enforced
+             * @example true
+             */
+            acceptsSubmissions: boolean;
             /** @description The course associated with the assignment */
             course: components["schemas"]["CourseResponseDto"];
             /**
@@ -3780,6 +3805,16 @@ export interface components {
              * @example true
              */
             visableToStudents?: boolean;
+            /**
+             * @description Closes the assignment: students can read it but not hand anything in, whatever its due date
+             * @example false
+             */
+            isClosed?: boolean;
+            /**
+             * @description Whether students may still hand in work after the due date
+             * @example false
+             */
+            allowLateSubmissions?: boolean;
             /**
              * @description How steps are presented to students
              * @example FREE
@@ -9384,7 +9419,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Conflict. Step requires submission or previous steps are not complete. */
+            /** @description Conflict. Step requires submission, previous steps are not complete, or the assignment is closed. */
             409: {
                 headers: {
                     [name: string]: unknown;

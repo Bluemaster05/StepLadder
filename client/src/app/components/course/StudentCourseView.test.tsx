@@ -21,6 +21,7 @@ function item(
     isStarted: false,
     statusLabel: 'Not started',
     isUpcoming: false,
+    isClosed: false,
     ...overrides,
   };
 }
@@ -69,6 +70,17 @@ describe('StudentCourseView', () => {
     expect(past[0]).toContain('Overdue');
     expect(past[1]).toContain('1Oldest');
     expect(past[1]).toContain('Complete');
+  });
+
+  it('shows closed work as Closed, and never suggests it next', () => {
+    renderView([
+      item(1, 'Missed', new Date(2026, 8, 1), { isClosed: true }),
+      item(2, 'Closed early', new Date(2026, 9, 22), { isClosed: true }),
+    ]);
+    expect(rows('Past assignments')[0]).toContain('Closed');
+    expect(rows('Past assignments')[0]).not.toContain('Overdue');
+    expect(rows('Current assignments')[0]).toContain('Closed');
+    expect(screen.queryByRole('region', { name: 'Up next' })).toBeNull();
   });
 
   it('keeps one list when nothing is past', () => {
