@@ -231,6 +231,14 @@
   color: var(--color-grading-error);
 }
 
+/* The status with the due countdown, which wraps under it when there's no room */
+.statusStack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
 .statusInline {
   display: inline-flex;
   align-items: center;

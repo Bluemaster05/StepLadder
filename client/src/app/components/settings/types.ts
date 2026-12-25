@@ -22,6 +22,21 @@ export interface ChangeEmailFormState {
   onSubmit: () => void;
 }
 
+/** Change password form: the current password, and the new one twice (see useChangePassword) */
+export interface ChangePasswordFormState {
+  currentPassword: string;
+  setCurrentPassword: (value: string) => void;
+  newPassword: string;
+  setNewPassword: (value: string) => void;
+  confirmPassword: string;
+  setConfirmPassword: (value: string) => void;
+  submitting: boolean;
+  error: string | null;
+  /** Set once the password is changed: what to tell the user */
+  doneMessage: string | null;
+  onSubmit: () => void;
+}
+
 /** Notification switches: one per notification that applies to the user */
 export interface NotificationSettingsState {
   preferences: NotificationPreferenceDto[];

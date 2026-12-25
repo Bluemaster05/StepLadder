@@ -281,6 +281,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/platform-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Course, assignment and enrollment counts across the platform */
+        get: operations["CoursesController_platformTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses/{id}/student-candidates": {
         parameters: {
             query?: never;
@@ -1664,6 +1681,23 @@ export interface paths {
         put?: never;
         /** Set a new password with the token from a reset or welcome email. Signs out every session. */
         post: operations["AuthController_resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change the current user's password. Signs out every session but this one. */
+        post: operations["AuthController_changePassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3093,6 +3127,18 @@ export interface components {
         };
         ArchivedCourseCountDto: {
             count: number;
+        };
+        PlatformCourseTotalsDto: {
+            /** @description Courses that are not archived */
+            activeCourses: number;
+            archivedCourses: number;
+            /** @description Assignments students can see */
+            visibleAssignments: number;
+            /** @description Assignments hidden from students */
+            hiddenAssignments: number;
+            /** @description A student in two courses counts as two enrollments */
+            studentEnrollments: number;
+            teachingAssistantEnrollments: number;
         };
         StudentCandidateDto: {
             id: number;
@@ -5411,6 +5457,18 @@ export interface components {
              */
             password: string;
         };
+        ChangePasswordDto: {
+            /**
+             * @description The user's current password, so a borrowed session can't take the account
+             * @example password123
+             */
+            currentPassword: string;
+            /**
+             * @description The new password (6 to 128 characters)
+             * @example password456
+             */
+            password: string;
+        };
         ChangeEmailDto: {
             /**
              * @description The new email. It changes once this address confirms.
@@ -7568,6 +7626,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArchivedCourseCountDto"];
+                };
+            };
+        };
+    };
+    CoursesController_platformTotals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformCourseTotalsDto"];
+                };
+            };
+            /** @description Forbidden. Only platform admins can see platform totals. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };
@@ -11716,6 +11802,47 @@ export interface operations {
             };
             /** @description Bad Request. The link is invalid, used or expired. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponseDto"];
+                };
+            };
+            /** @description Bad Request. The current password is wrong, or the new one is not 6 to 128 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

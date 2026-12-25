@@ -6,6 +6,7 @@ import type { GradingHealthDto, GradingRunsSummaryDto } from "@/lib/api/grading-
 import type { AppLogListItemDto, LoggingSettingsDto } from "@/lib/api/admin-logs.api";
 import type { PlatformJobDto } from "@/lib/api/admin-jobs.api";
 import type { GraderLimitsDto } from "@/lib/api/grader-configs.api";
+import type { PlatformCourseTotalsDto } from "@/lib/api/courses.api";
 import type { UserListResponseDto } from "@/lib/api/users.api";
 import { formatDuration } from "@/app/components/grading-status";
 import { TruncatedText } from "@/app/components/tooltip";
@@ -33,6 +34,8 @@ export interface CappedCount {
 
 export interface AdminDashboardData {
   userCounts: UserListResponseDto["counts"] | null;
+  /** Across every course, archived ones included */
+  courseTotals: PlatformCourseTotalsDto | null;
   health: GradingHealthDto | null;
   summary: GradingRunsSummaryDto | null;
   /** App errors in the last 24 hours */
@@ -49,6 +52,7 @@ export interface AdminDashboardData {
 
 export const EMPTY_ADMIN_DASHBOARD: AdminDashboardData = {
   userCounts: null,
+  courseTotals: null,
   health: null,
   summary: null,
   errors: null,
@@ -111,6 +115,7 @@ export function AdminDashboardView({
   loadError,
   onRetry,
   userCounts,
+  courseTotals,
   health,
   summary,
   errors,
@@ -128,6 +133,26 @@ export function AdminDashboardView({
   const failureRate = counts && counts.total > 0 ? Math.round(percent(counts.error, counts.total)) : null;
   const dash = loading ? "…" : "—";
   const status = statusState(health, summary);
+
+  const courseCards = [
+    {
+      label: "Courses",
+      value: courseTotals && courseTotals.activeCourses + courseTotals.archivedCourses,
+      detail: courseTotals && `${courseTotals.activeCourses} active · ${courseTotals.archivedCourses} archived`,
+    },
+    {
+      label: "Assignments",
+      value: courseTotals && courseTotals.visibleAssignments + courseTotals.hiddenAssignments,
+      detail: courseTotals && `${courseTotals.visibleAssignments} published · ${plural(courseTotals.hiddenAssignments, "draft")}`,
+    },
+    {
+      label: "Enrollments",
+      value: courseTotals && courseTotals.studentEnrollments + courseTotals.teachingAssistantEnrollments,
+      detail:
+        courseTotals &&
+        `${plural(courseTotals.studentEnrollments, "student")} · ${plural(courseTotals.teachingAssistantEnrollments, "TA")}`,
+    },
+  ];
 
   const bar = counts
     ? [
@@ -236,6 +261,18 @@ export function AdminDashboardView({
                 : "Last 24 hours"}
             </p>
           </div>
+        </section>
+
+        <section className={adminStyles.totals} aria-label="Course totals">
+          {courseCards.map((card) => (
+            <div key={card.label} className={styles.statCard}>
+              <div className={styles.statTop}>
+                <span>{card.label}</span>
+              </div>
+              <p className={styles.statValue}>{card.value ?? dash}</p>
+              {card.detail && <p className={styles.statSub}>{card.detail}</p>}
+            </div>
+          ))}
         </section>
 
         <section aria-label="Grading pipeline">
