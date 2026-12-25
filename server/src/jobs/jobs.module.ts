@@ -8,6 +8,7 @@ import { PruneExpiredSessionsJob } from './definitions/pruneExpiredSessions.job'
 import { PruneGraderImagesJob } from './definitions/pruneGraderImages.job';
 import { PruneDanglingImagesJob } from './definitions/pruneDanglingImages.job';
 import { PruneDockerImageTarballsJob } from './definitions/pruneDockerImageTarballs.job';
+import { PruneArchivedSubmissionFilesJob } from './definitions/pruneArchivedSubmissionFiles.job';
 import { MeasureStorageJob } from './definitions/measureStorage.job';
 import { GraderImagesModule } from '../grader-images/grader-images.module';
 import { StorageModule } from '../storage/storage.module';
@@ -22,6 +23,7 @@ const JOBS = [
   PruneGraderImagesJob,
   PruneDanglingImagesJob,
   PruneDockerImageTarballsJob,
+  PruneArchivedSubmissionFilesJob,
   MeasureStorageJob,
   SendDueRemindersJob,
   SendGradingDigestJob,
