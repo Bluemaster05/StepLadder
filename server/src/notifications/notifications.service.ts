@@ -9,6 +9,11 @@ import { Role } from '../users/enums/role.enum';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { Submission } from '../submissions/entities/submission.entity';
+import { Assignment } from '../assignments/entities/assignment.entity';
+import { AssignmentGradeOverride } from '../grade-overrides/entities/assignment-grade-override.entity';
+import { Step } from '../steps/entities/step.entity';
+import { Solution } from '../submissions/entities/solution.entity';
+import { assignmentGradeSummary } from './assignmentGradeSummary';
 import { MailService } from '../mail/mail.service';
 import { appLink } from '../mail/mailConfig';
 import { stackOf } from '../logging/stackOf';
@@ -30,7 +35,7 @@ export const settingsLink = () => appLink('/settings', {}, process.env);
 
 /**
  * Notification emails: each user's choices of which they get, and sending the ones that
- * happen as people use the app (grades, failed jobs). The scheduled ones (due reminders,
+ * happen as work is graded or jobs fail. The scheduled ones (due reminders,
  * grading digest) are platform jobs in ./jobs.
  */
 @Injectable()
@@ -119,7 +124,7 @@ export class NotificationsService {
   }
 
   /**
-   * Records that a scheduled notification about `key` is going to the user. False when it
+   * Records that a send-once notification about `key` is going to the user. False when it
    * already went, so a job that runs again (or twice at once) sends it only once.
    */
   async claimSend(
@@ -144,7 +149,8 @@ export class NotificationsService {
 
   /**
    * Tells the student a teacher or TA graded, checked off or commented on their
-   * submission. A side task: it never fails the grading request.
+   * submission. When that was the last step to grade, they get the assignment's email
+   * instead of both. A side task: it never fails the grading request.
    */
   async notifyGradePosted(submissionId: number): Promise<void> {
     try {
@@ -154,13 +160,14 @@ export class NotificationsService {
         { populate: ['solution.user', 'solution.step.assignment.course'] },
       );
       const student = submission.solution.user;
+      const { assignment } = submission.solution.step;
+      if (await this.notifyAssignmentGraded(assignment.id, student.id)) return;
       const [recipient] = await this.recipients(
         [student.id],
         NotificationType.GRADE_POSTED,
       );
       if (!recipient) return;
       const step = submission.solution.step;
-      const assignment = step.assignment;
       const course = assignment.course;
       await this.mail.send({
         template: 'grade-posted',
@@ -184,6 +191,119 @@ export class NotificationsService {
         `Could not send the grade email for submission ${submissionId}`,
         stackOf(err),
       );
+    }
+  }
+
+  /**
+   * Tells the student every step of an assignment is graded, once per assignment. Call it
+   * after any grade is saved; it checks whether that was the last one. Returns whether the
+   * email was sent. A side task: it never throws, so it can't fail the grading.
+   */
+  async notifyAssignmentGraded(
+    assignmentId: number,
+    studentId: number,
+  ): Promise<boolean> {
+    try {
+      // Its own copy, so steps the caller loaded before grading aren't stale here
+      const em = this.em.fork();
+      const [recipient] = await this.recipients(
+        [studentId],
+        NotificationType.ASSIGNMENT_GRADED,
+        em,
+      );
+      if (!recipient) return false;
+
+      const assignment = await em.findOne(
+        Assignment,
+        {
+          id: assignmentId,
+          visableToStudents: true,
+          course: { archivedAt: null },
+        },
+        { populate: ['course'] },
+      );
+      if (!assignment) return false;
+      // Teachers and TAs try steps too, and their own runs aren't grades
+      const enrolled = await em.count(CourseMembership, {
+        course: assignment.course.id,
+        user: studentId,
+        role: CourseMembershipRole.STUDENT,
+      });
+      if (enrolled === 0) return false;
+
+      const steps = await em.find(
+        Step,
+        { assignment: assignmentId, isDraft: false },
+        { populate: ['gradingType'], orderBy: { order: 'asc' } },
+      );
+      const solutions = await em.find(
+        Solution,
+        { user: studentId, step: { $in: steps.map((s) => s.id) } },
+        {
+          populate: ['submissions'],
+          // What they handed in and the feedback can be large, and aren't needed
+          fields: [
+            'step',
+            'attempts',
+            'isComplete',
+            'gradeOverride',
+            'submissions.grade',
+            'submissions.status',
+            'submissions.createdAt',
+          ],
+        },
+      );
+      const summary = assignmentGradeSummary(
+        steps,
+        new Map(solutions.map((s) => [s.step.id, s])),
+      );
+      if (!summary) return false;
+      const override = await em.findOne(AssignmentGradeOverride, {
+        assignment: assignmentId,
+        user: studentId,
+      });
+
+      const key = `assignment:${assignmentId}`;
+      if (
+        !(await this.claimSend(
+          em,
+          recipient,
+          NotificationType.ASSIGNMENT_GRADED,
+          key,
+        ))
+      ) {
+        return false;
+      }
+      const sent = await this.mail.send({
+        template: 'assignment-graded',
+        to: recipient.email,
+        data: {
+          firstName: recipient.firstName,
+          assignmentTitle: assignment.title,
+          courseTitle: assignment.course.title,
+          ...summary,
+          grade: override?.grade ?? summary.grade,
+          link: appLink(
+            `/student/courses/${assignment.course.id}/assignments/${assignmentId}`,
+          ),
+          settingsLink: settingsLink(),
+        },
+      });
+      if (!sent) {
+        // It never got into the queue, so let the next grade try again
+        await em.nativeDelete(NotificationSent, {
+          user: studentId,
+          type: NotificationType.ASSIGNMENT_GRADED,
+          key,
+        });
+      }
+      return sent;
+    } catch (err) {
+      this.logger.error(
+        `Could not send the fully graded email for assignment ${assignmentId} to user ${studentId}`,
+        stackOf(err),
+      );
+      return false;
     }
   }
 

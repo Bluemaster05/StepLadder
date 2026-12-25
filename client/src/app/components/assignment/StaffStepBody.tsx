@@ -21,14 +21,22 @@ export interface StaffStepBodyProps {
   submission: StepSubmissionState;
   /** The step's files and links. */
   attachments: AttachmentsState;
+  /** Archived courses are read-only, so test submissions are hidden. */
+  readOnly?: boolean;
   onBrowseFiles?: BrowseSubmissionFiles;
 }
 
 /** The read-only view of a step for teachers and TAs, with their test submission tucked away. */
-export function StaffStepBody({ step, submission, attachments, onBrowseFiles }: StaffStepBodyProps) {
+export function StaffStepBody({
+  step,
+  submission,
+  attachments,
+  readOnly = false,
+  onBrowseFiles,
+}: StaffStepBodyProps) {
   // An ungraded step takes no submissions, so there is nothing to test
   const showTestArea =
-    getStepSubmissionTypeName(step) !== 'None' && step.gradingType?.type !== 'NONE';
+    !readOnly && getStepSubmissionTypeName(step) !== 'None' && step.gradingType?.type !== 'NONE';
 
   return (
     <>

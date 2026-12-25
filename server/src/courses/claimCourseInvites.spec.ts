@@ -39,6 +39,7 @@ describe('claimCourseInvites', () => {
     ).resolves.toBe(0);
     expect(em.find).toHaveBeenCalledWith(CourseInvite, {
       email: 'ada@example.com',
+      course: { archivedAt: null },
     });
     expect(em.create).not.toHaveBeenCalled();
     expect(em.flush).not.toHaveBeenCalled();

@@ -27,6 +27,10 @@ export function useAdminEmailPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Mail server form: a copy of the saved settings until Save
+  const [provider, setProvider] = useState<MailSettingsDto['provider']>('SMTP');
+  const [graphTenantId, setGraphTenantId] = useState('');
+  const [graphClientId, setGraphClientId] = useState('');
+  const [graphClientSecret, setGraphClientSecret] = useState('');
   const [host, setHost] = useState('');
   const [port, setPort] = useState('587');
   const [secure, setSecure] = useState(false);
@@ -46,6 +50,10 @@ export function useAdminEmailPage() {
 
   const fillForm = useCallback((saved: MailSettingsDto) => {
     setSettings(saved);
+    setProvider(saved.provider);
+    setGraphTenantId(saved.graphTenantId);
+    setGraphClientId(saved.graphClientId);
+    setGraphClientSecret('');
     setHost(saved.host);
     setPort(String(saved.port));
     setSecure(saved.secure);
@@ -85,6 +93,10 @@ export function useAdminEmailPage() {
     setSaving(true);
     setSaveError(null);
     const res = await updateMailSettings({
+      provider,
+      graphTenantId: graphTenantId.trim(),
+      graphClientId: graphClientId.trim(),
+      ...(graphClientSecret.trim() ? { graphClientSecret: graphClientSecret.trim() } : {}),
       host: host.trim(),
       port: Number(port),
       secure,
@@ -98,7 +110,7 @@ export function useAdminEmailPage() {
     if (res.success && res.data) {
       fillForm(res.data);
       notifySuccess(
-        res.data.host
+        res.data.host || res.data.provider === 'MICROSOFT_GRAPH'
           ? 'Settings saved.'
           : 'Settings saved. Without a mail server, emails are logged only.',
       );
@@ -108,7 +120,21 @@ export function useAdminEmailPage() {
     } else {
       setSaveError(res.error?.message ?? 'Could not save the mail settings');
     }
-  }, [host, port, secure, username, password, removePassword, fromAddress, timeZone, fillForm]);
+  }, [
+    provider,
+    graphTenantId,
+    graphClientId,
+    graphClientSecret,
+    host,
+    port,
+    secure,
+    username,
+    password,
+    removePassword,
+    fromAddress,
+    timeZone,
+    fillForm,
+  ]);
 
   const onSendTest = useCallback(async () => {
     setTestSending(true);
@@ -123,6 +149,16 @@ export function useAdminEmailPage() {
   }, [testTo]);
 
   const form: MailServerFormState = {
+    provider,
+    setProvider,
+    graphTenantId,
+    setGraphTenantId,
+    graphClientId,
+    setGraphClientId,
+    graphClientSecret,
+    setGraphClientSecret,
+    graphClientSecretSet: settings?.graphClientSecretSet ?? false,
+    graphClientSecretUnreadable: settings?.graphClientSecretUnreadable ?? false,
     host,
     setHost,
     port,

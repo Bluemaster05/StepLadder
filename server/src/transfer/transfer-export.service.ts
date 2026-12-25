@@ -18,6 +18,7 @@ import {
   getGradingFilesDir,
   getLabSamplesDir,
 } from '../common/functions/storagePaths';
+import { exportFileName } from '../common/functions/exportFileName';
 import type { JwtPayload } from '../common/types/JwtPayload.interface';
 import { Course } from '../courses/entities/course.entity';
 import { GraderConfig } from '../grader-configs/entities/grader-config.entity';
@@ -271,10 +272,7 @@ export class TransferExportService {
       courses.length + labs.length === 1
         ? (courses[0]?.title ?? labs[0]?.name)
         : null;
-    // Plain characters: the name goes in a header and onto any operating system
-    const name = only?.replace(/[^A-Za-z0-9 _-]+/g, ' ').trim();
-    const date = new Date().toISOString().slice(0, 10);
-    return `${name || 'StepLadder export'} ${date}${TRANSFER_EXTENSION}`;
+    return exportFileName(only ?? '', TRANSFER_EXTENSION);
   }
 
   private async courses(

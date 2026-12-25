@@ -22,6 +22,7 @@ import {
   getSubmissionsDir,
   getUploadTempDir,
 } from '../src/common/functions/storagePaths';
+import { Course } from '../src/courses/entities/course.entity';
 import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
 import { GradingRun } from '../src/grading-runs/entities/grading-run.entity';
 import { GradingRunTriggerEnum } from '../src/grading-runs/enums/gradingRunTrigger.enum';
@@ -44,6 +45,7 @@ describe('Files inside zips (e2e)', () => {
   let student: Agent;
   let classmate: Agent;
   let admin: Agent;
+  let courseId: number;
   let stepId: number;
   let draftStepId: number;
   let noGraderStepId: number;
@@ -73,6 +75,7 @@ describe('Files inside zips (e2e)', () => {
     const classmateUser = await seedUser(db, Role.STUDENT);
     const adminUser = await seedUser(db, Role.PLATFORM_ADMIN);
     const course = await seedCourse(db, teacherUser);
+    courseId = course.id;
     await enroll(db, course, taUser, CourseMembershipRole.TEACHING_ASSISTANT);
     await enroll(db, course, studentUser);
     await enroll(db, course, classmateUser);
@@ -327,6 +330,23 @@ describe('Files inside zips (e2e)', () => {
       expect((await save(otherTeacher, change)).status).toBe(404);
       expect((await save(await guest(app), change)).status).toBe(401);
       expect(await currentName()).toBe(version);
+    });
+
+    it('can be read but not changed once the course is archived', async () => {
+      const version = await currentName();
+      const archive = (archivedAt: Date | null) =>
+        em().nativeUpdate(Course, { id: courseId }, { archivedAt });
+      await archive(new Date());
+      try {
+        await files(teacher).expect(200);
+        const res = await save(teacher, { path: 'run.sh', version });
+        expect(res.status).toBeGreaterThanOrEqual(400);
+        expect(res.status).toBeLessThan(500);
+        expect(res.body.message).toMatch(/archived/i);
+        expect(await currentName()).toBe(version);
+      } finally {
+        await archive(null);
+      }
     });
 
     it('needs a CSRF token', async () => {

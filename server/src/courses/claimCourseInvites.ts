@@ -26,7 +26,11 @@ export async function claimCourseInvites(
   if (isStudent ? !user.emailVerifiedAt : !dropIfNotStudent) {
     return 0;
   }
-  const invites = await em.find(CourseInvite, { email: user.email });
+  // Archived courses are read-only, so their invites stay untouched while archived
+  const invites = await em.find(CourseInvite, {
+    email: user.email,
+    course: { archivedAt: null },
+  });
   if (invites.length === 0) {
     return 0;
   }

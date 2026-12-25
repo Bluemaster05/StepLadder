@@ -19,6 +19,10 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionStorageService } from './submission-storage.service';
 import { SolutionService } from './solution.service';
 import { CoursesService } from '../courses/courses.service';
+import {
+  ARCHIVED_COURSE_MESSAGE,
+  assertCourseNotArchived,
+} from '../courses/archivedCourse';
 import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { stackOf } from '../logging/stackOf';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
@@ -119,6 +123,7 @@ export class SubmissionsService {
       step.assignment.id,
       userPayload,
     );
+    assertCourseNotArchived(assignment?.course);
     if (
       assignment &&
       assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL &&
@@ -287,9 +292,13 @@ export class SubmissionsService {
     };
   }
 
-  /** Why a submission can't be re-run, or null when it can. Needs solution.step.gradingType. */
+  /** Why a submission can't be re-run, or null when it can. Needs solution.step.gradingType and assignment.course. */
   private rerunRefusal(submission: Submission): string | null {
-    const { gradingType } = submission.solution.step;
+    const step = submission.solution.step;
+    if (step.assignment?.course?.archivedAt) {
+      return ARCHIVED_COURSE_MESSAGE;
+    }
+    const { gradingType } = step;
     if (gradingType.type !== GradingTypeEnum.AUTOGRADE) {
       return `Only submissions for autograded steps can be re-run`;
     }
@@ -322,8 +331,10 @@ export class SubmissionsService {
     await this.em.populate(submission, [
       'solution.step.gradingType',
       'solution.step.submissionType',
+      'solution.step.assignment.course',
     ]);
     const step = submission.solution.step;
+    assertCourseNotArchived(step.assignment?.course);
 
     const refusal = this.rerunRefusal(submission);
     if (refusal) throw new ConflictException(refusal);
@@ -394,6 +405,7 @@ export class SubmissionsService {
     await this.em.populate(submissions, [
       'solution.step.gradingType',
       'solution.step.submissionType',
+      'solution.step.assignment.course',
     ]);
     const reasons = new Map<number, string>();
     const eligible: { submission: Submission; gradingFileName: string }[] = [];
@@ -739,6 +751,8 @@ export class SubmissionsService {
     user: JwtPayload,
   ) {
     const submission = await this.findOne(id, user);
+    await this.em.populate(submission, ['solution.step.assignment.course']);
+    assertCourseNotArchived(submission.solution?.step?.assignment?.course);
     if (
       submission.status === GradingStatusEnum.QUEUED ||
       submission.status === GradingStatusEnum.RUNNING
@@ -773,6 +787,8 @@ export class SubmissionsService {
 
   async remove(id: number, user: JwtPayload) {
     const submission = await this.findOne(id, user);
+    await this.em.populate(submission, ['solution.step.assignment.course']);
+    assertCourseNotArchived(submission.solution?.step?.assignment?.course);
     // Its runs go with it (database cascade), so their activity logs should too
     const activityLogs = await activityLogsOfSubmission(this.em, submission.id);
     try {
@@ -802,8 +818,10 @@ export class SubmissionsService {
     // Check the step's grading type or completion criterion
     const populatedSolution = await this.em.populate(solution, [
       'step.gradingType',
+      'step.assignment.course',
     ]);
     const stepEntity = populatedSolution.step;
+    assertCourseNotArchived(stepEntity.assignment?.course);
 
     const isCheckoffStep =
       stepEntity.completionCriterion ===

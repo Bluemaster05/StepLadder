@@ -14,6 +14,7 @@ export default function TeacherProgressOverviewPage() {
   const today = useToday();
 
   const {
+    course,
     assignment,
     steps,
     students,
@@ -29,6 +30,8 @@ export default function TeacherProgressOverviewPage() {
     onOverrideAssignmentGrade,
   } = useGradeOverview(courseId, assignmentId);
 
+  const archived = Boolean(course?.archivedAt ?? assignment?.course?.archivedAt);
+
   return (
     <>
       <ProgressOverviewView
@@ -36,6 +39,7 @@ export default function TeacherProgressOverviewPage() {
         courseId={courseId}
         assignmentId={assignmentId}
         assignment={assignment}
+        archived={archived}
         stepCount={steps.length}
         today={today}
         totalPossiblePoints={totalPossiblePoints}
@@ -47,8 +51,8 @@ export default function TeacherProgressOverviewPage() {
         expandedStepIds={expandedStepIds}
         onToggleStudent={onToggleStudent}
         onToggleStep={onToggleStep}
-        onOverrideStepGrade={onOverrideStepGrade}
-        onOverrideAssignmentGrade={onOverrideAssignmentGrade}
+        onOverrideStepGrade={archived ? undefined : onOverrideStepGrade}
+        onOverrideAssignmentGrade={archived ? undefined : onOverrideAssignmentGrade}
         onBrowseFiles={onBrowseFiles}
       />
       {filesModal}

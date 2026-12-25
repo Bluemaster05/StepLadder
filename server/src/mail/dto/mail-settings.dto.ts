@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsEmail,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -9,8 +10,34 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { MailProvider } from '../mailProvider.enum';
 
 export class MailSettingsDto {
+  @ApiProperty({ enum: MailProvider, enumName: 'MailProvider' })
+  provider!: MailProvider;
+
+  @ApiProperty({
+    description: 'Microsoft Graph: the Entra tenant, as an id or a domain',
+    example: 'example.edu',
+  })
+  graphTenantId!: string;
+
+  @ApiProperty({
+    description: "Microsoft Graph: the app registration's client id",
+  })
+  graphClientId!: string;
+
+  @ApiProperty({
+    description: 'Whether a client secret is saved. It is never sent back',
+  })
+  graphClientSecretSet!: boolean;
+
+  @ApiProperty({
+    description:
+      "A client secret is saved but can't be read, because JWT_SECRET changed since",
+  })
+  graphClientSecretUnreadable!: boolean;
+
   @ApiProperty({
     description: 'The SMTP server. Empty: emails are only written to the log',
     example: 'smtp.resend.com',
@@ -67,6 +94,30 @@ export class MailSettingsDto {
 }
 
 export class UpdateMailSettingsDto {
+  @ApiProperty({ enum: MailProvider, enumName: 'MailProvider' })
+  @IsEnum(MailProvider)
+  provider!: MailProvider;
+
+  @ApiProperty({ description: 'Needed for Microsoft Graph' })
+  @MaxLength(255)
+  @IsString()
+  graphTenantId!: string;
+
+  @ApiProperty({ description: 'Needed for Microsoft Graph' })
+  @MaxLength(255)
+  @IsString()
+  graphClientId!: string;
+
+  // "secret" in the name keeps it out of the request log
+  @ApiProperty({
+    description: 'Left out keeps the saved secret; empty removes it',
+    required: false,
+  })
+  @IsOptional()
+  @MaxLength(1000)
+  @IsString()
+  graphClientSecret?: string;
+
   @ApiProperty({ description: 'Empty to stop sending email' })
   @MaxLength(255)
   @IsString()

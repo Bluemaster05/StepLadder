@@ -46,6 +46,7 @@ export function StepGradingView({
       courseLabel={label}
       courseTitle={title || course?.title || ""}
       meta={meta}
+      archived={Boolean(course?.archivedAt ?? assignment?.course?.archivedAt)}
       backLink={{
         href: `/${rolePrefix}/courses/${courseId}/assignments/${assignmentId}`,
         label: `Back to ${assignment?.title ?? "assignment"}`,

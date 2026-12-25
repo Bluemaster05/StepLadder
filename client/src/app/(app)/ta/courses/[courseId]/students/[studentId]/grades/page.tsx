@@ -32,6 +32,7 @@ export default function TaStudentGradesPage() {
         courseId={courseId}
         courseTitle={course?.title ?? ''}
         courseLabel={courseGradesLabel(course)}
+        archived={Boolean(course?.archivedAt)}
         studentId={studentId}
         studentName={studentName}
         studentEmail={studentEmail}

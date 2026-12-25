@@ -14,6 +14,7 @@ export default function TaProgressOverviewPage() {
   const today = useToday();
 
   const {
+    course,
     assignment,
     steps,
     students,
@@ -34,6 +35,7 @@ export default function TaProgressOverviewPage() {
         courseId={courseId}
         assignmentId={assignmentId}
         assignment={assignment}
+        archived={Boolean(course?.archivedAt ?? assignment?.course?.archivedAt)}
         stepCount={steps.length}
         today={today}
         totalPossiblePoints={totalPossiblePoints}

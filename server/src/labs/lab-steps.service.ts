@@ -30,6 +30,7 @@ import { GradingTypeService } from '../grading-type/grading-type.service';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Course } from '../courses/entities/course.entity';
+import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { Step } from '../steps/entities/step.entity';
 import { StepsService } from '../steps/steps.service';
 import { orderByLastVisit } from '../courses/orderByLastVisit';
@@ -364,6 +365,7 @@ export class LabStepsService {
           `Step ${dto.stepId} not found in a course you teach`,
         );
       }
+      assertCourseNotArchived(step.assignment.course);
       return { kind: 'existing', step };
     }
     const assignment = await this.em.findOne(
@@ -376,6 +378,7 @@ export class LabStepsService {
         `Assignment ${dto.assignmentId} not found in a course you teach`,
       );
     }
+    assertCourseNotArchived(assignment.course);
     return { kind: 'new', assignment };
   }
 

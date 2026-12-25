@@ -5,11 +5,14 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { Worker, type Job } from 'bullmq';
-import type { Transporter } from 'nodemailer';
 import type { EmailMessage } from './emailMessage';
 import { EMAIL_QUEUE } from './mail.service';
 import { renderEmail } from './templates';
-import { createMailTransport, type SmtpSettings } from './mailConfig';
+import {
+  createMailTransport,
+  type MailTransport,
+  type MailTransportSettings,
+} from './mailConfig';
 import { MailSettingsService } from './mail-settings.service';
 import {
   getQueuePrefix,
@@ -27,7 +30,7 @@ export class EmailWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(EmailWorker.name);
   private worker?: Worker<EmailMessage>;
   // Reused between emails until the settings change
-  private transport: { key: string; transport: Transporter } | null = null;
+  private transport: { key: string; transport: MailTransport } | null = null;
 
   constructor(private readonly mailSettings: MailSettingsService) {}
 
@@ -84,8 +87,9 @@ export class EmailWorker implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
-  private transportFor(settings: SmtpSettings): Transporter | null {
+  private transportFor(settings: MailTransportSettings): MailTransport | null {
     const key = JSON.stringify([
+      settings.graph,
       settings.host,
       settings.port,
       settings.secure,

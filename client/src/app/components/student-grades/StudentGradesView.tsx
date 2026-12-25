@@ -22,6 +22,7 @@ export function StudentGradesView({
   courseId,
   courseTitle = '',
   courseLabel = '',
+  archived = false,
   studentId,
   studentName,
   studentEmail,
@@ -72,7 +73,16 @@ export function StudentGradesView({
               ? undefined
               : [studentEmail, courseLabel].filter(Boolean).join(' · ') || undefined
           }
+          actions={archived ? <span className={assignmentStyles.heroBadge}>Archived</span> : undefined}
         />
+
+        {archived && (
+          <p className={assignmentStyles.archivedNotice} role="status">
+            {rolePrefix === 'teacher'
+              ? 'This course is archived and read-only. Grade overrides are disabled.'
+              : 'This course is archived and read-only.'}
+          </p>
+        )}
 
         <div className={`${assignmentStyles.sectionHead} ${styles.sectionHead}`}>
           <span className={panelStyles.statLabel}>

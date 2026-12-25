@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Assignment } from '../assignments/entities/assignment.entity';
+import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
@@ -12,6 +13,7 @@ import { Step } from '../steps/entities/step.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { StepCompletionService } from '../submissions/step-completion.service';
 import { User } from '../users/entities/user.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 import { AssignmentGradeOverride } from './entities/assignment-grade-override.entity';
 
 function assertWithin(grade: number, points: number) {
@@ -30,6 +32,7 @@ export class GradeOverridesService {
   constructor(
     private readonly em: EntityManager,
     private readonly stepCompletionService: StepCompletionService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async setForStep(
@@ -39,6 +42,7 @@ export class GradeOverridesService {
     user: JwtPayload,
   ): Promise<void> {
     const solution = await this.findSolution(stepId, studentId);
+    assertCourseNotArchived(solution.step.assignment?.course);
     assertWithin(grade, solution.step.points);
     solution.gradeOverride = grade;
     solution.gradeOverriddenBy = this.em.getReference(User, user.id);
@@ -46,10 +50,15 @@ export class GradeOverridesService {
     await this.em.flush();
     // The new grade may pass or fail the step
     await this.stepCompletionService.evaluateStepCompletion(solution);
+    await this.notificationsService.notifyAssignmentGraded(
+      solution.step.assignment.id,
+      studentId,
+    );
   }
 
   async clearForStep(stepId: number, studentId: number): Promise<void> {
     const solution = await this.findSolution(stepId, studentId);
+    assertCourseNotArchived(solution.step.assignment?.course);
     solution.gradeOverride = null;
     solution.gradeOverriddenBy = null;
     solution.gradeOverriddenAt = null;
@@ -63,7 +72,10 @@ export class GradeOverridesService {
     grade: number,
     user: JwtPayload,
   ): Promise<void> {
-    const assignment = await this.em.findOneOrFail(Assignment, assignmentId);
+    const assignment = await this.em.findOneOrFail(Assignment, assignmentId, {
+      populate: ['course'],
+    });
+    assertCourseNotArchived(assignment.course);
     const enrolled = await this.em.count(CourseMembership, {
       course: assignment.course,
       user: studentId,
@@ -100,6 +112,10 @@ export class GradeOverridesService {
     assignmentId: number,
     studentId: number,
   ): Promise<void> {
+    const assignment = await this.em.findOne(Assignment, assignmentId, {
+      populate: ['course'],
+    });
+    assertCourseNotArchived(assignment?.course);
     await this.em.nativeDelete(AssignmentGradeOverride, {
       assignment: assignmentId,
       user: studentId,
@@ -110,7 +126,7 @@ export class GradeOverridesService {
     const solution = await this.em.findOne(
       Solution,
       { step: stepId, user: studentId },
-      { populate: ['step'] },
+      { populate: ['step', 'step.assignment.course'] },
     );
     if (!solution) {
       throw new NotFoundException(

@@ -25,6 +25,7 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum';
 import { StepsGradingStorageService } from './steps-grading-storage.service';
 import { AssignmentsService } from '../assignments/assignments.service';
+import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { gradedBySummary } from '../submissions/dto/submission-response.dto';
@@ -192,6 +193,7 @@ export class StepsService {
       createStepDto.assignment_id,
       user,
     );
+    assertCourseNotArchived(assignment.course);
 
     let gradingType: GradingType;
     if (createStepDto.grading_type_id) {
@@ -409,6 +411,8 @@ export class StepsService {
     file?: Express.Multer.File,
   ) {
     const step = await this.findOne(id, user);
+    await this.em.populate(step, ['assignment.course']);
+    assertCourseNotArchived(step.assignment?.course);
 
     const willBeDraft =
       updateStepDto.is_draft !== undefined
@@ -448,6 +452,7 @@ export class StepsService {
         updateStepDto.assignment_id,
         user,
       );
+      assertCourseNotArchived(assignment.course);
       wrap(step).assign({ assignment });
     }
 
@@ -540,7 +545,7 @@ export class StepsService {
   private async storedGrader(
     id: number,
     user: JwtPayload,
-  ): Promise<{ version: string; filePath: string }> {
+  ): Promise<{ step: Step; version: string; filePath: string }> {
     const step = await this.findOne(id, user);
     await this.em.populate(step, ['assignment.course']);
     // Students can open the step itself, but the grader holds the answers
@@ -564,7 +569,7 @@ export class StepsService {
         'The test suite file is no longer available.',
       );
     }
-    return { version: step.gradingFileName, filePath };
+    return { step, version: step.gradingFileName, filePath };
   }
 
   /** The files inside a step's grader zip. */
@@ -605,7 +610,8 @@ export class StepsService {
         'Files larger than 1 MB cannot be edited in the browser.',
       );
     }
-    const { version, filePath } = await this.storedGrader(id, user);
+    const { step, version, filePath } = await this.storedGrader(id, user);
+    assertCourseNotArchived(step.assignment.course);
     this.checkGraderVersion(version, dto.version);
 
     const tempPath = path.join(getUploadTempDir(), `${randomUUID()}.upload`);
@@ -892,6 +898,7 @@ export class StepsService {
       'gradingType',
       'submissionType',
     ]);
+    assertCourseNotArchived(step.assignment?.course);
 
     const isNoSubmission =
       step.submissionType?.type === SubmissionTypeEnum.None ||
@@ -977,6 +984,8 @@ export class StepsService {
 
   async remove(id: number, user: JwtPayload) {
     const step = await this.findOne(id, user);
+    await this.em.populate(step, ['assignment.course']);
+    assertCourseNotArchived(step.assignment?.course);
     const assignmentId = step.assignment.id;
     // The rows go with the step (on delete cascade); their files are removed after
     const files = await this.em.find(AssignmentAttachment, {
