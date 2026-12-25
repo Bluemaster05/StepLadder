@@ -29,7 +29,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Separates Change email from the account details above it */
+/* Separates Change email and Change password from what is above them */
 .subheading {
   font-size: 14px;
   font-weight: 500;
@@ -38,14 +38,14 @@
   border-top: 1px solid var(--border);
 }
 
-.emailForm {
+.accountForm {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
 }
 
-.emailForm > label {
+.accountForm > label {
   flex: 1 1 200px;
 }
 

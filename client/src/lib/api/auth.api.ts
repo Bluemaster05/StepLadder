@@ -104,6 +104,18 @@ export async function resetPassword(
   return { success: true, data, error: null };
 }
 
+/** Changes the signed-in user's password and signs out their other sessions. */
+export async function changePassword(
+  currentPassword: string,
+  password: string,
+): Promise<ApiResponse<MessageResponse>> {
+  const { data, error } = await client.POST('/api/auth/change-password', {
+    body: { currentPassword, password },
+  });
+  if (error || !data) return apiFailure(error, 'Could not change your password');
+  return { success: true, data, error: null };
+}
+
 /** Starts changing the signed-in user's email; the new address gets a link to confirm. */
 export async function requestEmailChange(
   newEmail: string,

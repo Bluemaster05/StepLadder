@@ -25,6 +25,18 @@ function Harness() {
         sentMessage: null,
         onSubmit: noop,
       }}
+      changePassword={{
+        currentPassword: "",
+        setCurrentPassword: noop,
+        newPassword: "",
+        setNewPassword: noop,
+        confirmPassword: "",
+        setConfirmPassword: noop,
+        submitting: false,
+        error: null,
+        doneMessage: null,
+        onSubmit: noop,
+      }}
       notifications={{ preferences: [], savingType: null, onToggle: noop }}
       accent={accent}
       onAccentChange={setAccent}
