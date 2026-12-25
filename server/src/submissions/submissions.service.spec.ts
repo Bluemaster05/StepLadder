@@ -317,6 +317,38 @@ describe('SubmissionsService', () => {
       expect(isStepUnlocked).not.toHaveBeenCalled();
     });
 
+    describe('when the assignment is closed', () => {
+      const pastDue = () =>
+        Object.assign(makeAssignment(), { due_date: new Date(0) });
+
+      beforeEach(() => {
+        assignmentsFindOne.mockResolvedValue(pastDue());
+        stepsFindOne.mockResolvedValue(makeStep({ submissionType: textType }));
+      });
+
+      it('refuses a student without using an attempt', async () => {
+        await expect(
+          service.create({ step_id: 3, content: 'x' }, student),
+        ).rejects.toThrow(ConflictException);
+        expect(createSolution).not.toHaveBeenCalled();
+        expect(em.create).not.toHaveBeenCalled();
+      });
+
+      it('takes late work when the teacher allows it', async () => {
+        assignmentsFindOne.mockResolvedValue(
+          Object.assign(pastDue(), { allowLateSubmissions: true }),
+        );
+        await service.create({ step_id: 3, content: 'x' }, student);
+        expect(createSolution).toHaveBeenCalled();
+      });
+
+      it("still lets the course's staff test steps", async () => {
+        isCourseStaff.mockResolvedValue(true);
+        await service.create({ step_id: 3, content: 'x' }, student);
+        expect(createSolution).toHaveBeenCalled();
+      });
+    });
+
     it('refuses an empty written answer', async () => {
       stepsFindOne.mockResolvedValue(makeStep({ submissionType: textType }));
       await expect(

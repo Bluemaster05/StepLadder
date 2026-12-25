@@ -26,11 +26,11 @@
 - ✅ viewing attempts in grading overview - should be most recent at the top (done: newest first everywhere)
 - ✅ the student info popup inside view students page should open top left instead of bottom bc the last students get cut off by screen (roster opens a dialog and All Students expands rows inline, so nothing gets cut off)
 - ✅ overdue flag/due in __ days card for users (student dashboard has Overdue and "Due in N days" badges)
-- 🔄 separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable (teacher Assignments page has Upcoming / Past due filters; student course page has Current / Past sections; there's no closed assignment yet)
+- ✅ separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable (teacher Assignments page has Upcoming / Past due filters; student course page has Current / Past sections; closed assignments show a Closed badge and take no more work)
 - ✅ when you click to create new step, i want to exit editing mode if it's on (steps are edited in one modal now, so there's no edit mode to leave)
 - change sidebar grading runs to "all grading runs" (still "Grading runs")
 - what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.." (still "Complete the instructions and submit your work below")
-- change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed.. (only checks attempts left, not the due date)
+- ✅ change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed.. (the server refuses the submission too; teachers can allow late work or close an assignment in its settings)
 - ✅ archived courses should be read-only
 
 - ✅ light mode color fix (shinny)

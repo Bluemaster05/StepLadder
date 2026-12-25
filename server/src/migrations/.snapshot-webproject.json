@@ -772,6 +772,23 @@
       "name": "assignment",
       "schema": "public",
       "columns": {
+        "allow_late_submissions": {
+          "name": "allow_late_submissions",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
         "course_id": {
           "name": "course_id",
           "type": "int",
@@ -877,6 +894,23 @@
             "PLAIN_TEXT"
           ],
           "mappedType": "enum"
+        },
+        "is_closed": {
+          "name": "is_closed",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
         },
         "step_progression_mode": {
           "name": "step_progression_mode",

@@ -27,6 +27,7 @@ import { stackOf } from '../logging/stackOf';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsService } from '../assignments/assignments.service';
+import { closedMessage } from '../assignments/assignment-closing.rule';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { effectiveMaxAttempts } from '../steps/step-completion.rule';
@@ -108,19 +109,21 @@ export class SubmissionsService {
       user.id,
     );
 
-    // Validate sequential progression if applicable
     const assignment = await this.assignmentsService.findOne(
       step.assignment.id,
       userPayload,
     );
-    assertCourseNotArchived(assignment?.course);
+    assertCourseNotArchived(assignment.course);
+    const closed = closedMessage(assignment);
+    const isSequential =
+      assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL;
     if (
-      assignment &&
-      assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL &&
+      (closed || isSequential) &&
       !isAdminOnly(userPayload) &&
-      // Teachers and TAs test any step, whatever its order
+      // Teachers and TAs test any step, whatever its order, closed or not
       !(await this.assignmentsService.isCourseStaff(assignment, userPayload))
     ) {
+      if (closed) throw new ConflictException(closed);
       const isUnlocked = await this.stepsService.isStepUnlocked(
         userPayload,
         step,
