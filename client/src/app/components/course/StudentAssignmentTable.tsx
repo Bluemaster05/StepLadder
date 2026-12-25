@@ -86,6 +86,8 @@ export function StudentAssignmentTable({
                     <i className={`${panelStyles.statusDot} ${panelStyles.statusDotOk}`} aria-hidden="true" />
                     Complete
                   </span>
+                ) : assignment.isClosed ? (
+                  <span className={panelStyles.badge}>Closed</span>
                 ) : isPastDue(assignment, todayStart) ? (
                   <span className={panelStyles.overdueBadge}>Overdue</span>
                 ) : isActive ? (

@@ -18,6 +18,7 @@ import {
   type CourseHeaderLabels,
   type StudentAssignmentItem,
 } from '@/app/components/course';
+import { isAssignmentClosed } from '@/app/components/assignment/types';
 import { loadErrorMessage, required } from '@/lib/api/required';
 
 interface StudentCourse {
@@ -57,6 +58,7 @@ async function loadStudentCourseData(courseId: number): Promise<StudentAssignmen
         title: assignment.title,
         dueDateText: formatDueDate(effectiveDueDate),
         dueDate: effectiveDueDate,
+        isClosed: isAssignmentClosed(assignment),
         progressPercent,
         isStarted,
         statusLabel,

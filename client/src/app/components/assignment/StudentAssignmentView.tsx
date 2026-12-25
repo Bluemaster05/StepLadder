@@ -14,6 +14,7 @@ import {
   assignmentCourseLabels,
   calculateTotalPoints,
   getStudentStepStatus,
+  isAssignmentClosed,
   isStepLocked,
   nextStepToDo,
   stepTypeLabel,
@@ -57,6 +58,7 @@ export function StudentAssignmentView({
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
+  const isClosed = isAssignmentClosed(assignment);
   const { earned, total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
   const archived = Boolean(assignment?.course?.archivedAt);
@@ -117,9 +119,9 @@ export function StudentAssignmentView({
                   allowExpandWhenLocked={false}
                   onToggle={() => onToggleStep(step)}
                   meta={stepMeta(step)}
-                  lockReason={locked && idx > 0 ? unlockRule(steps[idx - 1]) : undefined}
+                  lockReason={locked && idx > 0 && !isClosed ? unlockRule(steps[idx - 1]) : undefined}
                   isDone={step.isComplete}
-                  status={<StepStatusPill status={getStudentStepStatus(step, locked, submission)} />}
+                  status={<StepStatusPill status={getStudentStepStatus(step, locked, submission, isClosed)} />}
                 >
                   <StepInstructions step={step} />
                   {stepAttachments(step.id).items.length > 0 && (
@@ -134,6 +136,7 @@ export function StudentAssignmentView({
                     onBrowseFiles={onBrowseFiles}
                     step={step}
                     submission={submission}
+                    isClosed={isClosed}
                     readOnly={archived}
                     onCompleteStep={archived ? undefined : onCompleteStep}
                     isCompleting={completingStepId === step.id}
@@ -152,7 +155,7 @@ export function StudentAssignmentView({
       <aside className={styles.rail}>
         <StudentProgressPanel
           steps={steps}
-          next={nextStepToDo(assignment, steps)}
+          next={isClosed ? null : nextStepToDo(assignment, steps)}
           onSelectStep={handleSelectNextStep}
         />
         <StudentDetailsPanel

@@ -96,7 +96,8 @@ export function SubmissionContentDisplay({
           <div className={styles.contentBox}>{content}</div>
         ) : (
           <div className={styles.richTextContentBox}>
-            <RichTextViewer content={parsedJsonDoc || trimmed} />
+            {/* The text, not the parsed doc: a new object would reload the viewer on every render */}
+            <RichTextViewer content={trimmed} />
           </div>
         )}
       </div>

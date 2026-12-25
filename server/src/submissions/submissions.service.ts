@@ -28,6 +28,7 @@ import { stackOf } from '../logging/stackOf';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { GradingQueueService } from './grading-queue.service';
 import { AssignmentsService } from '../assignments/assignments.service';
+import { closedMessage } from '../assignments/assignment-closing.rule';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { effectiveMaxAttempts } from '../steps/step-completion.rule';
@@ -78,6 +79,8 @@ export const MAX_STATUS_IDS_PER_REQUEST = 100;
 
 const ALREADY_CLAIMED =
   'This submission was just queued for grading again by someone else';
+const UPLOAD_GONE =
+  'This submission cannot be re-run because its uploaded file was deleted';
 const GRADING_UNAVAILABLE =
   'Grading is currently unavailable. Please try again later.';
 
@@ -119,19 +122,21 @@ export class SubmissionsService {
       user.id,
     );
 
-    // Validate sequential progression if applicable
     const assignment = await this.assignmentsService.findOne(
       step.assignment.id,
       userPayload,
     );
-    assertCourseNotArchived(assignment?.course);
+    assertCourseNotArchived(assignment.course);
+    const closed = closedMessage(assignment);
+    const isSequential =
+      assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL;
     if (
-      assignment &&
-      assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL &&
+      (closed || isSequential) &&
       !isAdminOnly(userPayload) &&
-      // Teachers and TAs test any step, whatever its order
+      // Teachers and TAs test any step, whatever its order, closed or not
       !(await this.assignmentsService.isCourseStaff(assignment, userPayload))
     ) {
+      if (closed) throw new ConflictException(closed);
       const isUnlocked = await this.stepsService.isStepUnlocked(
         userPayload,
         step,
@@ -295,7 +300,7 @@ export class SubmissionsService {
   }
 
   /** Why a submission can't be re-run, or null when it can. Needs solution.step.gradingType and assignment.course. */
-  private rerunRefusal(submission: Submission): string | null {
+  private async rerunRefusal(submission: Submission): Promise<string | null> {
     const step = submission.solution.step;
     if (step.assignment?.course?.archivedAt) {
       return ARCHIVED_COURSE_MESSAGE;
@@ -307,7 +312,22 @@ export class SubmissionsService {
     if (!FINAL_GRADING_STATUSES.includes(submission.status)) {
       return `Only graded or failed submissions can be re-run (current status: ${submission.status})`;
     }
+    // Grading it anyway would fail and replace the grade with an error
+    if (await this.isUploadGone(submission)) return UPLOAD_GONE;
     return null;
+  }
+
+  /** Whether the submission's uploaded file was deleted, e.g. by the archived course cleanup. */
+  private async isUploadGone(submission: Submission): Promise<boolean> {
+    const { type } = submission.solution.step.submissionType;
+    if (!isFileSubmissionType(type) || !submission.content) return false;
+    const fileName = path.basename(submission.content);
+    try {
+      await fs.access(path.join(getSubmissionsDir(), fileName));
+      return false;
+    } catch {
+      return true;
+    }
   }
 
   /**
@@ -338,7 +358,7 @@ export class SubmissionsService {
     const step = submission.solution.step;
     assertCourseNotArchived(step.assignment?.course);
 
-    const refusal = this.rerunRefusal(submission);
+    const refusal = await this.rerunRefusal(submission);
     if (refusal) throw new ConflictException(refusal);
 
     const previous = {
@@ -413,7 +433,7 @@ export class SubmissionsService {
     const eligible: { submission: Submission; gradingFileName: string }[] = [];
     for (const submission of submissions) {
       const { step } = submission.solution;
-      const refusal = this.rerunRefusal(submission);
+      const refusal = await this.rerunRefusal(submission);
       if (refusal) {
         reasons.set(submission.id, refusal);
       } else if (!step.gradingFileName) {

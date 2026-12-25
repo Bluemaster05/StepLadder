@@ -354,7 +354,7 @@ export class StepsController {
   @ApiResponse({
     status: 409,
     description:
-      'Conflict. Step requires submission or previous steps are not complete.',
+      'Conflict. Step requires submission, previous steps are not complete, or the assignment is closed.',
     type: ErrorResponseDto,
   })
   complete(
