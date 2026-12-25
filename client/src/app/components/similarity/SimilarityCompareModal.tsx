@@ -131,8 +131,7 @@ export function SimilarityCompareModal({
           ) : !comparison.hasText ? (
             <NoText comparison={comparison} fileUrl={fileUrl} />
           ) : comparison.files.length === 0 ? (
-            /* COPY-AUDIT: claude-opus */
-            <p className={styles.empty}>These submissions have no matching code or text.</p>
+            <p className={styles.empty}>No matching code or text found.</p>
           ) : (
             <>
               <div className={styles.fileBar}>
@@ -148,11 +147,9 @@ export function SimilarityCompareModal({
                     onChange={(value) => onFileChange(Number(value))}
                   />
                 )}
-                {/* COPY-AUDIT: claude-opus */}
                 <p className={styles.legend}>
                   <span className={`${styles.swatch} ${styles.swatchMatch}`} aria-hidden="true" /> Match
-                  <span className={`${styles.swatch} ${styles.swatchCommon}`} aria-hidden="true" /> Shared by much of
-                  the class
+                  <span className={`${styles.swatch} ${styles.swatchCommon}`} aria-hidden="true" /> Shared across class
                 </p>
               </div>
               {fileError ? (
@@ -293,7 +290,7 @@ function FileComparison({
       <div className={styles.panes}>
         <CodePane
           ref={paneA}
-          label={`${a.studentName}: ${file.a.path || 'answer'}`}
+          label={`${a.studentName}: ${file.a.path || 'submission'}`}
           side={file.a}
           activeBlock={activeBlock}
           onSelectBlock={(block, offset) => {
@@ -303,7 +300,7 @@ function FileComparison({
         />
         <CodePane
           ref={paneB}
-          label={`${b.studentName}: ${file.b.path || 'answer'}`}
+          label={`${b.studentName}: ${file.b.path || 'submission'}`}
           side={file.b}
           activeBlock={activeBlock}
           onSelectBlock={(block, offset) => {
@@ -346,11 +343,10 @@ function NoText({
 }) {
   return (
     <div className={styles.empty}>
-      {/* COPY-AUDIT: claude-opus */}
       <p>
         {comparison.score === 100
-          ? 'Both students uploaded the same file.'
-          : "These files can't be shown side by side. Open them to compare."}
+          ? 'These files are identical.'
+          : 'Side-by-side preview is unavailable for these files. Open them to compare.'}
       </p>
       <p className={styles.fileLinks}>
         {[comparison.a, comparison.b].map((member) => (

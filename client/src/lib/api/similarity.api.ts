@@ -91,7 +91,7 @@ export async function flagSimilarity(
     params: { path: { stepId } },
     body,
   });
-  if (error) return apiFailure(error, 'Could not add the flag');
+  if (error) return apiFailure(error, 'Could not add flag');
   return { success: true, data: true, error: null };
 }
 
@@ -100,7 +100,7 @@ export async function removeSimilarityFlag(flagId: number): Promise<ApiResponse<
   const { error } = await client.DELETE('/api/similarity/flags/{flagId}', {
     params: { path: { flagId } },
   });
-  if (error) return apiFailure(error, 'Could not remove the flag');
+  if (error) return apiFailure(error, 'Could not remove flag');
   return { success: true, data: true, error: null };
 }
 
@@ -112,7 +112,7 @@ export async function setSimilarityFlagStatus(
     params: { path: { flagId } },
     body: { status },
   });
-  if (error) return apiFailure(error, 'Could not update the flag');
+  if (error) return apiFailure(error, 'Could not update flag');
   return { success: true, data: true, error: null };
 }
 
@@ -126,7 +126,7 @@ export async function setSimilarityGroupStatus(
     params: { path: { stepId, groupKey } },
     body,
   });
-  if (error) return apiFailure(error, 'Could not update the flag');
+  if (error) return apiFailure(error, 'Could not update flag');
   return { success: true, data: true, error: null };
 }
 
@@ -135,6 +135,6 @@ export async function requestSimilarityScan(stepId: number): Promise<ApiResponse
   const { error } = await client.POST('/api/similarity/steps/{stepId}/scan', {
     params: { path: { stepId } },
   });
-  if (error) return apiFailure(error, 'Could not start the check');
+  if (error) return apiFailure(error, 'Could not start similarity check');
   return { success: true, data: true, error: null };
 }

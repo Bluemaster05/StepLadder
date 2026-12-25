@@ -161,7 +161,7 @@ export class SimilarityService {
     const { canResolve } = await this.staffAccess(user, 'st."id" = ?', stepId);
     if (!canResolve) {
       throw new ForbiddenException(
-        'Only the teacher can confirm or dismiss flags on this assignment',
+        'Only the instructor can confirm or dismiss flags on this assignment.',
       );
     }
   }
@@ -543,7 +543,7 @@ export class SimilarityService {
     // A step the user can see must not open work on one they can't
     if (a.step_id !== b.step_id || a.solution_id === b.solution_id) {
       throw new BadRequestException(
-        'Pick submissions from two students on the same step.',
+        'Select submissions from two different students on the same step.',
       );
     }
     const [step] = await this.em.execute<{ type: SubmissionTypeEnum }[]>(
@@ -575,7 +575,7 @@ export class SimilarityService {
       return await extractContent(type, submission.content ?? '', onlyFile);
     } catch {
       throw new NotFoundException(
-        `${submission.student_name}'s upload is no longer stored`,
+        `${submission.student_name}'s submission file is no longer available.`,
       );
     }
   }
@@ -649,10 +649,12 @@ export class SimilarityService {
     const note = dto.note?.trim() || null;
     const { solutionAId, solutionBId } = dto;
     if (solutionBId === undefined && !note) {
-      throw new BadRequestException('Add a note about what to look at.');
+      throw new BadRequestException(
+        'Add a note or select another student to compare.',
+      );
     }
     if (solutionAId === solutionBId) {
-      throw new BadRequestException('Pick two different students.');
+      throw new BadRequestException('Select two different students.');
     }
     const [step] = await this.em.execute<
       { grade_policy: StepGradePolicyEnum }[]
@@ -668,7 +670,7 @@ export class SimilarityService {
     );
     if (attempts.size !== ids.length) {
       throw new NotFoundException(
-        'The student has no submission on this step, or left the course.',
+        'One of the selected students has no submission on this step or is no longer in the course.',
       );
     }
     const [solutionA, solutionB = null] = ids;
@@ -694,7 +696,7 @@ export class SimilarityService {
       // Flagging it again would undo a decision only some may make
       if (known?.reviewedAt && !canResolve) {
         throw new ConflictException(
-          'These two were already reviewed. Ask the teacher to reopen the flag.',
+          'This pair has already been reviewed. Ask the instructor to reopen the flag.',
         );
       }
       if (known) {
@@ -736,7 +738,7 @@ export class SimilarityService {
     const stepId = flag.step.id;
     const { canResolve } = await this.staffAccess(user, 'st."id" = ?', stepId);
     if (!canResolve && flag.flaggedBy?.id !== user.id) {
-      throw new ForbiddenException('Only who added a flag can remove it');
+      throw new ForbiddenException('You can only remove flags you added.');
     }
     if (flag.source !== SimilarityFlagSourceEnum.MANUAL) {
       throw new ConflictException(
@@ -806,7 +808,7 @@ export class SimilarityService {
         );
         if (rows.length === 0) {
           throw new NotFoundException(
-            'This group changed since you opened it. Refresh to see it as it is now.',
+            'This group has changed. Refresh the page to see the latest status.',
           );
         }
         return rows.map((row) => row.id);

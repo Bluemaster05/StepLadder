@@ -52,8 +52,7 @@ export function useFlagSimilarityForm({ stepId, solutionId, onFlagged, onClose }
       setError(res?.error.message ?? SERVER_UNREACHABLE_MESSAGE);
       return;
     }
-    // COPY-AUDIT: claude-opus
-    notifySuccess('Flag added');
+    notifySuccess('Similarity flag added');
     onFlagged();
     onClose();
   };

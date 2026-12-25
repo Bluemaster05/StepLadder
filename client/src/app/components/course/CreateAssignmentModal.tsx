@@ -320,10 +320,9 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
                   onChange={(e) => setAllowTaSimilarityResolution(e.target.checked)}
                 />
                 <div className={styles.checkboxContent}>
-                  {/* COPY-AUDIT: claude-opus */}
-                  <span className={styles.checkboxTitle}>TAs can review similarity flags</span>
+                  <span className={styles.checkboxTitle}>TAs can resolve similarity flags</span>
                   <span className={styles.checkboxDescription}>
-                    Let TAs confirm and dismiss flags. They can always view and add them.
+                    Allow TAs to confirm or dismiss flags in addition to viewing and adding them
                   </span>
                 </div>
               </label>

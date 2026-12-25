@@ -22,11 +22,10 @@ import {
 import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
 import styles from './Similarity.module.css';
 
-// COPY-AUDIT: claude-opus
 const STATUS_TABS: { id: SimilarityFlagStatus; label: string; empty: string }[] = [
-  { id: 'OPEN', label: 'Open', empty: 'No similar submissions to review.' },
-  { id: 'CONFIRMED', label: 'Confirmed', empty: 'Nothing confirmed yet.' },
-  { id: 'DISMISSED', label: 'Dismissed', empty: 'Nothing dismissed yet.' },
+  { id: 'OPEN', label: 'Open', empty: 'No open flags to review.' },
+  { id: 'CONFIRMED', label: 'Confirmed', empty: 'No confirmed flags.' },
+  { id: 'DISMISSED', label: 'Dismissed', empty: 'No dismissed flags.' },
 ];
 
 export interface AssignmentSimilarityViewProps {
@@ -133,17 +132,16 @@ export function AssignmentSimilarityView({
               }))}
               onChange={(value) => onFiltersChange({ stepId: value === '' ? null : Number(value) })}
             />
-            {/* COPY-AUDIT: claude-opus */}
             <select
               className={styles.control}
-              aria-label="Flagged by"
+              aria-label="Flag source"
               value={filters.source ?? ''}
               onChange={(e) =>
                 onFiltersChange({ source: e.target.value === '' ? null : (e.target.value as SimilarityFlagSource) })
               }
             >
-              <option value="">Flagged by anyone</option>
-              <option value="AUTO">Found automatically</option>
+              <option value="">All sources</option>
+              <option value="AUTO">Automatic</option>
               <option value="MANUAL">Flagged by staff</option>
             </select>
           </div>
@@ -155,7 +153,6 @@ export function AssignmentSimilarityView({
           <p className={styles.empty}>Loading...</p>
         ) : groups.length === 0 ? (
           <p className={styles.empty}>
-            {/* COPY-AUDIT: claude-opus */}
             {hasFilters ? 'No flags match your filters.' : tab.empty}
           </p>
         ) : (

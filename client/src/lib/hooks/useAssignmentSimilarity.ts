@@ -144,7 +144,7 @@ export function useAssignmentSimilarity(assignmentId: number) {
       setWaitingScans((scans) => {
         const left = Object.entries(scans).filter(([, scan]) => scan.until > Date.now());
         if (left.length === Object.keys(scans).length) return scans;
-        actionError.show('This check is taking longer than usual. Refresh the page in a minute.');
+        actionError.show('The similarity check is still running. Refresh the page shortly to see results.');
         return Object.fromEntries(left);
       });
     }, SCAN_POLL_MS);

@@ -50,7 +50,6 @@ export function groupId(group: Pick<SimilarityGroupDto, 'stepId' | 'status' | 'g
   return `${group.stepId}:${group.status}:${group.groupKey}`;
 }
 
-// COPY-AUDIT: claude-opus
 export const MATCH_LABELS: Record<SimilarityMatchType, string> = {
   EXACT_MATCH: 'Identical',
   IDENTICAL_FILE: 'Identical file',

@@ -25,7 +25,6 @@ export function SubmissionSimilarity({ similarity, similarityHref, onCompare, on
         <ul className={styles.stripList}>
           {flags.slice(0, FIRST_FLAGS).map((flag) => (
             <li key={flag.flagId} className={styles.stripRow}>
-              {/* COPY-AUDIT: claude-opus */}
               <span>
                 {flag.otherStudentName === null
                   ? 'Flagged by staff'

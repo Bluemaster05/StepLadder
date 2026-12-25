@@ -59,7 +59,6 @@ export function FlagSimilarityModal({
         </h2>
 
         <div>
-          {/* COPY-AUDIT: claude-opus */}
           <label className={styles.fieldLabel} htmlFor="flag-other-student">
             Similar to
           </label>
@@ -88,8 +87,7 @@ export function FlagSimilarityModal({
             value={note}
             onChange={(e) => onNoteChange(e.target.value)}
           />
-          {/* COPY-AUDIT: claude-opus */}
-          <p className={styles.memberMeta}>Visible to instructors and TAs only.</p>
+          <p className={styles.memberMeta}>Visible only to instructors and TAs.</p>
         </div>
 
         {error && (

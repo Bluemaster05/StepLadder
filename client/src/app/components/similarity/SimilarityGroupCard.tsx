@@ -96,10 +96,10 @@ export function SimilarityGroupCard({
 
       {group.staffFlags.map((flag) => (
         <div key={flag.flagId} className={styles.note}>
-          <p className={styles.noteText}>{flag.note ?? flag.studentNames.join(' and ')}</p>
+          {isPairOrMore && <p className={styles.noteStudents}>{flag.studentNames.join(' and ')}</p>}
+          {flag.note && <p className={styles.noteText}>{flag.note}</p>}
           <p className={styles.memberMeta}>
-            {/* COPY-AUDIT: claude-opus */}
-            Flagged by {flag.flaggedByName ?? 'a former staff member'} · {formatSubmittedDate(flag.createdAt)}
+            Flagged by {flag.flaggedByName ?? 'former staff'} · {formatSubmittedDate(flag.createdAt)}
             {flag.canRemove && status === 'OPEN' && (
               <button
                 type="button"

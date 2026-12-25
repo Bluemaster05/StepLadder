@@ -248,6 +248,13 @@
   border-radius: 8px;
 }
 
+.noteStudents {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
 .noteText {
   margin: 0 0 4px;
   font-size: 13px;

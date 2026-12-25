@@ -33,7 +33,7 @@ export function SimilarityStepsPanel({
     <section className={assignmentStyles.panel} aria-labelledby="similarity-steps">
       <div className={assignmentStyles.panelHead}>
         <h2 id="similarity-steps" className={assignmentStyles.panelTitle}>
-          Checked steps
+          Similarity by step
         </h2>
       </div>
       {error ? (
@@ -83,18 +83,17 @@ function StepRow({
       <div className={styles.stepTop}>
         <span className={styles.stepName}>{stepLabel({ order: step.stepOrder, title: step.stepTitle })}</span>
         {step.openCount > 0 && (
-          <span className={styles.countPill} title={`${step.openCount} open`}>
+          <span className={styles.countPill} title={`${step.openCount} open ${step.openCount === 1 ? 'flag' : 'flags'}`}>
             {step.openCount}
           </span>
         )}
       </div>
-      {/* COPY-AUDIT: claude-opus */}
       <p className={styles.stepMeta}>
         {!step.isChecked
-          ? 'Not checked'
+          ? 'Similarity off'
           : scan
             ? `${scan.studentCount} ${scan.studentCount === 1 ? 'student' : 'students'} · ${formatSubmittedDate(scan.scannedAt)}`
-            : 'No check yet'}
+            : 'Not checked yet'}
         {step.isChecked && (
           <button type="button" className={styles.linkButton} onClick={onCheckNow} disabled={isScanning}>
             {isScanning ? 'Checking...' : 'Check now'}
@@ -109,19 +108,19 @@ function StepRow({
 function ScanNotes({ scan }: { scan: NonNullable<SimilarityStepSummaryDto['scan']> }) {
   return (
     <>
-      {/* COPY-AUDIT: claude-opus */}
       {scan.warning === 'THRESHOLD_RAISED' && (
         <p className={styles.notice}>
-          Most of the class matched, so only matches of {scan.appliedThreshold}% or more are flagged.
+          Most submissions exceeded the match threshold, so it was automatically raised to {scan.appliedThreshold}%.
         </p>
       )}
       {scan.warning === 'TOO_SIMILAR' && (
-        <p className={styles.notice}>Nearly all submissions are the same, so none are flagged.</p>
+        <p className={styles.notice}>Nearly all submissions are the same, so nothing is flagged.</p>
       )}
       {scan.mostlySharedCount > 0 && (
         <p className={styles.notice}>
-          {scan.mostlySharedCount} submissions contain almost nothing but code shared by over {scan.boilerplatePercent}%
-          of the class. Raise the starter code cutoff to compare them.
+          {scan.mostlySharedCount} {scan.mostlySharedCount === 1 ? 'submission was' : 'submissions were'} not compared
+          because almost all of the code is shared by over {scan.boilerplatePercent}% of the class. Raise the starter
+          code cutoff in step settings to include them.
         </p>
       )}
       {scan.partialCount > 0 && (

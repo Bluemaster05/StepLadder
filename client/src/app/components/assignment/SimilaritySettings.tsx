@@ -26,7 +26,6 @@ export function SimilaritySettings({ form }: { form: SimilarityFields }) {
       <h3 id="section-similarity" className={styles.sectionTitle}>
         Similarity
       </h3>
-      {/* COPY-AUDIT: claude-opus */}
       <div className={styles.fieldGroup}>
         <label className={styles.checkboxLabel}>
           <input
@@ -37,7 +36,7 @@ export function SimilaritySettings({ form }: { form: SimilarityFields }) {
           />
           <span>Check for similar submissions</span>
         </label>
-        <span className={styles.hint}>Results are visible to instructors and TAs only.</span>
+        <span className={styles.hint}>Visible only to instructors and TAs.</span>
       </div>
       {form.checkSimilarity && (
         <div className={styles.formRowTwoCol}>
@@ -45,7 +44,7 @@ export function SimilaritySettings({ form }: { form: SimilarityFields }) {
             id="step-similarity-threshold"
             label="Custom match threshold"
             unit="% match"
-            hint={`Flags submissions at or above this match. Default ${DEFAULT_THRESHOLD_PERCENT}%.`}
+            hint={`Flags pairs at or above this match (default ${DEFAULT_THRESHOLD_PERCENT}%).`}
             range={THRESHOLD_RANGE}
             defaultValue={DEFAULT_THRESHOLD_PERCENT}
             value={form.thresholdPercent}
@@ -54,8 +53,8 @@ export function SimilaritySettings({ form }: { form: SimilarityFields }) {
           <PercentOverride
             id="step-similarity-boilerplate"
             label="Custom starter code cutoff"
-            unit="% of the class"
-            hint={`Ignores code shared by more students than this. Default ${DEFAULT_BOILERPLATE_PERCENT}%.`}
+            unit="% of class"
+            hint={`Ignores code shared by over this percentage of the class (default ${DEFAULT_BOILERPLATE_PERCENT}%).`}
             range={BOILERPLATE_RANGE}
             defaultValue={DEFAULT_BOILERPLATE_PERCENT}
             value={form.boilerplatePercent}
