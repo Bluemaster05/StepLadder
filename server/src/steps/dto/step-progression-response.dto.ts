@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { GradeOverrideDto } from '../../grade-overrides/dto/grade-override.dto';
+import {
+  AttemptOverrideDto,
+  DueDateOverrideDto,
+} from '../../student-overrides/dto/student-override.dto';
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradedByUserSummaryDto } from '../../submissions/dto/submission-response.dto';
 
@@ -136,6 +140,13 @@ export class StepProgressEntryDto {
   })
   gradeOverride?: GradeOverrideDto | null;
 
+  @ApiPropertyOptional({
+    description: 'Set when the teacher granted this student extra attempts',
+    type: AttemptOverrideDto,
+    nullable: true,
+  })
+  attemptOverride?: AttemptOverrideDto | null;
+
   @ApiProperty({
     description: 'List of past attempts for this step',
     type: [StepAttemptDto],
@@ -172,6 +183,14 @@ export class StepProgressInfoDto {
     nullable: true,
   })
   gradeOverride?: GradeOverrideDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Set when the teacher granted this student a custom due date on the assignment',
+    type: DueDateOverrideDto,
+    nullable: true,
+  })
+  dueDateOverride?: DueDateOverrideDto | null;
 
   @ApiProperty({
     description: 'Per-step completion status',

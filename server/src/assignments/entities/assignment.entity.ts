@@ -42,6 +42,10 @@ export class Assignment {
   @Property({ default: false })
   allowLateSubmissions: boolean & Opt = false;
 
+  /** The signed-in student's own due date, when they have one; see loadOwnDueDates. */
+  @Property({ persist: false, hidden: true })
+  ownDueDate?: Date;
+
   /** Whether students can hand in work right now, by the server's clock. Not stored. */
   @Property({ persist: false })
   get acceptsSubmissions(): boolean & Opt {

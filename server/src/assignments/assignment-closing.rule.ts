@@ -2,23 +2,25 @@ import type { Assignment } from './entities/assignment.entity';
 
 type ClosingFields = Pick<
   Assignment,
-  'isClosed' | 'allowLateSubmissions' | 'due_date'
+  'isClosed' | 'allowLateSubmissions' | 'due_date' | 'ownDueDate'
 >;
 
 /**
  * Why students can't hand in work any more: the teacher closed the assignment, or its due
- * date passed and late work isn't allowed. Null while it is open.
+ * date passed and late work isn't allowed. A due date set for one student replaces the class
+ * one, but doesn't reopen an assignment the teacher closed. Null while it is open.
  */
 export function closedReason(
   assignment: ClosingFields,
   now = new Date(),
 ): 'CLOSED' | 'PAST_DUE' | null {
   if (assignment.isClosed) return 'CLOSED';
+  const dueDate = assignment.ownDueDate ?? assignment.due_date;
   if (
-    assignment.due_date &&
+    dueDate &&
     !assignment.allowLateSubmissions &&
     // A date that was just assigned from a request is still an ISO string
-    now.getTime() > new Date(assignment.due_date).getTime()
+    now.getTime() > new Date(dueDate).getTime()
   ) {
     return 'PAST_DUE';
   }

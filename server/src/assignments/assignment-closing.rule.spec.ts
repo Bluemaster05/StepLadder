@@ -18,6 +18,21 @@ describe('closedReason', () => {
       null,
     ],
     [
+      'is null while a student has an extension',
+      { due_date: before, ownDueDate: new Date('2026-10-11T12:00:00Z') },
+      null,
+    ],
+    [
+      "is PAST_DUE once a student's own due date passed",
+      { due_date: new Date('2026-10-11T12:00:00Z'), ownDueDate: before },
+      'PAST_DUE',
+    ],
+    [
+      'is CLOSED when the teacher closed it, even with an extension',
+      { isClosed: true, ownDueDate: new Date('2026-10-11T12:00:00Z') },
+      'CLOSED',
+    ],
+    [
       'is CLOSED when the teacher closed it, even if late work is allowed',
       { due_date: before, allowLateSubmissions: true, isClosed: true },
       'CLOSED',

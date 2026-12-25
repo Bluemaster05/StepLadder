@@ -30,6 +30,7 @@ import { AssignmentsService } from '../assignments/assignments.service';
 import { closedMessage } from '../assignments/assignment-closing.rule';
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
+import { effectiveMaxAttempts } from '../steps/step-completion.rule';
 import { StepCompletionService } from './step-completion.service';
 import {
   createQueuedRun,
@@ -133,15 +134,16 @@ export class SubmissionsService {
       }
     }
 
-    if (!isAdminOnly(userPayload) && step.max_attempts != null) {
+    const maxAttempts = effectiveMaxAttempts(step, solution);
+    if (!isAdminOnly(userPayload) && maxAttempts != null) {
       const usedAttempts = solution?.attempts ?? 0;
-      if (usedAttempts >= step.max_attempts) {
+      if (usedAttempts >= maxAttempts) {
         // Shown to the student as-is
-        const maxAttempts = Number(step.max_attempts);
+        const limit = Number(maxAttempts);
         throw new ConflictException(
-          maxAttempts <= 0
+          limit <= 0
             ? 'This step does not accept submissions.'
-            : `You've used all ${maxAttempts} ${maxAttempts === 1 ? 'attempt' : 'attempts'} for this step.`,
+            : `You've used all ${limit} ${limit === 1 ? 'attempt' : 'attempts'} for this step.`,
         );
       }
     }

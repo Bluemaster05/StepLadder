@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/core';
 import { JobDefinition } from '../../jobs/jobDefinition';
 import { Assignment } from '../../assignments/entities/assignment.entity';
+import { AssignmentDueDateOverride } from '../../student-overrides/entities/assignment-due-date-override.entity';
 import { CourseMembership } from '../../courses/entities/course-membership.entity';
 import { CourseMembershipRole } from '../../courses/enums/course-membership-role.enum';
 import { Step } from '../../steps/entities/step.entity';
@@ -18,9 +19,9 @@ const HOUR_MS = 60 * 60 * 1000;
 export const DUE_REMINDER_WINDOW_MS = 24 * HOUR_MS;
 
 /**
- * Emails each student who hasn't finished an assignment due within the next day. Each
- * student gets one reminder per due date, however often the job runs; moving the due date
- * sends a new one.
+ * Emails each student who hasn't finished an assignment due within the next day (respecting
+ * any per-student due-date extension). Each student gets one reminder per due date, however
+ * often the job runs; moving the due date sends a new one.
  */
 @Injectable()
 export class SendDueRemindersJob implements JobDefinition {
@@ -36,31 +37,75 @@ export class SendDueRemindersJob implements JobDefinition {
   ) {}
 
   async run(em: EntityManager, now = new Date()) {
-    const assignments = await em.find(
-      Assignment,
-      {
-        visableToStudents: true,
-        isClosed: false,
-        due_date: {
-          $gt: now,
-          $lte: new Date(now.getTime() + DUE_REMINDER_WINDOW_MS),
+    const windowEnd = new Date(now.getTime() + DUE_REMINDER_WINDOW_MS);
+    const [baseAssignments, dueOverrides] = await Promise.all([
+      em.find(
+        Assignment,
+        {
+          visableToStudents: true,
+          isClosed: false,
+          due_date: {
+            $gt: now,
+            $lte: windowEnd,
+          },
+          course: { archivedAt: null },
         },
-        course: { archivedAt: null },
-      },
-      { populate: ['course'] },
-    );
+        { populate: ['course'] },
+      ),
+      em.find(
+        AssignmentDueDateOverride,
+        {
+          dueDate: {
+            $gt: now,
+            $lte: windowEnd,
+          },
+          assignment: {
+            visableToStudents: true,
+            isClosed: false,
+            course: { archivedAt: null },
+          },
+        },
+        { populate: ['assignment.course'] },
+      ),
+    ]);
+
+    const assignmentsById = new Map<number, Assignment>();
+    for (const assignment of baseAssignments) {
+      assignmentsById.set(assignment.id, assignment);
+    }
+    for (const override of dueOverrides) {
+      assignmentsById.set(override.assignment.id, override.assignment);
+    }
 
     let emails = 0;
-    for (const assignment of assignments) {
-      const unfinished = await this.studentsWithWorkLeft(em, assignment);
+    for (const assignment of assignmentsById.values()) {
+      const [unfinished, overrides] = await Promise.all([
+        this.studentsWithWorkLeft(em, assignment),
+        em.find(AssignmentDueDateOverride, { assignment: assignment.id }),
+      ]);
+      const overrideByStudent = new Map(
+        overrides.map((o) => [o.user.id, o.dueDate]),
+      );
+
+      // Only students whose effective due date (override or class due date) falls in the window
+      const dueByStudent = new Map<number, Date>();
+      for (const studentId of unfinished) {
+        const effectiveDue =
+          overrideByStudent.get(studentId) ?? assignment.due_date;
+        if (effectiveDue && effectiveDue > now && effectiveDue <= windowEnd) {
+          dueByStudent.set(studentId, effectiveDue);
+        }
+      }
+      if (dueByStudent.size === 0) continue;
+
       const recipients = await this.notifications.recipients(
-        unfinished,
+        [...dueByStudent.keys()],
         NotificationType.DUE_REMINDER,
         em,
       );
-      const dueAt = assignment.due_date!.toISOString();
       const messages: EmailMessage[] = [];
       for (const student of recipients) {
+        const dueAt = dueByStudent.get(student.id)!.toISOString();
         const key = `assignment:${assignment.id}:${dueAt}`;
         if (
           !(await this.notifications.claimSend(
@@ -89,7 +134,7 @@ export class SendDueRemindersJob implements JobDefinition {
       }
       emails += await this.mail.sendMany(messages);
     }
-    return { assignments: assignments.length, emails };
+    return { assignments: assignmentsById.size, emails };
   }
 
   /** The ids of the course's students who haven't completed every step. */

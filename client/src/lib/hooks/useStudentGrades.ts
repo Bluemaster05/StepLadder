@@ -9,6 +9,10 @@ import {
   type StudentStepDetailDto,
 } from '@/lib/api/assignments.api';
 import { overrideAssignmentGrade, overrideStepGrade } from '@/lib/api/grade-overrides.api';
+import {
+  overrideAssignmentDueDate,
+  overrideStepAttempts,
+} from '@/lib/api/student-overrides.api';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import {
   stepProgressStatus,
@@ -26,6 +30,7 @@ function mapStepDetail(st: StudentStepDetailDto): StudentStepProgressItem {
     points: st.points,
     score: st.score ?? (st.isComplete ? st.points : 0),
     gradeOverride: st.gradeOverride ?? null,
+    attemptOverride: st.attemptOverride ?? null,
     status: stepProgressStatus(st),
     isComplete: st.isComplete,
     isUnlocked: st.isUnlocked,
@@ -135,11 +140,33 @@ export function useStudentGrades(courseId: number, studentId: number) {
     [studentId, refreshAssignment]
   );
 
+  const handleOverrideStepAttempts = useCallback(
+    async (assignmentId: number, stepId: number, extraAttempts: number | null) => {
+      const res = await overrideStepAttempts(stepId, studentId, extraAttempts).catch(() => null);
+      if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
+      await refreshAssignment(assignmentId);
+      return null;
+    },
+    [studentId, refreshAssignment]
+  );
+
+  const handleOverrideAssignmentDueDate = useCallback(
+    async (assignmentId: number, dueDate: string | null) => {
+      const res = await overrideAssignmentDueDate(assignmentId, studentId, dueDate).catch(() => null);
+      if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
+      await refreshAssignment(assignmentId);
+      return null;
+    },
+    [studentId, refreshAssignment]
+  );
+
   const assignments: StudentAssignmentGradeItem[] = (progress?.items ?? []).map((item) => ({
     id: item.assignmentId,
     title: item.assignmentTitle,
     pointsEarned: item.pointsEarned,
     gradeOverride: item.gradeOverride ?? null,
+    dueDate: item.dueDate ?? null,
+    dueDateOverride: item.dueDateOverride ?? null,
     totalPoints: item.totalPoints,
     completedSteps: item.completedSteps,
     totalSteps: item.totalSteps,
@@ -191,5 +218,7 @@ export function useStudentGrades(courseId: number, studentId: number) {
     onToggleStep: handleToggleStep,
     onOverrideStepGrade: handleOverrideStepGrade,
     onOverrideAssignmentGrade: handleOverrideAssignmentGrade,
+    onOverrideStepAttempts: handleOverrideStepAttempts,
+    onOverrideAssignmentDueDate: handleOverrideAssignmentDueDate,
   };
 }

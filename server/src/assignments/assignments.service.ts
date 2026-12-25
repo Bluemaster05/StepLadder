@@ -31,6 +31,12 @@ import {
   assignmentOverrideDto,
   stepOverrideDto,
 } from '../grade-overrides/dto/grade-override.dto';
+import { loadOwnDueDates } from '../student-overrides/ownDueDates';
+import { AssignmentDueDateOverride } from '../student-overrides/entities/assignment-due-date-override.entity';
+import {
+  attemptOverrideDto,
+  dueDateOverrideDto,
+} from '../student-overrides/dto/student-override.dto';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { Step } from '../steps/entities/step.entity';
 import { CourseMembership } from '../courses/entities/course-membership.entity';
@@ -57,6 +63,7 @@ export const PROGRESS_FIELDS = [
   'attempts',
   'isComplete',
   'gradeOverride',
+  'extraAttempts',
   'submissions.grade',
   'submissions.createdAt',
 ] as const;
@@ -149,7 +156,9 @@ export class AssignmentsService {
       qb.andWhere({ 'c.archivedAt': null });
     }
 
-    return qb.getResult();
+    const assignments = await qb.getResult();
+    await loadOwnDueDates(this.em, assignments, currentUser.id);
+    return assignments;
   }
 
   async findOne(id: number, currentUser: JwtPayload) {
@@ -185,6 +194,7 @@ export class AssignmentsService {
       throw new NotFoundException(`Assignment with id ${id} not found`);
     }
 
+    await loadOwnDueDates(this.em, [assignment], currentUser.id);
     return assignment;
   }
 
@@ -360,12 +370,22 @@ export class AssignmentsService {
       byStudent.set(solution.user.id, own);
     }
 
-    const overrides = await this.em.find(
-      AssignmentGradeOverride,
-      { assignment: id },
-      { populate: ['overriddenBy'] },
-    );
+    const [overrides, dueDateOverrides] = await Promise.all([
+      this.em.find(
+        AssignmentGradeOverride,
+        { assignment: id },
+        { populate: ['overriddenBy'] },
+      ),
+      this.em.find(
+        AssignmentDueDateOverride,
+        { assignment: id },
+        { populate: ['overriddenBy'] },
+      ),
+    ]);
     const overrideByStudent = new Map(overrides.map((o) => [o.user.id, o]));
+    const dueDateOverrideByStudent = new Map(
+      dueDateOverrides.map((o) => [o.user.id, o]),
+    );
 
     return studentMemberships.map((m) => {
       const solutionMap = new Map(
@@ -440,6 +460,10 @@ export class AssignmentsService {
         awaitingCheckoffStepId,
         pointsEarned: override?.grade ?? pointsEarned,
         gradeOverride: assignmentOverrideDto(override, pointsEarned),
+        dueDateOverride: dueDateOverrideDto(
+          assignment,
+          dueDateOverrideByStudent.get(m.user.id),
+        ),
         totalPoints,
       };
     });
@@ -464,7 +488,7 @@ export class AssignmentsService {
           },
         },
       },
-      { orderBy: { id: 'asc' }, fields: ['title'] },
+      { orderBy: { id: 'asc' }, fields: ['title', 'due_date'] },
     );
     const items = await this.progressOf(user.id, assignments, {
       isDraft: false,
@@ -503,7 +527,7 @@ export class AssignmentsService {
     const assignments = await this.em.find(
       Assignment,
       { course: courseId },
-      { orderBy: { id: 'asc' }, fields: ['title'] },
+      { orderBy: { id: 'asc' }, fields: ['title', 'due_date'] },
     );
     return {
       student: {
@@ -520,7 +544,7 @@ export class AssignmentsService {
   /** Steps done and points earned per assignment, in a few queries however many there are. */
   private async progressOf(
     studentId: number,
-    assignments: { id: number; title: string }[],
+    assignments: { id: number; title: string; due_date?: Date }[],
     stepFilter: { isDraft?: boolean } = {},
   ): Promise<AssignmentProgressDto[]> {
     if (assignments.length === 0) return [];
@@ -546,13 +570,23 @@ export class AssignmentsService {
       { populate: ['submissions'], fields: PROGRESS_FIELDS },
     );
     const solutionByStep = new Map(solutions.map((s) => [s.step.id, s]));
-    const overrides = await this.em.find(
-      AssignmentGradeOverride,
-      { user: studentId, assignment: { $in: assignments.map((a) => a.id) } },
-      { populate: ['overriddenBy'] },
-    );
+    const [overrides, dueDateOverrides] = await Promise.all([
+      this.em.find(
+        AssignmentGradeOverride,
+        { user: studentId, assignment: { $in: assignments.map((a) => a.id) } },
+        { populate: ['overriddenBy'] },
+      ),
+      this.em.find(
+        AssignmentDueDateOverride,
+        { user: studentId, assignment: { $in: assignments.map((a) => a.id) } },
+        { populate: ['overriddenBy'] },
+      ),
+    ]);
     const overrideByAssignment = new Map(
       overrides.map((o) => [o.assignment.id, o]),
+    );
+    const dueDateOverrideByAssignment = new Map(
+      dueDateOverrides.map((o) => [o.assignment.id, o]),
     );
 
     return assignments.map((assignment) => {
@@ -580,6 +614,11 @@ export class AssignmentsService {
         isStarted,
         pointsEarned: override?.grade ?? pointsEarned,
         gradeOverride: assignmentOverrideDto(override, pointsEarned),
+        dueDate: assignment.due_date?.toISOString() ?? null,
+        dueDateOverride: dueDateOverrideDto(
+          assignment,
+          dueDateOverrideByAssignment.get(assignment.id),
+        ),
         totalPoints: own.reduce((sum, s) => sum + (s.points ?? 0), 0),
       };
     });
@@ -665,16 +704,24 @@ export class AssignmentsService {
                 'submissions',
                 'submissions.gradedBy',
                 'gradeOverriddenBy',
+                'extraAttemptsBy',
               ],
             },
           )
         : [];
     const solutionMap = new Map(solutions.map((sol) => [sol.step.id, sol]));
-    const override = await this.em.findOne(
-      AssignmentGradeOverride,
-      { assignment: id, user: studentId },
-      { populate: ['overriddenBy'] },
-    );
+    const [override, dueDateOverride] = await Promise.all([
+      this.em.findOne(
+        AssignmentGradeOverride,
+        { assignment: id, user: studentId },
+        { populate: ['overriddenBy'] },
+      ),
+      this.em.findOne(
+        AssignmentDueDateOverride,
+        { assignment: id, user: studentId },
+        { populate: ['overriddenBy'] },
+      ),
+    ]);
 
     let completedSteps = 0;
     let currentStepIndex = -1;
@@ -759,6 +806,7 @@ export class AssignmentsService {
         hasAwaitingCheckoff,
         score: grade ?? 0,
         gradeOverride: stepOverrideDto(solution, original),
+        attemptOverride: attemptOverrideDto(step, solution),
         submissions: submissions.map((sub) => ({
           id: sub.id,
           content: sub.content,
@@ -798,6 +846,8 @@ export class AssignmentsService {
       progressPercent,
       pointsEarned: override?.grade ?? pointsEarned,
       gradeOverride: assignmentOverrideDto(override, pointsEarned),
+      dueDate: assignment.due_date?.toISOString() ?? null,
+      dueDateOverride: dueDateOverrideDto(assignment, dueDateOverride),
       totalPoints,
       isComplete: allComplete,
       currentStepId: activeStep?.id ?? null,

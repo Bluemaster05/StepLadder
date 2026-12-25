@@ -1,6 +1,7 @@
 'use client';
 
 import type { GradeOverride } from '@/app/components/grade-override';
+import type { DueDateOverride } from '@/app/components/student-override';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions } from './AssignmentInstructions';
@@ -27,6 +28,8 @@ import { LoadError } from '@/app/components/load-error';
 export interface StudentAssignmentViewProps extends BaseAssignmentViewProps {
   /** Set when the teacher replaced the assignment's grade. */
   gradeOverride: GradeOverride | null;
+  /** Set when the teacher gave this student a custom due date. */
+  dueDateOverride?: DueDateOverride | null;
   onCompleteStep?: (step: StepDisplayItem) => void;
   completingStepId?: number | null;
 }
@@ -50,6 +53,7 @@ export function StudentAssignmentView({
   attachments,
   stepAttachments,
   gradeOverride,
+  dueDateOverride = null,
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
@@ -157,6 +161,7 @@ export function StudentAssignmentView({
           today={today}
           pointsEarned={earned}
           gradeOverride={gradeOverride}
+          dueDateOverride={dueDateOverride}
           totalPoints={total}
           courseText={[label, title].filter(Boolean).join(' · ')}
         />
