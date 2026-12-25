@@ -360,6 +360,16 @@ textarea.sampleTextarea {
   min-width: 0;
 }
 
+/* A line of a file, or a name in the list, that is still loading */
+.fileSkeletonRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 3px 6px;
+  font-size: 13px;
+}
+
 .viewerPath {
   margin: 0 0 6px;
   font-family: var(--font-mono), monospace;

@@ -52,14 +52,6 @@
   color: var(--color-text);
 }
 
-.loadingContainer {
-  padding: 48px 0;
-  text-align: center;
-  color: var(--color-subtext);
-  font-family: var(--font-body), Roboto, sans-serif;
-  font-size: 14px;
-}
-
 .form {
   display: flex;
   flex-direction: column;

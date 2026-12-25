@@ -1,3 +1,5 @@
+import { revealClass } from "@/app/components/skeleton";
+import { LadderSkeleton } from "./DashboardSkeletons";
 import { AppLink } from "@/app/components/app-link";
 import { formatTime, startOfDay } from "./types";
 import styles from "./DashboardPanels.module.css";
@@ -23,10 +25,12 @@ export function DashboardLadder({ today, loading, entries }: DashboardLadderProp
     <section className={styles.railCard} aria-label="On the ladder">
       <h2 className={styles.railTitle}>On the ladder</h2>
       <p className={styles.railMeta}>Next 7 days</p>
-      {entries.length === 0 ? (
-        <p className={styles.ladderEmpty}>{loading ? "Loading…" : "Nothing due in the next 7 days"}</p>
+      {loading && entries.length === 0 ? (
+        <LadderSkeleton />
+      ) : entries.length === 0 ? (
+        <p className={styles.ladderEmpty}>Nothing due in the next 7 days</p>
       ) : (
-        <div className={styles.ladderList}>
+        <div className={`${styles.ladderList} ${revealClass()}`}>
           {entries.map((entry) => {
             const due = new Date(entry.dueDate);
             const dueToday = startOfDay(due) === todayStart;

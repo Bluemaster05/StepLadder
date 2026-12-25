@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton, SkeletonRegion, skeletonOrder, skeletonRows } from "@/app/components/skeleton";
 import React, { useEffect } from "react";
 import { SearchableSelect } from "@/app/components/searchable-select";
 import {
@@ -177,11 +178,27 @@ export function AddStudentsModal({
           <div className={styles.emptyState}>
             Type at least 2 letters of a name or email to find students.
           </div>
+        ) : students.length === 0 && isLoading ? (
+          <SkeletonRegion label="Searching...">
+            <div className={styles.studentsList}>
+              {skeletonRows(6).map((row) => (
+                <div key={row} className={styles.studentItem} style={skeletonOrder(row)}>
+                  <div className={styles.studentDetails}>
+                    <span className={styles.studentName}>
+                      <Skeleton width="16ch" />
+                    </span>
+                    <span className={styles.studentEmail}>
+                      <Skeleton width="24ch" />
+                    </span>
+                  </div>
+                  <Skeleton variant="block" width="106px" height="32px" />
+                </div>
+              ))}
+            </div>
+          </SkeletonRegion>
         ) : students.length === 0 ? (
-          <div className={isLoading ? styles.loadingState : styles.emptyState}>
-            {isLoading
-              ? "Searching..."
-              : "No one matches who isn't already in this course."}
+          <div className={styles.emptyState}>
+            {"No one matches who isn't already in this course."}
           </div>
         ) : (
           <div className={styles.studentsList} aria-busy={isLoading}>

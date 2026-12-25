@@ -1,5 +1,6 @@
 'use client';
 
+import { DetailPageSkeleton } from '@/app/components/grading-runs/DetailSkeletons';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
@@ -46,7 +47,15 @@ export function RequestLogDetailView({
       {error && (
         <LoadError message={error} onRetry={onRetry} />
       )}
-      {loading && !request && <div className={runStyles.loadingState}>Loading request...</div>}
+      {loading && !request && (
+        <DetailPageSkeleton
+          label="Loading request..."
+          hasSubtitle={false}
+          hasAction={false}
+          main={[{ boxHeight: '108px' }, { boxHeight: '84px' }]}
+          rail={[{ facts: 5 }, { facts: 4 }]}
+        />
+      )}
 
       {request && (
         <>

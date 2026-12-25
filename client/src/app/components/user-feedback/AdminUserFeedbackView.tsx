@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton, SkeletonRegion, revealClass, skeletonLineWidth, skeletonOrder, skeletonRows } from "@/app/components/skeleton";
 import { useRef, useState } from "react";
 import { LoadError } from "@/app/components/load-error";
 import { Pager, scrollToStart } from "@/app/components/pager";
@@ -84,6 +85,7 @@ export function AdminUserFeedbackView({
             >
               {label}
               {counts && ` (${counts[filter]})`}
+              {loading && !counts && <> <Skeleton width="3ch" /></>}
             </button>
           ))}
         </div>
@@ -92,13 +94,31 @@ export function AdminUserFeedbackView({
       {error ? (
         <LoadError message={error} onRetry={onRetry} />
       ) : loading ? (
-        <div className={runStyles.loadingState}>Loading feedback...</div>
+        <SkeletonRegion label="Loading feedback...">
+          <div className={styles.list}>
+            {skeletonRows(5).map((row) => (
+              <div key={row} className={styles.item} style={skeletonOrder(row)}>
+                <div className={styles.itemHeader}>
+                  <Skeleton variant="block" width="72px" height="24px" />
+                  <Skeleton width="28ch" />
+                  <div className={styles.itemEnd}>
+                    <Skeleton width="12ch" />
+                    <Skeleton variant="block" width="72px" height="36px" />
+                  </div>
+                </div>
+                <p className={styles.itemMessage}>
+                  <Skeleton width={skeletonLineWidth(row)} />
+                </p>
+              </div>
+            ))}
+          </div>
+        </SkeletonRegion>
       ) : items.length === 0 ? (
         <div className={runStyles.emptyState}>
           {typeFilter === "all" ? "No feedback yet" : "No feedback of this type"}
         </div>
       ) : (
-        <ul className={styles.list}>
+        <ul className={`${styles.list} ${revealClass()}`}>
           {items.map((item) => (
             <li key={item.id} className={styles.item}>
               <div className={styles.itemHeader}>

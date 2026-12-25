@@ -1,5 +1,6 @@
 'use client';
 
+import { SimilarityStepSkeletons } from './SimilaritySkeletons';
 import { useState } from 'react';
 import { formatSubmittedDate, stepLabel } from '@/app/components/assignment-grader/graderDisplay';
 import { ShowMore } from '@/app/components/pager';
@@ -45,7 +46,7 @@ export function SimilarityStepsPanel({
           </button>
         </p>
       ) : !shown ? (
-        <p className={assignmentStyles.panelNote}>Loading...</p>
+        <SimilarityStepSkeletons />
       ) : shown.length === 0 ? (
         <p className={assignmentStyles.panelNote}>No steps yet</p>
       ) : (

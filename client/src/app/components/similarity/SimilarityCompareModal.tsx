@@ -1,5 +1,7 @@
 'use client';
 
+import { ComparePanesSkeleton } from './SimilaritySkeletons';
+import { LoadingText, Skeleton } from '@/app/components/skeleton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatSubmittedDate } from '@/app/components/assignment-grader/graderDisplay';
 import { LoadError } from '@/app/components/load-error';
@@ -74,6 +76,7 @@ export function SimilarityCompareModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  const isComparing = !comparison && !error;
   const flag = comparison?.flag ?? null;
   return (
     <div className={styles.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -82,8 +85,13 @@ export function SimilarityCompareModal({
           <h2 id="similarity-compare-title" className={styles.modalTitle}>
             Compare submissions
           </h2>
-          {comparison && (
+          {isComparing && (
             <span className={styles.score}>
+              <Skeleton width="4ch" />
+            </span>
+          )}
+          {comparison && (
+          <span className={styles.score}>
               {comparison.score}%<span className={styles.scoreLabel}>match</span>
             </span>
           )}
@@ -107,7 +115,7 @@ export function SimilarityCompareModal({
         <div className={styles.sides}>
           <SideHead
             label="First student"
-            member={comparison?.a ?? null}
+            isLoading={isComparing} member={comparison?.a ?? null}
             submissionId={pair.submissionAId}
             otherId={pair.submissionBId}
             members={members}
@@ -115,7 +123,7 @@ export function SimilarityCompareModal({
           />
           <SideHead
             label="Second student"
-            member={comparison?.b ?? null}
+            isLoading={isComparing} member={comparison?.b ?? null}
             submissionId={pair.submissionBId}
             otherId={pair.submissionAId}
             members={members}
@@ -127,7 +135,7 @@ export function SimilarityCompareModal({
           {error ? (
             <LoadError bare message={error} onRetry={onRetry} />
           ) : !comparison ? (
-            <p className={styles.empty}>Comparing...</p>
+            <ComparePanesSkeleton label="Comparing..." />
           ) : !comparison.hasText ? (
             <NoText comparison={comparison} fileUrl={fileUrl} />
           ) : comparison.files.length === 0 ? (
@@ -157,7 +165,7 @@ export function SimilarityCompareModal({
               ) : file ? (
                 <FileComparison key={fileKey} file={file} a={comparison.a} b={comparison.b} />
               ) : (
-                <p className={styles.empty}>Loading file...</p>
+                <ComparePanesSkeleton label="Loading file..." />
               )}
               {comparison.isPartial && (
                 <p className={styles.stepMeta}>Some files were too large to compare.</p>
@@ -210,6 +218,7 @@ function fileLabel({ fileA, fileB, score, isIdentical }: SimilarityFilePairDto):
 
 function SideHead({
   label,
+  isLoading,
   member,
   submissionId,
   otherId,
@@ -217,6 +226,7 @@ function SideHead({
   onChange,
 }: {
   label: string;
+  isLoading: boolean;
   member: SimilarityMemberDto | null;
   submissionId: number;
   otherId: number;
@@ -237,11 +247,13 @@ function SideHead({
           onChange={(value) => onChange(Number(value))}
         />
       ) : (
-        <p className={styles.memberName}>{known?.studentName ?? ' '}</p>
+        <p className={styles.memberName}>{known?.studentName ?? (isLoading ? <Skeleton width="16ch" /> : ' ')}</p>
       )}
       <p className={styles.memberMeta}>
-        {known && formatSubmittedDate(known.submittedAt)}
-        {known && known.grade !== null && ` · Grade ${known.grade}`}
+        <LoadingText loading={isLoading && !known} width="22ch">
+          {known && formatSubmittedDate(known.submittedAt)}
+          {known && known.grade !== null && ` · Grade ${known.grade}`}
+        </LoadingText>
       </p>
     </div>
   );

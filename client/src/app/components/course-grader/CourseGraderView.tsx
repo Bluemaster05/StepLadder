@@ -7,7 +7,7 @@ function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
-export function CourseGraderView({ course, assignments, ...shared }: CourseGraderViewProps) {
+export function CourseGraderView({ course, assignments, headerLoading, ...shared }: CourseGraderViewProps) {
   const term = course?.semester && course?.year ? `${course.semester} ${course.year}` : '';
   const label = course?.sequence_number ? `Sequence ${course.sequence_number}` : term;
 
@@ -16,7 +16,7 @@ export function CourseGraderView({ course, assignments, ...shared }: CourseGrade
       {...shared}
       courseLabel={label}
       courseTitle={course?.title ?? ''}
-      meta={plural(assignments.length, 'assignment')}
+      headerLoading={headerLoading} meta={headerLoading ? '' : plural(assignments.length, 'assignment')}
       archived={Boolean(course?.archivedAt)}
       assignments={assignments}
     />

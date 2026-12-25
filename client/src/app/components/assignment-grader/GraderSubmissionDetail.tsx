@@ -1,5 +1,6 @@
 'use client';
 
+import { AttemptSkeleton } from './GraderSkeletons';
 import { useState, type ReactNode } from 'react';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import type { SaveGradeOverride } from '@/app/components/grade-override';
@@ -191,10 +192,12 @@ export function GraderSubmissionDetail({
           onOpenStep={onOpenStep}
           onBrowseFiles={onBrowseFiles}
         />
-      ) : (
-        <p className={styles.detailEmpty} role={error ? 'alert' : undefined}>
-          {error ?? 'Loading attempts...'}
+      ) : error ? (
+        <p className={styles.detailEmpty} role="alert">
+          {error}
         </p>
+      ) : (
+        <AttemptSkeleton />
       )}
     </div>
   );

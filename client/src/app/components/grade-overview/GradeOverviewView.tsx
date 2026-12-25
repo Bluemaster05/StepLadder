@@ -1,5 +1,7 @@
 'use client';
 
+import { StepCardSkeletons } from '@/app/components/assignment/AssignmentSkeletons';
+import { LoadingText, revealClass } from '@/app/components/skeleton';
 import { useState } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
@@ -133,14 +135,15 @@ export function GradeOverviewView({
         <AssignmentHeader
           courseLabel={label}
           courseTitle={title}
+          isLoading={loading}
           title="Progress overview"
-          meta={[
-            assignment?.title,
-            plural(stepCount, 'step'),
-            plural(totalPossiblePoints, 'point'),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          meta={
+            loading
+              ? undefined
+              : [assignment?.title, plural(stepCount, 'step'), plural(totalPossiblePoints, 'point')]
+                  .filter(Boolean)
+                  .join(' · ')
+          }
           actions={archived ? <span className={assignmentStyles.heroBadge}>Archived</span> : undefined}
         />
 
@@ -161,8 +164,14 @@ export function GradeOverviewView({
                   {stat.info && <InfoTip label={stat.label}>{stat.info}</InfoTip>}
                 </span>
               </div>
-              <p className={panelStyles.statValue}>{loading || loadError ? '—' : stat.value}</p>
-              <p className={panelStyles.statSub}>{stat.sub}</p>
+              <p className={panelStyles.statValue}>
+                <LoadingText loading={loading}>{loadError ? '—' : stat.value}</LoadingText>
+              </p>
+              <p className={panelStyles.statSub}>
+                <LoadingText loading={loading} width="12ch">
+                  {stat.sub}
+                </LoadingText>
+              </p>
             </div>
           ))}
         </section>
@@ -198,9 +207,9 @@ export function GradeOverviewView({
           </div>
         </div>
 
-        <div className={assignmentStyles.stepsList} ref={listRef}>
+        <div className={`${assignmentStyles.stepsList} ${revealClass(loading)}`} ref={listRef}>
           {loading ? (
-            <div className={assignmentStyles.notice}>Loading student progress overview...</div>
+            <StepCardSkeletons label="Loading student progress overview..." count={8} marker="avatar" />
           ) : loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
           ) : students.length === 0 ? (
@@ -248,11 +257,17 @@ export function GradeOverviewView({
           </div>
           <p className={assignmentStyles.bigStat}>
             <span className={assignmentStyles.bigNumber}>
-              {completed} of {students.length}
+              <LoadingText loading={loading} width="6ch">
+                {completed} of {students.length}
+              </LoadingText>
             </span>
             <span className={assignmentStyles.bigLabel}>students</span>
           </p>
-          <p className={assignmentStyles.panelNote}>{percentOfClass(completed)}% have completed every step</p>
+          <p className={assignmentStyles.panelNote}>
+            <LoadingText loading={loading} width="28ch">
+              {percentOfClass(completed)}% have completed every step
+            </LoadingText>
+          </p>
           <div className={assignmentStyles.progressBar}>
             <span className={assignmentStyles.progressDone} style={{ width: `${percentOfClass(completed)}%` }} />
             <span className={assignmentStyles.progressActive} style={{ width: `${percentOfClass(inProgress)}%` }} />
@@ -264,7 +279,9 @@ export function GradeOverviewView({
               <InfoTip label="Average score">{TIPS.averageScore}</InfoTip>
             </span>
             <span className={styles.statValue}>
-              {Math.round(averageScore * 10) / 10} / {totalPossiblePoints}
+              <LoadingText loading={loading} width="7ch">
+                {Math.round(averageScore * 10) / 10} / {totalPossiblePoints}
+              </LoadingText>
             </span>
           </p>
         </section>
@@ -282,6 +299,7 @@ export function GradeOverviewView({
         </section>
 
         <StaffDetailsPanel
+          loading={loading}
           assignment={assignment}
           today={today}
           totalPoints={totalPossiblePoints}

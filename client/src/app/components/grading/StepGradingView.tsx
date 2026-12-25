@@ -19,6 +19,8 @@ export interface StepGradingViewProps {
   course: CourseResponseDto | null;
   assignment: AssignmentResponseDto | null;
   step: StepResponseDto | null;
+  /** The course, assignment and step haven't loaded yet */
+  headerLoading: boolean;
   queue: GraderQueue;
   /** Link to this step's grading runs (autograded steps). */
   gradingRunsHref?: string;

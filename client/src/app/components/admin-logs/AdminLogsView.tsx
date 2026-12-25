@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingText, Skeleton, SkeletonTableRows, type SkeletonCell } from '@/app/components/skeleton';
 import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
@@ -226,12 +227,32 @@ function AppLogFilters({
   );
 }
 
+const REQUEST_CELLS: SkeletonCell[] = [
+  { label: 'Request', width: '34ch', hasSub: true },
+  { label: 'Status', width: '52px', kind: 'pill' },
+  { label: 'User', width: '20ch', hasSub: true },
+  { label: 'When', width: '14ch', hasSub: true },
+  { label: 'Duration', width: '6ch' },
+  { label: 'Problems', width: '16ch' },
+];
+
+const LOG_CELLS: SkeletonCell[] = [
+  { label: 'Level', width: '68px', kind: 'pill' },
+  { label: 'Message', width: '44ch', hasSub: true },
+  { label: 'Source', width: '9ch', hasSub: true },
+  { label: 'When', width: '14ch', hasSub: true },
+  { label: 'Linked to', width: '16ch' },
+];
+
 function RequestsTable({
   requests,
+  loading,
   now,
   requestHref,
 }: {
   requests: RequestLogListItemDto[];
+  /** Shows placeholder rows */
+  loading: boolean;
   now: number;
   requestHref: (id: number) => string;
 }) {
@@ -249,6 +270,7 @@ function RequestsTable({
           </tr>
         </thead>
         <tbody>
+          {loading && <SkeletonTableRows cells={REQUEST_CELLS} rows={8} subClassName={runStyles.cellSub} />}
           {requests.map((req) => (
             <tr key={req.id}>
               <td data-label="Request">
@@ -301,6 +323,7 @@ function RequestsTable({
 
 function LogsTable({
   logs,
+  loading,
   now,
   expandedLog,
   onToggleLog,
@@ -308,6 +331,8 @@ function LogsTable({
   gradingRunHref,
 }: {
   logs: AppLogListItemDto[];
+  /** Shows placeholder rows */
+  loading: boolean;
   now: number;
   expandedLog: ExpandedLog | null;
   onToggleLog: (id: number) => void;
@@ -327,6 +352,7 @@ function LogsTable({
           </tr>
         </thead>
         <tbody>
+          {loading && <SkeletonTableRows cells={LOG_CELLS} rows={8} subClassName={runStyles.cellSub} />}
           {logs.map((log) => {
             const expanded = expandedLog?.id === log.id ? expandedLog : null;
             return (
@@ -381,7 +407,9 @@ function LogsTable({
                       {expanded.error ? (
                         <span className={runStyles.errorText}>{expanded.error}</span>
                       ) : !expanded.detail ? (
-                        <span className={runStyles.cellSub}>Loading...</span>
+                        <span className={runStyles.cellSub}>
+                          <Skeleton width="60%" />
+                        </span>
                       ) : expanded.detail.stack || expanded.detail.meta ? (
                         <>
                           {expanded.detail.stack && (
@@ -441,6 +469,7 @@ export function AdminLogsView({
   const set = (patch: Partial<AdminLogsFilters>) => onFiltersChange({ ...filters, ...patch });
   const isRequests = filters.tab === 'requests';
   const rows = isRequests ? requests.length : logs.length;
+  const isFirstLoad = loading && rows === 0;
 
   const isFiltered = isRequests
     ? filters.status !== null ||
@@ -473,11 +502,14 @@ export function AdminLogsView({
             Settings
           </button>
         </div>
-        {settings && (
-          <p className={runStyles.subtitle}>
-            {`Recording ${settings.requestLogMode === 'ALL' ? 'all requests' : 'failed and slow requests'} · ${settings.logRetentionDays}-day retention.`}
-          </p>
-        )}
+        <p className={runStyles.subtitle}>
+          <LoadingText loading={isFirstLoad && !settings} width="44ch">
+            {settings
+              ? `Recording ${settings.requestLogMode === 'ALL' ? 'all requests' : 'failed and slow requests'} · ${settings.logRetentionDays}-day retention.`
+              : // A space keeps the line's height when the settings arrive after the rows
+                String.fromCharCode(160)}
+          </LoadingText>
+        </p>
       </div>
 
       <LoggingSettingsModal
@@ -568,11 +600,9 @@ export function AdminLogsView({
         </p>
       )}
 
-      {loading && rows === 0 ? (
-        <div className={runStyles.loadingState}>Loading...</div>
-      ) : error ? (
+      {!isFirstLoad && error ? (
         <LoadError message={error} onRetry={onRetry} />
-      ) : rows === 0 ? (
+      ) : !isFirstLoad && rows === 0 ? (
         <div className={runStyles.emptyState}>
           {filters.requestId && isRequests
             ? 'Request not recorded under current logging settings.'
@@ -583,10 +613,11 @@ export function AdminLogsView({
                 : 'No errors or warnings in this time range.'}
         </div>
       ) : isRequests ? (
-        <RequestsTable requests={requests} now={now} requestHref={requestHref} />
+        <RequestsTable requests={requests} loading={isFirstLoad} now={now} requestHref={requestHref} />
       ) : (
         <LogsTable
           logs={logs}
+          loading={isFirstLoad}
           now={now}
           expandedLog={expandedLog}
           onToggleLog={onToggleLog}

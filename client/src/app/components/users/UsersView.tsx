@@ -1,5 +1,7 @@
 "use client";
 
+import { UserRowSkeletons } from "./UserSkeletons";
+import { Skeleton, revealClass } from "@/app/components/skeleton";
 import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import type { UserCounts, UserItem, UserRoleFilter } from "./types";
@@ -100,13 +102,14 @@ export function UsersView({
             >
               {label}
               {counts && ` (${counts[filter]})`}
+              {loading && !counts && <> <Skeleton width="3ch" /></>}
             </button>
           ))}
         </div>
       </div>
 
       {loading ? (
-        <div className={runStyles.loadingState}>Loading users...</div>
+        <UserRowSkeletons />
       ) : error ? (
         <LoadError message={error} onRetry={onRetry} />
       ) : users.length === 0 ? (
@@ -114,7 +117,7 @@ export function UsersView({
           {searchQuery ? "No users match your search" : "No users with this role"}
         </div>
       ) : (
-        <div className={styles.list}>
+        <div className={`${styles.list} ${revealClass()}`}>
           {users.map((user) => (
             <Link key={user.id} href={userHref(user.id)} className={styles.userRow}>
               <span className={styles.avatar} aria-hidden="true">

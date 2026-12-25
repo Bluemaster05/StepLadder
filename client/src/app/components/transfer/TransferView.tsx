@@ -1,5 +1,6 @@
 'use client';
 
+import { Skeleton, SkeletonRegion, skeletonOrder, skeletonRows } from '@/app/components/skeleton';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
@@ -204,7 +205,32 @@ export function TransferView({
         {loadError ? (
           <LoadError message={loadError} onRetry={onRetry} />
         ) : loading ? (
-          <div className={configStyles.emptyState}>Loading...</div>
+          <SkeletonRegion label="Loading...">
+            {skeletonRows(3).map((group) => (
+              <div key={group} className={styles.group}>
+                <div className={styles.groupHeader}>
+                  <p className={styles.groupTitle}>
+                    <Skeleton width="13ch" />
+                  </p>
+                </div>
+                <div className={styles.items}>
+                  {skeletonRows(3).map((row) => (
+                    <div key={row} className={styles.item} style={skeletonOrder(group * 3 + row)}>
+                      <Skeleton variant="block" width="16px" />
+                      <span className={styles.itemText}>
+                        <span className={styles.itemLabel}>
+                          <Skeleton width={`${13 + row * 3}ch`} />
+                        </span>
+                        <span className={styles.details}>
+                          <Skeleton width="20ch" />
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </SkeletonRegion>
         ) : (
           <>
             {groups.map((group) => (

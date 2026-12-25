@@ -1,5 +1,7 @@
 'use client';
 
+import { ConfigCardSkeletons } from '@/app/components/grader-configs/ConfigSkeletons';
+import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import { useState } from 'react';
 import Link from 'next/link';
 import { SearchableSelect } from '@/app/components/searchable-select';
@@ -168,7 +170,9 @@ export function AgentAccessView(props: AgentAccessViewProps) {
         )}
 
         {props.loading ? (
-          <div className={`${configStyles.emptyState} ${styles.tokenEmpty}`}>Loading tokens...</div>
+          <div className={styles.tokenEmpty}>
+            <ConfigCardSkeletons label="Loading tokens..." count={1} buttons={['76px']} />
+          </div>
         ) : props.loadError ? (
           <LoadError message={props.loadError} onRetry={props.onRetry} />
         ) : shownTokens.length === 0 ? (
@@ -243,6 +247,21 @@ export function AgentAccessView(props: AgentAccessViewProps) {
         )}
       </section>
 
+      {props.loading && !info && (
+        <SkeletonRegion label="Loading...">
+          <div className={`${configStyles.panel} ${configStyles.section}`}>
+            <p className={configStyles.sectionTitle}>2. Connect your agent</p>
+            <p className={configStyles.notice}>
+              <Skeleton width="min(64ch, 100%)" />
+            </p>
+            <div className={styles.setups}>
+              {Array.from({ length: 4 }, (_, setup) => (
+                <Skeleton key={setup} variant="block" width="100%" height="200px" />
+              ))}
+            </div>
+          </div>
+        </SkeletonRegion>
+      )}
       {info && (
         <section className={`${configStyles.panel} ${configStyles.section}`} aria-labelledby="connect-title">
           <h2 id="connect-title" className={configStyles.sectionTitle}>
@@ -276,7 +295,9 @@ export function AgentAccessView(props: AgentAccessViewProps) {
           <code className={configStyles.mono}>{TOKEN_ENV}</code>), lab metadata, and a starter
           grader.
         </p>
-        {props.labs.length === 0 ? (
+        {props.loading && props.labs.length === 0 ? (
+          <Skeleton variant="block" width="100%" height="62px" />
+        ) : props.labs.length === 0 ? (
           <div className={configStyles.emptyState}>
             Create a lab in the <Link href={props.playgroundHref}>playground</Link> first.
           </div>

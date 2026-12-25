@@ -172,6 +172,8 @@ export interface AssignmentOverview {
   /** Students with at least one submission, keyed by step id */
   submittedByStep: Record<number, number> | null;
   runs: StepRunSummary[];
+  /** The numbers above aren't known yet */
+  isLoading?: boolean;
 }
 
 export const EMPTY_ASSIGNMENT_OVERVIEW: AssignmentOverview = {

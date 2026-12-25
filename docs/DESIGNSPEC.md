@@ -323,6 +323,7 @@ Read `localStorage.getItem('theme')` on initial load (ideally an inline script i
 - [ ] Sidebar footer order is toggle → user info + logout, in that order
 - [ ] Layout collapses correctly below 768px
 - [ ] Both light and dark theme values added for any new token
+- [ ] Anything that loads data shows skeletons in its own layout while it waits (section 9 of [FrontendArchitecture.md](FrontendArchitecture.md))
 
 ---
 

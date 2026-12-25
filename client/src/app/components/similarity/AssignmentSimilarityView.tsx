@@ -1,5 +1,7 @@
 'use client';
 
+import { SimilarityGroupSkeletons } from './SimilaritySkeletons';
+import { LoadingText, revealClass } from '@/app/components/skeleton';
 import type { ReactNode } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
@@ -83,6 +85,7 @@ export function AssignmentSimilarityView({
   compareModal,
 }: AssignmentSimilarityViewProps) {
   const { label, title } = assignmentCourseLabels(assignment);
+  const isAssignmentLoading = loading && assignment === null;
   const canResolve = summary?.canResolve ?? false;
   const hasFilters = filters.stepId !== null || filters.source !== null || filters.search.trim() !== '';
   const tab = STATUS_TABS.find(({ id }) => id === filters.status) ?? STATUS_TABS[0];
@@ -91,9 +94,9 @@ export function AssignmentSimilarityView({
     <div className={assignmentStyles.page}>
       <div className={assignmentStyles.mainColumn}>
         <AppLink href={assignmentHref} className={styles.backLink}>
-          <span aria-hidden="true">←</span> {assignment?.title ?? 'Assignment'}
+          <span aria-hidden="true">←</span>{' '}<LoadingText loading={isAssignmentLoading} width="16ch">{assignment?.title ?? 'Assignment'}</LoadingText>
         </AppLink>
-        <AssignmentHeader courseLabel={label} courseTitle={title} title="Similarity" />
+        <AssignmentHeader courseLabel={label} courseTitle={title} title="Similarity" isLoading={isAssignmentLoading} hasMeta={false} />
 
         <div className={styles.controls}>
           <div className={styles.tabs} role="group" aria-label="Status">
@@ -150,14 +153,14 @@ export function AssignmentSimilarityView({
         {error ? (
           <LoadError message={error} onRetry={onRetry} />
         ) : loading ? (
-          <p className={styles.empty}>Loading...</p>
+          <SimilarityGroupSkeletons />
         ) : groups.length === 0 ? (
           <p className={styles.empty}>
             {hasFilters ? 'No flags match your filters.' : tab.empty}
           </p>
         ) : (
           <>
-            <ul className={styles.groups}>
+            <ul className={`${styles.groups} ${revealClass()}`}>
               {groups.map((group) => (
                 <SimilarityGroupCard
                   key={groupId(group)}

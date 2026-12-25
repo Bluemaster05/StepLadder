@@ -1,5 +1,7 @@
 'use client';
 
+import { StorageOverviewSkeleton } from './StorageSkeletons';
+import { LoadingText } from '@/app/components/skeleton';
 import { useState } from 'react';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
@@ -116,18 +118,20 @@ export function StorageOverviewView({
             {refreshing ? 'Measuring...' : 'Measure again'}
           </button>
           <span className={storageStyles.measured}>
-            Files measured{' '}
-            {files?.measuredAt ? (
-              <span title={formatDateTime(files.measuredAt)}>{formatRelativeTime(files.measuredAt, now)}</span>
-            ) : (
-              'never'
-            )}
-            {' · '}Docker measured{' '}
-            {docker?.measuredAt ? (
-              <span title={formatDateTime(docker.measuredAt)}>{formatRelativeTime(docker.measuredAt, now)}</span>
-            ) : (
-              'never'
-            )}
+            <LoadingText loading={loading && !overview} width="min(44ch, 70vw)">
+              Files measured{' '}
+              {files?.measuredAt ? (
+                <span title={formatDateTime(files.measuredAt)}>{formatRelativeTime(files.measuredAt, now)}</span>
+              ) : (
+                'never'
+              )}
+              {' · '}Docker measured{' '}
+              {docker?.measuredAt ? (
+                <span title={formatDateTime(docker.measuredAt)}>{formatRelativeTime(docker.measuredAt, now)}</span>
+              ) : (
+                'never'
+              )}
+            </LoadingText>
           </span>
         </div>
       </div>
@@ -139,7 +143,7 @@ export function StorageOverviewView({
       )}
 
       {loading && !overview ? (
-        <div className={styles.loadingState}>Loading storage...</div>
+        <StorageOverviewSkeleton />
       ) : !overview || !files || !docker ? (
         error && <LoadError message={error} onRetry={onRetry} />
       ) : (

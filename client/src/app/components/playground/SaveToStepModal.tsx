@@ -1,5 +1,6 @@
 'use client';
 
+import { SaveToStepSkeleton } from './SaveToStepSkeleton';
 import { useEffect } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import modalStyles from '@/app/components/assignment/ConfirmPublishModal.module.css';
@@ -150,7 +151,7 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
         {form.saved ? (
           <SavedBody saved={form.saved} assignmentHref={assignmentHref} onClose={onClose} />
         ) : form.loading ? (
-          <p className={modalStyles.modalSubtext}>Loading your courses and configs...</p>
+          <SaveToStepSkeleton />
         ) : form.loadError ? (
           <p className={`${modalStyles.modalSubtext} ${styles.resultError}`} role="alert">
             {form.loadError}

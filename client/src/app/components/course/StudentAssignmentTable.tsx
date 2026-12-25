@@ -1,5 +1,6 @@
 'use client';
 
+import { AssignmentRowSkeletons } from './CourseSkeletons';
 import { AppLink } from '@/app/components/app-link';
 import { Pager, usePagedList } from '../pager';
 import { startOfDay } from '../dashboard/types';
@@ -27,6 +28,7 @@ export interface StudentAssignmentTableProps {
   assignmentHref: (assignmentId: number) => string;
   /** For screen readers, e.g. "Past assignment pages" */
   pagerLabel: string;
+  loading?: boolean;
 }
 
 export function StudentAssignmentTable({
@@ -35,6 +37,7 @@ export function StudentAssignmentTable({
   todayStart,
   assignmentHref,
   pagerLabel,
+  loading = false,
 }: StudentAssignmentTableProps) {
   const { pageItems, pager, listRef } = usePagedList(assignments, { pageSize: ASSIGNMENTS_PAGE_SIZE });
 
@@ -49,6 +52,7 @@ export function StudentAssignmentTable({
           <span>Status</span>
           <span className={panelStyles.dueCell}>Due</span>
         </div>
+        {loading && <AssignmentRowSkeletons role="student" />}
         {pageItems.map((assignment) => {
           const due = formatDueCell(assignment.dueDate, todayStart);
           const isComplete = assignment.progressPercent === 100;

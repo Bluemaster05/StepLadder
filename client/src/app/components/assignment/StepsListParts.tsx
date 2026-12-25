@@ -1,5 +1,6 @@
 'use client';
 
+import { StepCardSkeletons } from './AssignmentSkeletons';
 import { useEffect } from 'react';
 import { preloadRichText } from '@/app/components/rich-text';
 import type { ReactNode } from 'react';
@@ -55,7 +56,7 @@ export function StepsLoadingState() {
   // Steps are usually rich text: load what shows it while the steps themselves load
   useEffect(preloadRichText, []);
 
-  return <div className={styles.notice}>Loading assignment steps…</div>;
+  return <StepCardSkeletons label="Loading assignment steps…" isFirstOpen />;
 }
 
 export interface StepsEmptyStateProps {

@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingText, Skeleton, skeletonRows } from '@/app/components/skeleton';
 import { AppLink } from '@/app/components/app-link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import type { GradeOverride } from '@/app/components/grade-override';
@@ -57,7 +58,7 @@ export interface StaffProgressPanelProps {
 }
 
 export function StaffProgressPanel({ overview, href }: StaffProgressPanelProps) {
-  const { studentCount, completed, inProgress, notStarted } = overview;
+  const { studentCount, completed, inProgress, notStarted, isLoading = false } = overview;
   const total = studentCount ?? 0;
 
   return (
@@ -67,11 +68,17 @@ export function StaffProgressPanel({ overview, href }: StaffProgressPanelProps) 
       </div>
       <p className={styles.bigStat}>
         <span className={styles.bigNumber}>
-          {studentCount === null ? '—' : `${completed} of ${total}`}
-        </span>
-        <span className={styles.bigLabel}>students</span>
-      </p>
-      <p className={styles.panelNote}>{Math.round(percent(completed, total))}% have completed every step</p>
+          <LoadingText loading={isLoading} width="6ch">
+            {studentCount === null ? '—' : `${completed} of ${total}`}
+          </LoadingText>
+          </span>
+          <span className={styles.bigLabel}>students</span>
+          </p>
+          <p className={styles.panelNote}>
+            <LoadingText loading={isLoading} width="28ch">
+              {Math.round(percent(completed, total))}% have completed every step
+            </LoadingText>
+          </p>
       <div className={styles.progressBar}>
         <span className={styles.progressDone} style={{ width: `${percent(completed, total)}%` }} />
         <span className={styles.progressActive} style={{ width: `${percent(inProgress, total)}%` }} />
@@ -79,17 +86,17 @@ export function StaffProgressPanel({ overview, href }: StaffProgressPanelProps) 
       <div className={styles.legend}>
         <p className={styles.legendRow}>
           <i className={`${styles.legendDot} ${styles.dotDone}`} aria-hidden="true" />
-          Completed <span className={styles.legendValue}>{completed}</span>
+          Completed <span className={styles.legendValue}><LoadingText loading={isLoading}>{completed}</LoadingText></span>
         </p>
         <p className={styles.legendRow}>
           <i className={`${styles.legendDot} ${styles.dotActive}`} aria-hidden="true" />
           In progress
           <InfoTip label="In progress">{TIPS.inProgress}</InfoTip>
-          <span className={styles.legendValue}>{inProgress}</span>
+          <span className={styles.legendValue}><LoadingText loading={isLoading}>{inProgress}</LoadingText></span>
         </p>
         <p className={styles.legendRow}>
           <i className={`${styles.legendDot} ${styles.dotIdle}`} aria-hidden="true" />
-          Not started <span className={styles.legendValue}>{notStarted}</span>
+          Not started <span className={styles.legendValue}><LoadingText loading={isLoading}>{notStarted}</LoadingText></span>
         </p>
       </div>
       {href && (
@@ -102,6 +109,8 @@ export function StaffProgressPanel({ overview, href }: StaffProgressPanelProps) 
 }
 
 export interface StaffGradingPanelProps {
+  /** The runs aren't known yet */
+  loading?: boolean;
   runs: StepRunSummary[];
   steps: StepDisplayItem[];
   graderHref?: string;
@@ -110,6 +119,7 @@ export interface StaffGradingPanelProps {
 }
 
 export function StaffGradingPanel({
+  loading = false,
   runs,
   steps,
   graderHref,
@@ -135,7 +145,19 @@ export function StaffGradingPanel({
           {needsGradingCount > 0 && <span className={styles.primaryCount}>{needsGradingCount}</span>}
         </AppLink>
       )}
-      {runs.length === 0 && <p className={styles.panelNote}>No grading runs yet</p>}
+      {loading &&
+        skeletonRows(VISIBLE_RUNS).map((run) => (
+          <div key={run} className={styles.runRow}>
+            <div className={styles.runTop}>
+              <Skeleton width="18ch" />
+              <Skeleton variant="block" width="76px" height="22px" />
+            </div>
+            <p className={styles.runSub}>
+              <Skeleton width="26ch" />
+            </p>
+          </div>
+        ))}
+      {!loading && runs.length === 0 && <p className={styles.panelNote}>No grading runs yet</p>}
       {runs.slice(0, VISIBLE_RUNS).map((run) => {
         const step = steps.find((s) => s.id === run.stepId);
         return (
@@ -164,8 +186,8 @@ export function StaffGradingPanel({
 
 export interface StaffSimilarityPanelProps {
   href: string;
-  /** Flags waiting for review; null until it's known */
-  openCount: number | null;
+  /** Flags waiting for review; undefined while loading, null if it couldn't be loaded */
+  openCount: number | null | undefined;
 }
 
 export function StaffSimilarityPanel({ href, openCount }: StaffSimilarityPanelProps) {
@@ -175,7 +197,7 @@ export function StaffSimilarityPanel({ href, openCount }: StaffSimilarityPanelPr
         <h2 className={styles.panelTitle}>Similarity</h2>
       </div>
       <p className={styles.bigStat}>
-        <span className={styles.bigNumber}>{openCount ?? '—'}</span>
+        <span className={styles.bigNumber}><LoadingText loading={openCount === undefined} width="2ch">{openCount ?? '—'}</LoadingText></span>
         <span className={styles.bigLabel}>open {openCount === 1 ? 'flag' : 'flags'}</span>
       </p>
       <AppLink href={href} className={styles.panelLink}>
@@ -199,6 +221,7 @@ function OpensDetail({ assignment, note }: { assignment: AssignmentResponseDto |
 }
 
 export interface StaffDetailsPanelProps {
+  loading?: boolean;
   assignment: AssignmentResponseDto | null;
   today: Date | null;
   totalPoints: number;
@@ -209,6 +232,7 @@ export interface StaffDetailsPanelProps {
 }
 
 export function StaffDetailsPanel({
+  loading = false,
   assignment,
   today,
   totalPoints,
@@ -234,16 +258,25 @@ export function StaffDetailsPanel({
           {dueEyebrow(due, today)}
         </p>
         <p className={styles.detailValue}>
-          {due
-            ? `${due.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${formatDueTime(due)}`
-            : 'No due date'}
-        </p>
-        {closingNote(assignment) && <p className={styles.detailSub}>{closingNote(assignment)}</p>}
+          <LoadingText loading={loading} width="22ch">
+            {due
+              ? `${due.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${formatDueTime(due)}`
+              : 'No due date'}
+          </LoadingText>
+          </p>
+          {loading && (
+            <p className={styles.detailSub}>
+              <Skeleton width="20ch" />
+            </p>
+          )}
+          {closingNote(assignment) && <p className={styles.detailSub}>{closingNote(assignment)}</p>}
       </div>
       <div className={styles.detailGroup}>
         <p className={styles.detailEyebrow}>Total points</p>
         <p className={styles.detailValue}>
-          {plural(totalPoints, 'point')} · {plural(stepCount, 'step')}
+          <LoadingText loading={loading} width="18ch">
+            {plural(totalPoints, 'point')} · {plural(stepCount, 'step')}
+          </LoadingText>
         </p>
       </div>
       {onEditSettings && (
@@ -261,13 +294,14 @@ export function StaffDetailsPanel({
 }
 
 export interface StudentProgressPanelProps {
+  loading?: boolean;
   steps: StepDisplayItem[];
   /** The step to work on next, or null when there is nothing to do right now. */
   next: StepDisplayItem | null;
   onSelectStep?: (step: StepDisplayItem) => void;
 }
 
-export function StudentProgressPanel({ steps, next, onSelectStep }: StudentProgressPanelProps) {
+export function StudentProgressPanel({ loading = false, steps, next, onSelectStep }: StudentProgressPanelProps) {
   const completed = countCompletedSteps(steps);
   const remaining = steps.length - completed;
   const progress = Math.round(percent(completed, steps.length));
@@ -279,7 +313,9 @@ export function StudentProgressPanel({ steps, next, onSelectStep }: StudentProgr
       </div>
       <p className={styles.bigStat}>
         <span className={styles.bigNumber}>
-          {completed} of {steps.length}
+          <LoadingText loading={loading} width="5ch">
+            {completed} of {steps.length}
+          </LoadingText>
         </span>
         <span className={styles.bigLabel}>steps complete</span>
       </p>
@@ -293,8 +329,21 @@ export function StudentProgressPanel({ steps, next, onSelectStep }: StudentProgr
         <span className={styles.progressDone} style={{ width: `${progress}%` }} />
       </div>
       <p className={styles.panelNote}>
-        {progress}% complete · {plural(remaining, 'step')} remaining
-      </p>
+        <LoadingText loading={loading} width="28ch">
+          {progress}% complete · {plural(remaining, 'step')} remaining
+        </LoadingText>
+        </p>
+        {loading && (
+          <>
+            <div className={styles.divider} />
+            <p className={styles.continueLabel}>
+              <Skeleton width="16ch" />
+            </p>
+            <p className={styles.continueTitle}>
+              <Skeleton width="22ch" />
+            </p>
+          </>
+        )}
       {next && (
         <>
           <div className={styles.divider} />
@@ -320,6 +369,7 @@ export function StudentProgressPanel({ steps, next, onSelectStep }: StudentProgr
 }
 
 export interface StudentDetailsPanelProps {
+  loading?: boolean;
   assignment: AssignmentResponseDto | null;
   today: Date | null;
   pointsEarned: number;
@@ -332,6 +382,7 @@ export interface StudentDetailsPanelProps {
 }
 
 export function StudentDetailsPanel({
+  loading = false,
   assignment,
   today,
   pointsEarned,
@@ -357,11 +408,19 @@ export function StudentDetailsPanel({
           {dueEyebrow(due, today)}
         </p>
         <p className={styles.detailValue}>
-          {due
-            ? due.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-            : 'No due date'}
-        </p>
-        {due && <p className={styles.detailSub}>{formatDueTime(due)}</p>}
+          <LoadingText loading={loading && !due} width="18ch">
+            {due
+              ? due.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+              : 'No due date'}
+          </LoadingText>
+          </p>
+          {(due || loading) && (
+            <p className={styles.detailSub}>
+              <LoadingText loading={!due} width="8ch">
+                {due && formatDueTime(due)}
+              </LoadingText>
+            </p>
+          )}
         {dueDateOverride && (
           <p className={styles.detailSub}>
             {originalDue
@@ -376,7 +435,9 @@ export function StudentDetailsPanel({
         <div className={styles.detailGroup}>
           <p className={styles.detailEyebrow}>Total points</p>
           <p className={styles.detailValue}>
-            {gradeOverride?.grade ?? pointsEarned} / {plural(totalPoints, 'point')}
+            <LoadingText loading={loading} width="12ch">
+              {gradeOverride?.grade ?? pointsEarned} / {plural(totalPoints, 'point')}
+            </LoadingText>
           </p>
           {gradeOverride && (
             <p className={styles.detailSub}>
@@ -385,10 +446,14 @@ export function StudentDetailsPanel({
           )}
         </div>
       )}
-      {courseText && (
+      {(courseText || loading) && (
         <div className={styles.detailGroup}>
           <p className={styles.detailEyebrow}>Course</p>
-          <p className={styles.detailValue}>{courseText}</p>
+          <p className={styles.detailValue}>
+            <LoadingText loading={!courseText} width="24ch">
+              {courseText}
+            </LoadingText>
+          </p>
         </div>
       )}
     </section>

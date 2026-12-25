@@ -1,5 +1,7 @@
 'use client';
 
+import { Skeleton } from '@/app/components/skeleton';
+import { ResourceSkeletons } from './AssignmentSkeletons';
 import { useRef, useState, type DragEvent } from 'react';
 import AddLinkIcon from '@mui/icons-material/AddLink';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
@@ -344,7 +346,8 @@ export function AssignmentResources({
       )}
 
       {loading && items.length === 0 ? (
-        <p className={styles.resourcesEmpty}>Loading…</p>
+        // As tall as the box for dropping files, which is there until some are attached
+        manage ? <Skeleton variant="block" width="100%" height="100px" /> : <ResourceSkeletons />
       ) : items.length === 0 && !isUploading ? (
         manage ? (
           <button

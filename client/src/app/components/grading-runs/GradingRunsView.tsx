@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingText, Skeleton, SkeletonTableRows, revealClass, type SkeletonCell } from '@/app/components/skeleton';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { GradingHealthDto, GradingRunsSummaryDto } from '@/lib/api/grading-runs.api';
@@ -58,6 +59,17 @@ export interface GradingRunsViewProps {
   onRerunLatest?: (stepId: number) => void;
   rerunningStepId: number | null;
 }
+
+const RUN_CELLS: SkeletonCell[] = [
+  { label: 'Run', width: '9ch', hasSub: true },
+  { label: 'Status', width: '86px', kind: 'pill' },
+  { label: 'Student', width: '16ch', hasSub: true },
+  { label: 'Step', width: '26ch', hasSub: true },
+  { label: 'Queued', width: '14ch', hasSub: true },
+  { label: 'Wait', width: '5ch' },
+  { label: 'Grading time', width: '5ch' },
+  { label: 'Result', width: '10ch' },
+];
 
 function HealthStrip({
   health,
@@ -181,6 +193,7 @@ export function GradingRunsView({
           .filter(Boolean)
           .join(' › ');
 
+  const isFirstLoad = loading && runs.length === 0;
   const counts = summary?.counts;
   const counters: { status: GradingStatus; label: string; value: number | undefined }[] = [
     { status: 'QUEUED', label: 'Queued', value: counts?.queued },
@@ -211,7 +224,15 @@ export function GradingRunsView({
         </div>
       )}
 
-      <HealthStrip health={health} lastUpdatedAt={lastUpdatedAt} nowMs={now} />
+      {loading && !health ? (
+        <div className={styles.healthStrip} aria-hidden="true">
+          <Skeleton width="22ch" />
+          <Skeleton width="9ch" />
+          <Skeleton width="9ch" />
+        </div>
+      ) : (
+        <HealthStrip health={health} lastUpdatedAt={lastUpdatedAt} nowMs={now} />
+      )}
 
       <div className={styles.counters}>
         {counters.map((c) => (
@@ -223,19 +244,25 @@ export function GradingRunsView({
             aria-pressed={filters.status === c.status}
             title={`Show only ${c.label.toLowerCase()} runs`}
           >
-            <span className={styles.counterValue}>{c.value ?? '–'}</span>
+            <span className={styles.counterValue}>
+              <LoadingText loading={loading}>{c.value ?? '–'}</LoadingText>
+            </span>
             <span className={styles.counterLabel}>{c.label}</span>
           </button>
         ))}
         <div className={styles.counter}>
           <span className={styles.counterValue}>
-            {summary?.medianQueueWaitMs != null ? formatDuration(summary.medianQueueWaitMs) : '–'}
+            <LoadingText loading={loading} width="4ch">
+              {summary?.medianQueueWaitMs != null ? formatDuration(summary.medianQueueWaitMs) : '–'}
+            </LoadingText>
           </span>
           <span className={styles.counterLabel}>Median wait</span>
         </div>
         <div className={styles.counter}>
           <span className={styles.counterValue}>
-            {summary?.medianDurationMs != null ? formatDuration(summary.medianDurationMs) : '–'}
+            <LoadingText loading={loading} width="4ch">
+              {summary?.medianDurationMs != null ? formatDuration(summary.medianDurationMs) : '–'}
+            </LoadingText>
           </span>
           <span className={styles.counterLabel}>Median grading time</span>
         </div>
@@ -479,16 +506,14 @@ export function GradingRunsView({
           </div>
         )}
 
-        {loading && runs.length === 0 ? (
-          <div className={styles.loadingState}>Loading grading runs...</div>
-        ) : error ? (
+        {!isFirstLoad && error ? (
           <LoadError message={error} onRetry={onRetry} />
-        ) : runs.length === 0 ? (
+        ) : !isFirstLoad && runs.length === 0 ? (
           <div className={styles.emptyState}>
             {isFiltered ? 'No runs match these filters.' : 'No grading runs in this time range yet.'}
           </div>
         ) : (
-          <div className={styles.tableWrapper}>
+          <div className={styles.tableWrapper} aria-busy={isFirstLoad}>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -502,7 +527,8 @@ export function GradingRunsView({
                   <th scope="col">Result</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className={revealClass(isFirstLoad)}>
+                {isFirstLoad && <SkeletonTableRows cells={RUN_CELLS} rows={8} subClassName={styles.cellSub} />}
                 {runs.map((run) => {
                   const timings = liveRunTimings(run, now);
                   const score = formatScore(run.finalScore, run.stepPoints);

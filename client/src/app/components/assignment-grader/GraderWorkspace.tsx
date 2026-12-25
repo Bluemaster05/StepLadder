@@ -1,5 +1,7 @@
 'use client';
 
+import { QueueSkeleton, SubmissionSkeleton } from './GraderSkeletons';
+import { LoadingText } from '@/app/components/skeleton';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
@@ -37,6 +39,8 @@ export interface GraderWorkspaceProps {
   backLink?: { href: string; label: string };
   /** Everything is for one step, so there is no step filter */
   isSingleStep?: boolean;
+  /** The course and assignment in the header haven't loaded yet */
+  headerLoading?: boolean;
   /** Left out until it's known which grades pages the user can open */
   studentCards?: StudentCards;
   /** Similarity flags on the open work, shown under the student's name */
@@ -64,6 +68,7 @@ export function GraderWorkspace({
   courseGraderHref,
   backLink,
   isSingleStep = false,
+  headerLoading = false,
   studentCards,
   similarity,
   onBrowseFiles,
@@ -73,6 +78,8 @@ export function GraderWorkspace({
   const detailRef = useRef<HTMLDivElement>(null);
 
   const { filterTab, rows, totals, loading, selected, selectedIndex } = queue;
+  // Searching keeps the totals from before until the new ones arrive
+  const areTotalsLoading = loading && totals.needsGrading === 0 && totals.graded === 0;
   // The options' titles name the course too when the grader covers several courses
   const titles = assignments && new Map(assignments.map(({ id, title }) => [id, title]));
   const assignmentOf = titles
@@ -125,6 +132,7 @@ export function GraderWorkspace({
         <AssignmentHeader
           courseLabel={courseLabel}
           courseTitle={courseTitle}
+          isLoading={headerLoading}
           title="Grader"
           meta={meta}
           actions={
@@ -170,7 +178,7 @@ export function GraderWorkspace({
                       aria-pressed={filterTab === 'needs-grading'}
                       onClick={() => queue.onFilterTabChange('needs-grading')}
                     >
-                      Needs grading ({totals.needsGrading})
+                      Needs grading (<LoadingText loading={areTotalsLoading} width="2ch">{totals.needsGrading}</LoadingText>)
                     </button>
                     <button
                       type="button"
@@ -178,7 +186,7 @@ export function GraderWorkspace({
                       aria-pressed={filterTab === 'graded'}
                       onClick={() => queue.onFilterTabChange('graded')}
                     >
-                      Graded ({totals.graded})
+                      Graded (<LoadingText loading={areTotalsLoading} width="2ch">{totals.graded}</LoadingText>)
                     </button>
                   </div>
                   <InfoTip label="Needs grading">{TIPS.needsGrading}</InfoTip>
@@ -250,7 +258,7 @@ export function GraderWorkspace({
 
               <div className={styles.queueList}>
                 {loading ? (
-                  <p className={styles.queueEmpty}>Loading submissions...</p>
+                  <QueueSkeleton />
                 ) : queue.error ? (
                   <div className={styles.queueEmpty} role="alert">
                     <p>{queue.error}</p>
@@ -357,8 +365,10 @@ export function GraderWorkspace({
                     showDetail();
                   }}
                 />
+              ) : loading ? (
+                <SubmissionSkeleton />
               ) : (
-                <p className={styles.detailEmpty}>{loading ? 'Loading...' : emptyMessage}</p>
+                <p className={styles.detailEmpty}>{emptyMessage}</p>
               )}
             </div>
           </div>

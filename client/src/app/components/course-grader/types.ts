@@ -8,6 +8,8 @@ import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 export interface CourseGraderViewProps {
   course: CourseResponseDto | null;
   assignments: AssignmentResponseDto[];
+  /** The course and its assignments haven't loaded yet */
+  headerLoading: boolean;
   queue: GraderQueue;
   gradingRunsHref?: string;
   /** Left out until it's known which grades pages the user can open */

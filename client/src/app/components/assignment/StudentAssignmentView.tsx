@@ -1,5 +1,6 @@
 'use client';
 
+import { Skeleton, revealClass } from '@/app/components/skeleton';
 import type { GradeOverride } from '@/app/components/grade-override';
 import type { DueDateOverride } from '@/app/components/student-override';
 import { AssignmentHeader } from './AssignmentHeader';
@@ -60,6 +61,8 @@ export function StudentAssignmentView({
   onCompleteStep,
   completingStepId,
 }: StudentAssignmentViewProps) {
+  // The files above the steps load by themselves; waiting for both means the steps don't move
+  const isFirstLoad = (loading && steps.length === 0) || attachments.loading;
   const isClosed = isAssignmentClosed(assignment);
   const openDate = opensAt(assignment);
   const { earned, total } = calculateTotalPoints(steps);
@@ -76,7 +79,9 @@ export function StudentAssignmentView({
         <AssignmentHeader
           courseLabel={label}
           courseTitle={title}
-          title={assignment?.title ?? 'Assignment'}
+          isLoading={isFirstLoad}
+          hasMeta={false}
+          title={assignment?.title ?? (isFirstLoad ? '' : 'Assignment')}
           actions={archived ? <span className={styles.heroBadge}>Archived</span> : undefined}
         />
 
@@ -86,26 +91,28 @@ export function StudentAssignmentView({
           </p>
         )}
 
-        <AssignmentInstructions
-          format={assignment?.instructionsFormat}
-          content={assignment?.instructions}
-        />
+        {!isFirstLoad && (
+          <AssignmentInstructions
+            format={assignment?.instructionsFormat}
+            content={assignment?.instructions}
+          />
+        )}
 
-        {attachments.items.length > 0 && <AssignmentResources attachments={attachments} />}
+        {!isFirstLoad && attachments.items.length > 0 && <AssignmentResources attachments={attachments} />}
 
         <StepsSectionHeader
           rightContent={
             !openDate && (
               <span className={styles.sectionCount}>
-                {submittedCount} of {steps.length} submitted
+                {isFirstLoad ? <Skeleton width="16ch" /> : `${submittedCount} of ${steps.length} submitted`}
               </span>
             )
           }
         />
 
 
-        <div className={styles.stepsList}>
-          {loading ? (
+        <div className={`${styles.stepsList} ${revealClass(isFirstLoad)}`}>
+          {isFirstLoad ? (
             <StepsLoadingState />
           ) : loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
@@ -164,12 +171,14 @@ export function StudentAssignmentView({
       <aside className={styles.rail}>
         {!openDate && (
           <StudentProgressPanel
+            loading={isFirstLoad}
             steps={steps}
             next={isClosed ? null : nextStepToDo(assignment, steps)}
             onSelectStep={handleSelectNextStep}
           />
         )}
         <StudentDetailsPanel
+          loading={isFirstLoad}
           assignment={assignment}
           today={today}
           pointsEarned={earned}

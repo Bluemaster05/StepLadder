@@ -1,5 +1,7 @@
 'use client';
 
+import { AssignmentRowSkeletons, HeaderButtonSkeletons } from './CourseSkeletons';
+import { LoadingText, Skeleton } from '@/app/components/skeleton';
 import { AppLink } from '@/app/components/app-link';
 import EditIcon from '@mui/icons-material/Edit';
 import { ArrowUpRightIcon } from '../header/icons';
@@ -58,6 +60,9 @@ export function TeacherCourseView({
   const rosterHref = `/teacher/courses/${courseId}/students`;
   const graderHref = `/courses/${courseId}/grader`;
   const eyebrow = [course.sequence, course.term].filter(Boolean).join(' · ');
+  // Loading again, e.g. after adding an assignment, keeps what is on screen
+  const isFirstLoad = loading && assignments.length === 0 && stats.enrolledStudentsCount === null;
+  const isTitleLoading = isFirstLoad && !course.title;
 
   const ladder = toLadderEntries(
     published,
@@ -73,19 +78,28 @@ export function TeacherCourseView({
       <div className={panelStyles.mainColumn}>
         <header className={panelStyles.pageHeader}>
           <div className={panelStyles.pageHeaderText}>
-            {eyebrow && <p className={panelStyles.welcomeDate}>{eyebrow}</p>}
-            <h1 className={panelStyles.welcomeTitle}>{course.title}</h1>
+            {(eyebrow || isTitleLoading) && (
+              <p className={panelStyles.welcomeDate}>{eyebrow || <Skeleton width="24ch" />}</p>
+            )}
+            <h1 className={panelStyles.welcomeTitle}>
+              <LoadingText loading={isTitleLoading} width="min(12ch, 100%)">
+                {course.title}
+              </LoadingText>
+            </h1>
             <p className={panelStyles.welcomeNote}>
-              {[
-                stats.enrolledStudentsCount !== null && plural(stats.enrolledStudentsCount, 'student'),
-                !loadError && plural(assignments.length, 'assignment'),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              <LoadingText loading={isFirstLoad} width="26ch">
+                {[
+                  stats.enrolledStudentsCount !== null && plural(stats.enrolledStudentsCount, 'student'),
+                  !loadError && plural(assignments.length, 'assignment'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </LoadingText>
             </p>
           </div>
           <div className={panelStyles.headerActions}>
-            {!loading && (
+            {isFirstLoad && <HeaderButtonSkeletons widths={['126px', '88px', '147px', '124px']} />}
+            {!isFirstLoad && (
               <>
                 {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
                 <AppLink
@@ -152,7 +166,9 @@ export function TeacherCourseView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={panelStyles.statValue}>{stats.enrolledStudentsCount ?? '—'}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={isFirstLoad}>{stats.enrolledStudentsCount ?? '—'}</LoadingText>
+            </p>
             <p className={panelStyles.statSub}>{archived ? 'View roster' : 'Manage roster'}</p>
           </AppLink>
 
@@ -163,7 +179,9 @@ export function TeacherCourseView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={panelStyles.statValue}>{stats.taCount ?? '—'}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={isFirstLoad}>{stats.taCount ?? '—'}</LoadingText>
+            </p>
             {stats.taCount === 0 && <p className={panelStyles.statSub}>None assigned</p>}
           </AppLink>
 
@@ -171,7 +189,7 @@ export function TeacherCourseView({
             href={graderHref}
             label="Requires grading"
             info={TIPS.needsGrading}
-            value={stats.needsGradingCount ?? '—'}
+            value={<LoadingText loading={isFirstLoad}>{stats.needsGradingCount ?? '—'}</LoadingText>}
             sub={stats.needsGradingCount === 0 && 'All caught up'}
           />
 
@@ -179,9 +197,13 @@ export function TeacherCourseView({
             <div className={panelStyles.statTop}>
               <span>Published</span>
             </div>
-            <p className={panelStyles.statValue}>{loadError ? '—' : published.length}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={isFirstLoad}>{loadError ? '—' : published.length}</LoadingText>
+            </p>
             <p className={panelStyles.statSub}>
-              {!loadError && (draftCount === 0 ? 'All published' : plural(draftCount, 'draft'))}
+              <LoadingText loading={isFirstLoad} width="12ch">
+                {!loadError && (draftCount === 0 ? 'All published' : plural(draftCount, 'draft'))}
+              </LoadingText>
             </p>
           </div>
         </section>
@@ -189,8 +211,12 @@ export function TeacherCourseView({
         <section aria-label="Assignments">
           <div className={panelStyles.sectionHead}>
             <h2 className={panelStyles.sectionTitle}>Assignments</h2>
-            {assignments.length > 0 && (
-              <span className={panelStyles.sectionCount}>{assignments.length} total</span>
+            {(isFirstLoad || assignments.length > 0) && (
+              <span className={panelStyles.sectionCount}>
+                <LoadingText loading={isFirstLoad} width="7ch">
+                  {assignments.length} total
+                </LoadingText>
+              </span>
             )}
           </div>
 
@@ -216,6 +242,7 @@ export function TeacherCourseView({
                 <span className={panelStyles.statusColumn}>Status</span>
                 <span className={panelStyles.dueCell}>Due</span>
               </div>
+              {isFirstLoad && <AssignmentRowSkeletons role="teacher" />}
               {assignments.map((assignment, index) => {
                 const due = formatDueCell(assignment.dueDate, todayStart);
                 return (
@@ -277,7 +304,7 @@ export function TeacherCourseView({
       </div>
 
       <aside className={panelStyles.rail}>
-        <CourseSchedule today={today} loading={loading} assignments={published} assignmentHref={href} ladder={ladder} />
+        <CourseSchedule today={today} loading={isFirstLoad} assignments={published} assignmentHref={href} ladder={ladder} />
       </aside>
     </div>
   );

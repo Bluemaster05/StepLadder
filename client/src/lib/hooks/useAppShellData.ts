@@ -34,6 +34,8 @@ const actionError = actionErrors("verify-email");
 export function useAppShellData(pathname: string) {
   const router = useRouter();
   const [userCourses, setUserCourses] = useState<ShellCourse[]>([]);
+  // Until the first answer, whatever it is
+  const [coursesLoading, setCoursesLoading] = useState(true);
   // A course list requested before this visit was saved can arrive after it, in the older order
   const lastVisitedCourseId = useRef<number | null>(null);
   // The sidebar links to Archived courses only when there is one
@@ -41,6 +43,8 @@ export function useAppShellData(pathname: string) {
   // Most servers don't collect feedback, so the links stay hidden until this one says it does
   const [feedbackEnabled, setFeedbackEnabled] = useState(false);
   const [currentAssignmentInfo, setCurrentAssignmentInfo] = useState<CurrentAssignmentInfo | null>(null);
+  // The last assignment asked for that has answered, even if it couldn't be read
+  const [answeredAssignmentId, setAnsweredAssignmentId] = useState<number | null>(null);
   const [user, setUser] = useState<ShellUser>(DEFAULT_SHELL_USER);
   // Null until the profile loads
   const [accountRoles, setAccountRoles] = useState<readonly string[] | null>(null);
@@ -71,6 +75,8 @@ export function useAppShellData(pathname: string) {
         setUserCourses(visitedId === null ? loaded : moveCourseToFront(loaded, visitedId));
       } catch {
         // Same as a failed reload
+      } finally {
+        setCoursesLoading(false);
       }
     }
 
@@ -170,6 +176,7 @@ export function useAppShellData(pathname: string) {
       } catch {
         // Fallback
       }
+      if (!isCancelled) setAnsweredAssignmentId(activeAssignmentId);
     }
     loadAssignment();
     return () => {
@@ -212,6 +219,8 @@ export function useAppShellData(pathname: string) {
     isWrongSection,
     verifyEmailBanner,
     userCourses,
+    coursesLoading,
+    assignmentLoading: activeAssignmentId !== null && answeredAssignmentId !== activeAssignmentId,
     hasArchivedCourses,
     feedbackEnabled,
     currentAssignmentInfo,

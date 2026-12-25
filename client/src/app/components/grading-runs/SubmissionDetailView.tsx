@@ -1,5 +1,6 @@
 'use client';
 
+import { DetailPageSkeleton } from './DetailSkeletons';
 import { useState } from 'react';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
@@ -80,7 +81,11 @@ export function SubmissionDetailView({
       <div className={styles.container}>
         {header}
         {loading ? (
-          <div className={styles.loadingState}>Loading submission...</div>
+          <DetailPageSkeleton
+            label="Loading submission..."
+            main={[{ boxHeight: '108px' }, { boxHeight: '200px' }]}
+            rail={[{ facts: 3 }, { boxHeight: '36px' }, { boxHeight: '64px' }]}
+          />
         ) : (
           <LoadError message={error ?? 'This submission could not be found.'} onRetry={onRetry} />
         )}

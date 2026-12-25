@@ -1,5 +1,7 @@
 'use client';
 
+import { NextStepSkeleton } from '../dashboard/DashboardSkeletons';
+import { LoadingText, Skeleton, revealClass } from '@/app/components/skeleton';
 import { AppLink } from '@/app/components/app-link';
 import { ArrowUpRightIcon } from '../header/icons';
 import { startOfDay } from '../dashboard/types';
@@ -67,6 +69,7 @@ export function StudentCourseView({
   const nextDue = nextAssignment ? formatDueCell(nextAssignment.dueDate, todayStart) : null;
 
   const eyebrow = [course.sequence, course.term].filter(Boolean).join(' · ');
+  const isTitleLoading = loading && !course.title;
 
   const ladder = toLadderEntries(
     workable,
@@ -81,16 +84,22 @@ export function StudentCourseView({
       <div className={panelStyles.mainColumn}>
         <header className={panelStyles.pageHeader}>
           <div className={panelStyles.pageHeaderText}>
-            {eyebrow && <p className={panelStyles.welcomeDate}>{eyebrow}</p>}
-            <h1 className={panelStyles.welcomeTitle}>{course.title}</h1>
+            {(eyebrow || isTitleLoading) && (
+              <p className={panelStyles.welcomeDate}>{eyebrow || <Skeleton width="24ch" />}</p>
+            )}
+            <h1 className={panelStyles.welcomeTitle}>
+              <LoadingText loading={isTitleLoading} width="min(12ch, 100%)">
+                {course.title}
+              </LoadingText>
+            </h1>
             <p className={panelStyles.welcomeNote}>
-              {loading
-                ? 'Loading assignments…'
-                : loadError
+              <LoadingText loading={loading} width="26ch">
+                {loadError
                   ? null
                   : assignments.length === 0
-                  ? 'No assignments posted yet'
-                  : `${completedCount} of ${plural(assignments.length, 'assignment')} complete`}
+                    ? 'No assignments posted yet'
+                    : `${completedCount} of ${plural(assignments.length, 'assignment')} complete`}
+              </LoadingText>
             </p>
           </div>
           {!loading && archived && (
@@ -106,8 +115,9 @@ export function StudentCourseView({
           </p>
         )}
 
+        {loading && !archived && <NextStepSkeleton />}
         {!archived && nextAssignment && (
-          <section className={panelStyles.nextStepCard} aria-label="Up next">
+          <section className={`${panelStyles.nextStepCard} ${revealClass()}`} aria-label="Up next">
             <div className={panelStyles.nextStepCopy}>
               <div className={panelStyles.nextStepMeta}>
                 <span>Up next</span>
@@ -134,8 +144,12 @@ export function StudentCourseView({
         <section aria-label={currentHeading}>
           <div className={panelStyles.sectionHead}>
             <h2 className={panelStyles.sectionTitle}>{currentHeading}</h2>
-            {current.length > 0 && (
-              <span className={panelStyles.sectionCount}>{current.length} total</span>
+            {(loading || current.length > 0) && (
+              <span className={panelStyles.sectionCount}>
+                <LoadingText loading={loading} width="7ch">
+                  {current.length} total
+                </LoadingText>
+              </span>
             )}
           </div>
 
@@ -152,6 +166,7 @@ export function StudentCourseView({
               todayStart={todayStart}
               assignmentHref={href}
               pagerLabel="Current assignment pages"
+              loading={loading}
             />
           )}
         </section>
@@ -175,6 +190,7 @@ export function StudentCourseView({
 
       <aside className={panelStyles.rail}>
         <StudentCourseProgressPanel
+          loading={loading}
           assignments={assignments}
           next={archived ? null : nextAssignment}
           assignmentHref={href}

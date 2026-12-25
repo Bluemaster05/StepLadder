@@ -1,5 +1,6 @@
 'use client';
 
+import { ConfigPageSkeleton } from './ConfigSkeletons';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
 import { ImageBuildStatusPill } from '@/app/components/grading-runs/ImageBuildStatusPill';
@@ -48,7 +49,7 @@ export function GraderImageBuildView({ backHref, loading, loadError, onRetry, bu
       <div className={styles.container}>
         {back}
         {loading ? (
-          <div className={styles.emptyState}>Loading image build...</div>
+          <ConfigPageSkeleton label="Loading image build..." kind="facts" panels={[6, 8]} hasSubtitle hasRail={false} />
         ) : (
           <LoadError message={loadError ?? 'This image build was not found.'} onRetry={onRetry} />
         )}

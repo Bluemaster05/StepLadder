@@ -1,0 +1,120 @@
+/*
+ * Loading placeholders. A skeleton goes inside the element the real text will use, so it takes
+ * that element's line height and nothing moves when the data arrives.
+ */
+
+.region {
+  display: contents;
+}
+
+/* The boxes around skeletons don't react to the pointer */
+.region[aria-hidden] {
+  pointer-events: none;
+}
+
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* One line of text: as tall as the line around it, with the bar drawn in the middle */
+.text {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  vertical-align: top;
+}
+
+/* Gives the line its normal height and baseline without any text in it */
+.text::before {
+  content: "\200b";
+  width: 0;
+}
+
+.bar {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  /* Fast answers arrive before it shows, so it doesn't flash */
+  animation: appear 220ms ease-out 80ms backwards;
+}
+
+.text > .bar {
+  width: 100%;
+  height: 0.72em;
+  min-height: 8px;
+  border-radius: 4px;
+}
+
+/* Shapes cover more than a line does, so they're fainter */
+.block {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border-radius: 8px;
+}
+
+.pill {
+  border-radius: 999px;
+}
+
+.circle {
+  border-radius: 50%;
+}
+
+/* A soft light in the user's accent color. Each row starts a step after the one above it */
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 15%,
+    color-mix(in srgb, var(--primary) 34%, transparent) 50%,
+    transparent 85%
+  );
+  transform: translateX(-100%);
+  animation: sweep 1.9s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+  animation-delay: calc(var(--skeleton-order, 0) * 110ms);
+}
+
+/* On content that takes a skeleton's place */
+.reveal {
+  animation: appear 260ms ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sweep {
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .reveal {
+    animation: none;
+  }
+
+  .bar::after {
+    display: none;
+  }
+}
+
+/* Windows high contrast drops backgrounds */
+@media (forced-colors: active) {
+  .bar {
+    border: 1px solid;
+  }
+}

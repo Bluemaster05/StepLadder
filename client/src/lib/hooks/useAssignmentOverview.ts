@@ -18,7 +18,7 @@ export function useAssignmentOverview(
   assignmentId: number,
   counts: GraderQueueCountsDto | null
 ): AssignmentOverview {
-  const [base, setBase] = useState<AssignmentOverview>(EMPTY_ASSIGNMENT_OVERVIEW);
+  const [base, setBase] = useState<AssignmentOverview>({ ...EMPTY_ASSIGNMENT_OVERVIEW, isLoading: true });
 
   useEffect(() => {
     let cancelled = false;

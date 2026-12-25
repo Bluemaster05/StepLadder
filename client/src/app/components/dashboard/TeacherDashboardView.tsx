@@ -1,5 +1,7 @@
 "use client";
 
+import { CalendarSkeleton, CourseCardSkeletons, GradingRunsTableSkeleton, RailRowSkeletons, UpcomingRowSkeletons } from "./DashboardSkeletons";
+import { LoadingText, Skeleton, revealClass } from "@/app/components/skeleton";
 import type { ReactNode } from "react";
 import { AppLink } from "@/app/components/app-link";
 import { ArrowUpRightIcon } from "../header/icons";
@@ -176,16 +178,23 @@ export function TeacherDashboardView({
               })}
             </p>
             <h1 className={styles.welcomeTitle}>Teaching overview</h1>
-            {welcomeNote && <p className={styles.welcomeNote}>{welcomeNote}</p>}
+            {(loading || welcomeNote) && (
+              <p className={styles.welcomeNote}>
+                <LoadingText loading={loading} width="30ch">
+                  {welcomeNote}
+                </LoadingText>
+              </p>
+            )}
           </div>
           <div className={styles.headerActions}>
             <button
               type="button"
-              className={graderHref ? styles.secondaryButton : styles.primaryButton}
+              className={graderHref || loading ? styles.secondaryButton : styles.primaryButton}
               onClick={onAddCourse}
             >
               Create course
             </button>
+            {loading && <Skeleton variant="block" width="126px" height="36px" />}
             {graderHref && (
               <AppLink href={graderHref} className={styles.primaryButton}>
                 Open grader
@@ -203,9 +212,13 @@ export function TeacherDashboardView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={styles.statValue}>{stats.students ?? "—"}</p>
+            <p className={styles.statValue}>
+              <LoadingText loading={loading}>{stats.students ?? "—"}</LoadingText>
+            </p>
             <p className={styles.statSub}>
-              {courses.length > 0 ? `Across ${plural(courses.length, "course")}` : "No courses yet"}
+              <LoadingText loading={loading} width="15ch">
+                {courses.length > 0 ? `Across ${plural(courses.length, "course")}` : "No courses yet"}
+              </LoadingText>
             </p>
           </AppLink>
 
@@ -213,8 +226,12 @@ export function TeacherDashboardView({
             href={graderHref ?? ASSIGNMENTS_HREF}
             label="Requires grading"
             info={TIPS.needsGrading}
-            value={stats.needsGrading ?? "—"}
-            sub={stats.needsGrading === 0 ? "All caught up" : "Waiting across courses"}
+            value={<LoadingText loading={loading}>{stats.needsGrading ?? "—"}</LoadingText>}
+            sub={
+              <LoadingText loading={loading} width="20ch">
+                {stats.needsGrading === 0 ? "All caught up" : "Waiting across courses"}
+              </LoadingText>
+            }
           />
 
           <div className={styles.statCard}>
@@ -224,8 +241,14 @@ export function TeacherDashboardView({
                 <InfoTip label="Active assignments">{TIPS.activeAssignments}</InfoTip>
               </span>
             </div>
-            <p className={styles.statValue}>{loading ? "—" : stats.activeAssignments}</p>
-            <p className={styles.statSub}>{plural(stats.deadlinesToday, "deadline")} today</p>
+            <p className={styles.statValue}>
+              <LoadingText loading={loading}>{stats.activeAssignments}</LoadingText>
+            </p>
+            <p className={styles.statSub}>
+              <LoadingText loading={loading} width="15ch">
+                {plural(stats.deadlinesToday, "deadline")} today
+              </LoadingText>
+            </p>
           </div>
 
           <AppLink href={GRADING_RUNS_HREF} className={styles.statCard}>
@@ -235,9 +258,13 @@ export function TeacherDashboardView({
                 <ArrowUpRightIcon size={14} />
               </span>
             </div>
-            <p className={styles.statValue}>{stats.runs ?? "—"}</p>
+            <p className={styles.statValue}>
+              <LoadingText loading={loading}>{stats.runs ?? "—"}</LoadingText>
+            </p>
             <p className={styles.statSub}>
-              {stats.running} running · {stats.failed} {stats.failed === 1 ? "needs" : "need"} retry
+              <LoadingText loading={loading} width="22ch">
+                {stats.running} running · {stats.failed} {stats.failed === 1 ? "needs" : "need"} retry
+              </LoadingText>
             </p>
           </AppLink>
         </section>
@@ -245,13 +272,20 @@ export function TeacherDashboardView({
         <section aria-label="My courses">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>My courses</h2>
+            {loading && (
+              <span className={styles.sectionCount}>
+                <Skeleton width="10ch" />
+              </span>
+            )}
             {courses.length > 0 && <span className={styles.sectionCount}>{courses.length} teaching</span>}
           </div>
-          {courses.length === 0 ? (
-            <p className={styles.emptyCard}>{loading ? "Loading courses…" : "No courses yet"}</p>
+          {loading ? (
+            <CourseCardSkeletons />
+          ) : courses.length === 0 ? (
+            <p className={styles.emptyCard}>No courses yet</p>
           ) : (
             <>
-              <div className={styles.courses}>
+              <div className={`${styles.courses} ${revealClass()}`}>
                 {shownCourses.map((course) => (
                   <AppLink key={course.id} href={`/teacher/courses/${course.id}`} className={styles.courseCard}>
                     <span className={styles.courseTop}>
@@ -291,10 +325,8 @@ export function TeacherDashboardView({
               </AppLink>
             )}
           </div>
-          {upcoming.length === 0 ? (
-            <p className={styles.emptyCard}>
-              {loading ? "Loading assignments…" : "No upcoming assignments"}
-            </p>
+          {!loading && upcoming.length === 0 ? (
+            <p className={styles.emptyCard}>No upcoming assignments</p>
           ) : (
             <div className={styles.table}>
               <div className={`${styles.row} ${styles.rowHead}`}>
@@ -302,6 +334,7 @@ export function TeacherDashboardView({
                 <span className={styles.statusColumn}>Completed</span>
                 <span className={styles.dueCell}>Due</span>
               </div>
+              {loading && <UpcomingRowSkeletons hasProgress />}
               {upcoming.slice(0, TEACHER_UPCOMING_LIMIT).map((assignment) => {
                 const due = assignment.dueDate ? new Date(assignment.dueDate) : null;
                 const dueToday = due !== null && startOfDay(due) === todayStart;
@@ -361,14 +394,14 @@ export function TeacherDashboardView({
               View all runs →
             </AppLink>
           </div>
-          {gradingRuns.length === 0 && totalRuns === 0 ? (
-            <p className={styles.emptyCard}>{loading
-                ? "Loading grading runs…"
-                : stats.runs === null
-                  ? "Grading runs could not be loaded"
-                  : "No grading runs yet"}</p>
+          {loading ? (
+            <GradingRunsTableSkeleton />
+          ) : gradingRuns.length === 0 && totalRuns === 0 ? (
+            <p className={styles.emptyCard}>
+              {stats.runs === null ? "Grading runs could not be loaded" : "No grading runs yet"}
+            </p>
           ) : (
-            <div className={styles.table}>
+            <div className={`${styles.table} ${revealClass()}`}>
               {totalRuns > 0 && (
                 <div className={styles.runsSummary}>
                   <div
@@ -457,7 +490,7 @@ export function TeacherDashboardView({
         {today ? (
           <DashboardCalendar today={today} deadlines={deadlines} legend="Assignment due" />
         ) : (
-          <div className={styles.railPlaceholder} />
+          <CalendarSkeleton />
         )}
         <DashboardLadder today={today} loading={loading} entries={ladder} />
 
@@ -477,7 +510,14 @@ export function TeacherDashboardView({
           <div className={styles.cardHead}>
             <h2 className={styles.railTitle}>Grader configs</h2>
           </div>
-          {configCount !== null && <p className={styles.railMeta}>{plural(configCount, "config")}</p>}
+          {(loading || configCount !== null) && (
+            <p className={styles.railMeta}>
+              <LoadingText loading={loading} width="9ch">
+                {plural(configCount ?? 0, "config")}
+              </LoadingText>
+            </p>
+          )}
+          {loading && <RailRowSkeletons label="Loading grader configs..." count={3} />}
           {configs.map((config) => (
             <AppLink key={config.id} href={`${GRADE_CONFIGS_HREF}/${config.id}`} className={styles.configRow}>
               <span className={styles.rowMain}>

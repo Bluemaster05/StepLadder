@@ -172,7 +172,7 @@ What makes a page slow is mostly how many requests wait for another to finish: e
 - **One request per page, not per row or course.** Pages over all of a teacher's courses read one summary from `server/src/teacher-overview/`. Add to it, or to a similar endpoint, instead of looping over courses.
 - **Watch the number of requests.** Without HTTP/2, browsers send six at a time to a server and the rest queue.
 - **Reads used all over the app are shared.** `getProfile` and `getCourses` read from one request for the whole sidebar (`client/src/lib/api/app-shell.api.ts`), and `getCourseById` and `getAssignmentById` are wrapped in `sharedRequest` (`sharedRequest.ts`). Call them wherever they're needed: calls made together share one request, and the answer is reused for 30 seconds. Any change sent through the API client clears it. Don't modify what they return.
-- **Access checks don't hold up the page.** Route guards return an `AccessStatus` for `GuardedContent`, which mounts the page while the check runs but keeps it hidden until it passes. The API is what protects the data.
+- **Access checks don't hold up the page.** Route guards return an `AccessStatus` for `GuardedContent`, which shows the page's skeletons while the check runs and makes it usable once it passes. The API is what protects the data.
 - **Pages that only redirect decide on the server** (`client/src/lib/server/serverLookup.ts`), and fall back to the browser when the access token has expired.
 - **Link to signed-in pages with `AppLink`** (`components/app-link/`), not `next/link`. Next loads the page's code once the link is on screen, and `prefetchPageData` (`client/src/lib/prefetchPageData.ts`) starts the page's requests when the pointer or keyboard focus rests on it. Keep a plain `Link` for addresses that redirect by the user's data (`/courses`, `/dashboard`, `/courses/:id`, `/assignments/:id`), because Next would reuse the old answer.
 - **When you change what a prefetched page requests, change `prefetchPageData` too.** The arguments must match the page's, or the request is made twice; `prefetchPageData.test.tsx` checks this. To add a page, wrap its reads in `prefetchable`. An answer fetched ahead is used once and within 10 seconds. Leave out pages that show work as it happens, like grading runs.
@@ -249,3 +249,24 @@ Where an error shows depends on what failed:
 - An ended session shows one snackbar with a link to sign in (`SnackbarHost`), so pages don't handle 401.
 - Links to the API's files are checked before the browser follows them (`useApiFileLinks`), so plain `<a href>` is fine.
 - `error.tsx` catches a page that throws while rendering. In tests, `renderWithSnackbars` (`src/test/snackbars.tsx`) renders the snackbars too.
+
+---
+
+## 9. Loading States
+
+A view that is loading shows its own layout with skeletons in it (`components/skeleton/`), so nothing jumps when the data arrives. Don't show "Loading..." text, a dash, `0` or an empty state for something that isn't known yet.
+
+| What is loading | Do this |
+|---|---|
+| One number or line of text | `<LoadingText loading={loading} width="12ch">{value}</LoadingText>` inside the element that styles the value. |
+| Rows of a `<table>` | Keep the real headings and put `SkeletonTableRows` in the `<tbody>`. |
+| Cards, lists and panels | A `<Thing>Skeleton` component next to the view, built from `Skeleton` and **the view's own CSS classes**, wrapped in a `SkeletonRegion` whose label screen readers get. |
+| A whole detail page | `DetailPageSkeleton` (`grading-runs/`) or `ConfigPageSkeleton` (`grader-configs/`). |
+| A button that is busy, or "Load more" | Text on the button, as before. |
+
+- A text `Skeleton` takes the line height of the element around it. Put it inside the real `<p>` or `<span>`, never in place of it.
+- Keep what doesn't depend on the data (titles, labels, filters, links) on screen while loading.
+- Only the first load shows skeletons. Loading again with data already on screen keeps the data: `const isFirstLoad = loading && rows.length === 0`.
+- Give lists `revealClass(loading)` so the content fades in, and rows `style={skeletonOrder(index)}` so the animation steps down the list.
+- When a section appears only for some data, leave its skeleton out unless most people will see it.
+- To check a page, hold its requests back (network throttling) and compare it before and after they answer.

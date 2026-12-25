@@ -153,6 +153,10 @@
   border-radius: 50%;
 }
 
+.findingMarkLoading {
+  margin-top: 6px;
+}
+
 .findingMarkProblem {
   background: var(--color-grading-error);
 }
@@ -170,6 +174,17 @@
   font-size: 13px;
   line-height: 18px;
   color: var(--text-muted);
+}
+
+/* The columns of a chart that is still loading */
+.skeletonColumns {
+  display: flex;
+  align-items: flex-end;
+  gap: 3%;
+  }
+
+.skeletonColumns > span {
+  flex: 1;
 }
 
 .quietNote {

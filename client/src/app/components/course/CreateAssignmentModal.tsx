@@ -1,5 +1,6 @@
 'use client';
 
+import { AssignmentFormSkeleton } from './AssignmentFormSkeleton';
 import React, { useEffect } from 'react';
 import { DateTimeField } from './DateTimeField';
 import {
@@ -129,9 +130,7 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
         </button>
 
         {isLoadingDetails ? (
-          <div className={styles.loadingContainer}>
-            Loading assignment details...
-          </div>
+          <AssignmentFormSkeleton />
         ) : loadError ? (
           <LoadError bare message={loadError} onRetry={onRetryLoad} />
         ) : (

@@ -1,5 +1,6 @@
 'use client';
 
+import { StepLineSkeletons } from './StepLineSkeletons';
 import { AppLink } from '@/app/components/app-link';
 import { StepSubmissionsOverview } from '@/app/components/grade-overview/StepSubmissionsOverview';
 import { GradeOverrideControl, OverriddenTag, type SaveGradeOverride } from '@/app/components/grade-override';
@@ -216,7 +217,7 @@ export function AssignmentGradeRow({
             />
           </div>
           {assignment.isLoadingSteps ? (
-            <p className={styles.stepsNote}>Loading steps…</p>
+            <StepLineSkeletons count={assignment.totalSteps} />
           ) : assignment.stepsFailed ? (
             <p className={styles.stepsNote} role="alert">
               Could not load the steps. Close and open this assignment to try again.

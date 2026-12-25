@@ -11,6 +11,7 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
   const [course, setCourse] = useState<CourseResponseDto | null>(null);
   const [assignment, setAssignment] = useState<AssignmentResponseDto | null>(null);
   const [step, setStep] = useState<StepResponseDto | null>(null);
+  const [headerLoading, setHeaderLoading] = useState(true);
   const queue = useGraderQueue({ stepId });
 
   useEffect(() => {
@@ -22,11 +23,14 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
         if (assignmentRes.success) setAssignment(assignmentRes.data);
         if (stepRes.success) setStep(stepRes.data);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setHeaderLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, [courseId, assignmentId, stepId]);
 
-  return { course, assignment, step, queue };
+  return { course, assignment, step, headerLoading, queue };
 }

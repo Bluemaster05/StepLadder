@@ -1,5 +1,6 @@
 'use client';
 
+import { DetailPageSkeleton } from './DetailSkeletons';
 import { useState } from 'react';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
@@ -83,7 +84,11 @@ export function GradingRunDetailView({
       <div className={styles.container}>
         {header}
         {loading ? (
-          <div className={styles.loadingState}>Loading grading run...</div>
+          <DetailPageSkeleton
+            label="Loading grading run..."
+            main={[{ facts: 4 }, { boxHeight: '260px' }]}
+            rail={[{ facts: 5 }, { boxHeight: '36px' }, { facts: 5 }]}
+          />
         ) : (
           <LoadError message={error ?? 'This grading run could not be found.'} onRetry={onRetry} />
         )}

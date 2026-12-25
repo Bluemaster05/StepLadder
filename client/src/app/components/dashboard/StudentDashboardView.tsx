@@ -1,5 +1,7 @@
 "use client";
 
+import { CalendarSkeleton, CourseCardSkeletons, NextStepSkeleton, UpcomingRowSkeletons } from "./DashboardSkeletons";
+import { LoadingText, Skeleton, revealClass } from "@/app/components/skeleton";
 import { useState } from "react";
 import { AppLink } from "@/app/components/app-link";
 import { ArrowUpRightIcon } from "../header/icons";
@@ -132,17 +134,16 @@ export function StudentDashboardView({
             </p>
             <h1 className={styles.welcomeTitle}>Overview</h1>
             <p className={styles.welcomeNote}>
-              {loading
-                ? "Loading your courses and assignments…"
-                : courses.length > 0
-                  ? summary
-                  : "No courses enrolled yet"}
+              <LoadingText loading={loading} width="32ch">
+                {courses.length > 0 ? summary : "No courses enrolled yet"}
+              </LoadingText>
             </p>
           </div>
         </header>
 
+        {loading && <NextStepSkeleton />}
         {nextAssignment && (
-          <section className={styles.nextStepCard} aria-label="Up next">
+          <section className={`${styles.nextStepCard} ${revealClass()}`} aria-label="Up next">
             <div className={styles.nextStepCopy}>
               <div className={styles.nextStepMeta}>
                 <span>Up next</span>
@@ -175,13 +176,20 @@ export function StudentDashboardView({
         <section aria-label="My courses">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>My courses</h2>
+            {loading && (
+              <span className={styles.sectionCount}>
+                <Skeleton width="7ch" />
+              </span>
+            )}
             {courses.length > 0 && <span className={styles.sectionCount}>{courses.length} total</span>}
           </div>
-          {courses.length === 0 ? (
-            <p className={styles.emptyCard}>{loading ? "Loading courses…" : "No courses yet"}</p>
+          {loading ? (
+            <CourseCardSkeletons />
+          ) : courses.length === 0 ? (
+            <p className={styles.emptyCard}>No courses yet</p>
           ) : (
             <>
-              <div className={styles.courses}>
+              <div className={`${styles.courses} ${revealClass()}`}>
                 {shownCourses.map((course) => (
                   <AppLink
                     key={course.id}
@@ -228,10 +236,8 @@ export function StudentDashboardView({
                 <span className={styles.sectionCount}>{assignments.length} total</span>
               )}
             </div>
-            {assignments.length === 0 ? (
-              <p className={styles.emptyCard}>
-                {loading ? "Loading assignments…" : "All caught up"}
-              </p>
+            {!loading && assignments.length === 0 ? (
+              <p className={styles.emptyCard}>All caught up</p>
             ) : (
               <div className={styles.table}>
                 <div className={`${styles.row} ${styles.rowHead}`}>
@@ -239,6 +245,7 @@ export function StudentDashboardView({
                   <span className={styles.statusColumn}>Status</span>
                   <span className={styles.dueCell}>Due</span>
                 </div>
+                {loading && <UpcomingRowSkeletons />}
                 {shownAssignments.map((assignment) => {
                   const due = assignment.dueDate ? new Date(assignment.dueDate) : null;
                   const dueToday = due !== null && startOfDay(due) === todayStart;
@@ -329,7 +336,7 @@ export function StudentDashboardView({
             legend="Assignment due"
           />
         ) : (
-          <div className={styles.railPlaceholder} />
+          <CalendarSkeleton />
         )}
         <DashboardLadder today={today} loading={loading} entries={ladder} />
       </div>

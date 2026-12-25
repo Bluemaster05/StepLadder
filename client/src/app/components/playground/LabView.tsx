@@ -1,5 +1,6 @@
 'use client';
 
+import { ConfigPageSkeleton } from '@/app/components/grader-configs/ConfigSkeletons';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
@@ -50,7 +51,7 @@ export function LabView(props: LabViewProps) {
       <div className={configStyles.container}>
         {back}
         {props.loading ? (
-          <div className={configStyles.emptyState}>Loading lab...</div>
+          <ConfigPageSkeleton label="Loading lab..." kind="fields" panels={[6]} />
         ) : (
           <LoadError message={props.loadError ?? 'This lab could not be found.'} onRetry={props.onRetry} />
         )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { revealClass } from '@/app/components/skeleton';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions } from './AssignmentInstructions';
@@ -38,7 +39,7 @@ export interface TaAssignmentViewProps extends BaseAssignmentViewProps {
   progressOverviewHref?: string;
   /** Link to this assignment's similarity page. */
   similarityHref?: string;
-  /** Similarity flags waiting for review; null until it's known. */
+  /** Similarity flags waiting for review; undefined while loading, null if it couldn't be loaded. */
   similarityOpenCount?: number | null;
 }
 
@@ -61,8 +62,10 @@ export function TaAssignmentView({
   gradingRunsHref,
   progressOverviewHref,
   similarityHref,
-  similarityOpenCount = null,
+  similarityOpenCount,
 }: TaAssignmentViewProps) {
+  // The files above the steps load by themselves; waiting for both means the steps don't move
+  const isFirstLoad = (loading && steps.length === 0) || attachments.loading;
   const { total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
   const archived = Boolean(assignment?.course?.archivedAt);
@@ -74,8 +77,13 @@ export function TaAssignmentView({
         <AssignmentHeader
           courseLabel={label}
           courseTitle={title}
-          title={assignment?.title ?? 'Assignment'}
-          meta={staffAssignmentMeta(steps.length, total, overview.studentCount)}
+          isLoading={isFirstLoad}
+          title={assignment?.title ?? (isFirstLoad ? '' : 'Assignment')}
+          meta={
+            isFirstLoad || overview.isLoading
+              ? undefined
+              : staffAssignmentMeta(steps.length, total, overview.studentCount)
+          }
           actions={
             (archived || isAssignmentClosed(assignment) || isScheduled) && (
               <>
@@ -93,19 +101,21 @@ export function TaAssignmentView({
           </p>
         )}
 
-        <AssignmentInstructions
-          format={assignment?.instructionsFormat}
-          content={assignment?.instructions}
-        />
+        {!isFirstLoad && (
+          <AssignmentInstructions
+            format={assignment?.instructionsFormat}
+            content={assignment?.instructions}
+          />
+        )}
 
-        {(attachments.loading || attachments.items.length > 0 || attachments.error) && (
+        {!isFirstLoad && (attachments.items.length > 0 || attachments.error) && (
           <AssignmentResources attachments={attachments} />
         )}
 
         <StepsSectionHeader />
 
-        <div className={styles.stepsList}>
-          {loading ? (
+        <div className={`${styles.stepsList} ${revealClass(isFirstLoad)}`}>
+          {isFirstLoad ? (
             <StepsLoadingState />
           ) : loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
@@ -143,6 +153,7 @@ export function TaAssignmentView({
       <aside className={styles.rail}>
         <StaffProgressPanel overview={overview} href={progressOverviewHref} />
         <StaffGradingPanel
+          loading={overview.isLoading}
           runs={overview.runs}
           steps={steps}
           graderHref={graderHref}
@@ -151,6 +162,7 @@ export function TaAssignmentView({
         />
         {similarityHref && <StaffSimilarityPanel href={similarityHref} openCount={similarityOpenCount} />}
         <StaffDetailsPanel
+          loading={isFirstLoad}
           assignment={assignment}
           today={today}
           totalPoints={total}

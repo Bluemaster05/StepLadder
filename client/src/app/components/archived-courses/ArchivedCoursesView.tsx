@@ -1,5 +1,6 @@
 'use client';
 
+import { Skeleton, SkeletonRegion, revealClass, skeletonOrder, skeletonRows } from '@/app/components/skeleton';
 import { useState } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
@@ -55,11 +56,28 @@ export function ArchivedCoursesView({ courses, loading, error, onRetry, busyCour
           />
         )}
 
-        <div className={styles.list} ref={listRef}>
+        <div className={`${styles.list} ${revealClass(loading)}`} ref={listRef}>
           {error ? (
             <LoadError message={error} onRetry={onRetry} />
           ) : loading ? (
-            <div className={assignmentStyles.notice}>Loading archived courses…</div>
+            <SkeletonRegion label="Loading archived courses…">
+              {skeletonRows(3).map((row) => (
+                <div key={row} className={`${assignmentStyles.stepCard} ${styles.row}`} style={skeletonOrder(row)}>
+                  <div className={styles.heading}>
+                    <span className={styles.title}>
+                      <Skeleton width={`${12 + row * 3}ch`} />
+                    </span>
+                    <p className={styles.meta}>
+                      <Skeleton width="min(36ch, 100%)" />
+                    </p>
+                  </div>
+                  <div className={styles.actions}>
+                    <Skeleton variant="pill" width="62px" height="32px" />
+                    <Skeleton variant="pill" width="96px" height="32px" />
+                  </div>
+                </div>
+              ))}
+            </SkeletonRegion>
           ) : courses.length === 0 ? (
             <div className={assignmentStyles.notice}>No archived courses</div>
           ) : matching.length === 0 ? (

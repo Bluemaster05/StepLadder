@@ -513,13 +513,6 @@ a.row:hover {
   border-radius: 12px;
 }
 
-.railPlaceholder {
-  min-height: 344px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
 .railTitle {
   font-size: 16px;
   line-height: 22px;

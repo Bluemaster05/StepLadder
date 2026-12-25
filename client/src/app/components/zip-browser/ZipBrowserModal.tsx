@@ -1,5 +1,6 @@
 'use client';
 
+import { FileListSkeleton, FileSkeleton } from '@/app/components/playground/FileSkeletons';
 import { useEffect, useRef } from 'react';
 import { CodeEditor, CodeView } from '@/app/components/code';
 import modalStyles from '@/app/components/assignment/ConfirmPublishModal.module.css';
@@ -76,8 +77,13 @@ export function ZipBrowserModal({ title, browser }: ZipBrowserModalProps) {
             <LoadError bare message={browser.treeError} onRetry={browser.onRetryTree} />
           </div>
         ) : browser.entries === null ? (
-          <div className={styles.body}>
-            <p className={modalStyles.modalSubtext}>Loading...</p>
+          <div className={`${styles.body} ${styles.columns}`}>
+            <div className={`${browserStyles.fileList} ${styles.files}`}>
+              <FileListSkeleton />
+            </div>
+            <div className={styles.viewer}>
+              <FileViewer browser={browser} />
+            </div>
           </div>
         ) : (
           <>
@@ -113,7 +119,7 @@ function FileViewer({ browser }: { browser: ZipBrowserState }) {
   if (browser.fileError) {
     return <LoadError bare message={browser.fileError} onRetry={browser.onRetryFile} />;
   }
-  if (!file) return <p className={modalStyles.modalSubtext}>Loading...</p>;
+  if (!file) return <FileSkeleton label="Loading..." />;
 
   return (
     <>

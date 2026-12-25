@@ -1,5 +1,7 @@
 'use client';
 
+import { CounterSkeletons, PanelSkeleton } from '@/app/components/grading-runs/DetailSkeletons';
+import { SkeletonRegion } from '@/app/components/skeleton';
 import { useState } from 'react';
 import Link from 'next/link';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
@@ -514,7 +516,15 @@ export function AdminPerformanceView({
 
       {!performance ? (
         loading ? (
-          <div className={runStyles.loadingState}>Loading...</div>
+          <SkeletonRegion label="Loading...">
+            <CounterSkeletons count={7} />
+            <div className={runStyles.section}>
+              <PanelSkeleton boxHeight="240px" />
+            </div>
+            <div className={runStyles.section}>
+              <PanelSkeleton facts={8} />
+            </div>
+          </SkeletonRegion>
         ) : (
           error && <LoadError message={error} onRetry={onRefresh} />
         )

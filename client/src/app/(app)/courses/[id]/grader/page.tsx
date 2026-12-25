@@ -12,7 +12,7 @@ export default function CourseGraderPage() {
   const params = useParams();
   const router = useRouter();
   const courseId = params?.id ? Number(params.id) : 1;
-  const { course, isMissing, assignments, queue } = useCourseGrader(courseId);
+  const { course, isMissing, assignments, headerLoading, queue } = useCourseGrader(courseId);
   const role = course?.role?.toUpperCase();
   const { onBrowseFiles, filesModal } = useSubmissionFilesModal();
   const studentCards = useStudentCards(role === 'TEACHING_ASSISTANT' ? 'ta' : 'teacher');
@@ -30,7 +30,7 @@ export default function CourseGraderPage() {
       <CourseGraderView
         course={course}
         assignments={assignments}
-        queue={queue}
+        headerLoading={headerLoading} queue={queue}
         studentCards={role === undefined ? undefined : studentCards}
         similarity={
           role === undefined

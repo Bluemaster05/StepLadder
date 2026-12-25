@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldPanelSkeleton } from "@/app/components/grader-configs/ConfigSkeletons";
+import { Skeleton, SkeletonRegion, skeletonOrder, skeletonRows } from "@/app/components/skeleton";
 import { LoadError } from '@/app/components/load-error';
 import pageWidth from "@/app/components/page-width/page-width.module.css";
 import configStyles from "@/app/components/grader-configs/grader-configs.module.css";
@@ -57,7 +59,32 @@ export function SettingsView({
       )}
 
       {loading ? (
-        <div className={configStyles.emptyState}>Loading settings...</div>
+        <SkeletonRegion label="Loading settings...">
+          <div className={`${configStyles.panel} ${configStyles.section}`}>
+            <p className={configStyles.sectionTitle}>Account</p>
+            <dl className={styles.facts}>
+              {["Name", "Email"].map((label, row) => (
+                <div key={label} className={styles.fact} style={skeletonOrder(row)}>
+                  <dt className={styles.factLabel}>{label}</dt>
+                  <dd className={styles.factValue}>
+                    <Skeleton width={row === 0 ? "14ch" : "24ch"} />
+                    <Skeleton variant="block" width={row === 0 ? "108px" : "68px"} height={row === 0 ? "36px" : "24px"} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {skeletonRows(2).map((form) => (
+              <div key={form} style={skeletonOrder(form + 2)}>
+                <p className={styles.subheading}>
+                  <Skeleton width="15ch" />
+                </p>
+                <Skeleton variant="block" width="100%" height="58px" />
+              </div>
+            ))}
+          </div>
+          <FieldPanelSkeleton fields={2} />
+          <FieldPanelSkeleton fields={4} />
+        </SkeletonRegion>
       ) : (
         account && (
           <>

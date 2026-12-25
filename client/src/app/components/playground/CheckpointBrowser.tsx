@@ -1,5 +1,6 @@
 'use client';
 
+import { FileListSkeleton, FileSkeleton } from './FileSkeletons';
 import { CodeView } from '@/app/components/code';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
@@ -125,7 +126,7 @@ export function CheckpointBrowser(props: CheckpointBrowserProps) {
       <div className={styles.browser}>
         <div className={styles.fileList} aria-label="Files">
           {props.listLoading ? (
-            <p className={configStyles.hint}>Loading...</p>
+            <FileListSkeleton />
           ) : props.listError ? (
             <p className={`${configStyles.hint} ${styles.resultError}`}>{props.listError}</p>
           ) : view === 'changes' ? (
@@ -146,7 +147,7 @@ export function CheckpointBrowser(props: CheckpointBrowserProps) {
               {view === 'changes' ? 'Pick a file to see what the grader changed.' : 'Pick a file to see it.'}
             </p>
           ) : props.fileLoading ? (
-            <p className={configStyles.hint}>Loading {props.selectedPath}...</p>
+            <FileSkeleton label={`Loading ${props.selectedPath}...`} />
           ) : props.fileError ? (
             <p className={`${configStyles.hint} ${styles.resultError}`}>{props.fileError}</p>
           ) : view === 'changes' && props.fileDiff ? (

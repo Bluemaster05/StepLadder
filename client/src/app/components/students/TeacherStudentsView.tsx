@@ -1,5 +1,7 @@
 "use client";
 
+import { RosterRowSkeletons } from "./RosterRowSkeletons";
+import { LoadingText, revealClass } from "@/app/components/skeleton";
 import { useMemo, useState, type ReactNode } from "react";
 import { AppLink } from "@/app/components/app-link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
@@ -131,7 +133,6 @@ export function TeacherStudentsView({
 
   const studentCount = students.filter((s) => s.role === "student").length;
   const taCount = students.length - studentCount;
-  const dash = loading ? "…" : "—";
 
   const filters: { value: StudentRoleFilter; label: string; count: number }[] = [
     { value: "all", label: "All", count: students.length + invites.length },
@@ -180,6 +181,7 @@ export function TeacherStudentsView({
           courseLabel={sequenceSubtitle}
           courseTitle={courseTitle}
           title="Roster"
+          isLoading={loading}
           meta={
             loading
               ? undefined
@@ -233,19 +235,25 @@ export function TeacherStudentsView({
             <div className={panelStyles.statTop}>
               <span>Students</span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? dash : studentCount}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={loading}>{studentCount}</LoadingText>
+            </p>
           </div>
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>Teaching assistants</span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? dash : taCount}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={loading}>{taCount}</LoadingText>
+            </p>
           </div>
           <div className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>Members</span>
             </div>
-            <p className={panelStyles.statValue}>{loading ? dash : students.length}</p>
+            <p className={panelStyles.statValue}>
+              <LoadingText loading={loading}>{students.length}</LoadingText>
+            </p>
           </div>
           {isTeacher && (
             <div className={panelStyles.statCard}>
@@ -253,7 +261,7 @@ export function TeacherStudentsView({
                 <span>Pending invites</span>
               </div>
               <p className={`${panelStyles.statValue} ${panelStyles.statValueAccent}`}>
-                {loading ? dash : invites.length}
+                <LoadingText loading={loading}>{invites.length}</LoadingText>
               </p>
             </div>
           )}
@@ -278,15 +286,15 @@ export function TeacherStudentsView({
                 onClick={() => setRoleFilter(filter.value)}
               >
                 {filter.label}
-                {!loading && <span className={styles.chipCount}>{filter.count}</span>}
+                <span className={styles.chipCount}><LoadingText loading={loading} width="2ch">{filter.count}</LoadingText></span>
               </button>
             ))}
           </div>
         </div>
 
-        <div className={assignmentStyles.stepsList} ref={listRef}>
+        <div className={`${assignmentStyles.stepsList} ${revealClass(loading)}`} ref={listRef}>
           {loading ? (
-            <div className={assignmentStyles.notice}>Loading roster…</div>
+            <RosterRowSkeletons label="Loading roster…" />
           ) : loadError ? (
             <LoadError message={loadError} onRetry={onRetry} />
           ) : entries.length === 0 ? (

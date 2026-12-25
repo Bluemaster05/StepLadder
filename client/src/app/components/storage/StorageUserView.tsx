@@ -1,5 +1,7 @@
 'use client';
 
+import { StorageUserSkeleton } from './StorageSkeletons';
+import { LoadingText } from '@/app/components/skeleton';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
 import { useNow } from '@/app/components/grading-status';
@@ -66,20 +68,22 @@ export function StorageUserView({
             <div className={styles.titleLine} aria-hidden="true" />
           </div>
           <p className={styles.subtitle}>
-            {storage ? `${storage.user.email} · ` : ''}
-            Files measured{' '}
-            {storage?.measuredAt ? (
-              <span title={formatDateTime(storage.measuredAt)}>{formatRelativeTime(storage.measuredAt, now)}</span>
-            ) : (
-              'never'
-            )}
-            {storage?.refreshing ? ' (measuring now)' : ''}
+            <LoadingText loading={loading && !storage} width="42ch">
+              {storage ? `${storage.user.email} · ` : ''}
+              Files measured{' '}
+              {storage?.measuredAt ? (
+                <span title={formatDateTime(storage.measuredAt)}>{formatRelativeTime(storage.measuredAt, now)}</span>
+              ) : (
+                'never'
+              )}
+              {storage?.refreshing ? ' (measuring now)' : ''}
+            </LoadingText>
           </p>
         </div>
       )}
 
       {loading && !storage ? (
-        <div className={styles.loadingState}>Loading storage...</div>
+        <StorageUserSkeleton panelRows={[OWNED_KEYS.length, OWN_KEYS.length]} />
       ) : !storage ? (
         error && <LoadError message={error} onRetry={onRetry} />
       ) : (
