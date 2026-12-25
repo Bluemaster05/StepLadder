@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   HttpStatus,
@@ -14,6 +15,7 @@ import { EmailTokensService } from './email-tokens.service';
 import { EmailTokenPurpose } from './entities/email-token.entity';
 import { RefreshTokensService } from './refresh-tokens.service';
 import { AuthService } from './auth.service';
+import { type JwtPayload } from '../common/types/JwtPayload.interface';
 
 class TooManyRequestsException extends HttpException {
   constructor(message: string) {
@@ -22,8 +24,9 @@ class TooManyRequestsException extends HttpException {
 }
 
 /**
- * What a person does with their own account through emailed links: verify their email,
- * reset a forgotten password, choose a first password, and change their email.
+ * What a person does with their own account: change their password, and through emailed
+ * links verify their email, reset a forgotten password, choose a first password, and
+ * change their email.
  */
 @Injectable()
 export class AccountService {
@@ -105,6 +108,29 @@ export class AccountService {
       await this.refreshTokensService.revokeAllForUser(user.id);
       return user;
     });
+  }
+
+  /**
+   * Changes the signed-in user's password and signs out their other sessions, keeping
+   * the one they changed it from (`currentRefreshToken`).
+   */
+  async changePassword(
+    currentUser: JwtPayload,
+    currentPassword: string,
+    password: string,
+    currentRefreshToken?: string,
+  ): Promise<void> {
+    const user = await this.usersService.findOne(currentUser.id);
+    // 400, not 401: the client takes a 401 as an expired session, refreshes and retries
+    if (!(await argon2.verify(user.hashedPassword, currentPassword))) {
+      throw new BadRequestException('Incorrect current password.');
+    }
+    await this.usersService.updatePassword(
+      user.id,
+      password,
+      currentUser,
+      currentRefreshToken,
+    );
   }
 
   /**

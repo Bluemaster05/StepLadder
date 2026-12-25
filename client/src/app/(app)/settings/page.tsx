@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAccentColor } from "@/lib/hooks/useAccentColor";
+import { useChangePassword } from "@/lib/hooks/useChangePassword";
 import { useSettingsPage } from "@/lib/hooks/useSettingsPage";
 import { SettingsView } from "@/app/components/settings";
 import { toShellUser } from "@/app/components/app-shell/types";
@@ -11,6 +12,7 @@ import { EditProfileModalContainer } from "../EditProfileModalContainer";
 export default function SettingsPage() {
   const { profile, loading, loadError, onRetry, account, resend, changeEmail, notifications, onProfileSaved } =
     useSettingsPage();
+  const changePassword = useChangePassword();
   const { accent, setAccent } = useAccentColor();
   const [editingName, setEditingName] = useState(false);
 
@@ -23,6 +25,7 @@ export default function SettingsPage() {
         account={account}
         resend={resend}
         changeEmail={changeEmail}
+        changePassword={changePassword}
         notifications={notifications}
         accent={accent}
         onAccentChange={setAccent}

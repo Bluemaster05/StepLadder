@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getCourseInvites,
   getCourseMembers,
@@ -10,6 +10,7 @@ import {
   type CourseResponseDto,
 } from "@/lib/api/courses.api";
 import type { ApiResponse } from "@/lib/api/types/ApiResponse.type";
+import { AddStudentsToCourseModalContainer } from "./AddStudentsToCourseModalContainer";
 import {
   AllStudentsView,
   toStudentMemberItem,
@@ -22,6 +23,7 @@ import { loadErrorMessage, required } from "@/lib/api/required";
 import { actionErrors, notifyError } from "@/lib/notifications";
 
 const actionError = actionErrors("roster");
+const refreshError = actionErrors("roster-refresh");
 
 interface AllStudentsData {
   people: RosterPerson[];
@@ -139,9 +141,16 @@ export default function TeacherStudentsOverviewPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   // Changing it loads the page again
   const [reloadKey, setReloadKey] = useState(0);
+  const hasLoadedRef = useRef(false);
+  const [addModalState, setAddModalState] = useState<{ open: boolean; courseId: number | null }>({
+    open: false,
+    courseId: null,
+  });
   const [busyMembershipId, setBusyMembershipId] = useState<number | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
+
+  const reloadStudents = useCallback(() => setReloadKey((key) => key + 1), []);
 
   function applyPeople(update: (people: RosterPerson[]) => RosterPerson[]) {
     setData((prev) => {
@@ -198,7 +207,10 @@ export default function TeacherStudentsOverviewPage() {
     loadTeacherStudentsOverviewData()
       .then((loaded) => {
         if (cancelled) return;
+        hasLoadedRef.current = true;
+        refreshError.clear();
         setData(loaded);
+        setLoadError(null);
         // Everyone in such a course is missing from the list, which nothing else would say
         const missing = loaded.courses.filter((course) => course.studentCount === null);
         if (missing.length > 0) {
@@ -206,7 +218,13 @@ export default function TeacherStudentsOverviewPage() {
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) setLoadError(loadErrorMessage(err));
+        if (cancelled) return;
+        const message = loadErrorMessage(err);
+        if (hasLoadedRef.current) {
+          refreshError.show("Could not refresh students.", { details: [message] });
+        } else {
+          setLoadError(message);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -217,9 +235,10 @@ export default function TeacherStudentsOverviewPage() {
   }, [reloadKey]);
 
   const handleRetry = () => {
+    hasLoadedRef.current = false;
     setLoading(true);
     setLoadError(null);
-    setReloadKey((key) => key + 1);
+    reloadStudents();
   };
 
   return (
@@ -228,6 +247,17 @@ export default function TeacherStudentsOverviewPage() {
       loadError={loadError}
       onRetry={handleRetry}
       {...data}
+      onOpenAddStudents={(courseId) => setAddModalState({ open: true, courseId: courseId ?? null })}
+      addStudentsModal={
+        <AddStudentsToCourseModalContainer
+          isOpen={addModalState.open}
+          onClose={() => setAddModalState({ open: false, courseId: null })}
+          courses={data.courses}
+          people={data.people}
+          initialCourseId={addModalState.courseId}
+          onStudentsUpdated={reloadStudents}
+        />
+      }
       onToggleTaRole={handleToggleTaRole}
       onRemoveMember={handleRemoveMember}
       isRemoving={isRemoving}
