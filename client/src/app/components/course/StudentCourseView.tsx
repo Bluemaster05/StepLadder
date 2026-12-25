@@ -13,6 +13,7 @@ import { StudentAssignmentTable, isPastDue } from './StudentAssignmentTable';
 import type { CourseHeaderLabels, StudentAssignmentItem } from './types';
 import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
+import styles from './CoursePage.module.css';
 import { LoadError } from '@/app/components/load-error';
 
 export interface StudentCourseViewProps {
