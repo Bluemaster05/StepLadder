@@ -114,7 +114,7 @@
 
 ### Background Tasks / Services
 
-- Cleanup Submission Files After Classes are finished or removed. ❌ (courses can be archived now, PR #66, but their files are kept. Jobs exist for old logs, grader images and image tarballs, not submission files)
+- Cleanup Submission Files After Classes are finished or removed. 🔄 (a daily job deletes the files of courses archived past the retention period, dry run by default, see docs/Deployment.md. Files of removed courses are still kept)
 - Prune old grader images, dangling images and image tarballs ✅ (platform jobs + Storage page, PR #61)
 - Measure storage usage on a schedule ✅ (PR #61)
 - sanitize HTML inputs from professors with DOM Purify. ✅ (PR #10)

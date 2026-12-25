@@ -1,8 +1,16 @@
+import { promises as fs } from 'fs';
+import * as path from 'path';
 import { INestApplication } from '@nestjs/common';
 import { App } from 'supertest/types';
 import { createTestApp, TestApp } from './helpers/app';
 import { Agent, csrf, loginAs } from './helpers/auth';
-import { seedUser } from './helpers/factories';
+import {
+  seedAssignment,
+  seedCourse,
+  seedLookupTypes,
+  seedStep,
+  seedUser,
+} from './helpers/factories';
 import { Role } from '../src/users/enums/role.enum';
 import { User } from '../src/users/entities/user.entity';
 import { AppLog } from '../src/logging/entities/app-log.entity';
@@ -18,6 +26,13 @@ import { JobRunTriggerEnum } from '../src/jobs/enums/jobRunTrigger.enum';
 import { JobRunner, STALE_CLAIM_MS } from '../src/jobs/jobRunner.service';
 import { PruneOldLogsJob } from '../src/jobs/definitions/pruneOldLogs.job';
 import { PruneExpiredSessionsJob } from '../src/jobs/definitions/pruneExpiredSessions.job';
+import { PruneArchivedSubmissionFilesJob } from '../src/jobs/definitions/pruneArchivedSubmissionFiles.job';
+import { getSubmissionsDir } from '../src/common/functions/storagePaths';
+import { Solution } from '../src/submissions/entities/solution.entity';
+import { Submission } from '../src/submissions/entities/submission.entity';
+import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
+import { GradingTypeEnum } from '../src/grading-type/enums/gradingType.enum';
+import { SubmissionTypeEnum } from '../src/submission-type/enums/SubmissionType.enum';
 import { RefreshToken } from '../src/auth/entities/refresh-token.entity';
 import {
   JobRunDto,
@@ -528,6 +543,108 @@ describe('Platform jobs (e2e)', () => {
     });
     expect(await em.count(AppLog, { message: 'ancient' })).toBe(0);
     expect(await em.count(AppLog, { message: 'recent' })).toBe(1);
+  });
+
+  it('deletes submission files only from courses archived past the retention period', async () => {
+    const em = ctx.orm.em.fork();
+    const types = await seedLookupTypes(em);
+    const teacherUser = await seedUser(em, Role.TEACHER, 'jobs.files.teacher');
+    const student = await seedUser(em, Role.STUDENT, 'jobs.files.student');
+    const dir = getSubmissionsDir();
+    await fs.mkdir(dir, { recursive: true });
+    const names: string[] = [];
+
+    // A step with one submission, whose content names a stored file
+    const submit = async (
+      label: string,
+      archivedDaysAgo: number | null,
+      status = GradingStatusEnum.GRADED,
+      type = SubmissionTypeEnum.FileUpload,
+    ) => {
+      const course = await seedCourse(em, teacherUser, label);
+      course.archivedAt =
+        archivedDaysAgo === null
+          ? null
+          : new Date(Date.now() - archivedDaysAgo * DAY_MS);
+      const step = await seedStep(em, await seedAssignment(em, course), {
+        gradingType: types.grading[GradingTypeEnum.AUTOGRADE],
+        submissionType: types.submission[type],
+      });
+      const content = `jobs-e2e-${label}.zip`;
+      const solution = em.create(Solution, {
+        user: student,
+        step,
+        attempts: 1,
+        isComplete: true,
+      });
+      em.create(Submission, {
+        solution,
+        content,
+        status,
+        grade: 9,
+        feedback_html: '<p>ok</p>',
+      });
+      await em.flush();
+      await fs.writeFile(path.join(dir, content), 'zip');
+      names.push(content);
+      return content;
+    };
+    const stored = async () => {
+      const files = await fs.readdir(dir);
+      return names.filter((name) => files.includes(name));
+    };
+
+    try {
+      const old = await submit('old', 40);
+      const oldFile = await submit(
+        'old-file',
+        40,
+        GradingStatusEnum.AWAITING_REVIEW,
+        SubmissionTypeEnum.File,
+      );
+      const kept = [
+        await submit('recent', 20),
+        await submit('active', null),
+        await submit('running', 40, GradingStatusEnum.RUNNING),
+        // A written answer that happens to match a file's name
+        await submit(
+          'text',
+          40,
+          GradingStatusEnum.GRADED,
+          SubmissionTypeEnum.PlainText,
+        ),
+      ];
+      vi.stubEnv('ARCHIVED_SUBMISSION_RETENTION_DAYS', '30');
+      const job = ctx.app.get(PruneArchivedSubmissionFilesJob);
+
+      // Dry run unless it's turned off
+      expect(await job.run(ctx.orm.em.fork())).toEqual({
+        filesToDelete: 2,
+        megabytes: 0,
+      });
+      expect(await stored()).toEqual(names);
+
+      vi.stubEnv('ARCHIVED_SUBMISSION_DRY_RUN', 'false');
+      expect(await job.run(ctx.orm.em.fork())).toEqual({
+        filesDeleted: 2,
+        megabytes: 0,
+      });
+      expect(await stored()).toEqual(kept);
+      const rows = await ctx.orm.em
+        .fork()
+        .find(Submission, { content: { $in: [old, oldFile] } });
+      expect(rows.map((submission) => submission.grade)).toEqual([9, 9]);
+
+      // The next run has nothing left to delete
+      expect(await job.run(ctx.orm.em.fork())).toMatchObject({
+        filesDeleted: 0,
+      });
+    } finally {
+      vi.unstubAllEnvs();
+      await Promise.all(
+        names.map((name) => fs.rm(path.join(dir, name), { force: true })),
+      );
+    }
   });
 
   it('deletes only the sessions that have expired', async () => {
