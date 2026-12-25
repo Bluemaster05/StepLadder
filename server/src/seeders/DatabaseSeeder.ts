@@ -3,6 +3,7 @@ import { Seeder } from '@mikro-orm/seeder';
 import { Role } from '../users/enums/role.enum';
 import { seedWebServices } from './scenarios/webServices';
 import { seedChen, seedOkafor, seedRivera } from './scenarios/otherTeachers';
+import { seedAnalyticsLab } from './scenarios/analyticsLab';
 import { seedFiller } from './scenarios/filler';
 import { seedBase } from './scenarios/base';
 import { exportSeedZips, loadRecordedResults } from './support/fixtures';
@@ -38,6 +39,7 @@ export class DatabaseSeeder extends Seeder {
       courses.push(...(await seedRivera(b)));
       courses.push(...(await seedChen(b)));
       courses.push(...(await seedOkafor(b)));
+      await seedAnalyticsLab(b);
     }
     if (includes(profile, 'large')) {
       await seedFiller(

@@ -9,32 +9,13 @@ import { SubmissionTypeEnum } from '../../submission-type/enums/SubmissionType.e
 import { User } from '../../users/entities/user.entity';
 import { Role } from '../../users/enums/role.enum';
 import type { CaseId } from '../support/fixtures';
+import { type Random, random } from '../support/random';
 import { SeedBuilder, tiptap } from '../support/SeedBuilder';
 
 const FILLER_STUDENTS = 150;
 // Filler students added to each course the medium profile created
 const PER_ACTIVE_COURSE = 35;
 const PER_PAST_COURSE = 25;
-
-/** Small deterministic PRNG (mulberry32), so every large seed has the same data. */
-function random(seed: number) {
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return {
-    next,
-    chance: (p: number) => next() < p,
-    pick: <T>(items: readonly T[]): T =>
-      items[Math.floor(next() * items.length)],
-    between: (min: number, max: number) => min + next() * (max - min),
-  };
-}
-type Random = ReturnType<typeof random>;
 
 /**
  * Large profile only: many generated students in every course, plus past semesters.

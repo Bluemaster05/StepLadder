@@ -96,6 +96,10 @@ export function TeacherCourseView({
                   Open grader
                   <ArrowUpRightIcon size={14} />
                 </Link>
+                <Link href={`/teacher/courses/${courseId}/analytics`} className={panelStyles.secondaryButton}>
+                  {/* COPY-AUDIT: claude-opus */}
+                  Analytics
+                </Link>
                 {archived ? (
                   onUnarchive && (
                     <button

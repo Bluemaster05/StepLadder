@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
+import { useStepActivity } from '@/lib/hooks/useStepActivity';
 import { useToday } from '@/lib/hooks/useToday';
 import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
 import { StudentAssignmentView } from '@/app/components/assignment';
@@ -33,6 +34,7 @@ function StudentAssignmentPageContent() {
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
   const [completingStepId, setCompletingStepId] = useState<number | null>(null);
   const today = useToday();
+  useStepActivity(expandedStepIds, assignment !== null && !assignment.course?.archivedAt);
   const attachments = useAssignmentAttachments(assignmentId);
 
   const handleCompleteStep = async (step: StepDisplayItem) => {

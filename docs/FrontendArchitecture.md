@@ -143,6 +143,8 @@ When several role pages need the **same** data loading or mutations, put that co
    | [`useAdminUserFeedbackPage`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAdminUserFeedbackPage.ts) | `admin/feedback/page.tsx` (platform admins) | Pages through the feedback users sent, by type; deletes one and loads the page again |
    | [`useRequireUserFeedback`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useRequireUserFeedback.ts) | `feedback/layout.tsx`, `admin/feedback/layout.tsx` | Sends visitors to not-found unless the server has `USER_FEEDBACK_ENABLED=true` |
    | [`useAdminPerformancePage`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAdminPerformancePage.ts) | `teacher/performance/page.tsx` (platform admins) | Time range and endpoint in the URL; response times, endpoints, slowest requests and server load |
+   | [`useAssignmentAnalytics` / `useStepAnalytics` / `useCourseAnalytics`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAnalytics.ts) | the analytics page of that scope | Loads its numbers; the assignment's also pages the timeline and exports the CSV (see [Analytics.md](Analytics.md)) |
+   | [`useStepActivity`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useStepActivity.ts) | student assignment page | Reports active time on the open step once a minute |
 
    Hooks aren't only for code shared between roles. Any container logic big enough to crowd a page or modal container (forms, the app shell) may live in a hook, as long as the hook doesn't branch on role.
 
