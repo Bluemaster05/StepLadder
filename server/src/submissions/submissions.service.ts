@@ -79,6 +79,7 @@ import {
   type ZipTree,
 } from '../common/zip/zipArchive';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
 
@@ -110,6 +111,7 @@ export class SubmissionsService {
     private readonly assignmentsService: AssignmentsService,
     private readonly stepCompletionService: StepCompletionService,
     private readonly notificationsService: NotificationsService,
+    private readonly similarityQueue: SimilarityQueueService,
   ) {}
 
   async create(
@@ -171,6 +173,8 @@ export class SubmissionsService {
         throw new ServiceUnavailableException(GRADING_UNAVAILABLE);
       }
     }
+
+    if (step.similarityCheckEnabled) this.similarityQueue.queueScan(step.id);
 
     // Using the last attempt finishes the step and unlocks the next one
     await this.stepCompletionService.evaluateStepCompletion(solution);
@@ -851,6 +855,8 @@ export class SubmissionsService {
       submission.solution,
     );
     await this.notificationsService.notifyGradePosted(submission.id);
+    // Another attempt may count now, and that is the one compared
+    this.similarityQueue.queueScan(submission.solution.step.id);
 
     return await this.em.populate(submission, ['solution', 'gradedBy']);
   }
@@ -865,6 +871,7 @@ export class SubmissionsService {
       this.em.remove(submission);
       await this.em.flush();
       await removeActivityLogs(activityLogs);
+      this.similarityQueue.queueScan(submission.solution.step.id);
       return submission;
     } catch {
       throw new ConflictException(
@@ -931,6 +938,7 @@ export class SubmissionsService {
     await this.stepCompletionService.evaluateStepCompletion(
       submission.solution,
     );
+    this.similarityQueue.queueScan(stepEntity.id);
     if (checkoffDto.approve) {
       await this.notificationsService.notifyGradePosted(submission.id);
     }

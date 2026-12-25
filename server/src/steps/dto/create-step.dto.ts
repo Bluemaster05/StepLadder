@@ -218,6 +218,46 @@ export class CreateStepDto {
   max_upload_mb?: number;
 
   @ApiPropertyOptional({
+    description:
+      "Compare students' submissions on this step and flag ones that look alike (default true)",
+    example: true,
+  })
+  @Transform(toStrictBoolean)
+  @IsBoolean()
+  @IsOptionalNotNull()
+  similarity_check_enabled?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Work shared by more than this share of the class counts as starter code and is not compared, in percent. Null, empty or omitted means the default (30).',
+    type: Number,
+    nullable: true,
+    minimum: 5,
+    maximum: 100,
+  })
+  @Transform(toNullableNumber)
+  @IsInt()
+  @Min(5)
+  @Max(100)
+  @IsOptional()
+  similarity_boilerplate_percent?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'How much two submissions must share to be flagged, in percent. Null, empty or omitted means the default (70).',
+    type: Number,
+    nullable: true,
+    minimum: 30,
+    maximum: 100,
+  })
+  @Transform(toNullableNumber)
+  @IsInt()
+  @Min(30)
+  @Max(100)
+  @IsOptional()
+  similarity_threshold_percent?: number | null;
+
+  @ApiPropertyOptional({
     description: 'The ID of the submission type for the step',
     example: 1,
   })

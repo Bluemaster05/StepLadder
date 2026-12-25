@@ -5,7 +5,13 @@ import { apiFailure } from './apiFailure';
 import { prefetchable } from './sharedRequest';
 
 // Multipart can't carry null, so these send an empty value for "none" (the server reads it as null)
-const NULLABLE_FORM_FIELDS = new Set(['grader_config_id', 'max_attempts', 'min_score']);
+const NULLABLE_FORM_FIELDS = new Set([
+  'grader_config_id',
+  'max_attempts',
+  'min_score',
+  'similarity_boilerplate_percent',
+  'similarity_threshold_percent',
+]);
 
 function appendStepFields(formData: FormData, data: object) {
   Object.entries(data).forEach(([key, value]) => {

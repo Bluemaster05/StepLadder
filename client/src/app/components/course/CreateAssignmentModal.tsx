@@ -66,6 +66,8 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
     isClosedByDueDate,
     isSequential,
     setIsSequential,
+    allowTaSimilarityResolution,
+    setAllowTaSimilarityResolution,
     isLoadingDetails,
     loadError,
     onRetryLoad,
@@ -288,6 +290,21 @@ export function CreateAssignmentModal({ isOpen, onClose, form }: CreateAssignmen
                   </div>
                 </label>
               )}
+
+              <label className={styles.checkboxLabel}>
+                <input
+                  type="checkbox"
+                  className={styles.checkboxInput}
+                  checked={allowTaSimilarityResolution}
+                  onChange={(e) => setAllowTaSimilarityResolution(e.target.checked)}
+                />
+                <div className={styles.checkboxContent}>
+                  <span className={styles.checkboxTitle}>TAs can resolve similarity flags</span>
+                  <span className={styles.checkboxDescription}>
+                    Allow TAs to confirm or dismiss flags in addition to viewing and adding them
+                  </span>
+                </div>
+              </label>
             </div>
 
             {/* Error Message */}

@@ -84,6 +84,13 @@ export class Assignment {
   @Enum(() => StepProgressionModeEnum)
   stepProgressionMode: StepProgressionModeEnum = StepProgressionModeEnum.FREE;
 
+  /**
+   * Whether TAs may confirm and dismiss similarity flags. They can always see and add them.
+   * Hidden, since students get assignments too; staff read it from GET /similarity.
+   */
+  @Property({ default: false, hidden: true })
+  allowTaSimilarityResolution: boolean & Opt = false;
+
   @Index()
   @ManyToOne(() => Course)
   course!: Rel<Course>;

@@ -42,6 +42,9 @@ import { NotificationPreference } from './notifications/entities/notification-pr
 import { NotificationSent } from './notifications/entities/notification-sent.entity';
 import { StepActivity } from './analytics/entities/step-activity.entity';
 import { UserFeedback } from './user-feedback/entities/user-feedback.entity';
+import { SubmissionFingerprint } from './similarity/entities/submission-fingerprint.entity';
+import { SimilarityStepState } from './similarity/entities/similarity-step-state.entity';
+import { SimilarityFlag } from './similarity/entities/similarity-flag.entity';
 
 export default defineConfig({
   metadataProvider: ReflectMetadataProvider,
@@ -89,6 +92,9 @@ export default defineConfig({
     NotificationPreference,
     NotificationSent,
     UserFeedback,
+    SubmissionFingerprint,
+    SimilarityStepState,
+    SimilarityFlag,
     StepActivity,
   ],
   migrations: {

@@ -4,7 +4,12 @@ import { revealClass } from '@/app/components/skeleton';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions } from './AssignmentInstructions';
-import { StaffDetailsPanel, StaffGradingPanel, StaffProgressPanel } from './AssignmentRail';
+import {
+  StaffDetailsPanel,
+  StaffGradingPanel,
+  StaffProgressPanel,
+  StaffSimilarityPanel,
+} from './AssignmentRail';
 import { StepsSectionHeader, StepsLoadingState, StepsEmptyState } from './StepsListParts';
 import { StepCard, StepStatusPill } from './StepCard';
 import { StaffStepBody } from './StaffStepBody';
@@ -32,6 +37,10 @@ export interface TaAssignmentViewProps extends BaseAssignmentViewProps {
   gradingRunsHref?: string;
   /** Link to this assignment's progress overview page. */
   progressOverviewHref?: string;
+  /** Link to this assignment's similarity page. */
+  similarityHref?: string;
+  /** Similarity flags waiting for review; undefined while loading, null if it couldn't be loaded. */
+  similarityOpenCount?: number | null;
 }
 
 export function TaAssignmentView({
@@ -52,6 +61,8 @@ export function TaAssignmentView({
   needsGradingCount = 0,
   gradingRunsHref,
   progressOverviewHref,
+  similarityHref,
+  similarityOpenCount,
 }: TaAssignmentViewProps) {
   // The files above the steps load by themselves; waiting for both means the steps don't move
   const isFirstLoad = (loading && steps.length === 0) || attachments.loading;
@@ -149,6 +160,7 @@ export function TaAssignmentView({
           gradingRunsHref={gradingRunsHref}
           needsGradingCount={needsGradingCount}
         />
+        {similarityHref && <StaffSimilarityPanel href={similarityHref} openCount={similarityOpenCount} />}
         <StaffDetailsPanel
           loading={isFirstLoad}
           assignment={assignment}

@@ -10,6 +10,7 @@ import {
 import { getCourseById, getCourseInvites, getCourseMemberCounts, getCourseMembers } from './api/courses.api';
 import { getGraderQueueCounts } from './api/grader-queue.api';
 import { listGradingRunGroups } from './api/grading-runs.api';
+import { getSimilaritySummary } from './api/similarity.api';
 import { getSteps, getStepProgress } from './api/steps.api';
 import { getTeacherDashboard, getTeacherPeople } from './api/teacher-overview.api';
 import type { CourseSection } from './coursePaths';
@@ -51,6 +52,7 @@ function assignmentPage(section: CourseSection, assignmentId: number): void {
   getAssignmentAttachments.prefetch(assignmentId);
   if (section === 'student') return;
   getGraderQueueCounts.prefetch({ assignmentId });
+  getSimilaritySummary.prefetch(assignmentId);
   getAssignmentStudentBreakdown.prefetch(assignmentId);
   listGradingRunGroups.prefetch({ by: 'step', assignmentId, limit: 100 });
 }

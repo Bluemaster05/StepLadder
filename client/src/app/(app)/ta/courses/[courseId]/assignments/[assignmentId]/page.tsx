@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useAssignmentSteps } from '@/lib/hooks/useAssignmentSteps';
 import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
 import { useAssignmentGradingCounts } from '@/lib/hooks/useAssignmentGradingCounts';
+import { useSimilarityOpenCount } from '@/lib/hooks/useSimilarityOpenCount';
 import { useAssignmentOverview } from '@/lib/hooks/useAssignmentOverview';
 import { useToday } from '@/lib/hooks/useToday';
 import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
@@ -19,6 +20,7 @@ function TaAssignmentPageContent() {
     useAssignmentSteps(assignmentId);
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
   const gradingCounts = useAssignmentGradingCounts(assignmentId);
+  const similarityOpenCount = useSimilarityOpenCount(assignmentId);
   const overview = useAssignmentOverview(assignmentId, gradingCounts);
   const { onBrowseFiles, filesModal } = useSubmissionFilesModal();
   const today = useToday();
@@ -43,6 +45,8 @@ function TaAssignmentPageContent() {
         needsGradingCount={gradingCounts?.needsGrading}
         gradingRunsHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
         progressOverviewHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
+        similarityHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/similarity` : undefined}
+        similarityOpenCount={similarityOpenCount}
         onBrowseFiles={onBrowseFiles}
       />
       {filesModal}

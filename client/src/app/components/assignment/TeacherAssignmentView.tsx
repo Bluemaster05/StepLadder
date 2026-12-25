@@ -6,7 +6,12 @@ import type { ReactNode } from 'react';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions, type AssignmentInstructionsEditing } from './AssignmentInstructions';
-import { StaffDetailsPanel, StaffGradingPanel, StaffProgressPanel } from './AssignmentRail';
+import {
+  StaffDetailsPanel,
+  StaffGradingPanel,
+  StaffProgressPanel,
+  StaffSimilarityPanel,
+} from './AssignmentRail';
 import {
   StepsSectionHeader,
   StepsLoadingState,
@@ -62,6 +67,10 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   gradingRunsHref?: string;
   /** Link to this assignment's progress overview page. */
   progressOverviewHref?: string;
+  /** Link to this assignment's similarity page. */
+  similarityHref?: string;
+  /** Similarity flags waiting for review; undefined while loading, null if it couldn't be loaded. */
+  similarityOpenCount?: number | null;
   analyticsHref?: string;
 }
 
@@ -93,6 +102,8 @@ export function TeacherAssignmentView({
   needsGradingCount = 0,
   gradingRunsHref,
   progressOverviewHref,
+  similarityHref,
+  similarityOpenCount,
   analyticsHref,
 }: TeacherAssignmentViewProps) {
   // Loading again, e.g. after saving a step, keeps what is on screen
@@ -254,6 +265,7 @@ export function TeacherAssignmentView({
           gradingRunsHref={gradingRunsHref}
           needsGradingCount={needsGradingCount}
         />
+        {similarityHref && <StaffSimilarityPanel href={similarityHref} openCount={similarityOpenCount} />}
         <StaffDetailsPanel
           loading={isFirstLoad}
           assignment={assignment}

@@ -6,7 +6,7 @@ import type { StepResponseDto } from '@/lib/api/steps.api';
 import { assignmentCourseLabels } from '@/app/components/assignment/types';
 import type { StudentCards } from '@/app/components/student-card';
 import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
-import { GraderWorkspace } from './GraderWorkspace';
+import { GraderWorkspace, type GraderWorkspaceProps } from './GraderWorkspace';
 import type { GraderQueue } from './types';
 
 export interface AssignmentGraderViewProps {
@@ -19,6 +19,8 @@ export interface AssignmentGraderViewProps {
   gradingRunsHref?: string;
   courseGraderHref?: string;
   studentCards?: StudentCards;
+  /** See GraderWorkspace */
+  similarity?: GraderWorkspaceProps['similarity'];
   onBrowseFiles?: BrowseSubmissionFiles;
 }
 

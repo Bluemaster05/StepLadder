@@ -101,6 +101,22 @@ export class Step {
   @Property({ type: 'integer', default: DEFAULT_STEP_MAX_UPLOAD_MB })
   maxUploadMb: number & Opt = DEFAULT_STEP_MAX_UPLOAD_MB;
 
+  /**
+   * Compare students' work on this step and flag what looks alike. Hidden from step
+   * responses like the grading notes, so students aren't told; StepsService adds the
+   * settings for course staff.
+   */
+  @Property({ default: true, hidden: true })
+  similarityCheckEnabled: boolean & Opt = true;
+
+  /** Share of the class above which shared work is starter code. Null means the default. */
+  @Property({ type: 'integer', nullable: true, hidden: true })
+  similarityBoilerplatePercent?: number | null;
+
+  /** How similar two submissions must be to be flagged. Null means the default. */
+  @Property({ type: 'integer', nullable: true, hidden: true })
+  similarityThresholdPercent?: number | null;
+
   @Property({ onCreate: () => new Date() })
   createdAt?: Date = new Date();
 

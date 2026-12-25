@@ -2,7 +2,7 @@
 
 import { QueueSkeleton, SubmissionSkeleton } from './GraderSkeletons';
 import { LoadingText } from '@/app/components/skeleton';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
@@ -43,6 +43,8 @@ export interface GraderWorkspaceProps {
   headerLoading?: boolean;
   /** Left out until it's known which grades pages the user can open */
   studentCards?: StudentCards;
+  /** Similarity flags on the open work, shown under the student's name */
+  similarity?: (item: GraderQueueItemDto, readOnly: boolean) => ReactNode;
   onBrowseFiles?: BrowseSubmissionFiles;
 }
 
@@ -68,6 +70,7 @@ export function GraderWorkspace({
   isSingleStep = false,
   headerLoading = false,
   studentCards,
+  similarity,
   onBrowseFiles,
 }: GraderWorkspaceProps) {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -334,6 +337,7 @@ export function GraderWorkspace({
                   item={selected}
                   readOnly={archived}
                   studentCards={studentCards}
+                  similarity={similarity?.(selected, archived)}
                   detail={queue.detail}
                   error={queue.detailError}
                   assignmentTitle={assignmentOf?.(selected) ?? null}

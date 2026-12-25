@@ -14,7 +14,12 @@ import { isOpen, onAlias, visibleToStudents } from './assignment-opening.rule';
 import { BeforeOpenEnum } from './enums/beforeOpen.enum';
 import { CreateAssignmentDto } from './dto/create-assignment.dto';
 import { UpdateAssignmentDto } from './dto/update-assignment.dto';
-import { EntityManager, type Loaded, wrap } from '@mikro-orm/postgresql';
+import {
+  EntityManager,
+  type EntityDTO,
+  type Loaded,
+  wrap,
+} from '@mikro-orm/postgresql';
 import { promises as fs } from 'fs';
 import { getAssignmentAttachmentsFolder } from '../common/functions/storagePaths';
 import { Assignment } from './entities/assignment.entity';
@@ -111,6 +116,19 @@ function instructionFields(
   return { instructionsFormat: format, instructions: content };
 }
 
+/** An assignment as sent to the course's teacher and TAs. */
+export type StaffAssignment = EntityDTO<Assignment> & {
+  allowTaSimilarityResolution: boolean;
+};
+
+/** Adds the setting the entity hides from serialized responses. */
+function withStaffFields(assignment: Assignment): StaffAssignment {
+  return {
+    ...wrap(assignment).toObject(),
+    allowTaSimilarityResolution: assignment.allowTaSimilarityResolution,
+  };
+}
+
 /** An assignment that opens once it is due would never take any work. */
 function assertOpensBeforeDue(
   openDate: Date | string | null | undefined,
@@ -152,6 +170,8 @@ export class AssignmentsService {
       stepProgressionMode:
         createAssignmentDto.step_progression_mode ??
         StepProgressionModeEnum.FREE,
+      allowTaSimilarityResolution:
+        createAssignmentDto.allow_ta_similarity_resolution ?? false,
       ...instructionFields(
         { format: ContentFormatEnum.RICH_TEXT, content: null },
         createAssignmentDto,
@@ -237,6 +257,17 @@ export class AssignmentsService {
     return assignment;
   }
 
+  /** An assignment for a response: with staff-only settings when the user is course staff. */
+  async findOneForUser(
+    id: number,
+    currentUser: JwtPayload,
+  ): Promise<Assignment | StaffAssignment> {
+    const assignment = await this.findOne(id, currentUser);
+    return (await this.isCourseStaff(assignment, currentUser))
+      ? withStaffFields(assignment)
+      : assignment;
+  }
+
   async update(
     id: number,
     updateAssignmentDto: UpdateAssignmentDto,
@@ -249,6 +280,7 @@ export class AssignmentsService {
       course_id,
       instructions,
       instructions_format,
+      allow_ta_similarity_resolution,
       ...rest
     } = updateAssignmentDto;
     if (course_id !== undefined && course_id !== assignment.course.id) {
@@ -276,6 +308,9 @@ export class AssignmentsService {
       ...rest,
       ...(step_progression_mode !== undefined && {
         stepProgressionMode: step_progression_mode,
+      }),
+      ...(allow_ta_similarity_resolution !== undefined && {
+        allowTaSimilarityResolution: allow_ta_similarity_resolution,
       }),
       ...instructionFields(
         {

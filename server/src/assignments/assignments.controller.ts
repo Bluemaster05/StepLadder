@@ -151,7 +151,7 @@ export class AssignmentsController {
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.assignmentsService.findOne(id, user);
+    return this.assignmentsService.findOneForUser(id, user);
   }
 
   @Get(':id/students')

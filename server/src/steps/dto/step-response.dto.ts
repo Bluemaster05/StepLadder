@@ -131,4 +131,23 @@ export class StepResponseDto {
     enum: ContentFormatEnum,
   })
   gradingNotesFormat?: ContentFormatEnum;
+  @ApiPropertyOptional({
+    description:
+      "Whether students' submissions are compared with each other. Only sent to course staff.",
+  })
+  similarityCheckEnabled?: boolean;
+  @ApiPropertyOptional({
+    description:
+      'Share of the class above which shared work is starter code, in percent; null for the default. Only sent to course staff.',
+    type: Number,
+    nullable: true,
+  })
+  similarityBoilerplatePercent?: number | null;
+  @ApiPropertyOptional({
+    description:
+      'How much two submissions must share to be flagged, in percent; null for the default. Only sent to course staff.',
+    type: Number,
+    nullable: true,
+  })
+  similarityThresholdPercent?: number | null;
 }

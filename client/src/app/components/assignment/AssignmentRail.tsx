@@ -184,6 +184,29 @@ export function StaffGradingPanel({
   );
 }
 
+export interface StaffSimilarityPanelProps {
+  href: string;
+  /** Flags waiting for review; undefined while loading, null if it couldn't be loaded */
+  openCount: number | null | undefined;
+}
+
+export function StaffSimilarityPanel({ href, openCount }: StaffSimilarityPanelProps) {
+  return (
+    <section className={styles.panel} aria-label="Similarity">
+      <div className={styles.panelHead}>
+        <h2 className={styles.panelTitle}>Similarity</h2>
+      </div>
+      <p className={styles.bigStat}>
+        <span className={styles.bigNumber}><LoadingText loading={openCount === undefined} width="2ch">{openCount ?? '—'}</LoadingText></span>
+        <span className={styles.bigLabel}>open {openCount === 1 ? 'flag' : 'flags'}</span>
+      </p>
+      <AppLink href={href} className={styles.panelLink}>
+        View similar submissions →
+      </AppLink>
+    </section>
+  );
+}
+
 /** When the assignment opens, until it does. */
 function OpensDetail({ assignment, note }: { assignment: AssignmentResponseDto | null; note?: string }) {
   const openDate = opensAt(assignment);

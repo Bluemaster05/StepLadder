@@ -56,6 +56,7 @@ import { stackOf } from '../logging/stackOf';
 import { isDatabaseUnavailable } from '../common/functions/isUnavailable';
 import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
 import { GraderImageBuilder } from '../grader-images/graderImageBuilder';
+import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 
 // Skip submissions queued this recently: create() saves the submission just before adding its job
 const ORPHAN_GRACE_MS = 60_000;
@@ -97,6 +98,7 @@ export class GradingWorker
     private readonly gradingQueueService: GradingQueueService,
     private readonly imageBuilder: GraderImageBuilder,
     private readonly notificationsService: NotificationsService,
+    private readonly similarityQueue: SimilarityQueueService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -592,6 +594,8 @@ export class GradingWorker
       });
     }
     await entityManager.flush();
+    // Another attempt may count now, and that is the one compared
+    this.similarityQueue.queueScan(submission.solution.step.id);
 
     // After auto-grading, evaluate step completion
     try {

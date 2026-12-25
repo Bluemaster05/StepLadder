@@ -8,6 +8,7 @@ import { useStepSubmissions } from '@/lib/hooks/useStepSubmissions';
 import { useStepDeletion } from '@/lib/hooks/useStepDeletion';
 import { StepEditorModalContainer } from './StepEditorModalContainer';
 import { useAssignmentGradingCounts } from '@/lib/hooks/useAssignmentGradingCounts';
+import { useSimilarityOpenCount } from '@/lib/hooks/useSimilarityOpenCount';
 import { useAssignmentOverview } from '@/lib/hooks/useAssignmentOverview';
 import { useToday } from '@/lib/hooks/useToday';
 import { useAssignmentAttachments } from '@/lib/hooks/useAssignmentAttachments';
@@ -40,6 +41,7 @@ function TeacherAssignmentPageContent() {
 
   const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
   const gradingCounts = useAssignmentGradingCounts(assignmentId);
+  const similarityOpenCount = useSimilarityOpenCount(assignmentId);
 
   // The step editor: a new step (null) or a draft step being finished
   const [stepEditor, setStepEditor] = useState<{ isOpen: boolean; step: StepResponseDto | null }>({
@@ -103,6 +105,8 @@ function TeacherAssignmentPageContent() {
         needsGradingCount={gradingCounts?.needsGrading}
         gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
         progressOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
+        similarityHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/similarity` : undefined}
+        similarityOpenCount={similarityOpenCount}
         analyticsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/analytics` : undefined}
         onEditSettings={() => setIsSettingsModalOpen(true)}
         settingsModal={

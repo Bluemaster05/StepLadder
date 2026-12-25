@@ -34,6 +34,10 @@ adds reference rows that are missing, so it is safe to run on a database with re
 
 The large profile's random work is the same every time you seed: it uses a fixed seed.
 
+`yarn mikro-orm seeder:run --class=SimilaritySeeder` adds a **Similarity Lab** course to any of
+these but `base`, for trying similarity checks on every kind of class. See
+[Similarity.md](Similarity.md).
+
 ### Grading without Docker
 
 Seeded submissions already have their results: scores, feedback, stdout/stderr, reports,

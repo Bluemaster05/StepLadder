@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation';
 import { useAssignmentGrader } from '@/lib/hooks/useAssignmentGrader';
 import { useStudentCards } from '@/lib/hooks/useStudentCards';
+import { teacherGraderSimilarity } from '@/app/(app)/_similarity/GraderSimilarityContainer';
 import { AssignmentGraderView } from '@/app/components/assignment-grader';
 import { useSubmissionFilesModal } from '@/app/(app)/ZipBrowserModalContainer';
 
@@ -23,6 +24,7 @@ export default function TeacherAssignmentGraderPage() {
         steps={steps}
         headerLoading={headerLoading} queue={queue}
         studentCards={studentCards}
+        similarity={teacherGraderSimilarity}
         courseGraderHref={`/courses/${courseId}/grader`}
         gradingRunsHref={
           hasAutogradedSteps
