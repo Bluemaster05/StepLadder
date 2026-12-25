@@ -29,6 +29,7 @@ describe('CoursesController', () => {
         | 'removeMember'
         | 'setArchived'
         | 'recordVisit'
+        | 'getPlatformTotals'
     ]: ReturnType<typeof vi.fn>;
   };
   let controller: CoursesController;
@@ -48,6 +49,7 @@ describe('CoursesController', () => {
       removeMember: fn(),
       setArchived: fn(),
       recordVisit: fn(),
+      getPlatformTotals: fn(),
     };
     controller = new CoursesController(stub<CoursesService>(service));
   });
@@ -61,6 +63,10 @@ describe('CoursesController', () => {
   it('findAll', async () => {
     await expect(controller.findAll(user)).resolves.toBe(result);
     expect(service.findAll).toHaveBeenCalledWith(user, false);
+  });
+
+  it('platformTotals', async () => {
+    await expect(controller.platformTotals()).resolves.toBe(result);
   });
 
   it('findAll archived', async () => {

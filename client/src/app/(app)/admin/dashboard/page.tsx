@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getPlatformCourseTotals } from "@/lib/api/courses.api";
 import { searchUsers } from "@/lib/api/users.api";
 import { getGradingHealth, getGradingRunsSummary } from "@/lib/api/grading-runs.api";
 import { getLoggingSettings, listAppLogs, listRequestLogs } from "@/lib/api/admin-logs.api";
@@ -41,9 +42,10 @@ async function loadAdminDashboardData(): Promise<AdminDashboardData> {
   const dayAgo = new Date(now - DAY_MS).toISOString();
   const weekAgo = new Date(now - 7 * DAY_MS).toISOString();
 
-  const [users, health, summary, errors, failedRequests, recentLogs, jobs, limits, settings, configs] =
+  const [users, courseTotals, health, summary, errors, failedRequests, recentLogs, jobs, limits, settings, configs] =
     await Promise.all([
       attempt(() => searchUsers({ pageSize: 1 })),
+      attempt(getPlatformCourseTotals),
       attempt(() => getGradingHealth({})),
       attempt(() => getGradingRunsSummary({ from: weekAgo })),
       attempt(() => listAppLogs({ level: "ERROR", from: dayAgo, limit: LOG_COUNT_LIMIT })),
@@ -56,12 +58,13 @@ async function loadAdminDashboardData(): Promise<AdminDashboardData> {
     ]);
 
   // Any one of these can fail on its own and shows as a dash
-  if (!users && !health && !summary && !errors && !jobs) {
+  if (!users && !courseTotals && !health && !summary && !errors && !jobs) {
     throw new Error("Nothing on the admin dashboard could be loaded");
   }
 
   return {
     userCounts: users?.counts ?? null,
+    courseTotals,
     health,
     summary,
     errors: toCappedCount(errors),
