@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import EditIcon from '@mui/icons-material/Edit';
 import { ArrowUpRightIcon } from '../header/icons';
 import { LinkedStatCard } from '../dashboard/LinkedStatCard';
@@ -88,17 +88,17 @@ export function TeacherCourseView({
             {!loading && (
               <>
                 {archived && <span className={assignmentStyles.heroBadge}>Archived</span>}
-                <Link
+                <AppLink
                   href={graderHref}
                   className={!archived && hasGradingQueue ? panelStyles.primaryButton : panelStyles.secondaryButton}
                   aria-label="View steps needing grading"
                 >
                   Open grader
                   <ArrowUpRightIcon size={14} />
-                </Link>
-                <Link href={`/teacher/courses/${courseId}/analytics`} className={panelStyles.secondaryButton}>
+                </AppLink>
+                <AppLink href={`/teacher/courses/${courseId}/analytics`} className={panelStyles.secondaryButton}>
                   Analytics
-                </Link>
+                </AppLink>
                 {archived ? (
                   onUnarchive && (
                     <button
@@ -141,7 +141,7 @@ export function TeacherCourseView({
         )}
 
         <section className={panelStyles.stats} aria-label="Summary">
-          <Link
+          <AppLink
             href={rosterHref}
             className={panelStyles.statCard}
             aria-label="View and manage enrolled students"
@@ -154,9 +154,9 @@ export function TeacherCourseView({
             </div>
             <p className={panelStyles.statValue}>{stats.enrolledStudentsCount ?? '—'}</p>
             <p className={panelStyles.statSub}>{archived ? 'View roster' : 'Manage roster'}</p>
-          </Link>
+          </AppLink>
 
-          <Link href={rosterHref} className={panelStyles.statCard}>
+          <AppLink href={rosterHref} className={panelStyles.statCard}>
             <div className={panelStyles.statTop}>
               <span>TAs assigned</span>
               <span className={panelStyles.statCardArrow}>
@@ -165,7 +165,7 @@ export function TeacherCourseView({
             </div>
             <p className={panelStyles.statValue}>{stats.taCount ?? '—'}</p>
             {stats.taCount === 0 && <p className={panelStyles.statSub}>None assigned</p>}
-          </Link>
+          </AppLink>
 
           <LinkedStatCard
             href={graderHref}
@@ -219,7 +219,7 @@ export function TeacherCourseView({
               {assignments.map((assignment, index) => {
                 const due = formatDueCell(assignment.dueDate, todayStart);
                 return (
-                  <Link
+                  <AppLink
                     key={assignment.id}
                     href={href(assignment.id)}
                     className={`${panelStyles.row} ${styles.teacherRow}`}
@@ -260,7 +260,7 @@ export function TeacherCourseView({
                         <span className={panelStyles.rowSub}>No due date</span>
                       )}
                     </span>
-                  </Link>
+                  </AppLink>
                 );
               })}
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
 import {
   courseOptionLabel,
@@ -269,9 +269,9 @@ export function AllStudentsView({
           )}
           {courses.map((course) => (
             <div key={course.id} className={styles.courseRow}>
-              <Link href={`/${course.role}/courses/${course.id}`} className={styles.courseTitle}>
+              <AppLink href={`/${course.role}/courses/${course.id}`} className={styles.courseTitle}>
                 {course.title}
-              </Link>
+              </AppLink>
               <p className={styles.courseMeta}>
                 {[
                   course.label,
@@ -282,9 +282,9 @@ export function AllStudentsView({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              <Link href={`/${course.role}/courses/${course.id}/students`} className={styles.railLink}>
+              <AppLink href={`/${course.role}/courses/${course.id}/students`} className={styles.railLink}>
                 {course.role === "teacher" ? "Manage roster →" : "View roster →"}
-              </Link>
+              </AppLink>
             </div>
           ))}
         </section>

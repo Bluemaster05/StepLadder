@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { StepAnalyticsDto, StepStudentDto } from '@/lib/api/analytics.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { LoadError } from '@/app/components/load-error';
@@ -56,18 +56,18 @@ export function StepAnalyticsView({
         }
         actions={
           <>
-            <Link href={assignmentHref} className={assignmentStyles.secondaryButton}>
+            <AppLink href={assignmentHref} className={assignmentStyles.secondaryButton}>
               All steps
-            </Link>
+            </AppLink>
             {data && data.previousStepId !== null && (
-              <Link href={stepHref(data.previousStepId)} className={assignmentStyles.secondaryButton}>
+              <AppLink href={stepHref(data.previousStepId)} className={assignmentStyles.secondaryButton}>
                 Previous
-              </Link>
+              </AppLink>
             )}
             {data && data.nextStepId !== null && (
-              <Link href={stepHref(data.nextStepId)} className={assignmentStyles.secondaryButton}>
+              <AppLink href={stepHref(data.nextStepId)} className={assignmentStyles.secondaryButton}>
                 Next
-              </Link>
+              </AppLink>
             )}
           </>
         }
@@ -458,9 +458,9 @@ function StepStudents({
               {pageItems.map((s) => (
                 <tr key={s.id}>
                   <th scope="row">
-                    <Link href={studentHref(s.id)} className={styles.nameLink}>
+                    <AppLink href={studentHref(s.id)} className={styles.nameLink}>
                       {formatUserName(s, 'Student')}
-                    </Link>
+                    </AppLink>
                   </th>
                   <td data-label="Status" className={s.isStuck ? styles.problem : undefined}>
                     {s.isStuck ? 'Stuck' : STATE_LABEL[s.state]}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type {
   ActivityDto,
   DistributionDto,
@@ -170,13 +170,13 @@ export function Findings({ insights, steps, stepHref }: FindingsProps) {
                 {body}
               </div>
             ) : (
-              <Link
+              <AppLink
                 key={insight.kind}
                 href={stepHref(insight.stepId)}
                 className={`${styles.finding} ${styles.findingLink}`}
               >
                 {body}
-              </Link>
+              </AppLink>
             );
           })}
         </div>

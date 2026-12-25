@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { ReactNode } from 'react';
 import type { NumberSummaryDto } from '@/lib/api/analytics.api';
 import { plural } from '../types';
@@ -10,9 +10,9 @@ function Row({ label, href, end, children }: { label: string; href?: string; end
   return (
     <div className={styles.row}>
       {href ? (
-        <Link href={href} className={`${styles.rowLabel} ${styles.rowLink}`} title={label}>
+        <AppLink href={href} className={`${styles.rowLabel} ${styles.rowLink}`} title={label}>
           {label}
-        </Link>
+        </AppLink>
       ) : (
         <span className={styles.rowLabel} title={label}>
           {label}

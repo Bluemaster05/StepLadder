@@ -3,17 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addMemberToCourse,
-  getCourseInvites,
-  getCourseMembers,
   getCourses,
   inviteStudentsByEmail,
   searchStudentCandidates,
 } from '@/lib/api/courses.api';
+import { getTeacherPeople } from '@/lib/api/teacher-overview.api';
 import { ok } from '@/test/api';
 import { renderWithSnackbars } from '@/test/snackbars';
 import TeacherStudentsOverviewPage from './page';
 
 vi.mock('@/lib/api/courses.api');
+vi.mock('@/lib/api/teacher-overview.api');
 
 const courses = [
   { id: 1, title: 'Algorithms', semester: 'Fall', year: 2026, role: 'TEACHER' },
@@ -21,11 +21,14 @@ const courses = [
   { id: 3, title: 'Compilers', semester: 'Fall', year: 2026, role: 'TEACHING_ASSISTANT' },
 ];
 
-const adaMember = {
-  id: 101,
-  role: 'STUDENT',
+const ada = {
+  userId: 10,
+  firstName: 'Ada',
+  lastName: 'Lovelace',
+  email: 'ada@school.edu',
+  roles: ['STUDENT'],
   createdAt: '2026-09-01T00:00:00.000Z',
-  user: { id: 10, firstName: 'Ada', lastName: 'Lovelace', email: 'ada@school.edu', roles: ['STUDENT'] },
+  enrollments: [{ membershipId: 101, courseId: 1, role: 'STUDENT', joinedAt: '2026-09-01T00:00:00.000Z' }],
 };
 
 const graceCandidate = {
@@ -39,10 +42,7 @@ describe('TeacherStudentsOverviewPage invite and add flow', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(getCourses).mockResolvedValue(ok(courses));
-    vi.mocked(getCourseMembers).mockImplementation(async (courseId) =>
-      courseId === 1 ? ok([adaMember]) : ok([])
-    );
-    vi.mocked(getCourseInvites).mockResolvedValue(ok([]));
+    vi.mocked(getTeacherPeople).mockResolvedValue(ok({ people: [ada], invites: [] }));
   });
 
   it('requires selecting a taught course before inviting or searching, and refreshes counts after inviting', async () => {
@@ -87,8 +87,8 @@ describe('TeacherStudentsOverviewPage invite and add flow', () => {
     expect((searchInput as HTMLInputElement).disabled).toBe(false);
     expect((inviteButton as HTMLButtonElement).disabled).toBe(false);
 
-    vi.mocked(getCourseInvites).mockImplementation(async (courseId) =>
-      courseId === 2 ? ok([{ id: 55, email: 'new@school.edu' }]) : ok([])
+    vi.mocked(getTeacherPeople).mockResolvedValue(
+      ok({ people: [ada], invites: [{ courseId: 2, count: 1 }] })
     );
 
     await user.click(inviteButton);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { StudentFlag } from '@/lib/api/analytics.api';
 import { Pager, usePagedList } from '@/app/components/pager';
 import { formatUserName } from '@/lib/userName';
@@ -170,7 +170,7 @@ export function StudentMatrix({
                 {sortHead('minutes', 'Time', styles.wideOnly)}
                 {columns.map((column) => (
                   <th key={column.id} scope="col" className={styles.matrixColumn} title={column.label}>
-                    {column.href ? <Link href={column.href}>{column.short}</Link> : column.short}
+                    {column.href ? <AppLink href={column.href}>{column.short}</AppLink> : column.short}
                   </th>
                 ))}
                 {sortHead('flags', 'Flags')}
@@ -180,9 +180,9 @@ export function StudentMatrix({
               {pageItems.map((student) => (
                 <tr key={student.id}>
                   <th scope="row">
-                    <Link href={studentHref(student.id)} className={styles.nameLink}>
+                    <AppLink href={studentHref(student.id)} className={styles.nameLink}>
                       {formatUserName(student, 'Student')}
-                    </Link>
+                    </AppLink>
                   </th>
                   <td>{formatPercent(student.percent)}</td>
                   {hasTrend && (

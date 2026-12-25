@@ -1,6 +1,8 @@
 import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
+import { appShellPart, getAppShell } from './app-shell.api';
+import { prefetchable, sharedRequest } from './sharedRequest';
 import { apiFailure } from './apiFailure';
 
 type CourseResponseDto = components['schemas']['CourseResponseDto'];
@@ -11,6 +13,7 @@ type CreateCourseMemberDto = components['schemas']['CreateCourseMemberDto'];
 type UpdateCourseMemberDto = components['schemas']['UpdateCourseMemberDto'];
 type CourseInviteResponseDto = components['schemas']['CourseInviteResponseDto'];
 type CourseInviteResultDto = components['schemas']['CourseInviteResultDto'];
+type CourseMemberCountsDto = components['schemas']['CourseMemberCountsDto'];
 type StudentCandidatesDto = components['schemas']['StudentCandidatesDto'];
 type PlatformCourseTotalsDto = components['schemas']['PlatformCourseTotalsDto'];
 
@@ -45,10 +48,8 @@ export async function createCourse(data: CreateCourseDto): Promise<ApiResponse<C
 }
 
 /** How many archived courses the user has, for showing a link to them. */
-export async function getArchivedCourseCount(): Promise<ApiResponse<number>> {
-  const { data, error } = await client.GET('/api/courses/archived/count');
-  if (error || !data) return apiFailure(error, 'Could not load archived course count');
-  return { success: true, data: data.count, error: null };
+export function getArchivedCourseCount(): Promise<ApiResponse<number>> {
+  return appShellPart((shell) => shell.archivedCourseCount);
 }
 
 /** Course, assignment and enrollment counts across the platform. Platform admins only. */
@@ -72,12 +73,11 @@ export async function searchStudentCandidates(
 
 /**
  * The user's courses, most recently opened first. Archived courses are left out unless
- * `archived` is true, which lists only those.
+ * `archived` is true, which lists only those. The current ones come with the app shell's data.
  */
 export async function getCourses(options: { archived?: boolean } = {}): Promise<ApiResponse<CourseListResponse>> {
-  const { data, error } = await client.GET('/api/courses', {
-    params: { query: options.archived ? { archived: true } : {} },
-  });
+  if (!options.archived) return appShellPart((shell) => shell.courses);
+  const { data, error } = await client.GET('/api/courses', { params: { query: { archived: true } } });
   if (error || !data) return apiFailure(error, 'Could not load courses');
   return {
     success: true,
@@ -86,7 +86,7 @@ export async function getCourses(options: { archived?: boolean } = {}): Promise<
   };
 }
 
-export async function getCourseMembers(courseId: number): Promise<ApiResponse<MembershipListResponse>> {
+export const getCourseMembers = prefetchable(async (courseId: number): Promise<ApiResponse<MembershipListResponse>> => {
   const { data, error } = await client.GET('/api/courses/{id}/member', {
     params: { path: { id: courseId } },
   });
@@ -96,7 +96,16 @@ export async function getCourseMembers(courseId: number): Promise<ApiResponse<Me
     data,
     error: null,
   };
-}
+});
+
+/** How many students and TAs a course has, without loading them. */
+export const getCourseMemberCounts = prefetchable(async (courseId: number): Promise<ApiResponse<CourseMemberCountsDto>> => {
+  const { data, error } = await client.GET('/api/courses/{id}/member/count', {
+    params: { path: { id: courseId } },
+  });
+  if (error || !data) return apiFailure(error, 'Could not count course members');
+  return { success: true, data, error: null };
+});
 
 export async function addMemberToCourse(courseId: number, data: CreateCourseMemberDto): Promise<ApiResponse<MembershipResponseDto>> {
   const { data: res, error } = await client.POST('/api/courses/{id}/member', {
@@ -111,7 +120,7 @@ export async function addMemberToCourse(courseId: number, data: CreateCourseMemb
   };
 }
 
-export async function getCourseInvites(courseId: number): Promise<ApiResponse<CourseInviteResponseDto[]>> {
+export const getCourseInvites = prefetchable(async (courseId: number): Promise<ApiResponse<CourseInviteResponseDto[]>> => {
   const { data, error } = await client.GET('/api/courses/{id}/invites', {
     params: { path: { id: courseId } },
   });
@@ -121,7 +130,7 @@ export async function getCourseInvites(courseId: number): Promise<ApiResponse<Co
     data,
     error: null,
   };
-}
+});
 
 /** Invites emails that have no account yet; the result says what happened to each one. */
 export async function inviteStudentsByEmail(courseId: number, emails: string[]): Promise<ApiResponse<CourseInviteResultDto[]>> {
@@ -186,7 +195,7 @@ export async function getMember(membershipId: number): Promise<ApiResponse<Membe
   };
 }
 
-export async function getCourseById(id: number): Promise<ApiResponse<CourseResponseDto | null>> {
+export const getCourseById = sharedRequest(async (id: number): Promise<ApiResponse<CourseResponseDto | null>> => {
   const { data, error } = await client.GET('/api/courses/{id}', {
     params: { path: { id } },
   });
@@ -196,12 +205,14 @@ export async function getCourseById(id: number): Promise<ApiResponse<CourseRespo
     data,
     error: null,
   };
-}
+});
 
 /** Notes that the user opened the course, which puts it first in their course lists. */
 export async function recordCourseVisit(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.POST('/api/courses/{id}/visit', { params: { path: { id } } });
   if (error) return apiFailure(error, 'Could not record course visit');
+  // The course list is in a new order
+  getAppShell.clear();
   return { success: true, data: undefined, error: null };
 }
 

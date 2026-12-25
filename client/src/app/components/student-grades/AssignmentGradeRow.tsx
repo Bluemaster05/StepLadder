@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { StepSubmissionsOverview } from '@/app/components/grade-overview/StepSubmissionsOverview';
 import { GradeOverrideControl, OverriddenTag, type SaveGradeOverride } from '@/app/components/grade-override';
 import {
@@ -243,12 +243,12 @@ export function AssignmentGradeRow({
             ))
           )}
           <div className={styles.stepsFooter}>
-            <Link
+            <AppLink
               href={`/${rolePrefix}/courses/${courseId}/assignments/${assignment.id}`}
               className={styles.footerLink}
             >
               Open assignment →
-            </Link>
+            </AppLink>
           </div>
         </div>
       )}

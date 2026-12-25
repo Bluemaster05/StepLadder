@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { ReactNode } from 'react';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
@@ -118,9 +118,9 @@ export function TeacherAssignmentView({
                 </span>
                 {isAssignmentClosed(assignment) && <span className={styles.heroBadge}>Closed</span>}
                 {analyticsHref && (
-                  <Link href={analyticsHref} className={styles.secondaryButton}>
+                  <AppLink href={analyticsHref} className={styles.secondaryButton}>
                     Analytics
-                  </Link>
+                  </AppLink>
                 )}
                 {!archived && (
                   <button

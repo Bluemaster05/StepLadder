@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { ArrowUpRightIcon } from '../header/icons';
 import { startOfDay } from '../dashboard/types';
 import {
@@ -124,10 +124,10 @@ export function StudentCourseView({
                   : 'No due date'}
               </p>
             </div>
-            <Link href={href(nextAssignment.id)} className={panelStyles.primaryButton}>
+            <AppLink href={href(nextAssignment.id)} className={panelStyles.primaryButton}>
               {nextAssignment.isStarted ? 'Continue assignment' : 'Open assignment'}
               <ArrowUpRightIcon size={14} />
-            </Link>
+            </AppLink>
           </section>
         )}
 

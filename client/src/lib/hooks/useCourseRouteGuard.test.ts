@@ -41,8 +41,8 @@ describe('useCourseRouteGuard', () => {
     open('/teacher/courses/1', { courseId: '1' });
     vi.mocked(getCourseById).mockResolvedValue(ok({ id: 1, role: 'TEACHER' }));
     const { result } = renderHook(() => useCourseRouteGuard('teacher'));
-    expect(result.current).toBe(false);
-    await waitFor(() => expect(result.current).toBe(true));
+    expect(result.current).toBe('checking');
+    await waitFor(() => expect(result.current).toBe('allowed'));
     expect(route.replace).not.toHaveBeenCalled();
   });
 
@@ -51,12 +51,14 @@ describe('useCourseRouteGuard', () => {
     vi.mocked(getCourseById).mockResolvedValue(refused(code));
     const { result } = renderHook(() => useCourseRouteGuard('teacher'));
     await waitFor(() => expect(route.replace).toHaveBeenCalledWith('/not-found'));
-    expect(result.current).toBe(false);
+    expect(result.current).toBe('denied');
   });
 
   it('sends a bad id to not-found without asking the API', async () => {
     open('/teacher/courses/abc', { courseId: 'abc' });
-    renderHook(() => useCourseRouteGuard('teacher'));
+    const { result } = renderHook(() => useCourseRouteGuard('teacher'));
+    // Known from the URL, so the page never mounts
+    expect(result.current).toBe('denied');
     await waitFor(() => expect(route.replace).toHaveBeenCalledWith('/not-found'));
     expect(getCourseById).not.toHaveBeenCalled();
   });
@@ -74,7 +76,7 @@ describe('useCourseRouteGuard', () => {
     open('/teacher/courses/1', { courseId: '1' });
     vi.mocked(getCourseById).mockResolvedValue(refused('0'));
     const { result } = renderHook(() => useCourseRouteGuard('teacher'));
-    await waitFor(() => expect(result.current).toBe(true));
+    await waitFor(() => expect(result.current).toBe('allowed'));
   });
 
   it("moves an assignment to its own course's URL", async () => {

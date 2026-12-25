@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { AssignmentAnalyticsDto, StepStatsDto, TimelineDto } from '@/lib/api/analytics.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { LoadError } from '@/app/components/load-error';
@@ -330,9 +330,9 @@ function StepsTab({ data, stepHref }: TabProps) {
               {data.steps.map((s) => (
                 <tr key={s.stepId}>
                   <th scope="row">
-                    <Link href={stepHref(s.stepId)} className={styles.nameLink}>
+                    <AppLink href={stepHref(s.stepId)} className={styles.nameLink}>
                       {stepLabel(s)}
-                    </Link>
+                    </AppLink>
                     <span className={styles.rowSub}>{plural(s.points, 'point')}</span>
                   </th>
                   <td data-label="Completed">

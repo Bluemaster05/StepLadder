@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { CourseAnalyticsDto } from '@/lib/api/analytics.api';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
 import { LoadError } from '@/app/components/load-error';
@@ -228,9 +228,9 @@ function Content({
               {assignments.map((a) => (
                 <tr key={a.id}>
                   <th scope="row">
-                    <Link href={assignmentHref(a.id)} className={styles.nameLink}>
+                    <AppLink href={assignmentHref(a.id)} className={styles.nameLink}>
                       {a.title}
-                    </Link>
+                    </AppLink>
                     <span className={styles.rowSub}>
                       {[a.dueDate ? `Due ${formatDay(new Date(a.dueDate))}` : 'No due date', plural(a.stepCount, 'step')].join(' · ')}
                     </span>

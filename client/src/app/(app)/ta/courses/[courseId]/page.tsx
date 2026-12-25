@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import {
   getCourseById,
   getCourses,
-  getCourseMembers,
+  getCourseMemberCounts,
   type CourseResponseDto,
 } from '@/lib/api/courses.api';
 import { getAssignments } from '@/lib/api/assignments.api';
@@ -48,7 +48,7 @@ async function loadTaCourse(courseId: number): Promise<TaCourse | null> {
 async function loadTaCourseData(courseId: number): Promise<TaCourseData> {
   const [assignmentsRes, membersRes, countsRes] = await Promise.all([
     getAssignments(courseId),
-    getCourseMembers(courseId),
+    getCourseMemberCounts(courseId),
     getGraderQueueCounts({ courseId }),
   ]);
   const assignments = required(assignmentsRes).map((assignment): TaAssignmentItem => ({
@@ -59,15 +59,13 @@ async function loadTaCourseData(courseId: number): Promise<TaCourseData> {
     isClosed: isAssignmentClosed(assignment),
     visableToStudents: assignment.visableToStudents ?? false,
   }));
-  // Without these the page still works; their numbers show as a dash
-  const countRole = (role: string) =>
-    membersRes.success ? membersRes.data.filter((member) => member.role === role).length : null;
 
   return {
     assignments: sortByDueDate(assignments),
     stats: {
-      enrolledStudentsCount: countRole('STUDENT'),
-      taCount: countRole('TEACHING_ASSISTANT'),
+      // Without these the page still works; their numbers show as a dash
+      enrolledStudentsCount: membersRes.success ? membersRes.data.students : null,
+      taCount: membersRes.success ? membersRes.data.teachingAssistants : null,
       needsGradingCount: countsRes.success ? countsRes.data.needsGrading : null,
     },
   };
@@ -93,19 +91,19 @@ export default function TaCoursePage() {
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
-      const loadedCourse = await loadTaCourse(courseId);
-      if (cancelled) return;
-      if (loadedCourse) {
-        setCourse(loadedCourse.labels);
-        setArchived(Boolean(loadedCourse.details?.archivedAt));
-      }
-      const loaded = await loadTaCourseData(courseId);
-      if (cancelled) return;
-      setAssignments(loaded.assignments);
-      setStats(loaded.stats);
-    }
-    load()
+    // Separate, so the header shows without waiting for the counts
+    loadTaCourse(courseId).then((loaded) => {
+      if (cancelled || !loaded) return;
+      setCourse(loaded.labels);
+      setArchived(Boolean(loaded.details?.archivedAt));
+    });
+    loadTaCourseData(courseId)
+      .then((loaded) => {
+        if (cancelled) return;
+        setAssignments(loaded.assignments);
+        setStats(loaded.stats);
+        setLoadError(null);
+      })
       .catch((err: unknown) => {
         if (!cancelled) setLoadError(loadErrorMessage(err));
       })

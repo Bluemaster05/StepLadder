@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+import { preloadRichText } from '@/app/components/rich-text';
 import type { ReactNode } from 'react';
 import styles from './AssignmentPage.module.css';
 
@@ -50,6 +52,9 @@ export function StepsSectionHeader({ subtitle, onAddStep, rightContent }: StepsS
 }
 
 export function StepsLoadingState() {
+  // Steps are usually rich text: load what shows it while the steps themselves load
+  useEffect(preloadRichText, []);
+
   return <div className={styles.notice}>Loading assignment steps…</div>;
 }
 

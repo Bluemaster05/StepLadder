@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getGraderQueueItem,
   listGraderQueue,
+  type GraderQueueDetailDto,
   type GraderQueueItemDto,
   type GraderQueueQuery,
   type GraderQueueStudentStepDto,
@@ -103,6 +104,24 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
     return () => clearTimeout(timer);
   }, [search]);
 
+  /** The row the list came with already open, so opening it doesn't ask again */
+  const openedWithList = useRef<number | null>(null);
+  const applyDetail = useCallback(
+    ({ item, step, attempts, studentSteps, canOverrideGrade }: GraderQueueDetailDto) => {
+      applyUpdates(attempts);
+      setDetails((prev) => ({
+        ...prev,
+        [item.solutionId]: {
+          step,
+          studentSteps,
+          canOverrideGrade,
+          attemptIds: attempts.map((attempt) => attempt.id),
+        },
+      }));
+    },
+    [applyUpdates]
+  );
+
   // ---------- The list ----------
 
   const query = useMemo<GraderQueueQuery>(
@@ -121,7 +140,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
 
   useEffect(() => {
     let cancelled = false;
-    listGraderQueue(query)
+    listGraderQueue({ ...query, openFirst: true })
       .catch(() => null)
       .then((res) => {
         if (cancelled) return;
@@ -130,9 +149,12 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
         setOverrides({});
         setAttemptOverrides({});
         setSelection(FIRST_ROW);
+        const first = res?.success ? res.data.first : null;
+        openedWithList.current = first?.item.solutionId ?? null;
+        if (first) applyDetail(first);
         setList(
           res?.success
-            ? { key, ...res.data, error: null }
+            ? { key, items: res.data.items, nextCursor: res.data.nextCursor, totals: res.data.totals, error: null }
             : {
                 key,
                 items: [],
@@ -145,7 +167,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
     return () => {
       cancelled = true;
     };
-  }, [query, key, clearLatestUpdates]);
+  }, [query, key, clearLatestUpdates, applyDetail]);
 
   const loading = list?.key !== key;
   const nextCursor = loading ? null : list.nextCursor;
@@ -208,7 +230,9 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   const selectedId = selected?.solutionId ?? null;
 
   useEffect(() => {
-    if (selectedId === null) return;
+    const isOpened = selectedId === openedWithList.current;
+    openedWithList.current = null;
+    if (selectedId === null || isOpened) return;
     let cancelled = false;
     getGraderQueueItem(selectedId)
       .catch(() => null)
@@ -221,12 +245,8 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
           }));
           return;
         }
-        const { item, step, attempts, studentSteps, canOverrideGrade } = res.data;
-        applyUpdates(attempts);
-        setDetails((prev) => ({
-          ...prev,
-          [selectedId]: { step, studentSteps, canOverrideGrade, attemptIds: attempts.map((attempt) => attempt.id) },
-        }));
+        const { item } = res.data;
+        applyDetail(res.data);
         // The student may have handed in another attempt since the list loaded
         setList((prev) =>
           prev && { ...prev, items: prev.items.map((row) => (row.solutionId === selectedId ? item : row)) }
@@ -235,7 +255,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
     return () => {
       cancelled = true;
     };
-  }, [selectedId, reloadToken, applyUpdates]);
+  }, [selectedId, reloadToken, applyDetail]);
 
   const loaded = selectedId !== null ? details[selectedId] : undefined;
   const attempts = (loaded?.attemptIds ?? []).flatMap((id) => grading.submissions.find((s) => s.id === id) ?? []);
