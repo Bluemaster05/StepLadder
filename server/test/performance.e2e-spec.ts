@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { Controller, Get, INestApplication } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { App } from 'supertest/types';
@@ -18,6 +19,9 @@ import {
 } from '../src/performance/dto/performance.dto';
 
 const SLOW_MS = 150;
+// The paused probe always takes well over FLAG_MS; the fast one can finish in under 1 ms
+const FLAG_MS = 10;
+const PAUSE_MS = 50;
 
 @Controller('perf-probe')
 @Public()
@@ -26,6 +30,12 @@ class PerfProbeController {
 
   @Get('fast')
   fast() {
+    return { ok: true };
+  }
+
+  @Get('paused')
+  async paused() {
+    await delay(PAUSE_MS);
     return { ok: true };
   }
 
@@ -114,7 +124,7 @@ describe('Performance (e2e)', () => {
   });
 
   describe('endpoint limits', () => {
-    const endpoint = { method: 'GET', route: '/api/perf-probe/fast' };
+    const endpoint = { method: 'GET', route: '/api/perf-probe/paused' };
     const setLimits = async (agent: Agent, body: object) =>
       agent
         .put('/api/admin/performance/limits')
@@ -131,15 +141,15 @@ describe('Performance (e2e)', () => {
       const set = await setLimits(admin, {
         ...endpoint,
         slowRequestMs: 60_000,
-        flagOverMs: 1,
+        flagOverMs: FLAG_MS,
       });
       expect(set.status).toBe(200);
-      const flagLimits = { slowRequestMs: 60_000, flagOverMs: 1 };
+      const flagLimits = { slowRequestMs: 60_000, flagOverMs: FLAG_MS };
       expect(set.body).toEqual(flagLimits);
       expect((await probe()).limits).toEqual(flagLimits);
 
-      // The probe can answer within a millisecond, so give it a few tries
-      for (let i = 0; i < 20; i++) {
+      const requests = 3;
+      for (let i = 0; i < requests; i++) {
         await anonymous(app).get(endpoint.route).expect(200);
       }
       const em = await saved();
@@ -147,7 +157,7 @@ describe('Performance (e2e)', () => {
         ...endpoint,
         flagged: true,
       });
-      expect(flagged).toBeGreaterThan(0);
+      expect(flagged).toBe(requests);
       expect((await probe()).summary).toMatchObject({
         flaggedCount: flagged,
         slowCount: 0,
@@ -157,7 +167,7 @@ describe('Performance (e2e)', () => {
         .query({ flagged: true })
         .expect(200);
       expect(logs.body.items).toHaveLength(flagged);
-      expect(logs.body.items[0].flaggedOverMs).toBe(1);
+      expect(logs.body.items[0].flaggedOverMs).toBe(FLAG_MS);
 
       // Changing one keeps a single row, and clearing both removes it
       await setLimits(admin, { ...endpoint, ...flagLimits, flagOverMs: null });
