@@ -1,4 +1,4 @@
-import { revealClass } from "@/app/components/skeleton";
+import { useRevealClass } from "@/app/components/skeleton";
 import { LadderSkeleton } from "./DashboardSkeletons";
 import { AppLink } from "@/app/components/app-link";
 import { formatTime, startOfDay } from "./types";
@@ -19,6 +19,7 @@ interface DashboardLadderProps {
 }
 
 export function DashboardLadder({ today, loading, entries }: DashboardLadderProps) {
+  const reveal = useRevealClass(loading && entries.length === 0);
   const todayStart = today ? startOfDay(today) : null;
 
   return (
@@ -30,7 +31,7 @@ export function DashboardLadder({ today, loading, entries }: DashboardLadderProp
       ) : entries.length === 0 ? (
         <p className={styles.ladderEmpty}>Nothing due in the next 7 days</p>
       ) : (
-        <div className={`${styles.ladderList} ${revealClass()}`}>
+        <div className={`${styles.ladderList} ${reveal}`}>
           {entries.map((entry) => {
             const due = new Date(entry.dueDate);
             const dueToday = startOfDay(due) === todayStart;

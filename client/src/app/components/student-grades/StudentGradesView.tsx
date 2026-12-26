@@ -1,7 +1,7 @@
 'use client';
 
 import { StepCardSkeletons } from '@/app/components/assignment/AssignmentSkeletons';
-import { LoadingText, Skeleton, revealClass } from '@/app/components/skeleton';
+import { LoadingText, Skeleton, useRevealClass } from '@/app/components/skeleton';
 import { useMemo } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
@@ -42,6 +42,7 @@ export function StudentGradesView({
   onOverrideAssignmentDueDate,
   onBrowseFiles,
 }: StudentGradesViewProps) {
+  const reveal = useRevealClass(loading);
   const studentItem: StudentOverviewItem = useMemo(
     () => ({
       id: studentId,
@@ -103,7 +104,7 @@ export function StudentGradesView({
           )}
         </div>
 
-        <div className={`${assignmentStyles.stepsList} ${revealClass(loading)}`}>
+        <div className={`${assignmentStyles.stepsList} ${reveal}`}>
           {loading ? (
             <StepCardSkeletons label="Loading grades…" count={6} marker="none" hasProgress />
           ) : loadError ? (

@@ -267,6 +267,6 @@ A view that is loading shows its own layout with skeletons in it (`components/sk
 - A text `Skeleton` takes the line height of the element around it. Put it inside the real `<p>` or `<span>`, never in place of it.
 - Keep what doesn't depend on the data (titles, labels, filters, links) on screen while loading.
 - Only the first load shows skeletons. Loading again with data already on screen keeps the data: `const isFirstLoad = loading && rows.length === 0`.
-- Give lists `revealClass(loading)` so the content fades in, and rows `style={skeletonOrder(index)}` so the animation steps down the list.
+- Give lists the class from `useRevealClass(loading)`, called in the component that stays mounted while `loading` changes. The content fades in only if its skeleton was on screen, so data that was fetched ahead appears without an animation. `LoadingText` does this itself. Give rows `style={skeletonOrder(index)}` so the animation steps down the list.
 - When a section appears only for some data, leave its skeleton out unless most people will see it.
 - To check a page, hold its requests back (network throttling) and compare it before and after they answer.

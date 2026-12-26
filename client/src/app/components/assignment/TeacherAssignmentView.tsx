@@ -1,6 +1,6 @@
 'use client';
 
-import { Skeleton, revealClass } from '@/app/components/skeleton';
+import { Skeleton, useRevealClass } from '@/app/components/skeleton';
 import { AppLink } from '@/app/components/app-link';
 import type { ReactNode } from 'react';
 import { AssignmentHeader } from './AssignmentHeader';
@@ -108,6 +108,7 @@ export function TeacherAssignmentView({
 }: TeacherAssignmentViewProps) {
   // Loading again, e.g. after saving a step, keeps what is on screen
   const isFirstLoad = loading && steps.length === 0;
+  const reveal = useRevealClass(isFirstLoad);
   const { total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
   const archived = Boolean(assignment?.course?.archivedAt);
@@ -204,7 +205,7 @@ export function TeacherAssignmentView({
 
         <StepsSectionHeader onAddStep={archived ? undefined : onOpenCreateStep} />
 
-        <div className={`${styles.stepsList} ${revealClass(isFirstLoad)}`}>
+        <div className={`${styles.stepsList} ${reveal}`}>
           {isFirstLoad ? (
             <StepsLoadingState />
           ) : loadError ? (

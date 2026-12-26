@@ -1,7 +1,7 @@
 'use client';
 
 import { NextStepSkeleton } from '../dashboard/DashboardSkeletons';
-import { LoadingText, Skeleton, revealClass } from '@/app/components/skeleton';
+import { LoadingText, Skeleton, useRevealClass } from '@/app/components/skeleton';
 import { AppLink } from '@/app/components/app-link';
 import { ArrowUpRightIcon } from '../header/icons';
 import { startOfDay } from '../dashboard/types';
@@ -47,6 +47,7 @@ export function StudentCourseView({
   archived = false,
   emptyMessage = 'No assignments yet',
 }: StudentCourseViewProps) {
+  const reveal = useRevealClass(loading);
   const href = (assignmentId: number) => `/student/courses/${courseId}/assignments/${assignmentId}`;
   const todayStart = today ? startOfDay(today) : null;
   const remaining = assignments.filter((assignment) => assignment.progressPercent < 100);
@@ -117,7 +118,7 @@ export function StudentCourseView({
 
         {loading && !archived && <NextStepSkeleton />}
         {!archived && nextAssignment && (
-          <section className={`${panelStyles.nextStepCard} ${revealClass()}`} aria-label="Up next">
+          <section className={`${panelStyles.nextStepCard} ${reveal}`} aria-label="Up next">
             <div className={panelStyles.nextStepCopy}>
               <div className={panelStyles.nextStepMeta}>
                 <span>Up next</span>

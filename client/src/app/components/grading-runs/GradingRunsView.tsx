@@ -1,6 +1,6 @@
 'use client';
 
-import { LoadingText, Skeleton, SkeletonTableRows, revealClass, type SkeletonCell } from '@/app/components/skeleton';
+import { LoadingText, Skeleton, SkeletonTableRows, useRevealClass, type SkeletonCell } from '@/app/components/skeleton';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { GradingHealthDto, GradingRunsSummaryDto } from '@/lib/api/grading-runs.api';
@@ -194,6 +194,7 @@ export function GradingRunsView({
           .join(' › ');
 
   const isFirstLoad = loading && runs.length === 0;
+  const reveal = useRevealClass(isFirstLoad);
   const counts = summary?.counts;
   const counters: { status: GradingStatus; label: string; value: number | undefined }[] = [
     { status: 'QUEUED', label: 'Queued', value: counts?.queued },
@@ -527,7 +528,7 @@ export function GradingRunsView({
                   <th scope="col">Result</th>
                 </tr>
               </thead>
-              <tbody className={revealClass(isFirstLoad)}>
+              <tbody className={reveal}>
                 {isFirstLoad && <SkeletonTableRows cells={RUN_CELLS} rows={8} subClassName={styles.cellSub} />}
                 {runs.map((run) => {
                   const timings = liveRunTimings(run, now);

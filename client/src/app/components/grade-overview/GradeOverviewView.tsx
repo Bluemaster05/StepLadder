@@ -1,7 +1,7 @@
 'use client';
 
 import { StepCardSkeletons } from '@/app/components/assignment/AssignmentSkeletons';
-import { LoadingText, revealClass } from '@/app/components/skeleton';
+import { LoadingText, useRevealClass } from '@/app/components/skeleton';
 import { useState } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
@@ -84,6 +84,7 @@ export function GradeOverviewView({
   onOverrideAssignmentDueDate,
   onBrowseFiles,
 }: GradeOverviewViewProps) {
+  const reveal = useRevealClass(loading);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
 
@@ -207,7 +208,7 @@ export function GradeOverviewView({
           </div>
         </div>
 
-        <div className={`${assignmentStyles.stepsList} ${revealClass(loading)}`} ref={listRef}>
+        <div className={`${assignmentStyles.stepsList} ${reveal}`} ref={listRef}>
           {loading ? (
             <StepCardSkeletons label="Loading student progress overview..." count={8} marker="avatar" />
           ) : loadError ? (

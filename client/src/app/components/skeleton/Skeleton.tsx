@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import styles from './skeleton.module.css';
 
 export interface SkeletonProps {
@@ -38,9 +38,10 @@ export interface LoadingTextProps {
   children: ReactNode;
 }
 
-/** Text or a number that isn't known yet: a skeleton while loading, then the value fades in. */
+/** Text or a number that isn't known yet: a skeleton while loading, then the value. */
 export function LoadingText({ loading, width = '3ch', children }: LoadingTextProps) {
-  return loading ? <Skeleton width={width} /> : <span className={styles.reveal}>{children}</span>;
+  const reveal = useRevealClass(loading);
+  return loading ? <Skeleton width={width} /> : <span className={reveal}>{children}</span>;
 }
 
 export interface SkeletonRegionProps {
@@ -81,7 +82,27 @@ export function skeletonRows(count: number): number[] {
   return Array.from({ length: count }, (_, index) => index);
 }
 
-/** The class that fades content in where a skeleton was; nothing while still loading. */
-export function revealClass(loading = false): string {
-  return loading ? '' : styles.reveal;
+/** How long skeletons stay invisible. Matches the delay on `.bar` in the CSS. */
+const SKELETON_DELAY_MS = 80;
+
+/**
+ * The class that fades content in where a skeleton was. Empty while loading, and when the data
+ * came before the skeleton showed (e.g. it was fetched ahead), so the content is just there.
+ * Call it in the component that stays mounted while `loading` changes.
+ */
+export function useRevealClass(loading: boolean): string {
+  const [skeletonShown, setSkeletonShown] = useState(false);
+  const [wasLoading, setWasLoading] = useState(loading);
+  if (loading !== wasLoading) {
+    setWasLoading(loading);
+    if (loading) setSkeletonShown(false);
+  }
+
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setSkeletonShown(true), SKELETON_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
+  return !loading && skeletonShown ? styles.reveal : '';
 }

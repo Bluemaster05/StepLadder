@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { DashboardTableSkeleton, PipelineSkeleton, RailRowSkeletons } from "./DashboardSkeletons";
-import { LoadingText, revealClass } from "@/app/components/skeleton";
+import { LoadingText, useRevealClass } from "@/app/components/skeleton";
 import Link from "next/link";
 import { useNow } from "@/app/components/grading-status";
 import type { GradingHealthDto, GradingRunsSummaryDto } from "@/lib/api/grading-runs.api";
@@ -129,6 +129,7 @@ export function AdminDashboardView({
   settings,
   configCount,
 }: AdminDashboardViewProps) {
+  const reveal = useRevealClass(loading);
   void _userName;
   // Zero until it runs in the browser. `today` is midnight, so it can't stand in for now
   const nowMs = useNow(today !== null);
@@ -318,7 +319,7 @@ export function AdminDashboardView({
           ) : !counts ? (
             <p className={styles.emptyCard}>Grading runs could not be loaded</p>
           ) : (
-            <div className={`${adminStyles.card} ${revealClass()}`}>
+            <div className={`${adminStyles.card} ${reveal}`}>
               {counts.total === 0 ? (
                 <p className={adminStyles.muted}>No grading runs in the last 7 days</p>
               ) : (
@@ -379,7 +380,7 @@ export function AdminDashboardView({
               {summary ? "No steps had failed runs this week" : "Failing steps could not be loaded"}
             </p>
           ) : (
-            <div className={`${styles.table} ${revealClass()}`}>
+            <div className={`${styles.table} ${reveal}`}>
               <div className={`${styles.row} ${adminStyles.failRow} ${styles.rowHead}`}>
                 <span>Step</span>
                 <span>Failed</span>
@@ -422,7 +423,7 @@ export function AdminDashboardView({
           ) : !recentLogs || recentLogs.length === 0 ? (
             <p className={styles.emptyCard}>{recentLogs ? "Nothing logged recently" : "Logs could not be loaded"}</p>
           ) : (
-            <div className={`${styles.table} ${revealClass()}`}>
+            <div className={`${styles.table} ${reveal}`}>
               {recentLogs.map((log) => (
                 <div key={log.id} className={`${styles.row} ${adminStyles.logRow}`}>
                   <span>

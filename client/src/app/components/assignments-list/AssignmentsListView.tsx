@@ -1,7 +1,7 @@
 "use client";
 
 import { RailListSkeleton } from "@/app/components/assignment/AssignmentSkeletons";
-import { LoadingText, Skeleton, SkeletonRegion, revealClass, skeletonLineWidth, skeletonOrder, skeletonRows } from "@/app/components/skeleton";
+import { LoadingText, Skeleton, SkeletonRegion, useRevealClass, skeletonLineWidth, skeletonOrder, skeletonRows } from "@/app/components/skeleton";
 import { useState } from "react";
 import { AppLink } from "@/app/components/app-link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
@@ -59,6 +59,7 @@ export function AssignmentsListView({
   assignments,
   courses,
 }: AssignmentsListViewProps) {
+  const reveal = useRevealClass(loading);
   const [search, setSearch] = useState("");
   const [courseFilter, setCourseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<AssignmentStatusFilter>("all");
@@ -198,7 +199,7 @@ export function AssignmentsListView({
           </div>
         </div>
 
-        <div className={`${assignmentStyles.stepsList} ${revealClass(loading)}`} ref={listRef}>
+        <div className={`${assignmentStyles.stepsList} ${reveal}`} ref={listRef}>
           {loading ? (
             <SkeletonRegion label="Loading assignments…">
               {skeletonRows(8).map((row) => (

@@ -1,7 +1,7 @@
 'use client';
 
 import { ConfigCardSkeletons, FieldPanelSkeleton } from './ConfigSkeletons';
-import { revealClass } from '@/app/components/skeleton';
+import { useRevealClass } from '@/app/components/skeleton';
 import { useState } from 'react';
 import Link from 'next/link';
 import { LoadError } from '@/app/components/load-error';
@@ -62,6 +62,7 @@ export function GraderConfigsListView({
   onSaveLimits,
   savingLimits,
 }: GraderConfigsListViewProps) {
+  const reveal = useRevealClass(loading && configs.length === 0);
   // UI-only: which config is waiting for delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
@@ -130,7 +131,7 @@ export function GraderConfigsListView({
                 />
               )}
               {matching.length === 0 && <div className={styles.emptyState}>No configs match your search.</div>}
-              <div className={`${styles.configList} ${revealClass()}`} ref={listRef}>
+              <div className={`${styles.configList} ${reveal}`} ref={listRef}>
                 {pageItems.map((config) => {
                   const busy = busyConfigId === config.id;
                   const canDelete = config.canEdit && !config.isSystemDefault;

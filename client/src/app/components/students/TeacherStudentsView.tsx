@@ -1,7 +1,7 @@
 "use client";
 
 import { RosterRowSkeletons } from "./RosterRowSkeletons";
-import { LoadingText, revealClass } from "@/app/components/skeleton";
+import { LoadingText, useRevealClass } from "@/app/components/skeleton";
 import { useMemo, useState, type ReactNode } from "react";
 import { AppLink } from "@/app/components/app-link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
@@ -72,6 +72,7 @@ export function TeacherStudentsView({
   onCancelInvite,
   addStudentsModal,
 }: TeacherStudentsViewProps) {
+  const reveal = useRevealClass(loading);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setRoleFilter] = useState<StudentRoleFilter>("all");
   const [selectedMembershipId, setSelectedMembershipId] = useState<number | null>(null);
@@ -292,7 +293,7 @@ export function TeacherStudentsView({
           </div>
         </div>
 
-        <div className={`${assignmentStyles.stepsList} ${revealClass(loading)}`} ref={listRef}>
+        <div className={`${assignmentStyles.stepsList} ${reveal}`} ref={listRef}>
           {loading ? (
             <RosterRowSkeletons label="Loading roster…" />
           ) : loadError ? (

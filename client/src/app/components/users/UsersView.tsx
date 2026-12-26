@@ -1,7 +1,7 @@
 "use client";
 
 import { UserRowSkeletons } from "./UserSkeletons";
-import { Skeleton, revealClass } from "@/app/components/skeleton";
+import { Skeleton, useRevealClass } from "@/app/components/skeleton";
 import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import type { UserCounts, UserItem, UserRoleFilter } from "./types";
@@ -64,6 +64,7 @@ export function UsersView({
   userHref,
   createUserModal,
 }: UsersViewProps) {
+  const reveal = useRevealClass(loading);
   const topRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -117,7 +118,7 @@ export function UsersView({
           {searchQuery ? "No users match your search" : "No users with this role"}
         </div>
       ) : (
-        <div className={`${styles.list} ${revealClass()}`}>
+        <div className={`${styles.list} ${reveal}`}>
           {users.map((user) => (
             <Link key={user.id} href={userHref(user.id)} className={styles.userRow}>
               <span className={styles.avatar} aria-hidden="true">

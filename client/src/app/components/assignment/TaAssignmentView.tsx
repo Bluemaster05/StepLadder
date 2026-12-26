@@ -1,6 +1,6 @@
 'use client';
 
-import { revealClass } from '@/app/components/skeleton';
+import { useRevealClass } from '@/app/components/skeleton';
 import { AssignmentHeader } from './AssignmentHeader';
 import { AssignmentResources } from './AssignmentResources';
 import { AssignmentInstructions } from './AssignmentInstructions';
@@ -66,6 +66,7 @@ export function TaAssignmentView({
 }: TaAssignmentViewProps) {
   // The files above the steps load by themselves; waiting for both means the steps don't move
   const isFirstLoad = (loading && steps.length === 0) || attachments.loading;
+  const reveal = useRevealClass(isFirstLoad);
   const { total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
   const archived = Boolean(assignment?.course?.archivedAt);
@@ -114,7 +115,7 @@ export function TaAssignmentView({
 
         <StepsSectionHeader />
 
-        <div className={`${styles.stepsList} ${revealClass(isFirstLoad)}`}>
+        <div className={`${styles.stepsList} ${reveal}`}>
           {isFirstLoad ? (
             <StepsLoadingState />
           ) : loadError ? (
