@@ -3,6 +3,7 @@ import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { appShellPart } from './app-shell.api';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 export type FeedbackType = components['schemas']['FeedbackType'];
 export type CreateUserFeedbackDto = components['schemas']['CreateUserFeedbackDto'];
@@ -25,13 +26,13 @@ export async function sendUserFeedback(body: CreateUserFeedbackDto): Promise<Api
 }
 
 /** One page of the feedback users sent, newest first (platform admins only). */
-export async function listUserFeedback(
+export const listUserFeedback = prefetchable(async (
   query: UserFeedbackQuery
-): Promise<ApiResponse<UserFeedbackListResponseDto>> {
+): Promise<ApiResponse<UserFeedbackListResponseDto>> => {
   const { data, error } = await client.GET('/api/admin/user-feedback', { params: { query } });
   if (error || !data) return apiFailure(error, 'Could not load feedback');
   return { success: true, data, error: null };
-}
+});
 
 /** Deletes one piece of feedback for good (platform admins only). */
 export async function deleteUserFeedback(id: number): Promise<ApiResponse<true>> {

@@ -47,4 +47,15 @@ describe('AppLink', () => {
     fireEvent.pointerDown(el, { pointerType: 'mouse', button: 0 });
     expect(onIntent).toHaveBeenCalledTimes(1);
   });
+
+  it('does not start again after a click has opened the page', () => {
+    const el = link();
+    fireEvent.pointerDown(el, { pointerType: 'mouse', button: 0 });
+    fireEvent.focus(el);
+    // Stops jsdom from trying to navigate
+    el.addEventListener('click', (e) => e.preventDefault());
+    fireEvent.click(el);
+    vi.advanceTimersByTime(500);
+    expect(onIntent).toHaveBeenCalledTimes(1);
+  });
 });

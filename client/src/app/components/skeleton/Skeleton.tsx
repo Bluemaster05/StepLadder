@@ -77,6 +77,12 @@ export function skeletonLineWidth(index: number): string {
   return LINE_WIDTHS[index % LINE_WIDTHS.length];
 }
 
+/**
+ * Keeps a placeholder with an outline or background hidden until its bars show. `SkeletonRegion`
+ * and `SkeletonTableRows` do this themselves; add it to one used outside them.
+ */
+export const skeletonHeldClass = styles.held;
+
 /** Row numbers to map over. */
 export function skeletonRows(count: number): number[] {
   return Array.from({ length: count }, (_, index) => index);

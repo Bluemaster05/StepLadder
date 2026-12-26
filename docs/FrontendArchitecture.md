@@ -268,5 +268,7 @@ A view that is loading shows its own layout with skeletons in it (`components/sk
 - Keep what doesn't depend on the data (titles, labels, filters, links) on screen while loading.
 - Only the first load shows skeletons. Loading again with data already on screen keeps the data: `const isFirstLoad = loading && rows.length === 0`.
 - Give lists the class from `useRevealClass(loading)`, called in the component that stays mounted while `loading` changes. The content fades in only if its skeleton was on screen, so data that was fetched ahead appears without an animation. `LoadingText` does this itself. Give rows `style={skeletonOrder(index)}` so the animation steps down the list.
+- Placeholders, card outlines included, stay invisible for the first 80ms. Put them in a `SkeletonRegion` (or `SkeletonTableRows`) to get this, or add `skeletonHeldClass` to one outside them.
 - When a section appears only for some data, leave its skeleton out unless most people will see it.
+- Add a new page's requests to `client/src/lib/prefetchPageData.ts` and to its test, and link to it with `AppLink`. Then resting the pointer on the link loads its data, and `SettleBeforePaint` shows it in the page's first frame. Leave out pages that show work as it happens.
 - To check a page, hold its requests back (network throttling) and compare it before and after they answer.

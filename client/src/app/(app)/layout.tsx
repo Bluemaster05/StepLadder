@@ -6,6 +6,7 @@ import { useAppShellData } from "@/lib/hooks/useAppShellData";
 import { AppShell, VerifyEmailBanner } from "@/app/components/app-shell";
 import { LinkIntentProvider } from "@/app/components/app-link";
 import { EditProfileModalContainer } from "./EditProfileModalContainer";
+import { SettleBeforePaint } from "./SettleBeforePaint";
 import { useApiFileLinks } from "@/lib/hooks/useApiFileLinks";
 import { prefetchPageData } from "@/lib/prefetchPageData";
 
@@ -43,6 +44,7 @@ export default function AppLayout({
 
   return (
     <LinkIntentProvider value={onLinkIntent}>
+      <SettleBeforePaint pathname={pathname} />
       <AppShell
         pathname={pathname}
         user={user}

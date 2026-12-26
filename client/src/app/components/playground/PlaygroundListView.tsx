@@ -2,7 +2,7 @@
 
 import { ConfigCardSkeletons } from '@/app/components/grader-configs/ConfigSkeletons';
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { GraderConfigFacts } from '@/app/components/grader-configs/GraderConfigFacts';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
@@ -85,9 +85,9 @@ export function PlaygroundListView({
           Isolated sandbox for testing graders against sample submissions.
         </p>
         <div className={configStyles.titleActions}>
-          <Link href={agentsHref} className={configStyles.button}>
+          <AppLink href={agentsHref} className={configStyles.button}>
             Connect a coding agent
-          </Link>
+          </AppLink>
         </div>
       </div>
 
@@ -178,9 +178,9 @@ export function PlaygroundListView({
               {pageItems.map((lab) => (
                 <li key={lab.id} className={configStyles.configCard}>
                   <div className={configStyles.configText}>
-                    <Link href={labHref(lab.id)} className={configStyles.configName}>
+                    <AppLink href={labHref(lab.id)} className={configStyles.configName}>
                       {lab.name}
-                    </Link>
+                    </AppLink>
                     <span className={configStyles.configMeta}>
                       {lab.image} · {lab.sampleCount} {lab.sampleCount === 1 ? 'sample' : 'samples'}
                       {!lab.hasGrader && ' · no grader yet'}

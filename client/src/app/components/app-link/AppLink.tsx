@@ -24,6 +24,7 @@ export function AppLink({
   onPointerEnter,
   onPointerLeave,
   onPointerDown,
+  onClick,
   onFocus,
   onBlur,
   ...props
@@ -58,6 +59,11 @@ export function AppLink({
         if (e.pointerType !== 'mouse' || e.button !== 0) return;
         cancel();
         onIntent(href);
+      }}
+      onClick={(e) => {
+        onClick?.(e);
+        // Pressing the link focused it. Once the page opens, there's nothing left to fetch ahead
+        cancel();
       }}
       onFocus={(e) => {
         onFocus?.(e);

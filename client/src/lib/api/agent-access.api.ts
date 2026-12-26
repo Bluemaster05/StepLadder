@@ -2,6 +2,7 @@ import { apiUrl, client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type AgentAccessInfoDto = components['schemas']['AgentAccessInfoDto'];
 type ApiTokenDto = components['schemas']['ApiTokenDto'];
@@ -17,11 +18,11 @@ export function isTokenLifetime(days: number): days is TokenLifetimeDays {
 
 export type { AgentAccessInfoDto, ApiTokenDto, CreatedApiTokenDto, TokenLifetimeDays };
 
-export async function getAgentAccess(): Promise<ApiResponse<AgentAccessInfoDto>> {
+export const getAgentAccess = prefetchable(async (): Promise<ApiResponse<AgentAccessInfoDto>> => {
   const { data, error } = await client.GET('/api/agent-access');
   if (error || !data) return apiFailure(error, 'Could not load access tokens');
   return { success: true, data, error: null };
-}
+});
 
 export async function createApiToken(
   name: string,

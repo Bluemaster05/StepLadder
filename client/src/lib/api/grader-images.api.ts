@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type GraderImageBuildSummaryDto = components['schemas']['GraderImageBuildSummaryDto'];
 type GraderImageBuildDto = components['schemas']['GraderImageBuildDto'];
@@ -22,16 +23,16 @@ export type {
 };
 
 /** A config's setup image and one page of the using steps' images. */
-export async function getGraderConfigBuilds(
+export const getGraderConfigBuilds = prefetchable(async (
   id: number,
   query: { page?: number; pageSize?: number } = {}
-): Promise<ApiResponse<GraderConfigBuildsDto>> {
+): Promise<ApiResponse<GraderConfigBuildsDto>> => {
   const { data, error } = await client.GET('/api/grader-configs/{id}/builds', {
     params: { path: { id }, query },
   });
   if (error || !data) return apiFailure(error, 'Could not load grader images');
   return { success: true, data, error: null };
-}
+});
 
 /** Build the config's images again from scratch. */
 export async function rebuildGraderConfig(id: number): Promise<ApiResponse<GraderConfigBuildsDto>> {

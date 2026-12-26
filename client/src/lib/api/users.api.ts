@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type UserResponseDto = components['schemas']['UserResponseDto'];
 type CreateUserDto = components['schemas']['CreateUserDto'];
@@ -55,11 +56,11 @@ export async function deleteUser(id: number): Promise<ApiResponse<void>> {
 }
 
 /** One page of users in email order, with counts per role. Platform admins only. */
-export async function searchUsers(query: UsersQuery): Promise<ApiResponse<UserListResponseDto>> {
+export const searchUsers = prefetchable(async (query: UsersQuery): Promise<ApiResponse<UserListResponseDto>> => {
   const { data, error } = await client.GET('/api/users/search', { params: { query } });
   if (error || !data) return apiFailure(error, 'Could not load users');
   return { success: true, data, error: null };
-}
+});
 
 /** Platform admins only. */
 export async function createUser(body: CreateUserDto): Promise<ApiResponse<UserResponseDto>> {

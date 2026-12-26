@@ -3,7 +3,7 @@
 import { ConfigCardSkeletons, FieldPanelSkeleton } from './ConfigSkeletons';
 import { useRevealClass } from '@/app/components/skeleton';
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import {
   summarizeConfig,
@@ -98,9 +98,9 @@ export function GraderConfigsListView({
               }}
             />
           </label>
-          <Link href={newHref} className={`${styles.button} ${styles.buttonPrimary}`}>
+          <AppLink href={newHref} className={`${styles.button} ${styles.buttonPrimary}`}>
             New config
-          </Link>
+          </AppLink>
         </div>
         <p className={styles.subtitle}>
           Container environments, commands, and resource limits for autograded steps.
@@ -139,9 +139,9 @@ export function GraderConfigsListView({
                     <div key={config.id} className={styles.configCard}>
                       <div className={styles.configText}>
                         <span>
-                          <Link href={configHref(config.id)} className={styles.configName}>
+                          <AppLink href={configHref(config.id)} className={styles.configName}>
                             {config.name}
-                          </Link>
+                          </AppLink>
                           {config.isSystemDefault && <span className={styles.tag}>App default</span>}
                           {config.networkAccess === 'FULL' && (
                             <span className={`${styles.tag} ${styles.tagWarning}`}>Internet access</span>
@@ -155,13 +155,13 @@ export function GraderConfigsListView({
                         </span>
                       </div>
                       <div className={styles.configActions}>
-                        <Link href={configHref(config.id)} className={styles.button}>
+                        <AppLink href={configHref(config.id)} className={styles.button}>
                           View
-                        </Link>
+                        </AppLink>
                         {config.canEdit && (
-                          <Link href={`${configHref(config.id)}/edit`} className={styles.button}>
+                          <AppLink href={`${configHref(config.id)}/edit`} className={styles.button}>
                             Edit
-                          </Link>
+                          </AppLink>
                         )}
                         <button
                           type="button"

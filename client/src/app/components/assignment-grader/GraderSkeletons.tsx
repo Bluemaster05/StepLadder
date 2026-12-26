@@ -1,5 +1,6 @@
 import {
   Skeleton,
+  skeletonHeldClass,
   SkeletonRegion,
   skeletonLineWidth,
   skeletonOrder,
@@ -76,7 +77,7 @@ export function AttemptSkeleton() {
 export function SubmissionSkeleton() {
   return (
     <div className={styles.detail}>
-      <div className={styles.studentHead} aria-hidden="true">
+      <div className={`${styles.studentHead} ${skeletonHeldClass}`} aria-hidden="true">
         <Skeleton variant="circle" width="34px" />
         <div className={styles.studentText}>
           <p className={styles.studentName}>

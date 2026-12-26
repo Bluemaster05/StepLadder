@@ -1,4 +1,4 @@
-import { Skeleton, skeletonLineWidth, skeletonOrder, skeletonRows } from './Skeleton';
+import { Skeleton, skeletonHeldClass, skeletonLineWidth, skeletonOrder, skeletonRows } from './Skeleton';
 
 export interface SkeletonCell {
   /** The column's name, which phones show above the cell */
@@ -21,7 +21,7 @@ export interface SkeletonTableRowsProps {
 /** Placeholder rows for a table's `<tbody>`, under its real headings. */
 export function SkeletonTableRows({ cells, rows = 6, subClassName }: SkeletonTableRowsProps) {
   return skeletonRows(rows).map((row) => (
-    <tr key={row} style={skeletonOrder(row)} aria-hidden="true">
+    <tr key={row} className={skeletonHeldClass} style={skeletonOrder(row)} aria-hidden="true">
       {cells.map(({ label, width, kind = 'text', hasSub, className }) => (
         <td key={label} data-label={label} className={className}>
           {kind === 'text' ? (

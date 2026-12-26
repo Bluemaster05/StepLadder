@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure as failure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type PlatformJobDto = components['schemas']['PlatformJobDto'];
 type JobRunDto = components['schemas']['JobRunDto'];
@@ -22,11 +23,11 @@ export type {
   JobRunsQuery,
 };
 
-export async function listJobs(): Promise<ApiResponse<PlatformJobDto[]>> {
+export const listJobs = prefetchable(async (): Promise<ApiResponse<PlatformJobDto[]>> => {
   const { data, error } = await client.GET('/api/admin/jobs');
   if (error || !data) return failure(error, 'Could not load jobs');
   return { success: true, data, error: null };
-}
+});
 
 export async function getJob(key: string): Promise<ApiResponse<PlatformJobDto>> {
   const { data, error } = await client.GET('/api/admin/jobs/{key}', {
