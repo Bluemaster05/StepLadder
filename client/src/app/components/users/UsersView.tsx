@@ -1,9 +1,9 @@
 "use client";
 
 import { UserRowSkeletons } from "./UserSkeletons";
-import { Skeleton, revealClass } from "@/app/components/skeleton";
+import { Skeleton, useRevealClass } from "@/app/components/skeleton";
 import { useRef, type ReactNode } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import type { UserCounts, UserItem, UserRoleFilter } from "./types";
 import { Pager, scrollToStart } from "@/app/components/pager";
 import { RoleList, initialsFor } from "./RoleList";
@@ -64,6 +64,7 @@ export function UsersView({
   userHref,
   createUserModal,
 }: UsersViewProps) {
+  const reveal = useRevealClass(loading);
   const topRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -117,9 +118,9 @@ export function UsersView({
           {searchQuery ? "No users match your search" : "No users with this role"}
         </div>
       ) : (
-        <div className={`${styles.list} ${revealClass()}`}>
+        <div className={`${styles.list} ${reveal}`}>
           {users.map((user) => (
-            <Link key={user.id} href={userHref(user.id)} className={styles.userRow}>
+            <AppLink key={user.id} href={userHref(user.id)} className={styles.userRow} isRow>
               <span className={styles.avatar} aria-hidden="true">
                 {initialsFor(user.name)}
               </span>
@@ -131,7 +132,7 @@ export function UsersView({
                 <span className={styles.userEmail}>{user.email}</span>
               </span>
               <RoleList roles={user.roles} />
-            </Link>
+            </AppLink>
           ))}
         </div>
       )}

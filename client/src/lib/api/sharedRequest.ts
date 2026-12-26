@@ -57,10 +57,39 @@ export function sharedRequest<Args extends unknown[], T>(
 /** How long an answer fetched ahead waits for its page to open. */
 const PREFETCH_FRESH_MS = 10_000;
 
+const MINUTE_MS = 60_000;
+
+const fetchedAhead = new WeakSet<object>();
+
+/**
+ * Whether an answer was already waiting when its page asked, so it can be a few seconds old.
+ * Pages that show work as it happens show it, then ask again right away.
+ */
+export function isFetchedAhead(res: ApiResponse<unknown>): boolean {
+  return fetchedAhead.has(res);
+}
+
+/**
+ * The same for the same question. `from` and `to` count back from now, so "the last 24 hours"
+ * asked a moment later still matches.
+ */
+function requestKey(args: unknown[]): string {
+  return JSON.stringify(args, (name, value: unknown) => {
+    if ((name === 'from' || name === 'to') && typeof value === 'string') {
+      return Math.floor((Date.now() - Date.parse(value)) / MINUTE_MS);
+    }
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
+  });
+}
+
 export interface PrefetchableRequest<Args extends unknown[], T> {
   (...args: Args): Promise<ApiResponse<T>>;
-  /** Starts the request now. The next call with the same arguments gets its answer. */
-  prefetch: (...args: Args) => void;
+  /**
+   * Starts the request now. The next call with the same arguments gets its answer. Resolves to
+   * what was found, or null, for what depends on it.
+   */
+  prefetch: (...args: Args) => Promise<T | null>;
 }
 
 /**
@@ -76,23 +105,31 @@ export function prefetchable<Args extends unknown[], T>(
   const take = (key: string) => {
     const entry = started.get(key);
     started.delete(key);
-    return entry && entry.expiresAt > Date.now() ? entry.promise : null;
+    if (!entry || entry.expiresAt <= Date.now()) return null;
+    // One that's still on its way is as new as asking now
+    if (entry.expiresAt !== Number.POSITIVE_INFINITY) void entry.promise.then((res) => fetchedAhead.add(res));
+    return entry.promise;
   };
-  const get = (...args: Args) => take(JSON.stringify(args)) ?? load(...args);
+  const get = (...args: Args) => take(requestKey(args)) ?? load(...args);
 
-  const prefetch = (...args: Args) => {
-    const key = JSON.stringify(args);
-    if ((started.get(key)?.expiresAt ?? 0) > Date.now()) return;
-    const entry = { promise: load(...args), expiresAt: Number.POSITIVE_INFINITY };
-    started.set(key, entry);
+  const prefetch = (...args: Args): Promise<T | null> => {
+    const key = requestKey(args);
+    const known = started.get(key);
+    const entry =
+      known && known.expiresAt > Date.now() ? known : { promise: load(...args), expiresAt: Number.POSITIVE_INFINITY };
     // The page asks again itself after a failure
     const forget = () => {
       if (started.get(key) === entry) started.delete(key);
+      return null;
     };
-    entry.promise.then((res) => {
-      if (res.success) entry.expiresAt = Date.now() + PREFETCH_FRESH_MS;
-      else forget();
-    }, forget);
+    if (entry !== known) {
+      started.set(key, entry);
+      entry.promise.then((res) => {
+        if (res.success) entry.expiresAt = Date.now() + PREFETCH_FRESH_MS;
+        else forget();
+      }, forget);
+    }
+    return entry.promise.then((res) => (res.success ? res.data : null), () => null);
   };
   return Object.assign(get, { prefetch });
 }

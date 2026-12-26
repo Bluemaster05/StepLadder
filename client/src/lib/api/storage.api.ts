@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure as failure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type StorageOverviewDto = components['schemas']['StorageOverviewDto'];
 type StorageUserDto = components['schemas']['StorageUserDto'];
@@ -39,25 +40,25 @@ export type {
   StorageImageKind,
 };
 
-export async function getStorageOverview(): Promise<ApiResponse<StorageOverviewDto>> {
+export const getStorageOverview = prefetchable(async (): Promise<ApiResponse<StorageOverviewDto>> => {
   const { data, error } = await client.GET('/api/admin/storage');
   if (error || !data) return failure(error, 'Could not load storage usage');
   return { success: true, data, error: null };
-}
+});
 
-export async function getUserStorage(userId: number): Promise<ApiResponse<StorageUserDto>> {
+export const getUserStorage = prefetchable(async (userId: number): Promise<ApiResponse<StorageUserDto>> => {
   const { data, error } = await client.GET('/api/admin/storage/users/{userId}', {
     params: { path: { userId } },
   });
   if (error || !data) return failure(error, 'Could not load user storage');
   return { success: true, data, error: null };
-}
+});
 
-export async function getMyStorage(): Promise<ApiResponse<StorageUserDto>> {
+export const getMyStorage = prefetchable(async (): Promise<ApiResponse<StorageUserDto>> => {
   const { data, error } = await client.GET('/api/storage/me');
   if (error || !data) return failure(error, 'Could not load your storage');
   return { success: true, data, error: null };
-}
+});
 
 export async function refreshStorage(): Promise<ApiResponse<null>> {
   const { error, response } = await client.POST('/api/admin/storage/refresh');

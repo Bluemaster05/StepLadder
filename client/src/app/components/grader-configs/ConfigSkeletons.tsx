@@ -1,5 +1,6 @@
 import {
   Skeleton,
+  skeletonHeldClass,
   SkeletonRegion,
   skeletonLineWidth,
   skeletonOrder,
@@ -64,7 +65,7 @@ export interface FieldPanelSkeletonProps {
 /** A panel of labeled inputs. */
 export function FieldPanelSkeleton({ fields = 4, columns }: FieldPanelSkeletonProps) {
   return (
-    <div className={`${styles.panel} ${styles.section}`}>
+    <div className={`${styles.panel} ${styles.section} ${skeletonHeldClass}`}>
       <p className={styles.sectionTitle}>
         <Skeleton width="14ch" />
       </p>

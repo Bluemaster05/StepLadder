@@ -7,6 +7,7 @@ import {
   type GraderQueueDetailDto,
   type GraderQueueItemDto,
   type GraderQueueQuery,
+  type GraderQueueResponseDto,
   type GraderQueueStudentStepDto,
   type GraderQueueTotalsDto,
 } from '@/lib/api/grader-queue.api';
@@ -24,6 +25,7 @@ import { stepLabel } from '@/app/components/assignment-grader/graderDisplay';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { useSubmissionGrading } from './useSubmissionGrading';
 import { actionErrors } from '@/lib/notifications';
+import { isFetchedAhead } from '@/lib/api/sharedRequest';
 
 const actionError = actionErrors('grader-queue-more');
 
@@ -106,6 +108,8 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
 
   /** The row the list came with already open, so opening it doesn't ask again */
   const openedWithList = useRef<number | null>(null);
+  /** Whether anything was graded since the list loaded, which a refresh may not know about yet */
+  const hasGraded = useRef(false);
   const applyDetail = useCallback(
     ({ item, step, attempts, studentSteps, canOverrideGrade }: GraderQueueDetailDto) => {
       applyUpdates(attempts);
@@ -140,32 +144,55 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
 
   useEffect(() => {
     let cancelled = false;
-    listGraderQueue({ ...query, openFirst: true })
-      .catch(() => null)
-      .then((res) => {
-        if (cancelled) return;
-        // The new list already has every change made since the last one
-        clearLatestUpdates();
-        setOverrides({});
-        setAttemptOverrides({});
-        setSelection(FIRST_ROW);
-        const first = res?.success ? res.data.first : null;
-        openedWithList.current = first?.item.solutionId ?? null;
-        if (first) applyDetail(first);
-        setList(
-          res?.success
-            ? { key, items: res.data.items, nextCursor: res.data.nextCursor, totals: res.data.totals, error: null }
-            : {
-                key,
-                items: [],
-                nextCursor: null,
-                totals: NO_TOTALS,
-                error: res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE,
-              }
-        );
-      });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    hasGraded.current = false;
+    const load = () => listGraderQueue({ ...query, openFirst: true }).catch(() => null);
+
+    // For a list that was fetched ahead: adds what came in since, and keeps the open row open
+    const refresh = async (shown: GraderQueueResponseDto) => {
+      const res = await load();
+      if (cancelled || hasGraded.current || !res?.success) return;
+      const { items, nextCursor, totals, first } = res.data;
+      const openId = shown.first?.item.solutionId ?? null;
+      if (first && (openId === null || openId === first.item.solutionId)) {
+        if (openId === null) openedWithList.current = first.item.solutionId;
+        applyDetail(first);
+      }
+      if (openId !== null) {
+        setSelection((prev) => (prev === FIRST_ROW ? { ...FIRST_ROW, solutionId: openId } : prev));
+      }
+      // Unless more rows were loaded meanwhile
+      setList((prev) =>
+        prev?.key === key && prev.items.length === shown.items.length ? { ...prev, items, nextCursor, totals } : prev
+      );
+    };
+
+    void load().then((res) => {
+      if (cancelled) return;
+      if (res?.success && isFetchedAhead(res)) timer = setTimeout(() => void refresh(res.data), 0);
+      // The new list already has every change made since the last one
+      clearLatestUpdates();
+      setOverrides({});
+      setAttemptOverrides({});
+      setSelection(FIRST_ROW);
+      const first = res?.success ? res.data.first : null;
+      openedWithList.current = first?.item.solutionId ?? null;
+      if (first) applyDetail(first);
+      setList(
+        res?.success
+          ? { key, items: res.data.items, nextCursor: res.data.nextCursor, totals: res.data.totals, error: null }
+          : {
+              key,
+              items: [],
+              nextCursor: null,
+              totals: NO_TOTALS,
+              error: res?.error?.message ?? SERVER_UNREACHABLE_MESSAGE,
+            }
+      );
+    });
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [query, key, clearLatestUpdates, applyDetail]);
 
@@ -272,6 +299,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   };
 
   const onSaveGrade = (subId: number) => {
+    hasGraded.current = true;
     void grading.handleSaveGrade(subId);
     prefetchAfter(selectedIndex, rows.length - 1);
   };
@@ -279,6 +307,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   const onOverrideGrade = async (grade: number | null) => {
     if (!selected) return null;
     const { solutionId, stepId: openStepId, studentId } = selected;
+    hasGraded.current = true;
     const res = await overrideStepGrade(openStepId, studentId, grade).catch(() => null);
     if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
     setOverrides((prev) => ({ ...prev, [solutionId]: grade }));
@@ -288,6 +317,7 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   const onOverrideAttempts = async (extraAttempts: number | null) => {
     if (!selected) return null;
     const { solutionId, stepId: openStepId, studentId } = selected;
+    hasGraded.current = true;
     const res = await overrideStepAttempts(openStepId, studentId, extraAttempts).catch(() => null);
     if (!res?.success) return res?.error.message ?? SERVER_UNREACHABLE_MESSAGE;
     setAttemptOverrides((prev) => ({ ...prev, [solutionId]: extraAttempts }));

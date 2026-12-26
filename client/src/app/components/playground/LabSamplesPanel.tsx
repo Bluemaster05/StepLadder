@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { RunStatusPill } from '@/app/components/grading-runs/RunStatusPill';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { DisabledReason, TIPS } from '@/app/components/tooltip';
@@ -178,12 +178,12 @@ export function LabSamplesPanel({
                 {run && (
                   <div className={styles.sampleMeta}>
                     <RunStatusPill status={run.status} />
-                    <Link
+                    <AppLink
                       href={runHref(run.id)}
                       className={run.status === 'ERROR' ? `${styles.resultLink} ${styles.resultError}` : styles.resultLink}
                     >
                       {labRunResultLabel(run, totalPoints)}
-                    </Link>
+                    </AppLink>
                   </div>
                 )}
               </li>

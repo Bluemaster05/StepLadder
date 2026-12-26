@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type GraderConfigResponseDto = components['schemas']['GraderConfigResponseDto'];
 type CreateGraderConfigDto = components['schemas']['CreateGraderConfigDto'];
@@ -29,29 +30,29 @@ export type {
   NetworkAccess,
 };
 
-export async function listGraderConfigs(): Promise<ApiResponse<GraderConfigResponseDto[]>> {
+export const listGraderConfigs = prefetchable(async (): Promise<ApiResponse<GraderConfigResponseDto[]>> => {
   const { data, error } = await client.GET('/api/grader-configs');
   if (error || !data) return apiFailure(error, 'Could not load grader configs');
   return { success: true, data, error: null };
-}
+});
 
-export async function getGraderConfig(id: number): Promise<ApiResponse<GraderConfigResponseDto>> {
+export const getGraderConfig = prefetchable(async (id: number): Promise<ApiResponse<GraderConfigResponseDto>> => {
   const { data, error } = await client.GET('/api/grader-configs/{id}', { params: { path: { id } } });
   if (error || !data) return apiFailure(error, 'Could not load grader config');
   return { success: true, data, error: null };
-}
+});
 
 /** One page of the steps that grade with a config. */
-export async function getGraderConfigUsage(
+export const getGraderConfigUsage = prefetchable(async (
   id: number,
   query: { page?: number; pageSize?: number } = {}
-): Promise<ApiResponse<GraderConfigUsageDto>> {
+): Promise<ApiResponse<GraderConfigUsageDto>> => {
   const { data, error } = await client.GET('/api/grader-configs/{id}/usage', {
     params: { path: { id }, query },
   });
   if (error || !data) return apiFailure(error, 'Could not load grader config usage');
   return { success: true, data, error: null };
-}
+});
 
 export async function createGraderConfig(
   body: CreateGraderConfigDto
@@ -87,11 +88,11 @@ export async function deleteGraderConfig(id: number): Promise<ApiResponse<void>>
   return { success: true, data: undefined, error: null };
 }
 
-export async function getGraderLimits(): Promise<ApiResponse<GraderLimitsDto>> {
+export const getGraderLimits = prefetchable(async (): Promise<ApiResponse<GraderLimitsDto>> => {
   const { data, error } = await client.GET('/api/grader-configs/limits');
   if (error || !data) return apiFailure(error, 'Could not load grading limits');
   return { success: true, data, error: null };
-}
+});
 
 export async function updateGraderLimits(
   body: UpdateGraderLimitsDto

@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { DashboardTableSkeleton, PipelineSkeleton, RailRowSkeletons } from "./DashboardSkeletons";
-import { LoadingText, revealClass } from "@/app/components/skeleton";
-import Link from "next/link";
+import { LoadingText, useRevealClass } from "@/app/components/skeleton";
+import { AppLink } from "@/app/components/app-link";
 import { useNow } from "@/app/components/grading-status";
 import type { GradingHealthDto, GradingRunsSummaryDto } from "@/lib/api/grading-runs.api";
 import type { AppLogListItemDto, LoggingSettingsDto } from "@/lib/api/admin-logs.api";
@@ -129,6 +129,7 @@ export function AdminDashboardView({
   settings,
   configCount,
 }: AdminDashboardViewProps) {
+  const reveal = useRevealClass(loading);
   void _userName;
   // Zero until it runs in the browser. `today` is midnight, so it can't stand in for now
   const nowMs = useNow(today !== null);
@@ -206,12 +207,12 @@ export function AdminDashboardView({
             )}
           </div>
           <div className={styles.headerActions}>
-            <Link href={USERS_HREF} className={styles.secondaryButton}>
+            <AppLink href={USERS_HREF} className={styles.secondaryButton}>
               Manage users
-            </Link>
-            <Link href={LOGS_HREF} className={styles.secondaryButton}>
+            </AppLink>
+            <AppLink href={LOGS_HREF} className={styles.secondaryButton}>
               View logs
-            </Link>
+            </AppLink>
           </div>
         </header>
 
@@ -309,16 +310,16 @@ export function AdminDashboardView({
         <section aria-label="Grading pipeline">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>Grading pipeline</h2>
-            <Link href={`${RUNS_HREF}?range=7d`} className={styles.textLink}>
+            <AppLink href={`${RUNS_HREF}?range=7d`} className={styles.textLink}>
               View grading runs →
-            </Link>
+            </AppLink>
           </div>
           {loading ? (
             <PipelineSkeleton />
           ) : !counts ? (
             <p className={styles.emptyCard}>Grading runs could not be loaded</p>
           ) : (
-            <div className={`${adminStyles.card} ${revealClass()}`}>
+            <div className={`${adminStyles.card} ${reveal}`}>
               {counts.total === 0 ? (
                 <p className={adminStyles.muted}>No grading runs in the last 7 days</p>
               ) : (
@@ -379,14 +380,14 @@ export function AdminDashboardView({
               {summary ? "No steps had failed runs this week" : "Failing steps could not be loaded"}
             </p>
           ) : (
-            <div className={`${styles.table} ${revealClass()}`}>
+            <div className={`${styles.table} ${reveal}`}>
               <div className={`${styles.row} ${adminStyles.failRow} ${styles.rowHead}`}>
                 <span>Step</span>
                 <span>Failed</span>
                 <span>Most common error</span>
               </div>
               {summary.failingSteps.map((step) => (
-                <Link
+                <AppLink
                   key={step.stepId}
                   href={`${RUNS_HREF}?range=7d&status=ERROR&stepId=${step.stepId}`}
                   className={`${styles.row} ${adminStyles.failRow}`}
@@ -404,7 +405,7 @@ export function AdminDashboardView({
                   <TruncatedText className={adminStyles.clip} focusable={false}>
                     {step.topError ?? "—"}
                   </TruncatedText>
-                </Link>
+                </AppLink>
               ))}
             </div>
           )}
@@ -413,16 +414,16 @@ export function AdminDashboardView({
         <section aria-label="Recent errors and warnings">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>Recent errors and warnings</h2>
-            <Link href={`${LOGS_HREF}?tab=logs`} className={styles.textLink}>
+            <AppLink href={`${LOGS_HREF}?tab=logs`} className={styles.textLink}>
               View logs →
-            </Link>
+            </AppLink>
           </div>
           {loading ? (
             <DashboardTableSkeleton label="Loading logs…" rowClassName={adminStyles.logRow} leadingPill />
           ) : !recentLogs || recentLogs.length === 0 ? (
             <p className={styles.emptyCard}>{recentLogs ? "Nothing logged recently" : "Logs could not be loaded"}</p>
           ) : (
-            <div className={`${styles.table} ${revealClass()}`}>
+            <div className={`${styles.table} ${reveal}`}>
               {recentLogs.map((log) => (
                 <div key={log.id} className={`${styles.row} ${adminStyles.logRow}`}>
                   <span>
@@ -455,7 +456,7 @@ export function AdminDashboardView({
             <p className={styles.railMeta}>{jobs ? "No jobs" : "Jobs could not be loaded"}</p>
           )}
           {jobs?.map((job) => (
-            <Link key={job.key} href={`${JOBS_HREF}/${job.key}`} className={styles.configRow}>
+            <AppLink key={job.key} href={`${JOBS_HREF}/${job.key}`} className={styles.configRow}>
               <span className={styles.rowMain}>
                 <span className={adminStyles.railRowTitle}>{job.name}</span>
                 <span className={styles.rowSub}>
@@ -467,11 +468,11 @@ export function AdminDashboardView({
                 </span>
               </span>
               {job.lastRun && <JobStatusPill status={job.lastRun.status} />}
-            </Link>
+            </AppLink>
           ))}
-          <Link href={JOBS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
+          <AppLink href={JOBS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
             Manage jobs →
-          </Link>
+          </AppLink>
         </section>
 
         <section className={styles.railCard} aria-label="Platform settings">
@@ -506,12 +507,12 @@ export function AdminDashboardView({
             <dt>Log retention</dt>
             <dd>{settingValue(settings && plural(settings.logRetentionDays, "day"))}</dd>
           </dl>
-          <Link href={CONFIGS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
+          <AppLink href={CONFIGS_HREF} className={`${styles.textLink} ${styles.manageLink}`}>
             Change limits →
-          </Link>
-          <Link href={LOGS_HREF} className={`${styles.textLink} ${adminStyles.secondLink}`}>
+          </AppLink>
+          <AppLink href={LOGS_HREF} className={`${styles.textLink} ${adminStyles.secondLink}`}>
             Change log settings →
-          </Link>
+          </AppLink>
         </section>
 
         <section className={styles.railCard} aria-label="Shortcuts">
@@ -530,7 +531,7 @@ export function AdminDashboardView({
             { href: PERFORMANCE_HREF, title: "Performance", detail: "Response times and server load", isCount: false },
             { href: RUNS_HREF, title: "Grading runs", detail: "Autograding across all courses", isCount: false },
           ].map((link) => (
-            <Link key={link.href} href={link.href} className={styles.configRow}>
+            <AppLink key={link.href} href={link.href} className={styles.configRow}>
               <span className={styles.rowMain}>
                 <span className={adminStyles.railRowTitle}>{link.title}</span>
                 <span className={styles.rowSub}>
@@ -554,7 +555,7 @@ export function AdminDashboardView({
                   <polyline points="9 18 15 12 9 6" />
                 </svg>
               </span>
-            </Link>
+            </AppLink>
           ))}
         </section>
       </div>

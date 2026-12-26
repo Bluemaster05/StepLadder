@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure as failure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type PlatformJobDto = components['schemas']['PlatformJobDto'];
 type JobRunDto = components['schemas']['JobRunDto'];
@@ -22,30 +23,27 @@ export type {
   JobRunsQuery,
 };
 
-export async function listJobs(): Promise<ApiResponse<PlatformJobDto[]>> {
+export const listJobs = prefetchable(async (): Promise<ApiResponse<PlatformJobDto[]>> => {
   const { data, error } = await client.GET('/api/admin/jobs');
   if (error || !data) return failure(error, 'Could not load jobs');
   return { success: true, data, error: null };
-}
+});
 
-export async function getJob(key: string): Promise<ApiResponse<PlatformJobDto>> {
+export const getJob = prefetchable(async (key: string): Promise<ApiResponse<PlatformJobDto>> => {
   const { data, error } = await client.GET('/api/admin/jobs/{key}', {
     params: { path: { key } },
   });
   if (error || !data) return failure(error, 'Could not load job');
   return { success: true, data, error: null };
-}
+});
 
-export async function listJobRuns(
-  key: string,
-  query: JobRunsQuery
-): Promise<ApiResponse<JobRunListResponseDto>> {
+export const listJobRuns = prefetchable(async (key: string, query: JobRunsQuery): Promise<ApiResponse<JobRunListResponseDto>> => {
   const { data, error } = await client.GET('/api/admin/jobs/{key}/runs', {
     params: { path: { key }, query },
   });
   if (error || !data) return failure(error, 'Could not load job runs');
   return { success: true, data, error: null };
-}
+});
 
 export async function runJobNow(key: string): Promise<ApiResponse<JobRunDto>> {
   const { data, error } = await client.POST('/api/admin/jobs/{key}/run', {

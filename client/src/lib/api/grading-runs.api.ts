@@ -54,21 +54,17 @@ export type {
   GradingRunsScopeQuery,
 };
 
-export async function listGradingRuns(
-  query: GradingRunsListQuery
-): Promise<ApiResponse<GradingRunListResponseDto>> {
+export const listGradingRuns = prefetchable(async (query: GradingRunsListQuery): Promise<ApiResponse<GradingRunListResponseDto>> => {
   const { data, error } = await client.GET('/api/grading-runs', { params: { query } });
   if (error || !data) return failure(error, 'Could not load grading runs');
   return { success: true, data, error: null };
-}
+});
 
-export async function getGradingRunsSummary(
-  query: GradingRunsFilterQuery
-): Promise<ApiResponse<GradingRunsSummaryDto>> {
+export const getGradingRunsSummary = prefetchable(async (query: GradingRunsFilterQuery): Promise<ApiResponse<GradingRunsSummaryDto>> => {
   const { data, error } = await client.GET('/api/grading-runs/summary', { params: { query } });
   if (error || !data) return failure(error, 'Could not load grading summary');
   return { success: true, data, error: null };
-}
+});
 
 /** How grading stands per assignment or step, most recently graded first. */
 export const listGradingRunGroups = prefetchable(async (query: GradingRunGroupsQuery): Promise<ApiResponse<GradingRunGroupDto[]>> => {
@@ -77,32 +73,28 @@ export const listGradingRunGroups = prefetchable(async (query: GradingRunGroupsQ
   return { success: true, data, error: null };
 });
 
-export async function getGradingHealth(
-  query: GradingRunsScopeQuery
-): Promise<ApiResponse<GradingHealthDto>> {
+export const getGradingHealth = prefetchable(async (query: GradingRunsScopeQuery): Promise<ApiResponse<GradingHealthDto>> => {
   const { data, error } = await client.GET('/api/grading-runs/health', { params: { query } });
   if (error || !data) return failure(error, 'Could not load grading health');
   return { success: true, data, error: null };
-}
+});
 
-export async function getGradingRun(id: number): Promise<ApiResponse<GradingRunDetailDto>> {
+export const getGradingRun = prefetchable(async (id: number): Promise<ApiResponse<GradingRunDetailDto>> => {
   const { data, error } = await client.GET('/api/grading-runs/{id}', {
     params: { path: { id } },
   });
   if (error || !data) return failure(error, 'Could not load grading run');
   return { success: true, data, error: null };
-}
+});
 
 /** One submission with all of its grading runs and the student's other attempts on the step. */
-export async function getSubmissionDetail(
-  submissionId: number
-): Promise<ApiResponse<SubmissionDetailDto>> {
+export const getSubmissionDetail = prefetchable(async (submissionId: number): Promise<ApiResponse<SubmissionDetailDto>> => {
   const { data, error } = await client.GET('/api/grading-runs/submissions/{submissionId}', {
     params: { path: { submissionId } },
   });
   if (error || !data) return failure(error, 'Could not load submission');
   return { success: true, data, error: null };
-}
+});
 
 /** Grade each student's latest submission on a step again with its current grader. */
 export async function rerunLatest(stepId: number): Promise<ApiResponse<RerunLatestResponseDto>> {

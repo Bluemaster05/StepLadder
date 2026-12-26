@@ -2,7 +2,7 @@
 
 import { DetailPageSkeleton } from './DetailSkeletons';
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import type { GradingRunDetailDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
@@ -70,9 +70,9 @@ export function GradingRunDetailView({
       {backLinks.length > 0 && (
         <div className={styles.downloadButtons}>
           {backLinks.map((link) => (
-            <Link key={link.href} href={link.href} className={styles.backLink}>
+            <AppLink key={link.href} href={link.href} className={styles.backLink}>
               <span aria-hidden="true">←</span> {link.label}
-            </Link>
+            </AppLink>
           ))}
         </div>
       )}
@@ -138,9 +138,9 @@ export function GradingRunDetailView({
             ? ` by ${run.requestedByName || run.requestedByEmail}`
             : ''} · run {run.runNumber} of{' '}
           {submissionHref ? (
-            <Link href={submissionHref} className={`${styles.backLink} ${styles.noMargin}`}>
+            <AppLink href={submissionHref} className={`${styles.backLink} ${styles.noMargin}`}>
               submission #{run.submissionId}
-            </Link>
+            </AppLink>
           ) : (
             'this submission'
           )}
@@ -175,9 +175,9 @@ export function GradingRunDetailView({
               </button>
             ))}
           {gradingPageHref && (
-            <Link href={gradingPageHref} className={styles.button}>
+            <AppLink href={gradingPageHref} className={styles.button}>
               Open grading page
-            </Link>
+            </AppLink>
           )}
         </div>
       </div>
@@ -350,12 +350,12 @@ export function GradingRunDetailView({
                       <dt>Built image</dt>
                       <dd className={styles.mono}>
                         {canOpenConfig && run.configSnapshot?.configId != null ? (
-                          <Link
+                          <AppLink
                             href={`/teacher/grader-configs/${run.configSnapshot.configId}/builds/${run.imageBuildId}`}
                             className={styles.backLink}
                           >
                             {run.imageTag}
-                          </Link>
+                          </AppLink>
                         ) : (
                           run.imageTag
                         )}
@@ -397,9 +397,9 @@ export function GradingRunDetailView({
                 <dt>Config</dt>
                 <dd>
                   {run.configSnapshot.configId !== null && canOpenConfig ? (
-                    <Link href={`/teacher/grader-configs/${run.configSnapshot.configId}`} className={styles.backLink} >
+                    <AppLink href={`/teacher/grader-configs/${run.configSnapshot.configId}`} className={styles.backLink} >
                       {run.configSnapshot.name}
-                    </Link>
+                    </AppLink>
                   ) : (
                     run.configSnapshot.name
                   )}
@@ -468,9 +468,9 @@ export function GradingRunDetailView({
                   {sibling.id === run.id ? (
                     <span>Run {sibling.runNumber} (current)</span>
                   ) : (
-                    <Link href={runHref(sibling.id)} className={`${styles.backLink} ${styles.noMargin}`}>
+                    <AppLink href={runHref(sibling.id)} className={`${styles.backLink} ${styles.noMargin}`}>
                       Run {sibling.runNumber}
-                    </Link>
+                    </AppLink>
                   )}
                   <span className={`${styles.cellSub} ${styles.noMargin}`}>
                     {RUN_TRIGGER_LABELS[sibling.trigger]} · {formatDateTime(sibling.queuedAt)}

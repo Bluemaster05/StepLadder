@@ -1,7 +1,7 @@
 'use client';
 
 import { DetailPageSkeleton } from '@/app/components/grading-runs/DetailSkeletons';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import { RunLogViewer } from '@/app/components/grading-runs/RunLogViewer';
@@ -40,9 +40,9 @@ export function RequestLogDetailView({
 }: RequestLogDetailViewProps) {
   return (
     <div className={runStyles.container}>
-      <Link href={backHref} className={runStyles.backLink}>
+      <AppLink href={backHref} className={runStyles.backLink}>
         <span aria-hidden="true">←</span> Logs
-      </Link>
+      </AppLink>
 
       {error && (
         <LoadError message={error} onRetry={onRetry} />
@@ -163,7 +163,7 @@ export function RequestLogDetailView({
                     {request.totalLogs > request.logs.length && (
                       <p className={runStyles.notice}>
                         Showing the first {request.logs.length} of {request.totalLogs}.{' '}
-                        <Link href={allLogsHref(request.requestId)}>See them all in the logs</Link>
+                        <AppLink href={allLogsHref(request.requestId)}>See them all in the logs</AppLink>
                       </p>
                     )}
                     <div className={styles.timeline}>
@@ -175,9 +175,9 @@ export function RequestLogDetailView({
                             {log.context && <span className={runStyles.mono}>{log.context}</span>}
                             <span className={runStyles.cellSub}>{formatDateTime(log.createdAt)}</span>
                             {log.gradingRunId !== null && (
-                              <Link href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
+                              <AppLink href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
                                 Grading run #{log.gradingRunId}
-                              </Link>
+                              </AppLink>
                             )}
                           </div>
                           <div className={styles.logMessage}>{log.message}</div>

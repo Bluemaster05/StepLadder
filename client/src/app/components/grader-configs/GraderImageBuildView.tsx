@@ -1,7 +1,7 @@
 'use client';
 
 import { ConfigPageSkeleton } from './ConfigSkeletons';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import { ImageBuildStatusPill } from '@/app/components/grading-runs/ImageBuildStatusPill';
 import { RunLogViewer } from '@/app/components/grading-runs/RunLogViewer';
@@ -39,9 +39,9 @@ function formatSize(bytes: number | null): string {
 /** One setup or grader image build: its status, Docker's output and the Dockerfile. */
 export function GraderImageBuildView({ backHref, loading, loadError, onRetry, build }: GraderImageBuildViewProps) {
   const back = (
-    <Link href={backHref} className={styles.backLink}>
+    <AppLink href={backHref} className={styles.backLink}>
       <span aria-hidden="true">←</span> Back to the grader config
-    </Link>
+    </AppLink>
   );
 
   if (!build) {

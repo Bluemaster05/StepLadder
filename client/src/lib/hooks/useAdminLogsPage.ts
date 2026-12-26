@@ -23,6 +23,8 @@ import {
 } from '@/app/components/admin-logs/types';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { actionErrors } from '@/lib/notifications';
+import { isFetchedAhead } from '@/lib/api/sharedRequest';
+import type { ApiResponse } from '@/lib/api/types/ApiResponse.type';
 
 const actionError = actionErrors('logs');
 
@@ -101,11 +103,16 @@ export function useAdminLogsPage() {
     const current: AdminLogsFilters = JSON.parse(filtersKey);
     let cancelled = false;
     const now = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refreshIfOld = (res: ApiResponse<unknown>) => {
+      if (isFetchedAhead(res)) timer = setTimeout(() => setRefreshToken((t) => t + 1), 0);
+    };
     const load = async () => {
       try {
         if (current.tab === 'requests') {
           const res = await listRequestLogs({ ...toRequestLogsQuery(current, now), limit: PAGE_SIZE });
           if (cancelled) return;
+          refreshIfOld(res);
           setData({
             key: filtersKey,
             requests: res.success ? res.data.items : [],
@@ -117,6 +124,7 @@ export function useAdminLogsPage() {
         } else {
           const res = await listAppLogs({ ...toAppLogsQuery(current, now), limit: PAGE_SIZE });
           if (cancelled) return;
+          refreshIfOld(res);
           setData({
             key: filtersKey,
             requests: [],
@@ -142,6 +150,7 @@ export function useAdminLogsPage() {
     void load();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [filtersKey, refreshToken]);
 

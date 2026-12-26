@@ -2,7 +2,7 @@
 
 import { ConfigPageSkeleton } from './ConfigSkeletons';
 import { Skeleton } from '@/app/components/skeleton';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { ReactNode } from 'react';
 import { LoadError } from '@/app/components/load-error';
 import {
@@ -90,9 +90,9 @@ export function GraderConfigDetailView({
   rebuilding,
 }: GraderConfigDetailViewProps) {
   const back = (
-    <Link href={backHref} className={styles.backLink}>
+    <AppLink href={backHref} className={styles.backLink}>
       <span aria-hidden="true">←</span> All grader configs
-    </Link>
+    </AppLink>
   );
 
   if (!config) {
@@ -130,9 +130,9 @@ export function GraderConfigDetailView({
         )}
         <div className={styles.titleActions}>
           {config.canEdit && (
-            <Link href={editHref} className={`${styles.button} ${styles.buttonPrimary}`}>
+            <AppLink href={editHref} className={`${styles.button} ${styles.buttonPrimary}`}>
               Edit
-            </Link>
+            </AppLink>
           )}
           <button type="button" className={styles.button} onClick={onDuplicate} disabled={isDuplicating}>
             {isDuplicating ? 'Copying...' : 'Duplicate'}
@@ -321,9 +321,9 @@ export function GraderConfigDetailView({
                 <ul className={styles.usageList}>
                   {usage.items.map((step) => (
                     <li key={step.stepId}>
-                      <Link href={usageHref(step)} className={styles.usageLink}>
+                      <AppLink href={usageHref(step)} className={styles.usageLink}>
                         {step.courseTitle} › {step.assignmentTitle} › Step {step.stepOrder}
-                      </Link>
+                      </AppLink>
                     </li>
                   ))}
                 </ul>

@@ -2,7 +2,7 @@
 
 import { RosterRowSkeletons } from "./RosterRowSkeletons";
 import { RailListSkeleton } from "@/app/components/assignment/AssignmentSkeletons";
-import { LoadingText, Skeleton, revealClass } from "@/app/components/skeleton";
+import { LoadingText, Skeleton, useRevealClass } from "@/app/components/skeleton";
 import { useState, type ReactNode } from "react";
 import { AppLink } from "@/app/components/app-link";
 import { AssignmentHeader } from "@/app/components/assignment/AssignmentHeader";
@@ -74,6 +74,7 @@ export function AllStudentsView({
   removeError,
   busyMembershipId,
 }: AllStudentsViewProps) {
+  const reveal = useRevealClass(loading);
   const [search, setSearch] = useState("");
   // Rows expanded to show details; read from the latest list, so they show role changes as they happen
   const [expandedUserIds, setExpandedUserIds] = useState<Set<number>>(() => new Set());
@@ -230,7 +231,7 @@ export function AllStudentsView({
           </div>
         </div>
 
-        <div className={`${assignmentStyles.stepsList} ${revealClass(loading)}`} ref={listRef}>
+        <div className={`${assignmentStyles.stepsList} ${reveal}`} ref={listRef}>
           {loading ? (
             <RosterRowSkeletons label="Loading students…" isExpandable />
           ) : loadError ? (

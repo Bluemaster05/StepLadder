@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarSkeleton, CourseCardSkeletons, NextStepSkeleton, UpcomingRowSkeletons } from "./DashboardSkeletons";
-import { LoadingText, Skeleton, revealClass } from "@/app/components/skeleton";
+import { LoadingText, Skeleton, useRevealClass } from "@/app/components/skeleton";
 import { useState } from "react";
 import { AppLink } from "@/app/components/app-link";
 import { ArrowUpRightIcon } from "../header/icons";
@@ -59,6 +59,7 @@ export function StudentDashboardView({
   assignments,
   feedback,
 }: StudentDashboardViewProps) {
+  const reveal = useRevealClass(loading);
   const { shownCourses, toggle } = useShownCourses(courses);
   const [showAllUpcoming, setShowAllUpcoming] = useState(false);
   const takesCourses = courses.some((course) => course.role === "student");
@@ -143,7 +144,7 @@ export function StudentDashboardView({
 
         {loading && <NextStepSkeleton />}
         {nextAssignment && (
-          <section className={`${styles.nextStepCard} ${revealClass()}`} aria-label="Up next">
+          <section className={`${styles.nextStepCard} ${reveal}`} aria-label="Up next">
             <div className={styles.nextStepCopy}>
               <div className={styles.nextStepMeta}>
                 <span>Up next</span>
@@ -189,7 +190,7 @@ export function StudentDashboardView({
             <p className={styles.emptyCard}>No courses yet</p>
           ) : (
             <>
-              <div className={`${styles.courses} ${revealClass()}`}>
+              <div className={`${styles.courses} ${reveal}`}>
                 {shownCourses.map((course) => (
                   <AppLink
                     key={course.id}

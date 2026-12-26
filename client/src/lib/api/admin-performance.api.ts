@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure as failure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type LatencyDto = components['schemas']['LatencyDto'];
 type LatencyBucketDto = components['schemas']['LatencyBucketDto'];
@@ -32,21 +33,17 @@ export type {
   PerformanceRangeQuery,
 };
 
-export async function getRequestPerformance(
-  query: RequestPerformanceQuery
-): Promise<ApiResponse<RequestPerformanceDto>> {
+export const getRequestPerformance = prefetchable(async (query: RequestPerformanceQuery): Promise<ApiResponse<RequestPerformanceDto>> => {
   const { data, error } = await client.GET('/api/admin/performance/requests', { params: { query } });
   if (error || !data) return failure(error, 'Could not load response times');
   return { success: true, data, error: null };
-}
+});
 
-export async function getEndpointPerformance(
-  query: PerformanceRangeQuery
-): Promise<ApiResponse<EndpointPerformanceDto[]>> {
+export const getEndpointPerformance = prefetchable(async (query: PerformanceRangeQuery): Promise<ApiResponse<EndpointPerformanceDto[]>> => {
   const { data, error } = await client.GET('/api/admin/performance/endpoints', { params: { query } });
   if (error || !data) return failure(error, 'Could not load endpoints');
   return { success: true, data, error: null };
-}
+});
 
 export async function updateEndpointLimits(
   body: UpdateEndpointLimitsDto
@@ -56,10 +53,8 @@ export async function updateEndpointLimits(
   return { success: true, data, error: null };
 }
 
-export async function getServerPerformance(
-  query: PerformanceRangeQuery
-): Promise<ApiResponse<ServerPerformanceDto>> {
+export const getServerPerformance = prefetchable(async (query: PerformanceRangeQuery): Promise<ApiResponse<ServerPerformanceDto>> => {
   const { data, error } = await client.GET('/api/admin/performance/server', { params: { query } });
   if (error || !data) return failure(error, 'Could not load server load');
   return { success: true, data, error: null };
-}
+});

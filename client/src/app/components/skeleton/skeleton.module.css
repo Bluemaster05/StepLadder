@@ -42,7 +42,7 @@
   max-width: 100%;
   overflow: hidden;
   background: color-mix(in srgb, var(--text) 10%, transparent);
-  /* Fast answers arrive before it shows, so it doesn't flash */
+  /* Fast answers arrive before it shows, so it doesn't flash. Matches SKELETON_DELAY_MS */
   animation: appear 220ms ease-out 80ms backwards;
 }
 
@@ -67,6 +67,13 @@
   border-radius: 50%;
 }
 
+/* Hides whole placeholders, e.g. the outline of a card, for as long as their bars. Their count
+   rarely matches the data, so showing them for a moment makes the page jump */
+.region[aria-hidden],
+.held {
+  animation: hold 80ms step-end;
+}
+
 /* A soft light in the user's accent color. Each row starts a step after the one above it */
 .bar::after {
   content: "";
@@ -83,7 +90,7 @@
   animation-delay: calc(var(--skeleton-order, 0) * 110ms);
 }
 
-/* On content that takes a skeleton's place */
+/* On content that takes the place of a skeleton that was visible (see useRevealClass) */
 .reveal {
   animation: appear 260ms ease-out;
 }
@@ -91,6 +98,12 @@
 @keyframes appear {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes hold {
+  from {
+    visibility: hidden;
   }
 }
 

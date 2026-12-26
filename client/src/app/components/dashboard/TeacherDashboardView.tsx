@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarSkeleton, CourseCardSkeletons, GradingRunsTableSkeleton, RailRowSkeletons, UpcomingRowSkeletons } from "./DashboardSkeletons";
-import { LoadingText, Skeleton, revealClass } from "@/app/components/skeleton";
+import { LoadingText, Skeleton, useRevealClass } from "@/app/components/skeleton";
 import type { ReactNode } from "react";
 import { AppLink } from "@/app/components/app-link";
 import { ArrowUpRightIcon } from "../header/icons";
@@ -118,6 +118,7 @@ export function TeacherDashboardView({
   onAddCourse,
   createCourseModal,
 }: TeacherDashboardViewProps) {
+  const reveal = useRevealClass(loading);
   const { shownCourses, toggle } = useShownCourses(courses);
   void _userName;
   const todayStart = today ? startOfDay(today) : null;
@@ -285,7 +286,7 @@ export function TeacherDashboardView({
             <p className={styles.emptyCard}>No courses yet</p>
           ) : (
             <>
-              <div className={`${styles.courses} ${revealClass()}`}>
+              <div className={`${styles.courses} ${reveal}`}>
                 {shownCourses.map((course) => (
                   <AppLink key={course.id} href={`/teacher/courses/${course.id}`} className={styles.courseCard}>
                     <span className={styles.courseTop}>
@@ -401,7 +402,7 @@ export function TeacherDashboardView({
               {stats.runs === null ? "Grading runs could not be loaded" : "No grading runs yet"}
             </p>
           ) : (
-            <div className={`${styles.table} ${revealClass()}`}>
+            <div className={`${styles.table} ${reveal}`}>
               {totalRuns > 0 && (
                 <div className={styles.runsSummary}>
                   <div

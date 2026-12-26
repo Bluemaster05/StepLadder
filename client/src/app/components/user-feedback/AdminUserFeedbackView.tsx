@@ -1,6 +1,6 @@
 "use client";
 
-import { Skeleton, SkeletonRegion, revealClass, skeletonLineWidth, skeletonOrder, skeletonRows } from "@/app/components/skeleton";
+import { Skeleton, SkeletonRegion, useRevealClass, skeletonLineWidth, skeletonOrder, skeletonRows } from "@/app/components/skeleton";
 import { useRef, useState } from "react";
 import { LoadError } from "@/app/components/load-error";
 import { Pager, scrollToStart } from "@/app/components/pager";
@@ -60,6 +60,7 @@ export function AdminUserFeedbackView({
   deletingId,
   onDelete,
 }: AdminUserFeedbackViewProps) {
+  const reveal = useRevealClass(loading);
   const topRef = useRef<HTMLDivElement>(null);
   // UI-only: which feedback is waiting for delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -118,7 +119,7 @@ export function AdminUserFeedbackView({
           {typeFilter === "all" ? "No feedback yet" : "No feedback of this type"}
         </div>
       ) : (
-        <ul className={`${styles.list} ${revealClass()}`}>
+        <ul className={`${styles.list} ${reveal}`}>
           {items.map((item) => (
             <li key={item.id} className={styles.item}>
               <div className={styles.itemHeader}>

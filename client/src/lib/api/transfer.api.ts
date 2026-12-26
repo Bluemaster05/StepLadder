@@ -2,6 +2,7 @@ import { apiUrl, client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type TransferOptionsDto = components['schemas']['TransferOptionsDto'];
 type TransferExportSummaryDto = components['schemas']['TransferExportSummaryDto'];
@@ -27,11 +28,11 @@ function toQuery(selection: TransferSelection): Record<keyof TransferSelection, 
 }
 
 /** The teacher's courses, labs and grader configs they can export. */
-export async function getTransferOptions(): Promise<ApiResponse<TransferOptionsDto>> {
+export const getTransferOptions = prefetchable(async (): Promise<ApiResponse<TransferOptionsDto>> => {
   const { data, error } = await client.GET('/api/transfer/options');
   if (error || !data) return apiFailure(error, 'Could not load exportable items');
   return { success: true, data, error: null };
-}
+});
 
 /** An export's size and anything it would leave out, checked before downloading it. */
 export async function getExportSummary(

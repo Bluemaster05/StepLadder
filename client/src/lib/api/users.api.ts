@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type UserResponseDto = components['schemas']['UserResponseDto'];
 type CreateUserDto = components['schemas']['CreateUserDto'];
@@ -22,25 +23,25 @@ export type {
   RoleOptionDto,
 };
 
-export async function getUserById(id: number): Promise<ApiResponse<UserResponseDto>> {
+export const getUserById = prefetchable(async (id: number): Promise<ApiResponse<UserResponseDto>> => {
   const { data, error } = await client.GET('/api/users/{id}', {
     params: { path: { id } },
   });
   if (error || !data) return apiFailure(error, 'Could not load user');
   return { success: true, data, error: null };
-}
+});
 
 /**
  * Platform admins only. Every role set the user could have, with the reason the server would
  * refuse each change right now (null when it wouldn't).
  */
-export async function getUserRoleOptions(id: number): Promise<ApiResponse<RoleOptionDto[]>> {
+export const getUserRoleOptions = prefetchable(async (id: number): Promise<ApiResponse<RoleOptionDto[]>> => {
   const { data, error } = await client.GET('/api/users/{id}/role-options', {
     params: { path: { id } },
   });
   if (error || !data) return apiFailure(error, 'Could not load role options');
   return { success: true, data, error: null };
-}
+});
 
 export async function deleteUser(id: number): Promise<ApiResponse<void>> {
   const { error } = await client.DELETE('/api/users/{id}', {
@@ -55,11 +56,11 @@ export async function deleteUser(id: number): Promise<ApiResponse<void>> {
 }
 
 /** One page of users in email order, with counts per role. Platform admins only. */
-export async function searchUsers(query: UsersQuery): Promise<ApiResponse<UserListResponseDto>> {
+export const searchUsers = prefetchable(async (query: UsersQuery): Promise<ApiResponse<UserListResponseDto>> => {
   const { data, error } = await client.GET('/api/users/search', { params: { query } });
   if (error || !data) return apiFailure(error, 'Could not load users');
   return { success: true, data, error: null };
-}
+});
 
 /** Platform admins only. */
 export async function createUser(body: CreateUserDto): Promise<ApiResponse<UserResponseDto>> {

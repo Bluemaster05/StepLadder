@@ -1,5 +1,6 @@
 import {
   Skeleton,
+  skeletonHeldClass,
   SkeletonRegion,
   skeletonLineWidth,
   skeletonOrder,
@@ -36,7 +37,7 @@ export function CourseCardSkeletons() {
 /** The student dashboard's "Up next" card. */
 export function NextStepSkeleton() {
   return (
-    <div className={styles.nextStepCard} aria-hidden="true">
+    <div className={`${styles.nextStepCard} ${skeletonHeldClass}`} aria-hidden="true">
       <div className={styles.nextStepCopy}>
         <div className={styles.nextStepMeta}>
           <Skeleton width="22ch" />

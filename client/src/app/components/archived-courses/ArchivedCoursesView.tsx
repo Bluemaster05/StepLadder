@@ -1,6 +1,6 @@
 'use client';
 
-import { Skeleton, SkeletonRegion, revealClass, skeletonOrder, skeletonRows } from '@/app/components/skeleton';
+import { Skeleton, SkeletonRegion, useRevealClass, skeletonOrder, skeletonRows } from '@/app/components/skeleton';
 import { useState } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
@@ -28,6 +28,7 @@ export interface ArchivedCoursesViewProps {
 }
 
 export function ArchivedCoursesView({ courses, loading, error, onRetry, busyCourseId, onUnarchive }: ArchivedCoursesViewProps) {
+  const reveal = useRevealClass(loading);
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
   const matching = courses.filter(
@@ -56,7 +57,7 @@ export function ArchivedCoursesView({ courses, loading, error, onRetry, busyCour
           />
         )}
 
-        <div className={`${styles.list} ${revealClass(loading)}`} ref={listRef}>
+        <div className={`${styles.list} ${reveal}`} ref={listRef}>
           {error ? (
             <LoadError message={error} onRetry={onRetry} />
           ) : loading ? (

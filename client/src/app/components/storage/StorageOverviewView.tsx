@@ -3,7 +3,7 @@
 import { StorageOverviewSkeleton } from './StorageSkeletons';
 import { LoadingText } from '@/app/components/skeleton';
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
@@ -360,9 +360,9 @@ export function StorageOverviewView({
                       {peopleRows.map((owner) => (
                         <tr key={owner.user.id}>
                           <td data-label="Person">
-                            <Link href={userHref(owner.user.id)} className={styles.rowLink}>
+                            <AppLink href={userHref(owner.user.id)} className={styles.rowLink} isRow>
                               <span className={styles.cellMain}>{owner.user.name}</span>
-                            </Link>
+                            </AppLink>
                             <span className={styles.cellSub}>{owner.user.email}</span>
                           </td>
                           <td data-label="Owned files" className={storageStyles.numeric}>

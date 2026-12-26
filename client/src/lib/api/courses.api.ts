@@ -53,11 +53,11 @@ export function getArchivedCourseCount(): Promise<ApiResponse<number>> {
 }
 
 /** Course, assignment and enrollment counts across the platform. Platform admins only. */
-export async function getPlatformCourseTotals(): Promise<ApiResponse<PlatformCourseTotalsDto>> {
+export const getPlatformCourseTotals = prefetchable(async (): Promise<ApiResponse<PlatformCourseTotalsDto>> => {
   const { data, error } = await client.GET('/api/courses/platform-totals');
   if (error || !data) return apiFailure(error, 'Could not load course totals');
   return { success: true, data, error: null };
-}
+});
 
 /** The first students matching `search` (2+ characters) who aren't in the course yet. */
 export async function searchStudentCandidates(
@@ -71,12 +71,8 @@ export async function searchStudentCandidates(
   return { success: true, data, error: null };
 }
 
-/**
- * The user's courses, most recently opened first. Archived courses are left out unless
- * `archived` is true, which lists only those. The current ones come with the app shell's data.
- */
-export async function getCourses(options: { archived?: boolean } = {}): Promise<ApiResponse<CourseListResponse>> {
-  if (!options.archived) return appShellPart((shell) => shell.courses);
+/** Only the archived courses. */
+export const getArchivedCourses = prefetchable(async (): Promise<ApiResponse<CourseListResponse>> => {
   const { data, error } = await client.GET('/api/courses', { params: { query: { archived: true } } });
   if (error || !data) return apiFailure(error, 'Could not load courses');
   return {
@@ -84,6 +80,14 @@ export async function getCourses(options: { archived?: boolean } = {}): Promise<
     data,
     error: null,
   };
+});
+
+/**
+ * The user's courses, most recently opened first. Archived courses are left out unless
+ * `archived` is true, which lists only those. The current ones come with the app shell's data.
+ */
+export async function getCourses(options: { archived?: boolean } = {}): Promise<ApiResponse<CourseListResponse>> {
+  return options.archived ? getArchivedCourses() : appShellPart((shell) => shell.courses);
 }
 
 export const getCourseMembers = prefetchable(async (courseId: number): Promise<ApiResponse<MembershipListResponse>> => {

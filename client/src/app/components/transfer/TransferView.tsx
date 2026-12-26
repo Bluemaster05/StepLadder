@@ -1,7 +1,7 @@
 'use client';
 
 import { Skeleton, SkeletonRegion, skeletonOrder, skeletonRows } from '@/app/components/skeleton';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { Pager, usePagedList } from '@/app/components/pager';
@@ -179,9 +179,9 @@ export function TransferView({
                 <ul className={styles.results}>
                   {importOutcome.items.map((item) => (
                     <li key={item.key}>
-                      <Link href={item.href} className={styles.resultLink}>
+                      <AppLink href={item.href} className={styles.resultLink}>
                         {item.label}
-                      </Link>{' '}
+                      </AppLink>{' '}
                       <span className={styles.details}>{item.details}</span>
                     </li>
                   ))}

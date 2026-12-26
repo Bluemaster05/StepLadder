@@ -1,12 +1,12 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { JSONContent } from '@tiptap/react';
-import { loadRichTextContent } from './loaders';
+import { loadedRichTextContent, loadRichTextContent } from './loaders';
 import styles from './rich-text.module.css';
 
-const RichTextContent = dynamic(loadRichTextContent, { ssr: false });
+const LazyRichTextContent = dynamic(loadRichTextContent, { ssr: false });
 
 export interface RichTextViewerProps {
   content?: JSONContent | string | null;
@@ -45,6 +45,8 @@ export function RichTextViewer({
   fallbackText = 'No content yet.',
   maxHeight,
 }: RichTextViewerProps) {
+  // Decided once, so text on screen isn't replaced when the code arrives
+  const [RichTextContent] = useState(() => loadedRichTextContent() ?? LazyRichTextContent);
   const parsedContent = useMemo(
     () => parseViewerContent(content),
     [content]

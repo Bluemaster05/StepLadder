@@ -3,7 +3,7 @@
 import { CounterSkeletons, PanelSkeleton } from '@/app/components/grading-runs/DetailSkeletons';
 import { SkeletonRegion } from '@/app/components/skeleton';
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import { RUN_RANGE_LABELS, formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import { FlaggedPill, StatusCodePill, formatRequestDuration } from '@/app/components/admin-logs';
@@ -321,11 +321,11 @@ function SlowestTable({
           {requests.map((req) => (
             <tr key={req.id}>
               <td data-label="Request">
-                <Link href={requestHref(req.id)} className={runStyles.rowLink}>
+                <AppLink href={requestHref(req.id)} className={runStyles.rowLink} isRow>
                   <span className={`${runStyles.mono} ${styles.route}`}>
                     {req.method} {req.path}
                   </span>
-                </Link>
+                </AppLink>
               </td>
               <td data-label="Duration">
                 <span className={runStyles.cellMain}>{duration(req.durationMs)}</span>
@@ -579,15 +579,15 @@ export function AdminPerformanceView({
               {!endpoint && (
                 <>
                   {' '}
-                  <Link href={logSettingsHref} className={runStyles.rowLink}>
+                  <AppLink href={logSettingsHref} className={runStyles.rowLink} isRow>
                     Log settings
-                  </Link>
+                  </AppLink>
                   {performance.summary.flaggedCount > 0 && (
                     <>
                       {' · '}
-                      <Link href={flaggedHref} className={runStyles.rowLink}>
+                      <AppLink href={flaggedHref} className={runStyles.rowLink} isRow>
                         View flagged requests
-                      </Link>
+                      </AppLink>
                     </>
                   )}
                 </>

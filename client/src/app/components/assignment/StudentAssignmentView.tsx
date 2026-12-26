@@ -1,6 +1,6 @@
 'use client';
 
-import { Skeleton, revealClass } from '@/app/components/skeleton';
+import { Skeleton, useRevealClass } from '@/app/components/skeleton';
 import type { GradeOverride } from '@/app/components/grade-override';
 import type { DueDateOverride } from '@/app/components/student-override';
 import { AssignmentHeader } from './AssignmentHeader';
@@ -63,6 +63,7 @@ export function StudentAssignmentView({
 }: StudentAssignmentViewProps) {
   // The files above the steps load by themselves; waiting for both means the steps don't move
   const isFirstLoad = (loading && steps.length === 0) || attachments.loading;
+  const reveal = useRevealClass(isFirstLoad);
   const isClosed = isAssignmentClosed(assignment);
   const openDate = opensAt(assignment);
   const { earned, total } = calculateTotalPoints(steps);
@@ -111,7 +112,7 @@ export function StudentAssignmentView({
         />
 
 
-        <div className={`${styles.stepsList} ${revealClass(isFirstLoad)}`}>
+        <div className={`${styles.stepsList} ${reveal}`}>
           {isFirstLoad ? (
             <StepsLoadingState />
           ) : loadError ? (

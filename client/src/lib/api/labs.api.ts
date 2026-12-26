@@ -2,6 +2,7 @@ import { apiUrl, client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type LabSummaryDto = components['schemas']['LabSummaryDto'];
 type LabDto = components['schemas']['LabDto'];
@@ -67,17 +68,17 @@ export type {
 };
 
 /** The teacher's labs, most recently opened first. */
-export async function listLabs(): Promise<ApiResponse<LabSummaryDto[]>> {
+export const listLabs = prefetchable(async (): Promise<ApiResponse<LabSummaryDto[]>> => {
   const { data, error } = await client.GET('/api/labs');
   if (error || !data) return apiFailure(error, 'Could not load labs');
   return { success: true, data, error: null };
-}
+});
 
-export async function getLab(id: number): Promise<ApiResponse<LabDto>> {
+export const getLab = prefetchable(async (id: number): Promise<ApiResponse<LabDto>> => {
   const { data, error } = await client.GET('/api/labs/{id}', { params: { path: { id } } });
   if (error || !data) return apiFailure(error, 'Could not load lab');
   return { success: true, data, error: null };
-}
+});
 
 /** Notes that the teacher opened the lab, which puts it first in their lab list. */
 export async function recordLabVisit(id: number): Promise<ApiResponse<void>> {

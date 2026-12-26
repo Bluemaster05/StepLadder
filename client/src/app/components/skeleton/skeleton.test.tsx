@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TeacherDashboardView, type TeacherDashboardStats } from '@/app/components/dashboard';
-import { LoadingText, SkeletonRegion, SkeletonTableRows } from '.';
+import { LoadingText, SkeletonRegion, SkeletonTableRows, useRevealClass } from '.';
 
 afterEach(cleanup);
 
@@ -14,6 +14,52 @@ describe('LoadingText', () => {
     rerender(<LoadingText loading={false}>12</LoadingText>);
     expect(container.textContent).toBe('12');
     expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
+  });
+});
+
+describe('useRevealClass', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const renderReveal = (loading: boolean) =>
+    renderHook((props: { loading: boolean }) => useRevealClass(props.loading), { initialProps: { loading } });
+
+  it('fades content in after its skeleton was on screen', () => {
+    const { result, rerender } = renderReveal(true);
+    wait(500);
+    expect(result.current).toBe('');
+
+    rerender({ loading: false });
+    expect(result.current).not.toBe('');
+  });
+
+  it('does not animate data that came before the skeleton showed', () => {
+    const { result, rerender } = renderReveal(true);
+    wait(40);
+    rerender({ loading: false });
+    wait(500);
+    expect(result.current).toBe('');
+  });
+
+  it('does not animate content that never had to load', () => {
+    const { result } = renderReveal(false);
+    wait(500);
+    expect(result.current).toBe('');
+  });
+
+  it('decides again each time it loads', () => {
+    const { result, rerender } = renderReveal(true);
+    wait(500);
+    rerender({ loading: false });
+    rerender({ loading: true });
+    wait(40);
+    rerender({ loading: false });
+    expect(result.current).toBe('');
   });
 });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { SimilarityGroupSkeletons } from './SimilaritySkeletons';
-import { LoadingText, revealClass } from '@/app/components/skeleton';
+import { LoadingText, useRevealClass } from '@/app/components/skeleton';
 import type { ReactNode } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import { AssignmentHeader } from '@/app/components/assignment/AssignmentHeader';
@@ -84,6 +84,7 @@ export function AssignmentSimilarityView({
   onCheckNow,
   compareModal,
 }: AssignmentSimilarityViewProps) {
+  const reveal = useRevealClass(loading);
   const { label, title } = assignmentCourseLabels(assignment);
   const isAssignmentLoading = loading && assignment === null;
   const canResolve = summary?.canResolve ?? false;
@@ -160,7 +161,7 @@ export function AssignmentSimilarityView({
           </p>
         ) : (
           <>
-            <ul className={`${styles.groups} ${revealClass()}`}>
+            <ul className={`${styles.groups} ${reveal}`}>
               {groups.map((group) => (
                 <SimilarityGroupCard
                   key={groupId(group)}
