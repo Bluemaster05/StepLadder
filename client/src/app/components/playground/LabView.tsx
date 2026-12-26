@@ -2,7 +2,7 @@
 
 import { ConfigPageSkeleton } from '@/app/components/grader-configs/ConfigSkeletons';
 import type { ReactNode } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { LAB_VIEW_TABS, PLAYGROUND_PATH, type LabDto, type LabViewTab } from './types';
@@ -41,9 +41,9 @@ export interface LabViewProps {
 export function LabView(props: LabViewProps) {
   const { lab } = props;
   const back = (
-    <Link href={PLAYGROUND_PATH} className={configStyles.backLink}>
+    <AppLink href={PLAYGROUND_PATH} className={configStyles.backLink}>
       <span aria-hidden="true">←</span> All labs
-    </Link>
+    </AppLink>
   );
 
   if (!lab) {
@@ -74,9 +74,9 @@ export function LabView(props: LabViewProps) {
         <div className={configStyles.titleRow}>
           <h1 className={configStyles.title}>{lab.name}</h1>
           <div className={configStyles.titleLine} aria-hidden="true" />
-          <Link href={props.agentsHref} className={styles.agentLink}>
+          <AppLink href={props.agentsHref} className={styles.agentLink}>
             Work on it with a coding agent
-          </Link>
+          </AppLink>
         </div>
       </div>
 

@@ -2,7 +2,7 @@
 
 import { StorageUserSkeleton } from './StorageSkeletons';
 import { LoadingText } from '@/app/components/skeleton';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
@@ -57,9 +57,9 @@ export function StorageUserView({
   return (
     <div className={styles.container}>
       {backHref && (
-        <Link href={backHref} className={styles.backLink}>
+        <AppLink href={backHref} className={styles.backLink}>
           ← Storage
-        </Link>
+        </AppLink>
       )}
       {(storage || !error) && (
         <div className={styles.titleWrapper}>

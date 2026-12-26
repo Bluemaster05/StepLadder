@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deferred, failed, ok } from '@/test/api';
 import type { ApiResponse } from './types/ApiResponse.type';
-import { clearSharedRequests, prefetchable, sharedRequest } from './sharedRequest';
+import { clearSharedRequests, isFetchedAhead, prefetchable, sharedRequest } from './sharedRequest';
 
 describe('sharedRequest', () => {
   const load = vi.fn<(id: number) => Promise<ApiResponse<string>>>();
@@ -102,5 +102,30 @@ describe('prefetchable', () => {
     get.prefetch(1);
     await vi.advanceTimersByTimeAsync(0);
     expect((await get(1)).success).toBe(true);
+  });
+
+  it('says when an answer was already waiting, which may be old', async () => {
+    load.mockImplementation(() => Promise.resolve(ok('answer')));
+    get.prefetch(7);
+    expect(isFetchedAhead(await get(7))).toBe(false);
+
+    load.mockImplementation(() => Promise.resolve(ok('answer')));
+    get.prefetch(7);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(isFetchedAhead(await get(7))).toBe(true);
+    expect(isFetchedAhead(await get(7))).toBe(false);
+  });
+
+  it('matches a time range that counts back from now, and not another range', async () => {
+    const find = vi.fn((_query: { from: string; to?: string; limit?: number }) => Promise.resolve(ok('answer')));
+    const list = prefetchable(find);
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+
+    list.prefetch({ from: hoursAgo(24), to: hoursAgo(0), limit: 5 });
+    await vi.advanceTimersByTimeAsync(3_000);
+    await list({ from: hoursAgo(1), to: hoursAgo(0), limit: 5 });
+    expect(find).toHaveBeenCalledTimes(2);
+    await list({ limit: 5, to: hoursAgo(0), from: hoursAgo(24) });
+    expect(find).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
 import { Pager, usePagedList } from '@/app/components/pager';
 import storageStyles from './storage.module.css';
@@ -52,9 +52,9 @@ export function LabsTable({ labs, showOwner, pruningLabId, onPruneRuns, labHref 
             {pageItems.map((lab) => (
               <tr key={lab.id}>
                 <td data-label="Lab">
-                  <Link href={labHref(lab.id)} className={styles.rowLink}>
+                  <AppLink href={labHref(lab.id)} className={styles.rowLink} isRow>
                     <span className={styles.cellMain}>{lab.name}</span>
-                  </Link>
+                  </AppLink>
                   {showOwner && lab.ownerName && <span className={styles.cellSub}>{lab.ownerName}</span>}
                 </td>
                 <td data-label="Samples" className={storageStyles.numeric}>

@@ -2,6 +2,7 @@ import { client } from './client-settings/client';
 import type { components, operations } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import { apiFailure as failure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 type RequestLogListItemDto = components['schemas']['RequestLogListItemDto'];
 type RequestLogListResponseDto = components['schemas']['RequestLogListResponseDto'];
@@ -36,27 +37,25 @@ export type {
   AppLogsQuery,
 };
 
-export async function listRequestLogs(
-  query: RequestLogsQuery
-): Promise<ApiResponse<RequestLogListResponseDto>> {
+export const listRequestLogs = prefetchable(async (query: RequestLogsQuery): Promise<ApiResponse<RequestLogListResponseDto>> => {
   const { data, error } = await client.GET('/api/admin/logs/requests', { params: { query } });
   if (error || !data) return failure(error, 'Could not load request logs');
   return { success: true, data, error: null };
-}
+});
 
-export async function getRequestLog(id: number): Promise<ApiResponse<RequestLogDetailDto>> {
+export const getRequestLog = prefetchable(async (id: number): Promise<ApiResponse<RequestLogDetailDto>> => {
   const { data, error } = await client.GET('/api/admin/logs/requests/{id}', {
     params: { path: { id } },
   });
   if (error || !data) return failure(error, 'Could not load request log');
   return { success: true, data, error: null };
-}
+});
 
-export async function listAppLogs(query: AppLogsQuery): Promise<ApiResponse<AppLogListResponseDto>> {
+export const listAppLogs = prefetchable(async (query: AppLogsQuery): Promise<ApiResponse<AppLogListResponseDto>> => {
   const { data, error } = await client.GET('/api/admin/logs/app', { params: { query } });
   if (error || !data) return failure(error, 'Could not load application logs');
   return { success: true, data, error: null };
-}
+});
 
 export async function getAppLog(id: number): Promise<ApiResponse<AppLogDetailDto>> {
   const { data, error } = await client.GET('/api/admin/logs/app/{id}', {
@@ -66,11 +65,11 @@ export async function getAppLog(id: number): Promise<ApiResponse<AppLogDetailDto
   return { success: true, data, error: null };
 }
 
-export async function getLoggingSettings(): Promise<ApiResponse<LoggingSettingsDto>> {
+export const getLoggingSettings = prefetchable(async (): Promise<ApiResponse<LoggingSettingsDto>> => {
   const { data, error } = await client.GET('/api/admin/logs/settings');
   if (error || !data) return failure(error, 'Could not load logging settings');
   return { success: true, data, error: null };
-}
+});
 
 export async function updateLoggingSettings(
   body: UpdateLoggingSettingsDto

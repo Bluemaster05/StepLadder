@@ -2,7 +2,7 @@
 
 import { Skeleton, SkeletonRegion, skeletonLineWidth, skeletonOrder, skeletonRows } from '@/app/components/skeleton';
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { ShowMore } from '@/app/components/pager';
 import type { AgentToolCallDto } from '@/lib/api/agent-access.api';
@@ -93,7 +93,7 @@ export function AgentActivityView({
         <LoadError message={error} />
       ) : calls.length === 0 ? (
         <div className={configStyles.emptyState}>
-          No agent activity yet. <Link href={agentsHref}>Connect a coding agent</Link>
+          No agent activity yet. <AppLink href={agentsHref}>Connect a coding agent</AppLink>
         </div>
       ) : (
         <ol className={styles.activityList}>

@@ -108,16 +108,13 @@ export const getMyProgress = prefetchable(async (courseId?: number): Promise<Api
 });
 
 /** One student's progress on every assignment of a course, without the steps. */
-export async function getStudentCourseProgress(
-  courseId: number,
-  studentId: number,
-): Promise<ApiResponse<StudentCourseProgressDto>> {
+export const getStudentCourseProgress = prefetchable(async (courseId: number, studentId: number): Promise<ApiResponse<StudentCourseProgressDto>> => {
   const { data, error } = await client.GET('/api/assignments/students/{studentId}/progress', {
     params: { path: { studentId }, query: { courseId } },
   });
   if (error || !data) return apiFailure(error, 'Could not load student progress');
   return { success: true, data, error: null };
-}
+});
 
 export const getAssignmentStudentBreakdown = prefetchable(async (id: number): Promise<ApiResponse<AssignmentStudentBreakdownListResponse>> => {
   const { data, error } = await client.GET('/api/assignments/{id}/students', {

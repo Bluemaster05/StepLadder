@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
 import styles from '@/app/components/grading-runs/grading-runs.module.css';
 import { Pager, usePagedList } from '@/app/components/pager';
@@ -202,9 +202,9 @@ function UsedBy({ usages, usageHref }: UsedByProps) {
             <li key={`${usage.type}-${usage.id}`} className={usage.current ? '' : storageStyles.earlier}>
               <span className={storageStyles.usageType}>{USAGE_TYPE_LABELS[usage.type]}</span>{' '}
               {href ? (
-                <Link href={href} className={styles.rowLink}>
+                <AppLink href={href} className={styles.rowLink} isRow>
                   {usage.label}
-                </Link>
+                </AppLink>
               ) : (
                 usage.label
               )}

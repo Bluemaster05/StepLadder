@@ -17,6 +17,7 @@ import {
 import { SERVER_UNREACHABLE_MESSAGE, SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
 import { actionErrors } from '@/lib/notifications';
 import { useErrorSnackbar } from './useErrorSnackbar';
+import { isFetchedAhead } from '@/lib/api/sharedRequest';
 
 const actionError = actionErrors('grading-runs-more');
 
@@ -39,7 +40,7 @@ interface RunsData {
 
 /**
  * Loads the runs table, summary and queue health for `filters`, and keeps them fresh:
- * every 2s while the tab is visible, and right away when it becomes visible again.
+ * right away if they were fetched ahead, then every 2s while the tab is visible, and right away when it becomes visible again.
  * Network errors are retried rather than stopping the poll.
  */
 export function useGradingRuns(filters: GradingRunsFilters) {
@@ -69,6 +70,7 @@ export function useGradingRuns(filters: GradingRunsFilters) {
         return;
       }
       inFlight = true;
+      let nextDelay = POLL_MS;
       const query = toFilterQuery(current, Date.now());
       const limit = isFirstLoad
         ? PAGE_SIZE
@@ -80,6 +82,7 @@ export function useGradingRuns(filters: GradingRunsFilters) {
           listGradingRuns({ ...query, limit }),
         ]);
         if (cancelled) return;
+        if (isFetchedAhead(list)) nextDelay = 0;
 
         // More rows than one request can bring back: refresh the newest and keep the rest
         const keepExtraPages = !isFirstLoad && shownRowsRef.current > MAX_REFRESH_ROWS;
@@ -126,7 +129,7 @@ export function useGradingRuns(filters: GradingRunsFilters) {
         inFlight = false;
         isFirstLoad = false;
       }
-      if (!cancelled) schedule(POLL_MS);
+      if (!cancelled) schedule(nextDelay);
     };
 
     const onVisible = () => {

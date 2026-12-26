@@ -3,7 +3,7 @@
 import { DetailPageSkeleton } from '@/app/components/grading-runs/DetailSkeletons';
 import { SkeletonTableRows, type SkeletonCell } from '@/app/components/skeleton';
 import { Fragment, useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import { formatDuration, useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
@@ -106,9 +106,9 @@ export function JobDetailView({
   const [confirmingRun, setConfirmingRun] = useState(false);
 
   const backLink = (
-    <Link href={backHref} className={styles.backLink}>
+    <AppLink href={backHref} className={styles.backLink}>
       ← All jobs
-    </Link>
+    </AppLink>
   );
 
   if (!job) {
@@ -193,7 +193,7 @@ export function JobDetailView({
 
       {relatedLink && (
         <div className={styles.callout}>
-          <Link href={relatedLink.href}>{relatedLink.label}</Link>
+          <AppLink href={relatedLink.href}>{relatedLink.label}</AppLink>
         </div>
       )}
 

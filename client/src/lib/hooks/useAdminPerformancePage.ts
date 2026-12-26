@@ -24,8 +24,11 @@ import {
 import { ADMIN_LOGS_PATH } from './useAdminLogsPage';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { useErrorSnackbar } from './useErrorSnackbar';
+import { isFetchedAhead } from '@/lib/api/sharedRequest';
+import { pollWhileVisible } from '@/lib/pollWhileVisible';
 
 const SLOWEST_SHOWN = 10;
+const POLL_MS = 30_000;
 
 interface PerformanceData {
   performance: RequestPerformanceDto | null;
@@ -45,7 +48,7 @@ interface LoadResult {
 async function loadPerformance(
   { range, endpoint }: PerformanceFilters,
   now: number
-): Promise<{ data: PerformanceData; error: string | null }> {
+): Promise<{ data: PerformanceData; error: string | null; wasFetchedAhead: boolean }> {
   const bounds = rangeBounds(range, now);
   const [performance, endpoints, server, slowest] = await Promise.all([
     getRequestPerformance({ ...bounds, ...endpoint }),
@@ -65,6 +68,7 @@ async function loadPerformance(
       ),
     },
     error: failed?.error?.message ?? null,
+    wasFetchedAhead: isFetchedAhead(performance),
   };
 }
 
@@ -95,22 +99,33 @@ export function useAdminPerformancePage() {
   useEffect(() => {
     const current: PerformanceFilters = JSON.parse(filtersKey);
     let cancelled = false;
-    const now = Date.now();
-    loadPerformance(current, now)
-      .then(({ data, error }) => {
-        if (!cancelled) setResult({ key: loadKey, data, error, loadedAt: now });
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setResult((prev) => ({
-          key: loadKey,
-          data: prev?.data ?? null,
-          error: SERVER_UNREACHABLE_MESSAGE,
-          loadedAt: prev?.loadedAt ?? now,
-        }));
-      });
+    const load = async () => {
+      const now = Date.now();
+      try {
+        const { data, error, wasFetchedAhead } = await loadPerformance(current, now);
+        // A failed refresh keeps the numbers on screen
+        if (!cancelled) {
+          setResult((prev) =>
+            error && prev?.key === loadKey && prev.data ? { ...prev, error } : { key: loadKey, data, error, loadedAt: now }
+          );
+        }
+        return wasFetchedAhead;
+      } catch {
+        if (!cancelled) {
+          setResult((prev) => ({
+            key: loadKey,
+            data: prev?.data ?? null,
+            error: SERVER_UNREACHABLE_MESSAGE,
+            loadedAt: prev?.loadedAt ?? now,
+          }));
+        }
+        return false;
+      }
+    };
+    const stop = pollWhileVisible(load, POLL_MS);
     return () => {
       cancelled = true;
+      stop();
     };
   }, [filtersKey, loadKey]);
 

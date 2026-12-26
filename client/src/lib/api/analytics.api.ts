@@ -3,6 +3,7 @@ import type { components } from './client-settings/schema';
 import type { ApiResponse } from './types/ApiResponse.type';
 import type { GradesFile } from './courses.api';
 import { apiFailure } from './apiFailure';
+import { prefetchable } from './sharedRequest';
 
 export type AssignmentAnalyticsDto = components['schemas']['AssignmentAnalyticsDto'];
 export type AssignmentStudentDto = components['schemas']['AssignmentStudentDto'];
@@ -24,25 +25,21 @@ export type StudentProgress = components['schemas']['StudentProgressEnum'];
 /** Days and hours in the numbers are the reader's own. */
 const localZone = () => ({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 
-export async function getAssignmentAnalytics(id: number): Promise<ApiResponse<AssignmentAnalyticsDto>> {
+export const getAssignmentAnalytics = prefetchable(async (id: number): Promise<ApiResponse<AssignmentAnalyticsDto>> => {
   const { data, error } = await client.GET('/api/assignments/{id}/analytics', {
     params: { path: { id }, query: localZone() },
   });
   if (error || !data) return apiFailure(error, 'Could not load analytics');
   return { success: true, data, error: null };
-}
+});
 
-export async function getAssignmentTimeline(
-  id: number,
-  page: number,
-  pageSize: number
-): Promise<ApiResponse<TimelineDto>> {
+export const getAssignmentTimeline = prefetchable(async (id: number, page: number, pageSize: number): Promise<ApiResponse<TimelineDto>> => {
   const { data, error } = await client.GET('/api/assignments/{id}/analytics/timeline', {
     params: { path: { id }, query: { page, pageSize } },
   });
   if (error || !data) return apiFailure(error, 'Could not load the timeline');
   return { success: true, data, error: null };
-}
+});
 
 /** Every student with their numbers for each step, as a CSV file. */
 export async function exportAssignmentAnalytics(id: number): Promise<ApiResponse<GradesFile>> {
@@ -55,21 +52,21 @@ export async function exportAssignmentAnalytics(id: number): Promise<ApiResponse
   return { success: true, data: { file: data, fileName: fileName ?? 'analytics.csv' }, error: null };
 }
 
-export async function getStepAnalytics(id: number): Promise<ApiResponse<StepAnalyticsDto>> {
+export const getStepAnalytics = prefetchable(async (id: number): Promise<ApiResponse<StepAnalyticsDto>> => {
   const { data, error } = await client.GET('/api/steps/{id}/analytics', {
     params: { path: { id }, query: localZone() },
   });
   if (error || !data) return apiFailure(error, 'Could not load analytics');
   return { success: true, data, error: null };
-}
+});
 
-export async function getCourseAnalytics(id: number): Promise<ApiResponse<CourseAnalyticsDto>> {
+export const getCourseAnalytics = prefetchable(async (id: number): Promise<ApiResponse<CourseAnalyticsDto>> => {
   const { data, error } = await client.GET('/api/courses/{id}/analytics', {
     params: { path: { id }, query: localZone() },
   });
   if (error || !data) return apiFailure(error, 'Could not load analytics');
   return { success: true, data, error: null };
-}
+});
 
 /**
  * Adds active seconds to the student's time on a step. Nobody waits for it and a lost one is

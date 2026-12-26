@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { ImageBuildStatusPill } from '@/app/components/grading-runs/ImageBuildStatusPill';
 import type { GraderConfigDraft, GraderImageBuildSummaryDto } from './types';
 import styles from './grader-configs.module.css';
@@ -56,9 +56,9 @@ export function BuildRow({
       <span className={styles.buildStatus}>
         <ImageBuildStatusPill status={build?.status ?? null} queuePosition={build?.queuePosition} />
         {build && buildHref && (
-          <Link href={buildHref(build)} className={styles.usageLink}>
+          <AppLink href={buildHref(build)} className={styles.usageLink}>
             {build.status === 'FAILED' ? 'Why it failed' : 'Log'}
-          </Link>
+          </AppLink>
         )}
       </span>
       {note && <span className={styles.hint}>{note}</span>}

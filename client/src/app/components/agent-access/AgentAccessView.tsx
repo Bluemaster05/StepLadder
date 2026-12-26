@@ -3,7 +3,7 @@
 import { ConfigCardSkeletons } from '@/app/components/grader-configs/ConfigSkeletons';
 import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { SearchableSelect } from '@/app/components/searchable-select';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import {
@@ -78,9 +78,9 @@ export function AgentAccessView(props: AgentAccessViewProps) {
 
   return (
     <div className={configStyles.container}>
-      <Link href={props.playgroundHref} className={configStyles.backLink}>
+      <AppLink href={props.playgroundHref} className={configStyles.backLink}>
         <span aria-hidden="true">←</span> Playground
-      </Link>
+      </AppLink>
 
       <div className={configStyles.titleWrapper}>
         <div className={configStyles.titleRow}>
@@ -299,7 +299,7 @@ export function AgentAccessView(props: AgentAccessViewProps) {
           <Skeleton variant="block" width="100%" height="62px" />
         ) : props.labs.length === 0 ? (
           <div className={configStyles.emptyState}>
-            Create a lab in the <Link href={props.playgroundHref}>playground</Link> first.
+            Create a lab in the <AppLink href={props.playgroundHref}>playground</AppLink> first.
           </div>
         ) : (
           <div className={styles.kitRow}>

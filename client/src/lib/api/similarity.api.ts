@@ -33,25 +33,22 @@ export const getSimilaritySummary = prefetchable(async (assignmentId: number): P
   return { success: true, data, error: null };
 });
 
-export async function listSimilarityGroups(
-  assignmentId: number,
-  query: SimilarityGroupsQuery
-): Promise<ApiResponse<SimilarityGroupsDto>> {
+export const listSimilarityGroups = prefetchable(async (assignmentId: number, query: SimilarityGroupsQuery): Promise<ApiResponse<SimilarityGroupsDto>> => {
   const { data, error } = await client.GET('/api/similarity/assignments/{assignmentId}/groups', {
     params: { path: { assignmentId }, query },
   });
   if (error || !data) return apiFailure(error, 'Could not load similar submissions');
   return { success: true, data, error: null };
-}
+});
 
 /** Flags on one student's work on a step. */
-export async function getSolutionSimilarity(solutionId: number): Promise<ApiResponse<SolutionSimilarityDto>> {
+export const getSolutionSimilarity = prefetchable(async (solutionId: number): Promise<ApiResponse<SolutionSimilarityDto>> => {
   const { data, error } = await client.GET('/api/similarity/solutions/{solutionId}', {
     params: { path: { solutionId } },
   });
   if (error || !data) return apiFailure(error, 'Could not load similarity flags');
   return { success: true, data, error: null };
-}
+});
 
 export async function compareSubmissions(
   submissionAId: number,

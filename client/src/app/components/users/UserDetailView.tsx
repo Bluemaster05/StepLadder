@@ -2,7 +2,7 @@
 
 import { UserDetailSkeleton } from "./UserSkeletons";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { AppLink } from "@/app/components/app-link";
 import { LoadError } from "@/app/components/load-error";
 import type { UserField, UserItem } from "./types";
 import { RoleList, initialsFor } from "./RoleList";
@@ -68,9 +68,9 @@ export function UserDetailView({
   backHref,
 }: UserDetailViewProps) {
   const backLink = (
-    <Link href={backHref} className={runStyles.backLink}>
+    <AppLink href={backHref} className={runStyles.backLink}>
       ← All users
-    </Link>
+    </AppLink>
   );
 
   if (!user) {

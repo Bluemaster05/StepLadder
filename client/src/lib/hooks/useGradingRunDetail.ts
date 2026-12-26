@@ -13,6 +13,7 @@ import { useCanOpenCourse } from './useCanOpenCourse';
 import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE, SERVER_UNREACHABLE_RETRYING_MESSAGE } from '@/lib/api/errorMessage';
 import { actionErrors } from '@/lib/notifications';
 import { useErrorSnackbar } from './useErrorSnackbar';
+import { isFetchedAhead } from '@/lib/api/sharedRequest';
 
 const actionError = actionErrors('grading-rerun');
 
@@ -46,9 +47,11 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
     const load = async () => {
       let active = false;
       let failed = false;
+      let isOld = false;
       try {
         const res = await getGradingRun(runId);
         if (cancelled) return;
+        isOld = isFetchedAhead(res);
         if (res.success) {
           setState({ runId, run: res.data, error: null, willRetry: false });
           active = isRunActive(res.data.status);
@@ -74,8 +77,8 @@ export function useGradingRunDetail(runId: number, role: GradingRunsRole) {
         active = true;
         failed = true;
       }
-      if (active && !cancelled) {
-        timer = setTimeout(() => void load(), failed ? RETRY_MS : ACTIVE_POLL_MS);
+      if ((active || isOld) && !cancelled) {
+        timer = setTimeout(() => void load(), isOld ? 0 : failed ? RETRY_MS : ACTIVE_POLL_MS);
       }
     };
 

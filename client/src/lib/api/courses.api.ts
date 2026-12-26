@@ -53,11 +53,11 @@ export function getArchivedCourseCount(): Promise<ApiResponse<number>> {
 }
 
 /** Course, assignment and enrollment counts across the platform. Platform admins only. */
-export async function getPlatformCourseTotals(): Promise<ApiResponse<PlatformCourseTotalsDto>> {
+export const getPlatformCourseTotals = prefetchable(async (): Promise<ApiResponse<PlatformCourseTotalsDto>> => {
   const { data, error } = await client.GET('/api/courses/platform-totals');
   if (error || !data) return apiFailure(error, 'Could not load course totals');
   return { success: true, data, error: null };
-}
+});
 
 /** The first students matching `search` (2+ characters) who aren't in the course yet. */
 export async function searchStudentCandidates(

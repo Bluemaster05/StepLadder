@@ -43,13 +43,13 @@ export async function rebuildGraderConfig(id: number): Promise<ApiResponse<Grade
   return { success: true, data, error: null };
 }
 
-export async function getGraderImageBuild(id: number): Promise<ApiResponse<GraderImageBuildDto>> {
+export const getGraderImageBuild = prefetchable(async (id: number): Promise<ApiResponse<GraderImageBuildDto>> => {
   const { data, error } = await client.GET('/api/grader-image-builds/{id}', {
     params: { path: { id } },
   });
   if (error || !data) return apiFailure(error, 'Could not load image build');
   return { success: true, data, error: null };
-}
+});
 
 /** The image an autograded step's runs use, for the step editor. */
 export async function getStepGraderBuild(stepId: number): Promise<ApiResponse<StepGraderBuildDto>> {

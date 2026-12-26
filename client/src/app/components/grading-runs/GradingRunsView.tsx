@@ -2,7 +2,7 @@
 
 import { LoadingText, Skeleton, SkeletonTableRows, useRevealClass, type SkeletonCell } from '@/app/components/skeleton';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import type { GradingHealthDto, GradingRunsSummaryDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
 import { SearchableSelect } from '@/app/components/searchable-select';
@@ -206,9 +206,9 @@ export function GradingRunsView({
   return (
     <div className={styles.container}>
       {backLink && (
-        <Link href={backLink.href} className={styles.backLink}>
+        <AppLink href={backLink.href} className={styles.backLink}>
           <span aria-hidden="true">←</span> {backLink.label}
-        </Link>
+        </AppLink>
       )}
 
       <div className={styles.titleWrapper}>
@@ -536,9 +536,9 @@ export function GradingRunsView({
                   return (
                     <tr key={run.id}>
                       <td data-label="Run">
-                        <Link href={runHref(run.id)} className={styles.rowLink}>
+                        <AppLink href={runHref(run.id)} className={styles.rowLink} isRow>
                           <span className={styles.cellMain}>#{run.id}</span>
-                        </Link>
+                        </AppLink>
                         <span className={styles.cellSub}>
                           {run.trigger === 'RETRY_AFTER_CRASH' ? (
                             <TipText tip={TIPS.retryAfterCrash}>{RUN_TRIGGER_LABELS[run.trigger]}</TipText>

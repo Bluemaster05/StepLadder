@@ -36,11 +36,11 @@ export type {
 };
 
 /** One page of work to grade, in courses you teach or TA: a row per student and step. */
-export async function listGraderQueue(query: GraderQueueQuery): Promise<ApiResponse<GraderQueueResponseDto>> {
+export const listGraderQueue = prefetchable(async (query: GraderQueueQuery): Promise<ApiResponse<GraderQueueResponseDto>> => {
   const { data, error } = await client.GET('/api/grader-queue', { params: { query } });
   if (error || !data) return apiFailure(error, 'Could not load submissions');
   return { success: true, data, error: null };
-}
+});
 
 /** How many students need grading and have submitted, per step. */
 export const getGraderQueueCounts = prefetchable(async (scope: GraderQueueScope = {}): Promise<ApiResponse<GraderQueueCountsDto>> => {

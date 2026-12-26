@@ -2,7 +2,7 @@
 
 import { LoadingText, Skeleton, SkeletonTableRows, type SkeletonCell } from '@/app/components/skeleton';
 import { Fragment, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
 import {
   RUN_RANGE_LABELS,
@@ -274,11 +274,11 @@ function RequestsTable({
           {requests.map((req) => (
             <tr key={req.id}>
               <td data-label="Request">
-                <Link href={requestHref(req.id)} className={runStyles.rowLink}>
+                <AppLink href={requestHref(req.id)} className={runStyles.rowLink} isRow>
                   <span className={`${runStyles.cellMain} ${runStyles.mono}`}>
                     {req.method} {req.path}
                   </span>
-                </Link>
+                </AppLink>
                 {req.route && req.route !== req.path && (
                   <span className={`${runStyles.cellSub} ${runStyles.mono}`}>{req.route}</span>
                 )}
@@ -392,9 +392,9 @@ function LogsTable({
                       </button>
                     )}
                     {log.gradingRunId !== null && (
-                      <Link href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
+                      <AppLink href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
                         <span className={runStyles.cellSub}>Grading run #{log.gradingRunId}</span>
-                      </Link>
+                      </AppLink>
                     )}
                     {!log.requestId && log.gradingRunId === null && (
                       <span className={runStyles.cellSub}>–</span>

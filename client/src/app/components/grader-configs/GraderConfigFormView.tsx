@@ -1,7 +1,7 @@
 'use client';
 
 import { ConfigPageSkeleton } from './ConfigSkeletons';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import {
   draftProblems,
@@ -63,7 +63,7 @@ export function GraderConfigFormView({
   usageCount,
 }: GraderConfigFormViewProps) {
   const back = (
-    <Link
+    <AppLink
       href={backHref}
       className={styles.backLink}
       onClick={(e) => {
@@ -75,7 +75,7 @@ export function GraderConfigFormView({
       }}
     >
       <span aria-hidden="true">←</span> {backLabel}
-    </Link>
+    </AppLink>
   );
 
   if (!draft) {

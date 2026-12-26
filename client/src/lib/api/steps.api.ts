@@ -105,7 +105,7 @@ export const getStepProgress = prefetchable(async (assignmentId: number): Promis
   };
 });
 
-export async function getStepById(id: number): Promise<ApiResponse<StepResponseDto | null>> {
+export const getStepById = prefetchable(async (id: number): Promise<ApiResponse<StepResponseDto | null>> => {
   const { data, error } = await client.GET('/api/steps/{id}', {
     params: { path: { id } },
   });
@@ -115,7 +115,7 @@ export async function getStepById(id: number): Promise<ApiResponse<StepResponseD
     data,
     error: null,
   };
-}
+});
 
 export async function updateStep(id: number, data: UpdateStepDto, file?: File): Promise<ApiResponse<StepResponseDto>> {
   const formData = new FormData();

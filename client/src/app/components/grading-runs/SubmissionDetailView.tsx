@@ -2,7 +2,7 @@
 
 import { DetailPageSkeleton } from './DetailSkeletons';
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import type { SubmissionDetailDto } from '@/lib/api/grading-runs.api';
 import { formatDuration, useNow } from '@/app/components/grading-status';
@@ -69,9 +69,9 @@ export function SubmissionDetailView({
     backLinks.length > 0 ? (
       <div className={styles.downloadButtons}>
         {backLinks.map((link) => (
-          <Link key={link.href} href={link.href} className={styles.backLink}>
+          <AppLink key={link.href} href={link.href} className={styles.backLink}>
             <span aria-hidden="true">←</span> {link.label}
-          </Link>
+          </AppLink>
         ))}
       </div>
     ) : null;
@@ -153,9 +153,9 @@ export function SubmissionDetailView({
               </button>
             ))}
           {gradingPageHref && (
-            <Link href={gradingPageHref} className={styles.button}>
+            <AppLink href={gradingPageHref} className={styles.button}>
               Open grading page
-            </Link>
+            </AppLink>
           )}
         </div>
       </div>
@@ -192,9 +192,9 @@ export function SubmissionDetailView({
                       return (
                         <tr key={run.id}>
                           <td data-label="Run">
-                            <Link href={runHref(run.id)} className={styles.rowLink}>
+                            <AppLink href={runHref(run.id)} className={styles.rowLink} isRow>
                               <span className={styles.cellMain}>Run {run.runNumber}</span>
-                            </Link>
+                            </AppLink>
                             <span className={styles.cellSub}>
                               #{run.id} · {RUN_TRIGGER_LABELS[run.trigger]}
                             </span>
@@ -315,9 +315,9 @@ export function SubmissionDetailView({
                   {attempt.id === submission.id ? (
                     <span>Attempt {attempt.attemptNumber} (current)</span>
                   ) : (
-                    <Link href={submissionHref(attempt.id)} className={`${styles.backLink} ${styles.noMargin}`}>
+                    <AppLink href={submissionHref(attempt.id)} className={`${styles.backLink} ${styles.noMargin}`}>
                       Attempt {attempt.attemptNumber}
-                    </Link>
+                    </AppLink>
                   )}
                   <span className={`${styles.cellSub} ${styles.noMargin}`}>
                     {formatScore(attempt.grade, submission.stepPoints) ?? 'No grade'} ·{' '}

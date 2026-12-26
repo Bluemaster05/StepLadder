@@ -2,7 +2,7 @@
 
 import { SkeletonTableRows, type SkeletonCell } from '@/app/components/skeleton';
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import { useNow } from '@/app/components/grading-status';
 import { formatDateTime, formatRelativeTime } from '@/app/components/grading-runs/types';
@@ -73,9 +73,9 @@ export function JobsView({ jobs, loading, error, onRetry, startingKey, onRunNow,
                 return (
                   <tr key={job.key}>
                     <td data-label="Job">
-                      <Link href={jobHref(job.key)} className={styles.rowLink}>
+                      <AppLink href={jobHref(job.key)} className={styles.rowLink} isRow>
                         <span className={styles.cellMain}>{job.name}</span>
-                      </Link>
+                      </AppLink>
                       <span className={styles.cellSub}>{job.description}</span>
                     </td>
                     <td data-label="Schedule">

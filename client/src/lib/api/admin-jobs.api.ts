@@ -29,24 +29,21 @@ export const listJobs = prefetchable(async (): Promise<ApiResponse<PlatformJobDt
   return { success: true, data, error: null };
 });
 
-export async function getJob(key: string): Promise<ApiResponse<PlatformJobDto>> {
+export const getJob = prefetchable(async (key: string): Promise<ApiResponse<PlatformJobDto>> => {
   const { data, error } = await client.GET('/api/admin/jobs/{key}', {
     params: { path: { key } },
   });
   if (error || !data) return failure(error, 'Could not load job');
   return { success: true, data, error: null };
-}
+});
 
-export async function listJobRuns(
-  key: string,
-  query: JobRunsQuery
-): Promise<ApiResponse<JobRunListResponseDto>> {
+export const listJobRuns = prefetchable(async (key: string, query: JobRunsQuery): Promise<ApiResponse<JobRunListResponseDto>> => {
   const { data, error } = await client.GET('/api/admin/jobs/{key}/runs', {
     params: { path: { key }, query },
   });
   if (error || !data) return failure(error, 'Could not load job runs');
   return { success: true, data, error: null };
-}
+});
 
 export async function runJobNow(key: string): Promise<ApiResponse<JobRunDto>> {
   const { data, error } = await client.POST('/api/admin/jobs/{key}/run', {
