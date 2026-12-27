@@ -14,7 +14,7 @@ import { getQueuePrefix, getRedisConnection } from './redisConnection';
 import { cleanupWorkspace } from './cleanupWorkspace';
 import { waitForDatabase } from './waitForDatabase';
 import { Submission } from './entities/submission.entity';
-import { warmGraderImages } from './dockerRunner';
+import { removeStoppedContainers, warmGraderImages } from './dockerRunner';
 import { removeOrphanedActivityLogs } from './activityLogFiles';
 import { getActivityLogsDir } from '../common/functions/storagePaths';
 import * as os from 'os';
@@ -62,6 +62,8 @@ import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 const ORPHAN_GRACE_MS = 60_000;
 // How often to look for submissions whose job is gone while the worker keeps running
 const ORPHAN_CHECK_MS = 5 * 60_000;
+// How often to look for stopped grading and playground containers that weren't removed
+const CONTAINER_CLEANUP_MS = 10 * 60_000;
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 // A job whose grader image is still building checks again this often
 const IMAGE_WAIT_POLL_MS = 15_000;
@@ -90,6 +92,7 @@ export class GradingWorker
   private concurrencySub?: ConcurrencySubscription;
   private concurrencyTimer?: NodeJS.Timeout;
   private orphanTimer?: NodeJS.Timeout;
+  private containerTimer?: NodeJS.Timeout;
   private readonly logger = new Logger(GradingWorker.name);
 
   constructor(
@@ -113,6 +116,12 @@ export class GradingWorker
     void removeOldJobFiles().catch((err: unknown) =>
       this.logger.error('Failed to clean up old job files', stackOf(err)),
     );
+    void this.cleanUpContainers();
+    this.containerTimer = setInterval(
+      () => void this.cleanUpContainers(),
+      CONTAINER_CLEANUP_MS,
+    );
+    this.containerTimer.unref();
     await this.recoverOrphanedSubmissions();
     this.orphanTimer = setInterval(
       () => void this.recoverOrphanedSubmissions(),
@@ -128,6 +137,17 @@ export class GradingWorker
       CONCURRENCY_POLL_MS,
     );
     this.concurrencyTimer.unref();
+  }
+
+  private async cleanUpContainers() {
+    try {
+      const removed = await removeStoppedContainers();
+      if (removed > 0) {
+        this.logger.log(`Removed ${removed} leftover container(s)`);
+      }
+    } catch (err) {
+      this.logger.error('Failed to clean up old containers', stackOf(err));
+    }
   }
 
   private applyConcurrency(next: number) {

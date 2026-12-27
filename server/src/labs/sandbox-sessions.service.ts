@@ -297,7 +297,7 @@ export class SandboxSessionsService {
       await this.sandbox.call('end', session.id, userId);
     } catch (err) {
       this.logger.warn(
-        `Couldn't reach the sandbox to end session ${session.id}: ${stackOf(err)}`,
+        `The sandbox didn't confirm ending session ${session.id}: ${stackOf(err)}`,
       );
     }
     await em.refresh(session);

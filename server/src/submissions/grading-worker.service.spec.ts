@@ -87,6 +87,9 @@ const h = vi.hoisted(() => {
       ) => Promise<GradingContainer>
     >();
   const warmGraderImages = vi.fn<() => Promise<void>>(() => Promise.resolve());
+  const removeStoppedContainers = vi.fn<() => Promise<number>>(() =>
+    Promise.resolve(0),
+  );
   // The platform image unless a test says otherwise; building images is covered elsewhere
   const imageForRun = vi.fn<
     () => Promise<{
@@ -103,6 +106,7 @@ const h = vi.hoisted(() => {
     FakeWorker,
     startContainer,
     warmGraderImages,
+    removeStoppedContainers,
     imageForRun,
     isImagePending,
   };
@@ -124,6 +128,7 @@ vi.mock('@mikro-orm/postgresql', async (importOriginal) => ({
 vi.mock('./dockerRunner', () => ({
   GradingContainer: { start: h.startContainer },
   warmGraderImages: h.warmGraderImages,
+  removeStoppedContainers: h.removeStoppedContainers,
 }));
 vi.mock('./prepareWorkspace', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./prepareWorkspace')>()),

@@ -92,10 +92,14 @@ export const GRADER_GID = 1000;
 
 // Runs that allow Docker (see graderDocker.ts): time to start the inner daemon, and to
 // load each of the config's images into it. Both on top of the grader's own time limit.
-export const DOCKER_START_TIMEOUT_SECONDS = 60;
+export const DOCKER_START_TIMEOUT_SECONDS = 120;
 export const DOCKER_LOAD_TIMEOUT_SECONDS = 300;
 // How often a Docker run's disk use is measured (see watchDisk)
 export const DOCKER_DISK_CHECK_MS = 5000;
+/** On every container started here, to find ones that couldn't be removed at the time. */
+export const GRADING_CONTAINER_LABEL = 'stepladder.grading-container';
+// How long a stopped container is left for its own run to remove
+const STOPPED_CONTAINER_GRACE_MS = 10 * 60_000;
 // Where a Docker run can write to disk rather than memory. -x keeps du on each one's own
 // filesystem, so the tmpfs folders and read-only mounts aren't counted twice.
 const DOCKER_DISK_PATHS = ['/', '/var/lib/docker', '/var/lib/containerd'];
@@ -439,7 +443,7 @@ export class GradingContainer {
       Cmd: [String(lifetimeSeconds)],
       Env: ['HOME=/tmp'],
       WorkingDir: CONTAINER_WORKSPACE,
-      Labels: options.labels,
+      Labels: { [GRADING_CONTAINER_LABEL]: 'true', ...options.labels },
       HostConfig: {
         Binds: binds,
         Tmpfs: tmpfs,
@@ -498,14 +502,14 @@ export class GradingContainer {
    * use docker without sudo. Throws a GradingError the student can read.
    */
   async startDocker(images: DockerImageTarball[]): Promise<void> {
-    const waits = DOCKER_START_TIMEOUT_SECONDS * 2;
     const start = [
       'command -v dockerd >/dev/null || { echo "dockerd not found" >&2; exit 3; }',
       `nohup dockerd --group ${GRADER_GID} >${DOCKERD_LOG} 2>&1 </dev/null &`,
-      'i=0',
-      'until docker info >/dev/null 2>&1; do',
-      '  i=$((i+1))',
-      `  if [ "$i" -ge ${waits} ]; then tail -n 20 ${DOCKERD_LOG} >&2; exit 4; fi`,
+      // By the clock, not by tries: on a busy server each try can take seconds, and the
+      // daemon's log has to be read before the exec below gives up
+      `until=$(($(date +%s) + ${DOCKER_START_TIMEOUT_SECONDS}))`,
+      'until timeout 10 docker info >/dev/null 2>&1; do',
+      `  if [ "$(date +%s)" -ge "$until" ]; then tail -n 20 ${DOCKERD_LOG} >&2; exit 4; fi`,
       '  sleep 0.5',
       'done',
     ].join('\n');
@@ -537,7 +541,8 @@ export class GradingContainer {
       );
       this.throwIfDiskLimitHit();
       if (loaded.exitCode !== 0) {
-        if (!loaded.killed) {
+        // If the container itself was stopped, the file isn't to blame
+        if (!loaded.killed && (await this.isRunning())) {
           // Most likely a bad or cut-off tarball: drop it so the next run downloads it
           // again, rather than every run failing on the same file
           await removeDockerImageTarball(tarball.hostPath).catch(
@@ -578,6 +583,9 @@ export class GradingContainer {
           new CappedOutput(4 * 1024),
           60,
           '/',
+          'root',
+          // A drive too busy to measure in time is no reason to stop the run
+          { killOnTimeout: false },
         );
         // du exits 1 for paths it couldn't read (or that don't exist) but still totals
         if (exitCode !== 0 && exitCode !== 1) return;
@@ -982,6 +990,7 @@ export class GradingContainer {
     };
   }
 
+  /** A container Docker can't remove now is left to removeStoppedContainers. */
   async remove(): Promise<void> {
     this.stopDiskWatch();
     await this.container.remove({ force: true }).catch((err: unknown) => {
@@ -991,7 +1000,8 @@ export class GradingContainer {
 
   /**
    * Run a command in the container, waiting at most `timeoutSeconds`. If it runs over,
-   * the whole container is killed, since an exec can't be stopped on its own.
+   * the whole container is killed, since an exec can't be stopped on its own. With
+   * killOnTimeout off it's left running and this only stops waiting for it.
    */
   private async exec(
     cmd: string[],
@@ -1001,6 +1011,7 @@ export class GradingContainer {
     workingDir = CONTAINER_WORKSPACE,
     // Platform steps (unpacking, reading results) run as root; the grader doesn't
     user = 'root',
+    { killOnTimeout = true } = {},
   ): Promise<ExecResult> {
     const exec = await this.container.exec({
       Cmd: cmd,
@@ -1033,6 +1044,9 @@ export class GradingContainer {
           );
         }),
       ]);
+      if (!finished && !killOnTimeout) {
+        return { exitCode: null, killed: false };
+      }
       if (!finished) {
         await this.container.kill().catch(() => {});
         // The stream ends once the container stops; don't lose the last output
@@ -1070,6 +1084,46 @@ export async function removeLabeledContainers(
       .catch((err: unknown) =>
         logger.error(`Failed to remove container ${info.Id}`, stackOf(err)),
       );
+  }
+  return removed;
+}
+
+function isNotFound(err: unknown): boolean {
+  return err instanceof Error && 'statusCode' in err && err.statusCode === 404;
+}
+
+/**
+ * Remove containers that stopped a while ago but are still there. On a busy server Docker
+ * can fail to remove one that's being killed, and a crashed process never gets to; each
+ * keeps its files on disk (a Docker run's can be gigabytes) until it's removed.
+ */
+export async function removeStoppedContainers(
+  now = Date.now(),
+): Promise<number> {
+  const stopped = await docker.listContainers({
+    all: true,
+    filters: {
+      label: [GRADING_CONTAINER_LABEL],
+      status: ['created', 'exited', 'dead'],
+    },
+  });
+  let removed = 0;
+  for (const { Id, Created } of stopped) {
+    const container = docker.getContainer(Id);
+    try {
+      const { State } = await container.inspect();
+      // FinishedAt is year 1 for a container that never started
+      const stoppedAt = Math.max(Date.parse(State.FinishedAt), Created * 1000);
+      if (now - stoppedAt < STOPPED_CONTAINER_GRACE_MS) continue;
+      await container.remove({ force: true });
+      removed++;
+    } catch (err) {
+      // Its own run removed it meanwhile
+      if (isNotFound(err)) continue;
+      logger.warn(
+        `Failed to remove stopped container ${Id}; trying again later: ${stackOf(err)}`,
+      );
+    }
   }
   return removed;
 }

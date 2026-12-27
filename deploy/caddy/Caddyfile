@@ -20,13 +20,23 @@
 	tls internal
 }
 
+# While a part restarts, as in an update, hold requests a moment instead of failing them
+(wait_for_restart) {
+	lb_try_duration 15s
+	lb_try_interval 500ms
+}
+
 {$SITE_URL} {
 	import tls_{$TLS_MODE}
 
 	handle /api/* {
-		reverse_proxy api:4000
+		reverse_proxy api:4000 {
+			import wait_for_restart
+		}
 	}
 	handle {
-		reverse_proxy client:3000
+		reverse_proxy client:3000 {
+			import wait_for_restart
+		}
 	}
 }

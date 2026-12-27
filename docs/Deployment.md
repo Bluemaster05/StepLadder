@@ -4,6 +4,7 @@ StepLadder runs on one Linux server with Docker. The server needs Docker and Git
 database and the web server all come in containers. Everything is in [`deploy/`](../deploy).
 
 - [First install](#first-install)
+- [Choosing the limits](#choosing-the-limits)
 - [Updating](#updating)
 - [Changing the address](#changing-the-address)
 - [Backups](#backups)
@@ -64,6 +65,26 @@ Plan for 4 GB of memory or more and 40 GB of free disk. The grader images alone 
    wait until theirs is ready.
 
 7. Set the mail server on **Manage > Email**.
+
+8. Check the **Platform limits** on the grader configs page. A new install starts with the ones
+   recommended for its CPU and memory. An install from before December 2026 starts at one grading
+   slot: use **Apply recommended**. See [Choosing the limits](#choosing-the-limits).
+
+## Choosing the limits
+
+The recommendation is a safe start. On an 8 CPU, 16 GB server with a hard drive, these did as well or
+better in the [December 2026 load tests](../loadtest/reports/2026-12-27-hdd/README.md):
+
+| Limit | Recommended | Tested best |
+| --- | --- | --- |
+| Grading slots | 4 | 6 |
+| Playground slots | 2 | 3 |
+| CPU per grader | 1.5 | 2 |
+| Open shells | 6 | 6 |
+
+- **Use an SSD.** Graders with "Allow Docker" write a whole image per run, so the drive runs out long
+  before the CPU or memory. More slots don't help then.
+- Lower the slots if graders use much more than the default 512 MB each.
 
 ## Updating
 

@@ -1,8 +1,10 @@
 import { Logger } from '@nestjs/common';
+import { once } from 'events';
 import Redis from 'ioredis';
 import {
   getQueuePrefix,
   getRedisConnection,
+  REDIS_TIMEOUT_MS,
 } from '../submissions/redisConnection';
 import { stackOf } from '../logging/stackOf';
 
@@ -79,7 +81,14 @@ export async function publishConcurrencyUpdate(
   update: ConcurrencyUpdate,
 ): Promise<void> {
   try {
-    await getPublisher().publish(concurrencyChannel(), JSON.stringify(update));
+    const redis = getPublisher();
+    // The first change after a start opens the connection, which takes a moment
+    if (redis.status !== 'ready') {
+      await once(redis, 'ready', {
+        signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
+      });
+    }
+    await redis.publish(concurrencyChannel(), JSON.stringify(update));
   } catch (err) {
     logger.warn(
       `Could not publish runner concurrency update: ${err instanceof Error ? err.message : String(err)}`,

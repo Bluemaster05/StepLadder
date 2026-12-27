@@ -175,6 +175,19 @@ describe('NotificationsService', () => {
         ),
       ).resolves.toBe(false);
     });
+
+    it('does not try to record a send that already went', async () => {
+      em.count.mockResolvedValueOnce(1);
+      await expect(
+        service.claimSend(
+          asEntityManager(em),
+          user(1, [Role.STUDENT]),
+          NotificationType.DUE_REMINDER,
+          'assignment:1',
+        ),
+      ).resolves.toBe(false);
+      expect(em.insert).not.toHaveBeenCalled();
+    });
   });
 
   describe('notifyGradePosted', () => {

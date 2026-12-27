@@ -38,6 +38,7 @@ const h = vi.hoisted(() => {
     exec: vi.fn<(options: Docker.ExecCreateOptions) => Promise<FakeExec>>(),
     kill: vi.fn<() => Promise<void>>(),
     remove: vi.fn<(options: { force: boolean }) => Promise<void>>(),
+    inspect: vi.fn<() => Promise<{ State: { Running: boolean } }>>(),
   };
   const docker = {
     createContainer:
@@ -45,6 +46,14 @@ const h = vi.hoisted(() => {
         (options: Docker.ContainerCreateOptions) => Promise<typeof container>
       >(),
     info: vi.fn<() => Promise<{ Runtimes?: Record<string, unknown> }>>(),
+    listContainers:
+      vi.fn<(options: object) => Promise<{ Id: string; Created: number }[]>>(),
+    getContainer: vi.fn<
+      (id: string) => {
+        inspect: () => Promise<{ State: { FinishedAt: string } }>;
+        remove: (options: { force: boolean }) => Promise<void>;
+      }
+    >(),
     modem: {
       demuxStream:
         vi.fn<
@@ -97,10 +106,12 @@ import {
   DOCKER_LOAD_TIMEOUT_SECONDS,
   DOCKER_START_TIMEOUT_SECONDS,
   dockerStartupSeconds,
+  GRADING_CONTAINER_LABEL,
   GradingContainer,
   MAX_SAVED_ACTIVITY_LOG_BYTES,
   MAX_ZIP_ENTRIES,
   PREPARE_TIMEOUT_SECONDS,
+  removeStoppedContainers,
   warmGraderImages,
 } from './dockerRunner';
 import { platformImageFor } from './graderImages';
@@ -217,6 +228,7 @@ beforeEach(() => {
   h.docker.createContainer.mockResolvedValue(h.container);
   h.container.start.mockResolvedValue(undefined);
   h.container.remove.mockResolvedValue(undefined);
+  h.container.inspect.mockResolvedValue({ State: { Running: true } });
   h.container.kill.mockImplementation(() => {
     for (const stream of streams) {
       if (streamScripts.get(stream)?.endOnKill) {
@@ -359,6 +371,7 @@ describe('GradingContainer.start', () => {
       Cmd: [String(PREPARE_TIMEOUT_SECONDS + 30 + TIMEOUT_GRACE_SECONDS + 60)],
       Env: ['HOME=/tmp'],
       WorkingDir: '/workspace',
+      Labels: { [GRADING_CONTAINER_LABEL]: 'true' },
       HostConfig: {
         Binds: [
           '/tmp/submission-7:/grading-input:ro',
@@ -645,6 +658,16 @@ describe('GradingContainer.start with Docker allowed', () => {
     expect(h.container.remove).toHaveBeenCalledWith({ force: true });
   });
 
+  it('keeps the tarball when the container stopped while loading it', async () => {
+    scriptExecs({ exitCode: 0 }, { exitCode: null });
+    h.container.inspect.mockResolvedValue({ State: { Running: false } });
+
+    await expect(
+      GradingContainer.start(makeFiles(), dockerConfig(), RUN_IMAGE),
+    ).rejects.toBeInstanceOf(GradingError);
+    expect(removeDockerImageTarball).not.toHaveBeenCalled();
+  });
+
   it('gives the container time for Docker to start and every image to load', async () => {
     await GradingContainer.start(
       makeFiles(),
@@ -703,6 +726,21 @@ describe('GradingContainer.start with Docker allowed', () => {
     const execs = h.container.exec.mock.calls.length;
     await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS * 3);
     expect(h.container.exec).toHaveBeenCalledTimes(execs);
+    await grading.remove();
+  });
+
+  it('leaves the run alone when the disk is too busy to measure', async () => {
+    vi.useFakeTimers();
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      dockerConfig(),
+      RUN_IMAGE,
+    );
+    scriptExecs({ ending: 'never' });
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS + 61_000);
+    expect(h.container.kill).not.toHaveBeenCalled();
+    // And it measures again
+    expect(h.container.exec.mock.calls.length).toBeGreaterThan(3);
     await grading.remove();
   });
 
@@ -1756,6 +1794,75 @@ describe('GradingContainer.remove', () => {
       'Failed to remove grading container',
       removeError.stack,
     );
+  });
+});
+
+describe('removeStoppedContainers', () => {
+  const now = Date.parse('2026-12-27T12:00:00Z');
+  const minutesAgo = (n: number) => now - n * 60_000;
+  const container = (finishedAt: string) => ({
+    inspect: () => Promise.resolve({ State: { FinishedAt: finishedAt } }),
+    remove: vi
+      .fn<(options: { force: boolean }) => Promise<void>>()
+      .mockResolvedValue(undefined),
+  });
+  const setUp = (
+    containers: Record<string, ReturnType<typeof container>>,
+    created = minutesAgo(60),
+  ) => {
+    h.docker.listContainers.mockResolvedValue(
+      Object.keys(containers).map((Id) => ({ Id, Created: created / 1000 })),
+    );
+    h.docker.getContainer.mockImplementation((id: string) => containers[id]);
+  };
+
+  it('removes only containers that stopped a while ago', async () => {
+    const old = container(new Date(minutesAgo(11)).toISOString());
+    const recent = container(new Date(minutesAgo(1)).toISOString());
+    const neverStarted = container('0001-01-01T00:00:00Z');
+    setUp({ old, recent, neverStarted });
+
+    await expect(removeStoppedContainers(now)).resolves.toBe(2);
+    expect(old.remove).toHaveBeenCalledWith({ force: true });
+    expect(neverStarted.remove).toHaveBeenCalled();
+    expect(recent.remove).not.toHaveBeenCalled();
+    expect(h.docker.listContainers).toHaveBeenCalledWith({
+      all: true,
+      filters: {
+        label: [GRADING_CONTAINER_LABEL],
+        status: ['created', 'exited', 'dead'],
+      },
+    });
+  });
+
+  it('leaves a container that is only just being started', async () => {
+    const starting = container('0001-01-01T00:00:00Z');
+    setUp({ starting }, minutesAgo(1));
+
+    await expect(removeStoppedContainers(now)).resolves.toBe(0);
+    expect(starting.remove).not.toHaveBeenCalled();
+  });
+
+  it('says nothing about a container that went away meanwhile', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+    const gone = container(new Date(minutesAgo(30)).toISOString());
+    gone.remove.mockRejectedValue(
+      Object.assign(new Error('no such container'), { statusCode: 404 }),
+    );
+    setUp({ gone });
+
+    await expect(removeStoppedContainers(now)).resolves.toBe(0);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('goes on to the others when one cannot be removed', async () => {
+    const stuck = container(new Date(minutesAgo(30)).toISOString());
+    stuck.remove.mockRejectedValue(new Error('did not receive an exit event'));
+    const other = container(new Date(minutesAgo(30)).toISOString());
+    setUp({ stuck, other });
+
+    await expect(removeStoppedContainers(now)).resolves.toBe(1);
+    expect(other.remove).toHaveBeenCalled();
   });
 });
 
