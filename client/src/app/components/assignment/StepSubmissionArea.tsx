@@ -16,7 +16,7 @@ import {
   type StepDisplayItem,
   type StepSubmissionState,
 } from './types';
-import { cooldownEndsAt, formatMinutes } from './stepTiming';
+import { formatMinutes } from './stepTiming';
 import { isRichTextEmpty } from '@/app/components/content-editor';
 import { AttemptDetails, formatSubmissionDate } from './AttemptDetails';
 import {
@@ -48,6 +48,8 @@ export interface StepSubmissionAreaProps {
   isClosed?: boolean;
   /** The course is archived: show past work and grades without submission controls. */
   readOnly?: boolean;
+  /** Teachers and TAs trying the step aren't held to its cooldown or grading delay. */
+  skipsWaits?: boolean;
   onCompleteStep?: (step: StepDisplayItem) => void;
   isCompleting?: boolean;
   hasNextStep?: boolean;
@@ -152,6 +154,7 @@ export function StepSubmissionArea({
   submission,
   isClosed = false,
   readOnly = false,
+  skipsWaits = false,
   onCompleteStep,
   isCompleting = false,
   hasNextStep = true,
@@ -222,8 +225,11 @@ export function StepSubmissionArea({
   // Live timer in the pill, plus one line of detail underneath when there's something to explain
   const now = useNow(isAutograding || latestTimeline?.status === 'AWAITING_REVIEW');
   const nowMs = now + gradingClockOffsetMs;
-  const cooldownEnd = canReattempt ? cooldownEndsAt(step, latestAttempt) : null;
-  const cooldownLeftMs = useCountdown(cooldownEnd === null ? null : cooldownEnd - gradingClockOffsetMs);
+  const cooldownLeftMs = useCountdown(
+    canReattempt && step.cooldownEndsAt
+      ? new Date(step.cooldownEndsAt).getTime() - gradingClockOffsetMs
+      : null
+  );
   const isCoolingDown = cooldownLeftMs > 0;
 
   const badgeVariant = latestFailed
@@ -406,10 +412,10 @@ export function StepSubmissionArea({
   const timingNotes: string[] = [];
   if (isCoolingDown) {
     timingNotes.push(`You can submit again in ${formatDuration(cooldownLeftMs)}.`);
-  } else if (step.resubmitCooldownMinutes && attemptsLeft !== 1) {
+  } else if (step.resubmitCooldownMinutes && attemptsLeft !== 1 && !skipsWaits) {
     timingNotes.push(`You must wait ${formatMinutes(step.resubmitCooldownMinutes)} after submitting before your next attempt.`);
   }
-  if (step.gradingDelayMinutes && step.gradingType?.type === 'AUTOGRADE') {
+  if (step.gradingDelayMinutes && step.gradingType?.type === 'AUTOGRADE' && !skipsWaits) {
     timingNotes.push(`Grading starts ${formatMinutes(step.gradingDelayMinutes)} after you submit.`);
   }
 

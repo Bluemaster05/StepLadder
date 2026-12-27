@@ -28,6 +28,7 @@ import { AssignmentsService } from '../assignments/assignments.service';
 import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
+import { cooldownEndsAt } from '../submissions/submission-timing.rule';
 import { gradedBySummary } from '../submissions/dto/submission-response.dto';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import {
@@ -743,10 +744,12 @@ export class StepsService {
       user,
     );
 
+    const isStaff =
+      isAdminOnly(user) ||
+      (await this.assignmentsService.isCourseStaff(assignment, user));
     // Students get nothing about the steps until the assignment opens
-    const hidesSteps =
-      !isOpen(assignment) &&
-      !(await this.assignmentsService.isCourseStaff(assignment, user));
+    const hidesSteps = !isOpen(assignment) && !isStaff;
+    const now = new Date();
 
     // Get all steps for this assignment
     const steps = hidesSteps
@@ -893,6 +896,14 @@ export class StepsService {
         grade,
         gradeOverride: stepOverrideDto(solution, original),
         attemptOverride: attemptOverrideDto(step, solution),
+        cooldownEndsAt: isStaff
+          ? null
+          : (cooldownEndsAt(
+              step,
+              rawSubmissions.at(-1)?.createdAt,
+              now,
+              solution?.cooldownResetAt,
+            )?.toISOString() ?? null),
         attempts,
       });
     }

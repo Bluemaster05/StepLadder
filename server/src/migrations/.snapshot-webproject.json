@@ -9326,6 +9326,23 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "cooldown_reset_at": {
+          "name": "cooldown_reset_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "extra_attempts": {
           "name": "extra_attempts",
           "type": "int",

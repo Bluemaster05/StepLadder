@@ -24,6 +24,18 @@ describe('cooldownEndsAt', () => {
   });
 });
 
+describe('a reset cooldown', () => {
+  const step = { resubmitCooldownMinutes: 30 };
+
+  it('lets go of the submissions made before it, and no later ones', () => {
+    const submitted = at('11:45:00');
+    expect(cooldownEndsAt(step, submitted, now, at('11:50:00'))).toBeNull();
+    expect(cooldownEndsAt(step, submitted, now, at('11:40:00'))).toEqual(
+      at('12:15:00'),
+    );
+  });
+});
+
 describe('gradingStartsAt', () => {
   it('adds the delay, if there is one', () => {
     expect(gradingStartsAt({ gradingDelayMinutes: 10 }, now)).toEqual(

@@ -24,9 +24,10 @@ const submission: StepSubmissionState = {
 
 const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 
-const show = (fields: object) =>
+const show = (fields: object, props: object = {}) =>
   render(
     <StepSubmissionArea
+      {...props}
       step={
         ok<StepDisplayItem>({
           id: 1,
@@ -46,8 +47,9 @@ const show = (fields: object) =>
   );
 
 /** A step whose one attempt failed to grade, so the answer box is open again. */
-const submittedAgo = (minutes: number) => ({
+const submittedAgo = (minutes: number, cooldownEndsAt: string | null) => ({
   submissionStatus: 'IN_PROGRESS',
+  cooldownEndsAt,
   attempts: [
     {
       id: 9,
@@ -83,14 +85,20 @@ describe('StepSubmissionArea with a cooldown and a grading delay', () => {
   });
 
   it('counts down and holds back submitting during the cooldown', () => {
-    show(submittedAgo(5));
+    show(submittedAgo(5, minutesFromNow(40)));
     expect(screen.getByText(/(40m 00|39m 59)s/)).toBeTruthy();
     expect(submitButton().disabled).toBe(true);
   });
 
-  it('opens again once the cooldown has passed', () => {
-    show(submittedAgo(46));
+  it('opens again once the cooldown has passed or was reset', () => {
+    show(submittedAgo(5, null));
     expect(submitButton().disabled).toBe(false);
+  });
+
+  it('leaves both out for teachers and TAs, who are not held to them', () => {
+    show({}, { skipsWaits: true });
+    expect(screen.queryByText(/45 minutes/)).toBeNull();
+    expect(screen.queryByText(/1 hour 30 minutes/)).toBeNull();
   });
 
   it('says when a delayed submission will be graded', () => {

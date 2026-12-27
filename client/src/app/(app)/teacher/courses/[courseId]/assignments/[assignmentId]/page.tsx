@@ -104,6 +104,7 @@ function TeacherAssignmentPageContent() {
         graderHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
         needsGradingCount={gradingCounts?.needsGrading}
         gradingRunsHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
+        liveGradingHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/live-grading` : undefined}
         progressOverviewHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
         similarityHref={params?.courseId ? `/teacher/courses/${params.courseId}/assignments/${assignmentId}/similarity` : undefined}
         similarityOpenCount={similarityOpenCount}

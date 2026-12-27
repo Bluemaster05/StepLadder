@@ -7,7 +7,7 @@ import {
   PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import { EntityManager, LockMode, wrap } from '@mikro-orm/postgresql';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { UpdateSubmissionDto } from './dto/update-submission.dto';
 import { CheckoffStepDto } from './dto/checkoff-step.dto';
@@ -94,6 +94,7 @@ const UPLOAD_GONE =
   'This submission cannot be re-run because its uploaded file was deleted';
 const GRADING_UNAVAILABLE =
   'Grading is currently unavailable. Please try again later.';
+const NOT_SCHEDULED = 'This submission is no longer held by a grading delay.';
 
 interface StoredUpload {
   filePath: string;
@@ -137,12 +138,11 @@ export class SubmissionsService {
     const closed = closedMessage(assignment);
     const isSequential =
       assignment.stepProgressionMode === StepProgressionModeEnum.SEQUENTIAL;
-    if (
-      (closed || isSequential) &&
-      !isAdminOnly(userPayload) &&
-      // Teachers and TAs test any step, whatever its order, closed or not
-      !(await this.assignmentsService.isCourseStaff(assignment, userPayload))
-    ) {
+    // Teachers and TAs test any step, whatever its order, closed or not, without its waits
+    const isStaff =
+      isAdminOnly(userPayload) ||
+      (await this.assignmentsService.isCourseStaff(assignment, userPayload));
+    if ((closed || isSequential) && !isStaff) {
       if (closed) throw new ConflictException(closed);
       const isUnlocked = await this.stepsService.isStepUnlocked(
         userPayload,
@@ -162,6 +162,7 @@ export class SubmissionsService {
       userPayload,
       createSubmissionDto,
       file,
+      isStaff,
     );
 
     if (run) {
@@ -198,6 +199,7 @@ export class SubmissionsService {
     userPayload: JwtPayload,
     createSubmissionDto: CreateSubmissionDto,
     file: Express.Multer.File | undefined,
+    isStaff: boolean,
   ): Promise<{
     solution: Solution;
     submission: Submission;
@@ -239,13 +241,18 @@ export class SubmissionsService {
           );
         }
 
-        if (step.resubmitCooldownMinutes) {
+        if (step.resubmitCooldownMinutes && !isStaff) {
           const latest = await em.findOne(
             Submission,
             { solution: solution.id },
             { orderBy: { createdAt: 'desc', id: 'desc' } },
           );
-          const endsAt = cooldownEndsAt(step, latest?.createdAt, now);
+          const endsAt = cooldownEndsAt(
+            step,
+            latest?.createdAt,
+            now,
+            solution.cooldownResetAt,
+          );
           if (endsAt) {
             throw new ConflictException(
               `You can submit again in ${formatWait(endsAt.getTime() - now.getTime())}.`,
@@ -304,7 +311,8 @@ export class SubmissionsService {
       solution.attempts = (solution.attempts ?? 0) + 1;
 
       const isAutograde = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
-      const queuedAt = isAutograde ? gradingStartsAt(step, now) : null;
+      const queueAt = isStaff ? now : gradingStartsAt(step, now);
+      const queuedAt = isAutograde ? queueAt : null;
       const submission = em.create(Submission, {
         content,
         solution,
@@ -351,6 +359,102 @@ export class SubmissionsService {
     );
     run.jobId = job.id ?? null;
     await this.em.flush();
+  }
+
+  /** Grade a submission now instead of when its step's grading delay ends. */
+  async startGrading(id: number, user: JwtPayload): Promise<void> {
+    const submission = await this.findOne(id, user);
+    await this.em.populate(submission, [
+      'solution.step.submissionType',
+      'solution.step.assignment.course',
+    ]);
+    const { step } = submission.solution;
+    assertCourseNotArchived(step.assignment.course);
+
+    const { run, delayedUntil } = await this.em.transactional(async (em) => {
+      await em.refresh(submission, { lockMode: LockMode.PESSIMISTIC_WRITE });
+      const now = new Date();
+      const delayedUntil = submission.gradingQueuedAt;
+      const run =
+        submission.status === GradingStatusEnum.QUEUED &&
+        delayedUntil &&
+        delayedUntil > now
+          ? await em.findOne(
+              GradingRun,
+              { submission: submission.id, status: GradingStatusEnum.QUEUED },
+              { orderBy: { runNumber: 'desc' } },
+            )
+          : null;
+      if (!run || !delayedUntil) throw new ConflictException(NOT_SCHEDULED);
+      wrap(submission).assign({ gradingQueuedAt: now });
+      wrap(run).assign({ queuedAt: now });
+      return { run, delayedUntil };
+    });
+
+    try {
+      const isQueued =
+        run.jobId != null &&
+        (await this.gradingQueueService.queue.startNow(run.jobId));
+      if (!isQueued) await this.enqueueGrading(submission, step, run);
+    } catch (err) {
+      this.logger.error('Failed to start a delayed grading job', stackOf(err));
+      // Its job still starts when the delay ends
+      const stillQueued = { status: GradingStatusEnum.QUEUED };
+      await this.em.nativeUpdate(
+        Submission,
+        { id: submission.id, ...stillQueued },
+        { gradingQueuedAt: delayedUntil },
+      );
+      await this.em.nativeUpdate(
+        GradingRun,
+        { id: run.id, ...stillQueued },
+        { queuedAt: delayedUntil },
+      );
+      throw new ServiceUnavailableException(GRADING_UNAVAILABLE);
+    }
+  }
+
+  /**
+   * Saves a grade given by a person, which always wins over the autograder: a run still
+   * waiting is dropped, and one already running keeps its result to itself (see
+   * GradingWorker.isSuperseded). The lock makes a worker about to start or finish wait for
+   * this, or this for the worker.
+   */
+  private async saveHandGrade(
+    submission: Submission,
+    grade: { grade: number; feedback_html?: string; gradedBy: User | null },
+  ): Promise<void> {
+    const waiting = await this.em.transactional(async (em) => {
+      await em.refresh(submission, { lockMode: LockMode.PESSIMISTIC_WRITE });
+      const runs =
+        submission.status === GradingStatusEnum.QUEUED
+          ? await em.find(GradingRun, {
+              submission: submission.id,
+              status: GradingStatusEnum.QUEUED,
+            })
+          : [];
+      const jobIds = runs.map((run) => run.jobId);
+      runs.forEach((run) => em.remove(run));
+      wrap(submission).assign({
+        ...grade,
+        status: GradingStatusEnum.GRADED,
+        gradingError: null,
+        gradingFinishedAt: new Date(),
+      });
+      await em.flush();
+      return jobIds;
+    });
+    for (const jobId of waiting) {
+      if (!jobId) continue;
+      try {
+        await this.gradingQueueService.queue.drop(jobId);
+      } catch (err) {
+        // The worker skips it: the submission isn't waiting for a grade any more
+        this.logger.warn(
+          `Could not remove grading job ${jobId}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
   }
 
   /** Needs step.submissionType. */
@@ -846,14 +950,6 @@ export class SubmissionsService {
     const submission = await this.findOne(id, user);
     await this.em.populate(submission, ['solution.step.assignment.course']);
     assertCourseNotArchived(submission.solution?.step?.assignment?.course);
-    if (
-      submission.status === GradingStatusEnum.QUEUED ||
-      submission.status === GradingStatusEnum.RUNNING
-    ) {
-      throw new ConflictException(
-        `Submission with id ${id} is currently being autograded`,
-      );
-    }
     const { grade, feedback_html } = updateSubmissionDto;
     await this.em.populate(submission, ['solution.step']);
     const maxPoints = submission.solution.step.points;
@@ -861,18 +957,14 @@ export class SubmissionsService {
       throw new BadRequestException(`Grade can't be more than ${maxPoints}.`);
     }
     const grader = await this.em.findOne(User, { id: user.id });
-    wrap(submission).assign({
+    await this.saveHandGrade(submission, {
       grade,
       // Grading without feedback keeps whatever feedback is already there
       ...(feedback_html !== undefined && {
         feedback_html: sanitizeFeedbackHtml(feedback_html),
       }),
-      status: GradingStatusEnum.GRADED,
-      gradedBy: grader ?? null,
-      gradingError: null,
-      gradingFinishedAt: new Date(),
+      gradedBy: grader,
     });
-    await this.em.flush();
 
     // After manual grading, evaluate step completion
     await this.stepCompletionService.evaluateStepCompletion(
@@ -938,13 +1030,10 @@ export class SubmissionsService {
     // Approve: set grade to full points and add feedback
     if (checkoffDto.approve) {
       const grader = await this.em.findOne(User, { id: user.id });
-      wrap(submission).assign({
+      await this.saveHandGrade(submission, {
         grade: stepEntity.points,
         feedback_html: sanitizeFeedbackHtml(checkoffDto.feedback_html ?? ''),
-        status: GradingStatusEnum.GRADED,
-        gradedBy: grader ?? null,
-        gradingError: null,
-        gradingFinishedAt: new Date(),
+        gradedBy: grader,
       });
     } else {
       // Un-approve: remove the grade so the step goes back to incomplete

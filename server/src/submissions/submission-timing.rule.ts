@@ -2,13 +2,18 @@ import type { Step } from '../steps/entities/step.entity';
 
 const MS_PER_MINUTE = 60_000;
 
-/** When a student who last submitted at `lastSubmittedAt` may submit again, or null if now. */
+/**
+ * When a student who last submitted at `lastSubmittedAt` may submit again, or null if now.
+ * Staff can reset the cooldown, which lets go of every submission made before that.
+ */
 export function cooldownEndsAt(
   step: Pick<Step, 'resubmitCooldownMinutes'>,
   lastSubmittedAt: Date | null | undefined,
   now: Date,
+  resetAt?: Date | null,
 ): Date | null {
   if (!step.resubmitCooldownMinutes || !lastSubmittedAt) return null;
+  if (resetAt && resetAt >= lastSubmittedAt) return null;
   const endsAt = new Date(
     lastSubmittedAt.getTime() + step.resubmitCooldownMinutes * MS_PER_MINUTE,
   );

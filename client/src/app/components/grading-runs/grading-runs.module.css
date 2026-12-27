@@ -454,6 +454,29 @@ button.counter:hover,
   margin-top: 16px;
 }
 
+/* ---------- Live grading ---------- */
+
+/* Same column widths while rows come and go */
+.liveTable {
+  table-layout: fixed;
+}
+
+.liveTable th:last-child {
+  width: 160px;
+}
+
+.liveTable .actionCell {
+  text-align: right;
+}
+
+.liveTable .actionCell > [aria-hidden='true'] {
+  margin-left: auto;
+}
+
+.liveSearch {
+  width: 260px;
+}
+
 /* ---------- Run detail ---------- */
 
 .detailHeader {
@@ -749,6 +772,31 @@ button.counter:hover,
     color: var(--text-muted);
   }
 
+  /* Two columns, so a class's worth of rows isn't endless */
+  .liveTable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+
+  .liveTable .cellSub {
+    overflow-wrap: anywhere;
+  }
+
+  .liveTable .actionCell {
+    align-self: end;
+    text-align: left;
+  }
+
+  .liveTable .actionCell > [aria-hidden='true'] {
+    margin-left: 0;
+  }
+
+  .liveTable .actionCell:empty {
+    display: none;
+  }
+
+  .liveSearch,
   .select,
   .input,
   .field {

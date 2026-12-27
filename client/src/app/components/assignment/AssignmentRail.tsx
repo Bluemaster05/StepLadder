@@ -115,6 +115,7 @@ export interface StaffGradingPanelProps {
   steps: StepDisplayItem[];
   graderHref?: string;
   gradingRunsHref?: string;
+  liveGradingHref?: string;
   needsGradingCount: number;
 }
 
@@ -124,6 +125,7 @@ export function StaffGradingPanel({
   steps,
   graderHref,
   gradingRunsHref,
+  liveGradingHref,
   needsGradingCount,
 }: StaffGradingPanelProps) {
   return (
@@ -175,11 +177,18 @@ export function StaffGradingPanel({
           </div>
         );
       })}
-      {gradingRunsHref && (
-        <AppLink href={gradingRunsHref} className={styles.panelLink}>
-          View all grading runs →
-        </AppLink>
-      )}
+      <div className={styles.panelLinks}>
+        {liveGradingHref && (
+          <AppLink href={liveGradingHref} className={styles.panelLink}>
+            View live grading →
+          </AppLink>
+        )}
+        {gradingRunsHref && (
+          <AppLink href={gradingRunsHref} className={styles.panelLink}>
+            View all grading runs →
+          </AppLink>
+        )}
+      </div>
     </section>
   );
 }

@@ -349,6 +349,7 @@ class FakeEntityManager {
   fork = vi.fn(() => this);
   refresh = vi.fn((entity: object) => Promise.resolve(entity));
   flush = vi.fn(() => Promise.resolve());
+  transactional = <T>(work: (em: this) => Promise<T>) => work(this);
 
   find = vi.fn((entity: unknown, where: Where) => {
     if (entity !== Submission) return Promise.resolve([]);
@@ -626,6 +627,25 @@ describe('GradingWorker', () => {
         expect(submission.status).toBe(status);
         expect(run.status).toBe(GradingStatusEnum.QUEUED);
         expect(em.flush).not.toHaveBeenCalled();
+        expect(h.startContainer).not.toHaveBeenCalled();
+      });
+
+      it('leaves a grade given by hand just before the run starts', async () => {
+        em.refresh.mockImplementationOnce((entity) => {
+          Object.assign(submission, {
+            status: GradingStatusEnum.GRADED,
+            grade: 9,
+          });
+          return Promise.resolve(entity);
+        });
+        await expect(processor()(asJob(makeJob()))).rejects.toBeInstanceOf(
+          StaleGradingJobError,
+        );
+        expect(submission).toMatchObject({
+          status: GradingStatusEnum.GRADED,
+          grade: 9,
+        });
+        expect(run.status).toBe(GradingStatusEnum.QUEUED);
         expect(h.startContainer).not.toHaveBeenCalled();
       });
 

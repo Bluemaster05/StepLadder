@@ -92,7 +92,7 @@ export function StaffStepBody({
             </svg>
           </summary>
           <div className={styles.testStepBody}>
-            <StepSubmissionArea step={step} submission={submission} onBrowseFiles={onBrowseFiles} />
+            <StepSubmissionArea step={step} submission={submission} skipsWaits onBrowseFiles={onBrowseFiles} />
           </div>
         </details>
       )}

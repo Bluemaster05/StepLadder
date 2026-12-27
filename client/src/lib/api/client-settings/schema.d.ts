@@ -1184,6 +1184,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/submissions/{id}/start-grading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grade a submission now instead of after its step's grading delay */
+        post: operations["SubmissionsController_startGrading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/submissions/{id}": {
         parameters: {
             query?: never;
@@ -1199,7 +1216,10 @@ export interface paths {
         delete: operations["SubmissionsController_remove"];
         options?: never;
         head?: never;
-        /** Used to grade a submission */
+        /**
+         * Used to grade a submission
+         * @description Takes the place of autograding that is waiting, delayed or running.
+         */
         patch: operations["SubmissionsController_update"];
         trace?: never;
     };
@@ -1457,6 +1477,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assignments/{id}/live-grading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is happening to students' submissions right now
+         * @description Meant for polling. Submissions scheduled, queued or running, ones finished in the last 5 minutes, and students waiting on a resubmission cooldown.
+         */
+        get: operations["LiveGradingController_forAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/steps/{id}/students/{studentId}/grade-override": {
         parameters: {
             query?: never;
@@ -1506,6 +1546,23 @@ export interface paths {
         post?: never;
         /** Remove a student's extra attempts on a step */
         delete: operations["StudentOverridesController_clearExtraAttempts"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{id}/students/{studentId}/cooldown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End a student's current resubmission cooldown on a step, so they can submit again now */
+        delete: operations["StudentOverridesController_resetCooldown"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4829,6 +4886,11 @@ export interface components {
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
             /** @description Set when the teacher granted this student extra attempts */
             attemptOverride?: components["schemas"]["AttemptOverrideDto"] | null;
+            /**
+             * Format: date-time
+             * @description When the step's resubmission cooldown lets this user submit again. Null when they aren't waiting on it.
+             */
+            cooldownEndsAt: string | null;
             /** @description List of past attempts for this step */
             attempts: components["schemas"]["StepAttemptDto"][];
         };
@@ -5888,6 +5950,64 @@ export interface components {
             runs: components["schemas"]["GradingRunListItemDto"][];
             /** @description All of the student's submissions on this step, this one included, oldest first */
             attempts: components["schemas"]["SubmissionAttemptDto"][];
+        };
+        LiveSubmissionDto: {
+            studentId: number;
+            studentName: string;
+            studentEmail: string;
+            stepId: number;
+            stepOrder: number;
+            stepTitle: string | null;
+            submissionId: number;
+            status: components["schemas"]["GradingStatusEnum"];
+            /** Format: date-time */
+            submittedAt: string;
+            /**
+             * Format: date-time
+             * @description When it joined the grading queue. In the future while the step's grading delay holds it back.
+             */
+            queuedAt: string | null;
+            stepPoints: number;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Place in the grading queue, across every course: 1 is next */
+            queuePosition: number | null;
+            grade: number | null;
+            errorReason: string | null;
+            /** @description Its latest grading run */
+            runId: number | null;
+        };
+        LiveCooldownDto: {
+            studentId: number;
+            studentName: string;
+            studentEmail: string;
+            stepId: number;
+            stepOrder: number;
+            stepTitle: string | null;
+            submissionId: number;
+            status: components["schemas"]["GradingStatusEnum"];
+            /** Format: date-time */
+            submittedAt: string;
+            /**
+             * Format: date-time
+             * @description When it joined the grading queue. In the future while the step's grading delay holds it back.
+             */
+            queuedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the student can submit again
+             */
+            endsAt: string;
+        };
+        LiveGradingDto: {
+            /** Format: date-time */
+            serverTime: string;
+            /** @description Students' submissions being autograded or waiting to be, and ones graded in the last few minutes */
+            submissions: components["schemas"]["LiveSubmissionDto"][];
+            /** @description Students who must wait before their next attempt */
+            cooldowns: components["schemas"]["LiveCooldownDto"][];
         };
         SetGradeOverrideDto: {
             /**
@@ -11717,6 +11837,58 @@ export interface operations {
             };
         };
     };
+    SubmissionsController_startGrading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The submission is not waiting on a grading delay. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     SubmissionsController_findOne: {
         parameters: {
             query?: never;
@@ -11858,7 +12030,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Conflict. The submission cannot be updated because it has already been graded. */
+            /** @description Conflict. The course is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12447,6 +12619,43 @@ export interface operations {
             };
         };
     };
+    LiveGradingController_forAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveGradingDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     GradeOverridesController_setForStep: {
         parameters: {
             query?: never;
@@ -12664,6 +12873,42 @@ export interface operations {
         };
     };
     StudentOverridesController_clearExtraAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentOverridesController_resetCooldown: {
         parameters: {
             query?: never;
             header?: never;

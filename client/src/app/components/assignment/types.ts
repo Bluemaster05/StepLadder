@@ -58,6 +58,8 @@ export interface StepDisplayItem extends StepResponseDto {
   grade?: number | null;
   gradeOverride?: GradeOverride | null;
   attemptOverride?: AttemptOverride | null;
+  /** When the resubmission cooldown lets the student submit again; null when it isn't holding them. */
+  cooldownEndsAt?: string | null;
   attempts?: StepAttemptItem[];
 }
 
@@ -77,6 +79,7 @@ export function stepProgressFields(entry: StepProgressEntryDto | undefined) {
     grade: entry?.grade ?? null,
     gradeOverride: entry?.gradeOverride ?? null,
     attemptOverride: entry?.attemptOverride ?? null,
+    cooldownEndsAt: entry?.cooldownEndsAt ?? null,
     attempts: entry?.attempts ?? [],
   } satisfies Partial<StepDisplayItem>;
 }

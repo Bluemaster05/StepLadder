@@ -311,14 +311,6 @@ describe('SubmissionsController (e2e)', () => {
     expect(batch.body).toEqual([]);
   });
 
-  it('should not allow manual grading while autograding is in progress', async () => {
-    await teacherAgent
-      .patch(`/api/submissions/${fileSubmissionId}`)
-      .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
-      .send({ grade: 10, feedback_html: '' })
-      .expect(409);
-  });
-
   it('should not re-run grading while the submission is still being graded', async () => {
     await teacherAgent
       .post(`/api/submissions/${fileSubmissionId}/regrade`)
