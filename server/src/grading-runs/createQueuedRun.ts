@@ -9,6 +9,8 @@ import { currentLogContext } from '../logging/logContext';
 interface QueuedRunOptions {
   graderFileName?: string | null;
   requestedByUserId?: number;
+  /** When it joins the queue, for a delayed run. Now unless set. */
+  queuedAt?: Date;
 }
 
 /**
@@ -48,14 +50,15 @@ export async function createQueuedRuns(
   // A worker retrying a crashed run keeps the request that queued it
   const requestId = currentLogContext()?.requestId ?? null;
   return submissions.map((submission) => {
-    const { graderFileName, requestedByUserId } = optionsFor(submission);
+    const { graderFileName, requestedByUserId, queuedAt } =
+      optionsFor(submission);
     const run = em.create(GradingRun, {
       submission,
       step: submission.solution.step,
       runNumber: (lastNumber.get(submission.id) ?? 0) + 1,
       trigger,
       status: GradingStatusEnum.QUEUED,
-      queuedAt: new Date(),
+      queuedAt: queuedAt ?? new Date(),
       graderFileName: graderFileName ?? null,
       requestId,
       requestedBy: requestedByUserId

@@ -222,8 +222,7 @@ export class GradingWorker
         async (job, token) =>
           runWithLogContext(jobLogContext(job), () =>
             waitForDatabase(job, token, async () => {
-              const { type, content, instructorCodeName, submissionId } =
-                job.data;
+              const { type, content, submissionId } = job.data;
 
               // Fork the EntityManager for this worker context
               const em = this.entityManager.fork();
@@ -248,14 +247,33 @@ export class GradingWorker
                 );
               }
 
+              // The step's grader as it is now: a replaced one is deleted, and a delayed
+              // submission can wait for days
+              const instructorCodeName =
+                submission.solution.step.gradingFileName ??
+                job.data.instructorCodeName;
+
               // A setup or grader image that still needs building is built on the
               // grader-images queue; this job waits for it rather than building it here,
               // which would hold the only grading slot for the whole build
-              if (await this.waitForImage(em, job, submission, token)) {
+              if (
+                await this.waitForImage(
+                  em,
+                  job,
+                  submission,
+                  instructorCodeName,
+                  token,
+                )
+              ) {
                 throw new DelayedError();
               }
 
-              const run = await this.startRun(em, job, submission);
+              const run = await this.startRun(
+                em,
+                job,
+                submission,
+                instructorCodeName,
+              );
               // A retry after a crash records into a new run
               const logContext = currentLogContext();
               if (logContext) logContext.gradingRunId = run.id;
@@ -432,6 +450,7 @@ export class GradingWorker
     em: EntityManager,
     job: Job<GradingJobData>,
     submission: Submission,
+    instructorCodeName: string,
     token: string | undefined,
   ): Promise<boolean> {
     if (!token) return false;
@@ -444,7 +463,7 @@ export class GradingWorker
       pending = await this.imageBuilder.isImagePending(
         em,
         config,
-        job.data.instructorCodeName,
+        instructorCodeName,
       );
     } catch {
       return false;
@@ -475,8 +494,9 @@ export class GradingWorker
     em: EntityManager,
     job: Job<GradingJobData>,
     submission: Submission,
+    instructorCodeName: string,
   ): Promise<GradingRun> {
-    const { runId, instructorCodeName } = job.data;
+    const { runId } = job.data;
     // Jobs queued before runs existed have no runId; use the backfilled run
     let run = runId
       ? await em.findOne(GradingRun, { id: runId, submission: submission.id })

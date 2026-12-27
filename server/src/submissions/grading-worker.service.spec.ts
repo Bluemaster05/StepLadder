@@ -666,6 +666,15 @@ describe('GradingWorker', () => {
         expect(createQueuedRun).not.toHaveBeenCalled();
       });
 
+      it("uses the step's current grader when it was replaced while the job waited", async () => {
+        submission.solution.step.gradingFileName = 'replaced.zip';
+        await processor()(asJob(makeJob()));
+        expect(prepareWorkspace).toHaveBeenCalledWith(
+          expect.objectContaining({ graderFileName: 'replaced.zip' }),
+        );
+        expect(run.graderFileName).toBe('replaced.zip');
+      });
+
       it('accepts a RUNNING submission (a stalled job picked up again)', async () => {
         submission.status = GradingStatusEnum.RUNNING;
         await processor()(asJob(makeJob()));

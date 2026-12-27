@@ -4471,6 +4471,10 @@ export interface components {
              * @example 50
              */
             max_upload_mb?: number;
+            /** @description Minutes a student waits after submitting before they can submit again. Null, empty or omitted means no wait. */
+            resubmit_cooldown_minutes?: number | null;
+            /** @description Autograded steps: minutes a submission waits before it joins the grading queue. Null, empty or omitted means no wait. */
+            grading_delay_minutes?: number | null;
             /**
              * @description Compare students' submissions on this step and flag ones that look alike (default true)
              * @example true
@@ -4590,6 +4594,16 @@ export interface components {
              * @example 50
              */
             maxUploadMb: number;
+            /**
+             * @description Minutes a student waits after submitting before they can submit again (null if none)
+             * @example 30
+             */
+            resubmitCooldownMinutes?: number | null;
+            /**
+             * @description Minutes an autograded submission waits before it joins the grading queue (null if none)
+             * @example 10
+             */
+            gradingDelayMinutes?: number | null;
             /** @description Grading reminders for the teacher and TAs, in gradingNotesFormat. Only sent to course staff. */
             gradingNotes?: string | null;
             /**
@@ -4690,6 +4704,10 @@ export interface components {
              * @example 50
              */
             max_upload_mb?: number;
+            /** @description Minutes a student waits after submitting before they can submit again. Null, empty or omitted means no wait. */
+            resubmit_cooldown_minutes?: number | null;
+            /** @description Autograded steps: minutes a submission waits before it joins the grading queue. Null, empty or omitted means no wait. */
+            grading_delay_minutes?: number | null;
             /**
              * @description Compare students' submissions on this step and flag ones that look alike (default true)
              * @example true
@@ -5412,7 +5430,7 @@ export interface components {
             submittedAt: string;
             /**
              * Format: date-time
-             * @description When the current autograde job was queued. Differs from submittedAt after a re-run. Null for manually graded steps.
+             * @description When the current autograde job was queued. Differs from submittedAt after a re-run, and is in the future while the step delays grading. Null for manually graded steps.
              * @example 2026-09-29T12:00:00.000Z
              */
             queuedAt: string | null;
@@ -5445,7 +5463,7 @@ export interface components {
              */
             queueWaitMs: number | null;
             /**
-             * @description Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED.
+             * @description Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED and queuedAt has passed.
              * @example 3
              */
             queuePosition: number | null;

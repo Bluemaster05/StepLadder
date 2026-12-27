@@ -93,6 +93,10 @@ export function useStepEditorForm({
   const [limitAttempts, setLimitAttempts] = useState(step?.max_attempts != null);
   const [maxAttempts, setMaxAttempts] = useState(step?.max_attempts ?? 3);
   const [gradePolicy, setGradePolicy] = useState<StepGradePolicy>(step?.gradePolicy ?? 'HIGHEST');
+  const [resubmitCooldownMinutes, setResubmitCooldownMinutes] = useState<number | null>(
+    step?.resubmitCooldownMinutes ?? null
+  );
+  const [gradingDelayMinutes, setGradingDelayMinutes] = useState<number | null>(step?.gradingDelayMinutes ?? null);
   const [checkSimilarity, setCheckSimilarity] = useState(step?.similarityCheckEnabled ?? true);
   const [boilerplatePercent, setBoilerplatePercent] = useState<number | null>(
     step?.similarityBoilerplatePercent ?? null
@@ -193,6 +197,7 @@ export function useStepEditorForm({
   const isAutograde = gradingType === 'AUTOGRADE';
   const isUngraded = gradingType === 'NONE';
   const submissionType = submissionTypes.find((s) => s.id === submissionTypeId)?.type;
+  const hasSubmissions = submissionType !== undefined && submissionType !== 'None';
   const isFileUpload = isFileSubmissionType(submissionType);
 
   const missing = missingStepParts({
@@ -209,6 +214,8 @@ export function useStepEditorForm({
     minScore: isUngraded ? null : minScore,
     limitAttempts,
     maxAttempts,
+    resubmitCooldownMinutes: isUngraded ? null : resubmitCooldownMinutes,
+    gradingDelayMinutes: isAutograde ? gradingDelayMinutes : null,
     hasInstructions: !isContentDraftEmpty(instructions),
   });
 
@@ -232,6 +239,8 @@ export function useStepEditorForm({
         min_score: isUngraded || minScore === null || Number.isNaN(minScore) ? null : minScore,
         max_attempts: limitAttempts ? maxAttempts : null,
         grade_policy: gradePolicy,
+        resubmit_cooldown_minutes: isUngraded ? null : resubmitCooldownMinutes,
+        grading_delay_minutes: isAutograde ? gradingDelayMinutes : null,
         similarity_check_enabled: checkSimilarity,
         similarity_boilerplate_percent: boilerplatePercent,
         similarity_threshold_percent: thresholdPercent,
@@ -316,6 +325,7 @@ export function useStepEditorForm({
       buildCommand,
       checkSimilarity,
       gradePolicy,
+      gradingDelayMinutes,
       gradingNotes,
       gradingTypeId,
       graderConfigId,
@@ -331,6 +341,7 @@ export function useStepEditorForm({
       onSaved,
       order,
       points,
+      resubmitCooldownMinutes,
       stepId,
       submissionTypeId,
       thresholdPercent,
@@ -417,13 +428,17 @@ export function useStepEditorForm({
     setMaxAttempts: edited(setMaxAttempts),
     gradePolicy,
     setGradePolicy: edited(setGradePolicy),
+    resubmitCooldownMinutes,
+    setResubmitCooldownMinutes: edited(setResubmitCooldownMinutes),
+    gradingDelayMinutes,
+    setGradingDelayMinutes: edited(setGradingDelayMinutes),
     checkSimilarity,
     setCheckSimilarity: edited(setCheckSimilarity),
     boilerplatePercent,
     setBoilerplatePercent: edited(setBoilerplatePercent),
     thresholdPercent,
     setThresholdPercent: edited(setThresholdPercent),
-    hasSubmissions: submissionType !== undefined && submissionType !== 'None',
+    hasSubmissions,
     instructions,
     setInstructions: edited(setInstructions),
     gradingNotes,

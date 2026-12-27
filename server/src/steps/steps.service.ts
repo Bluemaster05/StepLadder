@@ -295,6 +295,8 @@ export class StepsService {
       ...(createStepDto.max_upload_mb !== undefined && {
         maxUploadMb: createStepDto.max_upload_mb,
       }),
+      resubmitCooldownMinutes: createStepDto.resubmit_cooldown_minutes ?? null,
+      gradingDelayMinutes: createStepDto.grading_delay_minutes ?? null,
       graderConfig,
       gradingNotesFormat:
         createStepDto.grading_notes_format ?? ContentFormatEnum.RICH_TEXT,
@@ -497,6 +499,8 @@ export class StepsService {
       grader_config_id,
       build_command,
       max_upload_mb,
+      resubmit_cooldown_minutes,
+      grading_delay_minutes,
       step_html,
       step_rich_text,
       grading_notes,
@@ -547,6 +551,12 @@ export class StepsService {
         unlockedAttempts: unlocked_attempts,
       }),
       ...(max_upload_mb !== undefined && { maxUploadMb: max_upload_mb }),
+      ...(resubmit_cooldown_minutes !== undefined && {
+        resubmitCooldownMinutes: resubmit_cooldown_minutes,
+      }),
+      ...(grading_delay_minutes !== undefined && {
+        gradingDelayMinutes: grading_delay_minutes,
+      }),
       ...(build_command !== undefined && {
         buildCommand: build_command?.trim() || null,
       }),
@@ -677,6 +687,8 @@ export class StepsService {
           status: {
             $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING],
           },
+          // Delayed runs that aren't due yet will use the new grader
+          queuedAt: { $lte: new Date() },
         });
         if (unfinished > 0) {
           throw new ConflictException(

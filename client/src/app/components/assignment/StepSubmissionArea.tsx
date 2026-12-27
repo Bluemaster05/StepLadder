@@ -16,6 +16,7 @@ import {
   type StepDisplayItem,
   type StepSubmissionState,
 } from './types';
+import { cooldownEndsAt, formatMinutes } from './stepTiming';
 import { isRichTextEmpty } from '@/app/components/content-editor';
 import { AttemptDetails, formatSubmissionDate } from './AttemptDetails';
 import {
@@ -24,7 +25,9 @@ import {
   computeGradingTimings,
   formatDuration,
   formatStatusDuration,
+  gradingStatusLabel,
   isAutogradeActive,
+  useCountdown,
   useNow,
 } from '@/app/components/grading-status';
 import { AttemptPager } from '@/app/components/pager';
@@ -95,6 +98,25 @@ function UploadIcon() {
   );
 }
 
+function ClockIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15 14" />
+    </svg>
+  );
+}
+
 function CloseIcon() {
   return (
     <svg
@@ -156,6 +178,7 @@ export function StepSubmissionArea({
   const [attemptPage, setAttemptPage] = useState(0);
   const [expandedAttemptIds, setExpandedAttemptIds] = useState<Set<number>>(() => new Set());
   const attemptDetailsId = useId();
+  const timingNoteId = useId();
   // Jump back to the latest attempt when a new one is submitted
   const attemptCount = step.attempts?.length ?? 0;
   const [seenAttemptCount, setSeenAttemptCount] = useState(attemptCount);
@@ -196,6 +219,13 @@ export function StepSubmissionArea({
   const showEditor =
     !readOnly && !isClosed && activeStatus === 'IN_PROGRESS' && !(latestFailed && !canReattempt);
 
+  // Live timer in the pill, plus one line of detail underneath when there's something to explain
+  const now = useNow(isAutograding || latestTimeline?.status === 'AWAITING_REVIEW');
+  const nowMs = now + gradingClockOffsetMs;
+  const cooldownEnd = canReattempt ? cooldownEndsAt(step, latestAttempt) : null;
+  const cooldownLeftMs = useCountdown(cooldownEnd === null ? null : cooldownEnd - gradingClockOffsetMs);
+  const isCoolingDown = cooldownLeftMs > 0;
+
   const badgeVariant = latestFailed
     ? 'error'
     : activeStatus === 'GRADED'
@@ -209,15 +239,12 @@ export function StepSubmissionArea({
       ? 'Graded'
       : activeStatus === 'SUBMITTED_FOR_REVIEW'
         ? isAutograding && latestTimeline
-          ? GRADING_STATUS_LABELS[latestTimeline.status]
+          ? gradingStatusLabel(latestTimeline, nowMs)
           : 'Submitted for grading'
         : isClosed
           ? 'Closed'
           : 'In progress';
 
-  // Live timer in the pill, plus one line of detail underneath when there's something to explain
-  const now = useNow(isAutograding || latestTimeline?.status === 'AWAITING_REVIEW');
-  const nowMs = now + gradingClockOffsetMs;
   const pillDuration =
     latestTimeline && badgeVariant !== 'inProgress'
       ? formatStatusDuration(latestTimeline, nowMs)
@@ -375,8 +402,20 @@ export function StepSubmissionArea({
     showContinue;
   const showPanelFooter = (!readOnly && isGraded) || showContinue;
 
+  // Shown above the submit button, so the waits are known before submitting
+  const timingNotes: string[] = [];
+  if (isCoolingDown) {
+    timingNotes.push(`You can submit again in ${formatDuration(cooldownLeftMs)}.`);
+  } else if (step.resubmitCooldownMinutes && attemptsLeft !== 1) {
+    timingNotes.push(`You must wait ${formatMinutes(step.resubmitCooldownMinutes)} after submitting before your next attempt.`);
+  }
+  if (step.gradingDelayMinutes && step.gradingType?.type === 'AUTOGRADE') {
+    timingNotes.push(`Grading starts ${formatMinutes(step.gradingDelayMinutes)} after you submit.`);
+  }
+
   const submitDisabled =
     isSubmitting ||
+    isCoolingDown ||
     (subType === 'RichText'
       ? isRichTextEmpty(richTextSubmissions[step.id] ?? null)
       : subType === 'PlainText'
@@ -448,7 +487,10 @@ export function StepSubmissionArea({
           {showPanelFooter && (
             <div className={styles.panelFooter}>
               {/* The answer box below shows the attempts while it's open */}
-              <span className={styles.footerNote}>{showEditor || isClosed ? '' : attemptsText}</span>
+              <span className={styles.footerNote}>
+                {showEditor || isClosed ? '' : attemptsText}
+                {!showEditor && !isClosed && isCoolingDown && ` · Next attempt in ${formatDuration(cooldownLeftMs)}`}
+              </span>
               <div className={styles.actions}>
                 {showReattempt && (
                   <button
@@ -567,6 +609,17 @@ export function StepSubmissionArea({
             </div>
           )}
 
+          {timingNotes.length > 0 && (
+            <div className={styles.timingNote} id={timingNoteId}>
+              <ClockIcon />
+              <div>
+                {timingNotes.map((note) => (
+                  <p key={note}>{note}</p>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className={styles.composerFooter}>
             <div className={styles.composerMeta}>
               <span>{attemptsText}</span>
@@ -587,6 +640,7 @@ export function StepSubmissionArea({
                 className={`${styles.button} ${styles.buttonPrimary}`}
                 onClick={handleSubmit}
                 disabled={submitDisabled}
+                aria-describedby={timingNotes.length > 0 ? timingNoteId : undefined}
               >
                 {isSubmitting ? 'Submitting…' : isCheckoff ? 'Request checkoff' : 'Submit step'}
               </button>
@@ -641,7 +695,7 @@ export function StepSubmissionArea({
                   <span className={styles.attemptRight}>
                     <span className={styles.attemptStatus}>
                       <span className={`${styles.dot} ${dotClass}`} aria-hidden="true" />
-                      {GRADING_STATUS_LABELS[status]}
+                      {gradingStatusLabel(attemptTimeline, nowMs)}
                     </span>
                     <span className={`${styles.attemptGrade} ${graded ? '' : styles.attemptGradeMuted}`}>
                       {graded

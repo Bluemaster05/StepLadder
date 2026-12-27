@@ -37,6 +37,11 @@ import {
 import { StepProgressionModeEnum } from '../steps/enums/stepProgressionMode.enum';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { effectiveMaxAttempts } from '../steps/step-completion.rule';
+import {
+  cooldownEndsAt,
+  formatWait,
+  gradingStartsAt,
+} from './submission-timing.rule';
 import { StepCompletionService } from './step-completion.service';
 import {
   createQueuedRun,
@@ -161,7 +166,7 @@ export class SubmissionsService {
 
     if (run) {
       try {
-        await this.enqueueGrading(submission, step, run);
+        await this.enqueueGrading(submission, step, run, run.queuedAt);
       } catch (err) {
         // Roll back so the student isn't left with an ungraded submission
         // that blocks every future attempt.
@@ -202,6 +207,7 @@ export class SubmissionsService {
       await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
         `submission:${step.id}:${user.id}`,
       ]);
+      const now = new Date();
       let solution = await this.solutionService.findByStepIdAndUserId(
         step.id,
         user.id,
@@ -231,6 +237,20 @@ export class SubmissionsService {
           throw new ConflictException(
             'Your last submission for this step has not been graded yet. Wait for it to finish before submitting again.',
           );
+        }
+
+        if (step.resubmitCooldownMinutes) {
+          const latest = await em.findOne(
+            Submission,
+            { solution: solution.id },
+            { orderBy: { createdAt: 'desc', id: 'desc' } },
+          );
+          const endsAt = cooldownEndsAt(step, latest?.createdAt, now);
+          if (endsAt) {
+            throw new ConflictException(
+              `You can submit again in ${formatWait(endsAt.getTime() - now.getTime())}.`,
+            );
+          }
         }
       }
 
@@ -284,6 +304,7 @@ export class SubmissionsService {
       solution.attempts = (solution.attempts ?? 0) + 1;
 
       const isAutograde = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
+      const queuedAt = isAutograde ? gradingStartsAt(step, now) : null;
       const submission = em.create(Submission, {
         content,
         solution,
@@ -292,18 +313,18 @@ export class SubmissionsService {
         status: isAutograde
           ? GradingStatusEnum.QUEUED
           : GradingStatusEnum.AWAITING_REVIEW,
-        gradingQueuedAt: isAutograde ? new Date() : null,
+        gradingQueuedAt: queuedAt,
       });
       em.persist([solution, submission]);
       await em.flush();
 
       // Committed with the submission, and before its job is queued, so a worker finds both
-      const run = isAutograde
+      const run = queuedAt
         ? await createQueuedRun(
             em,
             submission,
             GradingRunTriggerEnum.SUBMISSION,
-            { graderFileName: step.gradingFileName },
+            { graderFileName: step.gradingFileName, queuedAt },
           )
         : null;
       await em.flush();
@@ -315,6 +336,7 @@ export class SubmissionsService {
     submission: Submission,
     step: Step,
     run: GradingRun,
+    queueAt?: Date,
   ) {
     if (!step.gradingFileName) {
       throw new ConflictException(
@@ -324,6 +346,8 @@ export class SubmissionsService {
     const job = await this.gradingQueueService.queue.add(
       'grading',
       this.gradingJob(submission, step, step.gradingFileName, run),
+      // Held back by the step's grading delay, which re-runs skip
+      { delay: queueAt ? Math.max(0, queueAt.getTime() - Date.now()) : 0 },
     );
     run.jobId = job.id ?? null;
     await this.em.flush();

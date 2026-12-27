@@ -18,6 +18,7 @@ import type { GradingStatus, GradingTimeline } from '@/app/components/grading-st
 import type { GradeOverride } from '@/app/components/grade-override';
 import type { AttemptOverride } from '@/app/components/student-override';
 import { keptAttempt, type StepGradePolicy } from '@/lib/gradePolicy';
+import { MAX_STEP_WAIT_MINUTES } from './stepTiming';
 import type { GraderConfigOption } from '@/app/components/grader-configs/types';
 import type { GradingRunGroupDto } from '@/lib/api/grading-runs.api';
 import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
@@ -494,6 +495,8 @@ export interface StepCompletenessInput {
   minScore?: number | null;
   limitAttempts?: boolean;
   maxAttempts?: number;
+  resubmitCooldownMinutes?: number | null;
+  gradingDelayMinutes?: number | null;
   hasInstructions: boolean;
 }
 
@@ -503,6 +506,10 @@ export const MAX_STEP_NUMBER = 100_000;
 
 function isStepNumber(value: number): boolean {
   return Number.isInteger(value) && value >= 0 && value <= MAX_STEP_NUMBER;
+}
+
+function isStepWait(minutes: number | null | undefined): boolean {
+  return minutes == null || (Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_STEP_WAIT_MINUTES);
 }
 
 /**
@@ -536,6 +543,8 @@ export function missingStepParts(input: StepCompletenessInput): StepMissingPart[
   }
   const attempts = input.maxAttempts ?? 0;
   if (input.limitAttempts && !(isStepNumber(attempts) && attempts >= 1)) add('scoring', 'Attempt limit');
+  if (!isStepWait(input.resubmitCooldownMinutes)) add('scoring', 'Resubmission cooldown');
+  if (!isStepWait(input.gradingDelayMinutes)) add('scoring', 'Grading delay');
 
   if (!input.hasInstructions) add('instructions', 'Instructions');
   return missing;
@@ -609,6 +618,13 @@ export interface StepEditorFormState {
   /** Which grade counts when a student submits more than once. */
   gradePolicy: StepGradePolicy;
   setGradePolicy: (policy: StepGradePolicy) => void;
+
+  /** How long after submitting a student waits before submitting again; null for no wait. */
+  resubmitCooldownMinutes: number | null;
+  setResubmitCooldownMinutes: (minutes: number | null) => void;
+  /** Autograded steps: how long a submission waits before it is queued; null for no wait. */
+  gradingDelayMinutes: number | null;
+  setGradingDelayMinutes: (minutes: number | null) => void;
 
   /** Compare students' submissions with each other. */
   checkSimilarity: boolean;

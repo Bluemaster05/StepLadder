@@ -40,6 +40,8 @@ const FIELD_LABELS: Record<string, string> = {
   build_command: 'Build command',
   unlocked_attempts: 'Unlocked attempts',
   max_upload_mb: 'Max upload size',
+  resubmit_cooldown_minutes: 'Resubmission cooldown',
+  grading_delay_minutes: 'Grading delay',
   similarity_check_enabled: 'Similarity checking',
   similarity_boilerplate_percent: 'Starter code cutoff',
   similarity_threshold_percent: 'Similarity threshold',

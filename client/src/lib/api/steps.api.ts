@@ -9,6 +9,8 @@ const NULLABLE_FORM_FIELDS = new Set([
   'grader_config_id',
   'max_attempts',
   'min_score',
+  'resubmit_cooldown_minutes',
+  'grading_delay_minutes',
   'similarity_boilerplate_percent',
   'similarity_threshold_percent',
 ]);

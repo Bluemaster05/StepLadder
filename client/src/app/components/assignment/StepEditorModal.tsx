@@ -6,6 +6,7 @@ import { ContentEditor } from '@/app/components/content-editor';
 import { GraderConfigFacts } from '@/app/components/grader-configs/GraderConfigFacts';
 import { GraderConfigSelect } from '@/app/components/grader-configs/GraderConfigSelect';
 import { SimilaritySettings } from './SimilaritySettings';
+import { SubmissionTimingSettings } from './SubmissionTimingSettings';
 import { NumberSpinner } from '@/app/components/number-spinner';
 import { ImageBuildStatusPill } from '@/app/components/grading-runs/ImageBuildStatusPill';
 import Link from 'next/link';
@@ -585,6 +586,8 @@ export function StepEditorModal({
                     )}
                   </div>
                 </section>
+
+                {form.hasSubmissions && !isUngraded && <SubmissionTimingSettings form={form} />}
 
                 {form.hasSubmissions && <SimilaritySettings form={form} />}
               </>

@@ -136,6 +136,30 @@
   color: var(--text-muted);
 }
 
+/* The step's cooldown and grading delay, shown before submitting */
+.timingNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  background: var(--tint);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.timingNote p + p {
+  margin-top: 4px;
+}
+
+.timingNote svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
 .alert {
   padding: 12px;
   border-radius: 8px;
