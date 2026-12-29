@@ -6,6 +6,8 @@ import { GradingWorker } from './submissions/grading-worker.service';
 import { GradingQueueService } from './submissions/grading-queue.service';
 import { StepCompletionService } from './submissions/step-completion.service';
 import { MailService } from './mail/mail.service';
+import { EventNotificationsService } from './notifications/event-notifications.service';
+import { InAppNotificationsService } from './notifications/in-app-notifications.service';
 import { NotificationsService } from './notifications/notifications.service';
 import { LogStorageModule } from './logging/logStorage.module';
 import { GraderImageBuilder } from './grader-images/graderImageBuilder';
@@ -32,9 +34,12 @@ import { SimilarityWorker } from './similarity/similarity.worker';
     // Only used to look up queued jobs when recovering orphaned submissions at startup
     GradingQueueService,
     StepCompletionService,
-    // Queue the "fully graded" email. Not MailModule: only the API process sends
+    // Notify about grades and grading errors. Not MailModule: emails are only queued here,
+    // and the API process sends them
     MailService,
     NotificationsService,
+    InAppNotificationsService,
+    EventNotificationsService,
     // Setup and grader images: built for runs and from the grader-images queue (the
     // builder queues builds a waiting run needs)
     GraderImageBuilder,

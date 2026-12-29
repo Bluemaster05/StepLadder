@@ -1,3 +1,4 @@
+import { EventNotificationsService } from '../notifications/event-notifications.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { pageOf } from '../common/dto/page.dto';
@@ -31,7 +32,10 @@ function toDto(feedback: UserFeedback): UserFeedbackDto {
 
 @Injectable()
 export class UserFeedbackService {
-  constructor(private readonly em: EntityManager) {}
+  constructor(
+    private readonly em: EntityManager,
+    private readonly eventNotifications: EventNotificationsService,
+  ) {}
 
   async create(userId: number, dto: CreateUserFeedbackDto): Promise<void> {
     const feedback = this.em.create(UserFeedback, {
@@ -40,6 +44,7 @@ export class UserFeedbackService {
       user: this.em.getReference(User, userId),
     });
     await this.em.persist(feedback).flush();
+    await this.eventNotifications.notifyUserFeedback(userId, dto.message);
   }
 
   /** Newest first. */

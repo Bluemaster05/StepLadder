@@ -39,6 +39,7 @@ import { StorageSnapshot } from './storage/entities/storage-snapshot.entity';
 import { EmailToken } from './auth/entities/email-token.entity';
 import { MailSettings } from './mail/entities/mail-settings.entity';
 import { NotificationPreference } from './notifications/entities/notification-preference.entity';
+import { Notification } from './notifications/entities/notification.entity';
 import { NotificationSent } from './notifications/entities/notification-sent.entity';
 import { StepActivity } from './analytics/entities/step-activity.entity';
 import { UserFeedback } from './user-feedback/entities/user-feedback.entity';
@@ -90,6 +91,7 @@ export default defineConfig({
     EmailToken,
     MailSettings,
     NotificationPreference,
+    Notification,
     NotificationSent,
     UserFeedback,
     SubmissionFingerprint,

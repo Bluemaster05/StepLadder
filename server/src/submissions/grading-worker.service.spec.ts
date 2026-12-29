@@ -1,3 +1,4 @@
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 import * as os from 'os';
 import * as path from 'path';
 import { promises as fsp } from 'fs';
@@ -424,6 +425,7 @@ describe('GradingWorker', () => {
   let stepCompletion: { evaluateStepCompletion: ReturnType<typeof vi.fn> };
   const notifyAssignmentGraded = vi.fn(() => Promise.resolve(false));
   const queueScan = vi.fn();
+  const notifyGradingFailed = vi.fn();
   let queue: { getJobs: ReturnType<typeof vi.fn> };
   let worker: GradingWorker;
   let container: FakeContainer;
@@ -455,6 +457,7 @@ describe('GradingWorker', () => {
       }),
       stub<NotificationsService>({ notifyAssignmentGraded }),
       stub<SimilarityQueueService>({ queueScan }),
+      stub<EventNotificationsService>({ notifyGradingFailed }),
     );
   }
 
@@ -2170,6 +2173,7 @@ describe('GradingWorker', () => {
       });
 
       await worker.applyError(SUBMISSION_ID, 'Teacher cancelled');
+      expect(notifyGradingFailed).toHaveBeenCalledWith(SUBMISSION_ID);
 
       expect(latest.status).toBe(GradingStatusEnum.ERROR);
       expect(latest.errorReason).toBe('Teacher cancelled');

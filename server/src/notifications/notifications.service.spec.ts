@@ -2,6 +2,7 @@ import type { MockInstance } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { UniqueConstraintViolationException } from '@mikro-orm/postgresql';
 import { NotificationsService } from './notifications.service';
+import type { InAppNotificationsService } from './in-app-notifications.service';
 import { NotificationPreference } from './entities/notification-preference.entity';
 import { NotificationSent } from './entities/notification-sent.entity';
 import { NotificationType } from './notificationTypes';
@@ -19,6 +20,7 @@ describe('NotificationsService', () => {
   let em: MockEntityManager;
   let service: NotificationsService;
   const mail = { send: vi.fn(), sendMany: vi.fn() };
+  const tryDeliver = vi.fn<InAppNotificationsService['tryDeliver']>();
 
   const user = (id: number, roles: Role[], verified = true) =>
     Object.assign(new User(), {
@@ -28,19 +30,25 @@ describe('NotificationsService', () => {
       roles,
       emailVerifiedAt: verified ? new Date() : null,
     });
-  const pref = (userId: number, type: NotificationType, enabled: boolean) =>
+  const pref = (
+    userId: number,
+    type: NotificationType,
+    emailEnabled: boolean,
+  ) =>
     Object.assign(new NotificationPreference(), {
       user: { id: userId },
       type,
-      enabled,
+      emailEnabled,
     });
 
   beforeEach(() => {
     vi.clearAllMocks();
+    tryDeliver.mockResolvedValue(new Set());
     em = createMockEntityManager();
     service = new NotificationsService(
       asEntityManager(em),
       stub<MailService>(mail),
+      stub<InAppNotificationsService>({ tryDeliver }),
     );
   });
 
@@ -52,10 +60,20 @@ describe('NotificationsService', () => {
       const settings = await service.getSettings(1);
 
       expect(settings.emailVerified).toBe(true);
-      expect(settings.preferences.map((p) => [p.type, p.enabled])).toEqual([
-        [NotificationType.DUE_REMINDER, true],
-        [NotificationType.GRADE_POSTED, true],
-        [NotificationType.ASSIGNMENT_GRADED, true],
+      // Null: never sent by email
+      expect(
+        settings.preferences.map((p) => [
+          p.type,
+          p.inAppEnabled,
+          p.emailEnabled,
+        ]),
+      ).toEqual([
+        [NotificationType.DUE_REMINDER, true, true],
+        [NotificationType.GRADE_POSTED, true, true],
+        [NotificationType.ASSIGNMENT_GRADED, true, true],
+        [NotificationType.NEW_ASSIGNMENT, true, null],
+        [NotificationType.DUE_DATE_CHANGED, true, null],
+        [NotificationType.COURSE_ADDED, true, null],
       ]);
     });
 
@@ -68,12 +86,17 @@ describe('NotificationsService', () => {
 
       const settings = await service.getSettings(1);
 
-      expect(settings.preferences.map((p) => [p.type, p.enabled])).toEqual([
-        [NotificationType.DUE_REMINDER, true],
-        [NotificationType.GRADE_POSTED, false],
-        [NotificationType.ASSIGNMENT_GRADED, true],
-        [NotificationType.GRADING_DIGEST, true],
-      ]);
+      const byType = new Map(settings.preferences.map((p) => [p.type, p]));
+      expect(byType.get(NotificationType.GRADE_POSTED)).toMatchObject({
+        inAppEnabled: true,
+        emailEnabled: false,
+      });
+      expect([...byType.keys()]).toEqual(
+        expect.arrayContaining([
+          NotificationType.GRADING_DIGEST,
+          NotificationType.GRADING_FAILED,
+        ]),
+      );
     });
 
     it('gives a teacher-admin the grading summary and failed jobs', async () => {
@@ -83,38 +106,54 @@ describe('NotificationsService', () => {
       const settings = await service.getSettings(1);
       expect(settings.preferences.map((p) => p.type)).toEqual([
         NotificationType.GRADING_DIGEST,
+        NotificationType.GRADING_FAILED,
         NotificationType.JOB_FAILED,
       ]);
     });
   });
 
   describe('updateSettings', () => {
-    it('saves the choices', async () => {
+    it('saves only the channel that was sent', async () => {
       em.findOneOrFail.mockResolvedValue(user(1, [Role.STUDENT]));
       await service.updateSettings(1, {
-        preferences: [{ type: NotificationType.DUE_REMINDER, enabled: false }],
-      });
-      expect(em.upsertMany).toHaveBeenCalledWith(
-        NotificationPreference,
-        [
-          expect.objectContaining({
-            user: 1,
-            type: NotificationType.DUE_REMINDER,
-            enabled: false,
-          }),
+        preferences: [
+          { type: NotificationType.DUE_REMINDER, emailEnabled: false },
         ],
+      });
+      expect(em.upsert).toHaveBeenCalledExactlyOnceWith(
+        NotificationPreference,
+        {
+          user: 1,
+          type: NotificationType.DUE_REMINDER,
+          emailEnabled: false,
+          updatedAt: expect.any(Date) as Date,
+        },
         { onConflictFields: ['user', 'type'] },
       );
+    });
+
+    it('refuses to email a notification that only shows in the app', async () => {
+      em.findOneOrFail.mockResolvedValue(user(1, [Role.STUDENT]));
+      await expect(
+        service.updateSettings(1, {
+          preferences: [
+            { type: NotificationType.NEW_ASSIGNMENT, emailEnabled: true },
+          ],
+        }),
+      ).rejects.toThrow('not sent by email');
+      expect(em.upsert).not.toHaveBeenCalled();
     });
 
     it("refuses a notification that isn't for the account", async () => {
       em.findOneOrFail.mockResolvedValue(user(1, [Role.STUDENT]));
       await expect(
         service.updateSettings(1, {
-          preferences: [{ type: NotificationType.JOB_FAILED, enabled: true }],
+          preferences: [
+            { type: NotificationType.JOB_FAILED, inAppEnabled: true },
+          ],
         }),
       ).rejects.toThrow(BadRequestException);
-      expect(em.upsertMany).not.toHaveBeenCalled();
+      expect(em.upsert).not.toHaveBeenCalled();
     });
   });
 
@@ -179,25 +218,40 @@ describe('NotificationsService', () => {
 
   describe('notifyGradePosted', () => {
     // Whether it was the last step to grade is covered in notifications.e2e-spec
-    let assignmentEmail: MockInstance<
+    let assignmentGraded: MockInstance<
       NotificationsService['notifyAssignmentGraded']
     >;
     beforeEach(() => {
-      assignmentEmail = vi
+      assignmentGraded = vi
         .spyOn(service, 'notifyAssignmentGraded')
-        .mockResolvedValue(false);
+        .mockResolvedValue({ email: false, inApp: false });
     });
 
-    it("sends only the assignment's email for the last step", async () => {
+    it("sends only the assignment's notification for the last step", async () => {
       em.findOneOrFail.mockResolvedValue(
         submission(user(1, [Role.STUDENT]), ''),
       );
-      assignmentEmail.mockResolvedValue(true);
+      assignmentGraded.mockResolvedValue({ email: true, inApp: true });
 
       await service.notifyGradePosted(5);
 
-      expect(assignmentEmail).toHaveBeenCalledWith(4, 1);
+      expect(assignmentGraded).toHaveBeenCalledWith(4, 1);
       expect(mail.send).not.toHaveBeenCalled();
+      expect(tryDeliver).not.toHaveBeenCalled();
+    });
+
+    it("uses the step's notification where the assignment's is turned off", async () => {
+      const student = user(1, [Role.STUDENT]);
+      em.findOneOrFail.mockResolvedValue(submission(student, ''));
+      em.find.mockResolvedValueOnce([student]).mockResolvedValueOnce([]);
+      assignmentGraded.mockResolvedValue({ email: false, inApp: true });
+
+      await service.notifyGradePosted(5);
+
+      expect(tryDeliver).not.toHaveBeenCalled();
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({ template: 'grade-posted' }),
+      );
     });
 
     const submission = (student: User, feedback: string) => ({
@@ -239,6 +293,13 @@ describe('NotificationsService', () => {
           ) as string,
         }) as unknown,
       });
+      expect(tryDeliver).toHaveBeenCalledWith(NotificationType.GRADE_POSTED, [
+        expect.objectContaining({
+          userId: 1,
+          courseId: 3,
+          link: '/student/courses/3/assignments/4',
+        }),
+      ]);
     });
 
     it('skips a student who turned it off, and never throws', async () => {
@@ -255,7 +316,7 @@ describe('NotificationsService', () => {
     });
   });
 
-  it('emails the admins who want failed-job emails', async () => {
+  it('tells the admins a job failed, by email if they want', async () => {
     const admin = user(9, [Role.PLATFORM_ADMIN]);
     em.find
       .mockResolvedValueOnce([{ id: 9 }])
@@ -275,6 +336,12 @@ describe('NotificationsService', () => {
             /\/teacher\/jobs\/prune-old-logs$/,
           ) as string,
         }) as unknown,
+      }),
+    ]);
+    expect(tryDeliver).toHaveBeenCalledWith(NotificationType.JOB_FAILED, [
+      expect.objectContaining({
+        userId: 9,
+        link: '/teacher/jobs/prune-old-logs',
       }),
     ]);
   });

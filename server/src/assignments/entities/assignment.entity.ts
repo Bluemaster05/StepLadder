@@ -91,6 +91,13 @@ export class Assignment {
   @Property({ default: false, hidden: true })
   allowTaSimilarityResolution: boolean & Opt = false;
 
+  /**
+   * When students were notified that it opened. Null until then; see
+   * EventNotificationsService.announceAssignment.
+   */
+  @Property({ type: 'datetime', nullable: true, hidden: true })
+  announcedAt?: Date | null;
+
   @Index()
   @ManyToOne(() => Course)
   course!: Rel<Course>;

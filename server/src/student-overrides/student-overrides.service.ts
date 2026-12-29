@@ -1,3 +1,4 @@
+import { EventNotificationsService } from '../notifications/event-notifications.service';
 import {
   BadRequestException,
   Injectable,
@@ -24,6 +25,7 @@ export class StudentOverridesService {
   constructor(
     private readonly em: EntityManager,
     private readonly stepCompletionService: StepCompletionService,
+    private readonly eventNotifications: EventNotificationsService,
   ) {}
 
   async setExtraAttempts(
@@ -58,6 +60,7 @@ export class StudentOverridesService {
       this.em.persist(solution);
     }
 
+    const isIncrease = extraAttempts > (solution.extraAttempts ?? 0);
     solution.extraAttempts = extraAttempts;
     solution.extraAttemptsBy = this.em.getReference(User, user.id);
     solution.extraAttemptsAt = new Date();
@@ -65,6 +68,13 @@ export class StudentOverridesService {
 
     // Extra attempts may reopen a step that had completed only by hitting max_attempts
     await this.stepCompletionService.evaluateStepCompletion(solution);
+    if (isIncrease) {
+      await this.eventNotifications.notifyExtraAttempts(
+        stepId,
+        studentId,
+        extraAttempts,
+      );
+    }
   }
 
   async clearExtraAttempts(stepId: number, studentId: number): Promise<void> {
@@ -104,6 +114,7 @@ export class StudentOverridesService {
       throw new BadRequestException('Due date must be a valid date.');
     }
 
+    const previous = await this.ownDueDate(assignmentId, studentId);
     await this.em.upsert(
       AssignmentDueDateOverride,
       {
@@ -115,6 +126,11 @@ export class StudentOverridesService {
       },
       { onConflictFields: ['assignment', 'user'] },
     );
+    await this.eventNotifications.notifyOwnDueDateChanged(
+      assignmentId,
+      studentId,
+      previous ?? assignment.due_date,
+    );
   }
 
   async clearDueDate(assignmentId: number, studentId: number): Promise<void> {
@@ -122,10 +138,30 @@ export class StudentOverridesService {
       populate: ['course'],
     });
     assertCourseNotArchived(assignment?.course);
+    const previous = await this.ownDueDate(assignmentId, studentId);
     await this.em.nativeDelete(AssignmentDueDateOverride, {
       assignment: assignmentId,
       user: studentId,
     });
+    if (previous) {
+      await this.eventNotifications.notifyOwnDueDateChanged(
+        assignmentId,
+        studentId,
+        previous,
+      );
+    }
+  }
+
+  private async ownDueDate(
+    assignmentId: number,
+    studentId: number,
+  ): Promise<Date | null> {
+    // Not kept in memory, so the upsert that follows can't change it
+    const override = await this.em.fork().findOne(AssignmentDueDateOverride, {
+      assignment: assignmentId,
+      user: studentId,
+    });
+    return override?.dueDate ?? null;
   }
 
   private async assertEnrolledStudent(courseId: number, studentId: number) {

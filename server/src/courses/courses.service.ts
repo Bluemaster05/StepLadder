@@ -28,6 +28,7 @@ import { CourseInvite } from './entities/course-invite.entity';
 import { CourseVisit } from './entities/course-visit.entity';
 import { CourseInviteStatus } from './enums/course-invite-status.enum';
 import { CourseInviteResultDto } from './dto/course-invite-result.dto';
+import { EventNotificationsService } from '../notifications/event-notifications.service';
 import { AccountEmailsService } from '../auth/account-emails.service';
 import { containing } from '../common/functions/containing';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
@@ -45,6 +46,7 @@ export class CoursesService {
     private readonly em: EntityManager,
     private readonly UsersService: UsersService,
     private readonly accountEmails: AccountEmailsService,
+    private readonly eventNotifications: EventNotificationsService,
   ) {}
 
   private toDto(course: Course, role?: CourseRole): CourseResponseDto {
@@ -388,6 +390,11 @@ export class CoursesService {
       }
       throw error;
     }
+    await this.eventNotifications.notifyCourseAdded(
+      createCourseMember.userId,
+      courseId,
+      membership.role,
+    );
     return membership;
   }
 
@@ -398,8 +405,16 @@ export class CoursesService {
   ) {
     const membership = await this.findOneMember(membershipId, user);
     assertCourseNotArchived(membership.course);
+    const isChange = membership.role !== role;
     wrap(membership).assign({ role });
     await this.em.flush();
+    if (isChange) {
+      await this.eventNotifications.notifyCourseRoleChanged(
+        membership.user.id,
+        membership.course.id,
+        role,
+      );
+    }
     return membership;
   }
 

@@ -159,7 +159,7 @@ describe('Per-student attempt and due-date overrides (e2e)', () => {
     await enroll(em, course, studentUser);
     await enroll(em, course, student2User);
 
-    baseDueDate = new Date('2026-12-28T23:59:00.000Z');
+    baseDueDate = new Date('2099-12-28T23:59:00.000Z');
     const assignment = await seedAssignment(em, course, {
       stepProgressionMode: StepProgressionModeEnum.SEQUENTIAL,
       due_date: baseDueDate,
@@ -332,8 +332,8 @@ describe('Per-student attempt and due-date overrides (e2e)', () => {
   });
 
   it('sets, updates, surfaces, and clears a due-date extension across views', async () => {
-    const extendedIso = '2027-01-03T23:59:00.000Z';
-    const updatedIso = '2027-01-05T23:59:00.000Z';
+    const extendedIso = '2100-01-03T23:59:00.000Z';
+    const updatedIso = '2100-01-05T23:59:00.000Z';
 
     await setDueDate(teacher, studentUser.id, { dueDate: extendedIso });
     await setDueDate(teacher, studentUser.id, { dueDate: updatedIso });
@@ -476,7 +476,7 @@ describe('Per-student attempt and due-date overrides (e2e)', () => {
   });
 
   it('respects due-date extensions in SendDueRemindersJob', async () => {
-    const extendedIso = '2027-01-05T23:59:00.000Z';
+    const extendedIso = '2100-01-05T23:59:00.000Z';
     await setDueDate(teacher, studentUser.id, { dueDate: extendedIso });
 
     const job = app.get(SendDueRemindersJob);
@@ -489,14 +489,14 @@ describe('Per-student attempt and due-date overrides (e2e)', () => {
 
     try {
       // 12 hours before the class due date: student 2 gets reminded, student 1 (extended) does NOT
-      await job.run(em.fork(), new Date('2026-12-28T12:00:00.000Z'));
+      await job.run(em.fork(), new Date('2099-12-28T12:00:00.000Z'));
       expect(sent.map((m) => m.to)).toContain(student2User.email);
       expect(sent.map((m) => m.to)).not.toContain(studentUser.email);
 
       sent.length = 0;
 
       // 12 hours before student 1's extended due date: student 1 gets reminded with extended dueAt
-      await job.run(em.fork(), new Date('2027-01-05T12:00:00.000Z'));
+      await job.run(em.fork(), new Date('2100-01-05T12:00:00.000Z'));
       expect(sent).toHaveLength(1);
       expect(sent[0].to).toBe(studentUser.email);
       expect((sent[0].data as { dueAt: string }).dueAt).toBe(extendedIso);
@@ -550,7 +550,7 @@ describe('Per-student attempt and due-date overrides (e2e)', () => {
     await setDueDate(
       teacher,
       teacherUser.id,
-      { dueDate: '2027-01-05T23:59:00.000Z' },
+      { dueDate: '2100-01-05T23:59:00.000Z' },
       404,
     );
   });
@@ -568,7 +568,7 @@ describe('Per-student attempt and due-date overrides (e2e)', () => {
       await setDueDate(
         agent,
         studentUser.id,
-        { dueDate: '2027-01-05T23:59:00.000Z' },
+        { dueDate: '2100-01-05T23:59:00.000Z' },
         403,
       );
       await clearDueDate(agent, studentUser.id, 403);

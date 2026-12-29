@@ -12,6 +12,9 @@ import { isSolutionComplete } from '../../steps/step-completion.rule';
 import { MailService } from '../../mail/mail.service';
 import { appLink } from '../../mail/mailConfig';
 import type { EmailMessage } from '../../mail/emailMessage';
+import { studentAssignmentPath } from '../clientPaths';
+import { InAppNotificationsService } from '../in-app-notifications.service';
+import { inAppMessages } from '../inAppMessages';
 import { NotificationsService, settingsLink } from '../notifications.service';
 import { NotificationType } from '../notificationTypes';
 
@@ -20,7 +23,7 @@ const HOUR_MS = 60 * 60 * 1000;
 export const DUE_REMINDER_WINDOW_MS = 24 * HOUR_MS;
 
 /**
- * Emails each student who hasn't finished an assignment due within the next day (respecting
+ * Reminds each student who hasn't finished an assignment due within the next day (respecting
  * any per-student due-date extension). Each student gets one reminder per due date, however
  * often the job runs; moving the due date sends a new one. An assignment that hasn't opened
  * yet waits until it does.
@@ -30,12 +33,13 @@ export class SendDueRemindersJob implements JobDefinition {
   readonly key = 'send-due-reminders';
   readonly name = 'Send due date reminders';
   readonly description =
-    'Emails opted-in students about unfinished assignments due within 24 hours.';
+    'Notifies opted-in students about unfinished assignments due within 24 hours.';
   readonly defaultEveryMinutes = 60;
 
   constructor(
     private readonly notifications: NotificationsService,
     private readonly mail: MailService,
+    private readonly inApp: InAppNotificationsService,
   ) {}
 
   async run(em: EntityManager, now = new Date()) {
@@ -80,6 +84,7 @@ export class SendDueRemindersJob implements JobDefinition {
     }
 
     let emails = 0;
+    let inApp = 0;
     for (const assignment of assignmentsById.values()) {
       const [unfinished, overrides] = await Promise.all([
         this.studentsWithWorkLeft(em, assignment),
@@ -105,16 +110,18 @@ export class SendDueRemindersJob implements JobDefinition {
         NotificationType.DUE_REMINDER,
         em,
       );
+      const path = studentAssignmentPath(assignment.course.id, assignment.id);
+      const onceKey = (dueAt: Date) =>
+        `assignment:${assignment.id}:${dueAt.toISOString()}`;
       const messages: EmailMessage[] = [];
       for (const student of recipients) {
-        const dueAt = dueByStudent.get(student.id)!.toISOString();
-        const key = `assignment:${assignment.id}:${dueAt}`;
+        const dueAt = dueByStudent.get(student.id)!;
         if (
           !(await this.notifications.claimSend(
             em,
             student,
             NotificationType.DUE_REMINDER,
-            key,
+            onceKey(dueAt),
           ))
         ) {
           continue;
@@ -126,17 +133,27 @@ export class SendDueRemindersJob implements JobDefinition {
             firstName: student.firstName,
             assignmentTitle: assignment.title,
             courseTitle: assignment.course.title,
-            dueAt,
-            link: appLink(
-              `/student/courses/${assignment.course.id}/assignments/${assignment.id}`,
-            ),
+            dueAt: dueAt.toISOString(),
+            link: appLink(path),
             settingsLink: settingsLink(),
           },
         });
       }
       emails += await this.mail.sendMany(messages);
+      const reached = await this.inApp.deliver(
+        NotificationType.DUE_REMINDER,
+        [...dueByStudent].map(([userId, dueAt]) => ({
+          ...inAppMessages.dueReminder(assignment.title),
+          userId,
+          courseId: assignment.course.id,
+          dueAt,
+          link: path,
+          onceKey: onceKey(dueAt),
+        })),
+      );
+      inApp += reached.size;
     }
-    return { assignments: assignmentsById.size, emails };
+    return { assignments: assignmentsById.size, emails, inApp };
   }
 
   /** The ids of the course's students who haven't completed every step. */

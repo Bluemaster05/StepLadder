@@ -1,3 +1,4 @@
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 import { onAlias, visibleToStudents } from './assignment-opening.rule';
 import {
   ConflictException,
@@ -86,6 +87,10 @@ describe('AssignmentsService', () => {
     service = new AssignmentsService(
       asEntityManager(em),
       stub<CoursesService>({ findOne: coursesFindOne }),
+      stub<EventNotificationsService>({
+        announceAssignment: vi.fn(),
+        notifyDueDateChanged: vi.fn(),
+      }),
     );
   });
 

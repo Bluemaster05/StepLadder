@@ -13,6 +13,7 @@ import { Step } from '../steps/entities/step.entity';
 import { Solution } from '../submissions/entities/solution.entity';
 import { StepCompletionService } from '../submissions/step-completion.service';
 import { User } from '../users/entities/user.entity';
+import { EventNotificationsService } from '../notifications/event-notifications.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AssignmentGradeOverride } from './entities/assignment-grade-override.entity';
 
@@ -33,6 +34,7 @@ export class GradeOverridesService {
     private readonly em: EntityManager,
     private readonly stepCompletionService: StepCompletionService,
     private readonly notificationsService: NotificationsService,
+    private readonly eventNotifications: EventNotificationsService,
   ) {}
 
   async setForStep(
@@ -50,10 +52,17 @@ export class GradeOverridesService {
     await this.em.flush();
     // The new grade may pass or fail the step
     await this.stepCompletionService.evaluateStepCompletion(solution);
-    await this.notificationsService.notifyAssignmentGraded(
+    const told = await this.notificationsService.notifyAssignmentGraded(
       solution.step.assignment.id,
       studentId,
     );
+    if (!told.inApp) {
+      await this.eventNotifications.notifyStepGradeChanged(
+        stepId,
+        studentId,
+        grade,
+      );
+    }
   }
 
   async clearForStep(stepId: number, studentId: number): Promise<void> {
@@ -91,10 +100,8 @@ export class GradeOverridesService {
       { assignment: assignmentId },
       { fields: ['points'] },
     );
-    assertWithin(
-      grade,
-      steps.reduce((sum, step) => sum + step.points, 0),
-    );
+    const points = steps.reduce((sum, step) => sum + step.points, 0);
+    assertWithin(grade, points);
     await this.em.upsert(
       AssignmentGradeOverride,
       {
@@ -105,6 +112,12 @@ export class GradeOverridesService {
         overriddenAt: new Date(),
       },
       { onConflictFields: ['assignment', 'user'] },
+    );
+    await this.eventNotifications.notifyAssignmentGradeChanged(
+      assignmentId,
+      studentId,
+      grade,
+      points,
     );
   }
 

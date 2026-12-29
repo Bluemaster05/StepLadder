@@ -1,3 +1,4 @@
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import {
@@ -74,6 +75,7 @@ describe('archived course enforcement across services', () => {
         asEntityManager(em),
         stub<StepCompletionService>({ evaluateStepCompletion }),
         stub<NotificationsService>({ notifyAssignmentGraded: vi.fn() }),
+        stub<EventNotificationsService>({}),
       );
     });
 

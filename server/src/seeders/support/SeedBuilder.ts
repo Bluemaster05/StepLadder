@@ -278,6 +278,11 @@ export class SeedBuilder {
           : this.daysAgo(-input.opensInDays),
       beforeOpen: input.beforeOpen ?? BeforeOpenEnum.HIDE_ASSIGNMENT,
       visableToStudents: input.visible ?? true,
+      // As if students were already told about it, unless it is still to open
+      announcedAt:
+        input.visible === false || (input.opensInDays ?? 0) > 0
+          ? null
+          : this.now,
       allowLateSubmissions: input.allowLate ?? false,
       stepProgressionMode: input.mode ?? StepProgressionModeEnum.FREE,
     });

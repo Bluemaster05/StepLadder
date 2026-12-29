@@ -1,3 +1,4 @@
+import { NotificationsModule } from '../notifications/notifications.module';
 import { Module } from '@nestjs/common';
 import { CoursesService } from './courses.service';
 import { CoursesController } from './courses.controller';
@@ -8,6 +9,6 @@ import { AccountEmailsModule } from '../auth/account-emails.module';
   controllers: [CoursesController],
   providers: [CoursesService],
   exports: [CoursesService],
-  imports: [UsersModule, AccountEmailsModule],
+  imports: [UsersModule, AccountEmailsModule, NotificationsModule],
 })
 export class CoursesModule {}
