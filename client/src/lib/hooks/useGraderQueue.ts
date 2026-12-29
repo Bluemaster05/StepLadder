@@ -26,6 +26,9 @@ import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { useSubmissionGrading } from './useSubmissionGrading';
 import { actionErrors } from '@/lib/notifications';
 import { isFetchedAhead } from '@/lib/api/sharedRequest';
+import type { ApiResponse } from '@/lib/api/types/ApiResponse.type';
+import { pollWhileVisible } from '@/lib/pollWhileVisible';
+import { useErrorSnackbar } from './useErrorSnackbar';
 
 const actionError = actionErrors('grader-queue-more');
 
@@ -33,6 +36,10 @@ const PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
 /** Load the next page once this few rows are left after the open one, so Next never waits */
 const PREFETCH_ROWS = 5;
+const LIVE_POLL_MS = 5000;
+const LIVE_ERROR_MESSAGE = "Couldn't refresh submissions. Retrying automatically.";
+/** The most rows the API sends at once */
+const MAX_PAGE_SIZE = 100;
 
 interface QueueList {
   /** Which filters this was loaded for; loading is "this is for other filters" */
@@ -62,6 +69,18 @@ const FIRST_ROW: Selection = { solutionId: null, index: 0, unlisted: null };
 const NO_ROWS: GraderQueueItemDto[] = [];
 const NO_TOTALS: GraderQueueTotalsDto = { needsGrading: 0, graded: 0 };
 
+/** At least the first `count` rows of a list, for refreshing one that had more loaded. */
+async function listRows(query: GraderQueueQuery, count: number): Promise<ApiResponse<GraderQueueResponseDto>> {
+  const limit = count > PAGE_SIZE ? MAX_PAGE_SIZE : PAGE_SIZE;
+  let res = await listGraderQueue({ ...query, limit });
+  const items = res.success ? [...res.data.items] : [];
+  while (res.success && res.data.nextCursor !== null && items.length < count) {
+    res = await listGraderQueue({ ...query, limit, cursor: res.data.nextCursor });
+    if (res.success) items.push(...res.data.items);
+  }
+  return res.success ? { ...res, data: { ...res.data, items } } : res;
+}
+
 /** What the grader covers; leave everything out for all of the user's courses. */
 export interface GraderScope {
   courseId?: number;
@@ -87,6 +106,11 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   const [assignmentFilter, setAssignmentFilter] = useState<number | null>(null);
   const [stepFilter, setStepFilter] = useState<number | null>(null);
   const [filterSteps, setFilterSteps] = useState<{ assignmentId: number; options: GraderFilterOption[] } | null>(null);
+
+  // Live mode: work graded by hand, with new submissions added as they come in
+  const [live, setLive] = useState(false);
+  const [liveUpdatedAt, setLiveUpdatedAt] = useState<number | null>(null);
+  const [liveError, setLiveError] = useState<string | null>(null);
 
   const [list, setList] = useState<QueueList | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -133,12 +157,13 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
       courseId,
       assignmentId: assignmentId ?? assignmentFilter ?? undefined,
       stepId: stepId ?? stepFilter ?? undefined,
+      manualOnly: live || undefined,
       state: filterTab,
       sort: sortBy,
       search: debouncedSearch || undefined,
       limit: PAGE_SIZE,
     }),
-    [courseId, assignmentId, stepId, assignmentFilter, stepFilter, filterTab, sortBy, debouncedSearch]
+    [courseId, assignmentId, stepId, assignmentFilter, stepFilter, live, filterTab, sortBy, debouncedSearch]
   );
   const key = JSON.stringify([query, reloadToken]);
 
@@ -284,6 +309,62 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
     };
   }, [selectedId, reloadToken, applyDetail]);
 
+  // ---------- Live mode ----------
+
+  // While a grade is being saved an answer may not match the list, and a graded row stays
+  // listed for as long as its notice shows
+  const isSettling = grading.savingSubIds.size > 0 || grading.saveSuccessIds.size > 0;
+
+  const pollLive = async (): Promise<void> => {
+    if (!list || isSettling) return;
+    const shown = list;
+    const res = await listRows(query, shown.items.length).catch(() => null);
+    // The list or the open row changed meanwhile; the next poll catches up
+    const now = latestView.current;
+    if (now.list !== shown || now.isSettling || now.selectedId !== selectedId) return;
+    if (!res?.success) {
+      setLiveError(LIVE_ERROR_MESSAGE);
+      return;
+    }
+    const { items: newItems, nextCursor: newCursor, totals: newTotals } = res.data;
+    setLiveError(null);
+    setLiveUpdatedAt(Date.now());
+    setList({ ...shown, items: newItems, nextCursor: newCursor, totals: newTotals, error: null });
+    if (!selected) return;
+
+    // The open work stays open when rows come in above it, and when someone else grades it
+    const openId = selected.solutionId;
+    const listed = newItems.find((item) => item.solutionId === openId);
+    setSelection({ solutionId: openId, index: Math.max(selectedIndex, 0), unlisted: listed ? null : selected });
+    const hasChanged = listed ? listed.latest.id !== selected.latest.id : !isUnlisted;
+    if (!hasChanged) return;
+    const detailRes = await getGraderQueueItem(openId).catch(() => null);
+    if (!detailRes?.success) return;
+    const { item } = detailRes.data;
+    applyDetail(detailRes.data);
+    setSelection((prev) => (prev.solutionId === openId && prev.unlisted ? { ...prev, unlisted: item } : prev));
+  };
+
+  // What is on screen now, for a poll to compare with what it started from
+  const latestView = useRef({ list, isSettling, selectedId, pollLive });
+  useEffect(() => {
+    latestView.current = { list, isSettling, selectedId, pollLive };
+  });
+
+  const isPolling = live && !loading;
+  useEffect(() => {
+    if (!isPolling) return;
+    // The list has only just loaded, so the first poll waits
+    let isFirst = true;
+    return pollWhileVisible(async () => {
+      if (isFirst) setLiveUpdatedAt(Date.now());
+      else await latestView.current.pollLive();
+      isFirst = false;
+      return false;
+    }, LIVE_POLL_MS);
+  }, [isPolling, key]);
+  useErrorSnackbar('grader-live', isPolling ? liveError : null);
+
   const loaded = selectedId !== null ? details[selectedId] : undefined;
   const attempts = (loaded?.attemptIds ?? []).flatMap((id) => grading.submissions.find((s) => s.id === id) ?? []);
 
@@ -350,6 +431,14 @@ export function useGraderQueue(scope: GraderScope, steps?: StepResponseDto[]): G
   );
 
   return {
+    live,
+    onLiveChange: (next) => {
+      setLive(next);
+      setLiveError(null);
+      if (next) setFilterTab('needs-grading');
+    },
+    liveUpdatedAt: live ? liveUpdatedAt : null,
+
     filterTab,
     onFilterTabChange: setFilterTab,
     sortBy,

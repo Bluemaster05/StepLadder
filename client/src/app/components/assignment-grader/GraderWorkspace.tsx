@@ -16,6 +16,7 @@ import { GraderSubmissionDetail } from './GraderSubmissionDetail';
 import {
   buildQueueGroups,
   formatShortDate,
+  formatSubmittedAgo,
   graderItemStatus,
   initialsFor,
   rowStep,
@@ -39,6 +40,8 @@ export interface GraderWorkspaceProps {
   backLink?: { href: string; label: string };
   /** Everything is for one step, so there is no step filter */
   isSingleStep?: boolean;
+  /** Whether any step is graded by hand, which is what live mode shows */
+  hasManualSteps?: boolean;
   /** The course and assignment in the header haven't loaded yet */
   headerLoading?: boolean;
   /** Left out until it's known which grades pages the user can open */
@@ -68,6 +71,7 @@ export function GraderWorkspace({
   courseGraderHref,
   backLink,
   isSingleStep = false,
+  hasManualSteps = true,
   headerLoading = false,
   studentCards,
   similarity,
@@ -117,7 +121,9 @@ export function GraderWorkspace({
   const emptyMessage = hasFilters
     ? 'No submissions match your filters.'
     : filterTab === 'needs-grading'
-      ? 'Nothing needs grading.'
+      ? queue.live
+        ? 'Nothing waiting. New submissions will appear automatically.'
+        : 'Nothing needs grading.'
       : 'No graded submissions yet.';
 
   return (
@@ -191,6 +197,21 @@ export function GraderWorkspace({
                   </div>
                   <InfoTip label="Needs grading">{TIPS.needsGrading}</InfoTip>
                 </div>
+
+                {hasManualSteps && !archived && (
+                  <div className={styles.liveRow}>
+                    <label className={styles.liveToggle}>
+                      <input
+                        type="checkbox"
+                        checked={queue.live}
+                        onChange={(e) => queue.onLiveChange(e.target.checked)}
+                      />
+                      Live manual grading
+                      {queue.live && <span className={styles.liveDot} aria-hidden="true" />}
+                    </label>
+                    <InfoTip label="Live manual grading">{TIPS.liveGrading}</InfoTip>
+                  </div>
+                )}
 
                 <input
                   type="search"
@@ -307,7 +328,9 @@ export function GraderWorkspace({
                                 />
                                 <span>
                                   {item.attemptCount} {item.attemptCount === 1 ? 'attempt' : 'attempts'} ·{' '}
-                                  {formatShortDate(item.latest.createdAt)}
+                                  {queue.liveUpdatedAt === null
+                                    ? formatShortDate(item.latest.createdAt)
+                                    : formatSubmittedAgo(item.latest.createdAt, queue.liveUpdatedAt)}
                                 </span>
                               </span>
                             </span>

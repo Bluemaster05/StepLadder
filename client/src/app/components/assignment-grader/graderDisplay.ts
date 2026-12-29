@@ -38,6 +38,15 @@ export function formatShortDate(dateStr?: string | null): string {
   return shortDate(new Date(dateStr));
 }
 
+/** How long ago something was handed in, to the minute; the date once that is over a day. */
+export function formatSubmittedAgo(dateStr: string, nowMs: number): string {
+  const minutes = Math.floor((nowMs - new Date(dateStr).getTime()) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`;
+  return formatShortDate(dateStr);
+}
+
 export function initialsFor(name: string): string {
   return name
     .split(/\s+/)

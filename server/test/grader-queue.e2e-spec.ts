@@ -13,13 +13,16 @@ import {
   seedSubmission,
   seedUser,
 } from './helpers/factories';
+import { Assignment } from '../src/assignments/entities/assignment.entity';
 import { Course } from '../src/courses/entities/course.entity';
 import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
+import { GradingType } from '../src/grading-type/entities/grading-type.entity';
 import { GradingTypeEnum } from '../src/grading-type/enums/gradingType.enum';
 import { GradingRun } from '../src/grading-runs/entities/grading-run.entity';
 import { GradingRunTriggerEnum } from '../src/grading-runs/enums/gradingRunTrigger.enum';
 import { CourseMembership } from '../src/courses/entities/course-membership.entity';
 import { Step } from '../src/steps/entities/step.entity';
+import { SubmissionType } from '../src/submission-type/entities/submission-type.entity';
 import { SubmissionTypeEnum } from '../src/submission-type/enums/SubmissionType.enum';
 import { Solution } from '../src/submissions/entities/solution.entity';
 import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
@@ -239,6 +242,42 @@ describe('Paged staff lists (e2e)', () => {
       expect(percent.items.map((row) => row.studentId)).toEqual([
         students[4].id,
       ]);
+    });
+
+    it('lists only work graded by hand when asked to', async () => {
+      const em = ctx.orm.em.fork();
+      const step = await seedStep(
+        em,
+        em.getReference(Assignment, assignmentId),
+        {
+          gradingType: em.getReference(
+            GradingType,
+            types.grading[GradingTypeEnum.AUTOGRADE].id,
+          ),
+          submissionType: em.getReference(
+            SubmissionType,
+            types.submission[SubmissionTypeEnum.PlainText].id,
+          ),
+        },
+        { order: 4 },
+      );
+      const solution = await seedSolution(
+        em,
+        em.getReference(User, students[0].id),
+        step,
+      );
+      const submission = await seedSubmission(em, solution, {
+        status: GradingStatusEnum.QUEUED,
+      });
+      try {
+        expect((await page(teacher)).totals.needsGrading).toBe(6);
+        const manual = await page(teacher, '?manualOnly=true');
+        expect(manual.totals).toEqual({ needsGrading: 5, graded: 1 });
+        expect(manual.items.map((row) => row.stepId)).not.toContain(step.id);
+        await teacher.get('/api/grader-queue?manualOnly=maybe').expect(400);
+      } finally {
+        await em.remove([submission, solution, step]).flush();
+      }
     });
 
     it('leaves archived courses out unless asked for', async () => {

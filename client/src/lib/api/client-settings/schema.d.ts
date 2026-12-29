@@ -12813,6 +12813,8 @@ export interface operations {
                 assignmentId?: number;
                 /** @description Only this step */
                 stepId?: number;
+                /** @description Only steps a teacher or TA grades by hand */
+                manualOnly?: boolean;
                 /** @description Default needs-grading */
                 state?: components["schemas"]["GraderQueueStateEnum"];
                 /** @description Default recent */

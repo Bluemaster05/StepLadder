@@ -55,6 +55,15 @@ export class GraderQueueQueryDto extends GraderQueueScopeQueryDto {
   stepId?: number;
 
   @ApiPropertyOptional({
+    description: 'Only steps a teacher or TA grades by hand',
+    type: Boolean,
+  })
+  @Transform(toStrictBoolean)
+  @IsBoolean()
+  @IsOptionalNotNull()
+  manualOnly?: boolean;
+
+  @ApiPropertyOptional({
     enum: GraderQueueStateEnum,
     enumName: 'GraderQueueStateEnum',
     description: 'Default needs-grading',
