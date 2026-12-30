@@ -20,8 +20,14 @@ export function getJobDir(submissionId: number, runId?: number) {
 
 /** Where the grader works inside the container: a size-capped in-memory folder. */
 export const CONTAINER_WORKSPACE = '/workspace';
+/**
+ * A folder only root can open. The job folder's read-only mount sits inside it, so the
+ * workspace's copy of the input file is the only one the grader user can reach, and a grader
+ * that deletes it after reading leaves none for the student's program to find.
+ */
+export const CONTAINER_JOB_INPUT_PARENT = '/grading-input';
 /** The job folder below, mounted read-only. */
-export const CONTAINER_JOB_INPUT = '/grading-input';
+export const CONTAINER_JOB_INPUT = `${CONTAINER_JOB_INPUT_PARENT}/job`;
 /** The zips, each mounted read-only and unpacked inside the container. */
 export const CONTAINER_GRADER_ZIP = '/grading-files/grader.zip';
 export const CONTAINER_STUDENT_ZIP = '/grading-files/student.zip';

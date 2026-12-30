@@ -158,6 +158,18 @@ describe.skipIf(!enabled)('approved grader images (Docker)', () => {
       expect(found).toBe('');
     }, 120_000);
 
+    it("can't find the input file once the grader has deleted it", async () => {
+      const { output, found } = await grade(
+        // As the grader would, before it starts the student's program
+        'rm teachers/assignment.json\n',
+        {},
+        3,
+        'cat /workspace/teachers/assignment.json /grading-input/job/input.json; ls /grading-input',
+      );
+      expect(output.score).toBe(1);
+      expect(found).toBe('');
+    }, 120_000);
+
     it("can't get its own code run as root by the activity log's steps", async () => {
       const { output, outcome, found } = await grade(
         [
