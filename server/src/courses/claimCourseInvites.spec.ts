@@ -4,6 +4,7 @@ import { CourseInvite } from './entities/course-invite.entity';
 import { CourseMembership } from './entities/course-membership.entity';
 import { CourseMembershipRole } from './enums/course-membership-role.enum';
 import { Course } from './entities/course.entity';
+import { Notification } from '../notifications/entities/notification.entity';
 import { Role } from '../users/enums/role.enum';
 import {
   asEntityManager,
@@ -20,7 +21,8 @@ describe('claimCourseInvites', () => {
     roles: [Role.STUDENT],
     emailVerifiedAt: new Date(),
   };
-  const course = (id: number) => Object.assign(new Course(), { id });
+  const course = (id: number) =>
+    Object.assign(new Course(), { id, title: `Course ${id}` });
   const invite = (courseId: number) =>
     Object.assign(new CourseInvite(), {
       id: courseId * 10,
@@ -37,10 +39,11 @@ describe('claimCourseInvites', () => {
     await expect(
       claimCourseInvites(asEntityManager(em), student),
     ).resolves.toBe(0);
-    expect(em.find).toHaveBeenCalledWith(CourseInvite, {
-      email: 'ada@example.com',
-      course: { archivedAt: null },
-    });
+    expect(em.find).toHaveBeenCalledWith(
+      CourseInvite,
+      { email: 'ada@example.com', course: { archivedAt: null } },
+      { populate: ['course'] },
+    );
     expect(em.create).not.toHaveBeenCalled();
     expect(em.flush).not.toHaveBeenCalled();
   });
@@ -53,7 +56,7 @@ describe('claimCourseInvites', () => {
       claimCourseInvites(asEntityManager(em), student),
     ).resolves.toBe(2);
 
-    expect(em.find).toHaveBeenLastCalledWith(CourseMembership, {
+    expect(em.find).toHaveBeenCalledWith(CourseMembership, {
       user: 7,
       course: { $in: [3, 4] },
     });
@@ -66,6 +69,10 @@ describe('claimCourseInvites', () => {
     expect(em.remove).toHaveBeenCalledWith(invites[0]);
     expect(em.remove).toHaveBeenCalledWith(invites[1]);
     expect(em.flush).toHaveBeenCalledTimes(1);
+    expect(em.insertMany).toHaveBeenCalledWith(Notification, [
+      expect.objectContaining({ user: 7, link: '/student/courses/3' }),
+      expect.objectContaining({ user: 7, link: '/student/courses/4' }),
+    ]);
   });
 
   it('skips courses the student is already in, but still deletes those invites', async () => {

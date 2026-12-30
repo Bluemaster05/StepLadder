@@ -24,6 +24,7 @@ import {
   type MockEntityManager,
 } from '../test-utils/mock-entity-manager';
 import { stub } from '../test-utils/stub';
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 
 vi.mock('@mikro-orm/postgresql', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@mikro-orm/postgresql')>();
@@ -86,6 +87,10 @@ describe('AssignmentsService', () => {
     service = new AssignmentsService(
       asEntityManager(em),
       stub<CoursesService>({ findOne: coursesFindOne }),
+      stub<EventNotificationsService>({
+        announceAssignment: vi.fn(),
+        notifyDueDateChanged: vi.fn(),
+      }),
     );
   });
 

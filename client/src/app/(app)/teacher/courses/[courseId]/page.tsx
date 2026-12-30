@@ -12,6 +12,7 @@ import {
 import { getAssignments } from '@/lib/api/assignments.api';
 import { getGraderQueueCounts } from '@/lib/api/grader-queue.api';
 import { sortByDueDate } from '@/app/components/dashboard';
+import { useCourseMute } from '@/lib/hooks/useCourseMute';
 import { useToday } from '@/lib/hooks/useToday';
 import { CreateAssignmentModalContainer } from './CreateAssignmentModalContainer';
 import { EditCourseModalContainer } from './EditCourseModalContainer';
@@ -82,6 +83,7 @@ export default function TeacherCoursePage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
   const today = useToday();
+  const mute = useCourseMute(courseId);
 
   const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
   const [stats, setStats] = useState<TeacherCourseStats>({
@@ -171,6 +173,7 @@ export default function TeacherCoursePage() {
         course={course}
         stats={stats}
         today={today}
+        mute={mute}
         assignments={assignments}
         loading={loading}
         loadError={loadError}

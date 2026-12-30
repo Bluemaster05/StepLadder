@@ -298,3 +298,14 @@ export function parseCourseForm(fields: {
   return { details: { title, sequence_number: sequenceNumber, semester, year }, error: null };
 }
 
+
+/** The switch that mutes a course's notifications for the user (see useCourseMute) */
+export interface CourseMuteState {
+  /** Null until it's known */
+  muted: boolean | null;
+  saving: boolean;
+  /** Why it couldn't be loaded */
+  loadError: string | null;
+  onRetry: () => void;
+  onToggle: (muted: boolean) => void;
+}

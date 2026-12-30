@@ -28,6 +28,7 @@ import { type AssignmentsService } from '../assignments/assignments.service';
 import { type GraderConfigsService } from '../grader-configs/grader-configs.service';
 import { type StepsService } from '../steps/steps.service';
 import { type GradingTypeService } from '../grading-type/grading-type.service';
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 
 const teacher: JwtPayload = {
   id: 2,
@@ -74,6 +75,7 @@ describe('archived course enforcement across services', () => {
         asEntityManager(em),
         stub<StepCompletionService>({ evaluateStepCompletion }),
         stub<NotificationsService>({ notifyAssignmentGraded: vi.fn() }),
+        stub<EventNotificationsService>({}),
       );
     });
 

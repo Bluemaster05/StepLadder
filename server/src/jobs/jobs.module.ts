@@ -14,6 +14,8 @@ import { GraderImagesModule } from '../grader-images/grader-images.module';
 import { StorageModule } from '../storage/storage.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SendDueRemindersJob } from '../notifications/jobs/sendDueReminders.job';
+import { AnnounceAssignmentsJob } from '../notifications/jobs/announceAssignments.job';
+import { PruneNotificationsJob } from '../notifications/jobs/pruneNotifications.job';
 import { SendGradingDigestJob } from '../notifications/jobs/sendGradingDigest.job';
 
 // Every platform job. A new job only needs adding here
@@ -27,6 +29,8 @@ const JOBS = [
   MeasureStorageJob,
   SendDueRemindersJob,
   SendGradingDigestJob,
+  AnnounceAssignmentsJob,
+  PruneNotificationsJob,
 ];
 
 /**

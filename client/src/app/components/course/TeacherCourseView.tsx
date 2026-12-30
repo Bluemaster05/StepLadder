@@ -9,9 +9,10 @@ import { LinkedStatCard } from '../dashboard/LinkedStatCard';
 import { shortDate, startOfDay } from '../dashboard/types';
 import { TIPS } from '../tooltip';
 import { CourseSchedule, formatDueCell, toLadderEntries } from './CourseRail';
-import type { CourseHeaderLabels, TeacherAssignmentItem, TeacherCourseStats } from './types';
+import type { CourseHeaderLabels, CourseMuteState, TeacherAssignmentItem, TeacherCourseStats } from './types';
 import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
+import { CourseMutePanel } from './CourseMutePanel';
 import styles from './CoursePage.module.css';
 import { LoadError } from '@/app/components/load-error';
 
@@ -25,6 +26,7 @@ export interface TeacherCourseViewProps {
   loadError: string | null;
   onRetry: () => void;
   today: Date | null;
+  mute: CourseMuteState;
   /** The course is archived: read-only and hidden from course lists for everyone in it */
   archived: boolean;
   unarchiving?: boolean;
@@ -47,6 +49,7 @@ export function TeacherCourseView({
   loadError,
   onRetry,
   today,
+  mute,
   archived,
   unarchiving = false,
   onUnarchive,
@@ -305,6 +308,7 @@ export function TeacherCourseView({
 
       <aside className={panelStyles.rail}>
         <CourseSchedule today={today} loading={isFirstLoad} assignments={published} assignmentHref={href} ladder={ladder} />
+        {!archived && <CourseMutePanel mute={mute} audience="staff" />}
       </aside>
     </div>
   );

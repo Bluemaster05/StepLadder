@@ -11,6 +11,7 @@ import {
 import { getAssignments } from '@/lib/api/assignments.api';
 import { getGraderQueueCounts } from '@/lib/api/grader-queue.api';
 import { sortByDueDate } from '@/app/components/dashboard';
+import { useCourseMute } from '@/lib/hooks/useCourseMute';
 import { useToday } from '@/lib/hooks/useToday';
 import {
   TaCourseView,
@@ -76,6 +77,7 @@ export default function TaCoursePage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
   const today = useToday();
+  const mute = useCourseMute(courseId);
 
   const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
   const [archived, setArchived] = useState(false);
@@ -128,6 +130,7 @@ export default function TaCoursePage() {
       course={course}
       stats={stats}
       today={today}
+      mute={mute}
       archived={archived}
       assignments={assignments}
       loading={loading}

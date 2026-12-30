@@ -37,7 +37,7 @@ function Harness() {
         doneMessage: null,
         onSubmit: noop,
       }}
-      notifications={{ preferences: [], savingType: null, onToggle: noop }}
+      notifications={{ preferences: [], saving: null, onToggle: noop }}
       accent={accent}
       onAccentChange={setAccent}
       onEditName={noop}

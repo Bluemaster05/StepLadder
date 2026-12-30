@@ -77,6 +77,8 @@ export interface AppShellProps {
   onLogout: () => void;
   /** Opens the dialog for changing your own name */
   onEditProfile: () => void;
+  /** At the end of the top bar */
+  notificationBell: ReactNode;
   /** Shown above the page, e.g. the verify-email banner */
   banner?: ReactNode;
   appVersion: string;
@@ -94,6 +96,7 @@ export function AppShell({
   currentAssignmentInfo,
   onLogout,
   onEditProfile,
+  notificationBell,
   banner,
   appVersion,
   children,
@@ -800,39 +803,42 @@ export function AppShell({
                 ) : (
                   <span className={styles.breadcrumbCurrent}>
                     {/* Which page this is can depend on the user's roles */}
-                    {isUserLoading ? <Skeleton width="10ch" /> : (pathname.split("/").filter(Boolean).pop() ?? "")}
+                    {pathname === "/notifications" ? "Notifications" : isUserLoading ? <Skeleton width="10ch" /> : (pathname.split("/").filter(Boolean).pop() ?? "")}
                   </span>
                 )}
               </>
             )}
           </nav>
 
-          {isStaffAssignmentPage && (
-            <AppLink href={`${pathname}/grading-runs`} className={styles.headerAction}>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                <polyline points="3 3 3 8 8 8" />
-                <polyline points="12 7 12 12 15 14" />
-              </svg>
-              Grading runs
-            </AppLink>
-          )}
+          <div className={styles.headerEnd}>
+            {isStaffAssignmentPage && (
+              <AppLink href={`${pathname}/grading-runs`} className={styles.headerAction}>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                  <polyline points="3 3 3 8 8 8" />
+                  <polyline points="12 7 12 12 15 14" />
+                </svg>
+                Grading runs
+              </AppLink>
+            )}
 
-          {showWorkspaceMeta && (
-            <span className={styles.workspaceMeta}>
-              {teachingTerm ? `${teachingTerm} · ` : ""}Teacher workspace
-            </span>
-          )}
+            {showWorkspaceMeta && (
+              <span className={styles.workspaceMeta}>
+                {teachingTerm ? `${teachingTerm} · ` : ""}Teacher workspace
+              </span>
+            )}
+            {notificationBell}
+          </div>
         </div>
       </header>
 

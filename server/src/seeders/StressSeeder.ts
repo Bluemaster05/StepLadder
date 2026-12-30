@@ -424,6 +424,7 @@ export class StressSeeder extends Seeder {
           termStart + ((i + 1) / ASSIGNMENTS) * TERM_DAYS * DAY_MS,
         ),
         visableToStudents: true,
+        announcedAt: new Date(termStart),
         instructions: tiptap(this.text(1500)),
         stepProgressionMode:
           i % 3 === 0

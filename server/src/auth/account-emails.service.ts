@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { MailService } from '../mail/mail.service';
 import { appLink } from '../mail/mailConfig';
+import { InAppNotificationsService } from '../notifications/in-app-notifications.service';
+import { inAppMessages, type InAppText } from '../notifications/inAppMessages';
+import { NotificationType } from '../notifications/notificationTypes';
 import { EmailTokensService } from './email-tokens.service';
 import { EmailTokenPurpose } from './entities/email-token.entity';
 import { User } from '../users/entities/user.entity';
@@ -19,14 +22,22 @@ function roleLabel(user: Pick<User, 'roles'>): string {
 /**
  * The emails about a person's account: verify email, reset or set a password, change
  * email, and course invites. Each makes its one-time link (EmailTokensService) and queues
- * the email (MailService).
+ * the email (MailService). The ones someone else could have asked for are also shown in the
+ * app, without the link: opening it from the inbox is what proves the address is theirs.
  */
 @Injectable()
 export class AccountEmailsService {
   constructor(
     private readonly mail: MailService,
     private readonly emailTokens: EmailTokensService,
+    private readonly inApp: InAppNotificationsService,
   ) {}
+
+  private async notifyInApp(user: User, text: InAppText): Promise<void> {
+    await this.inApp.tryDeliver(NotificationType.ACCOUNT_SECURITY, [
+      { ...text, userId: user.id, link: '/settings' },
+    ]);
+  }
 
   async sendVerification(user: User): Promise<void> {
     const token = await this.emailTokens.create(
@@ -56,6 +67,7 @@ export class AccountEmailsService {
         link: appLink('/reset-password', { token }),
       },
     });
+    await this.notifyInApp(user, inAppMessages.passwordResetRequested());
   }
 
   /** For an account an admin made without a password. */
@@ -102,6 +114,7 @@ export class AccountEmailsService {
         data: { firstName: user.firstName, newEmail },
       },
     ]);
+    await this.notifyInApp(user, inAppMessages.emailChangeRequested(newEmail));
   }
 
   /** Tells each email it was invited to the course, with a link to make an account. */

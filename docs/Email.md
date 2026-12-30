@@ -13,7 +13,7 @@ StepLadder sends two kinds of email:
   | Grading summary | Teachers and TAs | Each morning at 7 AM, if submissions are waiting for them to grade |
   | Failed platform jobs | Platform admins | When a scheduled platform job fails |
 
-  Notifications only go to verified email addresses. Everyone starts with all of theirs on.
+  Notification emails only go to verified addresses. Everyone starts with all of theirs on. Each of these also shows in the app, with a switch of its own; [Notifications.md](Notifications.md) lists those and the ones that aren't emailed.
 
 ### When an assignment counts as fully graded
 
@@ -119,11 +119,11 @@ Sending a new link of the same kind cancels the older one. Changing the password
 3. List it in `server/src/mail/templates/index.ts` (TypeScript tells you if it's missing), and add it with sample data to `server/src/mail/templates/catalog.ts` so it shows on the Email page (a test fails if it's missing).
 4. Send it with `mailService.send({ template: 'your-email', to, data })`.
 
-For a new notification users can turn off, also add it to `NotificationType` and `NOTIFICATION_TYPES` in `server/src/notifications/notificationTypes.ts`, add a migration for the enum's check constraint, and send only to `notificationsService.recipients(...)`. A scheduled one is a platform job (see `server/src/notifications/jobs/`) registered in `JobsModule`, and uses `claimSend` so it goes out once.
+For a new notification users can turn off, also follow [Notifications.md](Notifications.md#adding-a-notification), and send the email only to `notificationsService.recipients(...)`. A scheduled one is a platform job (see `server/src/notifications/jobs/`) registered in `JobsModule`, and uses `claimSend` so it goes out once.
 
 ## Scheduled notifications
 
-Both run as platform jobs, so admins can see their runs and change their schedule on the Jobs page:
+These two run as platform jobs, so admins can see their runs and change their schedule on the Jobs page:
 
 - **Send due date reminders** (`send-due-reminders`): every hour.
 - **Send grading summary** (`send-grading-digest`): 7 AM daily, in the server's time zone to start with. Change the schedule or its time zone on the Jobs page.

@@ -26,6 +26,7 @@ import { Assignment } from './entities/assignment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { CoursesService } from '../courses/courses.service';
 import { assertCourseNotArchived } from '../courses/archivedCourse';
+import { EventNotificationsService } from '../notifications/event-notifications.service';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasRole, isAdminOnly, Role } from '../users/enums/role.enum';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
@@ -144,6 +145,7 @@ export class AssignmentsService {
   constructor(
     private readonly em: EntityManager,
     private readonly coursesService: CoursesService,
+    private readonly eventNotifications: EventNotificationsService,
   ) {}
 
   async create(createAssignmentDto: CreateAssignmentDto, user: JwtPayload) {
@@ -179,6 +181,7 @@ export class AssignmentsService {
     });
     this.em.persist(assignment);
     await this.em.flush();
+    await this.eventNotifications.announceAssignment(assignment.id);
     return assignment;
   }
 
@@ -304,6 +307,7 @@ export class AssignmentsService {
         rest.due_date === undefined ? assignment.due_date : rest.due_date,
       );
     }
+    const previousDueDate = assignment.due_date;
     wrap(assignment).assign({
       ...rest,
       ...(step_progression_mode !== undefined && {
@@ -321,6 +325,10 @@ export class AssignmentsService {
       ),
     });
     await this.em.flush();
+    if (rest.due_date !== undefined) {
+      await this.eventNotifications.notifyDueDateChanged(id, previousDueDate);
+    }
+    await this.eventNotifications.announceAssignment(id);
     return assignment;
   }
 

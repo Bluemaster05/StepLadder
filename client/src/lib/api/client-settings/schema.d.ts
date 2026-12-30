@@ -246,6 +246,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current user's notifications, newest first */
+        get: operations["NotificationsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many notifications the user has not read */
+        get: operations["NotificationsController_unreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark all of the user's notifications as read */
+        post: operations["NotificationsController_markAllRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one of the user's notifications as read */
+        post: operations["NotificationsController_markRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The notifications that apply to the current user, and which are on */
+        get: operations["NotificationsController_getPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Turn notifications on or off for the current user */
+        patch: operations["NotificationsController_updatePreferences"];
+        trace?: never;
+    };
     "/api/courses": {
         parameters: {
             query?: never;
@@ -437,6 +523,27 @@ export interface paths {
         head?: never;
         /** Update a course by ID */
         patch: operations["CoursesController_update"];
+        trace?: never;
+    };
+    "/api/courses/{id}/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether you muted a course's notifications */
+        get: operations["CoursesController_getMute"];
+        /**
+         * Mute or unmute a course's notifications
+         * @description Only for you, in the app and by email. Grades, due date reminders and enrollment changes still come through.
+         */
+        put: operations["CoursesController_setMute"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/courses/{id}/visit": {
@@ -1289,24 +1396,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/notifications/preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The notification emails that apply to the current user, and which are on */
-        get: operations["NotificationsController_getPreferences"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Turn notification emails on or off for the current user */
-        patch: operations["NotificationsController_updatePreferences"];
         trace?: never;
     };
     "/api/grading-runs": {
@@ -3598,6 +3687,66 @@ export interface components {
             /** @description The plain-text version, with sample data */
             text: string;
         };
+        /** @enum {string} */
+        NotificationType: "DUE_REMINDER" | "GRADE_POSTED" | "ASSIGNMENT_GRADED" | "NEW_ASSIGNMENT" | "DUE_DATE_CHANGED" | "COURSE_ADDED" | "GRADING_DIGEST" | "GRADING_FAILED" | "JOB_FAILED" | "USER_FEEDBACK" | "ACCOUNT_SECURITY";
+        NotificationDto: {
+            id: number;
+            type: components["schemas"]["NotificationType"];
+            /** @example New assignment: Lab 3 */
+            title: string;
+            body: string | null;
+            /** @description The course it is about */
+            courseTitle: string | null;
+            /**
+             * Format: date-time
+             * @description A due date to show with it
+             */
+            dueAt: string | null;
+            /** @description The page it opens, as a path in the client */
+            link: string | null;
+            isRead: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        NotificationListDto: {
+            /** @description Newest first */
+            items: components["schemas"]["NotificationDto"][];
+            /** @description Pass as `before` for the next page. Null on the last one */
+            nextBefore: number | null;
+        };
+        UnreadNotificationCountDto: {
+            count: number;
+            /** @description The id of the newest notification, read or not. It goes up when one arrives */
+            newestId: number | null;
+        };
+        NotificationPreferenceDto: {
+            type: components["schemas"]["NotificationType"];
+            /** @example Due date reminders */
+            label: string;
+            /** @example Reminder sent 24 hours before an unfinished assignment is due. */
+            description: string;
+            /** @description Whether the user gets it in the app */
+            inAppEnabled: boolean;
+            /** @description Whether the user gets it by email. Null when it is never emailed */
+            emailEnabled: boolean | null;
+        };
+        NotificationSettingsDto: {
+            /** @description The notifications that apply to the user (their roles and courses), in display order */
+            preferences: components["schemas"]["NotificationPreferenceDto"][];
+            /** @description Whether the email is verified. Notification emails are only sent once it is. */
+            emailVerified: boolean;
+        };
+        NotificationPreferenceUpdateDto: {
+            type: components["schemas"]["NotificationType"];
+            /** @description Left out keeps the setting */
+            inAppEnabled?: boolean;
+            /** @description Left out keeps the setting */
+            emailEnabled?: boolean;
+        };
+        UpdateNotificationPreferencesDto: {
+            /** @description The notifications to change; ones left out keep their setting */
+            preferences: components["schemas"]["NotificationPreferenceUpdateDto"][];
+        };
         CreateCourseDto: {
             /**
              * @description The title of the course
@@ -3803,6 +3952,10 @@ export interface components {
              * @enum {string}
              */
             role: "STUDENT" | "TEACHING_ASSISTANT";
+        };
+        CourseMuteDto: {
+            /** @description Whether the user muted the course's notifications */
+            muted: boolean;
         };
         UpdateCourseDto: {
             /**
@@ -5636,31 +5789,6 @@ export interface components {
              * @example Good work, you can move on.
              */
             feedback_html?: string;
-        };
-        /** @enum {string} */
-        NotificationType: "DUE_REMINDER" | "GRADE_POSTED" | "ASSIGNMENT_GRADED" | "GRADING_DIGEST" | "JOB_FAILED";
-        NotificationPreferenceDto: {
-            type: components["schemas"]["NotificationType"];
-            /** @example Due date reminders */
-            label: string;
-            /** @example An email the day before an assignment is due, if you haven't finished it. */
-            description: string;
-            /** @description Whether the user gets this email */
-            enabled: boolean;
-        };
-        NotificationSettingsDto: {
-            /** @description The notifications that apply to the user (their roles and courses), in display order */
-            preferences: components["schemas"]["NotificationPreferenceDto"][];
-            /** @description Whether the email is verified. Notification emails are only sent once it is. */
-            emailVerified: boolean;
-        };
-        NotificationPreferenceUpdateDto: {
-            type: components["schemas"]["NotificationType"];
-            enabled: boolean;
-        };
-        UpdateNotificationPreferencesDto: {
-            /** @description The notifications to change; ones left out keep their setting */
-            preferences: components["schemas"]["NotificationPreferenceUpdateDto"][];
         };
         /** @enum {string} */
         GradingRunTriggerEnum: "SUBMISSION" | "REGRADE" | "RETRY_AFTER_CRASH";
@@ -8938,6 +9066,201 @@ export interface operations {
             };
         };
     };
+    NotificationsController_list: {
+        parameters: {
+            query?: {
+                /** @description nextBefore from the previous page, to get older ones */
+                before?: number;
+                /** @description Leave out the ones already read */
+                unreadOnly?: boolean;
+                /** @description Page size (1-50, default 20) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationListDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationsController_unreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadNotificationCountDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationsController_markAllRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationsController_markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationsController_getPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationsController_updatePreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationPreferencesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsDto"];
+                };
+            };
+            /** @description Bad Request. A notification that isn't for this account, or is never emailed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     CoursesController_findAll: {
         parameters: {
             query?: {
@@ -9730,6 +10053,70 @@ export interface operations {
                 };
             };
             /** @description Not Found. The specified course does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_getMute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseMuteDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_setMute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseMuteDto"];
+                };
+            };
+            /** @description Not Found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -12269,75 +12656,6 @@ export interface operations {
             };
             /** @description Not Found. The specified submission does not exist. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationsController_getPreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationSettingsDto"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationsController_updatePreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateNotificationPreferencesDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationSettingsDto"];
-                };
-            };
-            /** @description Bad Request. A notification that isn't for this account. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };

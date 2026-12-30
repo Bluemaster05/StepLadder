@@ -25,6 +25,13 @@ import { SubmissionTypeEnum } from '../src/submission-type/enums/SubmissionType.
 import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
 import { SendDueRemindersJob } from '../src/notifications/jobs/sendDueReminders.job';
 import { SendGradingDigestJob } from '../src/notifications/jobs/sendGradingDigest.job';
+import { AnnounceAssignmentsJob } from '../src/notifications/jobs/announceAssignments.job';
+import {
+  NOTIFICATION_RETENTION_DAYS,
+  PruneNotificationsJob,
+} from '../src/notifications/jobs/pruneNotifications.job';
+import { Notification } from '../src/notifications/entities/notification.entity';
+import { EventNotificationsService } from '../src/notifications/event-notifications.service';
 import { NotificationsService } from '../src/notifications/notifications.service';
 import { GradingWorkerModule } from '../src/grading-worker.module';
 import { GradingWorker } from '../src/submissions/grading-worker.service';
@@ -56,7 +63,11 @@ describe('Notifications (e2e)', () => {
 
   const setPreferences = async (
     agent: Agent,
-    preferences: { type: NotificationType; enabled: boolean }[],
+    preferences: {
+      type: NotificationType;
+      emailEnabled?: boolean;
+      inAppEnabled?: boolean;
+    }[],
     status = 200,
   ) =>
     agent
@@ -94,13 +105,26 @@ describe('Notifications (e2e)', () => {
 
     teacher = await loginAs(app, teacherUser.email);
     await setPreferences(await loginAs(app, mutedStudent.email), [
-      { type: NotificationType.DUE_REMINDER, enabled: false },
-      { type: NotificationType.GRADE_POSTED, enabled: false },
-      { type: NotificationType.ASSIGNMENT_GRADED, enabled: false },
+      ...[
+        NotificationType.DUE_REMINDER,
+        NotificationType.GRADE_POSTED,
+        NotificationType.ASSIGNMENT_GRADED,
+      ].map((type) => ({ type, emailEnabled: false, inAppEnabled: false })),
     ]);
   });
 
-  beforeEach(() => mail.clear());
+  beforeEach(async () => {
+    mail.clear();
+    await ctx.orm.em.fork().nativeDelete(Notification, {});
+  });
+
+  /** What the user has in the app, newest first */
+  const inbox = async (user: User) =>
+    await ctx.orm.em
+      .fork()
+      .find(Notification, { user: user.id }, { orderBy: { id: 'desc' } });
+  const titlesOf = async (user: User) =>
+    (await inbox(user)).map((n) => n.title);
 
   afterAll(async () => {
     mail.restore();
@@ -116,25 +140,46 @@ describe('Notifications (e2e)', () => {
       expect(res.body).toMatchObject({ emailVerified: true });
       expect(
         (
-          res.body as { preferences: { type: string; enabled: boolean }[] }
-        ).preferences.map((p) => [p.type, p.enabled]),
+          res.body as {
+            preferences: {
+              type: string;
+              inAppEnabled: boolean;
+              emailEnabled: boolean | null;
+            }[];
+          }
+        ).preferences.map((p) => [p.type, p.inAppEnabled, p.emailEnabled]),
       ).toEqual([
-        ['DUE_REMINDER', true],
-        ['GRADE_POSTED', true],
-        ['ASSIGNMENT_GRADED', true],
+        ['DUE_REMINDER', true, true],
+        ['GRADE_POSTED', true, true],
+        ['ASSIGNMENT_GRADED', true, true],
+        ['NEW_ASSIGNMENT', true, null],
+        ['DUE_DATE_CHANGED', true, null],
+        ['COURSE_ADDED', true, null],
       ]);
 
       const saved = await setPreferences(student, [
-        { type: NotificationType.GRADE_POSTED, enabled: false },
+        { type: NotificationType.GRADE_POSTED, emailEnabled: false },
       ]);
       expect(
         (saved.body as { preferences: object[] }).preferences[1],
       ).toMatchObject({
         type: 'GRADE_POSTED',
-        enabled: false,
+        emailEnabled: false,
+        inAppEnabled: true,
       });
+      // The other channel is a choice of its own
+      const both = await setPreferences(student, [
+        { type: NotificationType.GRADE_POSTED, inAppEnabled: false },
+      ]);
+      expect(
+        (both.body as { preferences: object[] }).preferences[1],
+      ).toMatchObject({ emailEnabled: false, inAppEnabled: false });
       await setPreferences(student, [
-        { type: NotificationType.GRADE_POSTED, enabled: true },
+        {
+          type: NotificationType.GRADE_POSTED,
+          emailEnabled: true,
+          inAppEnabled: true,
+        },
       ]);
     });
 
@@ -149,12 +194,22 @@ describe('Notifications (e2e)', () => {
 
       await setPreferences(
         ta,
-        [{ type: NotificationType.JOB_FAILED, enabled: true }],
+        [{ type: NotificationType.JOB_FAILED, inAppEnabled: true }],
         400,
       );
       await setPreferences(
         ta,
-        [{ type: 'NOT_A_TYPE' as NotificationType, enabled: true }],
+        [{ type: NotificationType.ACCOUNT_SECURITY, inAppEnabled: false }],
+        400,
+      );
+      await setPreferences(
+        ta,
+        [{ type: NotificationType.NEW_ASSIGNMENT, emailEnabled: true }],
+        400,
+      );
+      await setPreferences(
+        ta,
+        [{ type: 'NOT_A_TYPE' as NotificationType, inAppEnabled: true }],
         400,
       );
     });
@@ -189,7 +244,11 @@ describe('Notifications (e2e)', () => {
       const job = app.get(SendDueRemindersJob);
       const result = await job.run(ctx.orm.em.fork(), now);
 
-      expect(result).toEqual({ assignments: 1, emails: 1 });
+      // The unverified student isn't emailed, but sees it in the app
+      expect(result).toEqual({ assignments: 1, emails: 1, inApp: 2 });
+      expect(await titlesOf(busyStudent)).toEqual(['Due Soon is due soon']);
+      expect(await titlesOf(unverifiedStudent)).toHaveLength(1);
+      expect(await titlesOf(mutedStudent)).toEqual([]);
       expect(mail.sent.map((m) => m.to)).toEqual([busyStudent.email]);
       expect(mail.last('due-reminder').data).toMatchObject({
         assignmentTitle: 'Due Soon',
@@ -203,6 +262,7 @@ describe('Notifications (e2e)', () => {
       await expect(job.run(ctx.orm.em.fork(), now)).resolves.toEqual({
         assignments: 1,
         emails: 0,
+        inApp: 0,
       });
     });
   });
@@ -386,9 +446,10 @@ describe('Notifications (e2e)', () => {
         notifications.notifyAssignmentGraded(assignment.id, doneStudent.id);
 
       vi.spyOn(app.get(MailService), 'send').mockResolvedValueOnce(false);
-      await expect(notify()).resolves.toBe(false);
-      await expect(notify()).resolves.toBe(true);
-      await expect(notify()).resolves.toBe(false);
+      // The one in the app went through the first time, so only the email is tried again
+      await expect(notify()).resolves.toEqual({ email: false, inApp: true });
+      await expect(notify()).resolves.toEqual({ email: true, inApp: false });
+      await expect(notify()).resolves.toEqual({ email: false, inApp: false });
     });
   });
 
@@ -405,7 +466,7 @@ describe('Notifications (e2e)', () => {
       const now = new Date();
       const result = await job.run(ctx.orm.em.fork(), now);
 
-      expect(result.emails).toBe(2);
+      expect(result).toMatchObject({ emails: 2, inApp: 2 });
       const toTeacher = mail.last('grading-digest', teacherUser.email);
       expect(toTeacher.data).toMatchObject({
         courses: [
@@ -428,7 +489,309 @@ describe('Notifications (e2e)', () => {
 
       await expect(job.run(ctx.orm.em.fork(), now)).resolves.toMatchObject({
         emails: 0,
+        inApp: 0,
       });
+    });
+  });
+
+  describe('the list in the app', () => {
+    interface ListBody {
+      items: { id: number; title: string; isRead: boolean }[];
+      nextBefore: number | null;
+    }
+
+    it('pages newest first, and marks as read only what is theirs', async () => {
+      const em = ctx.orm.em.fork();
+      for (let i = 1; i <= 5; i++) {
+        em.create(Notification, {
+          user: busyStudent.id,
+          type: NotificationType.COURSE_ADDED,
+          course: course.id,
+          title: `Number ${i}`,
+        });
+      }
+      await em.flush();
+      const student = await loginAs(app, busyStudent.email);
+      const other = await loginAs(app, doneStudent.email);
+      const list = async (query: string) =>
+        (await student.get(`/api/notifications?${query}`).expect(200))
+          .body as ListBody;
+      const unread = async () =>
+        (
+          (await student.get('/api/notifications/unread-count').expect(200))
+            .body as { count: number }
+        ).count;
+
+      const first = await list('limit=3');
+      expect(first.items.map((n) => n.title)).toEqual([
+        'Number 5',
+        'Number 4',
+        'Number 3',
+      ]);
+      expect(first.items[0]).toMatchObject({ courseTitle: 'Notify Course' });
+      const last = await list(`limit=3&before=${first.nextBefore}`);
+      expect(last.items.map((n) => n.title)).toEqual(['Number 2', 'Number 1']);
+      expect(last.nextBefore).toBeNull();
+      expect(await unread()).toBe(5);
+
+      const { id } = first.items[0];
+      await other
+        .post(`/api/notifications/${id}/read`)
+        .set('X-CSRF-Token', await csrf(other))
+        .expect(404);
+      for (let i = 0; i < 2; i++) {
+        await student
+          .post(`/api/notifications/${id}/read`)
+          .set('X-CSRF-Token', await csrf(student))
+          .expect(204);
+      }
+      expect(await unread()).toBe(4);
+      expect((await list('unreadOnly=true')).items).toHaveLength(4);
+
+      await student
+        .post('/api/notifications/read-all')
+        .set('X-CSRF-Token', await csrf(student))
+        .expect(204);
+      expect(await unread()).toBe(0);
+      // The newest one counts even when it's read, so reading doesn't look like an arrival
+      const count = await student.get('/api/notifications/unread-count');
+      expect(count.body).toEqual({ count: 0, newestId: id });
+      const none = await other.get('/api/notifications/unread-count');
+      expect(none.body).toEqual({ count: 0, newestId: null });
+      expect((await list('')).items.every((n) => n.isRead)).toBe(true);
+    });
+
+    it('is only for signed-in users, and refuses a bad page size', async () => {
+      const student = await loginAs(app, busyStudent.email);
+      await student.get('/api/notifications?limit=500').expect(400);
+    });
+
+    it('drops old ones', async () => {
+      const em = ctx.orm.em.fork();
+      const day = 24 * HOUR_MS;
+      for (const age of [1, NOTIFICATION_RETENTION_DAYS + 1]) {
+        em.create(Notification, {
+          user: busyStudent.id,
+          type: NotificationType.COURSE_ADDED,
+          title: `${age} days old`,
+          createdAt: new Date(Date.now() - age * day),
+        });
+      }
+      await em.flush();
+      await expect(
+        app.get(PruneNotificationsJob).run(ctx.orm.em.fork()),
+      ).resolves.toEqual({ notifications: 1 });
+      expect(await titlesOf(busyStudent)).toEqual(['1 days old']);
+    });
+  });
+
+  describe('events that are not emailed', () => {
+    const inHours = (hours: number) => new Date(Date.now() + hours * HOUR_MS);
+    const patchAssignment = async (id: number, body: object) =>
+      teacher
+        .patch(`/api/assignments/${id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send(body)
+        .expect(200);
+
+    afterEach(() => expect(mail.sent).toEqual([]));
+
+    it('announces an assignment once, when it is published', async () => {
+      const em = ctx.orm.em.fork();
+      const { id } = await seedAssignment(em, course, {
+        title: 'Fresh',
+        visableToStudents: false,
+        due_date: inHours(100),
+      });
+      await patchAssignment(id, { title: 'Fresh Lab' });
+      expect(await inbox(busyStudent)).toEqual([]);
+
+      await patchAssignment(id, { visableToStudents: true });
+      const [notification] = await inbox(busyStudent);
+      expect(notification).toMatchObject({
+        type: NotificationType.NEW_ASSIGNMENT,
+        link: `/student/courses/${course.id}/assignments/${id}`,
+      });
+      expect(notification.title).toContain('Fresh Lab');
+      expect(notification.dueAt).toBeInstanceOf(Date);
+      expect(await inbox(taUser)).toEqual([]);
+
+      await patchAssignment(id, { visableToStudents: false });
+      await patchAssignment(id, { visableToStudents: true });
+      expect(await inbox(busyStudent)).toHaveLength(1);
+    });
+
+    it('announces a scheduled assignment when it opens', async () => {
+      const em = ctx.orm.em.fork();
+      const opensAt = inHours(48);
+      await seedAssignment(em, course, {
+        title: 'Scheduled',
+        open_date: opensAt,
+      });
+      const job = app.get(AnnounceAssignmentsJob);
+      await job.run(ctx.orm.em.fork());
+      expect((await titlesOf(busyStudent)).join()).not.toContain('Scheduled');
+
+      const later = new Date(opensAt.getTime() + HOUR_MS);
+      await job.run(ctx.orm.em.fork(), later);
+      expect((await titlesOf(busyStudent)).join()).toContain('Scheduled');
+      await expect(job.run(ctx.orm.em.fork(), later)).resolves.toEqual({
+        assignments: 0,
+      });
+    });
+
+    it('tells students a due date moved, except ones with their own', async () => {
+      const em = ctx.orm.em.fork();
+      const { id } = await seedAssignment(em, course, {
+        title: 'Moving',
+        due_date: inHours(100),
+        announcedAt: new Date(),
+      });
+      const setOwn = async (dueDate: Date) =>
+        teacher
+          .put(
+            `/api/assignments/${id}/students/${doneStudent.id}/due-date-override`,
+          )
+          .set('X-CSRF-Token', await csrf(teacher))
+          .send({ dueDate: dueDate.toISOString() })
+          .expect(204);
+      const own = inHours(200);
+      await setOwn(own);
+      await setOwn(own);
+      const extension = await inbox(doneStudent);
+      expect(extension.map((n) => [n.type, n.dueAt])).toEqual([
+        [NotificationType.DUE_DATE_CHANGED, own],
+      ]);
+      expect(await inbox(busyStudent)).toEqual([]);
+
+      const moved = inHours(150);
+      await patchAssignment(id, { due_date: moved.toISOString() });
+      await patchAssignment(id, { due_date: moved.toISOString() });
+      expect((await inbox(busyStudent)).map((n) => n.dueAt)).toEqual([moved]);
+      expect(await inbox(doneStudent)).toHaveLength(1);
+    });
+
+    it('tells a student about a grade the teacher set', async () => {
+      const em = ctx.orm.em.fork();
+      const assignment = await seedAssignment(em, course, { title: 'Set' });
+      await seedStep(em, assignment, stepTypes());
+      await teacher
+        .put(
+          `/api/assignments/${assignment.id}/students/${busyStudent.id}/grade-override`,
+        )
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ grade: 9 })
+        .expect(204);
+      expect((await inbox(busyStudent)).map((n) => n.type)).toEqual([
+        NotificationType.GRADE_POSTED,
+      ]);
+    });
+
+    it('tells graders the autograder failed, once a day for each step', async () => {
+      const em = ctx.orm.em.fork();
+      const assignment = await seedAssignment(em, course, { title: 'Broken' });
+      const step = await seedStep(em, assignment, stepTypes());
+      const events = app.get(EventNotificationsService);
+      for (const student of [busyStudent, doneStudent]) {
+        const submission = await seedSubmission(
+          em,
+          await seedSolution(em, student, step),
+        );
+        await events.notifyGradingFailed(submission.id);
+      }
+      // A TA's own run is not a student's problem
+      const otherStep = await seedStep(em, assignment, stepTypes(), {
+        order: 2,
+      });
+      const own = await seedSubmission(
+        em,
+        await seedSolution(em, taUser, otherStep),
+      );
+      await events.notifyGradingFailed(own.id);
+
+      const [forTeacher, ...rest] = await inbox(teacherUser);
+      expect(rest).toEqual([]);
+      expect(forTeacher.link).toMatch(/^\/teacher\/submissions\/\d+$/);
+      expect((await inbox(taUser)).map((n) => n.link)).toEqual([
+        expect.stringMatching(/^\/ta\/submissions\/\d+$/),
+      ]);
+    });
+
+    it('tells a student they were added to a course', async () => {
+      const em = ctx.orm.em.fork();
+      const added = await seedUser(em, Role.STUDENT, 'notify.added');
+      await teacher
+        .post(`/api/courses/${course.id}/member`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ userId: added.id, role: CourseMembershipRole.STUDENT })
+        .expect(201);
+      expect((await inbox(added)).map((n) => n.link)).toEqual([
+        `/student/courses/${course.id}`,
+      ]);
+    });
+  });
+
+  describe('muting a course', () => {
+    it('stops its notifications and emails, except for grades and due date reminders', async () => {
+      const mute = async (user: User, muted: boolean, status = 200) => {
+        const agent = await loginAs(app, user.email);
+        const res = await agent
+          .put(`/api/courses/${course.id}/mute`)
+          .set('X-CSRF-Token', await csrf(agent))
+          .send({ muted })
+          .expect(status);
+        if (status !== 200) return;
+        expect(res.body).toEqual({ muted });
+        await agent
+          .get(`/api/courses/${course.id}/mute`)
+          .expect(200, { muted });
+      };
+      const em = ctx.orm.em.fork();
+      const outsider = await seedUser(em, Role.STUDENT, 'notify.outsider');
+      await mute(outsider, true, 404);
+      // Again changes nothing
+      await mute(busyStudent, true);
+      await mute(busyStudent, true);
+      await mute(teacherUser, true);
+
+      const assignment = await seedAssignment(em, course, {
+        title: 'Quiet',
+        due_date: new Date(Date.now() + 5 * HOUR_MS),
+      });
+      const step = await seedStep(em, assignment, stepTypes());
+      const submission = await seedSubmission(
+        em,
+        await seedSolution(em, busyStudent, step),
+        { status: GradingStatusEnum.AWAITING_REVIEW },
+      );
+      const events = app.get(EventNotificationsService);
+      await events.announceAssignment(assignment.id);
+      expect(await inbox(busyStudent)).toEqual([]);
+      expect(await inbox(doneStudent)).toHaveLength(1);
+
+      await events.notifyGradingFailed(submission.id);
+      // A day no other test sent a summary for
+      await app
+        .get(SendGradingDigestJob)
+        .run(ctx.orm.em.fork(), new Date('2098-01-01T12:00:00Z'));
+      expect(await inbox(teacherUser)).toEqual([]);
+      expect(await inbox(taUser)).toHaveLength(2);
+      const summaries = mail.sent.filter(
+        (m) => m.template === 'grading-digest',
+      );
+      expect(summaries.map((m) => m.to)).toEqual([taUser.email]);
+
+      await app.get(SendDueRemindersJob).run(ctx.orm.em.fork());
+      await events.notifyStepGradeChanged(step.id, busyStudent.id, 5);
+      expect((await inbox(busyStudent)).map((n) => n.type)).toEqual([
+        NotificationType.GRADE_POSTED,
+        NotificationType.DUE_REMINDER,
+      ]);
+
+      await mute(busyStudent, false);
+      await mute(teacherUser, false);
+      await events.notifyExtraAttempts(step.id, busyStudent.id, 1);
+      expect(await inbox(busyStudent)).toHaveLength(3);
     });
   });
 });

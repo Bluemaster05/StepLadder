@@ -15,6 +15,7 @@ const TONE_CLASS: Record<SnackbarTone, string> = {
   error: styles.iconError,
   success: styles.iconSuccess,
   info: styles.iconInfo,
+  notification: styles.iconInfo,
 };
 
 function ToneIcon({ tone }: { tone: SnackbarTone }) {
@@ -31,10 +32,16 @@ function ToneIcon({ tone }: { tone: SnackbarTone }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="9" />
-      {tone === 'success' ? (
-        <polyline points="8 12.5 11 15.5 16 9.5" />
+      {tone === 'notification' ? (
+        <>
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+        </>
       ) : (
+        <circle cx="12" cy="12" r="9" />
+      )}
+      {tone === 'success' && <polyline points="8 12.5 11 15.5 16 9.5" />}
+      {(tone === 'error' || tone === 'info') && (
         <>
           <line x1="12" y1="7.5" x2="12" y2="13" />
           <line x1="12" y1="16.5" x2="12" y2="16.5" />

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -8,6 +8,7 @@ import {
   IsObject,
   ValidateNested,
 } from 'class-validator';
+import { IsOptionalNotNull } from '../../common/validation/validationDecorators';
 import { NotificationType } from '../notificationTypes';
 
 export class NotificationPreferenceDto {
@@ -18,13 +19,20 @@ export class NotificationPreferenceDto {
   label!: string;
 
   @ApiProperty({
-    example:
-      "An email the day before an assignment is due, if you haven't finished it.",
+    example: 'Reminder sent 24 hours before an unfinished assignment is due.',
   })
   description!: string;
 
-  @ApiProperty({ description: 'Whether the user gets this email' })
-  enabled!: boolean;
+  @ApiProperty({ description: 'Whether the user gets it in the app' })
+  inAppEnabled!: boolean;
+
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description:
+      'Whether the user gets it by email. Null when it is never emailed',
+  })
+  emailEnabled!: boolean | null;
 }
 
 export class NotificationSettingsDto {
@@ -47,9 +55,15 @@ export class NotificationPreferenceUpdateDto {
   @IsEnum(NotificationType)
   type!: NotificationType;
 
-  @ApiProperty()
+  @ApiPropertyOptional({ description: 'Left out keeps the setting' })
   @IsBoolean()
-  enabled!: boolean;
+  @IsOptionalNotNull()
+  inAppEnabled?: boolean;
+
+  @ApiPropertyOptional({ description: 'Left out keeps the setting' })
+  @IsBoolean()
+  @IsOptionalNotNull()
+  emailEnabled?: boolean;
 }
 
 export class UpdateNotificationPreferencesDto {

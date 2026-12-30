@@ -19,6 +19,9 @@ import { MailService } from '../mail/mail.service';
 import { appLink } from '../mail/mailConfig';
 import { stackOf } from '../logging/stackOf';
 import { NotificationPreference } from './entities/notification-preference.entity';
+import { jobPath, studentAssignmentPath } from './clientPaths';
+import { InAppNotificationsService } from './in-app-notifications.service';
+import { inAppMessages } from './inAppMessages';
 import { NotificationSent } from './entities/notification-sent.entity';
 import {
   NOTIFICATION_TYPES,
@@ -34,10 +37,17 @@ import {
 /** Where notification emails send people to turn them off */
 export const settingsLink = () => appLink('/settings', {}, process.env);
 
+/** How a notification went out */
+export interface Delivery {
+  email: boolean;
+  inApp: boolean;
+}
+
 /**
- * Notification emails: each user's choices of which they get, and sending the ones that
- * happen as work is graded or jobs fail. The scheduled ones (due reminders,
- * grading digest) are platform jobs in ./jobs.
+ * Each user's choices of which notifications they get, and sending the ones that go out both
+ * by email and in the app as work is graded or jobs fail. The scheduled ones (due reminders,
+ * grading digest) are platform jobs in ./jobs, and the ones that only show in the app are in
+ * EventNotificationsService.
  */
 @Injectable()
 export class NotificationsService {
@@ -46,6 +56,7 @@ export class NotificationsService {
   constructor(
     private readonly em: EntityManager,
     private readonly mail: MailService,
+    private readonly inApp: InAppNotificationsService,
   ) {}
 
   private async audienceOf(user: User): Promise<NotificationAudience> {
@@ -61,7 +72,7 @@ export class NotificationsService {
     const user = await this.em.findOneOrFail(User, { id: userId });
     const audience = await this.audienceOf(user);
     const saved = await this.em.find(NotificationPreference, { user: userId });
-    const enabled = new Map(saved.map((p) => [p.type, p.enabled]));
+    const choices = new Map(saved.map((p) => [p.type, p]));
     return {
       emailVerified: !!user.emailVerifiedAt,
       preferences: NOTIFICATION_TYPES.filter((t) => t.appliesTo(audience)).map(
@@ -69,7 +80,10 @@ export class NotificationsService {
           type: t.type,
           label: t.label,
           description: t.description,
-          enabled: enabled.get(t.type) ?? t.defaultEnabled,
+          inAppEnabled: choices.get(t.type)?.inAppEnabled ?? t.defaultEnabled,
+          emailEnabled: t.hasEmail
+            ? (choices.get(t.type)?.emailEnabled ?? t.defaultEnabled)
+            : null,
         }),
       ),
     };
@@ -84,20 +98,28 @@ export class NotificationsService {
     const refused = preferences.find((p) => !applies.has(p.type));
     if (refused) {
       throw new BadRequestException(
-        `The ${notificationTypeInfo(refused.type).label} notification is not for your account`,
+        `"${notificationTypeInfo(refused.type).label}" is not available for your account.`,
       );
     }
-    // One row per type, as one upsert can't change a row twice. The last one sent counts
-    const byType = new Map(preferences.map((p) => [p.type, p.enabled]));
-    if (byType.size > 0) {
-      await this.em.upsertMany(
+    const neverEmailed = preferences.find(
+      (p) =>
+        p.emailEnabled !== undefined && !notificationTypeInfo(p.type).hasEmail,
+    );
+    if (neverEmailed) {
+      throw new BadRequestException(
+        `"${notificationTypeInfo(neverEmailed.type).label}" is not sent by email.`,
+      );
+    }
+    // Only what was sent, so changing one channel can't undo a change to the other
+    for (const { type, inAppEnabled, emailEnabled } of preferences) {
+      const changes = {
+        ...(inAppEnabled !== undefined && { inAppEnabled }),
+        ...(emailEnabled !== undefined && { emailEnabled }),
+      };
+      if (Object.keys(changes).length === 0) continue;
+      await this.em.upsert(
         NotificationPreference,
-        [...byType].map(([type, enabled]) => ({
-          user: userId,
-          type,
-          enabled,
-          updatedAt: new Date(),
-        })),
+        { user: userId, type, ...changes, updatedAt: new Date() },
         { onConflictFields: ['user', 'type'] },
       );
     }
@@ -105,8 +127,8 @@ export class NotificationsService {
   }
 
   /**
-   * Of `userIds`, the users who get `type`: a verified email (so we only write to people
-   * who showed the address is theirs) and the notification on.
+   * Of `userIds`, the users who get `type` by email: a verified address (so we only write to
+   * people who showed it is theirs) and the notification on.
    */
   async recipients(
     userIds: number[],
@@ -121,13 +143,13 @@ export class NotificationsService {
       }),
       em.find(NotificationPreference, { user: { $in: userIds }, type }),
     ]);
-    const choice = new Map(saved.map((p) => [p.user.id, p.enabled]));
+    const choice = new Map(saved.map((p) => [p.user.id, p.emailEnabled]));
     const byDefault = notificationTypeInfo(type).defaultEnabled;
     return users.filter((u) => choice.get(u.id) ?? byDefault);
   }
 
   /**
-   * Records that a send-once notification about `key` is going to the user. False when it
+   * Records that a send-once email about `key` is going to the user. False when it
    * already went, so a job that runs again (or twice at once) sends it only once.
    */
   async claimSend(
@@ -155,7 +177,7 @@ export class NotificationsService {
 
   /**
    * Tells the student a teacher or TA graded, checked off or commented on their
-   * submission. When that was the last step to grade, they get the assignment's email
+   * submission. When that was the last step to grade, they get the assignment's notification
    * instead of both. A side task: it never fails the grading request.
    */
   async notifyGradePosted(submissionId: number): Promise<void> {
@@ -166,35 +188,55 @@ export class NotificationsService {
         { populate: ['solution.user', 'solution.step.assignment.course'] },
       );
       const student = submission.solution.user;
-      const { assignment } = submission.solution.step;
-      if (await this.notifyAssignmentGraded(assignment.id, student.id)) return;
+      const { step } = submission.solution;
+      const { assignment } = step;
+      const { course } = assignment;
+      const stepTitle = step.title || `Step ${step.order}`;
+      const work = {
+        grade: submission.solution.gradeOverride ?? submission.grade ?? null,
+        points: step.points ?? null,
+        hasFeedback: stripTags(submission.feedback_html ?? '') !== '',
+      };
+      const path = studentAssignmentPath(course.id, assignment.id);
+      const told = await this.notifyAssignmentGraded(assignment.id, student.id);
+
+      if (!told.inApp) {
+        await this.inApp.tryDeliver(NotificationType.GRADE_POSTED, [
+          {
+            ...inAppMessages.gradePosted({
+              step: stepTitle,
+              assignment: assignment.title,
+              ...work,
+            }),
+            userId: student.id,
+            courseId: course.id,
+            link: path,
+          },
+        ]);
+      }
+
+      if (told.email) return;
       const [recipient] = await this.recipients(
         [student.id],
         NotificationType.GRADE_POSTED,
       );
       if (!recipient) return;
-      const step = submission.solution.step;
-      const course = assignment.course;
       await this.mail.send({
         template: 'grade-posted',
         to: recipient.email,
         data: {
           firstName: recipient.firstName,
           assignmentTitle: assignment.title,
-          stepTitle: step.title || `Step ${step.order}`,
+          stepTitle,
           courseTitle: course.title,
-          grade: submission.solution.gradeOverride ?? submission.grade ?? null,
-          points: step.points ?? null,
-          hasFeedback: stripTags(submission.feedback_html ?? '') !== '',
-          link: appLink(
-            `/student/courses/${course.id}/assignments/${assignment.id}`,
-          ),
+          ...work,
+          link: appLink(path),
           settingsLink: settingsLink(),
         },
       });
     } catch (err) {
       this.logger.error(
-        `Could not send the grade email for submission ${submissionId}`,
+        `Could not notify the student of the grade for submission ${submissionId}`,
         stackOf(err),
       );
     }
@@ -202,23 +244,17 @@ export class NotificationsService {
 
   /**
    * Tells the student every step of an assignment is graded, once per assignment. Call it
-   * after any grade is saved; it checks whether that was the last one. Returns whether the
-   * email was sent. A side task: it never throws, so it can't fail the grading.
+   * after any grade is saved; it checks whether that was the last one. Returns how they
+   * were told, if they were. A side task: it never throws, so it can't fail the grading.
    */
   async notifyAssignmentGraded(
     assignmentId: number,
     studentId: number,
-  ): Promise<boolean> {
+  ): Promise<Delivery> {
+    const told: Delivery = { email: false, inApp: false };
     try {
       // Its own copy, so steps the caller loaded before grading aren't stale here
       const em = this.em.fork();
-      const [recipient] = await this.recipients(
-        [studentId],
-        NotificationType.ASSIGNMENT_GRADED,
-        em,
-      );
-      if (!recipient) return false;
-
       const assignment = await em.findOne(
         Assignment,
         {
@@ -228,14 +264,14 @@ export class NotificationsService {
         },
         { populate: ['course'] },
       );
-      if (!assignment) return false;
+      if (!assignment) return told;
       // Teachers and TAs try steps too, and their own runs aren't grades
       const enrolled = await em.count(CourseMembership, {
         course: assignment.course.id,
         user: studentId,
         role: CourseMembershipRole.STUDENT,
       });
-      if (enrolled === 0) return false;
+      if (enrolled === 0) return told;
 
       const steps = await em.find(
         Step,
@@ -263,13 +299,40 @@ export class NotificationsService {
         steps,
         new Map(solutions.map((s) => [s.step.id, s])),
       );
-      if (!summary) return false;
+      if (!summary) return told;
       const override = await em.findOne(AssignmentGradeOverride, {
         assignment: assignmentId,
         user: studentId,
       });
 
+      const grade = override?.grade ?? summary.grade;
+      const path = studentAssignmentPath(assignment.course.id, assignmentId);
       const key = `assignment:${assignmentId}`;
+
+      const reached = await this.inApp.tryDeliver(
+        NotificationType.ASSIGNMENT_GRADED,
+        [
+          {
+            ...inAppMessages.assignmentGraded(
+              assignment.title,
+              grade,
+              summary.points,
+            ),
+            userId: studentId,
+            courseId: assignment.course.id,
+            link: path,
+            onceKey: key,
+          },
+        ],
+      );
+      told.inApp = reached.has(studentId);
+
+      const [recipient] = await this.recipients(
+        [studentId],
+        NotificationType.ASSIGNMENT_GRADED,
+        em,
+      );
+      if (!recipient) return told;
       if (
         !(await this.claimSend(
           em,
@@ -278,9 +341,9 @@ export class NotificationsService {
           key,
         ))
       ) {
-        return false;
+        return told;
       }
-      const sent = await this.mail.send({
+      told.email = await this.mail.send({
         template: 'assignment-graded',
         to: recipient.email,
         data: {
@@ -288,14 +351,12 @@ export class NotificationsService {
           assignmentTitle: assignment.title,
           courseTitle: assignment.course.title,
           ...summary,
-          grade: override?.grade ?? summary.grade,
-          link: appLink(
-            `/student/courses/${assignment.course.id}/assignments/${assignmentId}`,
-          ),
+          grade,
+          link: appLink(path),
           settingsLink: settingsLink(),
         },
       });
-      if (!sent) {
+      if (!told.email) {
         // It never got into the queue, so let the next grade try again
         await em.nativeDelete(NotificationSent, {
           user: studentId,
@@ -303,13 +364,13 @@ export class NotificationsService {
           key,
         });
       }
-      return sent;
+      return told;
     } catch (err) {
       this.logger.error(
-        `Could not send the fully graded email for assignment ${assignmentId} to user ${studentId}`,
+        `Could not notify user ${studentId} that assignment ${assignmentId} is fully graded`,
         stackOf(err),
       );
-      return false;
+      return told;
     }
   }
 
@@ -326,6 +387,14 @@ export class NotificationsService {
         { roles: { $contains: [Role.PLATFORM_ADMIN] } },
         { fields: ['id'] },
       );
+      await this.inApp.tryDeliver(
+        NotificationType.JOB_FAILED,
+        admins.map(({ id }) => ({
+          ...inAppMessages.jobFailed(jobName, error),
+          userId: id,
+          link: jobPath(jobKey),
+        })),
+      );
       const recipients = await this.recipients(
         admins.map((a) => a.id),
         NotificationType.JOB_FAILED,
@@ -339,14 +408,14 @@ export class NotificationsService {
             firstName: admin.firstName,
             jobName,
             error,
-            link: appLink(`/teacher/jobs/${encodeURIComponent(jobKey)}`),
+            link: appLink(jobPath(jobKey)),
             settingsLink: settingsLink(),
           },
         })),
       );
     } catch (err) {
       this.logger.error(
-        `Could not email admins that job ${jobKey} failed`,
+        `Could not tell admins that job ${jobKey} failed`,
         stackOf(err),
       );
     }

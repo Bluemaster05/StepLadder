@@ -12,9 +12,10 @@ import {
   toLadderEntries,
 } from './CourseRail';
 import { StudentAssignmentTable, isPastDue } from './StudentAssignmentTable';
-import type { CourseHeaderLabels, StudentAssignmentItem } from './types';
+import type { CourseHeaderLabels, CourseMuteState, StudentAssignmentItem } from './types';
 import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
+import { CourseMutePanel } from './CourseMutePanel';
 import styles from './CoursePage.module.css';
 import { LoadError } from '@/app/components/load-error';
 
@@ -28,6 +29,7 @@ export interface StudentCourseViewProps {
   loadError: string | null;
   onRetry: () => void;
   today: Date | null;
+  mute: CourseMuteState;
   archived?: boolean;
   emptyMessage?: string;
 }
@@ -44,6 +46,7 @@ export function StudentCourseView({
   loadError,
   onRetry,
   today,
+  mute,
   archived = false,
   emptyMessage = 'No assignments yet',
 }: StudentCourseViewProps) {
@@ -197,6 +200,7 @@ export function StudentCourseView({
           assignmentHref={href}
         />
         <CourseSchedule today={today} loading={loading} assignments={workable} assignmentHref={href} ladder={ladder} />
+        {!archived && <CourseMutePanel mute={mute} audience="student" />}
       </aside>
     </div>
   );

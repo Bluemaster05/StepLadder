@@ -3,13 +3,21 @@ import { EntityManager } from '@mikro-orm/postgresql';
 import { CourseInvite } from './entities/course-invite.entity';
 import { CourseMembership } from './entities/course-membership.entity';
 import { User } from '../users/entities/user.entity';
+import { courseMemberPath } from '../notifications/clientPaths';
+import {
+  saveInAppNotifications,
+  type InAppNotification,
+} from '../notifications/in-app-notifications.service';
+import { inAppMessages } from '../notifications/inAppMessages';
+import { NotificationType } from '../notifications/notificationTypes';
 import { hasRole, Role } from '../users/enums/role.enum';
 
 const logger = new Logger('CourseInvites');
 
 /**
  * Turns the course invites for the user's email into memberships, then deletes them. Safe to
- * call again: courses the user is already in are skipped.
+ * call again: courses the user is already in are skipped. The user is notified in the app of
+ * each course they join.
  *
  * Only students join courses this way, and only once they have verified their email:
  * otherwise anyone could sign up with an invited student's email and get into the course.
@@ -27,15 +35,16 @@ export async function claimCourseInvites(
     return 0;
   }
   // Archived courses are read-only, so their invites stay untouched while archived
-  const invites = await em.find(CourseInvite, {
-    email: user.email,
-    course: { archivedAt: null },
-  });
+  const invites = await em.find(
+    CourseInvite,
+    { email: user.email, course: { archivedAt: null } },
+    { populate: ['course'] },
+  );
   if (invites.length === 0) {
     return 0;
   }
 
-  let joined = 0;
+  const joined: InAppNotification[] = [];
   if (isStudent) {
     const existing = await em.find(CourseMembership, {
       user: user.id,
@@ -51,7 +60,12 @@ export async function claimCourseInvites(
         user: em.getReference(User, user.id),
         role: invite.role,
       });
-      joined++;
+      joined.push({
+        ...inAppMessages.courseAdded(invite.course.title, invite.role),
+        userId: user.id,
+        courseId: invite.course.id,
+        link: courseMemberPath(invite.course.id, invite.role),
+      });
     }
   } else {
     logger.log(
@@ -63,5 +77,8 @@ export async function claimCourseInvites(
     em.remove(invite);
   }
   await em.flush();
-  return joined;
+  if (joined.length > 0) {
+    await saveInAppNotifications(em, NotificationType.COURSE_ADDED, joined);
+  }
+  return joined.length;
 }

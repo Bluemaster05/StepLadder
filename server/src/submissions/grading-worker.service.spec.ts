@@ -50,6 +50,7 @@ import { createQueuedRun } from '../grading-runs/createQueuedRun';
 import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 import { stub } from '../test-utils/stub';
 import type { GraderImageBuilder } from '../grader-images/graderImageBuilder';
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 
 type Processor = (job: Job<GradingJobData>, token?: string) => Promise<unknown>;
 type Listener = (...args: unknown[]) => void;
@@ -430,6 +431,7 @@ describe('GradingWorker', () => {
   let stepCompletion: { evaluateStepCompletion: ReturnType<typeof vi.fn> };
   const notifyAssignmentGraded = vi.fn(() => Promise.resolve(false));
   const queueScan = vi.fn();
+  const notifyGradingFailed = vi.fn();
   let queue: { getJobs: ReturnType<typeof vi.fn> };
   let worker: GradingWorker;
   let container: FakeContainer;
@@ -461,6 +463,7 @@ describe('GradingWorker', () => {
       }),
       stub<NotificationsService>({ notifyAssignmentGraded }),
       stub<SimilarityQueueService>({ queueScan }),
+      stub<EventNotificationsService>({ notifyGradingFailed }),
     );
   }
 
@@ -2204,6 +2207,7 @@ describe('GradingWorker', () => {
       });
 
       await worker.applyError(SUBMISSION_ID, 'Teacher cancelled');
+      expect(notifyGradingFailed).toHaveBeenCalledWith(SUBMISSION_ID);
 
       expect(latest.status).toBe(GradingStatusEnum.ERROR);
       expect(latest.errorReason).toBe('Teacher cancelled');

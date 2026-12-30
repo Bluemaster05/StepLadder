@@ -91,6 +91,7 @@ describe('Archived course read-only views', () => {
   it('shows archived notice and hides Up next in StudentCourseView', () => {
     render(
       <StudentCourseView
+        mute={{ muted: false, saving: false, loadError: null, onRetry: vi.fn(), onToggle: vi.fn() }}
         courseId={1}
         course={{ title: 'Algorithms', sequence: 'Sequence 1', term: 'Fall 2026' }}
         assignments={[

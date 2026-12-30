@@ -10,6 +10,10 @@ import { MailService } from '../../mail/mail.service';
 import { appLink, serverTimeZone } from '../../mail/mailConfig';
 import { MailSettingsService } from '../../mail/mail-settings.service';
 import type { EmailMessage } from '../../mail/emailMessage';
+import { coursePath } from '../clientPaths';
+import { InAppNotificationsService } from '../in-app-notifications.service';
+import { courseMutes } from '../courseMutes';
+import { inAppMessages } from '../inAppMessages';
 import { NotificationsService, settingsLink } from '../notifications.service';
 import { NotificationType } from '../notificationTypes';
 
@@ -24,15 +28,15 @@ function dayKey(now: Date, timeZone: string): string {
 }
 
 /**
- * Each morning, emails teachers and TAs how many submissions are waiting for them to
- * grade, per course. Nobody is emailed on a day with nothing waiting.
+ * Each morning, tells teachers and TAs how many submissions are waiting for them to
+ * grade, per course. Nobody is told on a day with nothing waiting.
  */
 @Injectable()
 export class SendGradingDigestJob implements JobDefinition {
   readonly key = 'send-grading-digest';
   readonly name = 'Send grading summary';
   readonly description =
-    'Emails opted-in instructors and TAs a daily count of submissions awaiting review.';
+    'Notifies opted-in instructors and TAs daily about submissions awaiting review.';
   readonly defaultEveryMinutes = 24 * 60;
   readonly defaultCron = '0 7 * * *';
   // The server's zone to start with; admins can change it on the Jobs page
@@ -44,11 +48,12 @@ export class SendGradingDigestJob implements JobDefinition {
     private readonly notifications: NotificationsService,
     private readonly mail: MailService,
     private readonly mailSettings: MailSettingsService,
+    private readonly inApp: InAppNotificationsService,
   ) {}
 
   async run(em: EntityManager, now = new Date()) {
     const waiting = await this.awaitingReviewByCourse(em);
-    if (waiting.size === 0) return { courses: 0, emails: 0 };
+    if (waiting.size === 0) return { courses: 0, emails: 0, inApp: 0 };
 
     const courseIds = [...waiting.keys()];
     const [courses, tas] = await Promise.all([
@@ -59,10 +64,18 @@ export class SendGradingDigestJob implements JobDefinition {
       }),
     ]);
 
-    // Each grader's courses with work waiting: the teacher's and the ones they TA
+    const muted = await courseMutes(
+      em,
+      [...courses.map((c) => c.teacher.id), ...tas.map((ta) => ta.user.id)],
+      courseIds,
+    );
+    // Each grader's courses with work waiting: the teacher's and the ones they TA, except
+    // ones they muted
     const coursesOf = new Map<number, Course[]>();
-    const add = (userId: number, course: Course) =>
+    const add = (userId: number, course: Course) => {
+      if (muted.has(userId, course.id)) return;
       coursesOf.set(userId, [...(coursesOf.get(userId) ?? []), course]);
+    };
     const byId = new Map(courses.map((c) => [c.id, c]));
     for (const course of courses) add(course.teacher.id, course);
     for (const ta of tas) {
@@ -77,6 +90,8 @@ export class SendGradingDigestJob implements JobDefinition {
     );
     const { timeZone } = await this.mailSettings.resolve();
     const key = `digest:${dayKey(now, timeZone)}`;
+    const pathFor = (graderId: number, course: Course) =>
+      coursePath(course.teacher.id === graderId ? 'teacher' : 'ta', course.id);
     const messages: EmailMessage[] = [];
     for (const grader of recipients) {
       if (
@@ -90,7 +105,6 @@ export class SendGradingDigestJob implements JobDefinition {
         continue;
       }
       const theirs = coursesOf.get(grader.id) ?? [];
-      const isTeacherOf = (c: Course) => c.teacher.id === grader.id;
       messages.push({
         template: 'grading-digest',
         to: grader.email,
@@ -99,18 +113,35 @@ export class SendGradingDigestJob implements JobDefinition {
           courses: theirs.map((course) => ({
             title: course.title,
             awaitingReview: waiting.get(course.id) ?? 0,
-            link: appLink(
-              isTeacherOf(course)
-                ? `/teacher/courses/${course.id}`
-                : `/ta/courses/${course.id}`,
-            ),
+            link: appLink(pathFor(grader.id, course)),
           })),
           settingsLink: settingsLink(),
         },
       });
     }
     const emails = await this.mail.sendMany(messages);
-    return { courses: courses.length, emails };
+    const reached = await this.inApp.deliver(
+      NotificationType.GRADING_DIGEST,
+      [...coursesOf].map(([userId, theirs]) => ({
+        ...inAppMessages.gradingDigest(
+          theirs.map(({ id, title }) => ({
+            title,
+            awaitingReview: waiting.get(id) ?? 0,
+          })),
+        ),
+        userId,
+        // With several courses, the dashboard lists the ones with work waiting
+        ...(theirs.length === 1
+          ? { courseId: theirs[0].id, link: pathFor(userId, theirs[0]) }
+          : {
+              link: theirs.some((c) => c.teacher.id === userId)
+                ? '/teacher/dashboard'
+                : '/student/dashboard',
+            }),
+        onceKey: key,
+      })),
+    );
+    return { courses: courses.length, emails, inApp: reached.size };
   }
 
   /** Course id to the number of submissions waiting on a teacher or TA. */

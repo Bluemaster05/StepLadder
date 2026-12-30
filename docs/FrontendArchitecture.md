@@ -140,6 +140,10 @@ When several role pages need the **same** data loading or mutations, put that co
    | [`useForgotPassword`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useForgotPassword.ts) / [`useResetPassword`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useResetPassword.ts) | forgot-password / reset-password pages | Ask for a reset link; choose a password from a reset or welcome link |
    | [`useEmailLink`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useEmailLink.ts) | verify-email / confirm-email pages | Uses a one-click link from an email once, when the page opens |
    | [`useSettingsPage`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useSettingsPage.ts) | `settings/page.tsx` | Profile, resend verification, change email, notification switches (each saves at once) |
+   | [`useNotificationList`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useNotificationList.ts) | `notifications/page.tsx`, `NotificationBellContainer` | A user's notifications with "Load more", marking them as read |
+   | [`useUnreadNotificationCount`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useUnreadNotificationCount.ts) | `NotificationBellContainer` | The number on the bell, checked every 20 seconds while the tab is visible. Announces new notifications |
+   | [`useNotificationPopup`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useNotificationPopup.ts) | `NotificationBellContainer` | Pops up notifications as they arrive |
+   | [`useCourseMute`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useCourseMute.ts) | Each role's `courses/[courseId]/page.tsx` | Whether the user muted the course, and the switch for it |
    | [`useChangePassword`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useChangePassword.ts) | `settings/page.tsx` | Change password form: checks the new password matches, saves it, shows the result |
    | [`useAdminEmailPage`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useAdminEmailPage.ts) | `teacher/email/page.tsx` (platform admins) | Mail server form and save, test send, previews of every email |
    | [`useSendFeedbackForm`](file:///c:/Users/logan/Documents/GitHub/Senior-Project/client/src/lib/hooks/useSendFeedbackForm.ts) | `feedback/page.tsx` | Type and message of feedback about StepLadder, and sending it |
@@ -242,7 +246,7 @@ Where an error shows depends on what failed:
 | A field, or a form in a dialog | Next to the field or the submit button, as before. |
 | One number or panel out of many | A dash or "could not be loaded" in its place. Never 0. |
 
-- It worked, and nothing else on the page shows that: `notifySuccess(message)`, which goes away by itself.
+- It worked, and nothing else on the page shows that: `notifySuccess(message)`, which goes away by itself. `notifyArrival` is only for the in-app notifications under the bell.
 - Don't add red cards at the top of a page or `window.alert`. The `callout` styles are for the state of a thing (this build failed, this config is shared), not for a request that failed.
 - `required(res)` unwraps a reply a loader can't do without, and `loadErrorMessage(err)` is what to show when it throws. See `student/dashboard/page.tsx`.
 - Only offer "Try again" when it can help: `isTemporaryFailure(code)`. `isRefused(code)` (400, 403, 404) means the API answered "not for you"; anything else must not send the user to not-found.

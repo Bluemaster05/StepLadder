@@ -11,6 +11,7 @@ import { User } from '../../users/entities/user.entity';
 import { Role } from '../../users/enums/role.enum';
 import { includes, type SeedProfile } from '../support/profile';
 import { SeedBuilder, tiptap } from '../support/SeedBuilder';
+import { seedNotifications } from './notifications';
 
 const { FileUpload, PlainText, RichText, None } = SubmissionTypeEnum;
 const { AUTOGRADE, CHECKOFF, NONE } = GradingTypeEnum;
@@ -160,6 +161,8 @@ export async function seedWebServices(
     grading: CHECKOFF,
     criterion: MANUAL_CHECKOFF,
   });
+
+  seedNotifications(b, { course, warmup, api, lab, student, ta, dakota });
 
   // --- A4: hidden draft ----------------------------------------------------------
   const final = b.assignment(course, {

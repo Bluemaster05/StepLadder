@@ -11,8 +11,8 @@ import { User } from '../../users/entities/user.entity';
 import { NotificationType } from '../notificationTypes';
 
 /**
- * A user's choice for one notification. No row means they never changed it, so the
- * notification's default applies (NOTIFICATION_TYPES).
+ * A user's choices for one notification. No row, or null, means they never changed it, so
+ * the notification's default applies (NOTIFICATION_TYPES).
  */
 @Entity()
 @Unique({ properties: ['user', 'type'] })
@@ -26,8 +26,11 @@ export class NotificationPreference {
   @Enum(() => NotificationType)
   type!: NotificationType;
 
-  @Property()
-  enabled!: boolean;
+  @Property({ type: 'boolean', nullable: true })
+  emailEnabled?: boolean | null;
+
+  @Property({ type: 'boolean', nullable: true })
+  inAppEnabled?: boolean | null;
 
   @Property({ onUpdate: () => new Date() })
   updatedAt: Date & Opt = new Date();

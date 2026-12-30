@@ -7,6 +7,7 @@ import { Course } from './courses/entities/course.entity';
 import { CourseMembership } from './courses/entities/course-membership.entity';
 import { CourseInvite } from './courses/entities/course-invite.entity';
 import { CourseVisit } from './courses/entities/course-visit.entity';
+import { CourseMute } from './notifications/entities/course-mute.entity';
 import { Assignment } from './assignments/entities/assignment.entity';
 import { AssignmentAttachment } from './assignments/entities/assignment-attachment.entity';
 import { AssignmentGradeOverride } from './grade-overrides/entities/assignment-grade-override.entity';
@@ -40,6 +41,7 @@ import { EmailToken } from './auth/entities/email-token.entity';
 import { MailSettings } from './mail/entities/mail-settings.entity';
 import { SignUpDomain } from './sign-up/entities/sign-up-domain.entity';
 import { NotificationPreference } from './notifications/entities/notification-preference.entity';
+import { Notification } from './notifications/entities/notification.entity';
 import { NotificationSent } from './notifications/entities/notification-sent.entity';
 import { StepActivity } from './analytics/entities/step-activity.entity';
 import { UserFeedback } from './user-feedback/entities/user-feedback.entity';
@@ -60,6 +62,7 @@ export default defineConfig({
     CourseMembership,
     CourseInvite,
     CourseVisit,
+    CourseMute,
     Assignment,
     AssignmentAttachment,
     AssignmentGradeOverride,
@@ -92,6 +95,7 @@ export default defineConfig({
     MailSettings,
     SignUpDomain,
     NotificationPreference,
+    Notification,
     NotificationSent,
     UserFeedback,
     SubmissionFingerprint,

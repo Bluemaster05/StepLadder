@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Patch,
   Param,
@@ -33,6 +34,7 @@ import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { PlatformCourseTotalsDto } from './dto/platform-course-totals.dto';
 import { MembershipResponseDto } from './dto/membership-response.dto';
 import { CourseMemberCountsDto } from './dto/course-member-counts.dto';
+import { CourseMuteDto } from './dto/course-mute.dto';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { CreateCourseInvitesDto } from './dto/create-course-invites.dto';
 import { CourseInviteResponseDto } from './dto/course-invite-response.dto';
@@ -512,6 +514,42 @@ export class CoursesController {
     @CurrentUser() user: JwtPayload,
   ) {
     return await this.coursesService.findOne(id, user);
+  }
+
+  @Get(':id/mute')
+  @ApiOperation({ summary: "Whether you muted a course's notifications" })
+  @ApiResponse({ status: 200, type: CourseMuteDto })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found',
+    type: ErrorResponseDto,
+  })
+  async getMute(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<CourseMuteDto> {
+    return { muted: await this.coursesService.isMuted(id, user) };
+  }
+
+  @Put(':id/mute')
+  @ApiOperation({
+    summary: "Mute or unmute a course's notifications",
+    description:
+      'Only for you, in the app and by email. Grades, due date reminders and enrollment changes still come through.',
+  })
+  @ApiResponse({ status: 200, type: CourseMuteDto })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found',
+    type: ErrorResponseDto,
+  })
+  async setMute(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CourseMuteDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<CourseMuteDto> {
+    await this.coursesService.setMuted(id, dto.muted, user);
+    return { muted: dto.muted };
   }
 
   @Post(':id/visit')

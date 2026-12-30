@@ -43,6 +43,7 @@ import {
   getCourseInvites,
   getCourseMemberCounts,
   getCourseMembers,
+  getCourseMute,
   getPlatformCourseTotals,
 } from './api/courses.api';
 import {
@@ -63,7 +64,7 @@ import {
 } from './api/grading-runs.api';
 import { getLiveGrading } from './api/live-grading.api';
 import { getLab, listLabs } from './api/labs.api';
-import { getNotificationSettings } from './api/notifications.api';
+import { getNotificationSettings, listNotifications } from './api/notifications.api';
 import { getSimilaritySummary, getSolutionSimilarity, listSimilarityGroups } from './api/similarity.api';
 import { getStepById, getSteps, getStepProgress } from './api/steps.api';
 import { getMyStorage, getStorageOverview, getUserStorage } from './api/storage.api';
@@ -139,6 +140,7 @@ function adminDashboard(): void {
 
 function coursePage(section: CourseSection, courseId: number): void {
   getAssignments.prefetch(courseId);
+  getCourseMute.prefetch(courseId);
   if (section === 'student') {
     getMyProgress.prefetch(courseId);
     return;
@@ -364,6 +366,7 @@ const PAGES: [path: string, load: LoadPage][] = [
   ['/teacher/grader-configs/:config/builds/:build', (id) => getGraderImageBuild.prefetch(id('build'))],
 
   // Account and platform
+  ['/notifications', () => listNotifications.prefetch({ unreadOnly: false, limit: 20 })],
   ['/courses/archived', () => getArchivedCourses.prefetch()],
   ['/teacher/transfer', () => getTransferOptions.prefetch()],
   [

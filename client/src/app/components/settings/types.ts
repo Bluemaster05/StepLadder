@@ -37,12 +37,15 @@ export interface ChangePasswordFormState {
   onSubmit: () => void;
 }
 
-/** Notification switches: one per notification that applies to the user */
+/** Where a notification can show up; each has its own switch */
+export type NotificationChannel = "inApp" | "email";
+
+/** Notification switches: for each notification that applies to the user, one per channel */
 export interface NotificationSettingsState {
   preferences: NotificationPreferenceDto[];
-  /** The notification being saved right now, so its switch can show it */
-  savingType: NotificationType | null;
-  onToggle: (type: NotificationType, enabled: boolean) => void;
+  /** The switch being saved right now, so it can show it */
+  saving: { type: NotificationType; channel: NotificationChannel } | null;
+  onToggle: (type: NotificationType, channel: NotificationChannel, enabled: boolean) => void;
 }
 
 /** Resending the verification link from the settings page */

@@ -24,6 +24,7 @@ import { GradingWorker } from '../src/submissions/grading-worker.service';
 import { StepCompletionService } from '../src/submissions/step-completion.service';
 import { GradingRun } from '../src/grading-runs/entities/grading-run.entity';
 import { GraderImageBuilder } from '../src/grader-images/graderImageBuilder';
+import { EventNotificationsService } from '../src/notifications/event-notifications.service';
 import { NotificationsService } from '../src/notifications/notifications.service';
 import { SimilarityQueueService } from '../src/similarity/similarity-queue.service';
 import type { LiveGradingDto } from '../src/grading-runs/dto/live-grading.dto';
@@ -255,6 +256,7 @@ describe('Live grading and staff overrides (e2e)', () => {
         {} as GraderImageBuilder,
         app.get(NotificationsService, { strict: false }),
         app.get(SimilarityQueueService, { strict: false }),
+        app.get(EventNotificationsService, { strict: false }),
       );
     const saved = (id: number) =>
       em.fork().findOneOrFail(Submission, id, { populate: ['gradedBy'] });

@@ -17,6 +17,7 @@ import GraderConfigPage from '@/app/(app)/teacher/grader-configs/[configId]/page
 import TransferPage from '@/app/(app)/teacher/transfer/page';
 import MyStoragePage from '@/app/(app)/teacher/storage/mine/page';
 import ArchivedCoursesPage from '@/app/(app)/courses/archived/page';
+import NotificationsPage from '@/app/(app)/notifications/page';
 import SettingsPage from '@/app/(app)/settings/page';
 import UsersPage from '@/app/(app)/teacher/users/page';
 import JobsPage from '@/app/(app)/teacher/jobs/page';
@@ -109,6 +110,7 @@ const ANSWERS: Record<string, unknown> = {
   '/api/admin/sign-up': { enforced: true, mailConfigured: true, domains: [] },
   '/api/app-shell': { user: { id: 1, email: 'a@example.com', roles: ['TEACHER', 'PLATFORM_ADMIN'] }, courses: [COURSE], archivedCourseCount: 0, feedbackEnabled: false },
   '/api/courses/1': COURSE,
+  '/api/courses/1/mute': { muted: false },
   '/api/assignments/3/analytics': {
     assignment: { id: 3, title: 'Sorting', courseTitle: 'Algorithms' },
     grades: DISTRIBUTION,
@@ -193,6 +195,7 @@ const ANSWERS: Record<string, unknown> = {
     labs: [],
     courses: [],
   },
+  '/api/notifications': { items: [], nextBefore: null },
   '/api/notifications/preferences': { preferences: [] },
   '/api/teacher-overview/people': { people: [], invites: [] },
   '/api/teacher-overview/dashboard': {
@@ -261,6 +264,7 @@ describe('prefetchPageData', () => {
     ['/teacher/transfer', TransferPage],
     ['/teacher/storage/mine', MyStoragePage],
     ['/courses/archived', ArchivedCoursesPage],
+    ['/notifications', NotificationsPage],
     ['/settings', SettingsPage],
     ['/teacher/users', UsersPage],
     ['/teacher/jobs', JobsPage],

@@ -806,6 +806,23 @@
           "enumItems": [],
           "mappedType": "boolean"
         },
+        "announced_at": {
+          "name": "announced_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "before_open": {
           "name": "before_open",
           "type": "text",
@@ -2318,6 +2335,132 @@
             "id"
           ],
           "referencedTableName": "public.user"
+        }
+      },
+      "comment": null
+    },
+    {
+      "name": "course_mute",
+      "schema": "public",
+      "columns": {
+        "course_id": {
+          "name": "course_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "id": {
+          "name": "id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": true,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "course_mute_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id",
+            "course_id"
+          ],
+          "composite": true,
+          "constraint": true,
+          "keyName": "course_mute_user_id_course_id_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "triggers": [],
+      "foreignKeys": {
+        "course_mute_course_id_foreign": {
+          "columnNames": [
+            "course_id"
+          ],
+          "constraintName": "course_mute_course_id_foreign",
+          "localTableName": "public.course_mute",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.course",
+          "deleteRule": "cascade"
+        },
+        "course_mute_user_id_foreign": {
+          "columnNames": [
+            "user_id"
+          ],
+          "constraintName": "course_mute_user_id_foreign",
+          "localTableName": "public.course_mute",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.user",
+          "deleteRule": "cascade"
         }
       },
       "comment": null
@@ -6200,16 +6343,294 @@
       "comment": null
     },
     {
-      "name": "notification_preference",
+      "name": "notification",
       "schema": "public",
       "columns": {
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
+        "body": {
+          "name": "body",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(6)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "id": {
+          "name": "id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": true,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "link": {
+          "name": "link",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "read_at": {
+          "name": "read_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "DUE_REMINDER",
+            "GRADE_POSTED",
+            "ASSIGNMENT_GRADED",
+            "NEW_ASSIGNMENT",
+            "DUE_DATE_CHANGED",
+            "COURSE_ADDED",
+            "GRADING_DIGEST",
+            "GRADING_FAILED",
+            "JOB_FAILED",
+            "USER_FEEDBACK",
+            "ACCOUNT_SECURITY"
+          ],
+          "mappedType": "enum"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "course_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "notification_course_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "created_at"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "notification_created_at_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "notification_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id",
+            "id"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "notification_user_id_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "user_id",
+            "read_at"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "notification_user_id_read_at_index",
+          "primary": false,
+          "unique": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "notification_type_check",
+          "expression": "\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'NEW_ASSIGNMENT', 'DUE_DATE_CHANGED', 'COURSE_ADDED', 'GRADING_DIGEST', 'GRADING_FAILED', 'JOB_FAILED', 'USER_FEEDBACK', 'ACCOUNT_SECURITY')",
+          "definition": "check (\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'NEW_ASSIGNMENT', 'DUE_DATE_CHANGED', 'COURSE_ADDED', 'GRADING_DIGEST', 'GRADING_FAILED', 'JOB_FAILED', 'USER_FEEDBACK', 'ACCOUNT_SECURITY'))",
+          "columnName": "type"
+        }
+      ],
+      "triggers": [],
+      "foreignKeys": {
+        "notification_course_id_foreign": {
+          "columnNames": [
+            "course_id"
+          ],
+          "constraintName": "notification_course_id_foreign",
+          "localTableName": "public.notification",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.course",
+          "deleteRule": "cascade"
+        },
+        "notification_user_id_foreign": {
+          "columnNames": [
+            "user_id"
+          ],
+          "constraintName": "notification_user_id_foreign",
+          "localTableName": "public.notification",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.user",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null
+    },
+    {
+      "name": "notification_preference",
+      "schema": "public",
+      "columns": {
+        "email_enabled": {
+          "name": "email_enabled",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -6237,6 +6658,23 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "in_app_enabled": {
+          "name": "in_app_enabled",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
         "type": {
           "name": "type",
           "type": "text",
@@ -6255,8 +6693,14 @@
             "DUE_REMINDER",
             "GRADE_POSTED",
             "ASSIGNMENT_GRADED",
+            "NEW_ASSIGNMENT",
+            "DUE_DATE_CHANGED",
+            "COURSE_ADDED",
             "GRADING_DIGEST",
-            "JOB_FAILED"
+            "GRADING_FAILED",
+            "JOB_FAILED",
+            "USER_FEEDBACK",
+            "ACCOUNT_SECURITY"
           ],
           "mappedType": "enum"
         },
@@ -6321,8 +6765,8 @@
       "checks": [
         {
           "name": "notification_preference_type_check",
-          "expression": "\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'GRADING_DIGEST', 'JOB_FAILED')",
-          "definition": "check (\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'GRADING_DIGEST', 'JOB_FAILED'))",
+          "expression": "\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'NEW_ASSIGNMENT', 'DUE_DATE_CHANGED', 'COURSE_ADDED', 'GRADING_DIGEST', 'GRADING_FAILED', 'JOB_FAILED', 'USER_FEEDBACK', 'ACCOUNT_SECURITY')",
+          "definition": "check (\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'NEW_ASSIGNMENT', 'DUE_DATE_CHANGED', 'COURSE_ADDED', 'GRADING_DIGEST', 'GRADING_FAILED', 'JOB_FAILED', 'USER_FEEDBACK', 'ACCOUNT_SECURITY'))",
           "columnName": "type"
         }
       ],
@@ -6416,8 +6860,14 @@
             "DUE_REMINDER",
             "GRADE_POSTED",
             "ASSIGNMENT_GRADED",
+            "NEW_ASSIGNMENT",
+            "DUE_DATE_CHANGED",
+            "COURSE_ADDED",
             "GRADING_DIGEST",
-            "JOB_FAILED"
+            "GRADING_FAILED",
+            "JOB_FAILED",
+            "USER_FEEDBACK",
+            "ACCOUNT_SECURITY"
           ],
           "mappedType": "enum"
         },
@@ -6476,8 +6926,8 @@
       "checks": [
         {
           "name": "notification_sent_type_check",
-          "expression": "\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'GRADING_DIGEST', 'JOB_FAILED')",
-          "definition": "check (\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'GRADING_DIGEST', 'JOB_FAILED'))",
+          "expression": "\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'NEW_ASSIGNMENT', 'DUE_DATE_CHANGED', 'COURSE_ADDED', 'GRADING_DIGEST', 'GRADING_FAILED', 'JOB_FAILED', 'USER_FEEDBACK', 'ACCOUNT_SECURITY')",
+          "definition": "check (\"type\" in ('DUE_REMINDER', 'GRADE_POSTED', 'ASSIGNMENT_GRADED', 'NEW_ASSIGNMENT', 'DUE_DATE_CHANGED', 'COURSE_ADDED', 'GRADING_DIGEST', 'GRADING_FAILED', 'JOB_FAILED', 'USER_FEEDBACK', 'ACCOUNT_SECURITY'))",
           "columnName": "type"
         }
       ],

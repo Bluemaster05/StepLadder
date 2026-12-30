@@ -294,6 +294,7 @@ export class SimilaritySeeder extends Seeder {
           title: scenario.assignment,
           course,
           visableToStudents: true,
+          announcedAt: new Date(),
           stepProgressionMode: StepProgressionModeEnum.FREE,
         });
         assignments.set(scenario.assignment, assignment);

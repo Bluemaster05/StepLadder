@@ -1,4 +1,4 @@
-export type SnackbarTone = 'error' | 'success' | 'info';
+export type SnackbarTone = 'error' | 'success' | 'info' | 'notification';
 
 /** A button (or link) beside the message, e.g. Restart shell. */
 export interface SnackbarAction {

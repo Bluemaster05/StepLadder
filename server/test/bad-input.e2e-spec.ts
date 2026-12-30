@@ -203,13 +203,13 @@ describe('Bad input (e2e)', () => {
       .preferences[0];
     const res = await send('patch', '/notifications/preferences', {
       preferences: [
-        { type, enabled: true },
-        { type, enabled: false },
+        { type, emailEnabled: true },
+        { type, emailEnabled: false },
       ],
     });
     expect(res.status).toBe(200);
     expect(res.body.preferences).toContainEqual(
-      expect.objectContaining({ type, enabled: false }),
+      expect.objectContaining({ type, emailEnabled: false }),
     );
     const nested = await send('patch', '/notifications/preferences', {
       preferences: [[]],

@@ -8,9 +8,10 @@ import { LinkedStatCard } from '../dashboard/LinkedStatCard';
 import { shortDate, startOfDay } from '../dashboard/types';
 import { TIPS } from '../tooltip';
 import { CourseChevronIcon, CourseSchedule, formatDueCell, toLadderEntries } from './CourseRail';
-import type { CourseHeaderLabels, TaAssignmentItem, TaCourseStats } from './types';
+import type { CourseHeaderLabels, CourseMuteState, TaAssignmentItem, TaCourseStats } from './types';
 import assignmentStyles from '../assignment/AssignmentPage.module.css';
 import panelStyles from '../dashboard/DashboardPanels.module.css';
+import { CourseMutePanel } from './CourseMutePanel';
 import styles from './CoursePage.module.css';
 import { LoadError } from '@/app/components/load-error';
 
@@ -24,6 +25,7 @@ export interface TaCourseViewProps {
   loadError: string | null;
   onRetry: () => void;
   today: Date | null;
+  mute: CourseMuteState;
   archived?: boolean;
   emptyMessage?: string;
 }
@@ -41,6 +43,7 @@ export function TaCourseView({
   loadError,
   onRetry,
   today,
+  mute,
   archived = false,
   emptyMessage = 'No assignments yet',
 }: TaCourseViewProps) {
@@ -221,6 +224,7 @@ export function TaCourseView({
 
       <aside className={panelStyles.rail}>
         <CourseSchedule today={today} loading={loading} assignments={assignments} assignmentHref={href} ladder={ladder} />
+        {!archived && <CourseMutePanel mute={mute} audience="staff" />}
       </aside>
     </div>
   );

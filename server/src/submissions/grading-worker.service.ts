@@ -21,6 +21,7 @@ import * as os from 'os';
 import { storable } from '../common/validation/storableInput';
 import { errorDetailOf, runGrader, type RunOutcome } from './runGrader';
 import { StepCompletionService } from './step-completion.service';
+import { EventNotificationsService } from '../notifications/event-notifications.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { GradingQueueService } from './grading-queue.service';
 import {
@@ -102,6 +103,7 @@ export class GradingWorker
     private readonly imageBuilder: GraderImageBuilder,
     private readonly notificationsService: NotificationsService,
     private readonly similarityQueue: SimilarityQueueService,
+    private readonly eventNotifications: EventNotificationsService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -769,6 +771,7 @@ export class GradingWorker
         stackOf(err),
       );
     }
+    await this.eventNotifications.notifyGradingFailed(submissionId);
   }
 
   /**

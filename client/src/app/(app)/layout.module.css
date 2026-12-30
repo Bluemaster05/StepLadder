@@ -81,8 +81,16 @@
   color: var(--text-muted);
 }
 
-.workspaceMeta {
+/* What sits at the end of the top bar */
+.headerEnd {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
   margin-left: auto;
+}
+
+.workspaceMeta {
   font-family: var(--font-mono), monospace;
   font-size: 12px;
   color: var(--text-muted);
@@ -258,7 +266,6 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  margin-left: auto;
   min-height: 32px;
   padding: 0 12px;
   background: var(--surface);

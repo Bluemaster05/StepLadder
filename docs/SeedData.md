@@ -195,6 +195,14 @@ From the `medium` profile, Dakota's **Web Services** course has invited two emai
 | Grader configs owned by a teacher | `dakota` (Web API grader, Python + pytest), `rivera` (Python grader) | Grader config settings |
 | Config with setup and build commands (not used by a step yet) | `dakota` | Python + pytest (setup image) |
 
+### Notifications
+
+| Case | Log in as | Where |
+| --- | --- | --- |
+| Read and unread, with due dates | `student` | The bell in the top bar, and Notifications |
+| Submissions waiting to be graded | `ta`, `dakota` | The bell |
+| None yet | `emma` | The bell |
+
 ### Analytics
 
 Log in as `dakota` and open **Scripting Lab** (44 students). [Analytics.md](Analytics.md) says what the numbers mean.

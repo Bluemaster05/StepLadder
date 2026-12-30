@@ -26,6 +26,7 @@ import { stub } from '../test-utils/stub';
 import { CourseInvite } from './entities/course-invite.entity';
 import { CourseVisit } from './entities/course-visit.entity';
 import { CourseInviteStatus } from './enums/course-invite-status.enum';
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 
 // The entities here are plain objects, not managed by an EntityManager, so assign() just copies
 vi.mock('@mikro-orm/postgresql', async (importOriginal) => {
@@ -83,6 +84,8 @@ describe('CoursesService', () => {
   let em: ReturnType<typeof createMockEntityManager>;
   let usersFindOne: ReturnType<typeof vi.fn>;
   const sendCourseInvites = vi.fn();
+  const notifyCourseAdded = vi.fn();
+  const notifyCourseRoleChanged = vi.fn();
   let service: CoursesService;
 
   beforeEach(() => {
@@ -95,6 +98,10 @@ describe('CoursesService', () => {
       stub<AccountEmailsService>({ sendCourseInvites }),
       stub<SignUpDomainsService>({
         refused: () => Promise.resolve(new Set<string>()),
+      }),
+      stub<EventNotificationsService>({
+        notifyCourseAdded,
+        notifyCourseRoleChanged,
       }),
     );
   });
@@ -432,6 +439,11 @@ describe('CoursesService', () => {
         user: { id: student.id },
       });
       expect(em.flush).toHaveBeenCalled();
+      expect(notifyCourseAdded).toHaveBeenCalledWith(
+        student.id,
+        3,
+        CourseMembershipRole.STUDENT,
+      );
     });
 
     it('refuses to enroll a platform admin', async () => {
@@ -636,6 +648,11 @@ describe('CoursesService', () => {
         teacher,
       );
       expect(result.role).toBe(CourseMembershipRole.TEACHING_ASSISTANT);
+      expect(notifyCourseRoleChanged).toHaveBeenCalledWith(
+        membership.user.id,
+        3,
+        CourseMembershipRole.TEACHING_ASSISTANT,
+      );
       expect(em.flush).toHaveBeenCalled();
     });
   });
