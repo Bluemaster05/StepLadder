@@ -17,7 +17,7 @@
 - 🔄 fix student/ta/teacher dashboard for mobile (12/14: dashboards have breakpoints and the app shell gets a hamburger menu under 768px)
 --> ✅ hamburger menu for landing page for (log in, theme change, etc)
 --> ✅ next step component cut off (the Up next card wraps now)
-- if something is marked complete, i want that button to change so that you don't continously click the "mark complete" button wo any UI change (still says "Mark complete and continue" after it's complete)
+- ✅ if something is marked complete, i want that button to change so that you don't continously click the "mark complete" button wo any UI change (switches to "Continue to next step" once complete, or hides when no next step is open)
 - ✅ the main student page should allow teachers to invite students to the platform, they should be required to select the course they are inviting them to, tho
 - ✅ adding a minimal animation of stepladder logo on start dashboard page (56f309b)
 - ✅ student view: view attempt components make different
@@ -29,7 +29,7 @@
 - ✅ separate assignments by current/past (add divider?), also something to represent that the assignment is closed/no longer editable (teacher Assignments page has Upcoming / Past due filters; student course page has Current / Past sections; closed assignments show a Closed badge and take no more work)
 - ✅ when you click to create new step, i want to exit editing mode if it's on (steps are edited in one modal now, so there's no edit mode to leave)
 - change sidebar grading runs to "all grading runs" (still "Grading runs")
-- what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.." (still "Complete the instructions and submit your work below")
+- ✅ what should be in the text box when there are no instructions - i don't want it to be "complete the instructions.." (shows "No instructions provided.")
 - ✅ change "reattempt step" button to "closed" or something when the due date is past or the assignment is closed.. (the server refuses the submission too; teachers can allow late work or close an assignment in its settings)
 - ✅ archived courses should be read-only
 
@@ -88,7 +88,7 @@
 - View Logs ✅ (PR #6)
 - Platform Jobs ✅ (PR #11)
 - View Storage Usage and manage the Docker image cache ✅ (PR #61)
-- Manage Platform Settings 🔄 - hold (platform limits, logging, playground shells and coding agent access can be set; there's no single settings page yet)
+- Manage Platform Settings ✅ (platform limits, logging, email, sign-up domains, playground shells and coding agent access)
 
 ### Authentication
 
@@ -102,6 +102,7 @@
 - Change Name ✅ (Edit profile in the user menu)
 - Change Email ✅ (Settings page; the new address confirms by email)
 - Refresh Token Login for repeated Signin ✅ - LG
+- SSO (Microsoft / Google) 🔄 - on hold (holding off because getting university support for SSO on the deployed app will be difficult)
 
 
 ## Server
@@ -132,4 +133,4 @@
 
 ## Global
 
-- Clean up code smells. (Generated as anys and as unknowns) - 🔄 - on temp hold (12/14: no `as any` left; 28 `as unknown as` remain)
+- Clean up code smells. (Generated as anys and as unknowns) - 🔄 - on temp hold (12/29: no `as any` left; 39 `as unknown as` remain)
