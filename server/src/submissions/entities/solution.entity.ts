@@ -69,6 +69,10 @@ export class Solution {
   @Property({ type: 'datetime', nullable: true })
   extraAttemptsAt?: Date | null;
 
+  /** When staff last let the student off the step's resubmission cooldown. */
+  @Property({ type: 'datetime', nullable: true, hidden: true })
+  cooldownResetAt?: Date | null;
+
   @OneToMany(() => Submission, (submission) => submission.solution, {
     cascade: [Cascade.ALL],
     orphanRemoval: true,

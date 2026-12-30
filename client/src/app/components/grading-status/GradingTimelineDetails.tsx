@@ -6,6 +6,7 @@ import {
   formatDuration,
   formatQueuePosition,
   isAutogradeActive,
+  isGradingDelayed,
   type GradingTimeline,
 } from './types';
 import styles from './GradingTimelineDetails.module.css';
@@ -47,13 +48,18 @@ export function GradingTimelineDetails({
     return () => clearInterval(id);
   }, [isOpen]);
 
-  const timings = computeGradingTimings(timeline, now + clockOffsetMs);
+  const nowMs = now + clockOffsetMs;
+  const timings = computeGradingTimings(timeline, nowMs);
   const parts: string[] = [];
   const queuePosition = formatQueuePosition(timeline.queuePosition);
 
   switch (timeline.status) {
     case 'QUEUED':
       parts.push(`Submitted ${formatDuration(timings.sinceSubmissionMs)} ago`);
+      if (timeline.queuedAt && isGradingDelayed(timeline, nowMs)) {
+        parts.push(`Grading starts in ${formatDuration(new Date(timeline.queuedAt).getTime() - nowMs)}`);
+        break;
+      }
       if (queuePosition) parts.push(queuePosition);
       if (timings.queueWaitMs != null) {
         parts.push(`Waiting in queue ${formatDuration(timings.queueWaitMs)}`);

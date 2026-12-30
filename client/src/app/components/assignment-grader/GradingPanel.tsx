@@ -79,7 +79,6 @@ export function GradingPanel({
   const isScoreMissing = score === '';
   const isSaveDisabled =
     isSaving ||
-    isAutograding ||
     isScoreMissing ||
     scoreError !== null ||
     (isGraded && !hasChanges(latest, draft, score));
@@ -176,7 +175,7 @@ export function GradingPanel({
           </button>
 
           {isAutograding && (
-            <p className={styles.fieldHint}>You can grade this once autograding finishes.</p>
+            <p className={styles.fieldHint}>Saving a grade replaces autograding for this attempt.</p>
           )}
           {saveError && (
             <p className={styles.fieldError} role="alert">

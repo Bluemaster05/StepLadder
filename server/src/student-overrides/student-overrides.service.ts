@@ -17,7 +17,7 @@ import { AssignmentDueDateOverride } from './entities/assignment-due-date-overri
 
 /**
  * Sets and removes per-student attempt and due-date overrides.
- * The controller's guard has already checked that the user teaches the course.
+ * The controller's guard has already checked the user's role in the course.
  */
 @Injectable()
 export class StudentOverridesService {
@@ -85,6 +85,18 @@ export class StudentOverridesService {
 
     // Returning to the base attempt limit may finish the step if attempts >= max_attempts
     await this.stepCompletionService.evaluateStepCompletion(solution);
+  }
+
+  async resetCooldown(stepId: number, studentId: number): Promise<void> {
+    const step = await this.em.findOneOrFail(Step, stepId, {
+      populate: ['assignment.course'],
+    });
+    assertCourseNotArchived(step.assignment.course);
+    await this.em.nativeUpdate(
+      Solution,
+      { step: stepId, user: studentId },
+      { cooldownResetAt: new Date() },
+    );
   }
 
   async setDueDate(

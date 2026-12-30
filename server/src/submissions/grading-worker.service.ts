@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { DelayedError, Job, Worker } from 'bullmq';
 import { GradingJobData } from './types/GradingJobData';
-import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import { EntityManager, LockMode, wrap } from '@mikro-orm/postgresql';
 import { removeOldJobFiles } from './jobTempCleanup';
 import { getJobDir, type JobFiles, prepareWorkspace } from './prepareWorkspace';
 import { getQueuePrefix, getRedisConnection } from './redisConnection';
@@ -242,8 +242,7 @@ export class GradingWorker
         async (job, token) =>
           runWithLogContext(jobLogContext(job), () =>
             waitForDatabase(job, token, async () => {
-              const { type, content, instructorCodeName, submissionId } =
-                job.data;
+              const { type, content, submissionId } = job.data;
 
               // Fork the EntityManager for this worker context
               const em = this.entityManager.fork();
@@ -268,24 +267,52 @@ export class GradingWorker
                 );
               }
 
+              // The step's grader as it is now: a replaced one is deleted, and a delayed
+              // submission can wait for days
+              const instructorCodeName =
+                submission.solution.step.gradingFileName ??
+                job.data.instructorCodeName;
+
               // A setup or grader image that still needs building is built on the
               // grader-images queue; this job waits for it rather than building it here,
               // which would hold the only grading slot for the whole build
-              if (await this.waitForImage(em, job, submission, token)) {
+              if (
+                await this.waitForImage(
+                  em,
+                  job,
+                  submission,
+                  instructorCodeName,
+                  token,
+                )
+              ) {
                 throw new DelayedError();
               }
 
-              const run = await this.startRun(em, job, submission);
+              const run = await em.transactional(async (em) => {
+                // Staff may have graded it by hand since it was read
+                if (await this.isGraded(em, submission)) {
+                  throw new StaleGradingJobError(
+                    `Submission ${submissionId} was graded before its run started; skipping it`,
+                  );
+                }
+                const run = await this.startRun(
+                  em,
+                  job,
+                  submission,
+                  instructorCodeName,
+                );
+                wrap(submission).assign({
+                  status: GradingStatusEnum.RUNNING,
+                  gradingStartedAt: run.startedAt,
+                  gradingFinishedAt: null,
+                  gradingError: null,
+                });
+                await em.flush();
+                return run;
+              });
               // A retry after a crash records into a new run
               const logContext = currentLogContext();
               if (logContext) logContext.gradingRunId = run.id;
-              wrap(submission).assign({
-                status: GradingStatusEnum.RUNNING,
-                gradingStartedAt: run.startedAt,
-                gradingFinishedAt: null,
-                gradingError: null,
-              });
-              await em.flush();
 
               const totalPoints = submission.solution.step.points;
               const jobDir = getJobDir(submissionId, run.id);
@@ -452,6 +479,7 @@ export class GradingWorker
     em: EntityManager,
     job: Job<GradingJobData>,
     submission: Submission,
+    instructorCodeName: string,
     token: string | undefined,
   ): Promise<boolean> {
     if (!token) return false;
@@ -464,7 +492,7 @@ export class GradingWorker
       pending = await this.imageBuilder.isImagePending(
         em,
         config,
-        job.data.instructorCodeName,
+        instructorCodeName,
       );
     } catch {
       return false;
@@ -495,8 +523,9 @@ export class GradingWorker
     em: EntityManager,
     job: Job<GradingJobData>,
     submission: Submission,
+    instructorCodeName: string,
   ): Promise<GradingRun> {
-    const { runId, instructorCodeName } = job.data;
+    const { runId } = job.data;
     // Jobs queued before runs existed have no runId; use the backfilled run
     let run = runId
       ? await em.findOne(GradingRun, { id: runId, submission: submission.id })
@@ -552,6 +581,34 @@ export class GradingWorker
     return run;
   }
 
+  /** Whether the submission has a grade, read again under a lock held until the transaction ends. */
+  private async isGraded(
+    em: EntityManager,
+    submission: Submission,
+  ): Promise<boolean> {
+    await em.refresh(submission, { lockMode: LockMode.PESSIMISTIC_WRITE });
+    return submission.status === GradingStatusEnum.GRADED;
+  }
+
+  /**
+   * Whether a run's result is no longer wanted: staff graded the submission by hand while it
+   * ran, and may have asked for another run since. Locks like isGraded.
+   */
+  private async isSuperseded(
+    em: EntityManager,
+    submission: Submission,
+    run: GradingRun | undefined,
+  ): Promise<boolean> {
+    if (await this.isGraded(em, submission)) return true;
+    if (!run) return false;
+    const latest = await em.findOne(
+      GradingRun,
+      { submission: submission.id },
+      { orderBy: { runNumber: 'desc' } },
+    );
+    return latest !== null && latest.id !== run.id;
+  }
+
   /** Save what the run found, whether it succeeded or failed. */
   private recordOutcome(run: GradingRun, found: RunOutcome) {
     // Programs can print anything, and one NUL would fail the save and lose the grade
@@ -596,24 +653,32 @@ export class GradingWorker
     }
     // Grader scripts are written by teachers, so their feedback is cleaned like any other
     const feedback = storable(sanitizeFeedbackHtml(feedbackHtml));
-    wrap(submission).assign({
-      grade: score,
-      feedback_html: feedback,
-      status: GradingStatusEnum.GRADED,
-      gradingError: null,
-      gradingFinishedAt: new Date(),
+    const isApplied = await entityManager.transactional(async (em) => {
+      const superseded = await this.isSuperseded(em, submission, record?.run);
+      if (!superseded) {
+        wrap(submission).assign({
+          grade: score,
+          feedback_html: feedback,
+          status: GradingStatusEnum.GRADED,
+          gradedBy: null,
+          gradingError: null,
+          gradingFinishedAt: new Date(),
+        });
+      }
+      if (record) {
+        this.recordOutcome(record.run, record.outcome);
+        wrap(record.run).assign({
+          status: GradingStatusEnum.GRADED,
+          finalScore: score,
+          feedbackHtml: feedback,
+          errorReason: null,
+          errorDetail: null,
+        });
+      }
+      await em.flush();
+      return !superseded;
     });
-    if (record) {
-      this.recordOutcome(record.run, record.outcome);
-      wrap(record.run).assign({
-        status: GradingStatusEnum.GRADED,
-        finalScore: score,
-        feedbackHtml: feedback,
-        errorReason: null,
-        errorDetail: null,
-      });
-    }
-    await entityManager.flush();
+    if (!isApplied) return;
     // Another attempt may count now, and that is the one compared
     this.similarityQueue.queueScan(submission.solution.step.id);
 
@@ -655,35 +720,42 @@ export class GradingWorker
     if (!submission) {
       return;
     }
-    wrap(submission).assign({
-      grade: null,
-      feedback_html: '',
-      status: GradingStatusEnum.ERROR,
-      gradingError: reason,
-      gradingFinishedAt: new Date(),
-    });
-
-    const run =
-      record.run ??
-      (await entityManager.findOne(
-        GradingRun,
-        {
-          submission: submissionId,
-          status: {
-            $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING],
+    const isApplied = await entityManager.transactional(async (em) => {
+      const superseded = await this.isSuperseded(em, submission, record.run);
+      if (!superseded) {
+        wrap(submission).assign({
+          grade: null,
+          feedback_html: '',
+          status: GradingStatusEnum.ERROR,
+          gradedBy: null,
+          gradingError: reason,
+          gradingFinishedAt: new Date(),
+        });
+      }
+      const run =
+        record.run ??
+        (await em.findOne(
+          GradingRun,
+          {
+            submission: submissionId,
+            status: {
+              $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING],
+            },
           },
-        },
-        { orderBy: { runNumber: 'desc' } },
-      ));
-    if (run) {
-      this.recordOutcome(run, record.outcome ?? {});
-      wrap(run).assign({
-        status: GradingStatusEnum.ERROR,
-        errorReason: reason,
-        errorDetail: storable(record.detail ?? null),
-      });
-    }
-    await entityManager.flush();
+          { orderBy: { runNumber: 'desc' } },
+        ));
+      if (run) {
+        this.recordOutcome(run, record.outcome ?? {});
+        wrap(run).assign({
+          status: GradingStatusEnum.ERROR,
+          errorReason: reason,
+          errorDetail: storable(record.detail ?? null),
+        });
+      }
+      await em.flush();
+      return !superseded;
+    });
+    if (!isApplied) return;
 
     // The attempt still counts, so ATTEMPT_THRESHOLD steps may now be complete
     try {

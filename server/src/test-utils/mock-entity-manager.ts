@@ -16,6 +16,7 @@ type MockedMethods =
   | 'nativeUpdate'
   | 'nativeDelete'
   | 'populate'
+  | 'refresh'
   | 'insert'
   | 'upsert'
   | 'upsertMany'
@@ -40,7 +41,7 @@ export type MockEntityManager = {
  *   that entity
  * - fork returns the same mock
  * - nativeUpdate resolves to 1 (one row changed), nativeDelete to 0
- * - populate resolves to the entity it was given
+ * - populate and refresh resolve to the entity it was given
  * - transactional runs the callback with the mock
  */
 export function createMockEntityManager(): MockEntityManager {
@@ -64,6 +65,7 @@ export function createMockEntityManager(): MockEntityManager {
   em.nativeUpdate = vi.fn().mockResolvedValue(1);
   em.nativeDelete = vi.fn().mockResolvedValue(0);
   em.populate = vi.fn((entity: unknown) => Promise.resolve(entity));
+  em.refresh = vi.fn((entity: unknown) => Promise.resolve(entity));
   em.insert = vi.fn().mockResolvedValue(1);
   em.upsert = vi.fn((_entity: unknown, data: unknown) => Promise.resolve(data));
   em.upsertMany = vi.fn().mockResolvedValue([]);

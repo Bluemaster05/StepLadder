@@ -568,13 +568,14 @@ export class GradingRunsService {
   ): Promise<GradingHealthDto> {
     await this.requireStaff(user);
     const where = this.runsWhere(user, scope);
+    // Runs a grading delay is holding back aren't waiting on a worker yet
     const [row] = await this.em.execute<Record<string, unknown>[]>(
       `select
         count(*) filter (where r."status" = 'QUEUED')::int as "queued",
         count(*) filter (where r."status" = 'RUNNING')::int as "running",
         min(r."queued_at") filter (where r."status" = 'QUEUED') as "oldest_queued_at"
-      from "grading_run" r where r."status" in ('QUEUED', 'RUNNING') and ${where.sql}`,
-      where.params,
+      from "grading_run" r where r."status" in ('QUEUED', 'RUNNING') and r."queued_at" <= ? and ${where.sql}`,
+      [new Date(), ...where.params],
     );
 
     let workersOnline: number | null = null;

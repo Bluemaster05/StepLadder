@@ -319,7 +319,7 @@ describe('GradingRunsService', () => {
         ])
         .mockResolvedValueOnce([{ key: 3, position: 4 }]);
       const items = (await service.list(teacher, {})).items;
-      expect(executed(1).params).toEqual([3]);
+      expect(executed(1).params).toEqual([expect.any(Date), 3]);
       expect(items.map((i) => i.queuePosition)).toEqual([4, null]);
     });
 

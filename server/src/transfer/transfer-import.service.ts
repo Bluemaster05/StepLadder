@@ -391,6 +391,8 @@ export class TransferImportService {
       min_score: values.minScore ?? null,
       completionCriterion: values.completionCriterion,
       gradePolicy: values.gradePolicy ?? StepGradePolicyEnum.HIGHEST,
+      resubmitCooldownMinutes: values.resubmitCooldownMinutes ?? null,
+      gradingDelayMinutes: values.gradingDelayMinutes ?? null,
       similarityCheckEnabled: values.similarityCheckEnabled ?? true,
       similarityBoilerplatePercent: values.similarityBoilerplatePercent ?? null,
       similarityThresholdPercent: values.similarityThresholdPercent ?? null,

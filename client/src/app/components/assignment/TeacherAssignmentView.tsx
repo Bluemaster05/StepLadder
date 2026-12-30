@@ -65,6 +65,8 @@ export interface TeacherAssignmentViewProps extends BaseAssignmentViewProps {
   needsGradingCount?: number;
   /** Link to this assignment's grading runs, if there is one. */
   gradingRunsHref?: string;
+  /** Link to this assignment's live grading page. */
+  liveGradingHref?: string;
   /** Link to this assignment's progress overview page. */
   progressOverviewHref?: string;
   /** Link to this assignment's similarity page. */
@@ -101,6 +103,7 @@ export function TeacherAssignmentView({
   graderHref,
   needsGradingCount = 0,
   gradingRunsHref,
+  liveGradingHref,
   progressOverviewHref,
   similarityHref,
   similarityOpenCount,
@@ -264,6 +267,7 @@ export function TeacherAssignmentView({
           steps={steps}
           graderHref={graderHref}
           gradingRunsHref={gradingRunsHref}
+          liveGradingHref={liveGradingHref}
           needsGradingCount={needsGradingCount}
         />
         {similarityHref && <StaffSimilarityPanel href={similarityHref} openCount={similarityOpenCount} />}
