@@ -7,6 +7,7 @@ import { stackOf } from '../logging/stackOf';
 import { Notification } from './entities/notification.entity';
 import { NotificationPreference } from './entities/notification-preference.entity';
 import { NotificationSent } from './entities/notification-sent.entity';
+import { courseMutes } from './courseMutes';
 import { NotificationType, notificationTypeInfo } from './notificationTypes';
 import type { InAppText } from './inAppMessages';
 import {
@@ -58,10 +59,17 @@ export async function saveInAppNotifications(
         });
   const choice = new Map(saved.map((p) => [p.user.id, p.inAppEnabled]));
   const wasSent = new Set(sent.map((s) => `${s.user.id} ${s.key}`));
-  const byDefault = notificationTypeInfo(type).defaultEnabled;
+  const { defaultEnabled, mutedWithCourse } = notificationTypeInfo(type);
+  const courseIds = new Set(notifications.flatMap((n) => n.courseId ?? []));
+  const muted = await courseMutes(
+    em,
+    userIds,
+    mutedWithCourse ? [...courseIds] : [],
+  );
   const wanted = notifications.filter(
-    ({ userId, onceKey }) =>
-      (choice.get(userId) ?? byDefault) &&
+    ({ userId, courseId, onceKey }) =>
+      (choice.get(userId) ?? defaultEnabled) &&
+      !(courseId !== undefined && muted.has(userId, courseId)) &&
       !(
         onceKey !== undefined &&
         wasSent.has(`${userId} ${IN_APP_KEY}${onceKey}`)
@@ -100,8 +108,9 @@ export class InAppNotificationsService {
   constructor(private readonly em: EntityManager) {}
 
   /**
-   * Adds notifications to their users' lists, leaving out users who turned `type` off and
-   * ones with a `onceKey` that already went. Returns the ids of the users who got one.
+   * Adds notifications to their users' lists, leaving out users who turned `type` off or
+   * muted the course, and ones with a `onceKey` that already went. Returns the ids of the
+   * users who got one.
    */
   async deliver(
     type: NotificationType,

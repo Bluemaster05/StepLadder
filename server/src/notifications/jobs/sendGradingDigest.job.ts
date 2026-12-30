@@ -12,6 +12,7 @@ import { MailSettingsService } from '../../mail/mail-settings.service';
 import type { EmailMessage } from '../../mail/emailMessage';
 import { coursePath } from '../clientPaths';
 import { InAppNotificationsService } from '../in-app-notifications.service';
+import { courseMutes } from '../courseMutes';
 import { inAppMessages } from '../inAppMessages';
 import { NotificationsService, settingsLink } from '../notifications.service';
 import { NotificationType } from '../notificationTypes';
@@ -63,10 +64,18 @@ export class SendGradingDigestJob implements JobDefinition {
       }),
     ]);
 
-    // Each grader's courses with work waiting: the teacher's and the ones they TA
+    const muted = await courseMutes(
+      em,
+      [...courses.map((c) => c.teacher.id), ...tas.map((ta) => ta.user.id)],
+      courseIds,
+    );
+    // Each grader's courses with work waiting: the teacher's and the ones they TA, except
+    // ones they muted
     const coursesOf = new Map<number, Course[]>();
-    const add = (userId: number, course: Course) =>
+    const add = (userId: number, course: Course) => {
+      if (muted.has(userId, course.id)) return;
       coursesOf.set(userId, [...(coursesOf.get(userId) ?? []), course]);
+    };
     const byId = new Map(courses.map((c) => [c.id, c]));
     for (const course of courses) add(course.teacher.id, course);
     for (const ta of tas) {

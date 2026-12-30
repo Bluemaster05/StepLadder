@@ -29,6 +29,7 @@ function item(
 function renderView(assignments: StudentAssignmentItem[]) {
   render(
     <StudentCourseView
+      mute={{ muted: false, saving: false, loadError: null, onRetry: vi.fn(), onToggle: vi.fn() }}
       courseId={1}
       course={{ title: 'Course', sequence: '', term: '' }}
       assignments={assignments}

@@ -27,6 +27,7 @@ import { byName, fullNameSql, User } from '../users/entities/user.entity';
 import { CourseInvite } from './entities/course-invite.entity';
 import { SignUpDomainsService } from '../sign-up/sign-up-domains.service';
 import { CourseVisit } from './entities/course-visit.entity';
+import { CourseMute } from '../notifications/entities/course-mute.entity';
 import { CourseInviteStatus } from './enums/course-invite-status.enum';
 import { CourseInviteResultDto } from './dto/course-invite-result.dto';
 import { EventNotificationsService } from '../notifications/event-notifications.service';
@@ -277,6 +278,28 @@ export class CoursesService {
       { user: user.id, course: id, visitedAt: new Date() },
       { onConflictFields: ['user', 'course'] },
     );
+  }
+
+  /** Whether the user muted the course's notifications. */
+  async isMuted(id: number, user: JwtPayload): Promise<boolean> {
+    await this.findCourseEntity(id, user);
+    const own = { user: user.id, course: id };
+    return (await this.em.count(CourseMute, own)) > 0;
+  }
+
+  /** Mutes or unmutes the course for the user only. */
+  async setMuted(id: number, muted: boolean, user: JwtPayload): Promise<void> {
+    await this.findCourseEntity(id, user);
+    const own = { user: user.id, course: id };
+    if (muted) {
+      await this.em.upsert(
+        CourseMute,
+        { ...own, createdAt: new Date() },
+        { onConflictFields: ['user', 'course'], onConflictAction: 'ignore' },
+      );
+    } else {
+      await this.em.nativeDelete(CourseMute, own);
+    }
   }
 
   async findAllMembers(id: number, user: JwtPayload) {

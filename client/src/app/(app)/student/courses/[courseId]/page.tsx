@@ -10,6 +10,7 @@ import {
 } from '@/lib/api/assignments.api';
 import { sortByDueDate } from '@/app/components/dashboard';
 import { shortDate } from '@/app/components/dashboard/types';
+import { useCourseMute } from '@/lib/hooks/useCourseMute';
 import { useToday } from '@/lib/hooks/useToday';
 import {
   EMPTY_COURSE_LABELS,
@@ -74,6 +75,7 @@ export default function StudentCoursePage() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
   const today = useToday();
+  const mute = useCourseMute(courseId);
 
   const [course, setCourse] = useState<CourseHeaderLabels>(EMPTY_COURSE_LABELS);
   const [archived, setArchived] = useState(false);
@@ -122,6 +124,7 @@ export default function StudentCoursePage() {
       loadError={loadError}
       onRetry={handleRetry}
       today={today}
+      mute={mute}
       archived={archived}
     />
   );

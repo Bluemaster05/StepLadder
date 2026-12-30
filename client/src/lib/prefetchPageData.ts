@@ -43,6 +43,7 @@ import {
   getCourseInvites,
   getCourseMemberCounts,
   getCourseMembers,
+  getCourseMute,
   getPlatformCourseTotals,
 } from './api/courses.api';
 import {
@@ -139,6 +140,7 @@ function adminDashboard(): void {
 
 function coursePage(section: CourseSection, courseId: number): void {
   getAssignments.prefetch(courseId);
+  getCourseMute.prefetch(courseId);
   if (section === 'student') {
     getMyProgress.prefetch(courseId);
     return;

@@ -14,6 +14,7 @@ type UpdateCourseMemberDto = components['schemas']['UpdateCourseMemberDto'];
 type CourseInviteResponseDto = components['schemas']['CourseInviteResponseDto'];
 type CourseInviteResultDto = components['schemas']['CourseInviteResultDto'];
 type CourseMemberCountsDto = components['schemas']['CourseMemberCountsDto'];
+type CourseMuteDto = components['schemas']['CourseMuteDto'];
 type StudentCandidatesDto = components['schemas']['StudentCandidatesDto'];
 type PlatformCourseTotalsDto = components['schemas']['PlatformCourseTotalsDto'];
 
@@ -110,6 +111,22 @@ export const getCourseMemberCounts = prefetchable(async (courseId: number): Prom
   if (error || !data) return apiFailure(error, 'Could not count course members');
   return { success: true, data, error: null };
 });
+
+/** Whether the signed-in user muted the course's notifications. */
+export const getCourseMute = prefetchable(async (courseId: number): Promise<ApiResponse<CourseMuteDto>> => {
+  const { data, error } = await client.GET('/api/courses/{id}/mute', { params: { path: { id: courseId } } });
+  if (error || !data) return apiFailure(error, 'Could not load notification settings');
+  return { success: true, data, error: null };
+});
+
+export async function setCourseMute(courseId: number, muted: boolean): Promise<ApiResponse<CourseMuteDto>> {
+  const { data, error } = await client.PUT('/api/courses/{id}/mute', {
+    params: { path: { id: courseId } },
+    body: { muted },
+  });
+  if (error || !data) return apiFailure(error, 'Could not save notification settings');
+  return { success: true, data, error: null };
+}
 
 export async function addMemberToCourse(courseId: number, data: CreateCourseMemberDto): Promise<ApiResponse<MembershipResponseDto>> {
   const { data: res, error } = await client.POST('/api/courses/{id}/member', {

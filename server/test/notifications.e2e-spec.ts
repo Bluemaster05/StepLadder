@@ -730,4 +730,68 @@ describe('Notifications (e2e)', () => {
       ]);
     });
   });
+
+  describe('muting a course', () => {
+    it('stops its notifications and emails, except for grades and due date reminders', async () => {
+      const mute = async (user: User, muted: boolean, status = 200) => {
+        const agent = await loginAs(app, user.email);
+        const res = await agent
+          .put(`/api/courses/${course.id}/mute`)
+          .set('X-CSRF-Token', await csrf(agent))
+          .send({ muted })
+          .expect(status);
+        if (status !== 200) return;
+        expect(res.body).toEqual({ muted });
+        await agent
+          .get(`/api/courses/${course.id}/mute`)
+          .expect(200, { muted });
+      };
+      const em = ctx.orm.em.fork();
+      const outsider = await seedUser(em, Role.STUDENT, 'notify.outsider');
+      await mute(outsider, true, 404);
+      // Again changes nothing
+      await mute(busyStudent, true);
+      await mute(busyStudent, true);
+      await mute(teacherUser, true);
+
+      const assignment = await seedAssignment(em, course, {
+        title: 'Quiet',
+        due_date: new Date(Date.now() + 5 * HOUR_MS),
+      });
+      const step = await seedStep(em, assignment, stepTypes());
+      const submission = await seedSubmission(
+        em,
+        await seedSolution(em, busyStudent, step),
+        { status: GradingStatusEnum.AWAITING_REVIEW },
+      );
+      const events = app.get(EventNotificationsService);
+      await events.announceAssignment(assignment.id);
+      expect(await inbox(busyStudent)).toEqual([]);
+      expect(await inbox(doneStudent)).toHaveLength(1);
+
+      await events.notifyGradingFailed(submission.id);
+      // A day no other test sent a summary for
+      await app
+        .get(SendGradingDigestJob)
+        .run(ctx.orm.em.fork(), new Date('2098-01-01T12:00:00Z'));
+      expect(await inbox(teacherUser)).toEqual([]);
+      expect(await inbox(taUser)).toHaveLength(2);
+      const summaries = mail.sent.filter(
+        (m) => m.template === 'grading-digest',
+      );
+      expect(summaries.map((m) => m.to)).toEqual([taUser.email]);
+
+      await app.get(SendDueRemindersJob).run(ctx.orm.em.fork());
+      await events.notifyStepGradeChanged(step.id, busyStudent.id, 5);
+      expect((await inbox(busyStudent)).map((n) => n.type)).toEqual([
+        NotificationType.GRADE_POSTED,
+        NotificationType.DUE_REMINDER,
+      ]);
+
+      await mute(busyStudent, false);
+      await mute(teacherUser, false);
+      await events.notifyExtraAttempts(step.id, busyStudent.id, 1);
+      expect(await inbox(busyStudent)).toHaveLength(3);
+    });
+  });
 });

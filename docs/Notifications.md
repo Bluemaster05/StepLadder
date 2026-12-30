@@ -4,6 +4,8 @@ The bell in the top bar shows what happened since the user last looked: the newe
 
 Everyone can turn each notification on or off on the **Settings** page, separately for the app and for email. All of them start on.
 
+**Mute this course**, a switch on each course's page, stops that course's notifications for that user, in the app and by email. Grades, fully graded assignments, due date reminders and course enrollment still come through. Archived courses don't have the switch, as they send nothing.
+
 | Notification | Who gets it | When | Emailed |
 |---|---|---|---|
 | Due date reminders | Students | Once, within a day of the due date, if they haven't finished | Yes |
@@ -32,6 +34,7 @@ Everyone can turn each notification on or off on the **Settings** page, separate
 
 - `notification` holds each user's list. The text is written when it happens (`server/src/notifications/inAppMessages.ts`), so it still reads right after an assignment is renamed. Due dates are stored as dates and written in the reader's time zone.
 - `notification_preference` holds each choice as `in_app_enabled` and `email_enabled`. Null means never changed, so the default in `notificationTypes.ts` applies.
+- `course_mute` has a row for each user who muted a course. `mutedWithCourse` in `notificationTypes.ts` says which notifications that stops. In-app ones are left out in `saveInAppNotifications`, and the grading summary leaves the course out itself, as it covers several.
 - `notification_sent` keeps send-once notifications from going out twice. Emails and in-app ones are recorded apart (`in-app:` keys), so one that fails doesn't hold back the other.
 - `assignment.announced_at` is when students were told an assignment opened. Hiding it and publishing it again doesn't announce it twice.
 - The **Delete old notifications** job removes ones older than 120 days, read or not.
@@ -48,5 +51,6 @@ Unlike emails, in-app notifications also go to accounts that haven't verified th
 
 1. Add it to `NotificationType` and `NOTIFICATION_TYPES` in `notificationTypes.ts`, and add a migration for the check constraints on the three tables.
 2. Write its text in `inAppMessages.ts`.
-3. If it's only in the app, add a method to `EventNotificationsService` and call it after the change is saved. If it's also emailed, set `hasEmail` and follow "Adding an email" in [Email.md](Email.md).
-4. Pass a `onceKey` when it may only go out once, and the `courseId` when it's about a course.
+3. Set `mutedWithCourse` if muting a course should stop it. If it's also emailed, the code that sends it has to check `courseMutes` too.
+4. If it's only in the app, add a method to `EventNotificationsService` and call it after the change is saved. If it's also emailed, set `hasEmail` and follow "Adding an email" in [Email.md](Email.md).
+5. Pass a `onceKey` when it may only go out once, and the `courseId` when it's about a course.

@@ -5,6 +5,7 @@ import { createAssignment, getAssignmentById, getAssignments } from '@/lib/api/a
 import {
   getCourseById,
   getCourseMemberCounts,
+  getCourseMute,
   getCourses,
   searchStudentCandidates,
   setCourseArchived,
@@ -33,6 +34,7 @@ describe('TeacherCoursePage', () => {
       ok({ id: 1, title: 'Algorithms', semester: 'Fall', year: 2026, sequence_number: 1, teacher_id: 5 })
     );
     vi.mocked(getCourseMemberCounts).mockResolvedValue(ok({ students: 42, teachingAssistants: 2 }));
+    vi.mocked(getCourseMute).mockResolvedValue(ok({ muted: false }));
     vi.mocked(getAssignments).mockResolvedValue(ok([{ id: 3, title: 'Sorting', visableToStudents: true }]));
     vi.mocked(getGraderQueueCounts).mockResolvedValue(ok({ steps: [], needsGrading: 137 }));
   });

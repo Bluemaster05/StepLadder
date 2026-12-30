@@ -110,6 +110,7 @@ const ANSWERS: Record<string, unknown> = {
   '/api/admin/sign-up': { enforced: true, mailConfigured: true, domains: [] },
   '/api/app-shell': { user: { id: 1, email: 'a@example.com', roles: ['TEACHER', 'PLATFORM_ADMIN'] }, courses: [COURSE], archivedCourseCount: 0, feedbackEnabled: false },
   '/api/courses/1': COURSE,
+  '/api/courses/1/mute': { muted: false },
   '/api/assignments/3/analytics': {
     assignment: { id: 3, title: 'Sorting', courseTitle: 'Algorithms' },
     grades: DISTRIBUTION,

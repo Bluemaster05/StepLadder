@@ -525,6 +525,27 @@ export interface paths {
         patch: operations["CoursesController_update"];
         trace?: never;
     };
+    "/api/courses/{id}/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether you muted a course's notifications */
+        get: operations["CoursesController_getMute"];
+        /**
+         * Mute or unmute a course's notifications
+         * @description Only for you, in the app and by email. Grades, due date reminders and enrollment changes still come through.
+         */
+        put: operations["CoursesController_setMute"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses/{id}/visit": {
         parameters: {
             query?: never;
@@ -3931,6 +3952,10 @@ export interface components {
              * @enum {string}
              */
             role: "STUDENT" | "TEACHING_ASSISTANT";
+        };
+        CourseMuteDto: {
+            /** @description Whether the user muted the course's notifications */
+            muted: boolean;
         };
         UpdateCourseDto: {
             /**
@@ -10028,6 +10053,70 @@ export interface operations {
                 };
             };
             /** @description Not Found. The specified course does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_getMute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseMuteDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesController_setMute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseMuteDto"];
+                };
+            };
+            /** @description Not Found */
             404: {
                 headers: {
                     [name: string]: unknown;

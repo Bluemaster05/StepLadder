@@ -41,6 +41,8 @@ export interface NotificationTypeInfo {
   hasEmail: boolean;
   /** Whether it's on, in the app and by email, for someone who never changed it */
   defaultEnabled: boolean;
+  /** Whether muting a course stops it, in the app and by email */
+  mutedWithCourse: boolean;
   /** Whose settings list it. One that is in nobody's is always on */
   appliesTo: (audience: NotificationAudience) => boolean;
 }
@@ -57,6 +59,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     description: '24 hours before an unfinished assignment is due.',
     hasEmail: true,
     defaultEnabled: true,
+    mutedWithCourse: false,
     appliesTo: isStudent,
   },
   {
@@ -66,6 +69,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
       'When an instructor or TA grades, checks off, or leaves feedback on your work.',
     hasEmail: true,
     defaultEnabled: true,
+    mutedWithCourse: false,
     appliesTo: isStudent,
   },
   {
@@ -74,6 +78,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     description: 'When every step of an assignment has been graded.',
     hasEmail: true,
     defaultEnabled: true,
+    mutedWithCourse: false,
     appliesTo: isStudent,
   },
   {
@@ -82,6 +87,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     description: 'When an assignment opens in one of your courses.',
     hasEmail: false,
     defaultEnabled: true,
+    mutedWithCourse: true,
     appliesTo: isStudent,
   },
   {
@@ -90,6 +96,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     description: 'When a due date changes or extra attempts are granted.',
     hasEmail: false,
     defaultEnabled: true,
+    mutedWithCourse: true,
     appliesTo: isStudent,
   },
   {
@@ -98,6 +105,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     description: 'When you are added to a course or your role changes.',
     hasEmail: false,
     defaultEnabled: true,
+    mutedWithCourse: false,
     appliesTo: isStudent,
   },
   {
@@ -106,6 +114,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     description: 'Daily morning summary of submissions awaiting grading.',
     hasEmail: true,
     defaultEnabled: true,
+    mutedWithCourse: true,
     appliesTo: isGrader,
   },
   {
@@ -115,6 +124,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
       'When a submission fails to autograde, at most once per day per step.',
     hasEmail: false,
     defaultEnabled: true,
+    mutedWithCourse: true,
     appliesTo: isGrader,
   },
   {
@@ -123,6 +133,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     description: 'When a scheduled platform job fails.',
     hasEmail: true,
     defaultEnabled: true,
+    mutedWithCourse: false,
     appliesTo: (a) => hasRole(a, Role.PLATFORM_ADMIN),
   },
   {
@@ -131,6 +142,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     description: 'When someone submits feedback about StepLadder.',
     hasEmail: false,
     defaultEnabled: true,
+    mutedWithCourse: false,
     appliesTo: (a) => userFeedbackEnabled() && hasRole(a, Role.PLATFORM_ADMIN),
   },
   {
@@ -139,6 +151,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     description: 'When a password reset or email change is requested.',
     hasEmail: true,
     defaultEnabled: true,
+    mutedWithCourse: false,
     appliesTo: () => false,
   },
 ];
