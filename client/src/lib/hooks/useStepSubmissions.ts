@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
 import { getStepProgress } from '@/lib/api/steps.api';
 import { createSubmission } from '@/lib/api/submissions.api';
@@ -15,9 +15,11 @@ import { isRichTextEmpty } from '@/app/components/content-editor';
 import { isAutogradeActive } from '@/app/components/grading-status/types';
 import { useGradingStatusPolling } from './useGradingStatusPolling';
 import { loadErrorMessage } from '@/lib/api/required';
+import { pollWhileVisible } from '@/lib/pollWhileVisible';
 import { dismissNotification, notifyError } from '@/lib/notifications';
 
 const BYTES_PER_MB = 1024 * 1024;
+const COOLDOWN_POLL_MS = 15_000;
 
 /** One failed submit per step is shown, until it's dismissed or the step is submitted again. */
 const submitKey = (stepId: number) => `submit-step-${stepId}`;
@@ -65,6 +67,16 @@ export function useStepSubmissions(
       })
     );
   }, [assignmentId, isSequential, setSteps]);
+
+  // An instructor may reset a cooldown while the student waits it out
+  const isCoolingDown = steps.some((s) => s.cooldownEndsAt);
+  useEffect(() => {
+    if (!isCoolingDown) return;
+    return pollWhileVisible(async () => {
+      await refreshProgress().catch(() => undefined);
+      return false;
+    }, COOLDOWN_POLL_MS);
+  }, [isCoolingDown, refreshProgress]);
 
   const autogradingIds = useMemo(
     () =>

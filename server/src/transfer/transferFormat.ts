@@ -33,6 +33,7 @@ import {
   MAX_SAMPLE_TEXT_LENGTH,
 } from '../labs/dto/lab.dto';
 import { LabSampleKindEnum } from '../labs/enums/labSampleKind.enum';
+import { MAX_STEP_WAIT_MINUTES } from '../steps/dto/create-step.dto';
 import { StepCompletionCriterionEnum } from '../steps/enums/stepCompletionCriterion.enum';
 import { StepContentTypeEnum } from '../steps/enums/stepContentType.enum';
 import { StepGradePolicyEnum } from '../steps/enums/stepGradePolicy.enum';
@@ -181,6 +182,19 @@ export class TransferStep {
   @IsEnum(StepGradePolicyEnum)
   @IsOptional()
   gradePolicy?: StepGradePolicyEnum | null;
+
+  /** The waits are missing from files made before steps had them. */
+  @IsInt()
+  @Min(1)
+  @Max(MAX_STEP_WAIT_MINUTES)
+  @IsOptional()
+  resubmitCooldownMinutes?: number | null;
+
+  @IsInt()
+  @Min(1)
+  @Max(MAX_STEP_WAIT_MINUTES)
+  @IsOptional()
+  gradingDelayMinutes?: number | null;
 
   /** The similarity settings are missing from files made before steps had them. */
   @IsBoolean()

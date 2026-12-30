@@ -10,6 +10,7 @@ export interface GradingTimeline {
   status: GradingStatus;
   errorReason: string | null;
   submittedAt: string;
+  /** When it joined the queue, or will: it is in the future while grading is delayed. */
   queuedAt: string | null;
   startedAt: string | null;
   finishedAt: string | null;
@@ -26,6 +27,14 @@ export interface GradingTimings {
 /** Statuses the autograder is still working on. These are the only ones worth polling. */
 export function isAutogradeActive(status: GradingStatus | null | undefined): boolean {
   return status === 'QUEUED' || status === 'RUNNING';
+}
+
+/** Submitted, but the step's grading delay is still holding it out of the queue. */
+export function isGradingDelayed(
+  { status, queuedAt }: Pick<GradingTimeline, 'status' | 'queuedAt'>,
+  nowMs: number
+): boolean {
+  return status === 'QUEUED' && queuedAt !== null && new Date(queuedAt).getTime() > nowMs;
 }
 
 export function timelineFromStatusResponse(dto: GradingStatusResponseDto): GradingTimeline {
@@ -97,6 +106,9 @@ export function formatStatusDuration(timeline: GradingTimeline, nowMs: number): 
   const t = computeGradingTimings(timeline, nowMs);
   switch (timeline.status) {
     case 'QUEUED':
+      if (timeline.queuedAt && isGradingDelayed(timeline, nowMs)) {
+        return `starts in ${formatDuration(new Date(timeline.queuedAt).getTime() - nowMs)}`;
+      }
       return (
         [
           formatQueuePosition(timeline.queuePosition),
@@ -123,3 +135,11 @@ export const GRADING_STATUS_LABELS: Record<GradingStatus, string> = {
   GRADED: 'Graded',
   ERROR: 'Grading failed',
 };
+
+/** The label for where an attempt is in grading, with delayed ones told apart from queued ones. */
+export function gradingStatusLabel(
+  timeline: Pick<GradingTimeline, 'status' | 'queuedAt'>,
+  nowMs: number
+): string {
+  return isGradingDelayed(timeline, nowMs) ? 'Grading scheduled' : GRADING_STATUS_LABELS[timeline.status];
+}

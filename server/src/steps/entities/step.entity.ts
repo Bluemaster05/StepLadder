@@ -101,6 +101,14 @@ export class Step {
   @Property({ type: 'integer', default: DEFAULT_STEP_MAX_UPLOAD_MB })
   maxUploadMb: number & Opt = DEFAULT_STEP_MAX_UPLOAD_MB;
 
+  /** How long after submitting a student waits before submitting again. Null means no wait. */
+  @Property({ type: 'integer', nullable: true })
+  resubmitCooldownMinutes?: number | null;
+
+  /** Autograded steps: how long a submission waits before it is queued. Null means no wait. */
+  @Property({ type: 'integer', nullable: true })
+  gradingDelayMinutes?: number | null;
+
   /**
    * Compare students' work on this step and flag what looks alike. Hidden from step
    * responses like the grading notes, so students aren't told; StepsService adds the

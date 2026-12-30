@@ -576,7 +576,7 @@ export function AppShell({
                       {/\/analytics(\/|$)/.test(pathname) ? "Analytics" : "Progress overview"}
                     </span>
                   </>
-                ) : pathname.includes("/similarity") ? (
+                ) : /\/(similarity|live-grading)(\/|$)/.test(pathname) ? (
                   <>
                     <AppLink
                       href={
@@ -589,7 +589,9 @@ export function AppShell({
                       {assignmentCrumb}
                     </AppLink>
                     <span className={styles.breadcrumbSeparator}>/</span>
-                    <span className={styles.breadcrumbCurrent}>Similarity</span>
+                    <span className={styles.breadcrumbCurrent}>
+                      {pathname.includes("/similarity") ? "Similarity" : "Live grading"}
+                    </span>
                   </>
                 ) : pathname.includes("/grading") ? (
                   <>

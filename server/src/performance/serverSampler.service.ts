@@ -82,7 +82,11 @@ export class ServerSampler
     const dbPingMs = performance.now() - pingStart;
     const [gradingRunning, gradingQueued] = await Promise.all([
       em.count(GradingRun, { status: GradingStatusEnum.RUNNING }),
-      em.count(GradingRun, { status: GradingStatusEnum.QUEUED }),
+      em.count(GradingRun, {
+        status: GradingStatusEnum.QUEUED,
+        // Not the ones a grading delay is still holding back
+        queuedAt: { $lte: new Date() },
+      }),
     ]);
 
     await em.insert(ServerSample, {

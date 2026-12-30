@@ -29,6 +29,8 @@ export const MAX_BUILD_COMMAND_LENGTH = 4000;
 export const MAX_STEP_TITLE_LENGTH = 255;
 /** Largest points, scores and attempt counts a step takes; well inside the integer columns. */
 export const MAX_STEP_NUMBER = 100_000;
+/** Longest resubmission cooldown and grading delay: 7 days. */
+export const MAX_STEP_WAIT_MINUTES = 7 * 24 * 60;
 
 export class CreateStepDto {
   @ApiPropertyOptional({
@@ -216,6 +218,37 @@ export class CreateStepDto {
   @Max(MAX_PG_INT)
   @IsOptionalNotNull()
   max_upload_mb?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Minutes a student waits after submitting before they can submit again. Null, empty or omitted means no wait.',
+    type: Number,
+    nullable: true,
+    minimum: 1,
+    maximum: MAX_STEP_WAIT_MINUTES,
+  })
+  // Sent as a multipart field, so "" and "null" turn it off
+  @Transform(toNullableNumber)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_STEP_WAIT_MINUTES)
+  @IsOptional()
+  resubmit_cooldown_minutes?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Autograded steps: minutes a submission waits before it joins the grading queue. Null, empty or omitted means no wait.',
+    type: Number,
+    nullable: true,
+    minimum: 1,
+    maximum: MAX_STEP_WAIT_MINUTES,
+  })
+  @Transform(toNullableNumber)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_STEP_WAIT_MINUTES)
+  @IsOptional()
+  grading_delay_minutes?: number | null;
 
   @ApiPropertyOptional({
     description:

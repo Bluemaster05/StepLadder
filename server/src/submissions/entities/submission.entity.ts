@@ -32,7 +32,8 @@ export class Submission {
   @Property({ nullable: true, type: 'text' })
   gradingError?: string | null;
 
-  // When the current autograde job was added to the queue (reset on re-run).
+  // When the current autograde job joined the queue (reset on re-run). In the future while
+  // the step's grading delay holds it back.
   @Property({ nullable: true, type: 'datetime' })
   gradingQueuedAt?: Date | null;
 
