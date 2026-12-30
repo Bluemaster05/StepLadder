@@ -72,7 +72,11 @@ Plan for 4 GB of memory or more and 40 GB of free disk. The grader images alone 
    The worker then downloads and builds the grader images, which can take a while. Submissions
    wait until theirs is ready.
 
-7. Set the mail server on **Manage > Email**.
+7. Set the mail server on **Manage > Email**, then add your school's email domains on **Manage >
+   Sign-up domains**. Until both are done, nobody can sign up: only those domains can, and people
+   have to open the link in their verification email before they can log in. Add subdomains
+   (`students.example.edu`) separately. Accounts an admin makes can have any email. With
+   `NODE_ENV` other than `production`, none of this applies.
 
 ## Before you open it to the internet
 

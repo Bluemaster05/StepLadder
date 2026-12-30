@@ -111,11 +111,16 @@ export class AuthLimitsService {
    * account to it. It may not be theirs.
    */
   ownEmail(userId: number): void {
-    if (!this.ownEmails.allow(String(userId))) {
+    if (!this.canSendOwnEmail(userId)) {
       throw new TooManyRequestsException(
         'Too many requests. Try again in an hour.',
       );
     }
+  }
+
+  /** The same, answering false instead of throwing. */
+  canSendOwnEmail(userId: number): boolean {
+    return this.ownEmails.allow(String(userId));
   }
 
   /**

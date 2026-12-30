@@ -499,6 +499,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/sign-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The allowed email domains (platform admins only) */
+        get: operations["SignUpDomainsController_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sign-up/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Allow an email domain (platform admins only) */
+        post: operations["SignUpDomainsController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sign-up/domains/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop allowing an email domain; existing accounts stay (platform admins only) */
+        delete: operations["SignUpDomainsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assignments": {
         parameters: {
             query?: never;
@@ -3679,7 +3730,7 @@ export interface components {
          * @description What happened to this email
          * @enum {string}
          */
-        CourseInviteStatus: "INVITED" | "ALREADY_INVITED" | "HAS_ACCOUNT" | "INVALID";
+        CourseInviteStatus: "INVITED" | "ALREADY_INVITED" | "HAS_ACCOUNT" | "INVALID" | "DOMAIN_NOT_ALLOWED";
         CourseInviteResultDto: {
             /**
              * @description The email as it was sent
@@ -3717,6 +3768,28 @@ export interface components {
              * @example 2023
              */
             year?: number | null;
+        };
+        SignUpDomainDto: {
+            id: number;
+            /** @example example.edu */
+            domain: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SignUpSettingsDto: {
+            /** @description Whether this server holds sign-ups to the list and requires a verified email (in production) */
+            enforced: boolean;
+            /** @description Whether a mail server is set. Without one, nobody gets the link to verify their email */
+            mailConfigured: boolean;
+            /** @description In alphabetical order */
+            domains: components["schemas"]["SignUpDomainDto"][];
+        };
+        AddSignUpDomainDto: {
+            /**
+             * @description The part of an email after the "@"
+             * @example example.edu
+             */
+            domain: string;
         };
         CreateAssignmentDto: {
             /**
@@ -9650,6 +9723,115 @@ export interface operations {
             };
         };
     };
+    SignUpDomainsController_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignUpSettingsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SignUpDomainsController_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSignUpDomainDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignUpDomainDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SignUpDomainsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     AssignmentsController_findAll: {
         parameters: {
             query?: {
@@ -12989,6 +13171,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. In production, the email has to be verified first; a link was sent. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

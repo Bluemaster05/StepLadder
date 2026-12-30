@@ -35,6 +35,7 @@ import { generateCsrfToken } from '../csrf.config';
 import { Role } from '../users/enums/role.enum';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { AccountService } from './account.service';
+import { SignUpDomainsService } from '../sign-up/sign-up-domains.service';
 import { AuthLimitsService } from './auth-limits.service';
 import {
   KNOWN_BROWSER_COOKIE,
@@ -58,6 +59,7 @@ export class AuthController {
     private readonly refreshTokensService: RefreshTokensService,
     private readonly accountService: AccountService,
     private readonly limits: AuthLimitsService,
+    private readonly signUpDomains: SignUpDomainsService,
   ) {}
 
   @Public()
@@ -90,6 +92,7 @@ export class AuthController {
   })
   async registerStudent(@Body() registerDto: RegisterDto, @Req() req: Request) {
     this.limits.registration(req.ip);
+    await this.signUpDomains.assertAllowed(registerDto.email);
     const user = await this.usersService.create({
       ...registerDto,
       roles: [Role.STUDENT],
@@ -121,6 +124,12 @@ export class AuthController {
     description: 'Too Many Requests. Too many wrong passwords.',
     type: ErrorResponseDto,
   })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Forbidden. In production, the email has to be verified first; a link was sent.',
+    type: ErrorResponseDto,
+  })
   async login(
     @Body() loginDto: LoginDto,
     @Req() req: Request,
@@ -131,6 +140,7 @@ export class AuthController {
       loginDto.email,
       () => this.authService.validateUser(loginDto.email, loginDto.password),
     );
+    await this.accountService.requireVerifiedEmail(user);
     await this.usersService.claimCourseInvites(user);
     const token = this.authService.login(user);
     const refreshToken = await this.authService.createRefreshToken(user);

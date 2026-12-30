@@ -9,6 +9,7 @@ import { JwtStrategy } from './Jwt.strategy';
 import { RefreshTokensModule } from './refresh-tokens.module';
 import { AccountEmailsModule } from './account-emails.module';
 import { AccountService } from './account.service';
+import { SignUpModule } from '../sign-up/sign-up.module';
 import { AuthLimitsService } from './auth-limits.service';
 
 @Module({
@@ -16,6 +17,7 @@ import { AuthLimitsService } from './auth-limits.service';
     UsersModule,
     RefreshTokensModule,
     AccountEmailsModule,
+    SignUpModule,
     PassportModule,
     JwtModule.registerAsync({
       inject: [ConfigService],

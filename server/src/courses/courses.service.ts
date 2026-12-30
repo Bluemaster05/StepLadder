@@ -25,6 +25,7 @@ import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { hasRole, Role } from '../users/enums/role.enum';
 import { byName, fullNameSql, User } from '../users/entities/user.entity';
 import { CourseInvite } from './entities/course-invite.entity';
+import { SignUpDomainsService } from '../sign-up/sign-up-domains.service';
 import { CourseVisit } from './entities/course-visit.entity';
 import { CourseInviteStatus } from './enums/course-invite-status.enum';
 import { CourseInviteResultDto } from './dto/course-invite-result.dto';
@@ -45,6 +46,7 @@ export class CoursesService {
     private readonly em: EntityManager,
     private readonly UsersService: UsersService,
     private readonly accountEmails: AccountEmailsService,
+    private readonly signUpDomains: SignUpDomainsService,
   ) {}
 
   private toDto(course: Course, role?: CourseRole): CourseResponseDto {
@@ -457,6 +459,7 @@ export class CoursesService {
       ),
     );
 
+    const refused = await this.signUpDomains.refused([...valid]);
     const [users, invites] = await Promise.all([
       this.em.find(User, { email: { $in: [...valid] } }, { fields: ['email'] }),
       this.em.find(
@@ -478,6 +481,8 @@ export class CoursesService {
         status = CourseInviteStatus.HAS_ACCOUNT;
       } else if (invited.has(email)) {
         status = CourseInviteStatus.ALREADY_INVITED;
+      } else if (refused.has(email)) {
+        status = CourseInviteStatus.DOMAIN_NOT_ALLOWED;
       } else {
         status = CourseInviteStatus.INVITED;
         this.em.create(CourseInvite, { course, email, invitedBy: inviter });

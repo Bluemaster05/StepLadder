@@ -13,6 +13,7 @@ import {
 } from '@/app/components/grading-runs/types';
 import { preloadRichText } from '@/app/components/rich-text/loaders';
 import { getMailSettings, getEmailTemplates } from './api/admin-email.api';
+import { getSignUpSettings } from './api/sign-up-domains.api';
 import { getJob, listJobRuns, listJobs } from './api/admin-jobs.api';
 import { getLoggingSettings, getRequestLog, listAppLogs, listRequestLogs } from './api/admin-logs.api';
 import {
@@ -384,6 +385,12 @@ const PAGES: [path: string, load: LoadPage][] = [
     (_id, _params, part) => {
       getJob.prefetch(part('job'));
       listJobRuns.prefetch(part('job'), { page: 1, pageSize: 20 });
+    },
+  ],
+  [
+    '/teacher/sign-up',
+    () => {
+      getSignUpSettings.prefetch();
     },
   ],
   [

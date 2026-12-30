@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
@@ -15,6 +16,8 @@ import { EmailTokenPurpose } from './entities/email-token.entity';
 import { RefreshTokensService } from './refresh-tokens.service';
 import { AuthLimitsService } from './auth-limits.service';
 import { AuthService } from './auth.service';
+import { SignUpDomainsService } from '../sign-up/sign-up-domains.service';
+import { signUpRulesEnforced } from '../sign-up/signUpRules';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
 
 /**
@@ -32,7 +35,26 @@ export class AccountService {
     private readonly emailTokens: EmailTokensService,
     private readonly refreshTokensService: RefreshTokensService,
     private readonly limits: AuthLimitsService,
+    private readonly signUpDomains: SignUpDomainsService,
   ) {}
+
+  /**
+   * In production, refuses to sign in someone who hasn't verified their email, and sends them
+   * another link unless they have had enough. Call once their password is known to be right.
+   */
+  async requireVerifiedEmail(user: User): Promise<void> {
+    if (!signUpRulesEnforced() || user.emailVerifiedAt) return;
+    const sentRecently = await this.accountEmails.sentRecently(
+      user,
+      EmailTokenPurpose.VERIFY_EMAIL,
+    );
+    if (!sentRecently && this.limits.canSendOwnEmail(user.id)) {
+      await this.accountEmails.sendVerification(user);
+    }
+    throw new ForbiddenException(
+      `Verify your email before logging in. Open the link sent to ${user.email}.`,
+    );
+  }
 
   /** Sends the signed-in user a new verification link. */
   async resendVerification(userId: number): Promise<void> {
@@ -151,6 +173,8 @@ export class AccountService {
     if (newEmail === user.email) {
       throw new ConflictException('That is already your email');
     }
+    // Or an account made with a school email could move to any other
+    await this.signUpDomains.assertAllowed(newEmail);
     if (await this.usersService.findByEmail(newEmail)) {
       throw new ConflictException(`User with email ${newEmail} already exists`);
     }

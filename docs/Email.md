@@ -108,6 +108,8 @@ Links are stored in `email_token`, which holds only a SHA-256 hash of each token
 | Choose a first password | `/reset-password?token=&welcome=1` | 7 days |
 | Confirm new email | `/confirm-email?token=` | 24 hours |
 
+In production, nobody can log in until their email is verified. Logging in with the right password sends a new link, up to five an hour.
+
 Sending a new link of the same kind cancels the older one. Changing the password or the email cancels every unused link that sets a password or changes the email. "Forgot password" answers the same way whether or not the email has an account, so it can't be used to find out who has one.
 
 ## Adding an email

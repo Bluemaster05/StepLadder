@@ -16,6 +16,7 @@ export function useRegister(initialEmail = ""): RegisterFormState {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
@@ -50,6 +51,9 @@ export function useRegister(initialEmail = ""): RegisterFormState {
       const loginRes = await login(email, password);
       if (loginRes.success) {
         window.location.href = "/dashboard";
+      } else if (loginRes.error?.code === "403") {
+        // The email has to be verified first
+        setVerifyMessage(loginRes.error.message);
       } else {
         window.location.href = "/login";
       }
@@ -72,6 +76,7 @@ export function useRegister(initialEmail = ""): RegisterFormState {
     confirmPassword,
     setConfirmPassword,
     error,
+    verifyMessage,
     loading,
     handleSubmit,
   };

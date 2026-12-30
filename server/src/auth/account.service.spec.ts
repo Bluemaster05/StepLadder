@@ -10,6 +10,7 @@ import { EmailToken, EmailTokenPurpose } from './entities/email-token.entity';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/enums/role.enum';
 import type { UsersService } from '../users/users.service';
+import type { SignUpDomainsService } from '../sign-up/sign-up-domains.service';
 import { AuthLimitsService } from './auth-limits.service';
 import type { AuthService } from './auth.service';
 import type { AccountEmailsService } from './account-emails.service';
@@ -43,6 +44,7 @@ describe('AccountService', () => {
     sendEmailChange: vi.fn(),
     sentRecently: vi.fn(),
   };
+  const assertAllowed = vi.fn();
   const tokens = { consume: vi.fn(), check: vi.fn() };
   const refreshTokens = { revokeAllForUser: vi.fn() };
 
@@ -73,7 +75,30 @@ describe('AccountService', () => {
       stub<EmailTokensService>(tokens),
       stub<RefreshTokensService>(refreshTokens),
       new AuthLimitsService(),
+      stub<SignUpDomainsService>({ assertAllowed }),
     );
+  });
+
+  describe('requireVerifiedEmail', () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('lets anyone in while developing, and verified people in production', async () => {
+      await service.requireVerifiedEmail(user);
+      vi.stubEnv('NODE_ENV', 'production');
+      user.emailVerifiedAt = new Date();
+      await service.requireVerifiedEmail(user);
+      expect(emails.sendVerification).not.toHaveBeenCalled();
+    });
+
+    it('sends others a new link, a few times an hour', async () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      for (let i = 0; i < 8; i++) {
+        await expect(service.requireVerifiedEmail(user)).rejects.toThrow(
+          'Verify your email',
+        );
+      }
+      expect(emails.sendVerification).toHaveBeenCalledTimes(5);
+    });
   });
 
   describe('resendVerification', () => {

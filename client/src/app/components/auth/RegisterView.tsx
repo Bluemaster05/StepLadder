@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Header from "../header/header";
 import AuthEdgeLines from "./AuthEdgeLines";
+import { AuthFrame } from "./AuthFrame";
 import type { RegisterFormState } from "./types";
 import styles from "./auth.module.css";
 import { MIN_PASSWORD_LENGTH } from "@/lib/passwordRules";
@@ -24,9 +25,27 @@ export function RegisterView({ form }: RegisterViewProps) {
     confirmPassword,
     setConfirmPassword,
     error,
+    verifyMessage,
     loading,
     handleSubmit,
   } = form;
+
+  if (verifyMessage) {
+    return (
+      <AuthFrame title="Check your email">
+        <div className={styles.card}>
+          <div className={styles.successBox} role="status">
+            {verifyMessage}
+          </div>
+          <div className={styles.actions}>
+            <Link href="/login" className={styles.switchLink}>
+              Log in
+            </Link>
+          </div>
+        </div>
+      </AuthFrame>
+    );
+  }
 
   return (
     <div className={styles.pageContainer}>
