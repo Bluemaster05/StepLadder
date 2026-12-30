@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   CanActivate,
   ExecutionContext,
   HttpException,
@@ -17,6 +18,8 @@ import { bearerToken, TokenRateLimiter } from './agentTokens';
 
 /** Calls one token may make a minute (runs and shells keep their own limits). */
 export const AGENT_CALLS_PER_MINUTE = 120;
+/** Most messages one request may hold. Few clients batch at all. */
+export const MAX_BATCH = 10;
 
 export type AgentRequest = Request & {
   user?: JwtPayload;
@@ -51,11 +54,21 @@ export class AgentTokenGuard implements CanActivate {
       }
       throw err;
     }
-    if (!this.limiter.allow(identity.tokenId)) {
-      throw new HttpException(
-        `Too many calls: at most ${AGENT_CALLS_PER_MINUTE} a minute per token. Wait a moment.`,
-        HttpStatus.TOO_MANY_REQUESTS,
+    const body: unknown = req.body;
+    const batch = Array.isArray(body) ? body.length : 1;
+    if (batch > MAX_BATCH) {
+      throw new BadRequestException(
+        `Send at most ${MAX_BATCH} messages in one request.`,
       );
+    }
+    // Each message of a batch is a call of its own
+    for (let i = 0; i < Math.max(1, batch); i++) {
+      if (!this.limiter.allow(identity.tokenId)) {
+        throw new HttpException(
+          `Too many calls: at most ${AGENT_CALLS_PER_MINUTE} a minute per token. Wait a moment.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
     }
     req.user = identity.user;
     req.agent = identity;

@@ -104,7 +104,8 @@ export function feedbackOf(submission: SubmissionResponseDto): string {
 /** Simple paragraphs become plain text for the textarea. Anything richer is left untouched. */
 export function feedbackDraftOf(submission: SubmissionResponseDto): string {
   const feedback = feedbackOf(submission);
-  if (!/^(\s*<p>[^<&]*<\/p>\s*)+$/.test(feedback)) return feedback;
+  // One \s* between paragraphs, not two, which takes exponentially long when it doesn't match
+  if (!/^\s*<p>[^<&]*<\/p>(?:\s*<p>[^<&]*<\/p>)*\s*$/.test(feedback)) return feedback;
   return feedback
     .replace(/^\s*<p>|<\/p>\s*$/g, "")
     .split(/<\/p>\s*<p>/)

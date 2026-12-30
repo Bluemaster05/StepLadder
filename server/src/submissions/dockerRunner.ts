@@ -2,7 +2,7 @@ import Docker from 'dockerode';
 import { Logger } from '@nestjs/common';
 import { stackOf } from '../logging/stackOf';
 import * as os from 'os';
-import { createWriteStream, type WriteStream } from 'fs';
+import { createWriteStream, promises as fs, type WriteStream } from 'fs';
 import { Writable } from 'stream';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
@@ -26,6 +26,7 @@ import {
   prepareScriptArgs,
 } from './prepareWorkspace';
 import { PREPARE_SCRIPT } from './prepareScript';
+import { getStorageRoot } from '../common/functions/storagePaths';
 import { GRADER_IMAGE_DIR } from '../grader-images/graderImageRecipes';
 import { GradingError } from './gradingError';
 import {
@@ -102,7 +103,22 @@ export const GRADING_CONTAINER_LABEL = 'stepladder.grading-container';
 const STOPPED_CONTAINER_GRACE_MS = 10 * 60_000;
 // Where a Docker run can write to disk rather than memory. -x keeps du on each one's own
 // filesystem, so the tmpfs folders and read-only mounts aren't counted twice.
-const DOCKER_DISK_PATHS = ['/', '/var/lib/docker', '/var/lib/containerd'];
+const DOCKER_DISK_PATHS = [
+  '/',
+  // Folders Sysbox keeps on host disk
+  '/var/lib/docker',
+  '/var/lib/containerd',
+  '/var/lib/buildkit',
+  '/var/lib/kubelet',
+  '/var/lib/k0s',
+  '/var/lib/rancher',
+];
+// Docker runs stop when the host has less disk left than this. What they use is measured
+// from inside, where a grader can hide it, and the database needs room to write.
+export const MIN_FREE_HOST_DISK_MB = 2048;
+// A run whose disk use can't be measured this often in a row is stopped. Each try takes up to
+// 30 seconds, so a busy disk has a few minutes to calm down
+const MAX_FAILED_DISK_CHECKS = 8;
 
 /**
  * The longest a Docker run spends before its grader starts: starting the daemon, then
@@ -124,6 +140,32 @@ const AUDIT_LOG = `${AUDIT_DIR}/activity.log`;
 export const MAX_ACTIVITY_LOG_MB = 64;
 // The gzipped copy kept in storage
 export const MAX_SAVED_ACTIVITY_LOG_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Runs one of our own Python scripts as root. Isolated (-I) and without site packages (-S),
+ * or it would load whatever a student left in the workspace or /tmp under the name of a
+ * module it imports, and run that as root.
+ */
+const pythonScript = (script: string, ...args: string[]) => [
+  'python3',
+  '-I',
+  '-S',
+  '-c',
+  script,
+  ...args,
+];
+
+/**
+ * Runs a command, then kills everything else the same user has running, and exits with the
+ * command's exit code. -1 means every process the user may signal, except the shell itself.
+ */
+const killingLeftovers = (command: string[]) => [
+  'sh',
+  '-c',
+  '"$@"; code=$?; kill -9 -1 2>/dev/null; exit $code',
+  'sh',
+  ...command,
+];
 
 /** Receives a running command's output, chunk by chunk. */
 export type OutputListener = (
@@ -287,6 +329,20 @@ export interface CommandResult {
   stderrTruncated: boolean;
 }
 
+/**
+ * Disk left where Docker keeps its data, or on the storage folder's disk if that has less.
+ * The worker's own root is on Docker's disk, in a container or not.
+ */
+async function freeHostDiskMb(): Promise<number> {
+  const free = await Promise.all(
+    ['/', getStorageRoot()].map(async (folder) => {
+      const { bavail, bsize } = await fs.statfs(folder);
+      return (bavail * bsize) / BYTES_PER_MB;
+    }),
+  );
+  return Math.min(...free);
+}
+
 // Whether the host has the Sysbox runtime; only a positive answer is kept
 let sysboxSeen = false;
 
@@ -344,8 +400,7 @@ export function dropToGraderUser(command: string[]): string[] {
 export class GradingContainer {
   // Docker runs only (see watchDisk)
   private diskWatch: NodeJS.Timeout | undefined;
-  private diskLimitMb = 0;
-  private diskLimitHit = false;
+  private diskLimitHit: string | null = null;
 
   private constructor(
     private readonly container: Docker.Container,
@@ -567,15 +622,25 @@ export class GradingContainer {
    * Keep a Docker run's disk use under `limitMb`. Its root filesystem and the inner
    * daemon's images and containers live on host disk, which memoryMb doesn't cap and no
    * filesystem quota can portably cap, so this measures them every few seconds and kills
-   * the container once they're over. The run then fails with diskLimitError.
+   * the container once they're over, or once the host itself is almost full. The run then
+   * fails with a message that says so.
    */
   watchDisk(limitMb: number): void {
-    this.diskLimitMb = limitMb;
     let busy = false;
+    let failed = 0;
+    const stop = async (reason: string) => {
+      this.diskLimitHit = reason;
+      this.stopDiskWatch();
+      await this.container.kill().catch(() => undefined);
+    };
     const check = async () => {
       if (busy || this.diskLimitHit) return;
       busy = true;
       try {
+        if ((await freeHostDiskMb()) < MIN_FREE_HOST_DISK_MB) {
+          await stop('The grading server is almost out of disk space');
+          return;
+        }
         const out = new CappedOutput(4 * 1024);
         const { exitCode } = await this.exec(
           ['timeout', '-s', 'KILL', '30', 'du', '-smxc', ...DOCKER_DISK_PATHS],
@@ -588,13 +653,15 @@ export class GradingContainer {
           { killOnTimeout: false },
         );
         // du exits 1 for paths it couldn't read (or that don't exist) but still totals
-        if (exitCode !== 0 && exitCode !== 1) return;
         const total = /^(\d+)\s+total$/m.exec(out.text());
-        const usedMb = total ? Number(total[1]) : NaN;
-        if (Number.isFinite(usedMb) && usedMb > limitMb) {
-          this.diskLimitHit = true;
-          this.stopDiskWatch();
-          await this.container.kill().catch(() => undefined);
+        const measured = (exitCode === 0 || exitCode === 1) && total !== null;
+        failed = measured ? 0 : failed + 1;
+        if (failed >= MAX_FAILED_DISK_CHECKS) {
+          await stop('Disk usage for this run could not be measured');
+        } else if (measured && Number(total[1]) > limitMb) {
+          await stop(
+            `The run used more than ${limitMb} MB of disk (Docker images, containers and files outside /workspace and /tmp)`,
+          );
         }
       } catch {
         // The container is gone or busy; the next check (if any) tries again
@@ -614,9 +681,7 @@ export class GradingContainer {
 
   private throwIfDiskLimitHit(): void {
     if (this.diskLimitHit) {
-      throw new GradingError(
-        `The run used more than ${this.diskLimitMb} MB of disk (Docker images, containers and files outside /workspace and /tmp), so it was stopped`,
-      );
+      throw new GradingError(`${this.diskLimitHit}, so it was stopped`);
     }
   }
 
@@ -632,7 +697,7 @@ export class GradingContainer {
     );
     const stderr = new CappedOutput(16 * 1024);
     const { exitCode, killed } = await this.exec(
-      ['python3', '-c', PREPARE_SCRIPT, JSON.stringify(args)],
+      pythonScript(PREPARE_SCRIPT, JSON.stringify(args)),
       new CappedOutput(16 * 1024),
       stderr,
       PREPARE_TIMEOUT_SECONDS,
@@ -791,8 +856,15 @@ export class GradingContainer {
   /**
    * Run the grader's command, held to the config's time limit. onOutput sees its output as
    * it arrives.
+   *
+   * With stopLeftovers, whatever it leaves running is killed as it finishes. A student's
+   * program runs as the same user, so one left in the background could rewrite the results.
+   * One that does so before the grader exits still can.
    */
-  async run(onOutput?: OutputListener): Promise<ContainerResult> {
+  async run(
+    onOutput?: OutputListener,
+    { stopLeftovers = false } = {},
+  ): Promise<ContainerResult> {
     const stdout = new CappedOutput(
       MAX_STREAM_BYTES,
       onOutput && ((chunk) => onOutput('stdout', chunk)),
@@ -805,7 +877,7 @@ export class GradingContainer {
     const { timeoutSeconds } = this.config;
 
     // timeout signals the command's whole process group, then kills it if it lingers
-    const command: string[] = [
+    const timed = [
       'timeout',
       '--kill-after=5',
       String(timeoutSeconds),
@@ -813,6 +885,7 @@ export class GradingContainer {
       '-c',
       this.config.command,
     ];
+    const command = stopLeftovers ? killingLeftovers(timed) : timed;
     const traced = this.config.recordActivity;
     const { exitCode, killed } = await this.exec(
       // strace runs as root, following every process the command starts; it exits with
@@ -874,13 +947,11 @@ export class GradingContainer {
   async snapshotWorkspace(): Promise<WorkspaceSnapshot | null> {
     const out = new CappedOutput(16 * 1024 * 1024);
     const { exitCode } = await this.exec(
-      [
-        'python3',
-        '-c',
+      pythonScript(
         SNAPSHOT_SCRIPT,
         CONTAINER_WORKSPACE,
         String(MAX_SNAPSHOT_ENTRIES),
-      ],
+      ),
       out,
       new CappedOutput(4 * 1024),
       60,

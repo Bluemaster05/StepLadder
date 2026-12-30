@@ -447,7 +447,8 @@ export function findNulByteErrors(
     visited.add(current);
 
     if (Array.isArray(current)) {
-      for (const item of current) {
+      // Not for...of, which would walk every gap of a list with a huge index in it
+      for (const item of Object.values(current)) {
         scan(item, field);
       }
       return;

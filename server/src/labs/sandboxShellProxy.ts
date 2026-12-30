@@ -1,16 +1,22 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { EntityManager } from '@mikro-orm/postgresql';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { IncomingMessage } from 'http';
 import { Server } from 'net';
 import type { Duplex } from 'stream';
 import { WebSocket, WebSocketServer } from 'ws';
-import { isRole, Role } from '../users/enums/role.enum';
+import { User } from '../users/entities/user.entity';
+import { hasRole, Role } from '../users/enums/role.enum';
 import { SandboxSessionsService } from './sandbox-sessions.service';
 import { SandboxSessionStatusEnum } from './enums/sandboxSession.enum';
 import { SandboxClient } from './sandboxClient';
+import { ShellRelay } from './relay';
 import { stackOf } from '../logging/stackOf';
+
+/** Largest message a browser may send: typing and pasting, not files. */
+const MAX_MESSAGE_BYTES = 1024 * 1024;
 
 const SHELL_PATH = /^\/api\/sandbox-sessions\/(\d+)\/shell$/;
 
@@ -56,13 +62,17 @@ export function isAllowedOrigin(origin: string | undefined): boolean {
 @Injectable()
 export class SandboxShellProxy implements OnApplicationBootstrap {
   private readonly logger = new Logger(SandboxShellProxy.name);
-  private readonly sockets = new WebSocketServer({ noServer: true });
+  private readonly sockets = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_MESSAGE_BYTES,
+  });
   private readonly jwt: JwtService;
 
   constructor(
     private readonly adapterHost: HttpAdapterHost,
     private readonly sessions: SandboxSessionsService,
     private readonly sandbox: SandboxClient,
+    private readonly em: EntityManager,
     config: ConfigService,
   ) {
     this.jwt = new JwtService({ secret: config.getOrThrow('JWT_SECRET') });
@@ -157,13 +167,11 @@ export class SandboxShellProxy implements OnApplicationBootstrap {
         upstream.send(data, { binary: isBinary });
       }
     });
-    upstream.on('message', (data, isBinary) => {
-      if (browser.readyState === WebSocket.OPEN) {
-        browser.send(data, { binary: isBinary });
-      }
-    });
+    const relay = new ShellRelay(browser, upstream);
+    upstream.on('message', (data, isBinary) => relay.send(data, isBinary));
 
     const closeBoth = (code: number, reason: string) => {
+      relay.stop();
       // Codes the browser may not be sent as-is become a normal close
       const safe = code >= 3000 || code === 1000 || code === 1011 ? code : 1000;
       if (browser.readyState === WebSocket.OPEN) browser.close(safe, reason);
@@ -191,23 +199,25 @@ export class SandboxShellProxy implements OnApplicationBootstrap {
     browser.on('error', () => closeBoth(1000, ''));
   }
 
-  /** The signed-in user's id when they're a teacher, from the access_token cookie. */
+  /**
+   * The signed-in user's id when they're a teacher. The access_token cookie says who they
+   * are, and the database whether they still are one.
+   */
   private async teacherId(req: IncomingMessage): Promise<number | null> {
     const token = cookieValue(req.headers.cookie, 'access_token');
     if (!token) return null;
+    let userId: number;
     try {
       const payload: unknown = await this.jwt.verifyAsync(token);
       if (typeof payload !== 'object' || payload === null) return null;
       if (!('sub' in payload) || typeof payload.sub !== 'number') return null;
-      const roles: unknown[] =
-        'roles' in payload && Array.isArray(payload.roles)
-          ? payload.roles
-          : 'role' in payload
-            ? [payload.role]
-            : [];
-      return roles.filter(isRole).includes(Role.TEACHER) ? payload.sub : null;
+      userId = payload.sub;
     } catch {
       return null;
     }
+    const user = await this.em
+      .fork()
+      .findOne(User, { id: userId }, { fields: ['id', 'roles'] });
+    return user && hasRole(user, Role.TEACHER) ? userId : null;
   }
 }

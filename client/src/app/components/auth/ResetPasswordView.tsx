@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AuthFrame, AuthSubmitButton } from "./AuthFrame";
 import type { ResetPasswordFormState } from "./types";
 import styles from "./auth.module.css";
+import { MIN_PASSWORD_LENGTH } from "@/lib/passwordRules";
 
 export interface ResetPasswordViewProps {
   form: ResetPasswordFormState;
@@ -88,7 +89,7 @@ export function ResetPasswordView({ form }: ResetPasswordViewProps) {
             id="password"
             type="password"
             required
-            minLength={6}
+            minLength={MIN_PASSWORD_LENGTH}
             maxLength={128}
             value={password}
             onChange={(e) => setPassword(e.target.value)}

@@ -3,6 +3,7 @@ import type { EmailTemplateData } from '../emailMessage';
 import {
   ActionButton,
   EmailLayout,
+  Greeting,
   mutedTextStyle,
   textStyle,
 } from './EmailLayout';
@@ -19,7 +20,7 @@ export function verifyEmail({
         preview="Confirm your email address"
         heading="Verify your email"
       >
-        <Text style={textStyle}>Hi {firstName},</Text>
+        <Greeting name={firstName} />
         <Text style={textStyle}>
           Confirm your email address to finish setting up your StepLadder
           account and access any pending course invites.
@@ -42,7 +43,7 @@ export function resetPassword({
         preview="Reset your StepLadder password"
         heading="Reset your password"
       >
-        <Text style={textStyle}>Hi {firstName},</Text>
+        <Greeting name={firstName} />
         <Text style={textStyle}>
           We received a request to reset your StepLadder password. Use the
           button below to set a new one:
@@ -71,7 +72,7 @@ export function setPassword({
         preview="Choose a password to start using StepLadder"
         heading="Welcome to StepLadder"
       >
-        <Text style={textStyle}>Hi {firstName},</Text>
+        <Greeting name={firstName} />
         <Text style={textStyle}>
           {invitedBy ? `${invitedBy} created` : 'An administrator created'} a{' '}
           {roleLabel} account for you on StepLadder. Choose a password to sign
@@ -99,7 +100,7 @@ export function confirmEmailChange({
         preview="Confirm your new email address"
         heading="Confirm your new email"
       >
-        <Text style={textStyle}>Hi {firstName},</Text>
+        <Greeting name={firstName} />
         <Text style={textStyle}>
           Confirm that you want to change your StepLadder email address to{' '}
           <strong>{newEmail}</strong>:
@@ -125,7 +126,7 @@ export function emailChangeRequested({
         preview={`Email change requested to ${newEmail}`}
         heading="Email change requested"
       >
-        <Text style={textStyle}>Hi {firstName},</Text>
+        <Greeting name={firstName} />
         <Text style={textStyle}>
           A request was made to change your StepLadder account email to{' '}
           <strong>{newEmail}</strong>. No change will take effect until the new

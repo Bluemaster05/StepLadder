@@ -1,27 +1,24 @@
 import {
   BadRequestException,
   ConflictException,
-  HttpException,
-  HttpStatus,
+  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
-import * as argon2 from 'argon2';
 import { UsersService } from '../users/users.service';
 import { User } from '../users/entities/user.entity';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
+import { hashPassword, verifyPassword } from '../common/functions/passwordHash';
+import { TooManyRequestsException } from '../common/rateLimit/rateLimiter';
 import { AccountEmailsService } from './account-emails.service';
 import { EmailTokensService } from './email-tokens.service';
 import { EmailTokenPurpose } from './entities/email-token.entity';
 import { RefreshTokensService } from './refresh-tokens.service';
+import { AuthLimitsService } from './auth-limits.service';
 import { AuthService } from './auth.service';
+import { SignUpDomainsService } from '../sign-up/sign-up-domains.service';
+import { signUpRulesEnforced } from '../sign-up/signUpRules';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
-
-class TooManyRequestsException extends HttpException {
-  constructor(message: string) {
-    super(message, HttpStatus.TOO_MANY_REQUESTS);
-  }
-}
 
 /**
  * What a person does with their own account: change their password, and through emailed
@@ -37,7 +34,27 @@ export class AccountService {
     private readonly accountEmails: AccountEmailsService,
     private readonly emailTokens: EmailTokensService,
     private readonly refreshTokensService: RefreshTokensService,
+    private readonly limits: AuthLimitsService,
+    private readonly signUpDomains: SignUpDomainsService,
   ) {}
+
+  /**
+   * In production, refuses to sign in someone who hasn't verified their email, and sends them
+   * another link unless they have had enough. Call once their password is known to be right.
+   */
+  async requireVerifiedEmail(user: User): Promise<void> {
+    if (!signUpRulesEnforced() || user.emailVerifiedAt) return;
+    const sentRecently = await this.accountEmails.sentRecently(
+      user,
+      EmailTokenPurpose.VERIFY_EMAIL,
+    );
+    if (!sentRecently && this.limits.canSendOwnEmail(user.id)) {
+      await this.accountEmails.sendVerification(user);
+    }
+    throw new ForbiddenException(
+      `Verify your email before logging in. Open the link sent to ${user.email}.`,
+    );
+  }
 
   /** Sends the signed-in user a new verification link. */
   async resendVerification(userId: number): Promise<void> {
@@ -55,6 +72,7 @@ export class AccountService {
         'A link was just sent. Wait a minute before asking for another.',
       );
     }
+    this.limits.ownEmail(user.id);
     await this.accountEmails.sendVerification(user);
   }
 
@@ -96,16 +114,22 @@ export class AccountService {
    * everywhere. The link came to their inbox, so it also verifies their email.
    */
   async resetPassword(rawToken: string, password: string): Promise<User> {
-    const hashedPassword = await argon2.hash(password);
+    const purposes = [
+      EmailTokenPurpose.RESET_PASSWORD,
+      EmailTokenPurpose.SET_PASSWORD,
+    ];
+    // Before the hash, which anyone could otherwise ask for with a made-up link
+    await this.emailTokens.check(rawToken, purposes);
+    const hashedPassword = await hashPassword(password);
     return await this.em.transactional(async (em) => {
-      const token = await this.emailTokens.consume(em, rawToken, [
-        EmailTokenPurpose.RESET_PASSWORD,
-        EmailTokenPurpose.SET_PASSWORD,
-      ]);
+      const token = await this.emailTokens.consume(em, rawToken, purposes);
       const user = token.user;
       user.hashedPassword = hashedPassword;
       await this.usersService.setVerifiedEmail(em, user, user.email);
       await this.refreshTokensService.revokeAllForUser(user.id);
+      await this.usersService.cancelEmailLinks(user.id);
+      // Whoever got into the account may have made one of these
+      await this.usersService.revokeAgentTokens(em, user.id);
       return user;
     });
   }
@@ -122,7 +146,7 @@ export class AccountService {
   ): Promise<void> {
     const user = await this.usersService.findOne(currentUser.id);
     // 400, not 401: the client takes a 401 as an expired session, refreshes and retries
-    if (!(await argon2.verify(user.hashedPassword, currentPassword))) {
+    if (!(await verifyPassword(user.hashedPassword, currentPassword))) {
       throw new BadRequestException('Incorrect current password.');
     }
     await this.usersService.updatePassword(
@@ -149,6 +173,8 @@ export class AccountService {
     if (newEmail === user.email) {
       throw new ConflictException('That is already your email');
     }
+    // Or an account made with a school email could move to any other
+    await this.signUpDomains.assertAllowed(newEmail);
     if (await this.usersService.findByEmail(newEmail)) {
       throw new ConflictException(`User with email ${newEmail} already exists`);
     }
@@ -162,6 +188,7 @@ export class AccountService {
         'A link was just sent. Wait a minute before asking for another.',
       );
     }
+    this.limits.ownEmail(user.id);
     await this.accountEmails.sendEmailChange(user, newEmail);
   }
 
@@ -178,6 +205,8 @@ export class AccountService {
       // A new address needs a new proof, even if the old one was verified
       user.emailVerifiedAt = null;
       await this.usersService.setVerifiedEmail(em, user, token.newEmail);
+      // Reset links sent to the old address
+      await this.usersService.cancelEmailLinks(user.id);
       return user;
     });
   }

@@ -168,6 +168,9 @@ export function AppShell({
   // So is managing user accounts
   const usersHref = user.roles.includes("platform_admin") ? "/teacher/users" : null;
   const isUsers = pathname.startsWith("/teacher/users");
+  // And which email domains can sign up
+  const signUpHref = user.roles.includes("platform_admin") ? "/teacher/sign-up" : null;
+  const isSignUp = pathname.startsWith("/teacher/sign-up");
   // And platform jobs
   const jobsHref = user.roles.includes("platform_admin") ? "/teacher/jobs" : null;
   const isJobs = pathname.startsWith("/teacher/jobs");
@@ -407,6 +410,16 @@ export function AppShell({
         <>
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+        </>
+      )),
+    );
+  }
+  if (signUpHref) {
+    manageItems.push(
+      navLink("sign-up", signUpHref, "Sign-up domains", isSignUp, (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
         </>
       )),
     );
@@ -686,6 +699,8 @@ export function AppShell({
                   <span className={styles.breadcrumbCurrent}>Archived courses</span>
                 ) : isEmail && emailHref ? (
                   <span className={styles.breadcrumbCurrent}>Email</span>
+                ) : isSignUp && signUpHref ? (
+                  <span className={styles.breadcrumbCurrent}>Sign-up domains</span>
                 ) : isTransfer && transferHref ? (
                   <span className={styles.breadcrumbCurrent}>Import and export</span>
                 ) : pathname === "/settings" ? (

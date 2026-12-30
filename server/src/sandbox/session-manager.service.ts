@@ -50,6 +50,7 @@ import {
 } from '../labs/enums/sandboxSession.enum';
 import type { CheckpointRecord } from '../labs/checkpoints';
 import { LiveOutputPublisher } from '../labs/liveOutput';
+import { ShellRelay } from '../labs/relay';
 import { stackOf } from '../logging/stackOf';
 import {
   finishLabRun,
@@ -685,11 +686,9 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     live.shells.add(opened);
     await this.touch(sessionId, true);
 
-    opened.stream.on('data', (chunk: Buffer) => {
-      if (socket.readyState === socket.OPEN) {
-        socket.send(chunk, { binary: true });
-      }
-    });
+    const relay = new ShellRelay(socket, opened.stream);
+    socket.on('close', () => relay.stop());
+    opened.stream.on('data', (chunk: Buffer) => relay.send(chunk, true));
     const closed = () => {
       live.shells.delete(opened);
       if (socket.readyState === socket.OPEN) {

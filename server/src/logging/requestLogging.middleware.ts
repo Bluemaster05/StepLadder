@@ -9,7 +9,7 @@ import { RequestLogModeEnum } from './enums/requestLogMode.enum';
 import { type LogContext, runWithLogContext } from './logContext';
 import { LogWriter } from './logWriter.service';
 import { endpointKey, LoggingSettingsService } from './loggingSettings.service';
-import { redactHeaders, redactValue, serializeBody } from './redact';
+import { REDACTED, redactHeaders, redactValue, serializeBody } from './redact';
 
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 // Stored for requests the client gave up on before the response was sent (nginx's convention)
@@ -52,6 +52,11 @@ function routePathOf(req: Request): string | null {
     typeof route.path === 'string'
     ? route.path
     : null;
+}
+
+// An upload link works for whoever has its code
+function withoutSecrets(path: string): string {
+  return path.replace(/^(\/api\/agent-uploads\/)[^/]+/i, `$1${REDACTED}`);
 }
 
 // Live output stays open for as long as the grader runs, which says nothing about speed.
@@ -99,7 +104,7 @@ export class RequestLoggingMiddleware implements NestMiddleware {
   use(req: RequestWithUser, res: Response, next: NextFunction) {
     const requestId = randomUUID();
     const startedAt = new Date();
-    const path = req.originalUrl.split('?')[0];
+    const path = withoutSecrets(req.originalUrl.split('?')[0]);
     const queries = new QueryStats();
     const context: LogContext = {
       source: LogSourceEnum.API,

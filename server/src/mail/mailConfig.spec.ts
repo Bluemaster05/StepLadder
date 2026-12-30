@@ -1,3 +1,4 @@
+import nodemailer from 'nodemailer';
 import {
   appLink,
   createMailTransport,
@@ -32,6 +33,20 @@ describe('createMailTransport', () => {
     );
     expect(transport).not.toBeNull();
     transport?.close();
+  });
+
+  it('never sends a password without encryption', () => {
+    const createTransport = vi.spyOn(nodemailer, 'createTransport');
+    const requireTLS = (over: Partial<MailTransportSettings>) => {
+      createMailTransport(settings({ host: 'smtp', ...over }))?.close();
+      return createTransport.mock.lastCall?.[0];
+    };
+    expect(requireTLS({ user: 'u', pass: 'p' })).toMatchObject({
+      requireTLS: true,
+    });
+    // Mailpit in development has neither
+    expect(requireTLS({})).toMatchObject({ requireTLS: false });
+    createTransport.mockRestore();
   });
 });
 

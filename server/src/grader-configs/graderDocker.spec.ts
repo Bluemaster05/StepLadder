@@ -4,6 +4,7 @@ import {
   DEFAULT_DOCKER_DISK_MB,
   graderDockerDiskLimitMb,
   graderDockerEnabled,
+  isAllowedImage,
   MAX_DOCKER_IMAGES,
   normalizeDockerImages,
   parseDockerImages,
@@ -43,6 +44,47 @@ describe('parseDockerImages', () => {
     ]);
     expect(parseDockerImages(null)).toEqual([]);
     expect(parseDockerImages('   ')).toEqual([]);
+  });
+});
+
+describe('isAllowedImage', () => {
+  it.each([
+    'postgres:17',
+    'library/postgres',
+    'mcr.microsoft.com/mssql/server:2022-latest',
+    'ghcr.io/owner/app:1',
+    'docker.io/library/redis:7',
+  ])('allows %s', (image) => {
+    expect(isAllowedImage(image)).toBe(true);
+  });
+
+  it('allows registries the server lists', () => {
+    const list = 'registry.example.edu:5000, localhost:5000';
+    expect(isAllowedImage('localhost:5000/team/app:latest', list)).toBe(true);
+    expect(isAllowedImage('registry.example.edu:5000/a', list)).toBe(true);
+    expect(isAllowedImage('10.0.0.5/a', list)).toBe(false);
+    expect(isAllowedImage('stepladder-server', list)).toBe(false);
+  });
+
+  it.each([
+    // The host's Docker would connect to these, past the graders' firewall
+    '10.0.0.5:8080/a',
+    '10.0.0.5/a',
+    '169.254.169.254/x:y',
+    'localhost/a',
+    'localhost:5000/a',
+    'registry.internal/a',
+    'example.com:5000/a',
+    // Already on the host: the app itself, and other teachers' graders
+    'stepladder-server:0.1.5',
+    'stepladder-build:0123456789abcdef',
+    'docker.io/library/stepladder-server:0.1.5',
+    'library/stepladder-server',
+    // The same by id
+    '3f5a9c1b2d4e',
+    'sha256:3f5a9c1b2d4e',
+  ])('refuses %s', (image) => {
+    expect(isAllowedImage(image)).toBe(false);
   });
 });
 
@@ -93,7 +135,6 @@ describe('checkDockerSettings', () => {
           'redis',
           'mcr.microsoft.com/mssql/server:2022-latest',
           'ghcr.io/owner/app:v1.2',
-          'localhost:5000/team/app:latest',
         ].join('\n'),
       }),
     ).toEqual([]);

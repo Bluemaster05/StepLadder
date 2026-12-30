@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { resetPassword } from "@/lib/api/auth.api";
 import type { ResetPasswordFormState } from "@/app/components/auth/types";
+import { MIN_PASSWORD_LENGTH } from "@/lib/passwordRules";
 
 /**
  * Choosing a password from an emailed link. `token` is from the link; `welcome` says it
@@ -19,8 +20,8 @@ export function useResetPassword(token: string | null, welcome: boolean): ResetP
     e.preventDefault();
     setError("");
     if (!token) return;
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters long");
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long`);
       return;
     }
     if (password !== confirmPassword) {

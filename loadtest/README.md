@@ -17,6 +17,7 @@ On the app server, in `/srv/stepladder/app/deploy`:
 
 ```bash
 sudo cp ../loadtest/compose.override.yaml .     # query statistics in Postgres
+echo RATE_LIMITS=off | sudo tee -a .env          # k6 sends everything from one address; never on a public server
 sudo docker compose up -d --build
 M="-v /srv/stepladder/storage:/srv/stepladder/storage -v $PWD/../server/seed-data:/app/seed-data:ro -v $PWD/../loadtest:/app/loadtest:ro"
 sudo docker compose run --rm -e SEED_PROFILE=large $M migrate node_modules/.bin/mikro-orm seeder:run

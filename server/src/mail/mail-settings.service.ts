@@ -103,6 +103,18 @@ export class MailSettingsService {
         'Enter the tenant ID, client ID, and client secret to send with Microsoft Graph.',
       );
     }
+    const host = dto.host.trim() || null;
+    // Or whoever gets into an admin account could point it at their own server and be sent it
+    if (
+      dto.password === undefined &&
+      settings.passwordEncrypted &&
+      host !== null &&
+      host !== settings.host
+    ) {
+      throw new BadRequestException(
+        'Re-enter the SMTP password when changing the mail server.',
+      );
+    }
     settings.provider = dto.provider;
     settings.graphTenantId = graphTenantId || null;
     settings.graphClientId = graphClientId || null;
@@ -111,7 +123,7 @@ export class MailSettingsService {
         ? encryptMailSecret(dto.graphClientSecret)
         : null;
     }
-    settings.host = dto.host.trim() || null;
+    settings.host = host;
     settings.port = dto.port;
     settings.secure = dto.secure;
     settings.username = dto.username.trim() || null;

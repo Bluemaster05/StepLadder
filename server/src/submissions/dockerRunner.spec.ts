@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
 import { Logger } from '@nestjs/common';
-import { promises as fsp } from 'fs';
+import { promises as fsp, type StatsFs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { Writable } from 'stream';
@@ -17,6 +17,7 @@ import {
 import type Docker from 'dockerode';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
+import { stub } from '../test-utils/stub';
 import { GradingError } from './gradingError';
 import { type JobFiles, prepareScriptArgs } from './prepareWorkspace';
 import { PREPARE_SCRIPT } from './prepareScript';
@@ -110,6 +111,7 @@ import {
   GradingContainer,
   MAX_SAVED_ACTIVITY_LOG_BYTES,
   MAX_ZIP_ENTRIES,
+  MIN_FREE_HOST_DISK_MB,
   PREPARE_TIMEOUT_SECONDS,
   removeStoppedContainers,
   warmGraderImages,
@@ -562,6 +564,11 @@ describe('GradingContainer.start with Docker allowed', () => {
     vi.unstubAllEnvs();
   });
 
+  const freeDiskMb = (mb: number) =>
+    vi
+      .spyOn(fsp, 'statfs')
+      .mockResolvedValue(stub<StatsFs>({ bavail: mb, bsize: MB }));
+
   // Runs first: the runner remembers once it has seen Sysbox
   it('fails before creating a container when the host has no Sysbox runtime', async () => {
     h.docker.info.mockResolvedValue({ Runtimes: { runc: {} } });
@@ -695,8 +702,38 @@ describe('GradingContainer.start with Docker allowed', () => {
     ]);
   });
 
+  it('stops a run that hides how much disk it uses, or when the host runs out', async () => {
+    vi.useFakeTimers();
+    freeDiskMb(50_000);
+    const hiding = await GradingContainer.start(
+      makeFiles(),
+      dockerConfig(),
+      RUN_IMAGE,
+    );
+    // du never finishes, e.g. because of millions of files
+    scriptExecs(...Array.from({ length: 8 }, () => ({ exitCode: 137 })));
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS * 7);
+    expect(h.container.kill).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS);
+    expect(h.container.kill).toHaveBeenCalledTimes(1);
+    await expect(hiding.run()).rejects.toThrow(/could not be measured/);
+    await hiding.remove();
+
+    const other = await GradingContainer.start(
+      makeFiles(),
+      dockerConfig(),
+      RUN_IMAGE,
+    );
+    freeDiskMb(MIN_FREE_HOST_DISK_MB - 1);
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS);
+    expect(h.container.kill).toHaveBeenCalledTimes(2);
+    await expect(other.run()).rejects.toThrow(/almost out of disk/);
+    await other.remove();
+  });
+
   it('stops a run that uses more disk than allowed', async () => {
     vi.useFakeTimers();
+    freeDiskMb(50_000);
     vi.stubEnv('GRADER_DOCKER_DISK_MB', '10000');
     const grading = await GradingContainer.start(
       makeFiles(),
@@ -854,6 +891,8 @@ describe('GradingContainer.prepare', () => {
 
     expect(execOptions().Cmd).toEqual([
       'python3',
+      '-I',
+      '-S',
       '-c',
       PREPARE_SCRIPT,
       JSON.stringify(
@@ -875,7 +914,7 @@ describe('GradingContainer.prepare', () => {
 
     await grading.prepare();
 
-    const args: unknown = JSON.parse(execOptions().Cmd?.[3] ?? '');
+    const args: unknown = JSON.parse(execOptions().Cmd?.at(-1) ?? '');
     expect(args).toMatchObject({
       studentZip: null,
       textAnswer: {
@@ -1011,6 +1050,31 @@ describe('GradingContainer.run', () => {
     expect(execOptions().WorkingDir).toBe('/workspace/teachers');
     // Never as root
     expect(execOptions().User).toBe('1000:1000');
+  });
+
+  it('kills what the grader left running, in the same exec, when asked to', async () => {
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ timeoutSeconds: 45, command: 'node grade.js' }),
+    );
+    scriptExecs({ exitCode: 3 });
+
+    const result = await grading.run(undefined, { stopLeftovers: true });
+
+    const [shell, flag, script, ...rest] = execOptions().Cmd ?? [];
+    expect([shell, flag]).toEqual(['sh', '-c']);
+    expect(script).toMatch(/kill -9 -1.*exit \$code/);
+    expect(rest).toEqual([
+      'sh',
+      'timeout',
+      '--kill-after=5',
+      '45',
+      'bash',
+      '-c',
+      'node grade.js',
+    ]);
+    expect(execOptions().User).toBe('1000:1000');
+    expect(result.exitCode).toBe(3);
   });
 
   it('runs in the workspace itself for working dir "."', async () => {
@@ -1424,7 +1488,16 @@ describe('GradingContainer.snapshotWorkspace', () => {
 
     expect(snapshot).toEqual(listing);
     expect(execOptions()).toMatchObject({
-      Cmd: ['python3', '-c', SNAPSHOT_SCRIPT, '/workspace', '20000'],
+      // Isolated, or root would import a json.py a student left in the workspace
+      Cmd: [
+        'python3',
+        '-I',
+        '-S',
+        '-c',
+        SNAPSHOT_SCRIPT,
+        '/workspace',
+        '20000',
+      ],
       User: 'root',
       WorkingDir: '/workspace',
     });

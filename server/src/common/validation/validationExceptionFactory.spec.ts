@@ -6,9 +6,18 @@ import {
   createValidationPipe,
   formatValidationErrors,
   humanizeFieldName,
+  unusableInput,
 } from './validationExceptionFactory';
 
 describe('validationExceptionFactory', () => {
+  it('looks for NULs without walking the gaps of a list with a huge index in it', () => {
+    const list: unknown[] = [];
+    list[4_000_000_000] = 'a\0';
+    const started = Date.now();
+    expect(unusableInput({ list })).toHaveLength(1);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('humanizes known labels, snake_case, and camelCase property names', () => {
     expect(humanizeFieldName('title')).toBe('Title');
     expect(humanizeFieldName('due_date')).toBe('Due date');

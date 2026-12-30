@@ -48,7 +48,12 @@ has_sysbox=false
 if docker info --format '{{range $name, $_ := .Runtimes}}{{println $name}}{{end}}' | grep -x sysbox-runc >/dev/null; then
   has_sysbox=true
 fi
-env_default GRADER_DOCKER_ENABLED "$has_sysbox"
+if [ "$has_sysbox" = true ] && sysbox_is_safe; then
+  env_default GRADER_DOCKER_ENABLED true
+else
+  env_default GRADER_DOCKER_ENABLED false
+fi
+check_sysbox
 
 # The app's containers run as uid 1000
 storage=$(env_get STORAGE_DIR)
@@ -69,6 +74,15 @@ if [ "$has_sysbox" = false ]; then
     echo "  To use it, install Sysbox and set GRADER_DOCKER_ENABLED=true. Do it before starting"
     echo "  the app: its installer needs every container removed."
   fi
+elif ! sysbox_is_safe; then
+  echo "  Sysbox $(sysbox_version) has known holes. Update it to $SYSBOX_MIN or newer, then set"
+  echo "  GRADER_DOCKER_ENABLED=true to use it."
+fi
+icc=$(docker network inspect bridge --format '{{index .Options "com.docker.network.bridge.enable_icc"}}')
+if [ "$icc" != false ]; then
+  echo
+  echo "Warning: graders with network access can reach each other. To stop that, add \"icc\": false"
+  echo "to /etc/docker/daemon.json and restart Docker (see docs/Deployment.md)."
 fi
 echo
 echo "Start it with: sudo docker compose up -d --build"

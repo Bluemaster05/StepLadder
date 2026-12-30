@@ -40,6 +40,33 @@ export function graderDockerDiskLimitMb(): number {
 const IMAGE_REFERENCE =
   /^(?:[a-z0-9.-]+(?::[0-9]+)?\/)?[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*(?::[\w][\w.-]{0,127})?$/;
 
+/**
+ * Whether the server may download this image. Its Docker does that from the host, past the
+ * firewall around graders, so a registry must be on the internet (a name with a dot that
+ * isn't an address, on the usual port) or listed in GRADER_DOCKER_REGISTRIES. Our own
+ * images hold the app and other teachers' graders.
+ */
+export function isAllowedImage(
+  image: string,
+  extraRegistries = process.env.GRADER_DOCKER_REGISTRIES,
+): boolean {
+  // With or without the registry and folder Docker leaves out of names
+  if (/^(?:(?:index\.)?docker\.io\/)?(?:library\/)?stepladder-/.test(image)) {
+    return false;
+  }
+  // Docker takes (the start of) an id for a local image as well as a name
+  if (/^(?:sha256:.*|[0-9a-f]+)$/.test(image)) return false;
+  const [first, ...rest] = image.split('/');
+  // Docker reads the first part as a registry only when it looks like one
+  const isRegistry = rest.length > 0 && /[.:]|^localhost$/.test(first);
+  if (!isRegistry) return true;
+  if (extraRegistries?.split(/[\s,]+/).includes(first)) return true;
+  return (
+    /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(first) &&
+    !/\.(?:local|internal|lan|home|corp|localhost)$/.test(first)
+  );
+}
+
 /** The images in a dockerImages value: one per line (spaces and commas also separate). */
 export function parseDockerImages(value: string | null | undefined): string[] {
   if (!value) return [];
@@ -81,6 +108,10 @@ export function checkDockerSettings(values: {
       );
     } else if (image.length > 255 || !IMAGE_REFERENCE.test(image)) {
       errors.push(`"${image}" is not a valid Docker image name`);
+    } else if (!isAllowedImage(image)) {
+      errors.push(
+        `"${image}" is not allowed; use an image from a public registry`,
+      );
     }
   }
   return errors;

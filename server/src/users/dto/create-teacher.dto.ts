@@ -1,10 +1,11 @@
-import { IsBoolean, IsEmail, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   IsOptionalNotNull,
   MaxLength,
 } from '../../common/validation/validationDecorators';
 import { UserNameDto } from './user-name.dto';
+import { IsNewPassword } from '../../common/validation/newPassword';
 
 export class CreateTeacherDto extends UserNameDto {
   @ApiProperty({
@@ -17,14 +18,12 @@ export class CreateTeacherDto extends UserNameDto {
 
   @ApiProperty({
     description:
-      'The password of the new teacher (6 to 128 characters). Leave it out to email them a link to choose their own instead.',
+      'The password of the new teacher (8 to 128 characters). Leave it out to email them a link to choose their own instead.',
     example: 'password123',
     required: false,
   })
   @IsOptionalNotNull()
-  @MaxLength(128)
-  @MinLength(6)
-  @IsString()
+  @IsNewPassword()
   password?: string;
 
   @ApiProperty({

@@ -471,6 +471,40 @@ describe('Storage (e2e)', () => {
       expect(owner).toMatchObject({ images: 2, imagesBytes: 250 });
     });
 
+    it("doesn't tell teachers who else uses an image, or for what", async () => {
+      const em = fork();
+      const created = (
+        await post(otherTeacher, '/api/labs', { name: 'Secret exam' })
+      ).body as { id: number };
+      const other = await em.findOneOrFail(Lab, { id: created.id });
+      other.settings = {
+        ...other.settings,
+        setupCommand: 'apt-get install -y jq',
+      };
+      await em.flush();
+      try {
+        const setup = async (agent: Agent) =>
+          (
+            (await agent.get('/api/storage/me').expect(200))
+              .body as StorageUserDto
+          ).images.find((i) => i.id === 'sha256:setup');
+        expect(await setup(teacher)).toMatchObject({
+          purpose: 'Setup image for lab Storage lab',
+          usedBy: [expect.objectContaining({ ownerId: teacherUser.id })],
+        });
+        expect(await setup(otherTeacher)).toMatchObject({
+          purpose: 'Setup image for lab Secret exam',
+          usedBy: [expect.objectContaining({ ownerId: otherUser.id })],
+        });
+        // Admins look after the server, so they see everyone
+        expect(imageOf(await overview(), 'sha256:setup').usedBy).toHaveLength(
+          2,
+        );
+      } finally {
+        await em.remove(other).flush();
+      }
+    });
+
     it('knows when Docker shares a drive with the uploads', async () => {
       const { dev } = await fs.stat(root);
       const host = {

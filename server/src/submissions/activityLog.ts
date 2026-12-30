@@ -1,5 +1,6 @@
 import { createReadStream } from 'fs';
 import * as readline from 'readline';
+import { Readable } from 'stream';
 import { createGunzip } from 'zlib';
 
 /** What happened to a run's activity log. */
@@ -413,6 +414,22 @@ export class ActivityLogParser {
   }
 }
 
+// More than the folder logs are written to can hold. A log is made around a student's
+// program, so one that unpacks to more isn't read to the end
+const MAX_UNPACKED_LOG_BYTES = 128 * 1024 * 1024;
+
+async function* upTo(
+  source: AsyncIterable<Buffer>,
+  maxBytes: number,
+): AsyncGenerator<Buffer> {
+  let bytes = 0;
+  for await (const chunk of source) {
+    bytes += chunk.length;
+    if (bytes > maxBytes) return;
+    yield chunk;
+  }
+}
+
 /**
  * Parse a saved, gzipped log. A log cut off at its size limit ends mid-stream; whatever
  * was read up to there still counts.
@@ -421,8 +438,10 @@ export async function parseActivityLogFile(
   gzPath: string,
   parser = new ActivityLogParser(),
 ): Promise<ActivityLogParser> {
-  const gunzip = createGunzip();
-  const input = createReadStream(gzPath).pipe(gunzip);
+  const file = createReadStream(gzPath);
+  const input = Readable.from(
+    upTo(file.pipe(createGunzip()), MAX_UNPACKED_LOG_BYTES),
+  );
   const lines = readline.createInterface({ input, crlfDelay: Infinity });
   try {
     for await (const line of lines) {
@@ -430,6 +449,8 @@ export async function parseActivityLogFile(
     }
   } catch {
     // A truncated gzip ends with an error after the last complete data
+  } finally {
+    file.destroy();
   }
   return parser;
 }

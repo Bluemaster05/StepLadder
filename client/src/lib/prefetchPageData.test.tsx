@@ -20,6 +20,7 @@ import ArchivedCoursesPage from '@/app/(app)/courses/archived/page';
 import SettingsPage from '@/app/(app)/settings/page';
 import UsersPage from '@/app/(app)/teacher/users/page';
 import JobsPage from '@/app/(app)/teacher/jobs/page';
+import SignUpDomainsPage from '@/app/(app)/teacher/sign-up/page';
 import EmailPage from '@/app/(app)/teacher/email/page';
 import StoragePage from '@/app/(app)/teacher/storage/page';
 import FeedbackPage from '@/app/(app)/admin/feedback/page';
@@ -105,6 +106,7 @@ const CONFIG = {
   workingDir: '',
 };
 const ANSWERS: Record<string, unknown> = {
+  '/api/admin/sign-up': { enforced: true, mailConfigured: true, domains: [] },
   '/api/app-shell': { user: { id: 1, email: 'a@example.com', roles: ['TEACHER', 'PLATFORM_ADMIN'] }, courses: [COURSE], archivedCourseCount: 0, feedbackEnabled: false },
   '/api/courses/1': COURSE,
   '/api/assignments/3/analytics': {
@@ -263,6 +265,7 @@ describe('prefetchPageData', () => {
     ['/teacher/users', UsersPage],
     ['/teacher/jobs', JobsPage],
     ['/teacher/email', EmailPage],
+    ['/teacher/sign-up', SignUpDomainsPage],
     ['/teacher/storage', StoragePage],
     ['/admin/feedback', FeedbackPage],
     ['/teacher/courses/1/students/5/grades', StudentGradesPage],

@@ -4,6 +4,7 @@ import { createWriteStream, promises as fs } from 'fs';
 import * as path from 'path';
 import { pipeline } from 'stream/promises';
 import { getDockerImagesDir } from '../common/functions/storagePaths';
+import { isAllowedImage } from '../grader-configs/graderDocker';
 import { buildOnce, imageExists } from './graderImages';
 import { GradingError } from './gradingError';
 
@@ -108,6 +109,12 @@ export async function ensureDockerImageTarballs(
   await fs.mkdir(dir, { recursive: true });
   const tarballs: DockerImageTarball[] = [];
   for (const image of images) {
+    // Checked when saved too, but older configs may still name one
+    if (!isAllowedImage(image)) {
+      throw new GradingError(
+        `The Docker image "${image}" is not allowed; use an image from a public registry`,
+      );
+    }
     const name = dockerImageTarballName(image);
     const hostPath = path.join(dir, name);
     if (!(await fileExists(hostPath))) {

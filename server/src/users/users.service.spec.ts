@@ -41,6 +41,7 @@ describe('UsersService', () => {
   const accountEmails = {
     sendVerification: vi.fn(),
     sendSetPassword: vi.fn(),
+    cancelAccessLinks: vi.fn(),
   };
 
   const makeUser = (overrides: Partial<User> = {}): User =>
