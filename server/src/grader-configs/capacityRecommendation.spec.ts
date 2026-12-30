@@ -33,11 +33,18 @@ describe('recommendCapacity', () => {
   it('scales cleanly for 8 vCPU / 16 GB RAM', () => {
     const rec = recommendCapacity(8, 16 * 1024);
     expect(rec).toMatchObject({
-      gradingConcurrency: 4,
+      gradingConcurrency: 6,
       sandboxConcurrency: 2,
       graderCpuLimit: 1.5,
+      maxSandboxSessions: 6,
     });
-    expect(rec.maxSandboxSessions).toBeGreaterThanOrEqual(4);
+  });
+
+  it('never suggests fewer grading slots for more cores', () => {
+    const slots = [2, 4, 5, 6, 7, 8, 10, 12, 16, 24, 32].map(
+      (cores) => recommendCapacity(cores, 64 * 1024).gradingConcurrency,
+    );
+    expect(slots).toEqual([...slots].sort((a, b) => a - b));
   });
 
   it('caps active slots by RAM when graders need 2 GB each', () => {
