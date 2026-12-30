@@ -101,7 +101,7 @@ export function buildQueueGroups(
   /** Names a row's assignment; null when every row is from one assignment */
   assignmentOf: ((row: GraderQueueItemDto) => string) | null
 ): GraderQueueGroup[] {
-  if (sortBy === 'recent') {
+  if (sortBy === 'recent' || sortBy === 'waiting') {
     return [{ key: 'all', label: null, start: 0, items: rows }];
   }
   const groups: GraderQueueGroup[] = [];

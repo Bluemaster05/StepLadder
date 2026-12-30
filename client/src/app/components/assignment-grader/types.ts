@@ -12,7 +12,7 @@ import type { GradingTimeline } from "@/app/components/grading-status/types";
 import { formatUserName } from "@/lib/userName";
 
 export type GraderFilterTab = "needs-grading" | "graded";
-export type GraderSortOption = "recent" | "step" | "assignment";
+export type GraderSortOption = "recent" | "waiting" | "step" | "assignment";
 
 export interface GradeDraft {
   grade: string;

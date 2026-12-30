@@ -6033,7 +6033,7 @@ export interface components {
         /** @enum {string} */
         GraderQueueStateEnum: "needs-grading" | "graded";
         /** @enum {string} */
-        GraderQueueSortEnum: "recent" | "assignment" | "step";
+        GraderQueueSortEnum: "recent" | "waiting" | "assignment" | "step";
         /** @enum {string} */
         GradingTypeEnum: "CHECKOFF" | "AUTOGRADE" | "NONE";
         GraderQueueLatestDto: {

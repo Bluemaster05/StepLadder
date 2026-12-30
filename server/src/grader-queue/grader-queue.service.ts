@@ -94,6 +94,7 @@ const TITLE_JOINS = `
   join "course" c on c."id" = a."course_id"`;
 const SORT_JOINS: Record<GraderQueueSortEnum, string> = {
   [GraderQueueSortEnum.RECENT]: '',
+  [GraderQueueSortEnum.WAITING]: '',
   [GraderQueueSortEnum.ASSIGNMENT]: TITLE_JOINS,
   [GraderQueueSortEnum.STEP]: `${TITLE_JOINS}
   join "user" u on u."id" = sol."user_id"`,

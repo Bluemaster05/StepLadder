@@ -55,6 +55,7 @@ const EMPTY_DRAFT: GradeDraft = { grade: '', feedback: '' };
 
 const SORT_LABELS: Record<GraderSortOption, string> = {
   recent: 'Most recent',
+  waiting: 'Longest wait',
   assignment: 'By assignment',
   step: 'By step',
 };
@@ -93,7 +94,9 @@ export function GraderWorkspace({
   const hasFilters =
     queue.search.trim() !== '' || queue.stepFilter !== null || queue.assignmentFilter !== null;
   const total = filterTab === 'graded' ? totals.graded : totals.needsGrading;
-  const sortOptions: GraderSortOption[] = assignments ? ['recent', 'assignment', 'step'] : ['recent', 'step'];
+  const sortOptions: GraderSortOption[] = ['recent', 'waiting'];
+  if (assignments) sortOptions.push('assignment');
+  if (!isSingleStep) sortOptions.push('step');
   // Step numbers repeat across assignments, so steps are offered once one assignment is chosen
   const needsAssignmentFirst = Boolean(assignments) && queue.assignmentFilter === null;
 
@@ -238,8 +241,8 @@ export function GraderWorkspace({
                   />
                 )}
 
-                {!isSingleStep && (
-                  <div className={styles.controlRow}>
+                <div className={styles.controlRow}>
+                  {!isSingleStep && (
                     <DisabledReason reason={needsAssignmentFirst ? TIPS.chooseAssignmentFirst : null} block>
                       <select
                         className={styles.control}
@@ -258,23 +261,23 @@ export function GraderWorkspace({
                         ))}
                       </select>
                     </DisabledReason>
-                    <select
-                      className={styles.control}
-                      aria-label="Sort submissions"
-                      value={queue.sortBy}
-                      onChange={(e) => {
-                        const next = sortOptions.find((option) => option === e.target.value);
-                        if (next) queue.onSortByChange(next);
-                      }}
-                    >
-                      {sortOptions.map((option) => (
-                        <option key={option} value={option}>
-                          {SORT_LABELS[option]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                  )}
+                  <select
+                    className={styles.control}
+                    aria-label="Sort submissions"
+                    value={queue.sortBy}
+                    onChange={(e) => {
+                      const next = sortOptions.find((option) => option === e.target.value);
+                      if (next) queue.onSortByChange(next);
+                    }}
+                  >
+                    {sortOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {SORT_LABELS[option]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className={styles.queueList}>

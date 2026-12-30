@@ -36,7 +36,12 @@ interface Row {
   studentName: string;
   isStaffSubmission: boolean;
   attemptCount: number;
-  latest: { id: number; grade: number | null; status: string };
+  latest: {
+    id: number;
+    grade: number | null;
+    status: string;
+    createdAt: string;
+  };
 }
 interface Page {
   items: Row[];
@@ -199,7 +204,7 @@ describe('Paged staff lists (e2e)', () => {
       }
     });
 
-    it.each(['recent', 'assignment', 'step'])(
+    it.each(['recent', 'waiting', 'assignment', 'step'])(
       'pages through every row once when sorted by %s',
       async (sort) => {
         const seen: number[] = [];
@@ -216,6 +221,18 @@ describe('Paged staff lists (e2e)', () => {
         expect(new Set(seen).size).toBe(5);
       },
     );
+
+    it('puts the oldest submission first when sorted by waiting', async () => {
+      const newest = await page(teacher);
+      const waiting = await page(teacher, '?sort=waiting');
+      expect(waiting.items.map((row) => row.latest.id)).toEqual(
+        newest.items.map((row) => row.latest.id).reverse(),
+      );
+      const times = waiting.items.map((row) =>
+        Date.parse(row.latest.createdAt),
+      );
+      expect(times).toEqual([...times].sort((a, b) => a - b));
+    });
 
     it('orders a step by student name', async () => {
       const { items } = await page(teacher, '?sort=step');
