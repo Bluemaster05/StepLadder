@@ -72,7 +72,9 @@ yarn next dev
 
 The app should now be running on `http://localhost:3000`.
 
-## CI
+## Branches and CI
+
+Branch off `develop` and open pull requests into it. `main` only gets releases: see [docs/Branching.md](docs/Branching.md).
 
 Pull requests must pass the checks in [docs/CI.md](docs/CI.md), which also shows how to run them locally.
 
