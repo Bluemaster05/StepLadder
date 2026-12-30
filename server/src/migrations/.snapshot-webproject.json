@@ -11427,6 +11427,23 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "is_on_hold": {
+          "name": "is_on_hold",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
         "solution_id": {
           "name": "solution_id",
           "type": "int",
