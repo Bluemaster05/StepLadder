@@ -1,6 +1,6 @@
 # CI
 
-GitHub Actions checks every pull request and every push to `main`. The workflow is
+GitHub Actions checks every pull request and every push to `develop` or `main`. The workflow is
 [.github/workflows/ci.yml](../.github/workflows/ci.yml).
 
 ## What has to pass

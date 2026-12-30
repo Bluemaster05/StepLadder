@@ -42,9 +42,11 @@ Plan for 4 GB of memory or more and 40 GB of free disk. The grader images alone 
 3. **Get the code.**
 
    ```bash
-   sudo git clone https://github.com/Bluemaster05/StepLadder.git /srv/stepladder/app
+   sudo git clone --branch main https://github.com/Bluemaster05/StepLadder.git /srv/stepladder/app
    cd /srv/stepladder/app/deploy
    ```
+
+   `main` holds releases. Without `--branch main` you get `develop`, which is unreleased work.
 
 4. **Run the setup** with the address people will open. It makes the folders, passwords and
    firewall rules, and writes the settings to `deploy/.env`.

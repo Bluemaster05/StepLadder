@@ -14,6 +14,15 @@ This is a full-stack web application that allows students to submit and view ass
 
 ### Backend
 
+# Branch and Pull Request Rules
+The full guide, including how to release, is [docs/Branching.md](docs/Branching.md).
+- **`develop` is the default branch and where all work goes. `main` only holds releases.** Older docs, chats and branches may still say to branch from `main`; don't.
+- **Start from the latest `develop`**: `git fetch origin`, then branch from `origin/develop`. If your worktree was made from `main` or an old commit, move to `origin/develop` before you change anything. Local `main` and `develop` are often far behind, so compare with `origin/develop`.
+- **Open pull requests into `develop`** (`gh pr create --base develop`). To catch up, merge `origin/develop` into your branch, not `main`.
+- **Never open a pull request into `main`, or merge one, unless the user asks for a release or a hotfix.** `main` needs an approval from someone other than the author. Don't approve it for them, and never change or work around the branch rules.
+- **Don't leave branches behind.** GitHub deletes a branch when its pull request merges. If you close a pull request without merging, or push a branch that turns out not to be needed, ask the user whether to delete it. Don't push a branch you don't plan to open a pull request for.
+- **Before deleting a branch**, check it is merged (`git merge-base --is-ancestor origin/<branch> origin/develop`). If it has commits of its own, ask first. Never delete `main` or `develop`.
+
 # TypeScript Rules
 - Never use `as any` for type assertions. Always use proper type casting or type guards.
 
