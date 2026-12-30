@@ -17,11 +17,13 @@ describe('the grader notice on a step', () => {
     expect(screen.getByRole('link').getAttribute('href')).toBe('/p');
   });
 
-  it('tells TAs only about submissions on hold, without a link they cannot open', () => {
-    const { container, rerender } = render(<GraderStateNotice state="NOT_CHECKED" />);
-    expect(container.innerHTML).toBe('');
-    rerender(<GraderStateNotice state="WAITING" />);
-    expect(screen.getByText('Submissions on hold')).toBeTruthy();
+  it.each([
+    ['NOT_CHECKED', 'Needs conversion'],
+    ['WAITING', 'Submissions on hold'],
+  ] as const)('tells TAs that submissions wait when %s, without a link they cannot open', (state, title) => {
+    render(<GraderStateNotice state={state} />);
+    expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.getByText(/submissions wait until/i)).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
   });
 });

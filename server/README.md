@@ -70,8 +70,8 @@ the next run build a new image. To check every image can really grade, run
 `GRADER_IMAGE_SMOKE=1 yarn test:run docker.spec` (needs Docker). Saved activity logs (for grader configs with the activity log
 on) are kept under `STORAGE_DIR/activity-logs` and deleted with their runs.
 
-Once a step's grader has passed the grader check, each run uses two containers: one for the grader
-and one for the submission, so a run needs the config's memory limit plus its student memory limit.
+Each run uses two containers: one for the grader and one for the submission. Submissions wait until
+their step's grader has passed the grader check. The two run at once, so a run needs the config's memory limit plus its student memory limit.
 See [docs/GradingIsolation.md](../docs/GradingIsolation.md). Graders reach the submission through the
 `submission` command and imports in `grader-tools/`. After changing the Java or .NET import's source,
 run `yarn imports:build` (needs Docker) and commit the result.

@@ -66,7 +66,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
   const [uploadingGrader, setUploadingGrader] = useState(false);
   const [starting, setStarting] = useState(false);
   const [confirmingCheck, setConfirmingCheck] = useState(false);
-  // Null until chosen: a grader that has been checked or run isolated keeps running that way
+  // Null until chosen: student submissions only ever run this way
   const [chosenIsolated, setChosenIsolated] = useState<boolean | null>(null);
   const [busySampleId, setBusySampleId] = useState<number | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
@@ -215,9 +215,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
     [labId]
   );
 
-  const isolated =
-    chosenIsolated ??
-    Boolean(lab && (lab.graderCheck || lab.samples.some((sample) => sample.latestRun?.isolated)));
+  const isolated = chosenIsolated ?? true;
 
   /** Saves the settings, starts something on the lab, then shows it. */
   const start = useCallback(

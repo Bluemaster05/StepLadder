@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatQueuePosition, formatStatusDuration, type GradingTimeline } from './types';
+import { formatQueuePosition, formatStatusDuration, gradingStatusLabel, type GradingTimeline } from './types';
 
 describe('formatQueuePosition', () => {
   it('names each place in the queue', () => {
@@ -32,8 +32,15 @@ describe('formatStatusDuration', () => {
     startedAt: null,
     finishedAt: null,
     queuePosition: 3,
+    isOnHold: false,
   };
   const nowMs = new Date('2026-01-01T00:00:12Z').getTime();
+
+  it('shows no timer for a submission on hold', () => {
+    const held = { ...queued, isOnHold: true };
+    expect(formatStatusDuration(held, nowMs)).toBeNull();
+    expect(gradingStatusLabel(held, nowMs)).toBe('Grading on hold');
+  });
 
   it('shows the place in the queue before the wait', () => {
     expect(formatStatusDuration(queued, nowMs)).toBe('3rd in queue · waiting 12s');

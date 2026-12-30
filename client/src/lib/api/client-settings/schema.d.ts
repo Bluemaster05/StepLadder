@@ -4844,7 +4844,7 @@ export interface components {
             file?: string;
         };
         /**
-         * @description Whether the grader passed the grader check, so submissions are graded in containers of their own (see StepGraderStateEnum); null without a grader. Only sent to course staff.
+         * @description Whether the grader passed the grader check. Submissions wait until it has (see StepGraderStateEnum); null without a grader. Only sent to course staff.
          * @enum {string}
          */
         StepGraderStateEnum: "NOT_CHECKED" | "READY" | "WAITING";
@@ -4954,7 +4954,7 @@ export interface components {
              * @enum {string}
              */
             gradingNotesFormat?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
-            /** @description Whether the grader passed the grader check, so submissions are graded in containers of their own (see StepGraderStateEnum); null without a grader. Only sent to course staff. */
+            /** @description Whether the grader passed the grader check. Submissions wait until it has (see StepGraderStateEnum); null without a grader. Only sent to course staff. */
             graderState?: components["schemas"]["StepGraderStateEnum"] | null;
             /** @description Whether students' submissions are compared with each other. Only sent to course staff. */
             similarityCheckEnabled?: boolean;
@@ -5131,6 +5131,8 @@ export interface components {
             status: "GRADED" | "SUBMITTED_FOR_REVIEW";
             /** @description Where this attempt is in the grading process */
             gradingStatus: components["schemas"]["GradingStatusEnum"];
+            /** @description Whether it waits for the grader to pass the grader check. It uses no attempt until it is graded. */
+            isOnHold: boolean;
             /** @description Why grading failed. Only set when gradingStatus is ERROR. */
             gradingError?: string | null;
             /** @description Timestamp when this attempt was submitted */
@@ -5821,6 +5823,8 @@ export interface components {
              * @example 2026-09-29T12:00:00.000Z
              */
             submittedAt: string;
+            /** @description Whether it waits for the grader to pass the grader check. It uses no attempt until it is graded. */
+            isOnHold: boolean;
             /**
              * Format: date-time
              * @description When the current autograde job was queued. Differs from submittedAt after a re-run, and is in the future while the step delays grading. Null for manually graded steps.
@@ -6285,6 +6289,8 @@ export interface components {
             finishedAt: string | null;
             /** @description Place in the grading queue, across every course: 1 is next */
             queuePosition: number | null;
+            /** @description Whether it waits for the grader to pass the grader check */
+            isOnHold: boolean;
             grade: number | null;
             errorReason: string | null;
             /** @description Its latest grading run */
@@ -7529,7 +7535,7 @@ export interface components {
             points: number;
             /** @description Students who have submitted to it */
             submissionCount: number;
-            /** @description NOT_CHECKED: submissions share the grader container. READY: its grader passed the grader check, so each submission runs in a container of its own. WAITING: the grader, build command or settings changed since, so submissions wait for a new check. */
+            /** @description READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check. */
             graderState: components["schemas"]["StepGraderStateEnum"];
         };
         LabStepConfigOptionDto: {
@@ -7590,7 +7596,7 @@ export interface components {
             created: boolean;
             configId: number;
             configName: string;
-            /** @description NOT_CHECKED: submissions share the grader container. READY: its grader passed the grader check, so each submission runs in a container of its own. WAITING: the grader, build command or settings changed since, so submissions wait for a new check. */
+            /** @description READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check. */
             graderState: components["schemas"]["StepGraderStateEnum"];
         };
         /** @enum {string} */

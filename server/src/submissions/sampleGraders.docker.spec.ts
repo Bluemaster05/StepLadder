@@ -11,6 +11,7 @@ import {
   GRADERS,
   SEED_GRADER_CONFIGS,
 } from '../seeders/support/fixtures';
+import { COMPILE_SETTINGS } from '../seeders/LoadTestSeeder';
 import { zipDirectory } from '../seeders/support/zip';
 import { buildLayer } from '../test-utils/dockerPairs';
 import { makeConfig } from '../test-utils/zipFixtures';
@@ -24,8 +25,8 @@ import { prepareJobFiles } from './prepareWorkspace';
 import { runGrader, type RunOutcome } from './runGrader';
 
 /**
- * Builds and runs the graders people copy from, TestProjects/ and the seed grader that needs a
- * setup image, with the submission in a container of its own. Setup commands download things,
+ * Builds and runs the graders people copy from, TestProjects/, the seed grader that needs a
+ * setup image and a load test's, with the submission in a container of its own. Setup commands download things,
  * so like gradingPair.docker.spec.ts it only runs when asked:
  *   GRADER_IMAGE_SMOKE=1 yarn vitest run src/submissions/sampleGraders.docker.spec.ts
  */
@@ -74,6 +75,25 @@ function pytestSeed(): Sample {
     submissions: {
       perfect: [upload('ds-stack/perfect'), 10],
       partial: [upload('ds-stack/partial'), 5],
+    },
+  };
+}
+
+/** The load tests' C grader, which compiles in the submission's container. */
+function loadTestCompile(): Sample {
+  const dir = path.resolve('..', 'loadtest');
+  const wrong = path.join(dir, 'graders', 'compile');
+  return {
+    config: makeConfig(COMPILE_SETTINGS),
+    buildCommand: null,
+    graderZip: () => zipDirectory(path.join(dir, 'graders', 'compile')),
+    submissions: {
+      correct: [
+        () => zipDirectory(path.join(dir, 'submissions', 'compile')),
+        10,
+      ],
+      // Has no main.c
+      'missing file': [() => zipDirectory(wrong), 0],
     },
   };
 }
@@ -128,6 +148,7 @@ describe.skipIf(!enabled)(
       ['Go', () => testProject('go')],
       ['web-service', () => testProject('web-service')],
       ['seed pytest', pytestSeed],
+      ['load test C', loadTestCompile],
     ];
 
     it.each(SAMPLES)(

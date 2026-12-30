@@ -24,17 +24,35 @@ for await (const line of server.stdout) {
 }
 const checks = {
   call: submission.call('solution.py', 'power', 2, 5) === 32,
-  text: submission.call('solution.py', 'greet', 'Zoë "Z"\n') === 'Hi, Zoë "Z"\n',
-  list: isDeepStrictEqual(submission.call('solution.py', 'evens', [1, 2, 3, 4]), [2, 4]),
-  thrown: submission.thrown(submission.call('solution.py', 'fail')) === 'ValueError',
-  failure: crash instanceof Failed && ['signaled', 'loadError'].includes(crash.status),
-  run: program.stdout === '32\n' && program.exitCode === 0 && program.status === 'exited',
-  timeout: slow.timedOut && slow.exitCode === null && slow.duration! > 0.4 && slow.duration! < 5,
+  text:
+    submission.call('solution.py', 'greet', 'Zoë "Z"\n') === 'Hi, Zoë "Z"\n',
+  list: isDeepStrictEqual(
+    submission.call('solution.py', 'evens', [1, 2, 3, 4]),
+    [2, 4],
+  ),
+  thrown:
+    submission.thrown(submission.call('solution.py', 'fail')) === 'ValueError',
+  failure:
+    crash instanceof Failed && ['signaled', 'loadError'].includes(crash.status),
+  run:
+    program.stdout === '32\n' &&
+    program.exitCode === 0 &&
+    program.status === 'exited',
+  timeout:
+    slow.timedOut &&
+    slow.exitCode === null &&
+    slow.duration! > 0.4 &&
+    slow.duration! < 5,
   put: submission.run('cat words.txt').stdout === 'put here\n',
   uploaded: fails(() => submission.get('solution.py', 'copy.py')),
-  server: first[0] === 'listening' && first[1]?.startsWith('still') && server.running
-    && (await server.stop()).status === 'stopped',
-  get: !fails(() => submission.get('made.txt', 'made.txt')) && readFileSync('made.txt', 'utf8') === '32\n',
+  server:
+    first[0] === 'listening' &&
+    first[1]?.startsWith('still') &&
+    server.running &&
+    (await server.stop()).status === 'stopped',
+  get:
+    !fails(() => submission.get('made.txt', 'made.txt')) &&
+    readFileSync('made.txt', 'utf8') === '32\n',
 };
 // Left running: it mustn't keep Node.js open
 submission.start('sleep 60');

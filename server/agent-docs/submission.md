@@ -264,7 +264,8 @@ loop, give `submission run` `</dev/null`.
 
 ## Converting an old grader
 
-A grader that worked in one container needs these changes:
+A grader written to run in one container with the student's code can't grade students until it is
+converted: their submissions wait. It needs these changes:
 
 | Old | New |
 | --- | --- |

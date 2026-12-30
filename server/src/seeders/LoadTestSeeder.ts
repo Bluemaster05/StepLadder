@@ -18,7 +18,10 @@ import {
   BUILT_IN_GRADER_CONFIG,
   type ApprovedGraderImage,
 } from '../grader-configs/graderConfigDefaults';
-import { normalizeGraderSettings } from '../grader-configs/graderConfigValues';
+import {
+  type GraderSettings,
+  normalizeGraderSettings,
+} from '../grader-configs/graderConfigValues';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { LabSample } from '../labs/entities/lab-sample.entity';
 import { Lab } from '../labs/entities/lab.entity';
@@ -61,7 +64,7 @@ const CHUNK = 500;
 const NODE_24: ApprovedGraderImage = 'node:24-trixie';
 
 /** About what a compiled-language grader costs: several seconds of CPU on two processes. */
-const COMPILE_SETTINGS = {
+export const COMPILE_SETTINGS = {
   ...BUILT_IN_GRADER_CONFIG,
   image: NODE_24,
   timeoutSeconds: 120,
@@ -75,6 +78,8 @@ const DOCKER_SETTINGS = {
   timeoutSeconds: 180,
   memoryMb: 1024,
   allowDocker: true,
+  // Read here and run by Postgres, which has containers of its own
+  shareSubmission: true,
   dockerImages: 'postgres:17-alpine',
 };
 
@@ -211,6 +216,12 @@ export class LoadTestSeeder extends Seeder {
         8,
       );
 
+    const settingsOf: Record<GraderKind, GraderSettings> = {
+      js: base.defaultConfig,
+      python: SEED_GRADER_CONFIGS.python,
+      compile: COMPILE_SETTINGS,
+      docker: DOCKER_SETTINGS,
+    };
     const stepRow = async (
       professor: number,
       assignment: number,
@@ -219,8 +230,6 @@ export class LoadTestSeeder extends Seeder {
     ) => {
       const graded = isGraded(kind);
       const gradingFileName = graded ? await saveGrader(kind) : undefined;
-      // The other graders haven't been converted
-      const isolated = kind === 'js' || kind === 'python';
       return {
         ...stamps,
         title: kind,
@@ -248,14 +257,11 @@ export class LoadTestSeeder extends Seeder {
           : StepCompletionCriterionEnum.MANUAL_CHECKOFF,
         gradingFileName,
         graderCheck:
-          isolated && gradingFileName
+          graded && gradingFileName
             ? seedGraderCheck({
                 graderZip: zips[kind],
                 graderFileName: gradingFileName,
-                settings:
-                  kind === 'js'
-                    ? base.defaultConfig
-                    : SEED_GRADER_CONFIGS.python,
+                settings: settingsOf[kind],
                 checkedAt: now,
               })
             : null,

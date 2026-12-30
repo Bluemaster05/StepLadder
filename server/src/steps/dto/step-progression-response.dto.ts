@@ -27,6 +27,12 @@ export class StepAttemptDto {
   })
   gradingStatus!: GradingStatusEnum;
 
+  @ApiProperty({
+    description:
+      'Whether it waits for the grader to pass the grader check. It uses no attempt until it is graded.',
+  })
+  isOnHold!: boolean;
+
   @ApiPropertyOptional({
     description: 'Why grading failed. Only set when gradingStatus is ERROR.',
     nullable: true,

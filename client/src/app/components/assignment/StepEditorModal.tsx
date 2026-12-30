@@ -453,7 +453,7 @@ export function StepEditorModal({
                         <div className={styles.graderStateNote} role="note">
                           {/* COPY-AUDIT: claude-opus */}
                           {graderState === 'NOT_CHECKED'
-                            ? 'Needs conversion: this grader has not passed the grader check.'
+                            ? 'Needs conversion: submissions wait until this grader passes the grader check.'
                             : graderState === 'WAITING'
                               ? 'Submissions on hold: they wait until this grader passes the grader check.'
                               : 'Saving puts new submissions on hold until the changed grader passes the grader check.'}{' '}

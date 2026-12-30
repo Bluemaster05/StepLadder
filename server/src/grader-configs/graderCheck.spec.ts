@@ -111,7 +111,7 @@ describe('stepGraderState', () => {
       Promise.resolve(sha),
     );
 
-  it('leaves steps without a check as they were, without reading the zip', async () => {
+  it('says a step without a check never passed, without reading the zip', async () => {
     const sha = vi.fn(() => Promise.resolve('zip'));
     await expect(
       stepGraderState({ graderCheck: null }, settings, limits, sha),

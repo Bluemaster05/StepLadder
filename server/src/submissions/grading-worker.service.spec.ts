@@ -90,6 +90,7 @@ const h = vi.hoisted(() => {
       (
         files: JobFiles,
         config: ResolvedGraderConfig,
+        image: object,
       ) => Promise<GradingContainer>
     >();
   const warmGraderImages = vi.fn<() => Promise<void>>(() => Promise.resolve());
@@ -116,7 +117,16 @@ const h = vi.hoisted(() => {
       runImage: { tag: 'grader:test', graderBaked: true },
     }),
   );
-  const startPair = vi.fn<(input: object) => Promise<object>>();
+  const startAlone = vi.fn(() =>
+    Promise.reject(new Error('Started one container for both')),
+  );
+  interface PairInput {
+    files: JobFiles;
+    config: ResolvedGraderConfig;
+    graderImage: object;
+    studentImage: object;
+  }
+  const startPair = vi.fn<(input: PairInput) => Promise<object>>();
   class FakePair {
     static start = startPair;
     constructor(
@@ -128,6 +138,7 @@ const h = vi.hoisted(() => {
   const removeUnusedGradingVolumes = vi.fn(() => Promise.resolve(0));
   return {
     layerImages,
+    startAlone,
     startPair,
     FakePair,
     removeUnusedGradingVolumes,
@@ -154,7 +165,8 @@ vi.mock('@mikro-orm/postgresql', async (importOriginal) => ({
 }));
 
 vi.mock('./dockerRunner', () => ({
-  GradingContainer: { start: h.startContainer },
+  // Submissions never share the grader's container
+  GradingContainer: { start: h.startAlone },
   warmGraderImages: h.warmGraderImages,
   removeStoppedContainers: h.removeStoppedContainers,
 }));
@@ -305,11 +317,30 @@ function makeConfig(
   };
 }
 
+/** The result of a grader check the step's grader passed. */
+function passed(overrides: Partial<GraderCheck> = {}): GraderCheck {
+  return {
+    fingerprint: graderFingerprint('sha-now', null, DEFAULT_CONFIG),
+    graderSha256: 'sha-now',
+    graderFileName: 'lab.zip',
+    passed: true,
+    problems: [],
+    notCovered: [],
+    notCoveredCount: 0,
+    runId: 1,
+    sampleName: 'Full credit',
+    checkedAt: '2026-12-30T00:00:00.000Z',
+    confirmation: null,
+    ...overrides,
+  };
+}
+
 function makeSubmission(overrides: Partial<Submission> = {}): Submission {
   const step = Object.assign(new Step(), {
     id: STEP_ID,
     points: 10,
     assignment: Object.assign(new Assignment(), { id: 31 }),
+    graderCheck: passed(),
   });
   const user = Object.assign(new User(), { id: 41 });
   const solution = Object.assign(new Solution(), { id: 21, step, user });
@@ -476,6 +507,7 @@ describe('GradingWorker', () => {
   const notifyAssignmentGraded = vi.fn(() => Promise.resolve(false));
   const queueScan = vi.fn();
   const notifyGradingFailed = vi.fn();
+  const notifyGradingHeld = vi.fn();
   let queue: { getJobs: ReturnType<typeof vi.fn> };
   let worker: GradingWorker;
   let container: FakeContainer;
@@ -508,7 +540,10 @@ describe('GradingWorker', () => {
       }),
       stub<NotificationsService>({ notifyAssignmentGraded }),
       stub<SimilarityQueueService>({ queueScan }),
-      stub<EventNotificationsService>({ notifyGradingFailed }),
+      stub<EventNotificationsService>({
+        notifyGradingFailed,
+        notifyGradingHeld,
+      }),
     );
   }
 
@@ -565,6 +600,10 @@ describe('GradingWorker', () => {
     vi.mocked(resolveConfigForStep).mockResolvedValue(config);
     vi.mocked(prepareWorkspace).mockResolvedValue(JOB_FILES);
     h.startContainer.mockResolvedValue(stub<GradingContainer>(container));
+    h.startPair.mockImplementation(async ({ files, config, graderImage }) => {
+      await h.startContainer(files, config, graderImage);
+      return new h.FakePair(container, container.prepare, container.remove);
+    });
     vi.mocked(cleanupWorkspace).mockResolvedValue(undefined);
     vi.mocked(createQueuedRun).mockImplementation(
       (_em, submission, trigger) => {
@@ -869,7 +908,7 @@ describe('GradingWorker', () => {
           graderFileName: 'grader-xyz.zip',
           totalPoints: 10,
           config,
-          isolated: false,
+          isolated: true,
         });
         expect(h.startContainer).toHaveBeenCalledWith(JOB_FILES, config, {
           tag: 'platform:test',
@@ -925,32 +964,13 @@ describe('GradingWorker', () => {
         );
       });
 
-      describe('for a step that passed the grader check', () => {
-        const passed = (overrides: Partial<GraderCheck> = {}): GraderCheck => ({
-          fingerprint: graderFingerprint('sha-now', null, DEFAULT_CONFIG),
-          graderSha256: 'sha-now',
-          graderFileName: 'lab.zip',
-          passed: true,
-          problems: [],
-          notCovered: [],
-          notCoveredCount: 0,
-          runId: 1,
-          sampleName: 'Full credit',
-          checkedAt: '2026-12-30T00:00:00.000Z',
-          confirmation: null,
-          ...overrides,
-        });
-
+      describe('the grader check', () => {
         it('keeps the submission in a container without the tests', async () => {
-          submission.solution.step.graderCheck = passed();
           graderWrites(output(8));
-          h.startPair.mockResolvedValue(
-            new h.FakePair(container, container.prepare, container.remove),
-          );
 
           await processor()(asJob(makeJob()), 'token');
 
-          expect(h.startContainer).not.toHaveBeenCalled();
+          expect(h.startAlone).not.toHaveBeenCalled();
           expect(prepareWorkspace).toHaveBeenCalledWith(
             expect.objectContaining({ isolated: true }),
           );
@@ -967,6 +987,11 @@ describe('GradingWorker', () => {
         });
 
         it.each([
+          ['the grader never passed it', null],
+          [
+            'the grader failed it',
+            passed({ passed: false, problems: ['Lost points'] }),
+          ],
           ['the grader changed', passed({ fingerprint: 'another' })],
           [
             'the uncovered files were never confirmed',
@@ -984,10 +1009,50 @@ describe('GradingWorker', () => {
             expect.any(Number),
             'token',
           );
-          expect(h.startContainer).not.toHaveBeenCalled();
+          expect(notifyGradingHeld).toHaveBeenCalledWith(SUBMISSION_ID);
+          expect(submission.grade).toBeUndefined();
+          expect(h.startAlone).not.toHaveBeenCalled();
           expect(h.startPair).not.toHaveBeenCalled();
           expect(submission.status).toBe(GradingStatusEnum.QUEUED);
           expect(run.status).toBe(GradingStatusEnum.QUEUED);
+        });
+
+        it('uses no attempt while it waits, and counts it once it is graded', async () => {
+          const { solution } = submission;
+          solution.attempts = 2;
+          solution.step.graderCheck = null;
+          await expect(
+            processor()(asJob(makeJob()), 'token'),
+          ).rejects.toBeInstanceOf(DelayedError);
+          expect(submission.isOnHold).toBe(true);
+          expect(solution.attempts).toBe(1);
+
+          solution.step.graderCheck = passed();
+          await processor()(asJob(makeJob({ checkWaitSince: 5 })), 'token');
+          expect(submission.isOnHold).toBe(false);
+          expect(solution.attempts).toBe(2);
+          expect(submission.grade).toBe(8);
+        });
+
+        it('does not give back the attempt of a re-run', async () => {
+          submission.solution.attempts = 2;
+          submission.solution.step.graderCheck = null;
+          run.trigger = GradingRunTriggerEnum.REGRADE;
+          await expect(
+            processor()(asJob(makeJob()), 'token'),
+          ).rejects.toBeInstanceOf(DelayedError);
+          expect(submission.isOnHold).toBe(false);
+          expect(submission.solution.attempts).toBe(2);
+        });
+
+        it('stays queued when its worker stopped mid-run and the grader changed since', async () => {
+          submission.status = GradingStatusEnum.RUNNING;
+          run.status = GradingStatusEnum.RUNNING;
+          submission.solution.step.graderCheck = null;
+          await expect(
+            processor()(asJob(makeJob()), 'token'),
+          ).rejects.toBeInstanceOf(DelayedError);
+          expect(submission.status).toBe(GradingStatusEnum.QUEUED);
         });
 
         it('warns only the first time a submission waits', async () => {
@@ -997,6 +1062,7 @@ describe('GradingWorker', () => {
             DelayedError,
           );
           expect(job.updateData).not.toHaveBeenCalled();
+          expect(notifyGradingHeld).not.toHaveBeenCalled();
           expect(loggerWarn).not.toHaveBeenCalled();
         });
       });

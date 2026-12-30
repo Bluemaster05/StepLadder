@@ -1,9 +1,8 @@
 # Keeping submissions apart from graders
 
-A step whose grader passed the **grader check** grades each submission in a container of its
-own. Every other step still runs the grader and the submission in one container, as the same
-user, so a submission there can rewrite its own results. The web app marks those steps
-**Needs conversion**.
+Every submission is graded in a container of its own, where it can't reach the grader, its tests
+or the results. A step grades students only once its grader has passed the **grader check**. Until
+then its submissions wait: see [Submissions on hold](#submissions-on-hold).
 
 To write or convert a grader, see [WritingGraders.md](WritingGraders.md).
 
@@ -63,19 +62,37 @@ result is the lab's `graderCheck` once the run finishes. It passes when:
 A pass means **no known problems were found**, not that the grader is safe. A sample without a
 kind of file students can submit doesn't test that kind.
 
-Saving the lab to a step (`save-to-step`) takes the check along, and the step is isolated from
-then on. The check holds for one grader zip, build command and set of settings
+Saving the lab to a step (`save-to-step`) takes the check along, and the step's submissions are
+graded from then on. The check holds for one grader zip, build command and set of settings
 (`graderFingerprint`). After any change to those, including an edit to a config several steps
-share, new submissions **wait in the queue**, looking again every minute, until a checked
-grader is saved to the step. They never go back to one container. Steps say which it is with
-`graderState`: `NOT_CHECKED` ("Needs conversion"), `READY` or `WAITING` ("Submissions on hold").
-Only course staff get it. Copies and imports of a step need a check of their own.
+share, new submissions wait for a new check. Steps say where they stand with `graderState`, which
+only course staff get:
+
+| `graderState` | In the web app | Submissions |
+| --- | --- | --- |
+| `READY` | Nothing | Graded |
+| `NOT_CHECKED` | Needs conversion | Wait: the grader never passed |
+| `WAITING` | Submissions on hold | Wait: the grader, build command or settings changed since |
+
+A step uploaded in the step editor, or imported from a course export, needs a check of its own.
 
 Platform admins and viewers see the confirmations under **Grader configs**
 (`GET /api/grader-configs/check-confirmations`).
 
-To try a grader first, tick **Run student code in its own container** for a playground run or
-shell (`isolated: true`). A grading run's page says whether it was isolated. Terminals open in
+### Submissions on hold
+
+- The job stays in the queue, and the worker looks again every minute. Nothing else is needed once
+  a checked grader is saved to the step.
+- It uses no attempt (`Submission.isOnHold`, `attemptHold.ts`), so it can't finish the step or open
+  the next one. The attempt counts when the submission is graded.
+- It never fails and never gets an automatic zero. The student sees **Grading on hold**.
+- Staff can grade it by hand at any time, which takes it out of the queue.
+- The teacher gets a notification, at most once a day per step.
+- Saved grades stay as they are. Re-running them is refused until the grader passes.
+- It has no place in line, and isn't counted in the queue's length.
+
+Playground runs and shells also keep student code in its own container, unless you untick **Run
+student code in its own container** to compare with an old grader. A grading run's page says whether it was isolated. Terminals open in
 the grader's container.
 
 ## The `submission` command

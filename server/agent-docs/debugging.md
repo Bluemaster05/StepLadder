@@ -13,6 +13,7 @@ or raw out.json.
 | Timed out | The command ran past `timeoutSeconds`. Look for a hang (input read, infinite loop) or raise the limit. |
 | `Grader exited with code N` | The command exited non-zero. Read stderr; the grader should catch errors, still write out.json, and exit 0. |
 | `submission: command not found`, `No module named 'stepladder'`, `Cannot find module '@stepladder/submission'` | The run wasn't isolated. Leave `isolated` on, and pass the grader check before using it on an assignment. |
+| Students' submissions stay "on hold" | The step's grader hasn't passed the check, or changed since. Run `check_grader`, then ask the teacher to save the lab to the step. |
 | `paths.student` is empty | Isolated runs keep the files in the student's container. Use `submission`, or `shareSubmission` to read them. |
 | Every call is `loadError` | The student's file doesn't exist or can't be loaded. `message` says which; try `submission call` in a shell. |
 | A server can't be reached | `studentNetwork` isn't `GRADER`, or the grader didn't wait for it. |

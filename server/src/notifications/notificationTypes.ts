@@ -17,7 +17,7 @@ export enum NotificationType {
   COURSE_ADDED = 'COURSE_ADDED',
   /** Teachers and TAs: a daily count of submissions waiting to be graded */
   GRADING_DIGEST = 'GRADING_DIGEST',
-  /** Teachers and TAs: a student's work couldn't be autograded */
+  /** Teachers and TAs: a student's work couldn't be autograded. Teachers: it waits for the grader check */
   GRADING_FAILED = 'GRADING_FAILED',
   /** Platform admins: a platform job failed */
   JOB_FAILED = 'JOB_FAILED',
@@ -120,8 +120,9 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
   {
     type: NotificationType.GRADING_FAILED,
     label: 'Autograder errors',
+    // COPY-AUDIT: claude-opus
     description:
-      'When a submission fails to autograde, at most once per day per step.',
+      'When a submission fails to autograde or waits for the grader check, at most once per day per step.',
     hasEmail: false,
     defaultEnabled: true,
     mutedWithCourse: true,

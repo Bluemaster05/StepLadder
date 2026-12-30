@@ -237,7 +237,7 @@ export function TeacherAssignmentView({
                         <StepStatusPill
                           status={{
                             label: GRADER_STATE_LABELS[step.graderState],
-                            variant: step.graderState === 'WAITING' ? 'error' : 'active',
+                            variant: 'error',
                           }}
                         />
                       )}

@@ -15,6 +15,7 @@ import {
   courseMemberPath,
   studentAssignmentPath,
   submissionPath,
+  teacherAssignmentPath,
 } from './clientPaths';
 import { InAppNotificationsService } from './in-app-notifications.service';
 import { inAppMessages } from './inAppMessages';
@@ -322,45 +323,17 @@ export class EventNotificationsService {
     now = new Date(),
   ): Promise<void> {
     await this.attempt(`failed grading of ${submissionId}`, async (em) => {
-      const submission = await em.findOneOrFail(
-        Submission,
-        { id: submissionId },
-        {
-          populate: ['solution.step.assignment.course'],
-          fields: [
-            'solution.user',
-            'solution.step.title',
-            'solution.step.order',
-            'solution.step.assignment.title',
-            'solution.step.assignment.course.teacher',
-          ],
-        },
-      );
-      const { step, user: author } = submission.solution;
-      const { course, title } = step.assignment;
-      const memberships = await em.find(CourseMembership, {
-        course: course.id,
-        $or: [
-          { role: CourseMembershipRole.TEACHING_ASSISTANT },
-          { user: author.id },
-        ],
-      });
-      // Teachers and TAs trying a step see its error right there
-      const isStudentWork = memberships.some(
-        (m) =>
-          m.user.id === author.id && m.role === CourseMembershipRole.STUDENT,
-      );
-      if (!isStudentWork) return;
+      const work = await this.studentWork(em, submissionId);
+      if (!work) return;
+      const { step, course, assistants } = work;
       const graders = [
         { userId: course.teacher.id, section: 'teacher' as const },
-        ...memberships
-          .filter((m) => m.role === CourseMembershipRole.TEACHING_ASSISTANT)
-          .map((m) => ({ userId: m.user.id, section: 'ta' as const })),
+        ...assistants.map((userId) => ({ userId, section: 'ta' as const })),
       ];
       await this.inApp.deliver(
         NotificationType.GRADING_FAILED,
         graders.map(({ userId, section }) => ({
-          ...inAppMessages.gradingFailed(stepName(step), title),
+          ...inAppMessages.gradingFailed(stepName(step), step.assignment.title),
           userId,
           courseId: course.id,
           link: submissionPath(section, submissionId),
@@ -368,6 +341,66 @@ export class EventNotificationsService {
         })),
       );
     });
+  }
+
+  /**
+   * Tells the course's teacher that a student's work waits for the grader check, which only
+   * they can run. At most once a day for each step.
+   */
+  async notifyGradingHeld(
+    submissionId: number,
+    now = new Date(),
+  ): Promise<void> {
+    await this.attempt(`held grading of ${submissionId}`, async (em) => {
+      const work = await this.studentWork(em, submissionId);
+      if (!work) return;
+      const { step, course } = work;
+      await this.inApp.deliver(NotificationType.GRADING_FAILED, [
+        {
+          ...inAppMessages.gradingHeld(stepName(step), step.assignment.title),
+          userId: course.teacher.id,
+          courseId: course.id,
+          link: teacherAssignmentPath(course.id, step.assignment.id),
+          onceKey: `held:${step.id}:${now.toISOString().slice(0, 10)}`,
+        },
+      ]);
+    });
+  }
+
+  /** A submission's step, course and TAs, or null when its author isn't a student there. */
+  private async studentWork(em: EntityManager, submissionId: number) {
+    const submission = await em.findOneOrFail(
+      Submission,
+      { id: submissionId },
+      {
+        populate: ['solution.step.assignment.course'],
+        fields: [
+          'solution.user',
+          'solution.step.title',
+          'solution.step.order',
+          'solution.step.assignment.title',
+          'solution.step.assignment.course.teacher',
+        ],
+      },
+    );
+    const { step, user: author } = submission.solution;
+    const { course } = step.assignment;
+    const memberships = await em.find(CourseMembership, {
+      course: course.id,
+      $or: [
+        { role: CourseMembershipRole.TEACHING_ASSISTANT },
+        { user: author.id },
+      ],
+    });
+    // Teachers and TAs trying a step see its error right there
+    const isStudentWork = memberships.some(
+      (m) => m.user.id === author.id && m.role === CourseMembershipRole.STUDENT,
+    );
+    if (!isStudentWork) return null;
+    const assistants = memberships
+      .filter((m) => m.role === CourseMembershipRole.TEACHING_ASSISTANT)
+      .map((m) => m.user.id);
+    return { step, course, assistants };
   }
 
   /** Tells the platform admins, except whoever sent it, about feedback on StepLadder. */

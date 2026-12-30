@@ -14,7 +14,7 @@ import {
 } from '../../common/validation/validationDecorators';
 
 const STATE_DESCRIPTION =
-  'NOT_CHECKED: submissions share the grader container. READY: its grader passed the grader check, so each submission runs in a container of its own. WAITING: the grader, build command or settings changed since, so submissions wait for a new check.';
+  'READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check.';
 
 // ---------------- Request ----------------
 

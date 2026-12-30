@@ -44,6 +44,12 @@ export class GradingStatusResponseDto {
 
   @ApiProperty({
     description:
+      'Whether it waits for the grader to pass the grader check. It uses no attempt until it is graded.',
+  })
+  isOnHold!: boolean;
+
+  @ApiProperty({
+    description:
       'When the current autograde job was queued. Differs from submittedAt after a re-run, and is in the future while the step delays grading. Null for manually graded steps.',
     example: '2026-09-29T12:00:00.000Z',
     nullable: true,

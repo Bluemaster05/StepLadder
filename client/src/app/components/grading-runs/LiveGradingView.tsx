@@ -243,7 +243,8 @@ export function LiveGradingView({
           }
         >
           {submissionRows.map((item) => {
-            const timing = formatStatusDuration({ ...item }, nowMs);
+            // COPY-AUDIT: claude-opus
+            const timing = item.isOnHold ? 'On hold: grader check needed' : formatStatusDuration({ ...item }, nowMs);
             const itemStage = liveStageOf(item, nowMs);
             return (
               <tr key={item.submissionId}>

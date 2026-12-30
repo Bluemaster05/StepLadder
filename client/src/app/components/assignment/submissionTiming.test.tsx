@@ -101,6 +101,27 @@ describe('StepSubmissionArea with a cooldown and a grading delay', () => {
     expect(screen.queryByText(/1 hour 30 minutes/)).toBeNull();
   });
 
+  it('says a submission is on hold, and that it used no attempt', () => {
+    show({
+      max_attempts: 2,
+      submissionStatus: 'SUBMITTED_FOR_REVIEW',
+      attempts: [
+        {
+          id: 9,
+          attemptNumber: 1,
+          status: 'SUBMITTED_FOR_REVIEW',
+          gradingStatus: 'QUEUED',
+          isOnHold: true,
+          submittedAt: minutesFromNow(-3),
+          gradingQueuedAt: minutesFromNow(-3),
+        },
+      ],
+    });
+    expect(screen.getAllByText('Grading on hold').length).toBeGreaterThan(0);
+    expect(screen.getByText(/has not used an attempt/)).toBeTruthy();
+    expect(screen.queryByText('Queued for grading')).toBeNull();
+  });
+
   it('says when a delayed submission will be graded', () => {
     show({
       submissionStatus: 'SUBMITTED_FOR_REVIEW',
@@ -110,6 +131,7 @@ describe('StepSubmissionArea with a cooldown and a grading delay', () => {
           attemptNumber: 1,
           status: 'SUBMITTED_FOR_REVIEW',
           gradingStatus: 'QUEUED',
+          isOnHold: false,
           submittedAt: minutesFromNow(0),
           gradingQueuedAt: minutesFromNow(90),
         },

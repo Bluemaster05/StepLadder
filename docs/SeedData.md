@@ -143,6 +143,7 @@ From the `medium` profile, Dakota's **Web Services** course has invited two emai
 | "Grading timed out after 20 seconds" | RUN | `dev` / `dakota` | REST API Basics |
 | "Grader exited with code 1" (teacher's grader bug) | RUN | `nora`, `sam` / `rivera` | Data Structures → Stacks Lab |
 | "Grader output out/out.json is not valid JSON" | READ_OUTPUT | `rosa`, `uma` / `chen` | Software Engineering → Code Style Check |
+| Grader never passed the grader check: a new submission waits ("Grading on hold") | n/a | any student in the course / `chen` | Software Engineering → Code Style Check |
 | Teacher never uploaded a grader: submitting is refused | n/a | `alice` (or anyone in Intro) | Intro to Programming → Loops Practice |
 
 ### Grading-run history
@@ -276,8 +277,8 @@ extra field.
 
 These graders run student code through `submission`, in a container of its own, so their steps
 are seeded with a grader check that passed (`isolated: true` in `GRADERS`). A grader file uploaded
-to a step without that check runs in one container, where `submission` doesn't exist.
-`text-answer` and `output-broken` have no check, so their steps show "Needs conversion".
+to a step without that check doesn't grade: submissions wait until it passes.
+`output-broken` has no check, so its step shows "Needs conversion".
 
 ### Changing the fixtures
 

@@ -59,17 +59,19 @@ Python, TypeScript and Go, and one for a web service.
 
 ## Converting a grader
 
-Steps marked **Needs conversion** still run everything in one container. For each one:
+Submissions to steps marked **Needs conversion** wait, without using an attempt, until the grader
+passes the check. You can still grade them by hand. For each step:
 
 1. Open its grader in the **playground**, and add a sample that should get full marks, one that
    should get part, and one that crashes.
 2. Change every place where the grader runs or imports student code. The table in
    [agent-docs/submission.md](../server/agent-docs/submission.md#converting-an-old-grader) lists the
    usual ones. A coding agent connected to the playground can do this for you.
-3. Tick **Run student code in its own container** and run all samples. Compare the scores with the
+3. Run all samples, with **Run student code in its own container** ticked. Compare the scores with the
    old ones.
 4. **Run check** on the sample that should get full marks.
-5. Save the lab to the step.
+5. Save the lab to the step. Waiting submissions are graded within a minute or two. To grade older
+   ones again, re-run them from **Grading runs**.
 
 Things to look out for:
 

@@ -151,6 +151,7 @@ export const GRADERS: Record<GraderId, GraderFixture> = {
   'text-answer': {
     description: 'Node: plain-text answer, full or no credit',
     config: 'default',
+    isolated: true,
   },
   'py-basics': {
     description:

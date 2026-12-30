@@ -365,7 +365,7 @@ export function GraderConfigDetailView({
                         )}
                         {step.graderState && step.graderState !== 'READY' && (
                           <span
-                            className={`${styles.tag} ${styles.usageTag} ${step.graderState === 'WAITING' ? styles.tagWarning : ''}`}
+                            className={`${styles.tag} ${styles.usageTag} ${styles.tagWarning}`}
                           >
                             {GRADER_STATE_LABELS[step.graderState]}
                           </span>

@@ -103,6 +103,12 @@ export const inAppMessages = {
     body: `A submission for ${assignment} could not be graded.`,
   }),
 
+  // COPY-AUDIT: claude-opus
+  gradingHeld: (step: string, assignment: string): InAppText => ({
+    title: `Submissions waiting on ${step}`,
+    body: `The grader for ${assignment} has not passed the grader check.`,
+  }),
+
   jobFailed: (job: string, error: string): InAppText => ({
     title: `Platform job failed: ${job}`,
     body: error.split('\n')[0],

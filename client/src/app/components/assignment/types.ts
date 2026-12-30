@@ -29,6 +29,7 @@ export interface StepAttemptItem {
   attemptNumber: number;
   status: 'GRADED' | 'SUBMITTED_FOR_REVIEW';
   gradingStatus: GradingStatus;
+  isOnHold: boolean;
   gradingError?: string | null;
   submittedAt: string;
   gradingQueuedAt?: string | null;
@@ -89,6 +90,7 @@ export function timelineFromAttempt(attempt: StepAttemptItem): GradingTimeline {
     status: attempt.gradingStatus,
     errorReason: attempt.gradingError ?? null,
     submittedAt: attempt.submittedAt,
+    isOnHold: attempt.isOnHold,
     queuedAt: attempt.gradingQueuedAt ?? null,
     startedAt: attempt.gradingStartedAt ?? null,
     finishedAt: attempt.gradingFinishedAt ?? null,

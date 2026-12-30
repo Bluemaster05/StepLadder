@@ -22,6 +22,7 @@ import { AttemptDetails, formatSubmissionDate } from './AttemptDetails';
 import {
   GRADING_STATUS_LABELS,
   GradingTimelineDetails,
+  ON_HOLD_TEXT,
   computeGradingTimings,
   formatDuration,
   formatStatusDuration,
@@ -207,8 +208,9 @@ export function StepSubmissionArea({
   const extraAttempts = step.attemptOverride?.extraAttempts ?? 0;
   const attemptsCount = step.attempts?.length ?? step.attemptsMade ?? 0;
   const canReattempt = maxAttempts == null || attemptsCount < maxAttempts;
+  const attemptsUsed = attemptsCount - (step.attempts?.filter((a) => a.isOnHold).length ?? 0);
   const attemptsLeft =
-    maxAttempts != null ? Math.max(0, maxAttempts - attemptsCount) : null;
+    maxAttempts != null ? Math.max(0, maxAttempts - attemptsUsed) : null;
 
   // Polled status is fresher than step progress while a job is running
   const timelineFor = (attempt: StepAttemptItem) =>
@@ -276,10 +278,11 @@ export function StepSubmissionArea({
     const timings = computeGradingTimings(latestTimeline, nowMs);
     pillDetail =
       `Submitted ${formatDuration(timings.sinceSubmissionMs)} ago` +
+      (latestTimeline.isOnHold ? ` · ${ON_HOLD_TEXT.student}` : '') +
       (latestTimeline.status === 'RUNNING' && timings.queueWaitMs != null
         ? ` · waited ${formatDuration(timings.queueWaitMs)} in queue`
         : '') +
-      ' · updates automatically';
+      (latestTimeline.isOnHold ? '' : ' · updates automatically');
   }
 
   const hasGrade = step.grade !== null && step.grade !== undefined;

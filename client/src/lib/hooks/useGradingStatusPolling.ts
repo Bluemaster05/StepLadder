@@ -13,7 +13,7 @@ import {
 
 const POLL_INTERVAL_MS = 2000;
 const MAX_POLL_INTERVAL_MS = 15000;
-// While every submission is held back by a grading delay, nothing changes until the first is due
+// While every submission is on hold or held back by a grading delay, nothing changes until the first is due
 const MAX_DELAYED_POLL_INTERVAL_MS = 60000;
 
 /** How long until the next poll could show something new. */
@@ -21,9 +21,11 @@ function nextPollDelay(statuses: GradingStatusResponseDto[]): number {
   const waits = statuses
     .filter((s) => isAutogradeActive(s.status))
     .map((s) =>
-      s.status === 'QUEUED' && s.queuedAt
-        ? new Date(s.queuedAt).getTime() - new Date(s.serverTime).getTime()
-        : 0
+      s.isOnHold
+        ? MAX_DELAYED_POLL_INTERVAL_MS
+        : s.status === 'QUEUED' && s.queuedAt
+          ? new Date(s.queuedAt).getTime() - new Date(s.serverTime).getTime()
+          : 0
     );
   return Math.min(Math.max(POLL_INTERVAL_MS, Math.min(...waits)), MAX_DELAYED_POLL_INTERVAL_MS);
 }

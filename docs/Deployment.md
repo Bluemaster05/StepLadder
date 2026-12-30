@@ -146,6 +146,12 @@ It takes a backup, builds the new version, updates the database and restarts eve
 name or commit works in place of a release. If the build or the database update fails, the old
 version keeps running.
 
+**When grading isolation arrives**: submissions only grade on steps whose grader has
+passed the grader check. Steps from before wait, without using an attempt, and show **Needs
+conversion** to their teachers. Try it on a staging server first, and have teachers convert the
+graders in use (see [WritingGraders.md](WritingGraders.md#converting-a-grader)). Going back means
+installing the version before it.
+
 The site is down for a few seconds while it restarts. The worker first finishes the submission
 it's grading, for up to 10 minutes. One that's cut off is graded again from the start.
 

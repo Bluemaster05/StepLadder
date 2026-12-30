@@ -50,6 +50,11 @@ export class LiveSubmissionDto extends LiveStudentStepDto {
   })
   queuePosition!: number | null;
 
+  @ApiProperty({
+    description: 'Whether it waits for the grader to pass the grader check',
+  })
+  isOnHold!: boolean;
+
   @ApiProperty({ type: Number, nullable: true })
   grade!: number | null;
 

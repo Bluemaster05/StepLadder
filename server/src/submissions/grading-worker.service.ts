@@ -64,6 +64,7 @@ import {
   GraderImageBuilder,
   studentImageOf,
 } from '../grader-images/graderImageBuilder';
+import { endHold, holdAttempt } from './attemptHold';
 import { gradingFileSha256 } from '../grader-images/graderImageRows';
 import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 
@@ -294,11 +295,10 @@ export class GradingWorker
                 submission,
                 instructorCodeName,
               );
-              if (graderState === StepGraderStateEnum.WAITING) {
-                await this.waitForCheck(job, submission, token);
+              if (graderState !== StepGraderStateEnum.READY) {
+                await this.waitForCheck(em, job, submission, token);
                 throw new DelayedError();
               }
-              const isolated = graderState === StepGraderStateEnum.READY;
 
               // A setup or grader image that still needs building is built on the
               // grader-images queue; this job waits for it rather than building it here,
@@ -328,6 +328,7 @@ export class GradingWorker
                   submission,
                   instructorCodeName,
                 );
+                endHold(submission);
                 wrap(submission).assign({
                   status: GradingStatusEnum.RUNNING,
                   gradingStartedAt: run.startedAt,
@@ -356,7 +357,7 @@ export class GradingWorker
                 wrap(run).assign({
                   configSnapshot: config,
                   image: config.image,
-                  isolated,
+                  isolated: true,
                 });
                 await em.flush();
 
@@ -372,15 +373,13 @@ export class GradingWorker
                   imageBuild: runImage.build,
                 });
                 await em.flush();
-                const studentImage = isolated
-                  ? studentImageOf(
-                      await this.imageBuilder.layerImages(
-                        em,
-                        config,
-                        instructorCodeName,
-                      ),
-                    )
-                  : undefined;
+                const studentImage = studentImageOf(
+                  await this.imageBuilder.layerImages(
+                    em,
+                    config,
+                    instructorCodeName,
+                  ),
+                );
                 outcome.phase = GradingRunPhaseEnum.PREPARE;
 
                 let files: JobFiles;
@@ -393,7 +392,7 @@ export class GradingWorker
                     graderFileName: instructorCodeName,
                     totalPoints,
                     config,
-                    isolated,
+                    isolated: true,
                   });
                 } catch (err) {
                   throw new GradingError(
@@ -508,14 +507,13 @@ export class GradingWorker
     }
   }
 
-  /** Whether the submission is to run in a container of its own, or wait. */
+  /** Whether the step's grader passed the grader check, or the submission has to wait. */
   private async graderState(
     em: EntityManager,
     submission: Submission,
     instructorCodeName: string,
   ): Promise<StepGraderStateEnum> {
     const { step } = submission.solution;
-    if (!step.graderCheck) return StepGraderStateEnum.NOT_CHECKED;
     // The run's config comes from the same loaded rows, so it is the one compared here
     await em.populate(step, ['graderConfig']);
     return stepGraderState(
@@ -527,22 +525,53 @@ export class GradingWorker
   }
 
   /**
-   * Put the job off until the step's changed grader has passed the check again. It never
-   * falls back to one container: a grader made for two doesn't work there, and the student
-   * could change their score.
+   * Put the job off until the step's grader has passed the check. It never runs in one
+   * container instead, where the student could change their score, and never fails: staff
+   * can still grade it by hand.
    */
   private async waitForCheck(
+    em: EntityManager,
     job: Job<GradingJobData>,
     submission: Submission,
     token: string | undefined,
   ): Promise<void> {
     if (job.data.checkWaitSince === undefined) {
+      await this.hold(em, job, submission);
       this.logger.warn(
-        `Submission ${submission.id} waits: the grader of step ${submission.solution.step.id} changed since it passed the grader check`,
+        `Submission ${submission.id} waits: the grader of step ${submission.solution.step.id} has not passed the grader check`,
       );
       await job.updateData({ ...job.data, checkWaitSince: Date.now() });
+      await this.eventNotifications.notifyGradingHeld(submission.id);
     }
     await job.moveToDelayed(Date.now() + CHECK_WAIT_POLL_MS, token);
+  }
+
+  /** Mark the submission as waiting. A re-run's attempt was used when it was first graded. */
+  private async hold(
+    em: EntityManager,
+    job: Job<GradingJobData>,
+    submission: Submission,
+  ): Promise<void> {
+    await em.transactional(async (em) => {
+      // Staff may have graded it by hand since it was read
+      if (await this.isGraded(em, submission)) {
+        throw new StaleGradingJobError(
+          `Submission ${submission.id} was graded while it waited; skipping it`,
+        );
+      }
+      const run = job.data.runId
+        ? await em.findOne(GradingRun, {
+            id: job.data.runId,
+            submission: submission.id,
+          })
+        : null;
+      if (run?.trigger !== GradingRunTriggerEnum.REGRADE) {
+        holdAttempt(submission);
+      }
+      // A worker that stopped mid-run left it RUNNING
+      submission.status = GradingStatusEnum.QUEUED;
+      await em.flush();
+    });
   }
 
   /**
@@ -807,6 +836,7 @@ export class GradingWorker
           gradingError: reason,
           gradingFinishedAt: new Date(),
         });
+        endHold(submission);
       }
       const run =
         record.run ??

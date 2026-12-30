@@ -868,6 +868,7 @@ export class StepsService {
           attemptNumber: subIdx + 1,
           status: isGraded ? 'GRADED' : 'SUBMITTED_FOR_REVIEW',
           gradingStatus: sub.status,
+          isOnHold: sub.isOnHold,
           gradingError:
             sub.status === GradingStatusEnum.ERROR
               ? (sub.gradingError ?? null)

@@ -66,8 +66,8 @@ export function isUsableCheck(check: GraderCheck): boolean {
 }
 
 /**
- * Whether a step's submissions are graded in a container of their own. Once a step has passed
- * the check it never goes back: after a change, its submissions wait for a new check.
+ * Whether a step's submissions can be graded, each in a container of its own. Without a
+ * usable check for the grader and settings as they are now, they wait.
  */
 export async function stepGraderState(
   step: Pick<Step, 'graderCheck' | 'buildCommand'>,

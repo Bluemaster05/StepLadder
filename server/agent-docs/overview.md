@@ -39,8 +39,8 @@ web app and attaches it to an assignment. You can't do that step; tell the teach
    an expected score.
 4. `run_samples`, read the results, fix, repeat until every sample scores as expected.
 5. When something is unclear, `start_shell` on a sample and use `shell_exec`.
-6. `check_grader` on a sample that should get full marks. An assignment only grades students in
-   separate containers once its grader has passed.
+6. `check_grader` on a sample that should get full marks. Submissions to an assignment
+   wait until its grader has passed, and again after any change to the grader or settings.
 
 Other guides: `submission` (running student code; read it before writing a grader), `pipeline` (what happens in a run), `config` (every setting),
 `debugging` (reading failures).

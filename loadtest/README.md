@@ -78,11 +78,10 @@ Handed in as 35% `js`, 35% `python`, 15% `compile` and 15% `docker`:
 | `compile` | Several seconds of gcc on two processes |
 | `docker` | Starts Postgres in the run's own Docker (Sysbox), loads a schema, checks a query |
 
-`js` and `python` run the submission in a container of its own, so each run is two containers. The
-other two haven't passed the grader check and use one (see
-[docs/GradingIsolation.md](../docs/GradingIsolation.md)). The December 2026 reports used
-one container for all four, so don't compare their grading times with newer runs.
+Every run is two containers, one of them for the submission (see
+[docs/GradingIsolation.md](../docs/GradingIsolation.md)). The December 2026 reports used one, so don't compare their grading times with newer runs.
 
 A real grader can be tested too: put its `config.json`, `grader.zip` and the submissions
 `correct.zip`, `partial.zip` and `hang.zip` in `build/<name>`, run `scripts/add-grader.sh` on the
-k6 machine (with `BASE_URL` set), and use `GRADER=<name>`, or `HEAVY=20` for a class that only hands in that one.
+k6 machine (with `BASE_URL` set), get it through the grader check in the playground, save the lab to
+each new step, and use `GRADER=<name>`, or `HEAVY=20` for a class that only hands in that one.

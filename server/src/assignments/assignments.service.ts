@@ -140,6 +140,16 @@ function assertOpensBeforeDue(
   }
 }
 
+/** Whether the student has tried a step. One whose submission is on hold has no attempts yet. */
+function hasStarted(
+  solution:
+    { attempts: number; submissions: { readonly length: number } } | undefined,
+): boolean {
+  return (
+    !!solution && (solution.attempts > 0 || solution.submissions.length > 0)
+  );
+}
+
 @Injectable()
 export class AssignmentsService {
   constructor(
@@ -500,7 +510,7 @@ export class AssignmentsService {
         } else if (!firstIncompleteStep) {
           firstIncompleteStep = step;
         }
-        if (isComplete || (solution && solution.attempts > 0)) isStarted = true;
+        if (isComplete || hasStarted(solution)) isStarted = true;
 
         const subs = solution ? solution.submissions.getItems() : [];
         pointsEarned += stepGrade(step, solution, subs, isComplete).grade ?? 0;
@@ -740,7 +750,7 @@ export class AssignmentsService {
         const solution = solutionByStep.get(step.id);
         const isComplete = isSolutionComplete(step, solution);
         if (isComplete) completedSteps++;
-        if (isComplete || (solution && solution.attempts > 0)) isStarted = true;
+        if (isComplete || hasStarted(solution)) isStarted = true;
         const subs = solution ? solution.submissions.getItems() : [];
         pointsEarned += stepGrade(step, solution, subs, isComplete).grade ?? 0;
       }

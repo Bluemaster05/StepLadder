@@ -316,15 +316,14 @@ function CheckOutcome({ form }: { form: SaveToStepForm }) {
   if (form.targetMode === 'existing' && !form.step) return null;
   const keepsSettings = form.configMode === 'new' || form.updateConfig || form.config?.differences.length === 0;
   if (form.hasPassedCheck && keepsSettings) return null;
-  const goesOnHold = form.targetMode === 'existing' && form.step?.graderState !== 'NOT_CHECKED';
   return (
     <div
-      className={`${configStyles.callout} ${goesOnHold ? configStyles.calloutWarning : ''} ${styles.saveToStepCallout}`}
+      className={`${configStyles.callout} ${configStyles.calloutWarning} ${styles.saveToStepCallout}`}
       role="note"
     >
       {/* COPY-AUDIT: claude-opus */}
       <span className={configStyles.calloutTitle}>
-        {goesOnHold ? 'New submissions will wait' : 'The step will need conversion'}
+        Submissions will wait
       </span>
       <span>
         {/* COPY-AUDIT: claude-opus */}
@@ -484,9 +483,7 @@ function SavedBody({
           {/* COPY-AUDIT: claude-opus */}
           {saved.graderState === 'READY'
             ? 'Student code runs in its own container.'
-            : saved.graderState === 'WAITING'
-              ? 'New submissions wait until its grader passes the check.'
-              : 'It needs conversion: its grader has not passed the check.'}
+            : 'New submissions wait until its grader passes the check.'}
         </p>
       </div>
       <div className={modalStyles.modalActions}>

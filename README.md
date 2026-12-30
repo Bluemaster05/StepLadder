@@ -83,8 +83,8 @@ from stepladder import submission
 passed = submission.call("solution.py", "power", 2, 5) == 32
 ```
 
-A step works this way once its grader passes the **grader check** in the playground. Until then it
-shows "Needs conversion" and runs everything in one container.
+Each grader must pass the **grader check** in the playground. Until then its step shows "Needs
+conversion" and submissions wait, without using an attempt.
 
 - [docs/WritingGraders.md](docs/WritingGraders.md): write a grader, or convert an old one
 - [TestProjects](TestProjects/README.md): complete graders in Python, TypeScript and Go, and one for a web service
