@@ -4,6 +4,7 @@ StepLadder runs on one Linux server with Docker. The server needs Docker and Git
 database and the web server all come in containers. Everything is in [`deploy/`](../deploy).
 
 - [First install](#first-install)
+- [Before you open it to the internet](#before-you-open-it-to-the-internet)
 - [Updating](#updating)
 - [Changing the address](#changing-the-address)
 - [Backups](#backups)
@@ -17,23 +18,30 @@ database and the web server all come in containers. Everything is in [`deploy/`]
 Plan for 4 GB of memory or more and 40 GB of free disk. The grader images alone take about 10 GB.
 
 1. **Install Docker Engine** from [Docker's own packages](https://docs.docker.com/engine/install/).
-   The Snap version doesn't work.
+   The Snap version doesn't work. Then keep graders with network access from reaching each other:
+   put this in `/etc/docker/daemon.json` and run `sudo systemctl restart docker`.
+
+   ```json
+   { "icc": false }
+   ```
 
 2. **Install Sysbox**, if grader configs will use "Allow Docker". Follow
    [its package instructions](https://github.com/nestybox/sysbox/blob/master/docs/user-guide/install-package.md).
-   Do it now: its installer needs every container removed first. Check that this prints
-   `sysbox-runc`:
+   Do it now: its installer needs every container removed first. It must be **0.7.2 or newer**,
+   which their instructions may not link to: take the package from
+   [their releases](https://github.com/nestybox/sysbox/releases). In older ones a student's program
+   can take over the server ([CVE-2026-138002](https://security-tracker.debian.org/tracker/CVE-2026-138002)),
+   so `install.sh` and `update.sh` refuse to use them. Check the version, and that Docker knows it:
 
    ```bash
+   sysbox-runc --version
    sudo docker info | grep -o sysbox-runc | head -1
    ```
 
-3. **Get the code.** The repo is private, so root needs a read-only
-   [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys)
-   in `/root/.ssh`.
+3. **Get the code.**
 
    ```bash
-   sudo git clone git@github.com:Bluemaster05/StepLadder.git /srv/stepladder/app
+   sudo git clone https://github.com/Bluemaster05/StepLadder.git /srv/stepladder/app
    cd /srv/stepladder/app/deploy
    ```
 
@@ -53,17 +61,47 @@ Plan for 4 GB of memory or more and 40 GB of free disk. The grader images alone 
    | `auto` | It's a domain name and the internet can reach ports 80 and 443. The certificate is free and renews itself. Set automatically for a name |
    | `files` | It's a name only your network can reach. Ask IT for a certificate and save it as `deploy/certs/cert.pem` and `deploy/certs/key.pem` |
 
-6. **Start it**, then create your account:
+6. **Start it**, then create your account. The `-` makes it ask for the password, so it doesn't end
+   up in the shell's history:
 
    ```bash
    sudo docker compose up -d --build
-   sudo docker compose exec api node dist/src/scripts/create-admin.js you@example.edu 'a password' First Last
+   sudo docker compose exec api node dist/src/scripts/create-admin.js you@example.edu - First Last
    ```
 
    The worker then downloads and builds the grader images, which can take a while. Submissions
    wait until theirs is ready.
 
 7. Set the mail server on **Manage > Email**.
+
+## Before you open it to the internet
+
+- **Use a domain name** with `TLS_MODE=auto` or `files`. With `internal`, people learn to click
+  through certificate warnings, and wouldn't notice a real one.
+- **Look at who is an admin** on the Users page. If any data came from another install, delete the
+  demo accounts (`@example.com`): their password is in this repo.
+- **Protect `main` and the release tags** on GitHub, and update to releases. `update.sh` runs what it
+  downloads as root, so whoever can push there controls the server.
+- **Copy backups to another machine.** One on the same server is lost along with it.
+- **Keep the server itself updated**: `sudo apt install unattended-upgrades`, and update Docker and
+  Sysbox when they fix a security problem.
+
+What the app limits by itself:
+
+| What | Limit |
+| --- | --- |
+| Wrong passwords | Every 15 minutes: 10 for one account from one address, 300 from one address, 50 for one account |
+| New accounts | 60 every 15 minutes from one address |
+| Password reset emails | 30 every 15 minutes from one address |
+| Submissions | 120 an hour for one person |
+
+A whole class can share one address, so these are well above what a class needs. A browser that has
+signed in to an account before has a limit of its own, so nobody can lock its owner out.
+
+They count visitors by the address Caddy sees. Don't give the domain an AAAA (IPv6) record: Docker
+would pass all IPv6 visitors on from one address. If you put another proxy in front of Caddy, everyone would
+count as one visitor: see [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies)
+in Caddy's docs.
 
 ## Updating
 
@@ -132,9 +170,9 @@ Try this on a spare machine first.
    grep '^JWT_SECRET=' .env > ~/move/env
    ```
 
-   Use the folder in `STORAGE_DIR` instead of `storage` if the old `.env` sets it. Leave out the
-   last line if the old secret is the one from `.env.example`: everyone with the repo has it. You'll
-   then need to enter the mail password again on the Email page.
+   Use the folder in `STORAGE_DIR` instead of `storage` if the old `.env` sets it. If the old secret
+   is the one that used to be in `.env.example`, `restore.sh` leaves it out: anyone could sign in as an
+   admin with it. You'll then need to enter the mail password again on the Email page.
 3. Copy `~/move` to the new server and run `sudo ./restore.sh ~/move` there.
 4. Keep the old install, stopped, until you're sure.
 
@@ -174,6 +212,8 @@ again, even if the course is unarchived. Only a backup has it.
   Docker is as good as root on the server**, so never mount `docker.sock` into another service or
   publish a port for these two.
 - Only Caddy is reachable from outside, on ports 80 and 443.
+- The app's own containers run without root privileges, and the API and client can't change their
+  own files.
 - `firewall.sh` limits graders with network access, and image builds, to the public internet and
   DNS. They can't reach the server itself or your private network. If they need a package mirror on
   your network, add a rule where the script says.

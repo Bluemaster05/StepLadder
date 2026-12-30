@@ -525,3 +525,10 @@
 .redesignedSteps .gradedByNotice {
   color: var(--text-muted);
 }
+
+/* Keeps what a grader wrote inside its own box. Its styles could otherwise lay something over
+   the whole page, such as a fake sign-in, since position: fixed is then relative to this */
+.htmlFeedback {
+  contain: content;
+  overflow-x: auto;
+}

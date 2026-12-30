@@ -2,7 +2,14 @@
 # Development uses server/docker-compose.yml instead.
 name: stepladder
 
+# What a service can still do if someone finds a way to run code in it
+x-locked-down: &locked-down
+  security_opt: ['no-new-privileges:true']
+  cap_drop: [ALL]
+  pids_limit: 512
+
 x-server: &server
+  <<: *locked-down
   image: stepladder-server:${STEPLADDER_VERSION:?Run ./install.sh first}
   # Only ever built here, never pulled from a registry
   pull_policy: never
@@ -30,6 +37,7 @@ x-server-env: &server-env
   SANDBOX_HOST: sandbox
   GRADER_DOCKER_ENABLED: ${GRADER_DOCKER_ENABLED:-false}
   GRADER_DOCKER_DISK_MB: ${GRADER_DOCKER_DISK_MB:-10240}
+  GRADER_DOCKER_REGISTRIES: ${GRADER_DOCKER_REGISTRIES:-}
 
 # The worker and sandbox start grading containers through the host's Docker, which makes
 # them root on the host in all but name. Nothing else may mount the socket, and neither may
@@ -48,8 +56,12 @@ x-grading-process: &grading-process
 
 services:
   caddy:
+    <<: *locked-down
     image: caddy:2-alpine
     restart: unless-stopped
+    # Ports 80 and 443, and a certificate only its owner can read
+    cap_add: [NET_BIND_SERVICE, DAC_OVERRIDE]
+    mem_limit: 512m
     environment:
       SITE_URL: ${SITE_URL}
       SITE_HOST: ${SITE_HOST:?}
@@ -64,6 +76,11 @@ services:
     logging: *logging
 
   client:
+    <<: *locked-down
+    read_only: true
+    # Next.js keeps pages it made again here
+    tmpfs: [/tmp, '/app/.next/cache:uid=1000,gid=1000']
+    mem_limit: 1g
     image: stepladder-client:${STEPLADDER_VERSION}
     pull_policy: never
     build:
@@ -91,13 +108,19 @@ services:
       <<: *server-env
       # Caddy
       TRUST_PROXY: 1
+      # Set to off in .env for load tests only (see server/.env.example)
+      RATE_LIMITS: ${RATE_LIMITS:-on}
       ARCHIVED_SUBMISSION_RETENTION_DAYS: ${ARCHIVED_SUBMISSION_RETENTION_DAYS:-365}
       ARCHIVED_SUBMISSION_DRY_RUN: ${ARCHIVED_SUBMISSION_DRY_RUN:-true}
     # edge is also its way out to the mail server
     networks: [edge, backend]
     volumes:
       - ${STORAGE_DIR}:${STORAGE_DIR}
+    read_only: true
+    tmpfs: [/tmp]
     mem_reservation: 512m
+    # Restarts rather than taking memory the database needs
+    mem_limit: 2g
     stop_grace_period: 1m
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
@@ -142,6 +165,7 @@ services:
   postgres:
     image: postgres:17
     restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
     environment:
       POSTGRES_USER: stepladder
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -163,6 +187,7 @@ services:
   redis:
     image: redis:7
     restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
     # Written to disk, so queued grading jobs survive a restart
     command: ['sh', '-c', 'exec redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"']
     environment:

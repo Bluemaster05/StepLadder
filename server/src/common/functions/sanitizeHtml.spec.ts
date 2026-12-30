@@ -5,6 +5,17 @@ import {
   sanitizeStepHtml,
 } from './sanitizeHtml';
 
+describe('sanitizeFeedbackHtml with elements that take their contents along', () => {
+  it.each(['desc', 'mi', 'mtext', 'annotation-xml', 'foreignobject'])(
+    'cleans what is inside <%s>',
+    (tag) => {
+      expect(
+        sanitizeFeedbackHtml(`x<${tag}><img src=x onerror=alert(1)></${tag}>`),
+      ).not.toContain('onerror');
+    },
+  );
+});
+
 describe('sanitizeStepHtml', () => {
   it('leaves plain markup alone', () => {
     expect(

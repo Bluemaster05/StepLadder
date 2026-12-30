@@ -86,7 +86,7 @@ Teachers can move their own courses and labs from another server: see [docs/Cour
 
 Serve the client and API from one origin (e.g. nginx proxying `/api` to the API on `:4000` and everything else to Next.js on `:3000`) so the `SameSite=strict` cookies are sent.
 
-1. In `server/.env`, set `NODE_ENV=production`, `CORS_ORIGIN` to the site's origin, and `STORAGE_DIR` to an absolute path.
+1. In `server/.env`, set `NODE_ENV=production`, `CORS_ORIGIN` to the site's origin, `TRUST_PROXY=1` (sign-in limits count visitors by address, and without it they all share the proxy's), and `STORAGE_DIR` to an absolute path. Make new values for `JWT_SECRET` and `CSRF_SECRET`: the API won't start with short ones, or ones from this repo.
 2. Build the server and apply migrations (never `schema:fresh` or the seeders in production):
 
    ```bash

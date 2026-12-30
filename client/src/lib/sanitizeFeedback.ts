@@ -3,7 +3,8 @@ import DOMPurify, { type Config } from 'dompurify';
 /**
  * The server's feedback rules (server/src/common/functions/sanitizeHtml.ts),
  * plus no <style>: inline feedback isn't in an iframe, so a style tag would
- * restyle the whole page.
+ * restyle the whole page. Style attributes stay, for graders' colors, so show
+ * the result in a box it can't get out of (see .htmlFeedback in grade-overview).
  */
 const INLINE_FEEDBACK_CONFIG: Config = {
   USE_PROFILES: { html: true },
@@ -19,6 +20,8 @@ const INLINE_FEEDBACK_CONFIG: Config = {
 export function sanitizeInlineFeedback(feedback: string): string | null {
   const fragment = DOMPurify.sanitize(feedback, {
     ...INLINE_FEEDBACK_CONFIG,
+    // Some removed elements take what's inside with them, which has to be seen here
+    FORBID_CONTENTS: [],
     RETURN_DOM_FRAGMENT: true,
   });
   if (fragment && !fragment.querySelector('*') && DOMPurify.removed.every(isTextLikeTag)) {

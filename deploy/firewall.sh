@@ -8,7 +8,12 @@
 set -euo pipefail
 
 BRIDGE=docker0
-PRIVATE_RANGES=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16)
+PRIVATE_RANGES=(
+  0.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16
+  192.0.0.0/24 198.18.0.0/15
+  # Azure's own services, which hand out a machine's settings
+  168.63.129.16/32
+)
 
 # Empties (or creates) our own chain and makes sure traffic from the bridge goes through it first
 hook() {
@@ -43,6 +48,12 @@ apply() {
   if ip6tables -w -L INPUT -n >/dev/null 2>&1; then
     hook ip6tables INPUT STEPLADDER-HOST
     ip6tables -w -A STEPLADDER-HOST -j DROP
+  fi
+  # Docker gives the bridge no IPv6 unless you turn it on. Its private ranges aren't listed
+  # here, so it stays off for graders
+  if ip6tables -w -L DOCKER-USER -n >/dev/null 2>&1; then
+    hook ip6tables DOCKER-USER STEPLADDER-OUT
+    ip6tables -w -A STEPLADDER-OUT -j DROP
   fi
 }
 

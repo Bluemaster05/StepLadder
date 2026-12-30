@@ -9,6 +9,10 @@ describe('sanitizeInlineFeedback', () => {
     expect(clean).toBe('<p>Good</p>');
   });
 
+  it('does not take an element that hides its contents for text', () => {
+    expect(sanitizeInlineFeedback('x<desc><img src=x onerror=alert(1)></desc>')).not.toBeNull();
+  });
+
   it('leaves text that only looks like markup to be shown as text', () => {
     expect(sanitizeInlineFeedback('Expected List<Integer>')).toBeNull();
     expect(feedbackToPlainText('Expected List<Integer>')).toBe('Expected List<Integer>');

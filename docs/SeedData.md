@@ -18,6 +18,8 @@ Run these from `server/`. Each one wipes the dev database and seeds it again:
 | `yarn db:seed:fresh:medium` | `medium` |
 | `yarn db:seed:fresh:large` | `large` |
 
+With `NODE_ENV=production`, only `base` works: the others add accounts with a public password.
+
 You can also set `SEED_PROFILE=base|small|medium|large` in `server/.env` and use
 `yarn db:seed:fresh` or `yarn db:seed`.
 
